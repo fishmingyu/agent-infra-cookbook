@@ -11,6 +11,7 @@ from agent.errors import (
     RateLimitError,
 )
 from agent.env import load_env
+from agent.extract import extract_response
 
 __all__ = [
     "APIConnectionError",
@@ -23,5 +24,6 @@ __all__ = [
     "InternalServerError",
     "RateLimitError",
     "chat",
+    "extract_response",
     "load_env",
 ]
