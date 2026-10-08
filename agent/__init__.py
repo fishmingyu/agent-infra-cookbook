@@ -14,6 +14,7 @@ from agent.errors import (
 from agent.extract import extract_response
 from agent.stream import StreamAccumulator, iter_sse_data
 from agent.tools import Tool, ToolRegistry
+from agent.web import get_json, get_text
 
 __all__ = [
     "APIConnectionError",
@@ -32,6 +33,8 @@ __all__ = [
     "chat",
     "chat_stream",
     "extract_response",
+    "get_json",
+    "get_text",
     "iter_sse_data",
     "load_env",
 ]
