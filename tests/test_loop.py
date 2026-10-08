@@ -6,7 +6,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from agent import APIConnectionError, AgentError, AuthenticationError, ExtractionError, MaxTurnsExceeded, Tool, ToolRegistry, run_agent
+from agent import (
+    APIConnectionError, APITimeoutError, AgentError, AuthenticationError,
+    ExtractionError, InternalServerError, MaxTurnsExceeded, RateLimitError,
+    Tool, ToolRegistry, run_agent,
+)
 
 
 def call(call_id, arguments):
@@ -89,12 +93,21 @@ def test_limit_prevents_unusable_tool_execution():
         effects.append((a, b))
         return a + b
 
-    with pytest.raises(AgentError) as caught:
-        run_agent([], "test", registry(add), max_turns=1,
-                  chat_fn=lambda **kwargs: reply([call("a", '{"a":2,"b":3}')]))
-    assert effects == []
-    assert isinstance(caught.value, MaxTurnsExceeded)
-    assert caught.value.messages[-1]["role"] == "assistant"
+    pending = [call("b", '{"a":5,"b":9}'), call("c", '{"a":1,"b":1}')]
+    replies = iter([reply([call("a", '{"a":2,"b":3}')]), reply(pending)])
+    with pytest.raises(MaxTurnsExceeded) as caught:
+        run_agent([], "test", registry(add), max_turns=2,
+                  chat_fn=lambda **kwargs: next(replies))
+    assert effects == [(2, 3)]
+    assert caught.value.pending_calls == pending
+    assert caught.value.messages == [
+        {"role": "assistant", "content": None, "tool_calls": [call("a", '{"a":2,"b":3}')]},
+        {"role": "tool", "tool_call_id": "a", "content": "5"},
+    ]
+    result = run_agent(caught.value.messages, "test", registry(add), max_turns=1,
+                       chat_fn=lambda **kwargs: reply(content="5"))
+    assert result.content == "5"
+    assert effects == [(2, 3)]
 
 
 def test_validate_all_calls_before_any_execution():
@@ -116,9 +129,50 @@ def test_api_error_propagates_without_retry():
     def fail(**kwargs):
         attempts.append(1)
         raise APIConnectionError("offline")
-    with pytest.raises(APIConnectionError):
+    with pytest.raises(APIConnectionError) as caught:
         run_agent([], "test", registry(), chat_fn=fail)
     assert attempts == [1]
+    assert caught.value.messages == []
+
+
+@pytest.mark.parametrize("failure, error_type", [
+    (APIConnectionError("offline"), APIConnectionError),
+    (APITimeoutError("timed out"), APITimeoutError),
+    (RateLimitError(429, '{"error":{"message":"slow down"}}'), RateLimitError),
+    (InternalServerError(503, "unavailable"), InternalServerError),
+    ("not JSON", ExtractionError),
+    (json.dumps({"choices": [{"message": {"role": "assistant", "content": None,
+        "refusal": "Cannot answer."}, "finish_reason": "stop"}]}), AgentError),
+])
+def test_error_history_can_resume_without_replaying_tools(failure, error_type):
+    effects, attempts = [], []
+    tools = registry(lambda a, b: effects.append((a, b)) or a + b)
+
+    def respond(**kwargs):
+        attempts.append(1)
+        if len(attempts) == 1:
+            return reply([call("a", '{"a":2,"b":3}')])
+        if isinstance(failure, Exception):
+            raise failure
+        return failure
+
+    with pytest.raises(error_type) as caught:
+        run_agent([], "test", tools, chat_fn=respond)
+    assert attempts == [1, 1]
+    if isinstance(failure, Exception):
+        assert caught.value is failure
+    assert caught.value.messages == [
+        {"role": "assistant", "content": None, "tool_calls": [call("a", '{"a":2,"b":3}')]},
+        {"role": "tool", "tool_call_id": "a", "content": "5"},
+    ]
+
+    def finish(messages, **kwargs):
+        assert messages == caught.value.messages
+        return reply(content="5")
+
+    result = run_agent(caught.value.messages, "test", tools, chat_fn=finish)
+    assert result.content == "5"
+    assert effects == [(2, 3)]
 
 
 def test_truncated_tool_response_is_not_executed():
@@ -177,17 +231,36 @@ def test_reasoning_metadata_survives_tool_feedback(endpoint):
     assert result.content == "5"
 
 
-def test_reasoning_without_final_answer_is_not_success():
-    raw = reply(content=None)
-    with pytest.raises(AgentError, match="without final answer text"):
+@pytest.mark.parametrize("content", [None, "", [], [{"type": "text", "text": ""}]])
+def test_empty_final_answer_is_not_success(content):
+    raw = reply(content=content)
+    with pytest.raises(AgentError, match="without final answer text") as caught:
         run_agent([], "test", ToolRegistry(), chat_fn=lambda **kwargs: raw)
+    assert caught.value.messages == []
+
+
+@pytest.mark.parametrize("calls", [None, [call("a", '{"a":2,"b":3}')]])
+def test_refusal_reports_reason_without_executing_tools(calls):
+    effects, requests = [], []
+    data = json.loads(reply(calls))
+    data["choices"][0]["message"]["refusal"] = "I cannot answer that request."
+    def respond(**kwargs):
+        requests.append(1)
+        return json.dumps(data)
+    with pytest.raises(AgentError, match="model refused: I cannot answer that request"):
+        run_agent([], "test", registry(lambda **args: effects.append(args)), chat_fn=respond)
+    assert requests == [1]
+    assert effects == []
 
 
 def test_text_parts_match_phase1_output_and_preserve_raw_message():
     parts = [{"type": "text", "text": "Hello"}, {"type": "text", "text": " world"}]
-    result = run_agent([], "test", ToolRegistry(), chat_fn=lambda **kwargs: reply(content=parts))
+    original = [{"role": "user", "content": [{"type": "text", "text": "Task"}]}]
+    result = run_agent(original, "test", ToolRegistry(), chat_fn=lambda **kwargs: reply(content=parts))
     assert result.content == "Hello world"
     assert result.messages[-1]["content"] == parts
+    result.messages[0]["content"][0]["text"] = "changed"
+    assert original[0]["content"][0]["text"] == "Task"
 
 
 @pytest.mark.parametrize("stream", [False, True])

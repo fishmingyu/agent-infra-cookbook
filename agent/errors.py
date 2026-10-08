@@ -23,7 +23,12 @@ from contextlib import contextmanager
 
 
 class APIError(Exception):
-    """Base class for everything that can go wrong while talking to the API."""
+    """Base class for everything that can go wrong while talking to the API.
+
+    `run_agent()` attaches completed history to `messages` on failure.
+    """
+
+    messages: list[dict] | None = None
 
 
 class ConfigError(APIError):
@@ -73,15 +78,24 @@ class ExtractionError(APIError):
 
 
 class AgentError(Exception):
-    """The response was parsed, but the agent could not complete its task."""
+    """The response was parsed, but the agent could not complete its task.
+
+    `run_agent()` attaches completed history to `messages` on failure.
+    """
+
+    messages: list[dict] | None = None
 
 
 class MaxTurnsExceeded(AgentError):
-    """The model did not finish within the configured number of requests."""
+    """The model did not finish within the configured number of requests.
 
-    def __init__(self, messages: list[dict], max_turns: int):
+    `messages` is completed history; `pending_calls` holds unexecuted calls.
+    """
+
+    def __init__(self, messages: list[dict], max_turns: int, *, pending_calls: list[dict] | None = None):
         super().__init__(f"agent did not finish within {max_turns} model turns")
         self.messages = messages
+        self.pending_calls = pending_calls if pending_calls is not None else []
 
 
 @contextmanager

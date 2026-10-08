@@ -12,23 +12,29 @@ reasoning metadata), validates all calls, executes tools sequentially and
 appends one result per call ID. Actual tool calls drive execution: both `stop`
 and `tool_calls` finish reasons are accepted when calls are present.
 
-A final answer requires `stop`, no calls and text content. Text parts are joined
-as in Phase 1. A truncated or otherwise unfinished response raises `AgentError`
+A final answer requires `stop`, no calls and nonempty text content. Text parts
+are joined as in Phase 1. A truncated or otherwise unfinished response raises `AgentError`
 before executing tools. Malformed response structure raises `ExtractionError`.
-API errors propagate without retries; tools might already have had effects.
+The extracted `refusal` field is kept separate from answer content. A model
+refusal raises `AgentError` with the refusal text before any tools execute.
+API errors propagate without automatic retries.
 Tool execution failures become feedback so the model can correct a call.
+`APIError` and `AgentError` raised during the loop carry completed history in
+`messages`, excluding the failed response. Passing this history to `run_agent()`
+preserves the results of tools already executed.
 
 `max_turns` counts model requests, not tool executions. `MaxTurnsExceeded`
-subclasses `AgentError` and carries the current `messages`. Tools requested on
-the last permitted turn are not executed. Passing `stream=` (even `False`)
-raises `TypeError`, matching `chat()`. Multiple-choice requests are unsupported.
+subclasses `AgentError`. Tools requested on the last permitted turn are not
+executed, and that assistant message is excluded from the exception's history.
+The exception retains those calls in `pending_calls` for diagnostics.
+Passing `stream=` (even `False`) raises `TypeError`, matching `chat()`.
+Multiple-choice requests are unsupported.
 The separate Phase 2 stream accumulator is retained for future streaming work.
 
 `AgentResult` contains `content` (string), `messages`, `turns`, `usage` (one entry
 per response), and the final response's `model` and `reasoning`. The printed
 summary adds token usage and cost across every turn. A total field is shown as
 `?` if any turn omits it; known partial cost is not presented as full cost.
-The result retains per-turn usage and the final response's model and reasoning.
 
 ## Startup configuration
 
@@ -87,10 +93,10 @@ The feedback message format is:
 
 The example prints all assistant/tool feedback, final text, turn count and the
 Phase 1 summary format with totals for the entire task. Offline replies omit
-model and token usage, so these
-summary fields show `None` / `?`. `--tools my-tools.json` and
-`--system-prompt my-system.md` replace the respective files. Omit `--offline` to use a real tool-capable model; live wording
-and call order may differ.
+model and token usage, so these summary fields show `None` / `?`.
+`--tools my-tools.json` and `--system-prompt my-system.md` replace the respective
+files. Omit `--offline` to use a real tool-capable model; live wording and call
+order may differ.
 
 ## Web example
 
@@ -118,7 +124,7 @@ JSON and extracted body text respectively. The text result is:
 Phase 2
 Define tools, execute calls, access APIs and web pages.
 ```
- Turn 2 returns:
+Turn 2 returns:
 
 ```text
 Agent Infra Cookbook is in Phase 2: define tools, execute calls, access APIs and web pages.
