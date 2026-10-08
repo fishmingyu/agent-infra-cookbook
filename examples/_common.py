@@ -1,5 +1,6 @@
 """Printing helpers shared by the examples."""
 
+import json
 import sys
 
 # Dim the thinking so it stands apart from the answer; skip colour when output goes to a file or pipe.
@@ -19,3 +20,27 @@ def print_summary(r: dict) -> None:
     print("finish_reason: ", r["finish_reason"])
     print("tokens:        ", tokens)
     print("cost:          ", "?" if cost is None else f"${cost:.7f}")
+
+
+def print_agent_result(result) -> None:
+    """Show feedback messages, then summarize usage across the whole task."""
+    print("---- conversation ----")
+    for message in result.messages:
+        if message["role"] in ("assistant", "tool"):
+            print(json.dumps(message, ensure_ascii=False))
+    print("---- final answer ----")
+    if result.reasoning:
+        print("reasoning:     ", DIM + result.reasoning + RESET)
+    print("content:       ", result.content)
+    print("model turns:   ", result.turns)
+    totals = {}
+    for field in ("prompt_tokens", "completion_tokens", "cost"):
+        values = [(usage or {}).get(field) for usage in result.usage]
+        if values and all(type(value) in (int, float) for value in values):
+            totals[field] = sum(values)
+    reasoning = [((usage or {}).get("completion_tokens_details") or {}).get("reasoning_tokens")
+                 for usage in result.usage]
+    if reasoning and all(type(value) in (int, float) for value in reasoning):
+        totals["completion_tokens_details"] = {"reasoning_tokens": sum(reasoning)}
+    print("---- task summary ----")
+    print_summary({"model": result.model, "finish_reason": "stop", "usage": totals})

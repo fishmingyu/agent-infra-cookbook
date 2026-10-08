@@ -20,22 +20,32 @@ Most agent tutorials start from an SDK and teach you how to call it. This projec
 
 ## Tutorial
 
-A step-by-step tutorial walking through each phase — what problem it solves, how it works, and why it is designed that way — is coming.
+Phase 2 adds tool definitions, execution and HTTP access; Phase 3 adds the
+agent loop and startup configuration. See [Phase 2](docs/phase2-tools.md),
+[Phase 3](docs/phase3-agent-loop.md) and the [roadmap](ROADMAP.md).
 
 ## Quickstart
 
-Requires Python 3.10+ and an [OpenRouter](https://openrouter.ai) API key. Run everything from the repository root.
+Requires Python 3.10+. Run everything from the repository root.
+For live examples, put your OpenRouter API key in the git-ignored `.env`:
 
 ```bash
-echo 'OPENROUTER_API_KEY=sk-or-...' > .env   # git-ignored, loaded by the examples
-python -m examples.01_chat                   # one call + field extraction
-python -m examples.02_stream                 # streaming
+echo 'OPENROUTER_API_KEY=sk-or-...' > .env
+python -m examples.01_chat                    # one call + extraction
+python -m examples.02_stream                  # streaming
+python -m examples.03_tools --offline         # Phase 2: one call + tool execution
+python -m examples.04_agent_loop --offline    # Phase 3: feedback loop
+python -m examples.05_web_tools --offline     # Phase 3: API + page tools
 ```
 
-Set `OPENROUTER_MODEL` in `.env` to pick a model (default: `deepseek/deepseek-v4.1-flash`).
+The `--offline` examples need no API key. Omit the flag to use OpenRouter with
+a model that supports function tools. Examples call `load_env()` explicitly;
+set `OPENROUTER_MODEL` to select a model and `OPENROUTER_BASE_URL` to override
+the endpoint.
 
-The tests run offline and need only `pytest` (`pip install pytest`):
+Tests run offline and need only `pytest`:
 
 ```bash
+python -m pip install pytest
 python -m pytest
 ```

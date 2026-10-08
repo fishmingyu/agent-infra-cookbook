@@ -1,0 +1,85 @@
+"""A bounded, synchronous chat -> tools -> feedback loop."""
+
+from copy import deepcopy
+from dataclasses import dataclass
+from typing import Callable
+
+from agent.client import chat
+from agent.errors import APIError, AgentError, ExtractionError, MaxTurnsExceeded
+from agent.extract import extract_response
+from agent.tools import ToolRegistry
+
+
+@dataclass
+class AgentResult:
+    content: str
+    messages: list[dict]
+    turns: int
+    usage: list[dict | None]
+    model: str | None = None
+    reasoning: str | None = None
+
+
+def run_agent(
+    messages: list[dict],
+    model: str,
+    tools: ToolRegistry,
+    *,
+    max_turns: int = 10,
+    chat_fn: Callable | None = None,
+    **params,
+) -> AgentResult:
+    """Run until a final answer, or raise on limits, API errors or bad protocol.
+
+    Tool exceptions are fed back so the model can correct a call. API failures
+    propagate without automatic retries. APIError and AgentError carry completed
+    history in `messages`, excluding the failed or unexecuted response.
+    `max_turns` bounds model requests; no tools run after the final budgeted turn.
+    Input messages are copied. `chat_fn` permits offline tests with scripted replies
+    and must treat the supplied history as read-only.
+    """
+    if isinstance(max_turns, bool) or not isinstance(max_turns, int) or max_turns < 1:
+        raise ValueError("max_turns must be a positive integer")
+    choices = params.get("n", 1)
+    if "stream" in params:
+        raise TypeError("do not pass stream=; run_agent() uses chat()")
+    if type(choices) is not int or choices != 1:
+        raise ValueError("run_agent requires single-choice responses")
+    history = deepcopy(messages)
+    usage: list[dict | None] = []
+    request = chat_fn or chat
+    definitions = tools.definitions()
+    options = {**params, **({"tools": definitions} if definitions else {})}
+
+    try:
+        for turn in range(1, max_turns + 1):
+            raw = request(messages=history, model=model, **options)
+            result = extract_response(raw, include_message=True)
+            message = result["message"]
+            if message.get("role") != "assistant":
+                raise ExtractionError("expected an assistant message")
+            answer, calls = result["content"], result["tool_calls"]
+            finish = result["finish_reason"]
+            if finish not in ("stop", "tool_calls"):
+                raise AgentError(f"model did not finish normally: {finish}")
+            if result["refusal"]:
+                raise AgentError(f"model refused: {result['refusal']}")
+            if calls and turn == max_turns:
+                raise MaxTurnsExceeded(history, max_turns, pending_calls=calls)
+            if not calls:
+                if finish != "stop":
+                    raise AgentError(f"model stopped without a final answer: {finish}")
+                if not answer:
+                    raise AgentError("model stopped without final answer text")
+            history.append(message)
+            usage.append(result["usage"])
+            if calls:
+                history.extend(tools.execute(call) for call in calls)
+                continue
+            return AgentResult(
+                answer, history, turn, usage,
+                model=result["model"], reasoning=result["reasoning"],
+            )
+    except (APIError, AgentError) as error:
+        error.messages = history
+        raise

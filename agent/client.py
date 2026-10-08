@@ -10,16 +10,15 @@ import http.client
 import json
 import os
 import re
-import urllib.error
 import urllib.parse
 import urllib.request
-from contextlib import contextmanager
 from typing import Iterable, Iterator
 
-from agent.errors import APIConnectionError, APITimeoutError, ConfigError, ExtractionError, status_error
+from agent.errors import APIConnectionError, ConfigError, ExtractionError, status_error, translate_errors
 from agent.extract import check_error, parse
 
 DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
+DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 USER_AGENT = "agent-infra-cookbook/0.1.0"
 
 
@@ -45,33 +44,6 @@ class _NoRedirects(urllib.request.HTTPRedirectHandler):
 
 
 _opener = urllib.request.build_opener(_NoRedirects)
-
-
-@contextmanager
-def _translate_errors():
-    """Turn whatever urllib / http.client / socket raise into our own errors.
-
-    Order matters: HTTPError is a URLError, and URLError and TimeoutError are
-    both OSErrors, so the specific cases must come first.
-    """
-    try:
-        yield
-    except urllib.error.HTTPError as e:
-        try:
-            body = e.read().decode("utf-8", errors="replace")
-        except (OSError, http.client.HTTPException):
-            body = ""  # the error body itself could not be read; the status code is still useful
-        finally:
-            e.close()  # the exception we raise still refers to `e`; do not let it hold the connection
-        raise status_error(e.code, body) from None
-    except urllib.error.URLError as e:
-        if isinstance(e.reason, TimeoutError):
-            raise APITimeoutError(f"connect timed out: {e.reason}") from e
-        raise APIConnectionError(f"cannot connect: {e.reason}") from e
-    except TimeoutError as e:
-        raise APITimeoutError(f"read timed out: {e}") from e
-    except (OSError, http.client.HTTPException) as e:
-        raise APIConnectionError(f"connection failed: {e!r}") from e
 
 
 def _api_key(api_key: str | None) -> str:
@@ -159,7 +131,7 @@ def chat(
     sending a little data in time can make a call last longer.
     """
     req = _build_request(messages, model, False, base_url, api_key, params)
-    with _translate_errors(), _opener.open(req, timeout=timeout) as resp:
+    with translate_errors(), _opener.open(req, timeout=timeout) as resp:
         return _decode(resp.read())
 
 
@@ -191,7 +163,7 @@ def chat_stream(
 
 
 def _stream_lines(req: urllib.request.Request, timeout: float) -> Iterator[str]:
-    with _translate_errors(), _opener.open(req, timeout=timeout) as resp:
+    with translate_errors(), _opener.open(req, timeout=timeout) as resp:
         content_type = resp.headers.get_content_type()
         if content_type != "text/event-stream":
             # Not a stream at all: most likely an error reported as plain JSON, or a proxy's HTML page.

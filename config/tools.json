@@ -1,0 +1,57 @@
+[
+  {
+    "name": "add",
+    "description": "Add two finite numbers.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "number"
+        },
+        "b": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "a",
+        "b"
+      ],
+      "additionalProperties": false
+    },
+    "handler": "agent.builtin_tools:add"
+  },
+  {
+    "name": "get_json",
+    "description": "Read JSON from an HTTP API.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "handler": "agent.builtin_tools:read_json"
+  },
+  {
+    "name": "get_text",
+    "description": "Read text or the body text of a web page; oversized pages are truncated.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "handler": "agent.builtin_tools:read_text"
+  }
+]

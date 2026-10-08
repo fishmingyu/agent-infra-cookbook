@@ -6,14 +6,15 @@
 - [x] Streaming (SSE)
 
 ## Phase 2: Tools
-- [ ] Tool definition (JSON Schema)
-- [ ] Tool execution
-- [ ] External APIs & web access
+- [x] Tool definition (JSON Schema)
+- [x] Tool execution
+- [x] External APIs & web access
 
 ## Phase 3: Agent Loop
-- [ ] Call → execute → feed back
-- [ ] Stop conditions
-- [ ] Error handling
+- [x] Call → execute → feed back
+- [x] Stop conditions
+- [x] Error handling
+- [x] Startup configuration
 
 ## Phase 4: Context
 - [ ] Conversation history

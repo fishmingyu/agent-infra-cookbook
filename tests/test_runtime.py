@@ -1,0 +1,105 @@
+"""Explicit file loading, full replacements and configuration reaching the loop."""
+
+import json
+import os
+
+import pytest
+
+from agent import DEFAULT_MODEL, Agent, ConfigError, Tool, ToolRegistry
+from agent.runtime import DEFAULT_SYSTEM_PROMPT_PATH
+
+
+@pytest.fixture
+def files(tmp_path):
+    tools = tmp_path / "tools.json"
+    prompt = tmp_path / "system.md"
+    tools.write_text(json.dumps([{"name": "sum", "description": "Add", "parameters": {},
+                                 "handler": "agent.builtin_tools:add"}]))
+    prompt.write_text("Custom system instructions.\n")
+    return tools, prompt
+
+
+def reply(content="done", calls=None):
+    message = {"role": "assistant", "content": content}
+    if calls:
+        message["tool_calls"] = calls
+    return json.dumps({"choices": [{"message": message, "finish_reason": "tool_calls" if calls else "stop"}]})
+
+
+def test_default_files_work_outside_repository(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    agent = Agent.from_files()
+    assert [t["function"]["name"] for t in agent.tools.definitions()] == ["add", "get_json", "get_text"]
+    assert agent.system_prompt == DEFAULT_SYSTEM_PROMPT_PATH.read_text(encoding="utf-8-sig").strip()
+
+
+def test_loaded_files_reach_loop_and_are_read_only_at_startup(files, tmp_path, monkeypatch):
+    tools, prompt = files
+    monkeypatch.chdir(tmp_path.parent)
+    agent = Agent.from_files(tools, prompt, model="configured-model")
+    calls = []
+    def respond(messages, model, tools):
+        calls.append(messages)
+        assert model == "configured-model"
+        assert tools[0]["function"]["name"] == "sum"
+        assert messages[:2] == [{"role": "system", "content": "Custom system instructions."},
+                                {"role": "user", "content": "Add 2 and 3."}]
+        if len(calls) == 1:
+            return reply(None, [{"id": "sum", "type": "function", "function": {
+                "name": "sum", "arguments": '{"a":2,"b":3}',
+            }}])
+        assert messages[-1] == {"role": "tool", "tool_call_id": "sum", "content": "5"}
+        return reply("5")
+    tools.unlink()
+    prompt.unlink()
+    assert agent.run("Add 2 and 3.", chat_fn=respond).content == "5"
+    assert agent.run("Another task", chat_fn=lambda **kwargs: reply()).content == "done"
+
+
+def test_complete_override_reads_no_files(tmp_path):
+    custom = Tool("custom", "Custom", {}, lambda: "custom")
+    agent = Agent.from_files(tmp_path / "missing.json", tmp_path / "missing.md",
+                             tools=[custom], system_prompt="Only mine.")
+    assert agent.tools.definitions()[0]["function"]["name"] == "custom"
+    assert agent.system_prompt == "Only mine."
+
+
+def test_empty_direct_configuration_needs_no_files(monkeypatch):
+    monkeypatch.setattr("pathlib.Path.read_text", lambda *a, **k: pytest.fail("unexpected read"))
+    agent = Agent(tools=[], system_prompt="")
+    def respond(messages, **kwargs):
+        assert messages == [{"role": "user", "content": "Task"}]
+        assert "tools" not in kwargs
+        return reply()
+    assert agent.run("Task", chat_fn=respond).content == "done"
+
+
+def test_partial_overrides_skip_only_the_replaced_file(files, tmp_path):
+    tools, prompt = files
+    agent = Agent.from_files(tmp_path / "missing.json", prompt, tools=ToolRegistry())
+    assert agent.tools.definitions() == [] and agent.system_prompt == "Custom system instructions."
+    agent = Agent.from_files(tools, tmp_path / "missing.md", system_prompt="")
+    assert agent.system_prompt == "" and agent.tools.definitions()[0]["function"]["name"] == "sum"
+
+
+def test_load_errors_have_one_context_layer(files):
+    tools, prompt = files
+    tools.write_text("{")
+    with pytest.raises(ConfigError, match="cannot load tools"):
+        Agent.from_files(tools, prompt)
+    with pytest.raises(ConfigError, match="cannot load system prompt"):
+        Agent.from_files(tools, prompt.parent / "missing.md", tools=[])
+    prompt.write_bytes(b"\xff")
+    with pytest.raises(ConfigError, match="cannot load system prompt"):
+        Agent.from_files(system_prompt_path=prompt, tools=[])
+
+
+def test_startup_does_not_load_dotenv(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("OPENROUTER_MODEL", raising=False)
+    (tmp_path / ".env").write_text("OPENROUTER_MODEL=hidden-model\n")
+    assert Agent.from_files().model == DEFAULT_MODEL
+    assert "OPENROUTER_MODEL" not in os.environ
+    monkeypatch.setenv("OPENROUTER_MODEL", "environment-model")
+    assert Agent().model == "environment-model"
+    assert Agent(model="explicit-model").model == "explicit-model"

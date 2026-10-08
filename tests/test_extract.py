@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from agent.errors import APIStatusError, ExtractionError, InternalServerError
@@ -93,6 +95,14 @@ def test_model_and_reasoning():
     assert extract_response('{"choices":[{"message":{"content":"Hi"}}]}')["reasoning"] is None
 
 
+def test_refusal_is_separate_from_answer_content():
+    message = {"role": "assistant", "content": None, "refusal": "I cannot answer that request."}
+    result = extract_response(json.dumps({"choices": [{"message": message, "finish_reason": "stop"}]}))
+    assert result["content"] is None
+    assert result["refusal"] == message["refusal"]
+    assert extract_response(PLAIN)["refusal"] is None
+
+
 CHOICE_ERROR = (
     '{"model":"m/x","choices":[{"index":0,"finish_reason":"error",'
     '"message":{"role":"assistant","content":"Python is a"},'
@@ -110,3 +120,37 @@ def test_choice_error_raises_with_partial_answer():
     assert e.value.partial["content"] == "Python is a"
     assert e.value.partial["finish_reason"] == "error"
     assert e.value.partial["model"] == "m/x"
+
+
+def test_tool_calls_with_null_content():
+    calls = [{"id": "a", "type": "function", "function": {"name": "add", "arguments": '{"a":1,"b":2}'}}]
+    result = extract_response(json.dumps({"choices": [{"index": 0,
+        "message": {"role": "assistant", "content": None, "tool_calls": calls}, "finish_reason": "tool_calls"}]}))
+    assert result["content"] is None
+    assert result["tool_calls"] == calls
+
+
+@pytest.mark.parametrize("calls", [
+    False, "not-list", [None],
+    [{"id": "", "type": "function", "function": {"name": "add", "arguments": "{}"}}],
+    [{"id": "a", "type": "other", "function": {"name": "add", "arguments": "{}"}}],
+    [{"id": "a", "type": "function", "function": {"name": "", "arguments": "{}"}}],
+    [{"id": "a", "type": "function", "function": {"name": "add", "arguments": {}}}],
+    [{"id": "a", "type": "function", "function": {"name": "add", "arguments": "{}"}}] * 2,
+])
+def test_invalid_tool_call_batches(calls):
+    raw = json.dumps({"choices": [{"message": {"tool_calls": calls}}]})
+    with pytest.raises(ExtractionError):
+        extract_response(raw)
+
+
+def test_choice_error_with_incomplete_tool_call_keeps_provider_error():
+    data = json.loads(CHOICE_ERROR)
+    calls = [{"type": "function", "function": {"arguments": "{"}}]
+    data["choices"][0]["message"]["tool_calls"] = calls
+    with pytest.raises(InternalServerError) as caught:
+        extract_response(json.dumps(data))
+    assert caught.value.status == 502
+    assert caught.value.message == "Provider disconnected"
+    assert caught.value.partial["content"] == "Python is a"
+    assert caught.value.partial["tool_calls"] == calls
