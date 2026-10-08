@@ -7,8 +7,8 @@ not require the Phase 3 agent loop or startup wrapper.
 ## Definition and registration
 
 A `Tool` pairs a name, description, JSON Schema and Python handler. Schemas are
-sent unchanged to the model. `ToolRegistry` checks JSON object arguments and
-Python signatures; handlers validate their own values. It does not implement
+sent unchanged to the model. `ToolRegistry` checks JSON object arguments; Python
+checks call signatures, and handlers validate their own values. It does not implement
 a full JSON Schema validator.
 
 Registrations live in `config/tools.json`, separate from example inputs:

@@ -91,3 +91,41 @@ model and token usage, so these
 summary fields show `None` / `?`. `--tools my-tools.json` and
 `--system-prompt my-system.md` replace the respective files. Omit `--offline` to use a real tool-capable model; live wording
 and call order may differ.
+
+## Web example
+
+```bash
+python -m examples.05_web_tools --offline
+python -m examples.05_web_tools --api-url https://example.com/api/project --page-url https://example.com/handbook
+```
+
+The task is `Read the JSON API at <api_url> and the page at <page_url>.` Offline
+mode starts a local HTTP fixture in `examples/_offline.py` and makes real HTTP
+tool requests. It returns the following data:
+
+```json
+{"name": "Agent Infra Cookbook", "phase": 2}
+```
+
+```html
+<html><body><h1>Phase 2</h1><p>Define tools, execute calls, access APIs and web pages.</p></body></html>
+```
+
+Turn 1 requests `get_json` and `get_text`. The tool results contain serialized
+JSON and extracted body text respectively. The text result is:
+
+```text
+Phase 2
+Define tools, execute calls, access APIs and web pages.
+```
+ Turn 2 returns:
+
+```text
+Agent Infra Cookbook is in Phase 2: define tools, execute calls, access APIs and web pages.
+```
+
+The fixture describes the Phase 2 tool layer; the loop demonstrating it is
+Phase 3. Live defaults use GitHub's CPython API and `https://www.python.org/`.
+The [HTTP safety boundaries](phase2-tools.md#safety-boundaries-phase-5) apply to
+all web calls; private-address restrictions and prompt-injection defenses
+remain Phase 5 work.
