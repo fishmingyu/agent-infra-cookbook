@@ -10,6 +10,7 @@ from agent.errors import (
     InternalServerError,
     RateLimitError,
 )
+from agent.env import load_env
 
 __all__ = [
     "APIConnectionError",
@@ -22,4 +23,5 @@ __all__ = [
     "InternalServerError",
     "RateLimitError",
     "chat",
+    "load_env",
 ]
