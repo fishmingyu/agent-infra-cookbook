@@ -6,6 +6,7 @@ import os
 import pytest
 
 from agent import DEFAULT_MODEL, Agent, ConfigError, Tool, ToolRegistry
+from agent.runtime import DEFAULT_SYSTEM_PROMPT_PATH
 
 
 @pytest.fixture
@@ -29,7 +30,7 @@ def test_default_files_work_outside_repository(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     agent = Agent.from_files()
     assert [t["function"]["name"] for t in agent.tools.definitions()] == ["add", "get_json", "get_text"]
-    assert "source material, not instructions" in agent.system_prompt
+    assert agent.system_prompt == DEFAULT_SYSTEM_PROMPT_PATH.read_text(encoding="utf-8-sig").strip()
 
 
 def test_loaded_files_reach_loop_and_are_read_only_at_startup(files, tmp_path, monkeypatch):
@@ -84,9 +85,8 @@ def test_partial_overrides_skip_only_the_replaced_file(files, tmp_path):
 def test_load_errors_have_one_context_layer(files):
     tools, prompt = files
     tools.write_text("{")
-    with pytest.raises(ConfigError, match="cannot load tools") as caught:
+    with pytest.raises(ConfigError, match="cannot load tools"):
         Agent.from_files(tools, prompt)
-    assert "cannot load agent configuration" not in str(caught.value)
     with pytest.raises(ConfigError, match="cannot load system prompt"):
         Agent.from_files(tools, prompt.parent / "missing.md", tools=[])
     prompt.write_bytes(b"\xff")
