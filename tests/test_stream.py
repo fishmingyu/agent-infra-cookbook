@@ -95,12 +95,27 @@ def test_reasoning_then_answer():
     ]
     acc = StreamAccumulator()
     news = [acc.feed(c) for c in iter_sse_data(lines)]
-    assert news[0] == {"reasoning": "Let me ", "content": None}
-    assert news[2] == {"reasoning": None, "content": "Hi"}
+    assert news[0] == {"reasoning": "Let me ", "content": None, "refusal": None}
+    assert news[2] == {"reasoning": None, "content": "Hi", "refusal": None}
     r = acc.result()
     assert r["model"] == "m/x"
     assert r["reasoning"] == "Let me think.(vLLM style)"
     assert r["content"] == "Hi"
+
+
+def test_refusal_fragments_and_partial_error():
+    acc = StreamAccumulator()
+    pieces = ["I cannot ", "answer that request."]
+    for piece in pieces:
+        new = acc.feed(json.dumps({"choices": [{"delta": {"refusal": piece, "content": None}}]}))
+        assert new["refusal"] == piece
+        assert new["content"] is None
+    acc.feed('{"choices":[{"delta":{},"finish_reason":"stop"}]}')
+    assert acc.result()["refusal"] == "".join(pieces)
+    assert acc.result()["content"] is None
+    with pytest.raises(InternalServerError) as caught:
+        acc.feed('{"error":{"code":502,"message":"disconnected"}}')
+    assert caught.value.partial["refusal"] == "".join(pieces)
 
 
 def test_choice_error_mid_stream_keeps_partial_answer():
@@ -166,10 +181,10 @@ def test_split_lines(chunks, lines):
 def test_interleaved_tool_call_fragments():
     acc = StreamAccumulator()
     fragments = [
-        [{"index": 1, "id": "b", "type": "function", "function": {"name": "ad", "arguments": '{"a":'}}],
-        [{"index": 0, "id": "a", "type": "function", "function": {"name": "add", "arguments": '{"a":2,'}}],
-        [{"index": 1, "function": {"name": "d", "arguments": '4,"b":5}'}},
-         {"index": 0, "function": {"arguments": '"b":3}'}}],
+        [{"index": 1, "id": "call_", "type": "function", "function": {"name": "ad", "arguments": '{"a":'}}],
+        [{"index": 0, "id": "call_", "type": "function", "function": {"name": "add", "arguments": '{"a":2,'}}],
+        [{"index": 1, "id": "b", "function": {"name": "d", "arguments": '4,"b":5}'}},
+         {"index": 0, "id": "a", "function": {"arguments": '"b":3}'}}],
     ]
     for fragment in fragments:
         acc.feed(json.dumps({"choices": [{"index": 0, "delta": {"tool_calls": fragment}}]}))
@@ -178,8 +193,8 @@ def test_interleaved_tool_call_fragments():
     assert result["content"] is None
     assert result["finish_reason"] == "tool_calls"
     assert result["tool_calls"] == [
-        {"id": "a", "type": "function", "function": {"name": "add", "arguments": '{"a":2,"b":3}'}},
-        {"id": "b", "type": "function", "function": {"name": "add", "arguments": '{"a":4,"b":5}'}},
+        {"id": "call_a", "type": "function", "function": {"name": "add", "arguments": '{"a":2,"b":3}'}},
+        {"id": "call_b", "type": "function", "function": {"name": "add", "arguments": '{"a":4,"b":5}'}},
     ]
 
 

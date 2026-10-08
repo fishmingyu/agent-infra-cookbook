@@ -14,7 +14,8 @@ load_env()
 MODEL = os.environ.get("OPENROUTER_MODEL", DEFAULT_MODEL)
 
 acc = StreamAccumulator()
-section = None  # "reasoning" or "content": which heading we are printing under
+section = None  # which output heading we are printing under
+headings = {"reasoning": "thinking", "content": "answer", "refusal": "refusal"}
 # closing() releases the connection however the block is left, even on an early break or error.
 with closing(chat_stream([{"role": "user", "content": "Count from 1 to 10, one number per line."}], model=MODEL)) as lines:
     for chunk in iter_sse_data(lines):
@@ -22,7 +23,7 @@ with closing(chat_stream([{"role": "user", "content": "Count from 1 to 10, one n
             if not text:
                 continue
             if kind != section:
-                print(("\n" if section else "") + ("---- thinking ----" if kind == "reasoning" else "---- answer ----"))
+                print(("\n" if section else "") + f"---- {headings[kind]} ----")
                 section = kind
             print(DIM + text + RESET if kind == "reasoning" else text, end="", flush=True)
 

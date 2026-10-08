@@ -18,7 +18,7 @@ from itertools import chain
 from typing import Iterable, Iterator
 
 from agent.errors import APIConnectionError, ExtractionError
-from agent.extract import as_object, content_text, first_choice, parse, raise_error, reasoning_text
+from agent.extract import as_object, content_text, first_choice, parse, raise_error, reasoning_text, refusal_text
 
 
 def iter_sse_data(lines: Iterable[str]) -> Iterator[str]:
@@ -61,13 +61,14 @@ class StreamAccumulator:
     def __init__(self):
         self._reasoning: list[str] = []
         self._text: list[str] = []
+        self._refusal: list[str] = []
         self._tool_calls: dict[int, dict] = {}
         self.model: str | None = None
         self.finish_reason: str | None = None
         self.usage: dict | None = None
 
     def feed(self, chunk: str) -> dict:
-        """Absorb one chunk. Returns what is new in it: {"reasoning": ..., "content": ...},
+        """Absorb one chunk. Returns new reasoning, content and refusal pieces,
         each a string or None."""
         data = parse(chunk)
         if error := data.get("error"):
@@ -75,7 +76,7 @@ class StreamAccumulator:
         self.usage = data.get("usage") or self.usage
         self.model = data.get("model") or self.model
 
-        new = {"reasoning": None, "content": None}
+        new = {"reasoning": None, "content": None, "refusal": None}
         choice = first_choice(data)
         if choice is None:
             return new
@@ -102,7 +103,7 @@ class StreamAccumulator:
                 "id": "", "type": "function", "function": {"name": "", "arguments": ""},
             })
             if fragment.get("id"):
-                call["id"] = fragment["id"]
+                call["id"] += fragment["id"]
             for key in ("name", "arguments"):
                 call["function"][key] += function.get(key) or ""
         if reasoning := reasoning_text(delta):
@@ -111,6 +112,9 @@ class StreamAccumulator:
         if text := content_text(delta.get("content")):
             self._text.append(text)
             new["content"] = text
+        if refusal := refusal_text(delta):
+            self._refusal.append(refusal)
+            new["refusal"] = refusal
         if error := choice.get("error"):
             raise_error(error, chunk, partial=self.result())
         return new
@@ -121,6 +125,7 @@ class StreamAccumulator:
             "model": self.model,
             "reasoning": "".join(self._reasoning) or None,
             "content": "".join(self._text) or None,
+            "refusal": "".join(self._refusal) or None,
             "tool_calls": [self._tool_calls[i] for i in sorted(self._tool_calls)],
             "finish_reason": self.finish_reason,
             "usage": self.usage,

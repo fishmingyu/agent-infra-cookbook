@@ -95,6 +95,14 @@ def test_model_and_reasoning():
     assert extract_response('{"choices":[{"message":{"content":"Hi"}}]}')["reasoning"] is None
 
 
+def test_refusal_is_separate_from_answer_content():
+    message = {"role": "assistant", "content": None, "refusal": "I cannot answer that request."}
+    result = extract_response(json.dumps({"choices": [{"message": message, "finish_reason": "stop"}]}))
+    assert result["content"] is None
+    assert result["refusal"] == message["refusal"]
+    assert extract_response(PLAIN)["refusal"] is None
+
+
 CHOICE_ERROR = (
     '{"model":"m/x","choices":[{"index":0,"finish_reason":"error",'
     '"message":{"role":"assistant","content":"Python is a"},'

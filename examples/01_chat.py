@@ -17,4 +17,6 @@ print("---- extracted ----")
 if r["reasoning"]:
     print("reasoning:     ", DIM + r["reasoning"] + RESET)
 print("content:       ", r["content"])
+if r["refusal"]:
+    print("refusal:       ", r["refusal"])
 print_summary(r)

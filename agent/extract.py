@@ -1,7 +1,7 @@
 """Pull the fields we need out of a response body.
 
 The body (or, when streaming, each SSE chunk) is parsed with `json.loads`,
-then we read the few fields we care about: model, reasoning, content, tool_calls,
+then we read the few fields we care about: model, reasoning, content, refusal, tool_calls,
 finish_reason, usage and error. Only the first choice (`index` 0) is used.
 """
 
@@ -74,6 +74,12 @@ def reasoning_text(message: dict) -> str | None:
     return value if isinstance(value, str) else None
 
 
+def refusal_text(message: dict) -> str | None:
+    """Refusals are separate from ordinary answer content."""
+    value = message.get("refusal")
+    return value if isinstance(value, str) else None
+
+
 def extract_response(text: str, *, include_message: bool = False) -> dict:
     """Extract choice 0, optionally keeping the full message for tool feedback."""
     data = parse(text)
@@ -85,6 +91,7 @@ def extract_response(text: str, *, include_message: bool = False) -> dict:
         "model": data.get("model"),
         "reasoning": reasoning_text(message),
         "content": content_text(message.get("content")),
+        "refusal": refusal_text(message),
         "tool_calls": calls or [],
         "finish_reason": choice.get("finish_reason"),
         "usage": data.get("usage"),
