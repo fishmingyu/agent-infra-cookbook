@@ -2,11 +2,11 @@
 
 import os
 
-from agent import chat, extract_response, load_env
+from agent import DEFAULT_MODEL, chat, extract_response, load_env
 from examples._common import DIM, RESET, print_summary
 
 load_env()
-MODEL = os.environ.get("OPENROUTER_MODEL", "deepseek/deepseek-v4.1-flash")
+MODEL = os.environ.get("OPENROUTER_MODEL", DEFAULT_MODEL)
 
 raw = chat([{"role": "user", "content": "Say hello in one short sentence."}], model=MODEL)
 print("---- raw body ----")

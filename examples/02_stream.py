@@ -7,11 +7,11 @@ and printed dimmed under its own heading.
 import os
 from contextlib import closing
 
-from agent import StreamAccumulator, chat_stream, iter_sse_data, load_env
+from agent import DEFAULT_MODEL, StreamAccumulator, chat_stream, iter_sse_data, load_env
 from examples._common import DIM, RESET, print_summary
 
 load_env()
-MODEL = os.environ.get("OPENROUTER_MODEL", "deepseek/deepseek-v4.1-flash")
+MODEL = os.environ.get("OPENROUTER_MODEL", DEFAULT_MODEL)
 
 acc = StreamAccumulator()
 section = None  # "reasoning" or "content": which heading we are printing under

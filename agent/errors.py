@@ -1,7 +1,9 @@
-"""Errors raised while talking to the API (a misused argument raises the usual TypeError).
+"""Shared errors for configuration, HTTP and response parsing.
+
+A misused argument raises the usual TypeError instead.
 
     APIError
-    ├── ConfigError               required setting missing (e.g. API key)
+    ├── ConfigError               missing or invalid startup settings
     ├── APIConnectionError        no usable response (DNS, refused, dropped)
     │   └── APITimeoutError
     ├── APIStatusError            the server answered with an error
@@ -11,7 +13,10 @@
     └── ExtractionError           response text we could not parse
 """
 
+import http.client
 import json
+import urllib.error
+from contextlib import contextmanager
 
 
 class APIError(Exception):
@@ -19,7 +24,7 @@ class APIError(Exception):
 
 
 class ConfigError(APIError):
-    """A required setting, such as the API key, is missing."""
+    """A required setting is missing or the startup configuration is invalid."""
 
 
 class APIConnectionError(APIError):
@@ -62,6 +67,34 @@ class InternalServerError(APIStatusError):
 
 class ExtractionError(APIError):
     """The response arrived but its body could not be parsed."""
+
+
+@contextmanager
+def translate_errors(*, max_error_bytes: int | None = None):
+    """Map shared urllib / HTTP failures to the APIError hierarchy.
+
+    HTTPError is a URLError, and URLError and TimeoutError are OSErrors,
+    so the more specific exceptions must be handled first.
+    """
+    try:
+        yield
+    except urllib.error.HTTPError as e:
+        try:
+            raw = e.read() if max_error_bytes is None else e.read(max_error_bytes)
+            body = raw.decode("utf-8", errors="replace")
+        except (OSError, http.client.HTTPException):
+            body = ""  # the error body itself could not be read; the status code is still useful
+        finally:
+            e.close()  # the exception we raise still refers to `e`; do not let it hold the connection
+        raise status_error(e.code, body) from None
+    except urllib.error.URLError as e:
+        if isinstance(e.reason, TimeoutError):
+            raise APITimeoutError(f"connect timed out: {e.reason}") from e
+        raise APIConnectionError(f"cannot connect: {e.reason}") from e
+    except TimeoutError as e:
+        raise APITimeoutError(f"read timed out: {e}") from e
+    except (OSError, http.client.HTTPException) as e:
+        raise APIConnectionError(f"connection failed: {e!r}") from e
 
 
 def _message_from(body: str) -> str:

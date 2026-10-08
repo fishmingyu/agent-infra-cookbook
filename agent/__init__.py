@@ -1,4 +1,5 @@
-from agent.client import chat, chat_stream
+from agent.client import DEFAULT_MODEL, chat, chat_stream
+from agent.env import load_env
 from agent.errors import (
     APIConnectionError,
     APIError,
@@ -10,7 +11,6 @@ from agent.errors import (
     InternalServerError,
     RateLimitError,
 )
-from agent.env import load_env
 from agent.extract import extract_response
 from agent.stream import StreamAccumulator, iter_sse_data
 
@@ -21,6 +21,7 @@ __all__ = [
     "APITimeoutError",
     "AuthenticationError",
     "ConfigError",
+    "DEFAULT_MODEL",
     "ExtractionError",
     "InternalServerError",
     "RateLimitError",
