@@ -23,7 +23,7 @@ data: {"choices":[{"delta":{"content":"after done, must be ignored"}}]}
 
 def run(lines):
     acc = StreamAccumulator()
-    deltas = [d for chunk in iter_sse_data(lines) if (d := acc.feed(chunk))]
+    deltas = [d for chunk in iter_sse_data(lines) if (d := acc.feed(chunk)["content"])]
     return deltas, acc.result()
 
 
@@ -68,3 +68,21 @@ def test_other_choices_are_not_mixed_in():
     deltas, r = run(lines)
     assert deltas == ["A", "B"]
     assert r["content"] == "AB"
+
+
+def test_reasoning_then_answer():
+    lines = [
+        'data: {"model":"m/x","choices":[{"delta":{"content":"","reasoning":"Let me "}}]}', "",
+        'data: {"model":"m/x","choices":[{"delta":{"content":"","reasoning":"think."}}]}', "",
+        'data: {"model":"m/x","choices":[{"delta":{"content":"Hi","reasoning":null}}]}', "",
+        'data: {"model":"m/x","choices":[{"delta":{"reasoning_content":"(vLLM style)"}}]}', "",
+        "data: [DONE]", "",
+    ]
+    acc = StreamAccumulator()
+    news = [acc.feed(c) for c in iter_sse_data(lines)]
+    assert news[0] == {"reasoning": "Let me ", "content": None}
+    assert news[2] == {"reasoning": None, "content": "Hi"}
+    r = acc.result()
+    assert r["model"] == "m/x"
+    assert r["reasoning"] == "Let me think.(vLLM style)"
+    assert r["content"] == "Hi"

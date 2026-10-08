@@ -10,14 +10,15 @@ An SSE stream is plain text split into events by blank lines:
     data: [DONE]
 
 Each `data:` payload is one chunk carrying a small piece of the answer; we
-join the pieces back together.
+join the pieces back together. Reasoning models first stream their thinking
+(`delta.reasoning`, with empty `content`), then the answer itself.
 """
 
 from itertools import chain
 from typing import Iterable, Iterator
 
 from agent.errors import APIConnectionError
-from agent.extract import as_object, check_error, content_text, first_choice, parse
+from agent.extract import as_object, check_error, content_text, first_choice, parse, reasoning_text
 
 
 def iter_sse_data(lines: Iterable[str]) -> Iterator[str]:
@@ -45,33 +46,43 @@ def iter_sse_data(lines: Iterable[str]) -> Iterator[str]:
 
 
 class StreamAccumulator:
-    """Feed chunks in; get text deltas out and the full result at the end."""
+    """Feed chunks in; get the new pieces out and the full result at the end."""
 
     def __init__(self):
+        self._reasoning: list[str] = []
         self._text: list[str] = []
+        self.model: str | None = None
         self.finish_reason: str | None = None
         self.usage: dict | None = None
 
-    def feed(self, chunk: str) -> str | None:
-        """Absorb one chunk. Returns the new text in it, if any."""
+    def feed(self, chunk: str) -> dict:
+        """Absorb one chunk. Returns what is new in it: {"reasoning": ..., "content": ...},
+        each a string or None."""
         data = parse(chunk)
         check_error(data, chunk)
         self.usage = data.get("usage") or self.usage
+        self.model = data.get("model") or self.model
 
+        new = {"reasoning": None, "content": None}
         choice = first_choice(data)
         if choice is None:
-            return None
+            return new
         self.finish_reason = choice.get("finish_reason") or self.finish_reason
 
-        text = content_text(as_object(choice.get("delta"), "delta").get("content"))
-        if text:
+        delta = as_object(choice.get("delta"), "delta")
+        if reasoning := reasoning_text(delta):
+            self._reasoning.append(reasoning)
+            new["reasoning"] = reasoning
+        if text := content_text(delta.get("content")):
             self._text.append(text)
-            return text
-        return None
+            new["content"] = text
+        return new
 
     def result(self) -> dict:
         """Same shape as `extract_response` gives for a non-streaming call."""
         return {
+            "model": self.model,
+            "reasoning": "".join(self._reasoning) or None,
             "content": "".join(self._text) or None,
             "finish_reason": self.finish_reason,
             "usage": self.usage,

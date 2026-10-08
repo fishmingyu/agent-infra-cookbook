@@ -1,8 +1,8 @@
 """Pull the fields we need out of a response body.
 
 The body (or, when streaming, each SSE chunk) is parsed with `json.loads`,
-then we read the few fields we care about: content, finish_reason, usage
-and error. Only the first choice (`index` 0) is used.
+then we read the few fields we care about: model, reasoning, content,
+finish_reason, usage and error. Only the first choice (`index` 0) is used.
 """
 
 import json
@@ -58,6 +58,13 @@ def content_text(content) -> str | None:
     raise ExtractionError(f"unexpected `content` of type {type(content).__name__}")
 
 
+def reasoning_text(message: dict) -> str | None:
+    """A reasoning model's thinking. OpenRouter calls it `reasoning`; some
+    OpenAI-compatible servers (vLLM, DeepSeek) call it `reasoning_content`."""
+    value = message.get("reasoning") or message.get("reasoning_content")
+    return value if isinstance(value, str) else None
+
+
 def extract_response(text: str) -> dict:
     """All the fields we need from a non-streaming response body."""
     data = parse(text)
@@ -65,6 +72,8 @@ def extract_response(text: str) -> dict:
     choice = first_choice(data) or {}
     message = as_object(choice.get("message"), "message")
     return {
+        "model": data.get("model"),
+        "reasoning": reasoning_text(message),
         "content": content_text(message.get("content")),
         "finish_reason": choice.get("finish_reason"),
         "usage": data.get("usage"),

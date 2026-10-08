@@ -80,3 +80,10 @@ def test_odd_shapes_are_tolerated(text, content):
 def test_wrong_shapes_raise_extraction_error(text):
     with pytest.raises(ExtractionError):
         extract_response(text)
+
+
+def test_model_and_reasoning():
+    text = '{"model":"m/x","choices":[{"message":{"content":"Hi","reasoning":"Let me think."}}]}'
+    r = extract_response(text)
+    assert (r["model"], r["reasoning"], r["content"]) == ("m/x", "Let me think.", "Hi")
+    assert extract_response('{"choices":[{"message":{"content":"Hi"}}]}')["reasoning"] is None
