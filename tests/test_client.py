@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from agent.client import chat
+from agent.client import chat, chat_stream
 from agent.errors import (
     APIConnectionError,
     APIStatusError,
@@ -42,6 +42,10 @@ def serve_once(reply: bytes = b"", delay: float = 0) -> tuple[str, list[bytes]]:
 def response(status: str, body: bytes, content_length: int | None = None, content_type: str = "application/json") -> bytes:
     length = len(body) if content_length is None else content_length
     return f"HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {length}\r\n\r\n".encode() + body
+
+
+def sse_response(body: bytes, content_length: int | None = None) -> bytes:
+    return response("200 OK", body, content_length, content_type="text/event-stream")
 
 
 def call(base_url, timeout=5.0):
@@ -92,15 +96,47 @@ def test_timeout_waiting_for_headers():
         call(base_url, timeout=0.2)
 
 
+def test_stream_timeout_mid_body():
+    base_url, _ = serve_once(sse_response(b"data: partial\n", content_length=1000), delay=1)
+    lines = chat_stream(MESSAGES, "m", base_url=base_url, api_key="k", timeout=0.2)
+    assert next(lines) == "data: partial"
+    with pytest.raises(APITimeoutError):
+        next(lines)
+
+
+def test_stream_dropped_mid_body():
+    base_url, _ = serve_once(sse_response(b"data: partial\n", content_length=1000))
+    with pytest.raises(APIConnectionError):
+        list(chat_stream(MESSAGES, "m", base_url=base_url, api_key="k"))
+
+
+def test_stream_gets_json_error_instead_of_sse():
+    base_url, _ = serve_once(response("200 OK", b'{"error":{"message":"model not found","code":404}}'))
+    with pytest.raises(APIStatusError) as e:
+        list(chat_stream(MESSAGES, "m", base_url=base_url, api_key="k"))
+    assert e.value.status == 404
+
+
+def test_stream_gets_html_instead_of_sse():
+    base_url, _ = serve_once(response("200 OK", b"<html>Bad Gateway</html>", content_type="text/html"))
+    with pytest.raises(ExtractionError):
+        list(chat_stream(MESSAGES, "m", base_url=base_url, api_key="k"))
+
+
 def test_invalid_utf8():
     base_url, _ = serve_once(response("200 OK", b'{"x":"\xff"}'))
     with pytest.raises(ExtractionError):
         call(base_url)
+    base_url, _ = serve_once(sse_response(b"data: \xff\n\n"))
+    with pytest.raises(ExtractionError):
+        list(chat_stream(MESSAGES, "m", base_url=base_url, api_key="k"))
 
 
 def test_stream_param_is_rejected():
     with pytest.raises(TypeError):
         chat(MESSAGES, "m", api_key="k", stream=True)
+    with pytest.raises(TypeError):
+        chat_stream(MESSAGES, "m", api_key="k", stream=True)  # raised on the call, before any iteration
 
 
 def test_api_key_whitespace_is_stripped():

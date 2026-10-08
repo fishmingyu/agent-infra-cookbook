@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-from agent.client import chat
+from agent.client import chat, chat_stream
 from agent.env import load_env
 from agent.errors import ConfigError
 
@@ -51,6 +51,8 @@ def test_missing_api_key(monkeypatch):
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     with pytest.raises(ConfigError, match="OPENROUTER_API_KEY is not set"):
         chat([{"role": "user", "content": "hi"}], "m")
+    with pytest.raises(ConfigError):
+        chat_stream([{"role": "user", "content": "hi"}], "m")  # on the call itself, not on iteration
 
 
 def test_bom_and_empty_key(tmp_path, monkeypatch):

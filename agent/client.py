@@ -1,9 +1,9 @@
 """Minimal chat call to an OpenRouter-style (OpenAI-compatible) API over raw HTTP.
 
 Only the standard library is used. The response body is returned as raw text;
-reading fields out of it comes later. Every failure while talking to the API
-is raised as one of the errors in `agent.errors`; passing `stream=` yourself
-is a programming mistake and raises TypeError.
+pulling fields out of it is the job of `agent.extract`. Every failure while
+talking to the API is raised as one of the errors in `agent.errors`; passing
+`stream=` yourself is a programming mistake and raises TypeError.
 """
 
 import http.client
@@ -12,8 +12,10 @@ import os
 import urllib.error
 import urllib.request
 from contextlib import contextmanager
+from typing import Iterator
 
 from agent.errors import APIConnectionError, APITimeoutError, ConfigError, ExtractionError, status_error
+from agent.extract import check_error, parse
 
 DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
 USER_AGENT = "agent-infra-cookbook/0.1.0"
@@ -63,7 +65,7 @@ def _decode(raw: bytes) -> str:
 
 def _build_request(messages, model, stream, base_url, api_key, params) -> urllib.request.Request:
     if "stream" in params:
-        raise TypeError("do not pass stream=; chat() always waits for the whole answer")
+        raise TypeError("do not pass stream=; use chat() or chat_stream()")
     body = {**params, "model": model, "messages": messages, "stream": stream}
     base = (base_url or os.environ.get("OPENROUTER_BASE_URL", DEFAULT_BASE_URL)).rstrip("/")
     return urllib.request.Request(
@@ -96,3 +98,43 @@ def chat(
     req = _build_request(messages, model, False, base_url, api_key, params)
     with _translate_errors(), urllib.request.urlopen(req, timeout=timeout) as resp:
         return _decode(resp.read())
+
+
+def chat_stream(
+    messages: list[dict],
+    model: str,
+    *,
+    base_url: str | None = None,
+    api_key: str | None = None,
+    timeout: float = 120,
+    **params,
+) -> Iterator[str]:
+    """Send a streaming chat request and return an iterator over the raw SSE lines.
+
+    Settings are checked right away, so a missing API key fails on this call.
+    The request itself is sent when you start iterating.
+
+    `timeout` works as in `chat()`: it bounds the wait for each line, not the
+    whole stream, so a long answer that keeps arriving never times out.
+    """
+    # Not a generator itself: a generator runs none of its body until the first
+    # `next()`, which would delay errors from _build_request to the `for` loop.
+    req = _build_request(messages, model, True, base_url, api_key, params)
+    return _stream_lines(req, timeout)
+
+
+def _stream_lines(req: urllib.request.Request, timeout: float) -> Iterator[str]:
+    with _translate_errors(), urllib.request.urlopen(req, timeout=timeout) as resp:
+        content_type = resp.headers.get_content_type()
+        if content_type != "text/event-stream":
+            # Not a stream at all: most likely an error reported as plain JSON, or a proxy's HTML page.
+            body = _decode(resp.read())
+            try:
+                check_error(parse(body), body)
+            except ExtractionError:
+                pass
+            raise ExtractionError(f"expected text/event-stream, got {content_type}: {body[:200]}")
+        for raw in resp:
+            yield _decode(raw).rstrip("\r\n")
+        if resp.length:  # Content-Length promised more bytes than arrived
+            raise APIConnectionError(f"connection closed with {resp.length} bytes of the body missing")
