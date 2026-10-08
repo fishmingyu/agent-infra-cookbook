@@ -21,7 +21,8 @@ Most agent tutorials start from an SDK and teach you how to call it. This projec
 ## Tutorial
 
 Phase 2 adds function definitions, execution and HTTP access. See the
-[Phase 2 walkthrough](docs/phase2-tools.md) and [roadmap](ROADMAP.md).
+[Phase 2 walkthrough](docs/phase2-tools.md), [Phase 3 loop](docs/phase3-agent-loop.md)
+and [roadmap](ROADMAP.md).
 
 ## Quickstart
 
@@ -30,8 +31,9 @@ Requires Python 3.10+ and an [OpenRouter](https://openrouter.ai) API key. Run ev
 ```bash
 echo 'OPENROUTER_API_KEY=sk-or-...' > .env   # git-ignored, loaded by the examples
 python -m examples.01_chat                   # one call + field extraction
+python -m examples.04_agent_loop --offline  # tools + model feedback
+python -m examples.03_tools --offline  # one call + tool execution, no key needed
 python -m examples.02_stream                 # streaming
-python -m examples.03_tools --offline        # one call + tool execution, no key needed
 ```
 
 Set `OPENROUTER_MODEL` in `.env` to pick a model (default: `deepseek/deepseek-v4.1-flash`).

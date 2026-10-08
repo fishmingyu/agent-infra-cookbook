@@ -11,9 +11,9 @@
 - [x] External APIs & web access
 
 ## Phase 3: Agent Loop
-- [ ] Call → execute → feed back
-- [ ] Stop conditions
-- [ ] Error handling
+- [x] Call → execute → feed back
+- [x] Stop conditions
+- [x] Error handling
 
 ## Phase 4: Context
 - [ ] Conversation history

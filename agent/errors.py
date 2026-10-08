@@ -1,4 +1,4 @@
-"""Shared errors for configuration, HTTP and response parsing.
+"""Shared errors for configuration, HTTP, response parsing and the agent loop.
 
 A misused argument raises the usual TypeError instead.
 
@@ -11,6 +11,9 @@ A misused argument raises the usual TypeError instead.
     │   ├── RateLimitError        429
     │   └── InternalServerError   5xx
     └── ExtractionError           response text we could not parse
+
+    AgentError                    the model stopped without completing the task
+    └── MaxTurnsExceeded          the model request budget was exhausted
 """
 
 import http.client
@@ -67,6 +70,18 @@ class InternalServerError(APIStatusError):
 
 class ExtractionError(APIError):
     """The response arrived but its body could not be parsed."""
+
+
+class AgentError(Exception):
+    """The response was parsed, but the agent could not complete its task."""
+
+
+class MaxTurnsExceeded(AgentError):
+    """The model did not finish within the configured number of requests."""
+
+    def __init__(self, messages: list[dict], max_turns: int):
+        super().__init__(f"agent did not finish within {max_turns} model turns")
+        self.messages = messages
 
 
 @contextmanager

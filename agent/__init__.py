@@ -5,13 +5,16 @@ from agent.errors import (
     APIError,
     APIStatusError,
     APITimeoutError,
+    AgentError,
     AuthenticationError,
     ConfigError,
     ExtractionError,
     InternalServerError,
+    MaxTurnsExceeded,
     RateLimitError,
 )
 from agent.extract import extract_response
+from agent.loop import AgentResult, run_agent
 from agent.stream import StreamAccumulator, iter_sse_data
 from agent.tools import Tool, ToolRegistry
 from agent.web import get_json, get_text
@@ -21,11 +24,14 @@ __all__ = [
     "APIError",
     "APIStatusError",
     "APITimeoutError",
+    "AgentError",
+    "AgentResult",
     "AuthenticationError",
     "ConfigError",
     "DEFAULT_MODEL",
     "ExtractionError",
     "InternalServerError",
+    "MaxTurnsExceeded",
     "RateLimitError",
     "StreamAccumulator",
     "Tool",
@@ -37,4 +43,5 @@ __all__ = [
     "get_text",
     "iter_sse_data",
     "load_env",
+    "run_agent",
 ]
