@@ -17,7 +17,7 @@ join the pieces back together. Reasoning models first stream their thinking
 from itertools import chain
 from typing import Iterable, Iterator
 
-from agent.errors import APIConnectionError
+from agent.errors import APIConnectionError, ExtractionError
 from agent.extract import as_object, content_text, first_choice, parse, raise_error, reasoning_text
 
 
@@ -61,6 +61,7 @@ class StreamAccumulator:
     def __init__(self):
         self._reasoning: list[str] = []
         self._text: list[str] = []
+        self._tool_calls: dict[int, dict] = {}
         self.model: str | None = None
         self.finish_reason: str | None = None
         self.usage: dict | None = None
@@ -81,6 +82,29 @@ class StreamAccumulator:
         self.finish_reason = choice.get("finish_reason") or self.finish_reason
 
         delta = as_object(choice.get("delta"), "delta")
+        fragments = delta.get("tool_calls")
+        if fragments is not None and not isinstance(fragments, list):
+            raise ExtractionError("tool_calls must be a list")
+        for fragment in fragments or []:
+            fragment = as_object(fragment, "tool call fragment")
+            index = fragment.get("index")
+            if type(index) is not int or index < 0:
+                raise ExtractionError("tool call index must be a nonnegative integer")
+            function = as_object(fragment.get("function"), "tool call function")
+            for key in ("name", "arguments"):
+                if function.get(key) is not None and not isinstance(function[key], str):
+                    raise ExtractionError(f"tool call {key} must be a string")
+            if fragment.get("id") is not None and not isinstance(fragment["id"], str):
+                raise ExtractionError("tool call id must be a string")
+            if fragment.get("type") not in (None, "function"):
+                raise ExtractionError("expected a function tool call")
+            call = self._tool_calls.setdefault(index, {
+                "id": "", "type": "function", "function": {"name": "", "arguments": ""},
+            })
+            if fragment.get("id"):
+                call["id"] = fragment["id"]
+            for key in ("name", "arguments"):
+                call["function"][key] += function.get(key) or ""
         if reasoning := reasoning_text(delta):
             self._reasoning.append(reasoning)
             new["reasoning"] = reasoning
@@ -97,6 +121,7 @@ class StreamAccumulator:
             "model": self.model,
             "reasoning": "".join(self._reasoning) or None,
             "content": "".join(self._text) or None,
+            "tool_calls": [self._tool_calls[i] for i in sorted(self._tool_calls)],
             "finish_reason": self.finish_reason,
             "usage": self.usage,
         }

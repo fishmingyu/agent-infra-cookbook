@@ -6,8 +6,8 @@
 - [x] Streaming (SSE)
 
 ## Phase 2: Tools
-- [ ] Tool definition (JSON Schema)
-- [ ] Tool execution
+- [x] Tool definition (JSON Schema)
+- [x] Tool execution
 - [ ] External APIs & web access
 
 ## Phase 3: Agent Loop

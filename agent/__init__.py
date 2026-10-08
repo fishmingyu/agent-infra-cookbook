@@ -13,6 +13,7 @@ from agent.errors import (
 )
 from agent.extract import extract_response
 from agent.stream import StreamAccumulator, iter_sse_data
+from agent.tools import Tool, ToolRegistry
 
 __all__ = [
     "APIConnectionError",
@@ -26,6 +27,8 @@ __all__ = [
     "InternalServerError",
     "RateLimitError",
     "StreamAccumulator",
+    "Tool",
+    "ToolRegistry",
     "chat",
     "chat_stream",
     "extract_response",

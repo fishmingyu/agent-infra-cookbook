@@ -1,0 +1,23 @@
+[
+  {
+    "name": "add",
+    "description": "Add two finite numbers.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "number"
+        },
+        "b": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "a",
+        "b"
+      ],
+      "additionalProperties": false
+    },
+    "handler": "agent.builtin_tools:add"
+  }
+]

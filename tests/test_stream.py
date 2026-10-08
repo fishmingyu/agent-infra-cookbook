@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from agent.errors import APIConnectionError, ExtractionError, InternalServerError
@@ -159,3 +161,34 @@ def test_split_lines(chunks, lines):
     from agent.client import _split_lines
 
     assert list(_split_lines(chunks)) == lines
+
+
+def test_interleaved_tool_call_fragments():
+    acc = StreamAccumulator()
+    fragments = [
+        [{"index": 1, "id": "b", "type": "function", "function": {"name": "ad", "arguments": '{"a":'}}],
+        [{"index": 0, "id": "a", "type": "function", "function": {"name": "add", "arguments": '{"a":2,'}}],
+        [{"index": 1, "function": {"name": "d", "arguments": '4,"b":5}'}},
+         {"index": 0, "function": {"arguments": '"b":3}'}}],
+    ]
+    for fragment in fragments:
+        acc.feed(json.dumps({"choices": [{"index": 0, "delta": {"tool_calls": fragment}}]}))
+    acc.feed('{"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}')
+    result = acc.result()
+    assert result["content"] is None
+    assert result["finish_reason"] == "tool_calls"
+    assert result["tool_calls"] == [
+        {"id": "a", "type": "function", "function": {"name": "add", "arguments": '{"a":2,"b":3}'}},
+        {"id": "b", "type": "function", "function": {"name": "add", "arguments": '{"a":4,"b":5}'}},
+    ]
+
+
+@pytest.mark.parametrize("fragments", [
+    {}, [None], [{"index": -1}], [{"index": True}],
+    [{"index": 0, "function": []}], [{"index": 0, "function": {"arguments": 3}}],
+    [{"index": 0, "id": 1}], [{"index": 0, "type": "unknown"}],
+])
+def test_malformed_tool_fragments_use_phase1_errors(fragments):
+    raw = json.dumps({"choices": [{"delta": {"tool_calls": fragments}}]})
+    with pytest.raises(ExtractionError):
+        StreamAccumulator().feed(raw)

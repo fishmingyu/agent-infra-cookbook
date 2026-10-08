@@ -20,7 +20,8 @@ Most agent tutorials start from an SDK and teach you how to call it. This projec
 
 ## Tutorial
 
-A step-by-step tutorial walking through each phase — what problem it solves, how it works, and why it is designed that way — is coming.
+Phase 2 adds function definitions and execution. See the
+[Phase 2 walkthrough](docs/phase2-tools.md) and [roadmap](ROADMAP.md).
 
 ## Quickstart
 
