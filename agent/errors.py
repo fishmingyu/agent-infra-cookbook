@@ -1,4 +1,4 @@
-"""Every exception the `agent` package raises.
+"""Errors raised while talking to the API (a misused argument raises the usual TypeError).
 
     APIError
     ├── ConfigError               required setting missing (e.g. API key)
@@ -31,13 +31,20 @@ class APITimeoutError(APIConnectionError):
 
 
 class APIStatusError(APIError):
-    """The server answered with an error: an HTTP error status, or an `error` object in the body."""
+    """The server answered with an error: an HTTP error status, or an `error` object in the body.
 
-    def __init__(self, status: int, body: str):
-        """`body` is the raw response text; `message` is the readable part of it."""
+    `partial` holds what was generated before a mid-response error (same shape
+    as `extract_response()`), or None when nothing was.
+    """
+
+    partial: dict | None = None
+
+    def __init__(self, status: int, body: str, message: str | None = None):
+        """`body` is the raw response text; `message` is the readable part of it,
+        taken from `body` unless given."""
         self.status = status
         self.body = body
-        self.message = _message_from(body)
+        self.message = message or _message_from(body)
         super().__init__(f"HTTP {status}: {self.message}")
 
 
@@ -68,12 +75,12 @@ def _message_from(body: str) -> str:
     return body
 
 
-def status_error(status: int, body: str) -> APIStatusError:
+def status_error(status: int, body: str, message: str | None = None) -> APIStatusError:
     """Pick the most specific subclass for a status code."""
     if status == 401:
-        return AuthenticationError(status, body)
+        return AuthenticationError(status, body, message)
     if status == 429:
-        return RateLimitError(status, body)
+        return RateLimitError(status, body, message)
     if status >= 500:
-        return InternalServerError(status, body)
-    return APIStatusError(status, body)
+        return InternalServerError(status, body, message)
+    return APIStatusError(status, body, message)

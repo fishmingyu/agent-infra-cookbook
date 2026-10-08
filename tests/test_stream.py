@@ -40,22 +40,35 @@ def test_multiline_data_and_missing_trailing_blank_line():
     assert list(iter_sse_data(lines)) == ["first\nsecond"]
 
 
+
+class Lines:
+    """An iterable of SSE lines that records whether it was closed."""
+
+    def __init__(self, lines):
+        self._it = iter(lines)
+        self.closed = False
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        return next(self._it)
+
+    def close(self):
+        self.closed = True
+
+
 @pytest.mark.parametrize("lines", [["data: a", "", "data: b", ""], ["data: a", "", "data: b"], []])
 def test_missing_done_raises(lines):
+    source = Lines(lines)
     with pytest.raises(APIConnectionError):
-        list(iter_sse_data(lines))
+        list(iter_sse_data(source))
+    assert source.closed  # a cut stream still releases its connection
 
 
 def test_wrong_delta_shape():
     with pytest.raises(ExtractionError):
         StreamAccumulator().feed('{"choices":[{"delta":["x"]}]}')
-
-
-def test_error_mid_stream_raises():
-    lines = ['data: {"error":{"message":"Provider overloaded","code":502}}', ""]
-    with pytest.raises(InternalServerError) as e:
-        run(lines)
-    assert e.value.status == 502
 
 
 def test_other_choices_are_not_mixed_in():
@@ -86,3 +99,63 @@ def test_reasoning_then_answer():
     assert r["model"] == "m/x"
     assert r["reasoning"] == "Let me think.(vLLM style)"
     assert r["content"] == "Hi"
+
+
+def test_choice_error_mid_stream_keeps_partial_answer():
+    lines = [
+        'data: {"choices":[{"index":0,"delta":{"content":"Python "}}]}', "",
+        'data: {"choices":[{"index":0,"delta":{"content":"is a"},"finish_reason":"error",'
+        '"error":{"code":502,"message":"Provider disconnected"}}]}', "",
+        "data: [DONE]", "",
+    ]
+    acc = StreamAccumulator()
+    with pytest.raises(InternalServerError) as e:
+        for chunk in iter_sse_data(lines):
+            acc.feed(chunk)
+    assert e.value.message == "Provider disconnected"
+    assert e.value.partial["content"] == "Python is a"
+    assert e.value.partial["finish_reason"] == "error"
+    assert acc.result()["content"] == "Python is a"  # still available after the error
+
+
+def test_top_level_error_mid_stream_keeps_partial_answer():
+    # OpenRouter's documented mid-stream shape: a top-level error plus finish_reason "error"
+    lines = [
+        'data: {"choices":[{"index":0,"delta":{"content":"Hel"}}]}', "",
+        'data: {"error":{"code":502,"message":"Provider disconnected"},'
+        '"choices":[{"index":0,"delta":{"content":""},"finish_reason":"error"}]}', "",
+    ]
+    acc = StreamAccumulator()
+    with pytest.raises(InternalServerError) as e:
+        for chunk in iter_sse_data(lines):
+            acc.feed(chunk)
+    assert e.value.partial["content"] == "Hel"
+
+
+def test_no_partial_result_is_built_while_there_is_no_error(monkeypatch):
+    calls = []
+    monkeypatch.setattr(StreamAccumulator, "result", lambda self: calls.append(1) or {})
+    acc = StreamAccumulator()
+    for _ in range(1000):
+        acc.feed('{"choices":[{"index":0,"delta":{"content":"ab"}}]}')
+    assert calls == []  # building it per chunk made long streams quadratic
+
+
+@pytest.mark.parametrize(
+    "chunks, lines",
+    [
+        ([b"a\nb\n"], [b"a", b"b"]),
+        ([b"a\r\nb\r\n"], [b"a", b"b"]),
+        ([b"a\rb\r"], [b"a", b"b"]),
+        ([b"a\r", b"\nb\r", b"\n"], [b"a", b"b"]),  # \r\n split across reads is one line end
+        ([b"a\r", b"\r", b"\n"], [b"a", b""]),  # \r then \r\n: two line ends
+        ([b"\n\n"], [b"", b""]),
+        ([b"da", b"ta: x", b"\n"], [b"data: x"]),
+        ([b"tail"], [b"tail"]),  # a last line without a line end
+        ([b"x \xc3", b"\xa9\n"], [b"x \xc3\xa9"]),  # a UTF-8 character split across reads stays whole
+    ],
+)
+def test_split_lines(chunks, lines):
+    from agent.client import _split_lines
+
+    assert list(_split_lines(chunks)) == lines

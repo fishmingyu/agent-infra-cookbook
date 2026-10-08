@@ -1,17 +1,21 @@
 """Talk to a fake server on localhost to check how each failure is reported."""
 
+import inspect
 import socket
+from contextlib import closing
 import threading
 import time
 
 import pytest
 
 from agent.client import chat, chat_stream
+from agent.stream import iter_sse_data
 from agent.errors import (
     APIConnectionError,
     APIStatusError,
     APITimeoutError,
     AuthenticationError,
+    ConfigError,
     ExtractionError,
     InternalServerError,
     RateLimitError,
@@ -145,8 +149,87 @@ def test_api_key_whitespace_is_stripped():
     assert "Authorization: Bearer sk-abc\r\n" in captured[0].decode()
 
 
-def test_error_body_cut_short_still_reports_status():
-    base_url, _ = serve_once(response("503 Service Unavailable", b'{"err', content_length=500))
+def test_http_stream_released_after_done():
+    base_url, _ = serve_once(sse_response(b'data: {"choices":[]}\n\ndata: [DONE]\n\n'), delay=1)
+    lines = chat_stream(MESSAGES, "m", base_url=base_url, api_key="k")
+    list(iter_sse_data(lines))  # `lines` stays referenced, as in the examples
+    assert inspect.getgeneratorstate(lines) == inspect.GEN_CLOSED  # so its HTTP response was closed
+
+
+@pytest.mark.parametrize("code", [302, 308])  # 308 needs its own handler on Python 3.10
+def test_redirects_are_refused_and_the_key_stays_home(code):
+    other_url, other_captured = serve_once(response("200 OK", b"{}"))
+    redirect = f"HTTP/1.1 {code} Moved\r\nLocation: {other_url}chat/completions\r\nContent-Length: 5\r\n\r\nmoved".encode()
+    base_url, _ = serve_once(redirect)
+    with pytest.raises(APIStatusError) as e:
+        chat(MESSAGES, "m", base_url=base_url, api_key="sk-secret")
+    assert e.value.status == code
+    assert "redirected" in e.value.message
+    assert e.value.body == "moved"  # the server's own response, unchanged
+    time.sleep(0.1)
+    assert other_captured == []  # the other host was never contacted
+
+
+def test_stream_redirect_is_refused():
+    redirect = b"HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:9/x\r\nContent-Length: 0\r\n\r\n"
+    base_url, _ = serve_once(redirect)
+    with pytest.raises(APIStatusError) as e:
+        list(chat_stream(MESSAGES, "m", base_url=base_url, api_key="sk-secret"))
+    assert e.value.status == 302
+
+
+def test_lone_cr_event_arrives_before_the_server_sends_more():
+    # One complete event ending in \r\r, then the server goes quiet with the stream still open.
+    base_url, _ = serve_once(sse_response(b'data: {"choices":[]}\r\r', content_length=1000), delay=2)
+    events = iter_sse_data(chat_stream(MESSAGES, "m", base_url=base_url, api_key="k", timeout=0.5))
+    assert next(events) == '{"choices":[]}'  # must not wait for a \n that never comes
+    events.close()
+
+
+def test_closing_releases_the_connection_after_an_early_break():
+    body = b'data: {"choices":[]}\n\ndata: {"choices":[]}\n\n'
+    base_url, _ = serve_once(sse_response(body, content_length=1000), delay=2)
+    with closing(chat_stream(MESSAGES, "m", base_url=base_url, api_key="k")) as lines:
+        events = iter_sse_data(lines)  # kept in a variable, so the break alone closes nothing
+        for _ in events:
+            break
+    assert inspect.getgeneratorstate(lines) == inspect.GEN_CLOSED
+
+
+def test_error_response_is_released_even_if_its_body_cannot_be_read():
+    # A 503 whose body stops halfway: reading it times out. The caller keeps the
+    # exception (say, to log it); the connection must still be closed.
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+    closed = []
+
+    def run():
+        conn, _ = srv.accept()
+        request = b""
+        while not request.endswith(b'"stream": false}'):  # read the whole request, body included
+            request += conn.recv(65536)
+        conn.sendall(b'HTTP/1.1 503 Busy\r\nContent-Length: 500\r\n\r\n{"err')
+        conn.settimeout(2)
+        try:
+            closed.append(conn.recv(1) == b"")
+        except (socket.timeout, ConnectionResetError) as e:
+            closed.append(isinstance(e, ConnectionResetError))
+        conn.close()
+        srv.close()
+
+    worker = threading.Thread(target=run, daemon=True)
+    worker.start()
     with pytest.raises(InternalServerError) as e:
-        call(base_url)
+        call(f"http://127.0.0.1:{srv.getsockname()[1]}", timeout=0.3)
+    worker.join()
+    assert closed == [True]
     assert e.value.status == 503
+
+
+@pytest.mark.parametrize("base_url", ["openrouter.ai/api/v1", "file:///tmp"])  # a typo, and a local file read
+def test_base_url_must_be_http_or_https(base_url):
+    with pytest.raises(ConfigError, match="http:// or https://"):
+        chat(MESSAGES, "m", base_url=base_url, api_key="k")
+    with pytest.raises(ConfigError):
+        chat_stream(MESSAGES, "m", base_url=base_url, api_key="k")  # on the call, before iterating

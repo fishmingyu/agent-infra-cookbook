@@ -1,6 +1,6 @@
 import pytest
 
-from agent.errors import APIStatusError, AuthenticationError, ExtractionError
+from agent.errors import APIStatusError, ExtractionError, InternalServerError
 from agent.extract import extract_response
 
 PLAIN = r'''{"id":"gen-1","model":"openai/gpt-4o-mini","choices":[{"finish_reason":"stop","native_finish_reason":"stop","index":0,"message":{"role":"assistant","content":"Hello!\nHe said \"hi\" \u4f60\u597d \ud83d\ude00 C:\\tmp"}}],"usage":{"prompt_tokens":12,"completion_tokens":7,"total_tokens":19,"cost":0.00012}}'''
@@ -8,7 +8,7 @@ PLAIN = r'''{"id":"gen-1","model":"openai/gpt-4o-mini","choices":[{"finish_reaso
 
 def test_plain_text_response():
     r = extract_response(PLAIN)
-    assert r["content"] == 'Hello!\nHe said "hi" 你好 😀 C:\\tmp'
+    assert r["content"] == 'Hello!\nHe said "hi" \u4f60\u597d \U0001f600 C:\\tmp'
     assert r["finish_reason"] == "stop"
     assert r["usage"] == {"prompt_tokens": 12, "completion_tokens": 7, "total_tokens": 19, "cost": 0.00012}
 
@@ -20,6 +20,7 @@ def test_error_status_and_message():
     assert e.value.message == "Invalid model"
     assert e.value.body == '{"error":{"message":"Invalid model","code":400}}'
     assert str(e.value) == "HTTP 400: Invalid model"
+    assert e.value.partial is None  # a top-level error comes with no answer at all
 
 
 def test_only_first_choice_is_used():
@@ -32,13 +33,16 @@ def test_content_as_list_of_parts():
     assert extract_response(text)["content"] == "Hello"
 
 
-def test_error_body_raises():
-    with pytest.raises(AuthenticationError) as e:
-        extract_response('{"error":{"message":"No auth credentials found","code":401}}')
-    assert e.value.status == 401
-
-
-@pytest.mark.parametrize("text", ['{"choices": [', "[1, 2]", "<html>Bad Gateway</html>"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"choices": [',
+        "[1, 2]",
+        "<html>Bad Gateway</html>",
+        # Python 3.11+ refuses to convert integers longer than 4300 digits.
+        pytest.param('{"usage":{"prompt_tokens":' + "1" * 5000 + "}}", id="5000-digit-integer"),
+    ],
+)
 def test_not_a_json_object(text):
     with pytest.raises(ExtractionError):
         extract_response(text)
@@ -87,3 +91,22 @@ def test_model_and_reasoning():
     r = extract_response(text)
     assert (r["model"], r["reasoning"], r["content"]) == ("m/x", "Let me think.", "Hi")
     assert extract_response('{"choices":[{"message":{"content":"Hi"}}]}')["reasoning"] is None
+
+
+CHOICE_ERROR = (
+    '{"model":"m/x","choices":[{"index":0,"finish_reason":"error",'
+    '"message":{"role":"assistant","content":"Python is a"},'
+    '"error":{"code":502,"message":"Provider disconnected"}}],'
+    '"usage":{"prompt_tokens":5,"completion_tokens":3}}'
+)
+
+
+def test_choice_error_raises_with_partial_answer():
+    with pytest.raises(InternalServerError) as e:
+        extract_response(CHOICE_ERROR)
+    assert e.value.status == 502
+    assert e.value.message == "Provider disconnected"
+    assert e.value.body == CHOICE_ERROR
+    assert e.value.partial["content"] == "Python is a"
+    assert e.value.partial["finish_reason"] == "error"
+    assert e.value.partial["model"] == "m/x"

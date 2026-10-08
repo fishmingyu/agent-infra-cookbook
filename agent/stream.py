@@ -18,7 +18,7 @@ from itertools import chain
 from typing import Iterable, Iterator
 
 from agent.errors import APIConnectionError
-from agent.extract import as_object, check_error, content_text, first_choice, parse, reasoning_text
+from agent.extract import as_object, content_text, first_choice, parse, raise_error, reasoning_text
 
 
 def iter_sse_data(lines: Iterable[str]) -> Iterator[str]:
@@ -26,23 +26,33 @@ def iter_sse_data(lines: Iterable[str]) -> Iterator[str]:
 
     A chat stream always ends with `data: [DONE]`. If the lines run out before
     it, the connection was cut and the answer is incomplete, so we raise.
+
+    When this generator finishes (`[DONE]`, an error) or is closed, it closes
+    `lines` too, releasing the HTTP connection behind `chat_stream()`. Breaking
+    out of a loop does not close a generator that is still referenced, so close
+    the stream yourself if you may stop early: see `chat_stream()`.
     """
     data: list[str] = []
-    for line in chain(lines, [""]):  # the extra blank line ends a last event that lacks one
-        if line == "":
-            if data:
-                payload = "\n".join(data)
-                data = []
-                if payload == "[DONE]":
-                    return
-                yield payload
-        elif line.startswith(":"):
-            continue
-        elif line.startswith("data:"):
-            value = line[5:]
-            data.append(value[1:] if value.startswith(" ") else value)
-        # other fields (event:, id:, retry:) are not used by chat completions
-    raise APIConnectionError("stream ended before [DONE]; the response is incomplete")
+    try:
+        for line in chain(lines, [""]):  # the extra blank line ends a last event that lacks one
+            if line == "":
+                if data:
+                    payload = "\n".join(data)
+                    data = []
+                    if payload == "[DONE]":
+                        return
+                    yield payload
+            elif line.startswith(":"):
+                continue
+            elif line.startswith("data:"):
+                value = line[5:]
+                data.append(value[1:] if value.startswith(" ") else value)
+            # other fields (event:, id:, retry:) are not used by chat completions
+        raise APIConnectionError("stream ended before [DONE]; the response is incomplete")
+    finally:
+        close = getattr(lines, "close", None)
+        if close is not None:
+            close()
 
 
 class StreamAccumulator:
@@ -59,7 +69,8 @@ class StreamAccumulator:
         """Absorb one chunk. Returns what is new in it: {"reasoning": ..., "content": ...},
         each a string or None."""
         data = parse(chunk)
-        check_error(data, chunk)
+        if error := data.get("error"):
+            raise_error(error, chunk, partial=self.result())  # what was streamed before the error
         self.usage = data.get("usage") or self.usage
         self.model = data.get("model") or self.model
 
@@ -76,6 +87,8 @@ class StreamAccumulator:
         if text := content_text(delta.get("content")):
             self._text.append(text)
             new["content"] = text
+        if error := choice.get("error"):
+            raise_error(error, chunk, partial=self.result())
         return new
 
     def result(self) -> dict:

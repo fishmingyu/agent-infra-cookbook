@@ -14,7 +14,7 @@ def parse(text: str) -> dict:
     """Parse one JSON object, raising ExtractionError if it is not one."""
     try:
         data = json.loads(text)
-    except json.JSONDecodeError as e:
+    except ValueError as e:  # JSONDecodeError, or an integer too long to convert (Python 3.11+)
         raise ExtractionError(f"invalid JSON: {e}") from None
     except RecursionError:
         raise ExtractionError("JSON nested too deeply") from None
@@ -23,13 +23,22 @@ def parse(text: str) -> dict:
     return data
 
 
-def check_error(data: dict, text: str) -> None:
-    """Raise if the body carries an `error` object instead of (or inside) a result."""
-    error = data.get("error")
-    if not error:
-        return
+def raise_error(error, text: str, partial: dict | None = None):
+    """Raise the APIStatusError for an `error` object found in response `text`.
+
+    `partial` is what was generated before the failure, if anything.
+    """
     code = error.get("code") if isinstance(error, dict) else None
-    raise status_error(code if isinstance(code, int) else 0, text)
+    message = error.get("message") if isinstance(error, dict) else None
+    exc = status_error(code if isinstance(code, int) else 0, text, message if isinstance(message, str) else None)
+    exc.partial = partial
+    raise exc
+
+
+def check_error(data: dict, text: str) -> None:
+    """Raise if the body carries a top-level `error` object instead of a result."""
+    if error := data.get("error"):
+        raise_error(error, text)
 
 
 def as_object(value, what: str) -> dict:
@@ -71,10 +80,13 @@ def extract_response(text: str) -> dict:
     check_error(data, text)
     choice = first_choice(data) or {}
     message = as_object(choice.get("message"), "message")
-    return {
+    result = {
         "model": data.get("model"),
         "reasoning": reasoning_text(message),
         "content": content_text(message.get("content")),
         "finish_reason": choice.get("finish_reason"),
         "usage": data.get("usage"),
     }
+    if error := choice.get("error"):  # failed mid-generation: HTTP 200, finish_reason "error"
+        raise_error(error, text, partial=result)
+    return result
