@@ -14,6 +14,7 @@
 - [x] Call → execute → feed back
 - [x] Stop conditions
 - [x] Error handling
+- [x] Startup configuration
 
 ## Phase 4: Context
 - [ ] Conversation history

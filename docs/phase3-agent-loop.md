@@ -30,13 +30,47 @@ summary adds token usage and cost across every turn. A total field is shown as
 `?` if any turn omits it; known partial cost is not presented as full cost.
 The result retains per-turn usage and the final response's model and reasoning.
 
+## Startup configuration
+
+`Agent.from_files()` loads `config/tools.json` and `config/system.md` once when
+constructed. There is no intermediary agent manifest. Tools use Phase 2's
+`ToolRegistry.from_file`; the prompt is read directly as text. Repository defaults
+work independently of the current directory; explicit relative paths resolve
+against the caller's current directory.
+
+```python
+from agent import Agent, load_env
+
+load_env()
+agent = Agent.from_files()              # load the two default files
+result = agent.run("Compute (2 + 3) + (4 + 5).")
+print(result.content)
+```
+
+Supply file paths or completely replace fields:
+
+```python
+agent = Agent.from_files(tools_path="my-tools.json", system_prompt_path="my-system.md")
+agent = Agent(tools=my_tools, system_prompt="My instructions.")
+agent = Agent(tools=[], system_prompt="")  # no files, tools or system message
+```
+
+The constructor accepts explicit configuration and never reads files. In
+`from_files`, `None` loads the corresponding file; supplying `tools` or
+`system_prompt` skips that file completely, including intentional `[]` and `""`.
+The library does not read `.env`; callers invoke `load_env()` as in Phase 1.
+An explicit `model` overrides `OPENROUTER_MODEL`, which overrides the shared
+default model. `Agent.run()` starts a fresh task; `run_agent()` accepts a history.
+File-loading failures raise `ConfigError` with the relevant file path once.
+
 ## Arithmetic example
 
 ```bash
 python -m examples.04_agent_loop --offline
 ```
 
-The task input is `Compute (2 + 3) + (4 + 5).` The model receives the task and loaded tool schemas. Offline mode uses scripted replies, but the
+The task input is `Compute (2 + 3) + (4 + 5).` The model receives the loaded
+system prompt and tool schemas. Offline mode uses scripted replies, but the
 registered Python tools execute normally. There are three model turns:
 
 1. Assistant calls `add(2, 3)` and `add(4, 5)`; tools return `5` and `9`.
@@ -54,5 +88,6 @@ The feedback message format is:
 The example prints all assistant/tool feedback, final text, turn count and the
 Phase 1 summary format with totals for the entire task. Offline replies omit
 model and token usage, so these
-summary fields show `None` / `?`. Omit `--offline` to use a real tool-capable model; live wording
+summary fields show `None` / `?`. `--tools my-tools.json` and
+`--system-prompt my-system.md` replace the respective files. Omit `--offline` to use a real tool-capable model; live wording
 and call order may differ.
