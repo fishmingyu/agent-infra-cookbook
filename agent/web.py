@@ -87,29 +87,40 @@ def _get(url: str, accept: str, timeout: float, max_bytes: int, *, truncate=Fals
 
 class _PageText(HTMLParser):
     """Keep text and block boundaries, skipping non-body and executable content."""
-    ignored = {"head", "script", "style", "template"}
-    blocks = {"article", "blockquote", "br", "div", "h1", "h2", "h3", "h4", "h5", "h6",
+    ignored = {"script", "style", "template", "title"}
+    head_tags = {"base", "basefont", "bgsound", "link", "meta", "noframes", "noscript",
+                 "script", "style", "template", "title"}
+    blocks = {"article", "blockquote", "br", "dd", "div", "dl", "dt", "h1", "h2", "h3", "h4", "h5", "h6",
               "hr", "li", "main", "p", "pre", "section", "td", "th", "tr"}
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.parts = []
         self.hidden = 0
+        self.in_head = False
 
     def handle_starttag(self, tag, attrs):
+        if tag == "head":
+            self.in_head = True
+        elif self.in_head and not self.hidden and tag not in self.head_tags:
+            self.in_head = False  # body content implicitly closes an omitted </head>
         if tag in self.ignored:
             self.hidden += 1
-        if not self.hidden and tag in self.blocks:
+        if not self.in_head and not self.hidden and tag in self.blocks:
             self.parts.append("\n")
 
     def handle_endtag(self, tag):
+        if tag == "head":
+            self.in_head = False
         if tag in self.ignored:
             self.hidden = max(0, self.hidden - 1)
-        if not self.hidden and tag in self.blocks:
+        if not self.in_head and not self.hidden and tag in self.blocks:
             self.parts.append("\n")
 
     def handle_data(self, data):
-        if not self.hidden:
+        if self.in_head and not self.hidden and data.strip():
+            self.in_head = False  # a text-only body can also omit its start tag
+        if not self.in_head and not self.hidden:
             self.parts.append(data)
 
     def text(self):

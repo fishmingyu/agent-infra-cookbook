@@ -139,6 +139,30 @@ def test_html_body_extraction_and_raw_override(web):
     assert get_text(base + "/plain") == "literal <script>text</script>"
 
 
+@pytest.mark.parametrize("body", [
+    "</head><body><p>Visible</p></body>",
+    "<body><p>Visible</p></body>",
+    "<p>Visible</p>",
+    "Visible",
+    "<template><div>Hidden</div></template><p>Visible</p>",
+])
+def test_omitted_head_end_tag_keeps_body_text(web, body):
+    base, routes, _ = web
+    page = '<!doctype html><html><head><meta charset="utf-8"><title>Hidden</title><style>hidden{}</style>' + body
+    routes["/page"] = (page.encode(), {"Content-Type": "text/html"}, 200, 0)
+    assert get_text(base + "/page") == "Visible"
+
+
+@pytest.mark.parametrize("items", [
+    "<dt>Project</dt><dd>Cookbook</dd><dt>Phase</dt><dd>2</dd>",
+    "<dt>Project<dd>Cookbook<dt>Phase<dd>2",
+])
+def test_definition_list_preserves_item_boundaries(web, items):
+    base, routes, _ = web
+    routes["/page"] = (f"<dl>{items}</dl>".encode(), {"Content-Type": "text/html"}, 200, 0)
+    assert get_text(base + "/page") == "Project\nCookbook\nPhase\n2"
+
+
 def test_truncation_handles_multibyte_boundaries_and_incomplete_tags(web):
     base, routes, _ = web
     routes["/text"] = ("a\u4f60\u597d".encode(), {"Content-Type": "text/plain"}, 200, 0)

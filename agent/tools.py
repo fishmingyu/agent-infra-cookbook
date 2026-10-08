@@ -95,5 +95,5 @@ class ToolRegistry:
             result = tool.function(**arguments)
             content = result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, allow_nan=False)
         except Exception as error:
-            content = json.dumps({"error": {"type": type(error).__name__, "message": str(error)}})
+            content = json.dumps({"error": {"type": type(error).__name__, "message": str(error)}}, ensure_ascii=False)
         return {"role": "tool", "tool_call_id": call["id"], "content": content}
