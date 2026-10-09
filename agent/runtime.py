@@ -65,6 +65,15 @@ class Agent:
         session.add_items([user])
         return self._run(session.get_items(), session, **params)
 
+    def resume(self, session: Session, **params) -> AgentResult:
+        """Continue an unanswered request without adding another user message."""
+        if not isinstance(session, Session):
+            raise TypeError("session must be a Session")
+        conversation = session.get_items()
+        if not conversation or conversation[-1]["role"] not in ("user", "tool"):
+            raise ValueError("session has no unfinished request to resume")
+        return self._run(conversation, session, **params)
+
     def _run(self, conversation: list[dict], session: Session | None, **params) -> AgentResult:
         messages = []
         if self.system_prompt:

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from agent import Agent, JSONSession, Tool
+from agent import Agent, JSONSession, RateLimitError, Tool
 
 
 def call(call_id, a, b):
@@ -64,12 +64,35 @@ def test_sessions_are_independent_and_returned_data_is_owned(arithmetic):
                                {"role": "assistant", "content": "8"}]
 
 
+@pytest.mark.parametrize("answered", [False, True])
+def test_resume_requires_an_unanswered_request(answered):
+    agent, session = Agent(), JSONSession()
+    if answered:
+        agent.run("Task", session=session, chat_fn=lambda **kw: reply("done"))
+    with pytest.raises(ValueError, match="unfinished request"):
+        agent.resume(session, chat_fn=lambda **kw: pytest.fail("unexpected model request"))
+
+
 @pytest.mark.parametrize("params", [{"max_turns": 0}, {"n": 2}, {"stream": False}])
 def test_programming_errors_do_not_append_user_input(params):
     session = JSONSession()
     with pytest.raises((ValueError, TypeError)):
         Agent().run("Task", session=session, chat_fn=lambda **kw: pytest.fail("unexpected request"), **params)
     assert session.get_items() == []
+
+
+def test_failure_before_first_response_retains_user_for_resume():
+    session = JSONSession()
+    failure = RateLimitError(429, "slow down")
+    def fail(**kwargs):
+        raise failure
+    with pytest.raises(RateLimitError):
+        Agent(system_prompt="Old instructions").run("Task", session=session, chat_fn=fail)
+    def finish(messages, **kwargs):
+        assert messages == [{"role": "system", "content": "New instructions"},
+                            {"role": "user", "content": "Task"}]
+        return reply("done")
+    Agent(system_prompt="New instructions").resume(session, chat_fn=finish)
 
 
 @pytest.fixture
@@ -81,6 +104,22 @@ def open_session():
             opened.append(JSONSession(**kwargs))
         return opened[0]
     return open_
+
+
+@pytest.mark.parametrize("interruption", [KeyboardInterrupt, RuntimeError])
+def test_completed_batches_survive_an_interrupted_request(arithmetic, open_session, interruption):
+    agent, effects = arithmetic
+    session = open_session()
+    def interrupt_after_tools(messages, **kwargs):
+        if messages[-1]["role"] == "tool":
+            raise interruption("stopped")
+        return reply(calls=[call("sum", 2, 3)])
+    with pytest.raises(interruption):
+        agent.run("Compute 2 + 3.", session=session, chat_fn=interrupt_after_tools)
+    session = open_session()
+    assert [m["role"] for m in session.get_items()] == ["user", "assistant", "tool"]
+    assert agent.resume(session, chat_fn=lambda **kw: reply("5")).content == "5"
+    assert effects == [(2, 3)]
 
 
 def test_non_json_batch_is_rejected_whole_and_input_remains_resumable(open_session):
