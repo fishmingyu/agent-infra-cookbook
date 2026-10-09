@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from agent import Agent, JSONSession, RateLimitError, Tool
+from agent import Agent, JSONSession, MaxTurnsExceeded, RateLimitError, Tool
 
 
 def call(call_id, a, b):
@@ -64,6 +64,48 @@ def test_sessions_are_independent_and_returned_data_is_owned(arithmetic):
                                {"role": "assistant", "content": "8"}]
 
 
+@pytest.mark.parametrize("failure_kind", ["api", "limit"])
+def test_failure_can_resume_without_replaying_completed_tools(arithmetic, failure_kind, tmp_path):
+    agent, effects = arithmetic
+    session = JSONSession()
+    failure = RateLimitError(429, '{"error":{"message":"slow down"}}')
+    failure.partial = {"content": "partial"}
+    attempts = []
+    pending = [call("pending", 5, 3)]
+    def respond(**kwargs):
+        attempts.append(1)
+        if len(attempts) == 1:
+            return reply(calls=[call("done", 2, 3)])
+        if failure_kind == "api":
+            raise failure
+        return reply(calls=pending)
+    error_type = RateLimitError if failure_kind == "api" else MaxTurnsExceeded
+    with pytest.raises(error_type) as caught:
+        agent.run("Compute 2 + 3.", session=session, chat_fn=respond, max_turns=2)
+    error = caught.value
+    if failure_kind == "api":
+        assert error is failure
+        assert (error.status, error.body, error.partial) == (
+            429, '{"error":{"message":"slow down"}}', {"content": "partial"},
+        )
+    else:
+        assert error.pending_calls == pending
+    assert session.get_items() == error.messages[1:]
+    assert session.get_items()[-1] == {"role": "tool", "tool_call_id": "done", "content": "5"}
+    retained = session.get_items()
+    error.messages[-2]["tool_calls"][0]["function"]["arguments"] = "changed"
+    assert session.get_items() == retained
+    path = tmp_path / "session.json"
+    session.save(path)
+    session = JSONSession.load(path)
+    def finish(messages, **kwargs):
+        assert [m["role"] for m in messages] == ["system", "user", "assistant", "tool"]
+        assert json.loads(messages[-2]["tool_calls"][0]["function"]["arguments"]) == {"a": 2, "b": 3}
+        return reply("5")
+    assert agent.resume(session, chat_fn=finish).content == "5"
+    assert effects == [(2, 3)]
+
+
 @pytest.mark.parametrize("answered", [False, True])
 def test_resume_requires_an_unanswered_request(answered):
     agent, session = Agent(), JSONSession()
@@ -93,6 +135,77 @@ def test_failure_before_first_response_retains_user_for_resume():
                             {"role": "user", "content": "Task"}]
         return reply("done")
     Agent(system_prompt="New instructions").resume(session, chat_fn=finish)
+
+
+def test_save_load_preserves_unicode_parts_and_opaque_metadata(arithmetic, tmp_path):
+    agent, _ = arithmetic
+    session = JSONSession()
+    replies = iter([reply(calls=[call("sum", 2, 3)],
+                          reasoning_details=[{"type": "reasoning.encrypted", "data": "opaque"}]),
+                    reply([{"type": "text", "text": "\u7ed3\u679c\uff1a5"}])])
+    agent.run("\u8ba1\u7b97 2 + 3", session=session, chat_fn=lambda **kw: next(replies))
+    path = tmp_path / "session.json"
+    session.save(path)
+    restored = JSONSession.load(path)
+    assert restored.get_items() == session.get_items()
+    assert "\u8ba1\u7b97" in path.read_text(encoding="utf-8")
+    assert json.loads(path.read_text()) == {"version": 1, "messages": session.get_items()}
+    agent.run("Another task", session=restored, chat_fn=lambda **kw: reply("done"))
+    assert len(restored.get_items()) == len(session.get_items()) + 2
+
+
+@pytest.mark.parametrize("snapshot", [
+    {"version": True, "messages": []},
+    {"version": 2, "messages": []},
+    {"version": 1, "messages": {}},
+    {"version": 1, "messages": ["not a message"]},
+    {"version": 1, "messages": [{"role": "system", "content": "instructions"}]},
+    {"version": 1, "messages": [{"role": "assistant", "content": "orphan"}]},
+    {"version": 1, "messages": [{"role": "user", "content": 123}]},
+    {"version": 1, "messages": [{"role": "user", "content": "Task"},
+                                {"role": "assistant", "tool_calls": [call("sum", 2, 3)]},
+                                {"role": "tool", "tool_call_id": "sum", "content": {"result": 5}}]},
+    {"version": 1, "messages": [{"role": "user", "content": "Task"},
+                                {"role": "tool", "tool_call_id": "orphan", "content": "5"}]},
+    {"version": 1, "messages": [{"role": "user", "content": "Task"},
+                                {"role": "assistant", "tool_calls": [call("sum", 2, 3)]}]},
+    {"version": 1, "messages": [{"role": "user", "content": "Task"},
+                                {"role": "assistant", "tool_calls": [call("sum", 2, 3), call("sum", 4, 5)]}]},
+    {"version": 1, "messages": [{"role": "user", "content": "Task"},
+                                {"role": "assistant", "tool_calls": [call("sum", 2, 3)]},
+                                {"role": "assistant", "content": "missing result"}]},
+    {"version": 1, "messages": [{"role": "user", "content": "Task", "tool_calls": []}]},
+    {"version": 1, "messages": [{"role": "user", "content": "Task"},
+                                {"role": "assistant", "tool_calls": [{"id": "bad", "function": {}}]}]},
+])
+def test_invalid_snapshots_are_rejected(snapshot, tmp_path):
+    path = tmp_path / "session.json"
+    path.write_text(json.dumps(snapshot), encoding="utf-8")
+    with pytest.raises(ValueError):
+        JSONSession.load(path)
+
+
+@pytest.mark.parametrize("text", ['{"version":', '{"version":1,"messages":[],"extra":NaN}'])
+def test_non_json_snapshots_are_rejected(text, tmp_path):
+    path = tmp_path / "session.json"
+    path.write_text(text)
+    with pytest.raises(ValueError):
+        JSONSession.load(path)
+
+
+def test_failed_replacement_keeps_old_snapshot_and_removes_temporary_file(tmp_path, monkeypatch):
+    path = tmp_path / "session.json"
+    session = JSONSession()
+    session.save(path)
+    Agent().run("Task", session=session, chat_fn=lambda **kw: reply("done"))
+    def fail_replace(source, destination):
+        assert JSONSession.load(source).get_items() == session.get_items()
+        raise OSError("replacement failed")
+    monkeypatch.setattr("agent.session.os.replace", fail_replace)
+    with pytest.raises(OSError, match="replacement failed"):
+        session.save(path)
+    assert JSONSession.load(path).get_items() == []
+    assert list(tmp_path.iterdir()) == [path]
 
 
 @pytest.fixture

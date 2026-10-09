@@ -6,12 +6,15 @@ checks each batch and stores it completely or not at all, so stored history
 always passes the same checks as loading it: it starts with a user message and
 never holds a tool call without its results.
 
-    JSONSession     messages in memory
+    JSONSession     messages in memory; `save()` writes an explicit snapshot
 """
 
 from abc import ABC, abstractmethod
 from copy import deepcopy
 import json
+import os
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 
 class Session(ABC):
@@ -44,7 +47,7 @@ class Session(ABC):
 
 
 class JSONSession(Session):
-    """Messages in memory."""
+    """Messages in memory; nothing reaches disk until `save()`."""
 
     def __init__(self):
         self._messages: list[dict] = []
@@ -63,6 +66,39 @@ class JSONSession(Session):
 
     def clear(self) -> None:
         self._messages = []
+
+    def save(self, path: str | Path) -> None:
+        """Explicitly save full history; failed writes leave the old file intact."""
+        path = Path(path)
+        text = json.dumps({"version": 1, "messages": self._messages},
+                          ensure_ascii=False, allow_nan=False, indent=2) + "\n"
+        temporary = None
+        try:
+            with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                    prefix=f".{path.name}.", suffix=".tmp", delete=False) as file:
+                temporary = Path(file.name)
+                file.write(text)
+            os.replace(temporary, path)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+
+    @classmethod
+    def load(cls, path: str | Path):
+        """Restore a validated conversation; configuration stays with the caller."""
+        data = json.loads(Path(path).read_text(encoding="utf-8"), parse_constant=_invalid_number)
+        if not isinstance(data, dict) or type(data.get("version")) is not int or data["version"] != 1:
+            raise ValueError("unsupported session format version")
+        messages = data.get("messages")
+        _validate_messages(messages)
+        session = cls()
+        session._messages = messages
+        return session
+
+
+def _invalid_number(value: str):
+    raise ValueError(f"session contains a non-JSON number: {value}")
+
 
 def _validate_messages(messages, *, first: bool = True) -> None:
     """Require conversation roles and contiguous, complete tool-result batches.
