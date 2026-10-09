@@ -5,6 +5,8 @@ import threading
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from agent.errors import APIConnectionError
+
 
 def one_tool_chat(**kwargs):
     return json.dumps({"model": "offline", "choices": [{"index": 0,
@@ -35,6 +37,40 @@ def arithmetic_chat():
             raise RuntimeError("unexpected offline arithmetic tool results")
         return json.dumps({"choices": [{"index": 0, "message": message,
             "finish_reason": "tool_calls" if message.get("tool_calls") else "stop"}]})
+    return respond
+
+
+def session_chat(*, fail_after_tool=False):
+    """Use actual arithmetic results, optionally failing once before the answer."""
+    failed = False
+
+    def respond(messages, **kwargs):
+        nonlocal failed
+        previous = next((m for m in reversed(messages) if m["role"] == "tool"), None)
+        value = json.loads(previous["content"]) if previous else None
+        if previous and type(value) not in (int, float):
+            raise RuntimeError("offline session tool failed; check the tool configuration")
+        if messages[-1]["role"] == "tool":
+            if fail_after_tool and not failed:
+                failed = True
+                raise APIConnectionError("simulated failure after the tool completed")
+            message = {"role": "assistant", "content": str(value)}
+        else:
+            prompt = messages[-1]["content"]
+            if prompt == "Compute 2 + 3.":
+                a, call_id = 2, "first"
+            elif prompt == "Add 3 to the previous result." and previous:
+                a, call_id = value, "followup"
+            else:
+                raise RuntimeError("unexpected offline session prompt or missing previous result")
+            message = {"role": "assistant", "content": None, "tool_calls": [{
+                "id": call_id, "type": "function", "function": {
+                    "name": "add", "arguments": json.dumps({"a": a, "b": 3}),
+                },
+            }]}
+        return json.dumps({"choices": [{"index": 0, "message": message,
+            "finish_reason": "tool_calls" if message.get("tool_calls") else "stop"}]})
+
     return respond
 
 

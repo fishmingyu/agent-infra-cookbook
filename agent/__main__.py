@@ -1,0 +1,120 @@
+"""Interactive command-line entry point: python -m agent."""
+
+import argparse
+from pathlib import Path
+import re
+import sys
+
+from agent import APIError, Agent, AgentError, JSONSession, load_env
+
+COMMANDS = ("/help", "/resume", "/exit")
+
+
+def _command(line: str) -> str | None:
+    """The local command a line asks for, or None when it is a message for the model.
+
+    As in Codex: a line starting with a space, or a slash word that is not a
+    single word (such as a path like /etc/hosts), is a message. A single slash
+    word that is no known command is most likely a typo, so it is refused
+    instead of being sent: "Unknown command".
+    """
+    if not line.startswith("/"):
+        return None
+    word = line.split(maxsplit=1)[0]
+    if word in COMMANDS:
+        return line.strip()
+    return word if re.fullmatch(r"/[A-Za-z0-9_-]+", word) else None
+
+
+def _positive_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError:
+        number = 0
+    if number < 1:
+        raise argparse.ArgumentTypeError(f"must be a positive integer, got {value!r}")
+    return number
+
+
+def _open_session(args):
+    if args.session is not None and not args.session.parent.is_dir():
+        raise ValueError("session parent directory must already exist")
+    if args.session is not None and args.session.exists():
+        return JSONSession.load(args.session)
+    return JSONSession()
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="python -m agent",
+        description="Chat with the agent and its registered tools.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=("Interactive commands:\n"
+                "  /help    Show startup options and chat commands.\n"
+                "  /resume  Continue an unfinished request after a handled failure.\n"
+                "  /exit    Exit the chat.\n\n"
+                "Start a line with a space to send it as a message even if it looks like a command;\n"
+                "slash paths such as /etc/hosts are sent as messages.\n"
+                "Ctrl+D exits at the prompt. Ctrl+C exits; a JSON session keeps its last save."),
+    )
+    parser.add_argument("--model", help="override OPENROUTER_MODEL")
+    parser.add_argument("--tools", type=Path, help="replace the default tool registration file")
+    parser.add_argument("--system-prompt", type=Path, help="replace the default system prompt file")
+    parser.add_argument("--session", type=Path,
+                        help="load a JSON snapshot and save it after each request")
+    parser.add_argument("--max-turns", type=_positive_int, default=10,
+                        help="maximum model requests per user input (default: 10)")
+    args = parser.parse_args(argv)
+
+    try:
+        load_env()
+        agent = Agent.from_files(model=args.model, tools_path=args.tools,
+                                 system_prompt_path=args.system_prompt)
+        session = _open_session(args)
+        print("Enter a message. Type /help for commands.")
+        while True:
+            try:
+                line = input("You> ")
+            except EOFError:
+                print()
+                return 0
+            prompt = line.strip()
+            if not prompt:
+                continue
+            command = _command(line)
+            if command == "/help":
+                parser.print_help()
+                continue
+            if command == "/exit":
+                return 0
+            if command is not None and command != "/resume":
+                if command.split()[0] in COMMANDS:
+                    print(f"{command.split()[0]} takes no arguments.", file=sys.stderr)
+                else:
+                    print(f"Unknown command: {command}. Type /help for commands, "
+                          "or start the line with a space to send it as a message.", file=sys.stderr)
+                continue
+            try:
+                if command == "/resume":
+                    result = agent.resume(session, max_turns=args.max_turns)
+                else:
+                    result = agent.run(prompt, session=session, max_turns=args.max_turns)
+            except (APIError, AgentError, ValueError) as error:
+                print(f"Error: {error}", file=sys.stderr)
+            else:
+                print(f"Agent> {result.content}")
+            if args.session is not None:
+                try:
+                    session.save(args.session)
+                except OSError as error:
+                    print(f"Error: cannot save {args.session}: {error}", file=sys.stderr)
+    except KeyboardInterrupt:
+        print("\nInterrupted.", file=sys.stderr)
+        return 130
+    except (APIError, OSError, ValueError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

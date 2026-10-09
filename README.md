@@ -31,6 +31,7 @@ For live examples, put your OpenRouter API key in the git-ignored `.env`:
 
 ```bash
 echo 'OPENROUTER_API_KEY=sk-or-...' > .env
+python -m agent                               # interactive chat with tools and history
 python -m examples.01_chat                    # one call + extraction
 python -m examples.02_stream                  # streaming
 python -m examples.03_tools --offline         # Phase 2: one call + tool execution
@@ -42,6 +43,10 @@ The `--offline` examples need no API key. Omit the flag to use OpenRouter with
 a model that supports function tools. Examples call `load_env()` explicitly;
 set `OPENROUTER_MODEL` to select a model and `OPENROUTER_BASE_URL` to override
 the endpoint.
+
+`python -m agent` is an interactive chat with tools and history; run
+`python -m agent --help` for its options, such as keeping a session with
+`--session conversation.json`.
 
 Tests run offline and need only `pytest`:
 

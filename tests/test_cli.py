@@ -1,0 +1,208 @@
+"""Interactive entry-point wiring, persistence and explicit recovery."""
+
+from copy import deepcopy
+from io import StringIO
+import subprocess
+import sys
+
+import pytest
+
+from agent import JSONSession
+from agent.__main__ import main
+from examples._offline import session_chat
+
+
+def test_module_help_needs_no_api_key():
+    result = subprocess.run([sys.executable, "-m", "agent", "--help"],
+                            capture_output=True, text=True, timeout=10)
+    assert result.returncode == 0
+    assert "--session" in result.stdout
+    assert "usage: python -m agent" in result.stdout
+    assert "Interactive commands:" in result.stdout
+
+
+@pytest.mark.parametrize("command", ["/help", "/unknown"])
+def test_local_commands_do_not_call_the_model_or_change_the_session(
+        command, tmp_path, monkeypatch, capsys):
+    path = tmp_path / "conversation.json"
+    session = JSONSession()
+    session.add_items([{"role": "user", "content": "Earlier input"},
+                      {"role": "assistant", "content": "Earlier answer"}])
+    session.save(path)
+    original = path.read_bytes()
+    def unexpected(*args, **kwargs):
+        pytest.fail("local commands must not call the model or save the session")
+    monkeypatch.setattr("agent.loop.chat", unexpected)
+    monkeypatch.setattr(JSONSession, "save", unexpected)
+    monkeypatch.setattr("sys.stdin", StringIO(f"{command}\n/exit\n"))
+    assert main(["--session", str(path)]) == 0
+    output = capsys.readouterr()
+    if command == "/help":
+        assert "Interactive commands:" in output.out and not output.err
+        assert all(name in output.out for name in ("/help", "/resume", "/exit", "--session"))
+    else:
+        assert "Unknown command: /unknown" in output.err
+    assert path.read_bytes() == original
+
+
+def test_interactive_messages_use_tools_history_and_startup_options(tmp_path, monkeypatch, capsys):
+    system = tmp_path / "system.md"
+    system.write_text("CLI system prompt", encoding="utf-8")
+    requests = []
+    respond = session_chat()
+    def chat(**kwargs):
+        requests.append(deepcopy(kwargs))
+        return respond(**kwargs)
+    monkeypatch.setattr("agent.loop.chat", chat)
+    monkeypatch.setattr("sys.stdin", StringIO("\nCompute 2 + 3.\nAdd 3 to the previous result.\n/exit\n"))
+    assert main(["--model", "test/model", "--system-prompt", str(system), "--max-turns", "2"]) == 0
+    output = capsys.readouterr()
+    assert "Agent> 5" in output.out and "Agent> 8" in output.out
+    assert not output.err
+    assert len(requests) == 4
+    assert all(request["model"] == "test/model" for request in requests)
+    assert all(request["messages"][0] == {"role": "system", "content": "CLI system prompt"}
+               for request in requests)
+    assert [m["content"] for m in requests[2]["messages"] if m["role"] == "user"] == [
+        "Compute 2 + 3.", "Add 3 to the previous result."]
+
+
+def test_session_file_is_loaded_on_the_next_start(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "conversation.json"
+    monkeypatch.setattr("agent.loop.chat", session_chat())
+    monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n/exit\n"))
+    assert main(["--session", str(path)]) == 0
+    assert JSONSession.load(path).get_items()[-1]["content"] == "5"
+    monkeypatch.setattr("sys.stdin", StringIO("Add 3 to the previous result.\n/exit\n"))
+    assert main(["--session", str(path)]) == 0
+    assert "Agent> 8" in capsys.readouterr().out
+    assert [m["content"] for m in JSONSession.load(path).get_items() if m["role"] == "user"] == [
+        "Compute 2 + 3.", "Add 3 to the previous result."]
+
+
+def test_failed_request_is_saved_and_explicitly_resumed_without_replaying_tools(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "conversation.json"
+    calls = []
+    def add(a, b):
+        calls.append((a, b))
+        return a + b
+    monkeypatch.setattr("agent.builtin_tools.add", add)
+    monkeypatch.setattr("agent.loop.chat", session_chat(fail_after_tool=True))
+    monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n"))
+    assert main(["--session", str(path)]) == 0
+    assert "simulated failure" in capsys.readouterr().err
+    assert JSONSession.load(path).get_items()[-1]["role"] == "tool"
+    assert calls == [(2, 3)]
+    monkeypatch.setattr("sys.stdin", StringIO("/resume\n/exit\n"))
+    assert main(["--session", str(path)]) == 0
+    assert "Agent> 5" in capsys.readouterr().out
+    assert calls == [(2, 3)]
+    assert JSONSession.load(path).get_items()[-1]["content"] == "5"
+
+
+def test_resume_without_unfinished_history_does_not_request_the_model(monkeypatch, capsys):
+    def unexpected(**kwargs):
+        pytest.fail("empty session must not reach the model")
+    monkeypatch.setattr("agent.loop.chat", unexpected)
+    monkeypatch.setattr("sys.stdin", StringIO("/resume\n/exit\n"))
+    assert main([]) == 0
+    assert "no unfinished request" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("during_request", [False, True])
+def test_ctrl_c_exits_without_a_traceback_or_replacing_the_previous_snapshot(
+        during_request, tmp_path, monkeypatch, capsys):
+    path = tmp_path / "conversation.json"
+    JSONSession().save(path)
+    original = path.read_bytes()
+    def interrupt(*args, **kwargs):
+        raise KeyboardInterrupt
+    if during_request:
+        monkeypatch.setattr("sys.stdin", StringIO("Hello\n"))
+        monkeypatch.setattr("agent.loop.chat", interrupt)
+    else:
+        monkeypatch.setattr("builtins.input", interrupt)
+    assert main(["--session", str(path)]) == 130
+    assert "Interrupted." in capsys.readouterr().err
+    assert path.read_bytes() == original
+
+
+@pytest.mark.parametrize("case", ["invalid_snapshot", "missing_parent"])
+def test_invalid_session_setup_fails_before_input_or_model_requests(case, tmp_path, monkeypatch, capsys):
+    path = tmp_path / "conversation.json"
+    if case == "invalid_snapshot":
+        path.write_text("{", encoding="utf-8")
+    else:
+        path = tmp_path / "missing" / "conversation.json"
+    def unexpected(*args, **kwargs):
+        pytest.fail("invalid setup must fail before reading input or calling the model")
+    monkeypatch.setattr("builtins.input", unexpected)
+    monkeypatch.setattr("agent.loop.chat", unexpected)
+    assert main(["--session", str(path)]) == 1
+    assert "Error:" in capsys.readouterr().err
+
+
+def test_non_json_response_is_reported_and_the_chat_continues(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "conversation.json"
+    replies = iter(['{"choices":[{"message":{"role":"assistant","content":"hi","score":NaN},'
+                    '"finish_reason":"stop"}]}',
+                    '{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}'])
+    monkeypatch.setattr("agent.loop.chat", lambda **kwargs: next(replies))
+    monkeypatch.setattr("sys.stdin", StringIO("Hello\n/resume\n/exit\n"))
+    assert main(["--session", str(path)]) == 0
+    output = capsys.readouterr()
+    assert "Error:" in output.err and "Agent> ok" in output.out
+    assert [m["content"] for m in JSONSession.load(path).get_items()] == ["Hello", "ok"]
+
+
+def test_failed_snapshot_save_is_reported_and_retried_after_the_next_request(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "conversation.json"
+    save = JSONSession.save
+    attempts = []
+    def flaky_save(self, destination):
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise OSError("disk full")
+        save(self, destination)
+    monkeypatch.setattr(JSONSession, "save", flaky_save)
+    monkeypatch.setattr("agent.loop.chat", session_chat())
+    monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\nAdd 3 to the previous result.\n/exit\n"))
+    assert main(["--session", str(path)]) == 0
+    output = capsys.readouterr()
+    assert "cannot save" in output.err and "disk full" in output.err
+    assert "Agent> 8" in output.out
+    assert [m["content"] for m in JSONSession.load(path).get_items() if m["role"] == "user"] == [
+        "Compute 2 + 3.", "Add 3 to the previous result."]
+
+
+@pytest.mark.parametrize("value", ["abc", "0"])
+def test_invalid_limits_are_reported_without_internal_names(value, capsys):
+    with pytest.raises(SystemExit) as caught:
+        main(["--max-turns", value])
+    assert caught.value.code == 2
+    error = capsys.readouterr().err
+    assert f"argument --max-turns: must be a positive integer, got '{value}'" in error
+    assert "_positive_int" not in error
+
+
+@pytest.mark.parametrize("line, sent", [
+    (" /help", "/help"),                                 # a leading space makes it a message
+    ("/etc/hosts: what is it for?", "/etc/hosts: what is it for?"),  # a path, not a command word
+])
+def test_slash_lines_that_are_not_commands_are_sent(line, sent, monkeypatch, capsys):
+    requests = []
+    def chat(messages, **kwargs):
+        requests.append(messages[-1]["content"])
+        return '{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}'
+    monkeypatch.setattr("agent.loop.chat", chat)
+    monkeypatch.setattr("sys.stdin", StringIO(f"{line}\n/exit\n"))
+    assert main([]) == 0
+    assert requests == [sent]
+    assert "Agent> ok" in capsys.readouterr().out
+
+
+def test_command_with_arguments_is_refused_without_a_request(monkeypatch, capsys):
+    monkeypatch.setattr("agent.loop.chat", lambda **kwargs: pytest.fail("must not reach the model"))
+    monkeypatch.setattr("sys.stdin", StringIO("/help me\n/exit\n"))
+    assert main([]) == 0
+    assert "/help takes no arguments" in capsys.readouterr().err
