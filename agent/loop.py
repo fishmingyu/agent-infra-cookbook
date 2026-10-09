@@ -20,6 +20,17 @@ class AgentResult:
     reasoning: str | None = None
 
 
+def check_run_options(max_turns: int = 10, **params) -> None:
+    """Reject invalid loop options before any request or session write."""
+    if isinstance(max_turns, bool) or not isinstance(max_turns, int) or max_turns < 1:
+        raise ValueError("max_turns must be a positive integer")
+    if "stream" in params:
+        raise TypeError("do not pass stream=; run_agent() uses chat()")
+    choices = params.get("n", 1)
+    if type(choices) is not int or choices != 1:
+        raise ValueError("run_agent requires single-choice responses")
+
+
 def run_agent(
     messages: list[dict],
     model: str,
@@ -27,6 +38,7 @@ def run_agent(
     *,
     max_turns: int = 10,
     chat_fn: Callable | None = None,
+    on_messages: Callable[[list[dict]], None] | None = None,
     **params,
 ) -> AgentResult:
     """Run until a final answer, or raise on limits, API errors or bad protocol.
@@ -37,14 +49,10 @@ def run_agent(
     `max_turns` bounds model requests; no tools run after the final budgeted turn.
     Input messages are copied. `chat_fn` permits offline tests with scripted replies
     and must treat the supplied history as read-only.
+    `on_messages` receives each completed batch as soon as it exists: an assistant
+    message with all its tool results, or the final answer. Its exceptions propagate.
     """
-    if isinstance(max_turns, bool) or not isinstance(max_turns, int) or max_turns < 1:
-        raise ValueError("max_turns must be a positive integer")
-    choices = params.get("n", 1)
-    if "stream" in params:
-        raise TypeError("do not pass stream=; run_agent() uses chat()")
-    if type(choices) is not int or choices != 1:
-        raise ValueError("run_agent requires single-choice responses")
+    check_run_options(max_turns, **params)
     history = deepcopy(messages)
     usage: list[dict | None] = []
     request = chat_fn or chat
@@ -71,10 +79,12 @@ def run_agent(
                     raise AgentError(f"model stopped without a final answer: {finish}")
                 if not answer:
                     raise AgentError("model stopped without final answer text")
-            history.append(message)
+            batch = [message, *(tools.execute(call) for call in calls)]
+            history.extend(batch)
             usage.append(result["usage"])
+            if on_messages is not None:
+                on_messages(batch)
             if calls:
-                history.extend(tools.execute(call) for call in calls)
                 continue
             return AgentResult(
                 answer, history, turn, usage,

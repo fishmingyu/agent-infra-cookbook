@@ -274,3 +274,26 @@ def test_stop_with_tool_calls_uses_actual_calls():
     result = run_agent([], "test", registry(), chat_fn=lambda **kwargs: next(replies))
     assert result.turns == 2
     assert result.messages[1]["content"] == "5"
+
+
+def test_completed_batches_are_reported_before_the_next_request():
+    batches = []
+    replies = iter([reply([call("a", '{"a":2,"b":3}'), call("b", '{"a":4,"b":5}')]), reply(content="done")])
+    def respond(messages, **kwargs):
+        assert messages[1:] == [m for batch in batches for m in batch]
+        return next(replies)
+    result = run_agent([{"role": "user", "content": "Task"}], "test", registry(),
+                       chat_fn=respond, on_messages=batches.append)
+    assert [[m["role"] for m in batch] for batch in batches] == [["assistant", "tool", "tool"], ["assistant"]]
+    assert result.messages[1:] == batches[0] + batches[1]
+
+
+def test_unexecuted_calls_and_failed_responses_are_not_reported():
+    batches = []
+    with pytest.raises(MaxTurnsExceeded):
+        run_agent([{"role": "user", "content": "Task"}], "test", registry(), max_turns=1,
+                  chat_fn=lambda **kw: reply([call("a", '{"a":2,"b":3}')]), on_messages=batches.append)
+    with pytest.raises(AgentError):
+        run_agent([{"role": "user", "content": "Task"}], "test", registry(),
+                  chat_fn=lambda **kw: reply(content="cut", finish="length"), on_messages=batches.append)
+    assert batches == []

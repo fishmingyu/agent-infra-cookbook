@@ -16,6 +16,7 @@ from agent.errors import (
 from agent.extract import extract_response
 from agent.loop import AgentResult, run_agent
 from agent.runtime import Agent
+from agent.session import JSONSession, Session
 from agent.stream import StreamAccumulator, iter_sse_data
 from agent.tools import Tool, ToolRegistry
 from agent.web import get_json, get_text
@@ -33,8 +34,10 @@ __all__ = [
     "DEFAULT_MODEL",
     "ExtractionError",
     "InternalServerError",
+    "JSONSession",
     "MaxTurnsExceeded",
     "RateLimitError",
+    "Session",
     "StreamAccumulator",
     "Tool",
     "ToolRegistry",

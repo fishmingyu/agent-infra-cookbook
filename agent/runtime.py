@@ -6,7 +6,8 @@ from typing import Iterable
 
 from agent.client import DEFAULT_MODEL
 from agent.errors import ConfigError
-from agent.loop import AgentResult, run_agent
+from agent.loop import AgentResult, check_run_options, run_agent
+from agent.session import Session
 from agent.tools import DEFAULT_TOOLS_PATH, Tool, ToolRegistry
 
 DEFAULT_SYSTEM_PROMPT_PATH = Path(__file__).resolve().parent.parent / "config" / "system.md"
@@ -47,12 +48,27 @@ class Agent:
                 raise ConfigError(f"cannot load system prompt {path}: {error}") from error
         return cls(model=model, tools=tools, system_prompt=system_prompt)
 
-    def run(self, prompt: str, **params) -> AgentResult:
-        """Run a fresh task; transport options and limits go to run_agent()."""
+    def run(self, prompt: str, *, session: Session | None = None, **params) -> AgentResult:
+        """Add a user request; without a session, run a fresh task.
+
+        With a session, the input is stored before the first model request and
+        each completed batch is stored as soon as it exists.
+        """
         if not isinstance(prompt, str):
             raise TypeError("prompt must be a string")
+        if session is not None and not isinstance(session, Session):
+            raise TypeError("session must be a Session")
+        check_run_options(**params)
+        user = {"role": "user", "content": prompt}
+        if session is None:
+            return self._run([user], None, **params)
+        session.add_items([user])
+        return self._run(session.get_items(), session, **params)
+
+    def _run(self, conversation: list[dict], session: Session | None, **params) -> AgentResult:
         messages = []
         if self.system_prompt:
             messages.append({"role": "system", "content": self.system_prompt})
-        messages.append({"role": "user", "content": prompt})
-        return run_agent(messages, self.model, self.tools, **params)
+        messages.extend(conversation)
+        record = session.add_items if session is not None else None
+        return run_agent(messages, self.model, self.tools, on_messages=record, **params)
