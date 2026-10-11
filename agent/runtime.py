@@ -4,7 +4,8 @@ import os
 from pathlib import Path
 from typing import Iterable
 
-from agent.client import DEFAULT_MODEL
+from agent.client import DEFAULT_MODEL, chat
+from agent.compaction import compaction_marker, model_view
 from agent.errors import ConfigError
 from agent.loop import AgentResult, check_run_options, run_agent
 from agent.session import Session
@@ -69,15 +70,30 @@ class Agent:
         """Continue an unanswered request without adding another user message."""
         if not isinstance(session, Session):
             raise TypeError("session must be a Session")
-        conversation = session.get_items()
-        if not conversation or conversation[-1]["role"] not in ("user", "tool"):
+        stored = [item for item in session.get_items() if item["role"] != "compaction"]
+        if not stored or stored[-1]["role"] not in ("user", "tool"):
             raise ValueError("session has no unfinished request to resume")
-        return self._run(conversation, session, **params)
+        return self._run(session.get_items(), session, **params)
+
+    def compact(self, session: Session, **params) -> bool:
+        """Summarize the older part of the session now. Returns False when that would not shrink it.
+
+        The full history stays in the session; see agent/compaction.py.
+        """
+        if not isinstance(session, Session):
+            raise TypeError("session must be a Session")
+        request = params.pop("chat_fn", None) or chat
+        params.pop("max_turns", None)
+        marker, _ = compaction_marker(session.get_items(), self.model, request, **params)
+        if marker is None:
+            return False
+        session.add_items([marker])
+        return True
 
     def _run(self, conversation: list[dict], session: Session | None, **params) -> AgentResult:
         messages = []
         if self.system_prompt:
             messages.append({"role": "system", "content": self.system_prompt})
-        messages.extend(conversation)
+        messages.extend(model_view(conversation))
         record = session.add_items if session is not None else None
         return run_agent(messages, self.model, self.tools, on_messages=record, **params)

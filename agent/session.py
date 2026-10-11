@@ -17,6 +17,7 @@ import os
 from pathlib import Path
 import sqlite3
 from tempfile import NamedTemporaryFile
+from typing import Callable
 
 
 class Session(ABC):
@@ -60,7 +61,7 @@ class JSONSession(Session):
     def add_items(self, items: list[dict]) -> None:
         # The JSON round trip copies the batch and rejects what save() could not write.
         batch = json.loads(json.dumps(items, allow_nan=False))
-        _validate_messages(batch, first=not self._messages)
+        _validate_batch(batch, empty=not self._messages, history=lambda: self._messages)
         self._messages.extend(batch)
 
     def pop_item(self) -> dict | None:
@@ -131,7 +132,7 @@ class SQLiteSession(Session):
         # Serialize and check first: a rejected batch leaves the database untouched.
         rows = [(self.session_id, json.dumps(item, ensure_ascii=False, allow_nan=False))
                 for item in items]
-        _validate_messages([json.loads(text) for _, text in rows], first=self._is_empty())
+        _validate_batch([json.loads(text) for _, text in rows], empty=self._is_empty(), history=self.get_items)
         with self._connection:
             self._connection.executemany(
                 "INSERT INTO messages (session_id, message) VALUES (?, ?)", rows)
@@ -164,6 +165,23 @@ class SQLiteSession(Session):
         self.close()
 
 
+def _has_marker(batch: list[dict]) -> bool:
+    return any(isinstance(item, dict) and item.get("role") == "compaction" for item in batch)
+
+
+def _validate_batch(batch: list[dict], *, empty: bool, history: Callable[[], list[dict]]) -> None:
+    """Check a batch before it is appended to stored history.
+
+    A plain batch is checked on its own. A batch holding a compaction marker refers
+    back to earlier messages, so it is checked with the whole conversation (`history`
+    is called only then).
+    """
+    if _has_marker(batch):
+        _validate_messages([*history(), *batch])
+    else:
+        _validate_messages(batch, first=empty)
+
+
 def _invalid_number(value: str):
     raise ValueError(f"session contains a non-JSON number: {value}")
 
@@ -177,10 +195,15 @@ def _validate_messages(messages, *, first: bool = True) -> None:
     if not isinstance(messages, list):
         raise ValueError("session messages must be a list")
     pending: set[str] = set()
+    roles: list[str] = []  # roles of the non-marker messages so far
     for index, message in enumerate(messages):
-        if not isinstance(message, dict) or message.get("role") not in ("user", "assistant", "tool"):
-            raise ValueError("session messages require user, assistant or tool roles")
+        if not isinstance(message, dict) or message.get("role") not in ("user", "assistant", "tool", "compaction"):
+            raise ValueError("session messages require user, assistant, tool or compaction roles")
         role = message["role"]
+        if role == "compaction":
+            _validate_marker(message, roles, first=first, pending=bool(pending))
+            continue
+        roles.append(role)
         content = message.get("content")
         if not isinstance(content, (str, list)) and not (role == "assistant" and content is None):
             raise ValueError("message content must be text or a list of parts; only assistants may omit it")
@@ -210,3 +233,19 @@ def _validate_messages(messages, *, first: bool = True) -> None:
                 pending.add(call_id)
     if pending:
         raise ValueError("session ends with unfinished tool calls")
+
+
+def _validate_marker(marker: dict, roles: list[str], *, first: bool, pending: bool) -> None:
+    """A compaction marker sits between whole batches and keeps a suffix that starts at a user message."""
+    keep = marker.get("keep")
+    if not isinstance(marker.get("summary"), str) or not marker["summary"].strip():
+        raise ValueError("a compaction marker needs a nonempty summary")
+    if type(keep) is not int or keep < 0:
+        raise ValueError("a compaction marker needs a nonnegative keep count")
+    if pending:
+        raise ValueError("tool calls must be followed by all their results")
+    if first:  # the whole conversation is known: check what the marker keeps
+        if not roles:
+            raise ValueError("session must start with a user message")
+        if keep > len(roles) or (keep and roles[-keep] != "user"):
+            raise ValueError("a compaction marker must keep whole turns that start with a user message")
