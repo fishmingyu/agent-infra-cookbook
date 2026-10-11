@@ -1,13 +1,13 @@
-"""Phase 3 demos use actual tool results and permit full startup overrides."""
+"""Loop and session demos use actual tool results and startup overrides."""
 
 import json
 import runpy
 
 import pytest
 
-from agent import Agent, Tool
+from agent import APIConnectionError, Agent, JSONSession, SQLiteSession, Tool
 from agent.tools import DEFAULT_TOOLS_PATH
-from examples._offline import arithmetic_chat
+from examples._offline import arithmetic_chat, session_chat
 
 
 def test_offline_arithmetic_uses_real_results_for_dependent_calls():
@@ -27,14 +27,70 @@ def test_offline_arithmetic_does_not_hide_missing_tools():
         agent.run("Compute the sums", chat_fn=arithmetic_chat())
 
 
-@pytest.mark.parametrize("module", ["examples.04_agent_loop", "examples.05_web_tools"])
+@pytest.mark.parametrize("module", ["examples.04_agent_loop", "examples.05_web_tools", "examples.06_session"])
 def test_examples_print_all_feedback_without_system_prompt(module, tmp_path, monkeypatch, capsys):
     (tmp_path / "system.md").write_text("")
-    monkeypatch.setattr("sys.argv", [module, "--offline", "--tools", str(DEFAULT_TOOLS_PATH),
-                                     "--system-prompt", str(tmp_path / "system.md")])
+    argv = [module, "--offline", "--tools", str(DEFAULT_TOOLS_PATH),
+            "--system-prompt", str(tmp_path / "system.md")]
+    if module == "examples.06_session":
+        argv.extend(["--session", str(tmp_path / "session.json")])
+    monkeypatch.setattr("sys.argv", argv)
     runpy.run_module(module, run_name="__main__")
     lines = capsys.readouterr().out.splitlines()
     messages = [json.loads(line) for line in lines if line.startswith("{")]
     assert messages[0]["role"] == "assistant" and messages[0]["tool_calls"]
     assert messages[-1]["role"] == "assistant" and messages[-1]["content"]
     assert "---- task summary ----" in lines
+    if module == "examples.06_session":
+        history = JSONSession.load(tmp_path / "session.json").get_items()
+        assert [m["content"] for m in history if m["role"] == "assistant" and not m.get("tool_calls")] == ["5", "8"]
+        assert any("Stored completed history after APIConnectionError" in line for line in lines)
+
+
+def test_offline_session_uses_real_results_and_does_not_replay_after_failure():
+    calls = []
+    def adjusted_add(a, b):
+        calls.append((a, b))
+        return a + b + 1
+    agent = Agent(tools=[Tool("add", "Adjusted addition", {}, adjusted_add)])
+    session = JSONSession()
+    assert agent.run("Compute 2 + 3.", session=session, chat_fn=session_chat()).content == "6"
+    respond = session_chat(fail_after_tool=True)
+    with pytest.raises(APIConnectionError):
+        agent.run("Add 3 to the previous result.", session=session, chat_fn=respond)
+    assert agent.resume(session, chat_fn=respond).content == "10"
+    assert calls == [(2, 3), (6, 3)]
+
+
+def test_live_session_example_saves_first_failure_without_retry(tmp_path, monkeypatch):
+    path = tmp_path / "session.json"
+    failure = APIConnectionError("offline")
+    attempts = []
+    def fail(**kwargs):
+        attempts.append(1)
+        raise failure
+    monkeypatch.setattr("agent.loop.chat", fail)
+    monkeypatch.setattr("sys.argv", ["examples.06_session", "--session", str(path)])
+    with pytest.raises(APIConnectionError) as caught:
+        runpy.run_module("examples.06_session", run_name="__main__")
+    assert caught.value is failure
+    assert attempts == [1]
+    assert JSONSession.load(path).get_items() == [{"role": "user", "content": "Compute 2 + 3."}]
+
+
+def test_sqlite_session_example_stores_steps_without_saving_and_replaces_its_demo(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "sessions.db"
+    with SQLiteSession(path, "other") as other:
+        other.add_items([{"role": "user", "content": "Keep me"}])
+    for _ in range(2):
+        monkeypatch.setattr("sys.argv", ["examples.06_session", "--offline", "--backend", "sqlite",
+                                         "--session", str(path)])
+        runpy.run_module("examples.06_session", run_name="__main__")
+    assert "Stored completed history after APIConnectionError" in capsys.readouterr().out
+    with SQLiteSession(path, "example") as session:
+        history = session.get_items()
+    assert [m["content"] for m in history if m["role"] == "user"] == [
+        "Compute 2 + 3.", "Add 3 to the previous result."]
+    assert [m["content"] for m in history if m["role"] == "assistant" and not m.get("tool_calls")] == ["5", "8"]
+    with SQLiteSession(path, "other") as other:
+        assert other.get_items() == [{"role": "user", "content": "Keep me"}]

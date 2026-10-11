@@ -17,9 +17,9 @@
 - [x] Startup configuration
 
 ## Phase 4: Context
-- [ ] Conversation history
+- [x] Conversation history
 - [ ] Context window management
-- [ ] Session save & resume
+- [x] Session save & resume
 
 ## Phase 5: Composition & Extensions
 - [ ] Subagents

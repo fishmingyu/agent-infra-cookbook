@@ -21,8 +21,10 @@ Most agent tutorials start from an SDK and teach you how to call it. This projec
 ## Tutorial
 
 Phase 2 adds tool definitions, execution and HTTP access; Phase 3 adds the
-agent loop and startup configuration. See [Phase 2](docs/phase2-tools.md),
-[Phase 3](docs/phase3-agent-loop.md) and the [roadmap](ROADMAP.md).
+agent loop and startup configuration. Phase 4 adds sessions with JSON
+or SQLite storage. See [Phase 2](docs/phase2-tools.md),
+[Phase 3](docs/phase3-agent-loop.md), [Phase 4](docs/phase4-context.md)
+and the [roadmap](ROADMAP.md).
 
 ## Quickstart
 
@@ -37,6 +39,7 @@ python -m examples.02_stream                  # streaming
 python -m examples.03_tools --offline         # Phase 2: one call + tool execution
 python -m examples.04_agent_loop --offline    # Phase 3: feedback loop
 python -m examples.05_web_tools --offline     # Phase 3: API + page tools
+python -m examples.06_session --offline       # Phase 4: history + save/resume
 ```
 
 The `--offline` examples need no API key. Omit the flag to use OpenRouter with
