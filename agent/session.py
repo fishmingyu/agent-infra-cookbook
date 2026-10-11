@@ -1,4 +1,4 @@
-"""Conversation storage: a small session protocol and its JSON backend.
+"""Conversation storage: a small session protocol with two backends.
 
 The runtime appends whole batches through `add_items()`: a user input, an
 assistant message with all its tool results, or a final answer. A backend
@@ -7,6 +7,7 @@ always passes the same checks as loading it: it starts with a user message and
 never holds a tool call without its results.
 
     JSONSession     messages in memory; `save()` writes an explicit snapshot
+    SQLiteSession   each batch is committed to a SQLite database when added
 """
 
 from abc import ABC, abstractmethod
@@ -14,6 +15,7 @@ from copy import deepcopy
 import json
 import os
 from pathlib import Path
+import sqlite3
 from tempfile import NamedTemporaryFile
 
 
@@ -94,6 +96,72 @@ class JSONSession(Session):
         session = cls()
         session._messages = messages
         return session
+
+
+class SQLiteSession(Session):
+    """Write-through storage: each batch is one transaction, committed when added.
+
+    One database file can hold several conversations, keyed by `session_id`.
+    Opening validates the stored conversation like `JSONSession.load()`.
+    """
+
+    def __init__(self, path: str | Path, session_id: str = "default"):
+        if not isinstance(session_id, str) or not session_id:
+            raise ValueError("session_id must be a nonempty string")
+        self.session_id = session_id
+        self._connection = sqlite3.connect(path)
+        try:
+            with self._connection:
+                self._connection.execute(
+                    "CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                    "session_id TEXT NOT NULL, message TEXT NOT NULL)")
+                self._connection.execute(
+                    "CREATE INDEX IF NOT EXISTS messages_by_session ON messages (session_id, id)")
+            _validate_messages(self.get_items())
+        except BaseException:
+            self._connection.close()
+            raise
+
+    def get_items(self) -> list[dict]:
+        rows = self._connection.execute(
+            "SELECT message FROM messages WHERE session_id = ? ORDER BY id", (self.session_id,))
+        return [json.loads(text, parse_constant=_invalid_number) for (text,) in rows]
+
+    def add_items(self, items: list[dict]) -> None:
+        # Serialize and check first: a rejected batch leaves the database untouched.
+        rows = [(self.session_id, json.dumps(item, ensure_ascii=False, allow_nan=False))
+                for item in items]
+        _validate_messages([json.loads(text) for _, text in rows], first=self._is_empty())
+        with self._connection:
+            self._connection.executemany(
+                "INSERT INTO messages (session_id, message) VALUES (?, ?)", rows)
+
+    def pop_item(self) -> dict | None:
+        with self._connection:
+            row = self._connection.execute(
+                "SELECT id, message FROM messages WHERE session_id = ? ORDER BY id DESC LIMIT 1",
+                (self.session_id,)).fetchone()
+            if row is None:
+                return None
+            self._connection.execute("DELETE FROM messages WHERE id = ?", (row[0],))
+        return json.loads(row[1], parse_constant=_invalid_number)
+
+    def _is_empty(self) -> bool:
+        return self._connection.execute(
+            "SELECT 1 FROM messages WHERE session_id = ? LIMIT 1", (self.session_id,)).fetchone() is None
+
+    def clear(self) -> None:
+        with self._connection:
+            self._connection.execute("DELETE FROM messages WHERE session_id = ?", (self.session_id,))
+
+    def close(self) -> None:
+        self._connection.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc_info) -> None:
+        self.close()
 
 
 def _invalid_number(value: str):

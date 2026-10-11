@@ -1,10 +1,11 @@
 """Continuing conversations through the existing loop and real Python tools."""
 
 import json
+import sqlite3
 
 import pytest
 
-from agent import Agent, JSONSession, MaxTurnsExceeded, RateLimitError, Tool
+from agent import Agent, JSONSession, MaxTurnsExceeded, RateLimitError, SQLiteSession, Tool
 
 
 def call(call_id, a, b):
@@ -208,15 +209,21 @@ def test_failed_replacement_keeps_old_snapshot_and_removes_temporary_file(tmp_pa
     assert list(tmp_path.iterdir()) == [path]
 
 
-@pytest.fixture
-def open_session():
-    """Open the same conversation again: here, the one in-memory JSON session."""
+@pytest.fixture(params=["json", "sqlite"])
+def open_session(request, tmp_path):
+    """Open the same conversation again: in memory for JSON, from disk for SQLite."""
     opened = []
     def open_(**kwargs):
-        if not opened:
-            opened.append(JSONSession(**kwargs))
-        return opened[0]
-    return open_
+        if request.param == "json":
+            session = opened[0] if opened else JSONSession(**kwargs)
+        else:
+            session = SQLiteSession(tmp_path / "sessions.db", **kwargs)
+        opened.append(session)
+        return session
+    yield open_
+    for session in opened:
+        if isinstance(session, SQLiteSession):
+            session.close()
 
 
 @pytest.mark.parametrize("interruption", [KeyboardInterrupt, RuntimeError])
@@ -255,6 +262,59 @@ def test_pop_item_and_clear(open_session):
     assert open_session().get_items() == []
 
 
+def test_sqlite_conversations_are_isolated_by_session_id(tmp_path):
+    path = tmp_path / "sessions.db"
+    with SQLiteSession(path, "a") as first, SQLiteSession(path, "b") as second:
+        Agent().run("First", session=first, chat_fn=lambda **kw: reply("1"))
+        Agent().run("Second", session=second, chat_fn=lambda **kw: reply("2"))
+        second.clear()
+        assert [m["content"] for m in first.get_items()] == ["First", "1"]
+        assert second.get_items() == []
+
+
+def test_sqlite_batch_is_one_transaction(tmp_path):
+    path = tmp_path / "sessions.db"
+    with SQLiteSession(path) as session:
+        session.add_items([{"role": "user", "content": "Task"}])
+        session._connection.execute(
+            "CREATE TRIGGER reject BEFORE INSERT ON messages WHEN NEW.message LIKE '%boom%' "
+            "BEGIN SELECT RAISE(ABORT, 'rejected'); END")
+        with pytest.raises(sqlite3.DatabaseError, match="rejected"):
+            session.add_items([{"role": "assistant", "content": None, "tool_calls": [call("sum", 2, 3)]},
+                               {"role": "tool", "tool_call_id": "sum", "content": "boom"}])
+    with SQLiteSession(path) as reopened:
+        assert reopened.get_items() == [{"role": "user", "content": "Task"}]
+
+
+@pytest.mark.parametrize("rows", [
+    ['{"role": "assistant", "content": "orphan"}'],
+    ['{"role": "user", "content": NaN}'],
+    ['not json'],
+])
+def test_sqlite_rejects_invalid_stored_conversations(rows, tmp_path):
+    path = tmp_path / "sessions.db"
+    SQLiteSession(path).close()
+    with sqlite3.connect(path) as connection:
+        connection.executemany("INSERT INTO messages (session_id, message) VALUES ('default', ?)",
+                               [(row,) for row in rows])
+    connection.close()
+    with pytest.raises(ValueError):
+        SQLiteSession(path)
+
+
+@pytest.mark.parametrize("session_id", ["", 1])
+def test_sqlite_requires_a_session_id(session_id, tmp_path):
+    with pytest.raises(ValueError, match="session_id"):
+        SQLiteSession(tmp_path / "sessions.db", session_id)
+
+
+def test_sqlite_rejects_files_that_are_not_databases(tmp_path):
+    path = tmp_path / "sessions.db"
+    path.write_text("not a database")
+    with pytest.raises(sqlite3.DatabaseError):
+        SQLiteSession(path)
+
+
 @pytest.mark.parametrize("history, batch", [
     ([], [{"role": "assistant", "content": "starts without a user"}]),
     ([[{"role": "user", "content": "Task"}]], [{"role": "assistant", "content": None, "tool_calls": [call("a", 1, 2)]}]),
@@ -267,3 +327,12 @@ def test_add_items_rejects_what_could_not_be_loaded_again(open_session, history,
     with pytest.raises(ValueError):
         session.add_items(batch)
     assert open_session().get_items() == before  # nothing stored; SQLite still opens
+
+
+def test_sqlite_pop_item_rejects_non_json_numbers(tmp_path):
+    with SQLiteSession(tmp_path / "s.db") as session:
+        session._connection.execute(
+            "INSERT INTO messages (session_id, message) VALUES ('default', '{\"role\": \"user\", \"content\": NaN}')")
+        session._connection.commit()
+        with pytest.raises(ValueError):
+            session.pop_item()
