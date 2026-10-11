@@ -33,13 +33,16 @@ def print_agent_result(result) -> None:
         print("reasoning:     ", DIM + result.reasoning + RESET)
     print("content:       ", result.content)
     print("model turns:   ", result.turns)
+    requests = list(result.usage)
+    if result.compacted or result.compaction_usage is not None:
+        requests.append(result.compaction_usage)
     totals = {}
     for field in ("prompt_tokens", "completion_tokens", "cost"):
-        values = [(usage or {}).get(field) for usage in result.usage]
+        values = [(usage or {}).get(field) for usage in requests]
         if values and all(type(value) in (int, float) for value in values):
             totals[field] = sum(values)
     reasoning = [((usage or {}).get("completion_tokens_details") or {}).get("reasoning_tokens")
-                 for usage in result.usage]
+                 for usage in requests]
     if reasoning and all(type(value) in (int, float) for value in reasoning):
         totals["completion_tokens_details"] = {"reasoning_tokens": sum(reasoning)}
     print("---- task summary ----")

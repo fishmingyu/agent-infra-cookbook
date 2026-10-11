@@ -2,11 +2,12 @@
 
 from copy import deepcopy
 from dataclasses import dataclass
-from typing import Callable
+from typing import Callable, Generator, Iterable, Iterator
 
-from agent.client import chat
+from agent.client import chat, chat_stream
 from agent.errors import APIError, AgentError, ExtractionError, MaxTurnsExceeded
-from agent.extract import extract_response
+from agent.extract import check_tool_calls, extract_response
+from agent.stream import StreamAccumulator, iter_sse_data
 from agent.tools import ToolRegistry
 
 
@@ -27,7 +28,7 @@ def check_run_options(max_turns: int = 10, **params) -> None:
     if isinstance(max_turns, bool) or not isinstance(max_turns, int) or max_turns < 1:
         raise ValueError("max_turns must be a positive integer")
     if "stream" in params:
-        raise TypeError("do not pass stream=; run_agent() uses chat()")
+        raise TypeError("do not pass stream=; use run_agent() or stream_agent()")
     choices = params.get("n", 1)
     if type(choices) is not int or choices != 1:
         raise ValueError("run_agent requires single-choice responses")
@@ -56,16 +57,60 @@ def run_agent(
     message with all its tool results, or the final answer. Its exceptions propagate.
     """
     check_run_options(max_turns, **params)
+    turns = _turns(messages, model, tools, max_turns, chat_fn or chat, on_messages, params, stream=False)
+    while True:
+        try:
+            next(turns)  # the events matter only when streaming
+        except StopIteration as done:
+            return done.value
+
+
+def stream_agent(
+    messages: list[dict],
+    model: str,
+    tools: ToolRegistry,
+    *,
+    max_turns: int = 10,
+    chat_fn: Callable | None = None,
+    on_messages: Callable[[list[dict]], None] | None = None,
+    **params,
+) -> Iterator[dict]:
+    """Run like `run_agent()`, streaming each response, and yield what happens as events.
+
+        {"type": "reasoning" | "content" | "refusal", "text": ...}   pieces as they arrive
+        {"type": "tool_call", "call": ...}       a complete call, before it runs
+        {"type": "tool_result", "message": ...}  the tool message it produced
+        {"type": "done", "result": AgentResult}  last
+
+    Storage, limits and errors are those of `run_agent()`. Options are checked on
+    this call; requests start when you iterate. `chat_fn` stands in for
+    `chat_stream()` and returns SSE lines. Close the iterator if you stop early.
+    All calls in a response are announced before any tools run. The whole batch
+    is executed and handed to `on_messages` before any tool result is yielded.
+    """
+    check_run_options(max_turns, **params)
+    return _with_done(_turns(messages, model, tools, max_turns, chat_fn or chat_stream, on_messages,
+                             params, stream=True))
+
+
+def _with_done(turns: Generator[dict, None, AgentResult]) -> Iterator[dict]:
+    result = yield from turns
+    yield {"type": "done", "result": result}
+
+
+def _turns(messages, model, tools, max_turns, request, on_messages, params, *, stream):
+    """The loop shared by both modes. Yields events and returns the AgentResult."""
     history = deepcopy(messages)
     usage: list[dict | None] = []
-    request = chat_fn or chat
     definitions = tools.definitions()
     options = {**params, **({"tools": definitions} if definitions else {})}
 
     try:
         for turn in range(1, max_turns + 1):
-            raw = request(messages=history, model=model, **options)
-            result = extract_response(raw, include_message=True)
+            if stream:
+                result = yield from _streamed_response(request(messages=history, model=model, **options))
+            else:
+                result = extract_response(request(messages=history, model=model, **options), include_message=True)
             message = result["message"]
             if message.get("role") != "assistant":
                 raise ExtractionError("expected an assistant message")
@@ -82,11 +127,16 @@ def run_agent(
                     raise AgentError(f"model stopped without a final answer: {finish}")
                 if not answer:
                     raise AgentError("model stopped without final answer text")
+            for call in calls:
+                yield {"type": "tool_call", "call": call}
+            # No yield between executing tools and recording their complete batch.
             batch = [message, *(tools.execute(call) for call in calls)]
             history.extend(batch)
             usage.append(result["usage"])
             if on_messages is not None:
                 on_messages(batch)
+            for tool_message in batch[1:]:
+                yield {"type": "tool_result", "message": tool_message}
             if calls:
                 continue
             return AgentResult(
@@ -96,3 +146,16 @@ def run_agent(
     except (APIError, AgentError) as error:
         error.messages = history
         raise
+
+
+def _streamed_response(lines: Iterable[str]) -> Generator[dict, None, dict]:
+    """Yield the text pieces of one streamed response; return it shaped like `extract_response()`."""
+    accumulator = StreamAccumulator()
+    for chunk in iter_sse_data(lines):  # closes `lines` however it ends
+        for kind, text in accumulator.feed(chunk).items():
+            if text:
+                yield {"type": kind, "text": text}
+    result = accumulator.result()
+    check_tool_calls(result["tool_calls"])
+    result["message"] = accumulator.message()
+    return result

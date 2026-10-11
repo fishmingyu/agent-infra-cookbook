@@ -80,6 +80,22 @@ def refusal_text(message: dict) -> str | None:
     return value if isinstance(value, str) else None
 
 
+def check_tool_calls(calls: list) -> None:
+    """Require complete function calls with distinct, nonempty IDs (streamed or not)."""
+    ids: set[str] = set()
+    for call in calls:
+        if not isinstance(call, dict):
+            raise ExtractionError("tool call must be an object")
+        call_id, function = call.get("id"), call.get("function")
+        if not isinstance(call_id, str) or not call_id or call_id in ids:
+            raise ExtractionError("tool calls require distinct nonempty IDs")
+        if (call.get("type") != "function" or not isinstance(function, dict)
+                or not isinstance(function.get("name"), str) or not function["name"]
+                or not isinstance(function.get("arguments"), str)):
+            raise ExtractionError("invalid function tool call")
+        ids.add(call_id)
+
+
 def extract_response(text: str, *, include_message: bool = False) -> dict:
     """Extract choice 0, optionally keeping the full message for tool feedback."""
     data = parse(text)
@@ -100,18 +116,7 @@ def extract_response(text: str, *, include_message: bool = False) -> dict:
         raise_error(error, text, partial=result)
     if calls is not None and not isinstance(calls, list):
         raise ExtractionError("tool_calls must be a list")
-    ids: set[str] = set()
-    for call in calls or []:
-        if not isinstance(call, dict):
-            raise ExtractionError("tool call must be an object")
-        call_id, function = call.get("id"), call.get("function")
-        if not isinstance(call_id, str) or not call_id or call_id in ids:
-            raise ExtractionError("tool calls require distinct nonempty IDs")
-        if (call.get("type") != "function" or not isinstance(function, dict)
-                or not isinstance(function.get("name"), str) or not function["name"]
-                or not isinstance(function.get("arguments"), str)):
-            raise ExtractionError("invalid function tool call")
-        ids.add(call_id)
+    check_tool_calls(calls or [])
     if include_message:
         result["message"] = message
     return result

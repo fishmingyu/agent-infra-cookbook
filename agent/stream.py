@@ -60,9 +60,11 @@ class StreamAccumulator:
 
     def __init__(self):
         self._reasoning: list[str] = []
+        self._reasoning_fields: dict[str, list[str]] = {}
         self._text: list[str] = []
         self._refusal: list[str] = []
         self._tool_calls: dict[int, dict] = {}
+        self._reasoning_details: list[dict] = []
         self.model: str | None = None
         self.finish_reason: str | None = None
         self.usage: dict | None = None
@@ -106,7 +108,16 @@ class StreamAccumulator:
                 call["id"] += fragment["id"]
             for key in ("name", "arguments"):
                 call["function"][key] += function.get(key) or ""
-        if reasoning := reasoning_text(delta):
+        details = delta.get("reasoning_details")
+        detail_text = []
+        for detail in details if isinstance(details, list) else []:
+            if not isinstance(detail, dict):
+                continue
+            detail_text.append(self._append_reasoning_detail(detail))
+        for key in ("reasoning", "reasoning_content"):
+            if isinstance(delta.get(key), str):
+                self._reasoning_fields.setdefault(key, []).append(delta[key])
+        if reasoning := reasoning_text(delta) or "".join(detail_text):
             self._reasoning.append(reasoning)
             new["reasoning"] = reasoning
         if text := content_text(delta.get("content")):
@@ -118,6 +129,39 @@ class StreamAccumulator:
         if error := choice.get("error"):
             raise_error(error, chunk, partial=self.result())
         return new
+
+    def _append_reasoning_detail(self, detail: dict) -> str:
+        """Join text/summary pieces, preserve opaque blocks, and return the visible piece."""
+        field = {"reasoning.text": "text", "reasoning.summary": "summary"}.get(detail.get("type"))
+        last = self._reasoning_details[-1] if self._reasoning_details else None
+        same_block = last is not None and last.get("type") == detail.get("type") and all(
+            last.get(key) is None or detail.get(key) is None or last[key] == detail[key]
+            for key in ("id", "index")
+        )
+        if field and same_block:
+            last[field] = (last.get(field) or "") + (detail.get(field) or "")
+            last.update({key: value for key, value in detail.items() if key != field and value is not None})
+        else:
+            self._reasoning_details.append(dict(detail))
+        piece = detail.get(field) if field else None
+        return piece if isinstance(piece, str) else ""
+
+    def message(self) -> dict:
+        """The assistant message as a non-streaming response would have carried it.
+
+        `reasoning_details` is kept because some models need it sent back with
+        their tool calls to continue their reasoning.
+        """
+        result = self.result()
+        message = {"role": "assistant", "content": result["content"]}
+        if result["tool_calls"]:
+            message["tool_calls"] = result["tool_calls"]
+        message.update({key: "".join(parts) for key, parts in self._reasoning_fields.items()})
+        if result["refusal"]:
+            message["refusal"] = result["refusal"]
+        if self._reasoning_details:
+            message["reasoning_details"] = self._reasoning_details
+        return message
 
     def result(self) -> dict:
         """Same shape as `extract_response` gives for a non-streaming call."""

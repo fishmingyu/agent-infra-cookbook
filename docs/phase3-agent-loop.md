@@ -30,12 +30,58 @@ executed, and that assistant message is excluded from the exception's history.
 The exception retains those calls in `pending_calls` for diagnostics.
 Passing `stream=` (even `False`) raises `TypeError`, matching `chat()`.
 Multiple-choice requests are unsupported.
-The separate Phase 2 stream accumulator is retained for future streaming work.
 
 `AgentResult` contains `content` (string), `messages`, `turns`, `usage` (one entry
 per response), and the final response's `model` and `reasoning`. The printed
-summary adds token usage and cost across every turn. A total field is shown as
-`?` if any turn omits it; known partial cost is not presented as full cost.
+summary adds token usage and cost across every turn and any compaction request.
+A total field is shown as `?` if a request omits it; known partial cost is not
+presented as full cost.
+
+## Streaming
+
+`stream_agent()` takes the same arguments and runs the same loop with
+`chat_stream()`, yielding events as they happen:
+
+```python
+for event in stream_agent(messages, model, tools):
+    if event["type"] in ("reasoning", "content", "refusal"):
+        print(event["text"], end="", flush=True)   # a piece of text as it arrives
+    elif event["type"] == "tool_call":              # a complete call, before it runs
+        print(event["call"]["function"]["name"])
+    elif event["type"] == "tool_result":            # the tool message it produced
+        ...
+    elif event["type"] == "done":                   # always last
+        result = event["result"]                    # the AgentResult run_agent() returns
+```
+
+Each streamed response is assembled by Phase 1's `StreamAccumulator` into the
+message a non-streaming response would carry, with the same checks, so history,
+limits and errors match `run_agent()`. That includes `reasoning_details`: some
+models need their signed reasoning sent back with tool calls. Text already
+shown cannot be taken back, so a stream that fails midway raises with the text
+received so far in `partial`, and only opening a stream is retried. Requests
+start when you iterate; close the iterator if you stop early.
+`Agent.run_stream()` and `Agent.resume_stream()` are the streaming forms of
+`run()` and `resume()`.
+
+Display text is normalized, but replay keeps the original `reasoning` or
+`reasoning_content` field names. Text and summary fragments are joined within
+their blocks; encrypted entries stay intact and in order. The client requests
+streamed usage by default and also reads Groq's `x_groq.usage`. Pass
+`stream_options={"include_usage": False}` to opt out, or `stream_options=None`
+to omit the option for an endpoint that rejects it. OpenRouter already returns
+usage automatically. This client uses the Chat Completions protocol; native
+Anthropic Messages and Google GenerateContent endpoints require a different protocol.
+
+With a session, the Agent streaming methods yield `{"type": "compacting"}`
+before requesting an automatic summary, then `done` with the result.
+
+All calls in one response are announced before any tools execute. The tools
+then run sequentially, and their complete batch is recorded through
+`on_messages` before the first `tool_result` event. Closing the iterator during
+those result events leaves the whole batch recorded; a storage failure raises
+before any result event is emitted. JSON sessions record batches in memory
+until an explicit `save()`; SQLite sessions commit each batch when added.
 
 ## Startup configuration
 

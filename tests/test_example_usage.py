@@ -25,3 +25,21 @@ def test_missing_turn_usage_is_not_reported_as_complete(capsys, missing):
     output = capsys.readouterr().out
     assert "? in, ? out" in output
     assert "$0.001" not in output
+
+
+@pytest.mark.parametrize("kept", [True, False])
+def test_task_summary_includes_paid_compaction_even_when_not_kept(capsys, kept):
+    result = AgentResult("done", [], 1, [{"prompt_tokens": 10, "completion_tokens": 4, "cost": 0.01}],
+                         compacted=kept,
+                         compaction_usage={"prompt_tokens": 20, "completion_tokens": 6, "cost": 0.02})
+    print_agent_result(result)
+    output = capsys.readouterr().out
+    assert "30 in, 10 out" in output and "$0.0300000" in output
+
+
+def test_compacted_task_with_missing_summary_usage_does_not_report_partial_cost(capsys):
+    result = AgentResult("done", [], 1, [{"prompt_tokens": 10, "completion_tokens": 4, "cost": 0.01}],
+                         compacted=True)
+    print_agent_result(result)
+    output = capsys.readouterr().out
+    assert "? in, ? out" in output and "$0.0100000" not in output

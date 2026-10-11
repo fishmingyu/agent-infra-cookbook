@@ -14,7 +14,7 @@ from agent.errors import (
     RateLimitError,
 )
 from agent.extract import extract_response
-from agent.loop import AgentResult, run_agent
+from agent.loop import AgentResult, run_agent, stream_agent
 from agent.runtime import Agent
 from agent.session import JSONSession, Session, SQLiteSession
 from agent.stream import StreamAccumulator, iter_sse_data
@@ -50,4 +50,5 @@ __all__ = [
     "iter_sse_data",
     "load_env",
     "run_agent",
+    "stream_agent",
 ]

@@ -2,12 +2,12 @@
 
 import os
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, Iterator
 
 from agent.client import DEFAULT_MODEL, chat, context_window
 from agent.compaction import compaction_marker, model_view
 from agent.errors import APIError, AgentError, ConfigError
-from agent.loop import AgentResult, check_run_options, run_agent
+from agent.loop import AgentResult, check_run_options, run_agent, stream_agent
 from agent.session import Session
 from agent.tools import DEFAULT_TOOLS_PATH, Tool, ToolRegistry
 
@@ -67,11 +67,7 @@ class Agent:
         With a session, the input is stored before the first model request and
         each completed batch is stored as soon as it exists.
         """
-        if not isinstance(prompt, str):
-            raise TypeError("prompt must be a string")
-        if session is not None and not isinstance(session, Session):
-            raise TypeError("session must be a Session")
-        check_run_options(**params)
+        self._check_run(prompt, session, params)
         user = {"role": "user", "content": prompt}
         if session is None:
             return self._run([user], None, **params)
@@ -80,12 +76,51 @@ class Agent:
 
     def resume(self, session: Session, **params) -> AgentResult:
         """Continue an unanswered request without adding another user message."""
+        self._check_resume(session)
+        return self._run_and_compact(session, **params)
+
+    def run_stream(self, prompt: str, *, session: Session | None = None, **params) -> Iterator[dict]:
+        """Like `run()`, streaming the response: yields the events of `stream_agent()`.
+
+        Arguments are checked on this call; the input is stored and the request
+        sent when you start iterating. The last event, "done", holds the result
+        after any compaction. Close the iterator if you stop early. `chat_fn`
+        stands in for `chat_stream()`; a compaction summary is requested with `chat()`.
+        """
+        self._check_run(prompt, session, params)
+        return self._stream({"role": "user", "content": prompt}, session, params)
+
+    def resume_stream(self, session: Session, **params) -> Iterator[dict]:
+        """Like `resume()`, streaming the response; see `run_stream()`."""
+        self._check_resume(session)
+        return self._stream(None, session, params)
+
+    def _check_run(self, prompt, session, params: dict) -> None:
+        if not isinstance(prompt, str):
+            raise TypeError("prompt must be a string")
+        if session is not None and not isinstance(session, Session):
+            raise TypeError("session must be a Session")
+        check_run_options(**params)
+
+    def _check_resume(self, session) -> None:
         if not isinstance(session, Session):
             raise TypeError("session must be a Session")
         stored = [item for item in session.get_items() if item["role"] != "compaction"]
         if not stored or stored[-1]["role"] not in ("user", "tool"):
             raise ValueError("session has no unfinished request to resume")
-        return self._run_and_compact(session, **params)
+
+    def _stream(self, user: dict | None, session: Session | None, params: dict) -> Iterator[dict]:
+        if session is None:
+            conversation = [user]
+        else:
+            if user is not None:
+                session.add_items([user])
+            conversation = session.get_items()
+        record = session.add_items if session is not None else None
+        for event in stream_agent(self._messages(conversation), self.model, self.tools, on_messages=record, **params):
+            if event["type"] == "done" and session is not None:
+                yield from self._compact_if_needed(session, event["result"], params, streaming=True)
+            yield event
 
     def compact(self, session: Session, **params) -> bool:
         """Summarize the older part of the session now. Returns False when that would not shrink it.
@@ -107,10 +142,12 @@ class Agent:
 
     def _run_and_compact(self, session: Session, **params) -> AgentResult:
         result = self._run(session.get_items(), session, **params)
-        self._compact_if_needed(session, result, params)
+        for _ in self._compact_if_needed(session, result, params):
+            pass  # synchronous runs consume the same compaction notification
         return result
 
-    def _compact_if_needed(self, session: Session, result: AgentResult, params: dict) -> None:
+    def _compact_if_needed(self, session: Session, result: AgentResult, params: dict,
+                           *, streaming: bool = False) -> Iterator[dict]:
         """Compact once the last request used `compact_at` of the context window.
 
         Sets `result.compacted` and `result.compaction_usage`; a failure leaves the
@@ -125,14 +162,20 @@ class Agent:
             model = result.model or self.model
             window = self.context_window or context_window(model, base_url=params.get("base_url"))
             if window and tokens >= self.compact_at * window:
-                result.compacted, result.compaction_usage = self._compact(session, **params)
+                summary_params = {key: value for key, value in params.items()
+                                  if key in ("base_url", "api_key", "timeout", "max_retries")}
+                if not streaming and "chat_fn" in params:
+                    summary_params["chat_fn"] = params["chat_fn"]
+                yield {"type": "compacting"}
+                result.compacted, result.compaction_usage = self._compact(session, **summary_params)
         except (APIError, AgentError):
             pass
 
     def _run(self, conversation: list[dict], session: Session | None, **params) -> AgentResult:
-        messages = []
-        if self.system_prompt:
-            messages.append({"role": "system", "content": self.system_prompt})
-        messages.extend(model_view(conversation))
         record = session.add_items if session is not None else None
-        return run_agent(messages, self.model, self.tools, on_messages=record, **params)
+        return run_agent(self._messages(conversation), self.model, self.tools, on_messages=record, **params)
+
+    def _messages(self, conversation: list[dict]) -> list[dict]:
+        """The current system prompt, then what the model should see of the conversation."""
+        system = [{"role": "system", "content": self.system_prompt}] if self.system_prompt else []
+        return [*system, *model_view(conversation)]

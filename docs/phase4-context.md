@@ -147,6 +147,10 @@ Recorded tool results are reused without replaying those tools, although the
 model can request another execution. Saving after a handled failure does not
 provide recovery from process termination midway through a tool's side effect:
 a batch is stored only after all of its tools return.
+If interrupted during a later tool in a batch, an earlier tool's external
+effect may already have happened without being recorded. Resume can repeat it;
+use idempotent tools where possible. A stored batch does not guarantee exactly-once
+execution of external effects.
 An API failure that the client's retries do not cure still propagates.
 
 ## Compaction
@@ -164,10 +168,15 @@ agent.compact(session)                                 # compact now; False if i
 The window comes from the API's model list (`GET /models`, read once per
 process); OpenRouter reports `context_length` for each model. When the window is
 unknown, automatic compaction is skipped.
+This lookup uses OpenRouter's public `context_length` catalog, rather than
+adapting every provider's authenticated model list and window fields. For other
+endpoints, supply `context_window` explicitly.
 
 Compaction keeps the latest whole user turns, about 30% of the conversation by
 size, and asks the model for a handoff summary of everything before them. The
 split is always at a user message, so a tool call stays with its results.
+If the latest completed turn is too large to keep within that fraction, the
+whole answered conversation is summarized. Recent turns are not always kept verbatim.
 The model then sees one user message holding the summary, followed by the kept
 turns and everything newer.
 
@@ -189,8 +198,12 @@ cannot be told apart from a summary and is stored like one.
 
 The summary request is a model request too: after automatic compaction,
 `result.compaction_usage` holds its usage, next to `result.usage` for the run
-itself. It is set whenever a summary was requested, kept or not. Compaction runs only between user turns; a single turn that
-outgrows the window is not split.
+itself. The examples include both in the task totals. Usage is reported when
+available, whether the summary is kept or not. Automatic summaries inherit only
+connection settings (base URL, key, timeout and retries), not business output
+formats, stop sequences, tool choices or streaming options. Manual `compact()`
+can still take explicit summary parameters. Compaction runs only between user
+turns; a single turn that outgrows the window is not split.
 
 This follows the common approach of Codex, Gemini CLI and LangChain: a token
 threshold, recent turns kept verbatim, a model-written summary inserted as a user

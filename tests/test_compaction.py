@@ -172,6 +172,23 @@ def test_the_summary_request_is_accounted_for(summary_finish, stored):
     assert result.usage == [{"prompt_tokens": 900, "completion_tokens": 50}]
 
 
+def test_auto_summary_does_not_inherit_task_parameters():
+    transport = {"base_url": "https://example.com/v1", "api_key": "test", "timeout": 2, "max_retries": 0}
+    business = {"response_format": {"type": "json_object"}, "stop": ["END"], "max_tokens": 7,
+                "tool_choice": "required", "temperature": 0.9}
+
+    def respond(messages, **options):
+        if is_summary_request(messages):
+            assert options == {"model": "m", **transport}
+            return reply("Short.")
+        assert options == {"model": "m", **transport, **business}
+        return reply("answer", usage={"prompt_tokens": 900, "completion_tokens": 50})
+
+    result = Agent(model="m", context_window=1000).run(
+        "task " * 50, session=JSONSession(), chat_fn=respond, **transport, **business)
+    assert result.compacted
+
+
 def test_no_compaction_usage_without_a_summary_request():
     respond, _ = scripted(["answer"], usage={"prompt_tokens": 10})
     assert Agent(model="m", context_window=1000).run("task", session=JSONSession(), chat_fn=respond).compaction_usage is None
