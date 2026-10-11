@@ -8,6 +8,12 @@ import sys
 
 from agent import APIError, Agent, AgentError, JSONSession, SQLiteSession, load_env
 
+try:
+    import readline  # input() gains line editing and history once readline is loaded
+except ImportError:  # unavailable on Windows
+    readline = None
+
+
 COMMANDS = ("/help", "/resume", "/exit")
 
 

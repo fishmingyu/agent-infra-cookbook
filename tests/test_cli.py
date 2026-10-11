@@ -1,9 +1,14 @@
 """Interactive entry-point wiring, persistence and explicit recovery."""
 
 from copy import deepcopy
+import importlib.util
 from io import StringIO
+import os
+from pathlib import Path
+import select
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -227,6 +232,45 @@ def test_failed_snapshot_save_is_reported_and_retried_after_the_next_request(tmp
     assert "Agent> 8" in output.out
     assert [m["content"] for m in JSONSession.load(path).get_items() if m["role"] == "user"] == [
         "Compute 2 + 3.", "Add 3 to the previous result."]
+
+
+@pytest.mark.skipif(sys.platform == "win32" or importlib.util.find_spec("readline") is None,
+                    reason="needs a POSIX terminal with readline")
+def test_terminal_input_supports_line_editing(tmp_path):
+    import pty
+    env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parent.parent)}
+    env.pop("OPENROUTER_API_KEY", None)
+    leader, follower = pty.openpty()
+    process = subprocess.Popen([sys.executable, "-m", "agent"], cwd=tmp_path, env=env,
+                               stdin=follower, stdout=follower, stderr=follower)
+    os.close(follower)
+    output = bytearray()
+    def read(until=None, timeout=10.0):
+        """Drain terminal output; the child cannot exit while output is unread."""
+        deadline = time.monotonic() + timeout
+        while (until is None or until not in output) and time.monotonic() < deadline:
+            if select.select([leader], [], [], 0.1)[0]:
+                try:
+                    output.extend(os.read(leader, 1024))
+                except OSError:  # the child closed the terminal
+                    break
+        return until is None or until in output
+    try:
+        assert read(b"You> ")
+        time.sleep(0.2)  # readline drops input typed while it prepares the terminal
+        os.write(leader, b"/ab\x1b[Dc\r")  # type /ab, press Left, type c
+        assert read(b"Unknown command: /acb")
+        time.sleep(0.2)
+        os.write(leader, b"/exit\r")
+        deadline = time.monotonic() + 10
+        while process.poll() is None and time.monotonic() < deadline:
+            read(timeout=0.2)
+        assert process.poll() == 0
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+        os.close(leader)
 
 
 @pytest.mark.parametrize("value", ["abc", "0"])
