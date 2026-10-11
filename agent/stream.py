@@ -73,7 +73,7 @@ class StreamAccumulator:
         data = parse(chunk)
         if error := data.get("error"):
             raise_error(error, chunk, partial=self.result())  # what was streamed before the error
-        self.usage = data.get("usage") or self.usage
+        self.usage = data.get("usage") or (data.get("x_groq") or {}).get("usage") or self.usage
         self.model = data.get("model") or self.model
 
         new = {"reasoning": None, "content": None, "refusal": None}

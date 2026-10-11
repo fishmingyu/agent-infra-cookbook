@@ -17,7 +17,8 @@ are joined as in Phase 1. A truncated or otherwise unfinished response raises `A
 before executing tools. Malformed response structure raises `ExtractionError`.
 The extracted `refusal` field is kept separate from answer content. A model
 refusal raises `AgentError` with the refusal text before any tools execute.
-API errors propagate without automatic retries.
+The client retries a failed request with backoff (Phase 1, `client.py`); an API
+error that still reaches the loop propagates. The loop itself never runs tools again.
 Tool execution failures become feedback so the model can correct a call.
 `APIError` and `AgentError` raised during the loop carry completed history in
 `messages`, excluding the failed response. Passing this history to `run_agent()`

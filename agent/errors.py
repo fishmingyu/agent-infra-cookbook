@@ -52,11 +52,12 @@ class APIStatusError(APIError):
 
     partial: dict | None = None
 
-    def __init__(self, status: int, body: str, message: str | None = None):
+    def __init__(self, status: int, body: str, message: str | None = None, headers=None):
         """`body` is the raw response text; `message` is the readable part of it,
-        taken from `body` unless given."""
+        taken from `body` unless given. `headers` maps lower-case names to values."""
         self.status = status
         self.body = body
+        self.headers = {name.lower(): value for name, value in (headers or {}).items()}
         self.message = message or _message_from(body)
         super().__init__(f"HTTP {status}: {self.message}")
 
@@ -115,7 +116,7 @@ def translate_errors(*, max_error_bytes: int | None = None):
             body = ""  # the error body itself could not be read; the status code is still useful
         finally:
             e.close()  # the exception we raise still refers to `e`; do not let it hold the connection
-        raise status_error(e.code, body) from None
+        raise status_error(e.code, body, headers=e.headers) from None
     except urllib.error.URLError as e:
         if isinstance(e.reason, TimeoutError):
             raise APITimeoutError(f"connect timed out: {e.reason}") from e
@@ -137,12 +138,14 @@ def _message_from(body: str) -> str:
     return body
 
 
-def status_error(status: int, body: str, message: str | None = None) -> APIStatusError:
+def status_error(status: int, body: str, message: str | None = None, headers=None) -> APIStatusError:
     """Pick the most specific subclass for a status code."""
     if status == 401:
-        return AuthenticationError(status, body, message)
-    if status == 429:
-        return RateLimitError(status, body, message)
-    if status >= 500:
-        return InternalServerError(status, body, message)
-    return APIStatusError(status, body, message)
+        cls = AuthenticationError
+    elif status == 429:
+        cls = RateLimitError
+    elif status >= 500:
+        cls = InternalServerError
+    else:
+        cls = APIStatusError
+    return cls(status, body, message, headers)

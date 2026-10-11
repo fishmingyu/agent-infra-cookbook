@@ -147,7 +147,7 @@ Recorded tool results are reused without replaying those tools, although the
 model can request another execution. Saving after a handled failure does not
 provide recovery from process termination midway through a tool's side effect:
 a batch is stored only after all of its tools return.
-The loop continues to propagate API failures without automatic retries.
+An API failure that the client's retries do not cure still propagates.
 
 ## Compaction
 

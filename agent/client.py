@@ -4,22 +4,47 @@ Only the standard library is used. The response body is returned as raw text;
 pulling fields out of it is the job of `agent.extract`. Every failure while
 talking to the API is raised as one of the errors in `agent.errors`; passing
 `stream=` yourself is a programming mistake and raises TypeError.
+
+Failed requests are retried with exponential backoff, as the OpenAI and
+Anthropic SDKs do. Each retry is logged as a warning on the "agent" logger.
 """
 
+from datetime import datetime, timezone
+import email.utils
 import http.client
 import json
+import logging
+import math
 import os
+from random import random
 import re
+import time
 import urllib.parse
 import urllib.request
-from typing import Iterable, Iterator
+from typing import Callable, Iterable, Iterator, TypeVar
 
-from agent.errors import APIConnectionError, APIStatusError, ConfigError, ExtractionError, status_error, translate_errors
+from agent.errors import (
+    APIConnectionError,
+    APIStatusError,
+    ConfigError,
+    ExtractionError,
+    status_error,
+    translate_errors,
+)
 from agent.extract import check_error, parse
 
 DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 USER_AGENT = "agent-infra-cookbook/0.1.0"
+
+DEFAULT_MAX_RETRIES = 2          # as in the OpenAI and Anthropic SDKs
+INITIAL_RETRY_DELAY = 0.5        # seconds; doubled on every retry
+MAX_RETRY_DELAY = 8.0
+MAX_RETRY_AFTER = 120            # a longer Retry-After is ignored in favour of the backoff
+
+log = logging.getLogger("agent")
+_sleep = time.sleep  # replaced in tests
+T = TypeVar("T")
 
 
 class _NoRedirects(urllib.request.HTTPRedirectHandler):
@@ -127,6 +152,7 @@ def chat(
     base_url: str | None = None,
     api_key: str | None = None,
     timeout: float = 120,
+    max_retries: int = DEFAULT_MAX_RETRIES,
     **params,
 ) -> str:
     """Send one chat request and return the raw response body.
@@ -134,10 +160,18 @@ def chat(
     `timeout` (seconds) limits each wait on the network: connecting, and every
     single read. It is not a limit on the whole call; a server that keeps
     sending a little data in time can make a call last longer.
+
+    Up to `max_retries` failed attempts are retried (connection failures, 408,
+    409, 429 and 5xx); the error of the last attempt is raised.
     """
+    _check_retry_options(max_retries)
     req = _build_request(messages, model, False, base_url, api_key, params)
-    with translate_errors(), _opener.open(req, timeout=timeout) as resp:
-        return _decode(resp.read())
+
+    def attempt() -> str:
+        with translate_errors(), _opener.open(req, timeout=timeout) as resp:
+            return _decode(resp.read())
+
+    return _with_retries(attempt, max_retries)
 
 
 _context_windows: dict[str, dict[str, int]] = {}  # base URL -> model id -> tokens
@@ -175,6 +209,7 @@ def chat_stream(
     base_url: str | None = None,
     api_key: str | None = None,
     timeout: float = 120,
+    max_retries: int = DEFAULT_MAX_RETRIES,
     **params,
 ) -> Iterator[str]:
     """Send a streaming chat request and return an iterator over the raw SSE lines.
@@ -187,16 +222,29 @@ def chat_stream(
     on every way out of the block.
 
     `timeout` works as in `chat()`: it bounds the wait for each line, not the
-    whole stream, so a long answer that keeps arriving never times out.
+    whole stream, so a long answer that keeps arriving never times out. Retries
+    work as in `chat()`, but only until the stream starts. By default the request
+    asks for usage in the final chunk. `stream_options={"include_usage": False}`
+    opts out; `stream_options=None` omits the option for endpoints that reject it.
     """
     # Not a generator itself: a generator runs none of its body until the first
     # `next()`, which would delay errors from _build_request to the `for` loop.
+    stream_options = params.pop("stream_options", {})
+    if stream_options is not None:
+        params["stream_options"] = {"include_usage": True, **stream_options}
     req = _build_request(messages, model, True, base_url, api_key, params)
-    return _stream_lines(req, timeout)
+    _check_retry_options(max_retries)
+    return _stream_lines(req, timeout, max_retries)
 
 
-def _stream_lines(req: urllib.request.Request, timeout: float) -> Iterator[str]:
-    with translate_errors(), _opener.open(req, timeout=timeout) as resp:
+def _stream_lines(req: urllib.request.Request, timeout: float, max_retries: int) -> Iterator[str]:
+    def attempt():
+        with translate_errors():
+            return _opener.open(req, timeout=timeout)
+
+    # Only opening the stream is retried: once lines have been handed out, sending
+    # the request again would repeat text the caller has already shown.
+    with translate_errors(), _with_retries(attempt, max_retries) as resp:
         content_type = resp.headers.get_content_type()
         if content_type != "text/event-stream":
             # Not a stream at all: most likely an error reported as plain JSON, or a proxy's HTML page.
@@ -213,3 +261,59 @@ def _stream_lines(req: urllib.request.Request, timeout: float) -> Iterator[str]:
         if resp.length:  # Content-Length promised more bytes than arrived
             raise APIConnectionError(f"connection closed with {resp.length} bytes of the body missing")
 
+
+# ---- retries ----
+
+def _check_retry_options(max_retries) -> None:
+    if type(max_retries) is not int or max_retries < 0:
+        raise ValueError("max_retries must be a nonnegative integer")
+
+
+def _with_retries(attempt: Callable[[], T], max_retries: int) -> T:
+    """Call `attempt` until it succeeds, a failure is final, or the retries run out."""
+    for retries in range(max_retries + 1):
+        try:
+            return attempt()
+        except (APIConnectionError, APIStatusError) as error:
+            if retries == max_retries or not _should_retry(error):
+                raise
+            delay = _backoff(error, retries)
+            log.warning("%s; retrying in %.1fs (%d/%d)", error, delay, retries + 1, max_retries)
+            _sleep(delay)
+
+
+def _should_retry(error: APIConnectionError | APIStatusError) -> bool:
+    if isinstance(error, APIConnectionError):
+        return True
+    should = error.headers.get("x-should-retry")  # the server's own verdict wins
+    if should in ("true", "false"):
+        return should == "true"
+    return error.status in (408, 409, 429) or error.status >= 500
+
+
+def _retry_after(error: APIConnectionError | APIStatusError) -> float | None:
+    """Seconds from `retry-after-ms` or `retry-after` (a number or an HTTP date)."""
+    headers = getattr(error, "headers", {})
+    for name, scale in (("retry-after-ms", 0.001), ("retry-after", 1)):
+        value = headers.get(name)
+        if value is None:
+            continue
+        try:
+            seconds = float(value) * scale
+        except ValueError:
+            try:
+                when = email.utils.parsedate_to_datetime(value)
+            except (TypeError, ValueError):
+                continue
+            seconds = (when - datetime.now(timezone.utc)).total_seconds()
+        if math.isfinite(seconds) and seconds > 0:
+            return seconds
+    return None
+
+
+def _backoff(error: APIConnectionError | APIStatusError, retries: int) -> float:
+    after = _retry_after(error)
+    if after is not None and after <= MAX_RETRY_AFTER:
+        return after
+    delay = min(INITIAL_RETRY_DELAY * 2 ** retries, MAX_RETRY_DELAY)
+    return delay * (1 - 0.25 * random())  # jitter, so that many clients do not retry in step

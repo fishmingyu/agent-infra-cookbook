@@ -1,6 +1,7 @@
 """Talk to a fake server on localhost to check how each failure is reported."""
 
 import inspect
+import json
 import socket
 from contextlib import closing
 import threading
@@ -21,6 +22,12 @@ from agent.errors import (
 )
 
 MESSAGES = [{"role": "user", "content": "hi"}]
+
+
+@pytest.fixture(autouse=True)
+def single_attempt(monkeypatch):
+    """These tests check what one attempt reports; retries are covered in test_retries.py."""
+    monkeypatch.setattr("agent.client._with_retries", lambda attempt, max_retries: attempt())
 
 
 @pytest.fixture
@@ -109,6 +116,20 @@ def test_success_and_request_shape(serve_once):
     head = captured[0].decode()
     assert head.startswith("POST /api/v1/chat/completions HTTP/1.1")  # trailing slash stripped
     assert "User-Agent: agent-infra-cookbook/" in head
+
+
+@pytest.mark.parametrize("options, expected", [
+    ({}, {"include_usage": True}),
+    ({"stream_options": {"include_usage": False}}, {"include_usage": False}),
+    ({"stream_options": None}, None),
+])
+def test_stream_usage_is_requested_with_an_explicit_opt_out(serve_once, options, expected):
+    base_url, captured = serve_once(sse_response(b'data: [DONE]\n\n'))
+    list(iter_sse_data(chat_stream(MESSAGES, "m", base_url=base_url, api_key="k", **options)))
+    body = json.loads(captured[0].split(b"\r\n\r\n", 1)[1])
+    assert body.get("stream_options") == expected
+    if expected is None:
+        assert "stream_options" not in body  # endpoints that reject the option can omit it
 
 
 @pytest.mark.parametrize(

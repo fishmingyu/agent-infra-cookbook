@@ -45,8 +45,9 @@ def run_agent(
 ) -> AgentResult:
     """Run until a final answer, or raise on limits, API errors or bad protocol.
 
-    Tool exceptions are fed back so the model can correct a call. API failures
-    propagate without automatic retries. APIError and AgentError carry completed
+    Tool exceptions are fed back so the model can correct a call. The client
+    retries a failed request; an APIError that still reaches the loop propagates,
+    and the loop never runs tools again. APIError and AgentError carry completed
     history in `messages`, excluding the failed or unexecuted response.
     `max_turns` bounds model requests; no tools run after the final budgeted turn.
     Input messages are copied. `chat_fn` permits offline tests with scripted replies

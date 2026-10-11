@@ -37,6 +37,17 @@ def test_text_stream():
     assert r["usage"] == {"prompt_tokens": 5, "completion_tokens": 3, "total_tokens": 8}
 
 
+def test_groq_usage_and_standard_usage_take_precedence():
+    acc = StreamAccumulator()
+    groq_usage = {"prompt_tokens": 10, "completion_tokens": 2, "total_tokens": 12}
+    acc.feed(json.dumps({"choices": [], "x_groq": {"usage": groq_usage}}))
+    assert acc.result()["usage"] == groq_usage
+    standard = {"prompt_tokens": 20, "completion_tokens": 3, "total_tokens": 23}
+    acc.feed(json.dumps({"choices": [], "usage": standard, "x_groq": {"usage": groq_usage}}))
+    acc.feed('{"choices": [], "usage": null}')
+    assert acc.result()["usage"] == standard
+
+
 def test_multiline_data_and_missing_trailing_blank_line():
     lines = ["data: first", "data:second", "", "data: [DONE]"]
     assert list(iter_sse_data(lines)) == ["first\nsecond"]
