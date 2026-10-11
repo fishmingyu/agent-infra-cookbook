@@ -1,12 +1,13 @@
 """Interactive command-line entry point: python -m agent."""
 
 import argparse
+import json
 from pathlib import Path
 import re
 import sqlite3
 import sys
 
-from agent import APIError, Agent, AgentError, JSONSession, SQLiteSession, load_env
+from agent import APIError, Agent, AgentError, AgentResult, JSONSession, SQLiteSession, load_env
 
 try:
     import readline  # input() gains line editing and history once readline is loaded
@@ -31,6 +32,62 @@ def _command(line: str) -> str | None:
     if word in COMMANDS:
         return line.strip()
     return word if re.fullmatch(r"/[A-Za-z0-9_-]+", word) else None
+
+
+def _show(events) -> AgentResult:
+    """Print the model's reasoning, answer and tool calls as they arrive; return the result.
+
+    Reasoning is dimmed on a terminal. A refusal is not printed here: the loop
+    raises with its text.
+    """
+    labels = {"reasoning": "Thinking> ", "content": "Agent> "}
+    dim, reset = ("\033[2m", "\033[0m") if sys.stdout.isatty() else ("", "")
+    line = None  # what the current output line shows: "reasoning", "content", "tool" or None
+    tool_calls = {}
+    tool_number = 0
+
+    def start(kind):
+        nonlocal line
+        if line == "reasoning":
+            print(reset, end="")
+        if line is not None:
+            print()
+        line = kind
+
+    try:
+        for event in events:
+            kind = event["type"]
+            if kind in labels:
+                if line != kind:
+                    start(kind)
+                    print(labels[kind] + (dim if kind == "reasoning" else ""), end="")
+                print(event["text"], end="", flush=True)
+            elif kind == "tool_call":
+                start("tool")
+                function = event["call"]["function"]
+                tool_number += 1
+                tool_calls[event["call"]["id"]] = (tool_number, function["name"])
+                print(f"[tool {tool_number}] {function['name']}({function['arguments']})", end="", flush=True)
+            elif kind == "tool_result":
+                start("tool")
+                message = event["message"]
+                number, name = tool_calls.pop(message["tool_call_id"])
+                print(f"[tool {number}] {name} -> {_brief(message['content'])}", flush=True)
+                line = None
+            elif kind == "compacting":
+                start("compacting")
+                print("Compacting older history...", flush=True)
+                line = None
+            elif kind == "done":
+                return event["result"]
+    finally:
+        start(None)
+
+
+def _brief(content, limit: int = 80) -> str:
+    """A tool result on one short line."""
+    text = " ".join((content if isinstance(content, str) else json.dumps(content)).split())
+    return text if len(text) <= limit else text[:limit - 3] + "..."
 
 
 def _positive_int(value: str) -> int:
@@ -81,6 +138,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="conversation to use within --session-db (default: default)")
     parser.add_argument("--max-turns", type=_positive_int, default=10,
                         help="maximum model requests per user input (default: 10)")
+    parser.add_argument("--context-window", type=_positive_int,
+                        help="model context size in tokens when the API cannot report it")
     args = parser.parse_args(argv)
     if args.session_id != "default" and args.session_db is None:
         parser.error("--session-id requires --session-db")
@@ -89,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         load_env()
         agent = Agent.from_files(model=args.model, tools_path=args.tools,
-                                 system_prompt_path=args.system_prompt)
+                                 system_prompt_path=args.system_prompt, context_window=args.context_window)
         session = _open_session(args)
         print("Enter a message. Type /help for commands.")
         while True:
@@ -119,10 +178,10 @@ def main(argv: list[str] | None = None) -> int:
                     print("Context compacted." if agent.compact(session) else "Nothing to compact.")
                 else:
                     if command == "/resume":
-                        result = agent.resume(session, max_turns=args.max_turns)
+                        events = agent.resume_stream(session, max_turns=args.max_turns)
                     else:
-                        result = agent.run(prompt, session=session, max_turns=args.max_turns)
-                    print(f"Agent> {result.content}")
+                        events = agent.run_stream(prompt, session=session, max_turns=args.max_turns)
+                    result = _show(events)
                     if result.compacted:
                         print("(Older history was summarized to stay within the context window.)")
             except (APIError, AgentError, ValueError, sqlite3.Error) as error:

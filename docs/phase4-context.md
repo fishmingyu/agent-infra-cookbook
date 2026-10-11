@@ -170,7 +170,7 @@ process); OpenRouter reports `context_length` for each model. When the window is
 unknown, automatic compaction is skipped.
 This lookup uses OpenRouter's public `context_length` catalog, rather than
 adapting every provider's authenticated model list and window fields. For other
-endpoints, supply `context_window` explicitly.
+endpoints, supply `context_window` explicitly, or use `--context-window` in the CLI.
 
 Compaction keeps the latest whole user turns, about 30% of the conversation by
 size, and asks the model for a handoff summary of everything before them. The

@@ -47,7 +47,8 @@ a model that supports function tools. Examples call `load_env()` explicitly;
 set `OPENROUTER_MODEL` to select a model and `OPENROUTER_BASE_URL` to override
 the endpoint.
 
-`python -m agent` is an interactive chat with tools and history; run
+`python -m agent` is an interactive chat with tools and history. It shows the
+model's thinking, tool calls and answer as they arrive; run
 `python -m agent --help` for its options, such as keeping a session with
 `--session conversation.json` or `--session-db sessions.db`.
 

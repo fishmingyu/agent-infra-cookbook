@@ -3,6 +3,7 @@
 from copy import deepcopy
 import importlib.util
 from io import StringIO
+import json
 import os
 from pathlib import Path
 import select
@@ -15,6 +16,22 @@ import pytest
 from agent import JSONSession, SQLiteSession
 from agent.__main__ import main
 from examples._offline import session_chat
+
+
+def streamed(respond):
+    """A chat_stream() stand-in from scripted chat() replies: each reply arrives as one SSE chunk."""
+    def stream(**kwargs):
+        reply = respond(**kwargs)
+        try:
+            choice = json.loads(reply)["choices"][0]
+            delta = dict(choice["message"])
+            if "tool_calls" in delta:
+                delta["tool_calls"] = [{"index": i, **call} for i, call in enumerate(delta["tool_calls"])]
+            reply = json.dumps({"choices": [{"index": 0, "delta": delta, "finish_reason": choice["finish_reason"]}]})
+        except (ValueError, LookupError):
+            pass  # sent unchanged, to fail as it would
+        return iter([f"data: {reply}", "", "data: [DONE]", ""])
+    return stream
 
 
 def test_module_help_needs_no_api_key():
@@ -37,7 +54,7 @@ def test_local_commands_do_not_call_the_model_or_change_the_session(
     original = path.read_bytes()
     def unexpected(*args, **kwargs):
         pytest.fail("local commands must not call the model or save the session")
-    monkeypatch.setattr("agent.loop.chat", unexpected)
+    monkeypatch.setattr("agent.loop.chat_stream", streamed(unexpected))
     monkeypatch.setattr(JSONSession, "save", unexpected)
     monkeypatch.setattr("sys.stdin", StringIO(f"{command}\n/exit\n"))
     assert main(["--session", str(path)]) == 0
@@ -58,7 +75,7 @@ def test_interactive_messages_use_tools_history_and_startup_options(tmp_path, mo
     def chat(**kwargs):
         requests.append(deepcopy(kwargs))
         return respond(**kwargs)
-    monkeypatch.setattr("agent.loop.chat", chat)
+    monkeypatch.setattr("agent.loop.chat_stream", streamed(chat))
     monkeypatch.setattr("sys.stdin", StringIO("\nCompute 2 + 3.\nAdd 3 to the previous result.\n/exit\n"))
     assert main(["--model", "test/model", "--system-prompt", str(system), "--max-turns", "2"]) == 0
     output = capsys.readouterr()
@@ -74,7 +91,7 @@ def test_interactive_messages_use_tools_history_and_startup_options(tmp_path, mo
 
 def test_session_file_is_loaded_on_the_next_start(tmp_path, monkeypatch, capsys):
     path = tmp_path / "conversation.json"
-    monkeypatch.setattr("agent.loop.chat", session_chat())
+    monkeypatch.setattr("agent.loop.chat_stream", streamed(session_chat()))
     monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n/exit\n"))
     assert main(["--session", str(path)]) == 0
     assert JSONSession.load(path).get_items()[-1]["content"] == "5"
@@ -92,7 +109,7 @@ def test_failed_request_is_saved_and_explicitly_resumed_without_replaying_tools(
         calls.append((a, b))
         return a + b
     monkeypatch.setattr("agent.builtin_tools.add", add)
-    monkeypatch.setattr("agent.loop.chat", session_chat(fail_after_tool=True))
+    monkeypatch.setattr("agent.loop.chat_stream", streamed(session_chat(fail_after_tool=True)))
     monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n"))
     assert main(["--session", str(path)]) == 0
     assert "simulated failure" in capsys.readouterr().err
@@ -108,7 +125,7 @@ def test_failed_request_is_saved_and_explicitly_resumed_without_replaying_tools(
 def test_resume_without_unfinished_history_does_not_request_the_model(monkeypatch, capsys):
     def unexpected(**kwargs):
         pytest.fail("empty session must not reach the model")
-    monkeypatch.setattr("agent.loop.chat", unexpected)
+    monkeypatch.setattr("agent.loop.chat_stream", streamed(unexpected))
     monkeypatch.setattr("sys.stdin", StringIO("/resume\n/exit\n"))
     assert main([]) == 0
     assert "no unfinished request" in capsys.readouterr().err
@@ -124,7 +141,7 @@ def test_ctrl_c_exits_without_a_traceback_or_replacing_the_previous_snapshot(
         raise KeyboardInterrupt
     if during_request:
         monkeypatch.setattr("sys.stdin", StringIO("Hello\n"))
-        monkeypatch.setattr("agent.loop.chat", interrupt)
+        monkeypatch.setattr("agent.loop.chat_stream", streamed(interrupt))
     else:
         monkeypatch.setattr("builtins.input", interrupt)
     assert main(["--session", str(path)]) == 130
@@ -142,14 +159,14 @@ def test_invalid_session_setup_fails_before_input_or_model_requests(case, tmp_pa
     def unexpected(*args, **kwargs):
         pytest.fail("invalid setup must fail before reading input or calling the model")
     monkeypatch.setattr("builtins.input", unexpected)
-    monkeypatch.setattr("agent.loop.chat", unexpected)
+    monkeypatch.setattr("agent.loop.chat_stream", streamed(unexpected))
     assert main(["--session", str(path)]) == 1
     assert "Error:" in capsys.readouterr().err
 
 
 def test_database_session_continues_on_the_next_start(tmp_path, monkeypatch, capsys):
     path = tmp_path / "sessions.db"
-    monkeypatch.setattr("agent.loop.chat", session_chat())
+    monkeypatch.setattr("agent.loop.chat_stream", streamed(session_chat()))
     monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n/exit\n"))
     assert main(["--session-db", str(path)]) == 0
     monkeypatch.setattr("sys.stdin", StringIO("Add 3 to the previous result.\n/exit\n"))
@@ -174,12 +191,12 @@ def test_ctrl_c_keeps_completed_database_steps_for_resume(tmp_path, monkeypatch,
             raise KeyboardInterrupt
         return respond(messages=messages, **kwargs)
     monkeypatch.setattr("agent.builtin_tools.add", add)
-    monkeypatch.setattr("agent.loop.chat", interrupt_after_tool)
+    monkeypatch.setattr("agent.loop.chat_stream", streamed(interrupt_after_tool))
     monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n"))
     assert main(["--session-db", str(path)]) == 130
     with SQLiteSession(path) as session:
         assert session.get_items()[-1]["role"] == "tool"
-    monkeypatch.setattr("agent.loop.chat", session_chat())
+    monkeypatch.setattr("agent.loop.chat_stream", streamed(session_chat()))
     monkeypatch.setattr("sys.stdin", StringIO("/resume\n/exit\n"))
     assert main(["--session-db", str(path)]) == 0
     assert "Agent> 5" in capsys.readouterr().out
@@ -188,10 +205,9 @@ def test_ctrl_c_keeps_completed_database_steps_for_resume(tmp_path, monkeypatch,
 
 def test_non_json_response_is_reported_and_the_chat_continues(tmp_path, monkeypatch, capsys):
     path = tmp_path / "conversation.json"
-    replies = iter(['{"choices":[{"message":{"role":"assistant","content":"hi","score":NaN},'
-                    '"finish_reason":"stop"}]}',
+    replies = iter(['{"choices":[{"message":',
                     '{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}'])
-    monkeypatch.setattr("agent.loop.chat", lambda **kwargs: next(replies))
+    monkeypatch.setattr("agent.loop.chat_stream", streamed(lambda **kwargs: next(replies)))
     monkeypatch.setattr("sys.stdin", StringIO("Hello\n/resume\n/exit\n"))
     assert main(["--session", str(path)]) == 0
     output = capsys.readouterr()
@@ -224,7 +240,7 @@ def test_failed_snapshot_save_is_reported_and_retried_after_the_next_request(tmp
             raise OSError("disk full")
         save(self, destination)
     monkeypatch.setattr(JSONSession, "save", flaky_save)
-    monkeypatch.setattr("agent.loop.chat", session_chat())
+    monkeypatch.setattr("agent.loop.chat_stream", streamed(session_chat()))
     monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\nAdd 3 to the previous result.\n/exit\n"))
     assert main(["--session", str(path)]) == 0
     output = capsys.readouterr()
@@ -292,7 +308,7 @@ def test_slash_lines_that_are_not_commands_are_sent(line, sent, monkeypatch, cap
     def chat(messages, **kwargs):
         requests.append(messages[-1]["content"])
         return '{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}'
-    monkeypatch.setattr("agent.loop.chat", chat)
+    monkeypatch.setattr("agent.loop.chat_stream", streamed(chat))
     monkeypatch.setattr("sys.stdin", StringIO(f"{line}\n/exit\n"))
     assert main([]) == 0
     assert requests == [sent]
@@ -300,14 +316,15 @@ def test_slash_lines_that_are_not_commands_are_sent(line, sent, monkeypatch, cap
 
 
 def test_command_with_arguments_is_refused_without_a_request(monkeypatch, capsys):
-    monkeypatch.setattr("agent.loop.chat", lambda **kwargs: pytest.fail("must not reach the model"))
+    monkeypatch.setattr("agent.loop.chat_stream", streamed(lambda **kwargs: pytest.fail("must not reach the model")))
     monkeypatch.setattr("sys.stdin", StringIO("/help me\n/exit\n"))
     assert main([]) == 0
     assert "/help takes no arguments" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("earlier, output", [
-    ([{"role": "user", "content": "old " * 200}, {"role": "assistant", "content": "done " * 200}], "Context compacted."),
+    ([{"role": "user", "content": "old " * 200}, {"role": "assistant", "content": "done " * 200}],
+     "Context compacted."),
     ([], "Nothing to compact."),
 ])
 def test_compact_command(earlier, output, tmp_path, monkeypatch, capsys):
@@ -323,3 +340,76 @@ def test_compact_command(earlier, output, tmp_path, monkeypatch, capsys):
     assert output in capsys.readouterr().out
     roles = [m["role"] for m in JSONSession.load(path).get_items()]
     assert roles == (["user", "assistant", "compaction"] if earlier else [])
+
+
+def chunks(*deltas, finish="stop", usage=None):
+    """SSE lines carrying `deltas` in turn, then the finish reason."""
+    events = [{"choices": [{"index": 0, "delta": delta}]} for delta in deltas]
+    events.append({"choices": [{"index": 0, "delta": {}, "finish_reason": finish}],
+                   **({"usage": usage} if usage else {})})
+    return [line for event in events for line in (f"data: {json.dumps(event)}", "")] + ["data: [DONE]", ""]
+
+
+TOOL_CALL = {"tool_calls": [{"index": 0, "id": "c1", "type": "function",
+                             "function": {"name": "add", "arguments": '{"a":2,"b":3}'}}]}
+
+
+@pytest.mark.parametrize("terminal", [False, True])
+def test_reasoning_tool_calls_and_answers_are_shown_as_they_arrive(terminal, monkeypatch, capsys):
+    replies = iter([chunks({"reasoning": "Need "}, {"reasoning": "the sum."}, TOOL_CALL, finish="tool_calls"),
+                    chunks({"reasoning": "Done."}, {"content": "It is "}, {"content": "5."})])
+    monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: iter(next(replies)))
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: terminal)
+    monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n/exit\n"))
+    assert main([]) == 0
+    thinking = "\033[2mNeed the sum.\033[0m" if terminal else "Need the sum."
+    done = "\033[2mDone.\033[0m" if terminal else "Done."
+    assert capsys.readouterr().out == ("Enter a message. Type /help for commands.\n"
+                                       f"You> Thinking> {thinking}\n"
+                                       '[tool 1] add({"a":2,"b":3})\n[tool 1] add -> 5\n'
+                                       f"Thinking> {done}\nAgent> It is 5.\n"
+                                       "You> ")
+
+
+def test_tool_results_are_labelled_for_their_calls(monkeypatch, capsys):
+    calls = [TOOL_CALL["tool_calls"][0], {"index": 1, "id": "c2", "type": "function", "function": {
+        "name": "add", "arguments": '{"a":4,"b":5}'}}]
+    replies = iter([chunks({"tool_calls": calls}, finish="tool_calls"), chunks({"content": "Done."})])
+    monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: iter(next(replies)))
+    monkeypatch.setattr("sys.stdin", StringIO("Run both tools.\n/exit\n"))
+    assert main([]) == 0
+    assert ('[tool 1] add({"a":2,"b":3})\n'
+            '[tool 2] add({"a":4,"b":5})\n'
+            '[tool 1] add -> 5\n[tool 2] add -> 9\n') in capsys.readouterr().out
+
+
+def test_a_stream_that_fails_midway_ends_its_line_before_the_error(monkeypatch, capsys):
+    error = {"error": {"code": 502, "message": "upstream died"}}
+    lines = chunks({"content": "It is"})[:2] + [f"data: {json.dumps(error)}", ""]
+    monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: iter(lines))
+    monkeypatch.setattr("sys.stdin", StringIO("Hello\n/exit\n"))
+    assert main([]) == 0
+    output = capsys.readouterr()
+    assert output.out.endswith("You> Agent> It is\nYou> ")
+    assert "Error: HTTP 502: upstream died" in output.err
+
+
+def test_automatic_compaction_is_reported(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "conversation.json"
+    session = JSONSession()
+    session.add_items([{"role": "user", "content": "old " * 200}, {"role": "assistant", "content": "done " * 200}])
+    session.save(path)
+    summary = '{"choices":[{"message":{"role":"assistant","content":"Short summary."},"finish_reason":"stop"}]}'
+    def summarize(**kwargs):
+        assert "Compacting older history..." in capsys.readouterr().out
+        return summary
+    monkeypatch.setattr("agent.runtime.chat", summarize)
+    def unexpected_lookup(*args, **kwargs):
+        pytest.fail("explicit window was ignored")
+    monkeypatch.setattr("agent.runtime.context_window", unexpected_lookup)
+    monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: iter(
+        chunks({"content": "ok"}, usage={"prompt_tokens": 900, "completion_tokens": 1})))
+    monkeypatch.setattr("sys.stdin", StringIO("Hello\n/exit\n"))
+    assert main(["--session", str(path), "--context-window", "1000"]) == 0
+    assert "(Older history was summarized" in capsys.readouterr().out
+    assert JSONSession.load(path).get_items()[-1]["role"] == "compaction"

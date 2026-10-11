@@ -74,7 +74,9 @@ usage automatically. This client uses the Chat Completions protocol; native
 Anthropic Messages and Google GenerateContent endpoints require a different protocol.
 
 With a session, the Agent streaming methods yield `{"type": "compacting"}`
-before requesting an automatic summary, then `done` with the result.
+before requesting an automatic summary, then `done` with the result. The CLI
+shows that work and numbers tool calls so repeated calls to the same tool can
+be matched to their results.
 
 All calls in one response are announced before any tools execute. The tools
 then run sequentially, and their complete batch is recorded through
