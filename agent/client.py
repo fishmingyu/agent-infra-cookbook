@@ -14,7 +14,7 @@ import urllib.parse
 import urllib.request
 from typing import Iterable, Iterator
 
-from agent.errors import APIConnectionError, ConfigError, ExtractionError, status_error, translate_errors
+from agent.errors import APIConnectionError, APIStatusError, ConfigError, ExtractionError, status_error, translate_errors
 from agent.extract import check_error, parse
 
 DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
@@ -95,14 +95,19 @@ def _split_lines(chunks: Iterable[bytes]) -> Iterator[bytes]:
         yield bytes(buffer)
 
 
-def _build_request(messages, model, stream, base_url, api_key, params) -> urllib.request.Request:
-    if "stream" in params:
-        raise TypeError("do not pass stream=; use chat() or chat_stream()")
-    body = {**params, "model": model, "messages": messages, "stream": stream}
+def _base_url(base_url: str | None) -> str:
     base = (base_url or os.environ.get("OPENROUTER_BASE_URL", DEFAULT_BASE_URL)).rstrip("/")
     if urllib.parse.urlsplit(base).scheme not in ("http", "https"):
         # urllib would also open file:, ftp: and data: URLs; an API lives only behind http(s).
         raise ConfigError(f"base URL must start with http:// or https://, got {base!r}")
+    return base
+
+
+def _build_request(messages, model, stream, base_url, api_key, params) -> urllib.request.Request:
+    if "stream" in params:
+        raise TypeError("do not pass stream=; use chat() or chat_stream()")
+    body = {**params, "model": model, "messages": messages, "stream": stream}
+    base = _base_url(base_url)
     return urllib.request.Request(
         url=f"{base}/chat/completions",
         data=json.dumps(body).encode("utf-8"),
@@ -133,6 +138,34 @@ def chat(
     req = _build_request(messages, model, False, base_url, api_key, params)
     with translate_errors(), _opener.open(req, timeout=timeout) as resp:
         return _decode(resp.read())
+
+
+_context_windows: dict[str, dict[str, int]] = {}  # base URL -> model id -> tokens
+
+
+def context_window(model: str, *, base_url: str | None = None, timeout: float = 30) -> int | None:
+    """The model's context window in tokens, or None when the API does not list it.
+
+    Reads `GET /models` (OpenRouter reports `context_length` per model) once per
+    base URL and caches the answer for the rest of the process. An API without a
+    usable model list is remembered too; a network failure is not, so a later
+    call tries again.
+    """
+    base = _base_url(base_url)
+    if base not in _context_windows:
+        req = urllib.request.Request(f"{base}/models", headers={"User-Agent": USER_AGENT})
+        try:
+            with translate_errors(), _opener.open(req, timeout=timeout) as resp:
+                data = parse(_decode(resp.read()))
+        except (APIStatusError, ExtractionError):
+            data = {}
+        models = data.get("data") if isinstance(data.get("data"), list) else []
+        _context_windows[base] = {
+            m["id"]: m["context_length"] for m in models
+            if isinstance(m, dict) and isinstance(m.get("id"), str)
+            and type(m.get("context_length")) is int and m["context_length"] > 0
+        }
+    return _context_windows[base].get(model)
 
 
 def chat_stream(

@@ -1,10 +1,13 @@
 """Compaction: summarize older history between turns while the session keeps every message."""
 
 import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
 from agent import Agent, JSONSession, RateLimitError, SQLiteSession, Tool
+from agent.client import context_window
 from agent.compaction import SUMMARY_PROMPT, model_view, split_point, transcript
 
 
@@ -187,3 +190,58 @@ def test_invalid_markers_are_rejected_and_nothing_is_stored(session, marker):
 def test_a_marker_cannot_start_a_conversation(session):
     with pytest.raises(ValueError):
         session.add_items([{"role": "compaction", "summary": "S", "keep": 0}])
+
+
+# ---- the context window lookup ----
+
+def test_context_window_is_read_once_per_base_url():
+    requests = []
+
+    class Models(BaseHTTPRequestHandler):
+        def do_GET(self):
+            requests.append(self.path)
+            body = json.dumps({"data": [{"id": "a/m", "context_length": 64000}, {"id": "b/m"}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Models)
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+    try:
+        base = f"http://127.0.0.1:{server.server_port}/v1"
+        assert context_window("a/m", base_url=base) == 64000
+        assert context_window("b/m", base_url=base) is None  # listed without a window
+        assert context_window("c/m", base_url=base) is None  # not listed
+        assert requests == ["/v1/models"]
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_an_api_without_a_model_list_is_asked_once():
+    requests = []
+
+    class NoModels(BaseHTTPRequestHandler):
+        def do_GET(self):
+            requests.append(self.path)
+            self.send_response(404)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), NoModels)
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+    try:
+        base = f"http://127.0.0.1:{server.server_port}/v1"
+        assert context_window("m", base_url=base) is None
+        assert context_window("m", base_url=base) is None
+        assert requests == ["/v1/models"]
+    finally:
+        server.shutdown()
+        server.server_close()
