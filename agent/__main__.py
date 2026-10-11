@@ -14,7 +14,7 @@ except ImportError:  # unavailable on Windows
     readline = None
 
 
-COMMANDS = ("/help", "/resume", "/exit")
+COMMANDS = ("/help", "/resume", "/compact", "/exit")
 
 
 def _command(line: str) -> str | None:
@@ -62,6 +62,7 @@ def main(argv: list[str] | None = None) -> int:
         epilog=("Interactive commands:\n"
                 "  /help    Show startup options and chat commands.\n"
                 "  /resume  Continue an unfinished request after a handled failure.\n"
+                "  /compact Summarize older history now; it is also done near the context limit.\n"
                 "  /exit    Exit the chat.\n\n"
                 "Start a line with a space to send it as a message even if it looks like a command;\n"
                 "slash paths such as /etc/hosts are sent as messages.\n"
@@ -106,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             if command == "/exit":
                 return 0
-            if command is not None and command != "/resume":
+            if command is not None and command not in ("/resume", "/compact"):
                 if command.split()[0] in COMMANDS:
                     print(f"{command.split()[0]} takes no arguments.", file=sys.stderr)
                 else:
@@ -114,14 +115,18 @@ def main(argv: list[str] | None = None) -> int:
                           "or start the line with a space to send it as a message.", file=sys.stderr)
                 continue
             try:
-                if command == "/resume":
-                    result = agent.resume(session, max_turns=args.max_turns)
+                if command == "/compact":
+                    print("Context compacted." if agent.compact(session) else "Nothing to compact.")
                 else:
-                    result = agent.run(prompt, session=session, max_turns=args.max_turns)
+                    if command == "/resume":
+                        result = agent.resume(session, max_turns=args.max_turns)
+                    else:
+                        result = agent.run(prompt, session=session, max_turns=args.max_turns)
+                    print(f"Agent> {result.content}")
+                    if result.compacted:
+                        print("(Older history was summarized to stay within the context window.)")
             except (APIError, AgentError, ValueError, sqlite3.Error) as error:
                 print(f"Error: {error}", file=sys.stderr)
-            else:
-                print(f"Agent> {result.content}")
             if args.session is not None:
                 try:
                     session.save(args.session)

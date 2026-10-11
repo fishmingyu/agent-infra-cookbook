@@ -304,3 +304,22 @@ def test_command_with_arguments_is_refused_without_a_request(monkeypatch, capsys
     monkeypatch.setattr("sys.stdin", StringIO("/help me\n/exit\n"))
     assert main([]) == 0
     assert "/help takes no arguments" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("earlier, output", [
+    ([{"role": "user", "content": "old " * 200}, {"role": "assistant", "content": "done " * 200}], "Context compacted."),
+    ([], "Nothing to compact."),
+])
+def test_compact_command(earlier, output, tmp_path, monkeypatch, capsys):
+    path = tmp_path / "conversation.json"
+    session = JSONSession()
+    for message in earlier:
+        session.add_items([message])
+    session.save(path)
+    summary = '{"choices":[{"message":{"role":"assistant","content":"Short summary."},"finish_reason":"stop"}]}'
+    monkeypatch.setattr("agent.runtime.chat", lambda **kwargs: summary)
+    monkeypatch.setattr("sys.stdin", StringIO("/compact\n/exit\n"))
+    assert main(["--session", str(path)]) == 0
+    assert output in capsys.readouterr().out
+    roles = [m["role"] for m in JSONSession.load(path).get_items()]
+    assert roles == (["user", "assistant", "compaction"] if earlier else [])
