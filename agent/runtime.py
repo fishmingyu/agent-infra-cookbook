@@ -4,9 +4,9 @@ import os
 from pathlib import Path
 from typing import Iterable
 
-from agent.client import DEFAULT_MODEL, chat
+from agent.client import DEFAULT_MODEL, chat, context_window
 from agent.compaction import compaction_marker, model_view
-from agent.errors import ConfigError
+from agent.errors import APIError, AgentError, ConfigError
 from agent.loop import AgentResult, check_run_options, run_agent
 from agent.session import Session
 from agent.tools import DEFAULT_TOOLS_PATH, Tool, ToolRegistry
@@ -21,9 +21,20 @@ class Agent:
         model: str | None = None,
         tools: Iterable[Tool] | ToolRegistry = (),
         system_prompt: str = "",
+        compact_at: float | None = 0.8,
+        context_window: int | None = None,
     ):
+        """`compact_at` is the share of the context window at which a session is
+        compacted after a run (None turns it off). `context_window` overrides the
+        size the API reports for the model."""
         if not isinstance(system_prompt, str):
             raise TypeError("system_prompt must be a string")
+        if compact_at is not None and (type(compact_at) not in (int, float) or not 0 < compact_at <= 1):
+            raise ValueError("compact_at must be a number in (0, 1] or None")
+        if context_window is not None and (type(context_window) is not int or context_window < 1):
+            raise ValueError("context_window must be a positive integer or None")
+        self.compact_at = compact_at
+        self.context_window = context_window
         self.tools = tools if isinstance(tools, ToolRegistry) else ToolRegistry(tools)
         self.system_prompt = system_prompt
         self.model = model if model is not None else os.environ.get("OPENROUTER_MODEL", DEFAULT_MODEL)
@@ -37,6 +48,7 @@ class Agent:
         model: str | None = None,
         tools: Iterable[Tool] | ToolRegistry | None = None,
         system_prompt: str | None = None,
+        **options,
     ):
         """Load each missing field once; explicit [] and "" skip its file."""
         if tools is None:
@@ -47,7 +59,7 @@ class Agent:
                 system_prompt = path.read_text(encoding="utf-8-sig").strip()
             except (OSError, UnicodeError) as error:
                 raise ConfigError(f"cannot load system prompt {path}: {error}") from error
-        return cls(model=model, tools=tools, system_prompt=system_prompt)
+        return cls(model=model, tools=tools, system_prompt=system_prompt, **options)
 
     def run(self, prompt: str, *, session: Session | None = None, **params) -> AgentResult:
         """Add a user request; without a session, run a fresh task.
@@ -64,7 +76,7 @@ class Agent:
         if session is None:
             return self._run([user], None, **params)
         session.add_items([user])
-        return self._run(session.get_items(), session, **params)
+        return self._run_and_compact(session, **params)
 
     def resume(self, session: Session, **params) -> AgentResult:
         """Continue an unanswered request without adding another user message."""
@@ -73,7 +85,7 @@ class Agent:
         stored = [item for item in session.get_items() if item["role"] != "compaction"]
         if not stored or stored[-1]["role"] not in ("user", "tool"):
             raise ValueError("session has no unfinished request to resume")
-        return self._run(session.get_items(), session, **params)
+        return self._run_and_compact(session, **params)
 
     def compact(self, session: Session, **params) -> bool:
         """Summarize the older part of the session now. Returns False when that would not shrink it.
@@ -82,13 +94,40 @@ class Agent:
         """
         if not isinstance(session, Session):
             raise TypeError("session must be a Session")
+        return self._compact(session, **params)[0]
+
+    def _compact(self, session: Session, **params) -> tuple[bool, dict | None]:
+        """Compact and report whether a marker was stored, plus the summary request's usage."""
         request = params.pop("chat_fn", None) or chat
         params.pop("max_turns", None)
-        marker, _ = compaction_marker(session.get_items(), self.model, request, **params)
-        if marker is None:
-            return False
-        session.add_items([marker])
-        return True
+        marker, usage = compaction_marker(session.get_items(), self.model, request, **params)
+        if marker is not None:
+            session.add_items([marker])
+        return marker is not None, usage
+
+    def _run_and_compact(self, session: Session, **params) -> AgentResult:
+        result = self._run(session.get_items(), session, **params)
+        self._compact_if_needed(session, result, params)
+        return result
+
+    def _compact_if_needed(self, session: Session, result: AgentResult, params: dict) -> None:
+        """Compact once the last request used `compact_at` of the context window.
+
+        Sets `result.compacted` and `result.compaction_usage`; a failure leaves the
+        history as it was, since the next request may still fit.
+        """
+        usage = (result.usage[-1] if result.usage else None) or {}
+        tokens = sum(n for n in (usage.get("prompt_tokens"), usage.get("completion_tokens")) if type(n) is int)
+        if self.compact_at is None or not tokens:
+            return
+        try:
+            # The model that answered: with a router such as openrouter/auto it differs from self.model.
+            model = result.model or self.model
+            window = self.context_window or context_window(model, base_url=params.get("base_url"))
+            if window and tokens >= self.compact_at * window:
+                result.compacted, result.compaction_usage = self._compact(session, **params)
+        except (APIError, AgentError):
+            pass
 
     def _run(self, conversation: list[dict], session: Session | None, **params) -> AgentResult:
         messages = []

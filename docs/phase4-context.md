@@ -1,8 +1,8 @@
 # Phase 4: Context
 
-Phase 3 runs one task. Phase 4 retains a conversation between user requests
-and stores it as a JSON snapshot or in SQLite. Every request sends the whole
-conversation; keeping it within the context window is the next step.
+Phase 3 runs one task. Phase 4 retains a conversation between user requests,
+stores it as a JSON snapshot or in SQLite, and summarizes its older part when it
+approaches the model's context window.
 The implementation uses the standard library and the existing OpenRouter
 transport, tools and synchronous loop.
 
@@ -149,6 +149,55 @@ provide recovery from process termination midway through a tool's side effect:
 a batch is stored only after all of its tools return.
 The loop continues to propagate API failures without automatic retries.
 
+## Compaction
+
+Every request sends the whole conversation until it grows close to the model's
+context window. After a run, the agent compares the tokens the last request used
+(prompt plus completion, as reported in `usage`) with `compact_at` of the window:
+
+```python
+agent = Agent(compact_at=0.8)                          # the default; None turns it off
+agent = Agent(compact_at=0.8, context_window=128_000)  # skip the lookup below
+agent.compact(session)                                 # compact now; False if it would not help
+```
+
+The window comes from the API's model list (`GET /models`, read once per
+process); OpenRouter reports `context_length` for each model. When the window is
+unknown, automatic compaction is skipped.
+
+Compaction keeps the latest whole user turns, about 30% of the conversation by
+size, and asks the model for a handoff summary of everything before them. The
+split is always at a user message, so a tool call stays with its results.
+The model then sees one user message holding the summary, followed by the kept
+turns and everything newer.
+
+The session keeps the full history. Compaction appends a marker instead of
+deleting messages:
+
+```json
+{"role": "compaction", "summary": "...", "keep": 4}
+```
+
+`keep` counts the stored messages just before the marker that are still sent.
+Only the latest marker matters; a later compaction summarizes the earlier summary
+together with newer messages. Markers are saved and loaded like other messages
+and are checked the same way. If the summary request fails, the summary is cut
+off at the output limit, the model refuses (`refusal` is set), or the summary
+would not be shorter than what it replaces, nothing is stored and the
+conversation continues as before. A refusal written only as ordinary text
+cannot be told apart from a summary and is stored like one.
+
+The summary request is a model request too: after automatic compaction,
+`result.compaction_usage` holds its usage, next to `result.usage` for the run
+itself. It is set whenever a summary was requested, kept or not. Compaction runs only between user turns; a single turn that
+outgrows the window is not split.
+
+This follows the common approach of Codex, Gemini CLI and LangChain: a token
+threshold, recent turns kept verbatim, a model-written summary inserted as a user
+message. Unlike them, the stored history is not replaced, similar to how
+Anthropic's API keeps earlier messages in the request and skips everything before
+its compaction block.
+
 ## Offline example
 
 ```bash
@@ -174,5 +223,5 @@ replaced. Neither loads an existing conversation.
 Omit `--offline` to use OpenRouter. A live API failure stores completed history
 and propagates so the caller can decide when to resume.
 
-The code is in [session.py](../agent/session.py), [runtime.py](../agent/runtime.py)
-and the `on_messages` callback of [loop.py](../agent/loop.py).
+The code is in [session.py](../agent/session.py), [runtime.py](../agent/runtime.py),
+[compaction.py](../agent/compaction.py) and the `on_messages` callback of [loop.py](../agent/loop.py).

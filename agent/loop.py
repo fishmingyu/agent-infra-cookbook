@@ -18,6 +18,8 @@ class AgentResult:
     usage: list[dict | None]
     model: str | None = None
     reasoning: str | None = None
+    compacted: bool = False  # the session was compacted after this run
+    compaction_usage: dict | None = None  # usage of the summary request, if one was made
 
 
 def check_run_options(max_turns: int = 10, **params) -> None:

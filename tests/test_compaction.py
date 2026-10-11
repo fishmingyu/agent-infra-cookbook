@@ -96,7 +96,7 @@ def test_transcript_shows_text_and_tool_calls():
     assert text == '[user] add\n\n[assistant called add] {"a": 2, "b": 3}\n\n[tool] 5'
 
 
-# ---- compacting a session ----
+# ---- the agent compacts between turns ----
 
 def scripted(answers, *, summary="Short summary.", usage=None, fail_summary=False):
     """Answer user turns with `answers`; answer a summary request with `summary`."""
@@ -109,6 +109,80 @@ def scripted(answers, *, summary="Short summary.", usage=None, fail_summary=Fals
             return reply(summary)
         return reply(next(answers), usage=usage)
     return respond, requests
+
+
+def test_compacts_after_a_run_near_the_window_and_keeps_full_history(session):
+    agent = Agent(model="m", system_prompt="Be brief.", compact_at=0.5, context_window=1000)
+    respond, requests = scripted(["one " * 100, "two " * 100, "three"],
+                                 usage={"prompt_tokens": 400, "completion_tokens": 200})
+    first = agent.run("first " * 100, session=session, chat_fn=respond)
+    assert first.compacted  # 600 tokens >= 50% of 1000
+    stored = session.get_items()
+    assert stored[-1]["role"] == "compaction" and stored[-1]["summary"] == "Short summary."
+    assert [m["content"] for m in stored if m["role"] == "user"] == ["first " * 100]  # nothing deleted
+    agent.run("second", session=session, chat_fn=respond)
+    sent = [r for r in requests if not is_summary_request(r)][-1]  # the second turn's request
+    assert sent[0] == {"role": "system", "content": "Be brief."}
+    assert sent[1]["role"] == "user" and "Short summary." in sent[1]["content"]
+    assert sent[-1] == {"role": "user", "content": "second"}
+    assert "first " * 100 not in json.dumps(sent)  # the summarized turn is not sent again
+
+
+@pytest.mark.parametrize("options, usage", [
+    ({"compact_at": 0.9, "context_window": 1000}, {"prompt_tokens": 400, "completion_tokens": 200}),  # below
+    ({"compact_at": None, "context_window": 1000}, {"prompt_tokens": 990, "completion_tokens": 9}),   # off
+    ({"compact_at": 0.5, "context_window": 1000}, None),                                              # no usage
+])
+def test_no_compaction_below_the_threshold_or_when_off(options, usage, monkeypatch):
+    monkeypatch.setattr("agent.runtime.context_window", lambda *a, **k: pytest.fail("no lookup needed"))
+    session = JSONSession()
+    respond, requests = scripted(["answer"], usage=usage)
+    result = Agent(model="m", **options).run("task " * 50, session=session, chat_fn=respond)
+    assert not result.compacted and len(requests) == 1
+    assert all(m["role"] != "compaction" for m in session.get_items())
+
+
+def test_window_comes_from_the_api_when_not_given(monkeypatch):
+    looked_up = []
+    monkeypatch.setattr("agent.runtime.context_window", lambda model, **kw: looked_up.append(model) or 1000)
+    respond, _ = scripted(["answer " * 50], usage={"prompt_tokens": 900, "completion_tokens": 50})
+    assert Agent(model="m").run("task " * 50, session=JSONSession(), chat_fn=respond).compacted
+    assert looked_up == ["m"]
+
+
+def test_window_is_that_of_the_model_that_answered(monkeypatch):
+    looked_up = []
+    monkeypatch.setattr("agent.runtime.context_window", lambda model, **kw: looked_up.append(model) or 1000)
+    routed = json.dumps({"model": "x/routed", "usage": {"prompt_tokens": 10},
+                         "choices": [{"message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}]})
+    Agent(model="openrouter/auto").run("task", session=JSONSession(), chat_fn=lambda **kw: routed)
+    assert looked_up == ["x/routed"]  # a router's own listing says little about the model it picked
+
+
+@pytest.mark.parametrize("summary_finish, stored", [("stop", True), ("length", False)])
+def test_the_summary_request_is_accounted_for(summary_finish, stored):
+    summary_usage = {"prompt_tokens": 700, "completion_tokens": 120, "cost": 0.0015}
+    def respond(messages, **kwargs):
+        if is_summary_request(messages):
+            return reply("Short.", usage=summary_usage, finish=summary_finish)
+        return reply("answer", usage={"prompt_tokens": 900, "completion_tokens": 50})
+    result = Agent(model="m", context_window=1000).run("task " * 50, session=JSONSession(), chat_fn=respond)
+    assert result.compacted is stored
+    assert result.compaction_usage == summary_usage  # paid for even when the summary is not kept
+    assert result.usage == [{"prompt_tokens": 900, "completion_tokens": 50}]
+
+
+def test_no_compaction_usage_without_a_summary_request():
+    respond, _ = scripted(["answer"], usage={"prompt_tokens": 10})
+    assert Agent(model="m", context_window=1000).run("task", session=JSONSession(), chat_fn=respond).compaction_usage is None
+
+
+def test_failed_summary_keeps_history_and_the_answer():
+    session = JSONSession()
+    respond, _ = scripted(["answer"], usage={"prompt_tokens": 900}, fail_summary=True)
+    result = Agent(model="m", context_window=1000).run("task " * 50, session=session, chat_fn=respond)
+    assert result.content == "answer" and not result.compacted
+    assert [m["role"] for m in session.get_items()] == ["user", "assistant"]
 
 
 def test_a_summary_that_does_not_shrink_the_view_is_not_stored():

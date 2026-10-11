@@ -18,7 +18,7 @@
 
 ## Phase 4: Context
 - [x] Conversation history
-- [ ] Context window management
+- [x] Context window management
 - [x] Session save & resume
 
 ## Phase 5: Composition & Extensions
