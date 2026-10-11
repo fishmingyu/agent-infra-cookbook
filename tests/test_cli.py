@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from agent import JSONSession
+from agent import JSONSession, SQLiteSession
 from agent.__main__ import main
 from examples._offline import session_chat
 
@@ -16,7 +16,7 @@ def test_module_help_needs_no_api_key():
     result = subprocess.run([sys.executable, "-m", "agent", "--help"],
                             capture_output=True, text=True, timeout=10)
     assert result.returncode == 0
-    assert "--session" in result.stdout
+    assert "--session" in result.stdout and "--session-db" in result.stdout
     assert "usage: python -m agent" in result.stdout
     assert "Interactive commands:" in result.stdout
 
@@ -142,6 +142,45 @@ def test_invalid_session_setup_fails_before_input_or_model_requests(case, tmp_pa
     assert "Error:" in capsys.readouterr().err
 
 
+def test_database_session_continues_on_the_next_start(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "sessions.db"
+    monkeypatch.setattr("agent.loop.chat", session_chat())
+    monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n/exit\n"))
+    assert main(["--session-db", str(path)]) == 0
+    monkeypatch.setattr("sys.stdin", StringIO("Add 3 to the previous result.\n/exit\n"))
+    assert main(["--session-db", str(path)]) == 0
+    assert "Agent> 8" in capsys.readouterr().out
+    with SQLiteSession(path) as session:
+        assert [m["content"] for m in session.get_items() if m["role"] == "user"] == [
+            "Compute 2 + 3.", "Add 3 to the previous result."]
+    with SQLiteSession(path, "other") as other:
+        assert other.get_items() == []
+
+
+def test_ctrl_c_keeps_completed_database_steps_for_resume(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "sessions.db"
+    calls = []
+    def add(a, b):
+        calls.append((a, b))
+        return a + b
+    respond = session_chat()
+    def interrupt_after_tool(messages, **kwargs):
+        if messages[-1]["role"] == "tool":
+            raise KeyboardInterrupt
+        return respond(messages=messages, **kwargs)
+    monkeypatch.setattr("agent.builtin_tools.add", add)
+    monkeypatch.setattr("agent.loop.chat", interrupt_after_tool)
+    monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n"))
+    assert main(["--session-db", str(path)]) == 130
+    with SQLiteSession(path) as session:
+        assert session.get_items()[-1]["role"] == "tool"
+    monkeypatch.setattr("agent.loop.chat", session_chat())
+    monkeypatch.setattr("sys.stdin", StringIO("/resume\n/exit\n"))
+    assert main(["--session-db", str(path)]) == 0
+    assert "Agent> 5" in capsys.readouterr().out
+    assert calls == [(2, 3)]
+
+
 def test_non_json_response_is_reported_and_the_chat_continues(tmp_path, monkeypatch, capsys):
     path = tmp_path / "conversation.json"
     replies = iter(['{"choices":[{"message":{"role":"assistant","content":"hi","score":NaN},'
@@ -153,6 +192,21 @@ def test_non_json_response_is_reported_and_the_chat_continues(tmp_path, monkeypa
     output = capsys.readouterr()
     assert "Error:" in output.err and "Agent> ok" in output.out
     assert [m["content"] for m in JSONSession.load(path).get_items()] == ["Hello", "ok"]
+
+
+@pytest.mark.parametrize("argv", [["--session", "a.json", "--session-db", "a.db"], ["--session-id", "other"]])
+def test_conflicting_storage_options_are_rejected(argv, capsys):
+    with pytest.raises(SystemExit) as caught:
+        main(argv)
+    assert caught.value.code == 2
+
+
+def test_invalid_database_fails_before_input(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "sessions.db"
+    path.write_text("not a database")
+    monkeypatch.setattr("builtins.input", lambda *args: pytest.fail("unexpected input"))
+    assert main(["--session-db", str(path)]) == 1
+    assert "Error:" in capsys.readouterr().err
 
 
 def test_failed_snapshot_save_is_reported_and_retried_after_the_next_request(tmp_path, monkeypatch, capsys):

@@ -3,9 +3,10 @@
 import argparse
 from pathlib import Path
 import re
+import sqlite3
 import sys
 
-from agent import APIError, Agent, AgentError, JSONSession, load_env
+from agent import APIError, Agent, AgentError, JSONSession, SQLiteSession, load_env
 
 COMMANDS = ("/help", "/resume", "/exit")
 
@@ -37,8 +38,11 @@ def _positive_int(value: str) -> int:
 
 
 def _open_session(args):
-    if args.session is not None and not args.session.parent.is_dir():
-        raise ValueError("session parent directory must already exist")
+    for path in (args.session, args.session_db):
+        if path is not None and not path.parent.is_dir():
+            raise ValueError("session parent directory must already exist")
+    if args.session_db is not None:
+        return SQLiteSession(args.session_db, args.session_id)
     if args.session is not None and args.session.exists():
         return JSONSession.load(args.session)
     return JSONSession()
@@ -55,17 +59,26 @@ def main(argv: list[str] | None = None) -> int:
                 "  /exit    Exit the chat.\n\n"
                 "Start a line with a space to send it as a message even if it looks like a command;\n"
                 "slash paths such as /etc/hosts are sent as messages.\n"
-                "Ctrl+D exits at the prompt. Ctrl+C exits; a JSON session keeps its last save."),
+                "Ctrl+D exits at the prompt. Ctrl+C exits: a JSON session keeps its last save,\n"
+                "a database keeps every completed step of the current request."),
     )
     parser.add_argument("--model", help="override OPENROUTER_MODEL")
     parser.add_argument("--tools", type=Path, help="replace the default tool registration file")
     parser.add_argument("--system-prompt", type=Path, help="replace the default system prompt file")
-    parser.add_argument("--session", type=Path,
-                        help="load a JSON snapshot and save it after each request")
+    storage = parser.add_mutually_exclusive_group()
+    storage.add_argument("--session", type=Path,
+                         help="load a JSON snapshot and save it after each request")
+    storage.add_argument("--session-db", type=Path,
+                         help="store each completed step in this SQLite database")
+    parser.add_argument("--session-id", default="default",
+                        help="conversation to use within --session-db (default: default)")
     parser.add_argument("--max-turns", type=_positive_int, default=10,
                         help="maximum model requests per user input (default: 10)")
     args = parser.parse_args(argv)
+    if args.session_id != "default" and args.session_db is None:
+        parser.error("--session-id requires --session-db")
 
+    session = None
     try:
         load_env()
         agent = Agent.from_files(model=args.model, tools_path=args.tools,
@@ -99,7 +112,7 @@ def main(argv: list[str] | None = None) -> int:
                     result = agent.resume(session, max_turns=args.max_turns)
                 else:
                     result = agent.run(prompt, session=session, max_turns=args.max_turns)
-            except (APIError, AgentError, ValueError) as error:
+            except (APIError, AgentError, ValueError, sqlite3.Error) as error:
                 print(f"Error: {error}", file=sys.stderr)
             else:
                 print(f"Agent> {result.content}")
@@ -111,9 +124,12 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         print("\nInterrupted.", file=sys.stderr)
         return 130
-    except (APIError, OSError, ValueError) as error:
+    except (APIError, OSError, ValueError, sqlite3.Error) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
+    finally:
+        if isinstance(session, SQLiteSession):
+            session.close()
 
 
 if __name__ == "__main__":

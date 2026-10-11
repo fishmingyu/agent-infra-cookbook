@@ -46,7 +46,7 @@ the endpoint.
 
 `python -m agent` is an interactive chat with tools and history; run
 `python -m agent --help` for its options, such as keeping a session with
-`--session conversation.json`.
+`--session conversation.json` or `--session-db sessions.db`.
 
 Tests run offline and need only `pytest`:
 
