@@ -23,10 +23,12 @@ class AgentResult:
     compaction_usage: dict | None = None  # usage of the summary request, if one was made
 
 
-def check_run_options(max_turns: int = 10, **params) -> None:
+def check_run_options(max_turns: int = 10, approve=None, **params) -> None:
     """Reject invalid loop options before any request or session write."""
     if isinstance(max_turns, bool) or not isinstance(max_turns, int) or max_turns < 1:
         raise ValueError("max_turns must be a positive integer")
+    if approve is not None and not callable(approve):
+        raise TypeError("approve must be a function or None")
     if "stream" in params:
         raise TypeError("do not pass stream=; use run_agent() or stream_agent()")
     choices = params.get("n", 1)
@@ -42,6 +44,7 @@ def run_agent(
     max_turns: int = 10,
     chat_fn: Callable | None = None,
     on_messages: Callable[[list[dict]], None] | None = None,
+    approve: Callable[[dict], bool] | None = None,
     **params,
 ) -> AgentResult:
     """Run until a final answer, or raise on limits, API errors or bad protocol.
@@ -55,9 +58,12 @@ def run_agent(
     and must treat the supplied history as read-only.
     `on_messages` receives each completed batch as soon as it exists: an assistant
     message with all its tool results, or the final answer. Its exceptions propagate.
+    `approve(call)` decides whether a tool marked `needs_approval` runs; see
+    `ToolRegistry.execute()`.
     """
-    check_run_options(max_turns, **params)
-    turns = _turns(messages, model, tools, max_turns, chat_fn or chat, on_messages, params, stream=False)
+    check_run_options(max_turns, approve, **params)
+    turns = _turns(messages, model, tools, max_turns, chat_fn or chat, on_messages, params, stream=False,
+                   approve=approve)
     while True:
         try:
             next(turns)  # the events matter only when streaming
@@ -73,6 +79,7 @@ def stream_agent(
     max_turns: int = 10,
     chat_fn: Callable | None = None,
     on_messages: Callable[[list[dict]], None] | None = None,
+    approve: Callable[[dict], bool] | None = None,
     **params,
 ) -> Iterator[dict]:
     """Run like `run_agent()`, streaming each response, and yield what happens as events.
@@ -88,9 +95,9 @@ def stream_agent(
     All calls in a response are announced before any tools run. The whole batch
     is executed and handed to `on_messages` before any tool result is yielded.
     """
-    check_run_options(max_turns, **params)
+    check_run_options(max_turns, approve, **params)
     return _with_done(_turns(messages, model, tools, max_turns, chat_fn or chat_stream, on_messages,
-                             params, stream=True))
+                             params, stream=True, approve=approve))
 
 
 def _with_done(turns: Generator[dict, None, AgentResult]) -> Iterator[dict]:
@@ -98,7 +105,7 @@ def _with_done(turns: Generator[dict, None, AgentResult]) -> Iterator[dict]:
     yield {"type": "done", "result": result}
 
 
-def _turns(messages, model, tools, max_turns, request, on_messages, params, *, stream):
+def _turns(messages, model, tools, max_turns, request, on_messages, params, *, stream, approve):
     """The loop shared by both modes. Yields events and returns the AgentResult."""
     history = deepcopy(messages)
     usage: list[dict | None] = []
@@ -130,7 +137,7 @@ def _turns(messages, model, tools, max_turns, request, on_messages, params, *, s
             for call in calls:
                 yield {"type": "tool_call", "call": call}
             # No yield between executing tools and recording their complete batch.
-            batch = [message, *(tools.execute(call) for call in calls)]
+            batch = [message, *(tools.execute(call, approve) for call in calls)]
             history.extend(batch)
             usage.append(result["usage"])
             if on_messages is not None:
