@@ -1,4 +1,5 @@
 from agent.client import DEFAULT_MODEL, chat, chat_stream
+from agent.command import command_tool
 from agent.env import load_env
 from agent.errors import (
     APIConnectionError,
@@ -16,6 +17,7 @@ from agent.errors import (
 from agent.extract import extract_response
 from agent.loop import AgentResult, run_agent, stream_agent
 from agent.runtime import Agent
+from agent.sandbox import Policy, Sandbox, choose
 from agent.session import JSONSession, Session, SQLiteSession
 from agent.stream import StreamAccumulator, iter_sse_data
 from agent.tools import Tool, ToolRegistry
@@ -37,14 +39,18 @@ __all__ = [
     "InternalServerError",
     "JSONSession",
     "MaxTurnsExceeded",
+    "Policy",
     "RateLimitError",
     "SQLiteSession",
+    "Sandbox",
     "Session",
     "StreamAccumulator",
     "Tool",
     "ToolRegistry",
     "chat",
     "chat_stream",
+    "choose",
+    "command_tool",
     "extract_response",
     "get_json",
     "get_text",

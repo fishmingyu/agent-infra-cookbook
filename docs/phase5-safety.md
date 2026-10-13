@@ -73,10 +73,50 @@ The OpenAI and Anthropic SDKs have no such code: their web tools run on the
 provider's servers. For hosted shell containers, OpenAI limits the network
 with a domain allowlist instead.
 
+## Shell commands
+
+`command_tool(sandbox, policy)` builds `run_command`, which runs one command
+with `/bin/sh -c` in `policy.workspace`:
+
+```python
+from pathlib import Path
+from agent import Agent, Policy, choose, command_tool
+
+sandbox = choose("auto")
+policy = Policy(Path.cwd(), writable=False, network=False)
+agent = Agent(tools=[command_tool(sandbox, policy)])
+try:
+    print(agent.run("How many Python files are here?").content)
+finally:
+    sandbox.close()
+```
+
+Each command is a new process with Codex's defaults: a 10 second timeout
+(the model may ask for up to 120), no environment variable whose name
+contains `KEY`, `SECRET` or `TOKEN`, and empty standard input. When the shell
+exits or the time is up, its whole process group is killed, so nothing it
+started in the background outlives it, and a `cd` or `export` lasts one
+command; Anthropic's bash tool and LangChain keep one shell running instead.
+Each output stream keeps its first and last 8,000 bytes. The model receives
+`{"exit_code": ..., "stdout": ..., "stderr": ..., "timed_out": ...}`; a
+sandbox refusal shows up in `stderr`, such as `Read-only file system`.
+Unlike in Codex, the model cannot ask to run a refused command outside the
+sandbox; only a wider policy lets it through.
+
+A sandbox only wraps the command's argv. The `none` backend runs it as it is,
+so every command needs approval. With a sandbox, a command runs without
+approval only while the network is off: every file is readable inside the
+sandbox, so a command with network access could send `.env` or `~/.ssh`
+away. Claude Code's sandbox prevents that with a proxy and a domain
+allowlist; here approval stands in for it. On Windows, which has no
+`/bin/sh`, `run_command` is not available.
+
 ## Safety boundaries
 
 - Approval shows a call as the model sent it. It is only as careful as the
   person who reads it.
+- The `none` backend has no limit but the timeout; LangChain also limits CPU
+  time and memory.
 - The web tools connect directly and ignore proxy settings, so they do not
   work where only a proxy reaches the internet.
 - Fetched pages can carry prompt injection. Nothing here detects it; the
