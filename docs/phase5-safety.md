@@ -157,6 +157,31 @@ label:
 docker rm -f $(docker ps -aq --filter label=agent-infra-cookbook=1)
 ```
 
+## In the CLI
+
+`python -m agent` offers `run_command`:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--sandbox auto\|bwrap\|seatbelt\|docker\|none` | `auto` | `none` asks before every command |
+| `--workspace DIR` | current directory | where commands start |
+| `--write` | off | let commands write to the workspace, except `.git` |
+| `--network` | off | let commands reach the network; each then needs approval |
+| `--docker-image IMAGE` | `python:3.12-slim` | for `--sandbox docker` |
+
+It says where commands run when it starts, for example
+`Commands run in bwrap: workspace /home/me/project read-only, no network.`
+A call that needs approval is shown before it runs:
+
+```text
+[tool 1] run_command({"command": "rm -rf build"})
+Approve tool 1? [y/N] n
+[tool 1] run_command -> {"error": {"type": "Rejected", "message": "rejected by user"}}
+```
+
+Only `y` or `yes` approves; anything else, an empty line or the end of input
+rejects. The sandbox is closed when the CLI exits, Ctrl+C included.
+
 ## Safety boundaries
 
 - Approval shows a call as the model sent it. It is only as careful as the

@@ -7,7 +7,9 @@ import re
 import sqlite3
 import sys
 
-from agent import APIError, Agent, AgentError, AgentResult, JSONSession, SQLiteSession, load_env
+from agent import APIError, Agent, AgentError, AgentResult, JSONSession, SQLiteSession, ToolRegistry, load_env
+from agent import command as shell_command
+from agent.sandbox import DEFAULT_DOCKER_IMAGE, Policy, Sandbox, choose
 
 try:
     import readline  # input() gains line editing and history once readline is loaded
@@ -34,54 +36,77 @@ def _command(line: str) -> str | None:
     return word if re.fullmatch(r"/[A-Za-z0-9_-]+", word) else None
 
 
-def _show(events) -> AgentResult:
-    """Print the model's reasoning, answer and tool calls as they arrive; return the result.
+class _Display:
+    """Prints a streamed run, and asks about calls that need approval between its lines.
 
     Reasoning is dimmed on a terminal. A refusal is not printed here: the loop
     raises with its text.
     """
+
     labels = {"reasoning": "Thinking> ", "content": "Agent> "}
-    dim, reset = ("\033[2m", "\033[0m") if sys.stdout.isatty() else ("", "")
-    line = None  # what the current output line shows: "reasoning", "content", "tool" or None
-    tool_calls = {}
-    tool_number = 0
 
-    def start(kind):
-        nonlocal line
-        if line == "reasoning":
-            print(reset, end="")
-        if line is not None:
+    def __init__(self):
+        self.dim, self.reset = ("\033[2m", "\033[0m") if sys.stdout.isatty() else ("", "")
+        self.line = None  # what the current output line shows: "reasoning", "content", "tool" or None
+        self.tools = {}   # call ID -> (number, name) until its result is shown
+        self.count = 0
+
+    def start(self, kind):
+        if self.line == "reasoning":
+            print(self.reset, end="")
+        if self.line is not None:
             print()
-        line = kind
+        self.line = kind
 
-    try:
-        for event in events:
-            kind = event["type"]
-            if kind in labels:
-                if line != kind:
-                    start(kind)
-                    print(labels[kind] + (dim if kind == "reasoning" else ""), end="")
-                print(event["text"], end="", flush=True)
-            elif kind == "tool_call":
-                start("tool")
-                function = event["call"]["function"]
-                tool_number += 1
-                tool_calls[event["call"]["id"]] = (tool_number, function["name"])
-                print(f"[tool {tool_number}] {function['name']}({function['arguments']})", end="", flush=True)
-            elif kind == "tool_result":
-                start("tool")
-                message = event["message"]
-                number, name = tool_calls.pop(message["tool_call_id"])
-                print(f"[tool {number}] {name} -> {_brief(message['content'])}", flush=True)
-                line = None
-            elif kind == "compacting":
-                start("compacting")
-                print("Compacting older history...", flush=True)
-                line = None
-            elif kind == "done":
-                return event["result"]
-    finally:
-        start(None)
+    def approve(self, call: dict) -> bool:
+        """Ask whether a call may run; only y or yes approves, and end of input rejects."""
+        self.start(None)
+        number, _ = self.tools[call["id"]]
+        try:
+            answer = input(f"Approve tool {number}? [y/N] ")
+        except EOFError:
+            print()
+            return False
+        return answer.strip().lower() in ("y", "yes")
+
+    def show(self, events) -> AgentResult:
+        """Print the model's reasoning, answer and tool calls as they arrive; return the result."""
+        try:
+            for event in events:
+                kind = event["type"]
+                if kind in self.labels:
+                    if self.line != kind:
+                        self.start(kind)
+                        print(self.labels[kind] + (self.dim if kind == "reasoning" else ""), end="")
+                    print(event["text"], end="", flush=True)
+                elif kind == "tool_call":
+                    self.start("tool")
+                    function = event["call"]["function"]
+                    self.count += 1
+                    self.tools[event["call"]["id"]] = (self.count, function["name"])
+                    print(f"[tool {self.count}] {function['name']}({function['arguments']})", end="", flush=True)
+                elif kind == "tool_result":
+                    self.start("tool")
+                    message = event["message"]
+                    number, name = self.tools.pop(message["tool_call_id"])
+                    print(f"[tool {number}] {name} -> {_brief(message['content'])}", flush=True)
+                    self.line = None
+                elif kind == "compacting":
+                    self.start("compacting")
+                    print("Compacting older history...", flush=True)
+                    self.line = None
+                elif kind == "done":
+                    return event["result"]
+        finally:
+            self.start(None)
+
+
+def _sandbox_status(sandbox: Sandbox, policy: Policy) -> str:
+    if not sandbox.isolated:
+        return f"Commands run without a sandbox in {policy.workspace}; each one needs approval."
+    access = "writable" if policy.writable else "read-only"
+    network = "network on, so each command needs approval" if policy.network else "no network"
+    return f"Commands run in {sandbox.name}: workspace {policy.workspace} {access}, {network}."
 
 
 def _brief(content, limit: int = 80) -> str:
@@ -121,6 +146,7 @@ def main(argv: list[str] | None = None) -> int:
                 "  /resume  Continue an unfinished request after a handled failure.\n"
                 "  /compact Summarize older history now; it is also done near the context limit.\n"
                 "  /exit    Exit the chat.\n\n"
+                "Tool calls that need approval ask 'Approve tool N? [y/N]'; only y or yes runs them.\n\n"
                 "Start a line with a space to send it as a message even if it looks like a command;\n"
                 "slash paths such as /etc/hosts are sent as messages.\n"
                 "Ctrl+D exits at the prompt. Ctrl+C exits: a JSON session keeps its last save,\n"
@@ -140,15 +166,32 @@ def main(argv: list[str] | None = None) -> int:
                         help="maximum model requests per user input (default: 10)")
     parser.add_argument("--context-window", type=_positive_int,
                         help="model context size in tokens when the API cannot report it")
+    parser.add_argument("--sandbox", choices=["auto", "bwrap", "seatbelt", "docker", "none"], default="auto",
+                        help="where run_command runs; none asks before every command (default: auto)")
+    parser.add_argument("--workspace", type=Path, default=Path("."),
+                        help="directory commands start in (default: the current directory)")
+    parser.add_argument("--write", action="store_true",
+                        help="let commands write to the workspace, except .git")
+    parser.add_argument("--network", action="store_true",
+                        help="let commands reach the network; each command then needs approval")
+    parser.add_argument("--docker-image", default=DEFAULT_DOCKER_IMAGE,
+                        help=f"image for --sandbox docker (default: {DEFAULT_DOCKER_IMAGE})")
     args = parser.parse_args(argv)
     if args.session_id != "default" and args.session_db is None:
         parser.error("--session-id requires --session-db")
 
-    session = None
+    session = sandbox = None
     try:
         load_env()
         agent = Agent.from_files(model=args.model, tools_path=args.tools,
                                  system_prompt_path=args.system_prompt, context_window=args.context_window)
+        if shell_command.AVAILABLE:
+            policy = Policy(args.workspace.resolve(), writable=args.write, network=args.network)
+            sandbox = choose(args.sandbox, docker_image=args.docker_image)
+            agent.tools = ToolRegistry([*agent.tools, shell_command.command_tool(sandbox, policy)])
+            print(_sandbox_status(sandbox, policy))
+        else:
+            print("run_command is not available on Windows.")
         session = _open_session(args)
         print("Enter a message. Type /help for commands.")
         while True:
@@ -177,11 +220,13 @@ def main(argv: list[str] | None = None) -> int:
                 if command == "/compact":
                     print("Context compacted." if agent.compact(session) else "Nothing to compact.")
                 else:
+                    display = _Display()
                     if command == "/resume":
-                        events = agent.resume_stream(session, max_turns=args.max_turns)
+                        events = agent.resume_stream(session, max_turns=args.max_turns, approve=display.approve)
                     else:
-                        events = agent.run_stream(prompt, session=session, max_turns=args.max_turns)
-                    result = _show(events)
+                        events = agent.run_stream(prompt, session=session, max_turns=args.max_turns,
+                                                  approve=display.approve)
+                    result = display.show(events)
                     if result.compacted:
                         print("(Older history was summarized to stay within the context window.)")
             except (APIError, AgentError, ValueError, sqlite3.Error) as error:
@@ -200,6 +245,8 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         if isinstance(session, SQLiteSession):
             session.close()
+        if sandbox is not None:
+            sandbox.close()
 
 
 if __name__ == "__main__":

@@ -15,6 +15,7 @@ import pytest
 
 from agent import JSONSession, SQLiteSession
 from agent.__main__ import main
+from agent.sandbox import Sandbox
 from examples._offline import session_chat
 
 
@@ -34,6 +35,16 @@ def streamed(respond):
     return stream
 
 
+@pytest.fixture(autouse=True)
+def no_isolating_sandbox(monkeypatch):
+    """Keep "auto" on the none backend so that output does not depend on the machine."""
+    monkeypatch.setattr("agent.sandbox.Bubblewrap.available", lambda self: False)
+    monkeypatch.setattr("agent.sandbox.Seatbelt.available", lambda self: False)
+
+
+NO_SANDBOX = f"Commands run without a sandbox in {Path.cwd().resolve()}; each one needs approval.\n"
+
+
 def test_module_help_needs_no_api_key():
     result = subprocess.run([sys.executable, "-m", "agent", "--help"],
                             capture_output=True, text=True, timeout=10)
@@ -41,6 +52,7 @@ def test_module_help_needs_no_api_key():
     assert "--session" in result.stdout and "--session-db" in result.stdout
     assert "usage: python -m agent" in result.stdout
     assert "Interactive commands:" in result.stdout
+    assert "--sandbox" in result.stdout and "Approve tool N" in result.stdout
 
 
 @pytest.mark.parametrize("command", ["/help", "/unknown"])
@@ -364,7 +376,7 @@ def test_reasoning_tool_calls_and_answers_are_shown_as_they_arrive(terminal, mon
     assert main([]) == 0
     thinking = "\033[2mNeed the sum.\033[0m" if terminal else "Need the sum."
     done = "\033[2mDone.\033[0m" if terminal else "Done."
-    assert capsys.readouterr().out == ("Enter a message. Type /help for commands.\n"
+    assert capsys.readouterr().out == (NO_SANDBOX + "Enter a message. Type /help for commands.\n"
                                        f"You> Thinking> {thinking}\n"
                                        '[tool 1] add({"a":2,"b":3})\n[tool 1] add -> 5\n'
                                        f"Thinking> {done}\nAgent> It is 5.\n"
@@ -413,3 +425,113 @@ def test_automatic_compaction_is_reported(tmp_path, monkeypatch, capsys):
     assert main(["--session", str(path), "--context-window", "1000"]) == 0
     assert "(Older history was summarized" in capsys.readouterr().out
     assert JSONSession.load(path).get_items()[-1]["role"] == "compaction"
+
+
+def command_reply(line):
+    call = {"index": 0, "id": "c1", "type": "function",
+            "function": {"name": "run_command", "arguments": json.dumps({"command": line})}}
+    return iter([chunks({"tool_calls": [call]}, finish="tool_calls"), chunks({"content": "Done."})])
+
+
+@pytest.mark.parametrize("answer, runs", [("y", True), ("YES", True), ("n", False), ("", False), (None, False)])
+def test_commands_without_a_sandbox_ask_first(answer, runs, tmp_path, monkeypatch, capsys):
+    replies = command_reply("echo hi > made")
+    monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: iter(next(replies)))
+    answered = "" if answer is None else f"{answer}\n/exit\n"  # None: input ends at the prompt
+    monkeypatch.setattr("sys.stdin", StringIO("Make a file.\n" + answered))
+    assert main(["--sandbox", "none", "--workspace", str(tmp_path), "--write"]) == 0
+    out = capsys.readouterr().out
+    assert f"Commands run without a sandbox in {tmp_path.resolve()}; each one needs approval." in out
+    assert '[tool 1] run_command({"command": "echo hi > made"})\nApprove tool 1? [y/N] ' in out
+    assert (tmp_path / "made").exists() is runs
+    assert ("rejected by user" in out) is not runs
+    assert "Agent> Done." in out
+
+
+def test_a_resumed_request_asks_before_running_commands(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "conversation.json"
+    session = JSONSession()
+    session.add_items([{"role": "user", "content": "Make a file."}])  # left unanswered
+    session.save(path)
+    replies = command_reply("echo hi > made")
+    monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: iter(next(replies)))
+    monkeypatch.setattr("sys.stdin", StringIO("/resume\nn\n/exit\n"))
+    assert main(["--sandbox", "none", "--workspace", str(tmp_path), "--session", str(path)]) == 0
+    out = capsys.readouterr().out
+    assert "Approve tool 1? [y/N] " in out and "rejected by user" in out
+    assert not (tmp_path / "made").exists()
+
+
+class Isolated(Sandbox):
+    name = "fake"
+    isolated = True
+    closed = 0
+
+    def close(self):
+        Isolated.closed += 1
+
+
+def test_an_isolated_sandbox_runs_commands_without_asking(tmp_path, monkeypatch, capsys):
+    Isolated.closed = 0
+    chosen = []
+    monkeypatch.setattr("agent.__main__.choose", lambda name, **kwargs: chosen.append((name, kwargs)) or Isolated())
+    replies = command_reply("echo hi")
+    monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: iter(next(replies)))
+    monkeypatch.setattr("sys.stdin", StringIO("Say hi.\n/exit\n"))
+    assert main(["--workspace", str(tmp_path), "--sandbox", "docker", "--docker-image", "alpine:3"]) == 0
+    assert chosen == [("docker", {"docker_image": "alpine:3"})]
+    out = capsys.readouterr().out
+    assert f"Commands run in fake: workspace {tmp_path.resolve()} read-only, no network." in out
+    assert "Approve" not in out and '"stdout": "hi\\n"' in out
+    assert Isolated.closed == 1
+
+
+def test_network_access_makes_every_command_ask(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr("agent.__main__.choose", lambda name, **kwargs: Isolated())
+    replies = command_reply("echo hi")
+    monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: iter(next(replies)))
+    monkeypatch.setattr("sys.stdin", StringIO("Say hi.\nn\n/exit\n"))
+    assert main(["--workspace", str(tmp_path), "--network", "--write"]) == 0
+    out = capsys.readouterr().out
+    assert "writable, network on, so each command needs approval." in out
+    assert "Approve tool 1? [y/N] " in out and "rejected by user" in out
+
+
+def test_a_relative_workspace_is_resolved(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.stdin", StringIO("/exit\n"))
+    assert main(["--workspace", "."]) == 0
+    assert f"without a sandbox in {tmp_path.resolve()};" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("argv, message", [
+    (["--sandbox", "bwrap"], "the bwrap sandbox is not available here"),
+    (["--workspace", "/nonexistent/agent-workspace"], "is not a directory"),
+])
+def test_a_sandbox_that_cannot_be_used_stops_the_cli(argv, message, monkeypatch, capsys):
+    monkeypatch.setattr("builtins.input", lambda *args: pytest.fail("must stop before input"))
+    assert main(argv) == 1
+    assert message in capsys.readouterr().err
+
+
+def test_commands_are_not_offered_on_windows(monkeypatch, capsys):
+    monkeypatch.setattr("agent.command.AVAILABLE", False)
+    requests = []
+    monkeypatch.setattr("agent.loop.chat_stream",
+                        lambda **kwargs: requests.append(kwargs) or iter(chunks({"content": "ok"})))
+    monkeypatch.setattr("sys.stdin", StringIO("Hi\n/exit\n"))
+    assert main([]) == 0
+    assert "run_command is not available on Windows." in capsys.readouterr().out
+    assert "run_command" not in [tool["function"]["name"] for tool in requests[0]["tools"]]
+
+
+def test_the_sandbox_is_closed_when_the_cli_is_interrupted(monkeypatch):
+    Isolated.closed = 0
+    monkeypatch.setattr("agent.__main__.choose", lambda name, **kwargs: Isolated())
+
+    def interrupt(*args):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("builtins.input", interrupt)
+    assert main([]) == 130
+    assert Isolated.closed == 1
