@@ -1,28 +1,40 @@
 # Roadmap
 
-## Phase 1: Talk to the Model
+Phases 1–4 are implemented. Phase 5 is planned.
+
+## [Phase 1: Talk to the Model](docs/phase1-model.md)
+
 - [x] Minimal chat call (raw HTTP)
 - [x] Response field extraction
 - [x] Streaming (SSE)
 
-## Phase 2: Tools
+## [Phase 2: Tools](docs/phase2-tools.md)
+
 - [x] Tool definition (JSON Schema)
 - [x] Tool execution
 - [x] External APIs & web access
 
-## Phase 3: Agent Loop
+## [Phase 3: Agent Loop](docs/phase3-agent-loop.md)
+
 - [x] Call → execute → feed back
 - [x] Stop conditions
 - [x] Error handling
 - [x] Startup configuration
+- [x] Streaming loop
 
-## Phase 4: Context
+## [Phase 4: Context](docs/phase4-context.md)
+
 - [x] Conversation history
 - [x] Context window management
 - [x] Session save & resume
 
-## Phase 5: Composition & Extensions
-- [ ] Subagents
-- [ ] MCP client
-- [ ] Sandbox & safety
-- [ ] Evaluation
+## Phase 5: Composition & Extensions (planned)
+
+Work in this order, following the [design criteria](docs/design.md#criteria-for-the-next-phase):
+
+- [ ] Evaluation: versioned tasks with expected outcomes, model or fixture, request budgets and usage reporting
+- [ ] Sandbox & safety: execution boundaries and URL policies at the tool layer
+- [ ] Context control: checks before model requests and bounded recovery from context overflow
+- [ ] Cancellation: define interruption behavior for requests, running tools and stored batches
+- [ ] Subagents: separate child history, bounded execution and explicit results returned to the parent
+- [ ] MCP client: adapt external tools to the registry with explicit connection and timeout ownership

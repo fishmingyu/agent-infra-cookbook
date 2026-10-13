@@ -1,60 +1,100 @@
 # Agent Infra Cookbook
 
-Build agent infrastructure from scratch — no agent frameworks, no provider SDKs.
+Learn how agents work by building their infrastructure with Python's standard
+library. This cookbook covers HTTP model calls, streaming, tool execution,
+agent loops, and persistent sessions with context compaction.
 
-Most agent tutorials start from an SDK and teach you how to call it. This project goes the other way: starting from nothing but an OpenRouter-style HTTP API, we build every layer of an agent ourselves — talking to the model, tool calling, the agent loop, context management, and on to subagents, MCP and sandboxing — so that nothing in the stack is a black box.
-
-## Principles
-
-- **No SDKs.** The `agent` package uses only the Python standard library. Every HTTP request, every stream chunk and every protocol detail is visible in the code.
-- **Step by step.** Each phase adds one essential part of a modern agent, building on the previous ones.
-- **Small and readable.** Code is kept short enough to read end to end; clarity beats completeness.
-
-## What it covers
-
-- **Talking to the model**: raw HTTP chat calls, response parsing, streaming
-- **Tools**: letting the model call functions and reach external APIs and the web
-- **Agent loop**: the call → execute → feed back cycle that makes a model an agent
-- **Context**: conversation history, staying within the context window, saving and resuming sessions
-- **Composition & extensions**: subagents, MCP, sandboxing, evaluation
-
-## Tutorial
-
-Phase 2 adds tool definitions, execution and HTTP access; Phase 3 adds the
-agent loop and startup configuration. Phase 4 adds sessions with JSON
-or SQLite storage and compacts long conversations. See [Phase 2](docs/phase2-tools.md),
-[Phase 3](docs/phase3-agent-loop.md), [Phase 4](docs/phase4-context.md)
-and the [roadmap](ROADMAP.md).
+For Python developers who want to understand the code behind an agent. Each
+phase adds one layer, with runnable examples and links to the implementation.
+The `agent` package has no runtime dependencies or provider SDKs.
 
 ## Quickstart
 
-Requires Python 3.10+. Run everything from the repository root.
-For live examples, put your OpenRouter API key in the git-ignored `.env`:
+Requires Python 3.10+. After cloning, run commands from the repository root.
+
+### Install with uv
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) if needed.
+On macOS or Linux:
 
 ```bash
-echo 'OPENROUTER_API_KEY=sk-or-...' > .env
-python -m agent                               # interactive chat with tools and history
-python -m examples.01_chat                    # one call + extraction
-python -m examples.02_stream                  # streaming
-python -m examples.03_tools --offline         # Phase 2: one call + tool execution
-python -m examples.04_agent_loop --offline    # Phase 3: feedback loop
-python -m examples.05_web_tools --offline     # Phase 3: API + page tools
-python -m examples.06_session --offline       # Phase 4: history + save/resume
+curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-The `--offline` examples need no API key. Omit the flag to use OpenRouter with
-a model that supports function tools. Examples call `load_env()` explicitly;
-set `OPENROUTER_MODEL` to select a model and `OPENROUTER_BASE_URL` to override
-the endpoint.
+On Windows, use PowerShell:
 
-`python -m agent` is an interactive chat with tools and history. It shows the
-model's thinking, tool calls and answer as they arrive; run
-`python -m agent --help` for its options, such as keeping a session with
-`--session conversation.json` or `--session-db sessions.db`.
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
 
-Tests run offline and need only `pytest`:
+Restart your terminal after installation. The standalone installer normally puts
+uv in `~/.local/bin` (`$HOME\.local\bin` on Windows); follow its printed PATH
+instructions if `uv --version` is not found.
 
 ```bash
-python -m pip install pytest
-python -m pytest
+git clone https://github.com/fishmingyu/agent-infra-cookbook.git
+cd agent-infra-cookbook
+uv sync
+uv run python -m examples.04_agent_loop --offline
 ```
+
+`uv sync` creates `.venv` and installs the locked development dependencies,
+including `pytest`. `uv run` uses that environment without activation. The
+offline example needs no API key: scripted model replies call real Python
+tools, producing `(2 + 3) + (4 + 5) = 14.` in three model turns.
+
+Already have Python? You can run the examples directly with
+`python -m examples.04_agent_loop --offline`. Install `pytest` separately to run
+tests. Throughout the tutorial, replace `uv run python` with `python` to use
+your own environment.
+
+### Use a live model
+
+Create a git-ignored `.env` file at the repository root with your OpenRouter key:
+
+```dotenv
+OPENROUTER_API_KEY=sk-or-...
+```
+
+```bash
+uv run python -m examples.01_chat
+uv run python -m agent
+```
+
+The CLI streams the answer, tool calls and any reasoning returned by the model.
+Use `--session conversation.json` to save a conversation, or
+`--session-db sessions.db` for storage after each completed step.
+Run `uv run python -m agent --help` for all options.
+
+Set `OPENROUTER_MODEL` to select a model and `OPENROUTER_BASE_URL` to change the
+Chat Completions endpoint. Tool examples require a model that supports function
+tools; omit `--offline` to run them live.
+
+## Tutorial
+
+| Phase | What you build | Example |
+| --- | --- | --- |
+| [1. Talk to the model](docs/phase1-model.md) | HTTP requests, response parsing and streaming | `01_chat`, `02_stream` |
+| [2. Tools](docs/phase2-tools.md) | Function schemas and tool execution | `03_tools` |
+| [3. Agent loop](docs/phase3-agent-loop.md) | Tool feedback, stop conditions and streaming | `04_agent_loop`, `05_web_tools` |
+| [4. Context](docs/phase4-context.md) | Conversation history, storage and compaction | `06_session` |
+
+Run an example with `uv run python -m examples.<name>`. Examples `03`–`06`
+support `--offline`; the web example uses a local HTTP server.
+
+Read the [design](docs/design.md) for module ownership, extension points and
+lessons from DSH and Pi. The [observation recipe](docs/recipes/observe-and-store.md)
+uses `07_observe` to show progress events, stored history and model context;
+it is always offline.
+
+**Planned:** subagents, MCP, sandboxing and evaluation. See the [roadmap](ROADMAP.md).
+
+## Tests
+
+```bash
+uv run python -m pytest
+```
+
+Tests use scripted responses and local HTTP servers; no API key is needed.
+Without uv, install the test runner with `python -m pip install pytest`, then
+run `python -m pytest`.
