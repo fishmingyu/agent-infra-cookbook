@@ -111,10 +111,44 @@ away. Claude Code's sandbox prevents that with a proxy and a domain
 allowlist; here approval stands in for it. On Windows, which has no
 `/bin/sh`, `run_command` is not available.
 
+### bubblewrap and Seatbelt
+
+`choose("auto")` picks bubblewrap on Linux when it can create user namespaces
+(`sudo apt install bubblewrap`), Seatbelt on macOS, and otherwise `none`.
+Naming a backend that is not available is an error, not a silent fallback.
+
+bubblewrap mounts the root read-only, gives the command a fresh `/tmp`, and
+mounts the workspace after it: read-only, or writable with `.git` read-only so
+that a command cannot plant git hooks. It creates new user, PID and IPC
+namespaces, drops all capabilities and removes the network unless the policy
+allows it, as Codex does. It also hides `/run`, `/var/run` and `/mnt/wslg`. A
+read-only mount does not stop a program from connecting to a Unix socket, and
+the sockets there lead out of the sandbox: a session bus can start commands on
+the host (`systemd-run --user`), `docker.sock` can start containers, and WSL's
+interop starts Windows programs such as `cmd.exe`, which no Linux sandbox
+confines. `/etc/resolv.conf` stays readable.
+
+Seatbelt runs `/usr/bin/sandbox-exec`, never one found on `PATH`, with a
+deny-by-default profile adapted from Codex: reads are allowed, writes go only
+to the temporary directories and, when writable, the workspace except `.git`,
+and the network only when allowed. Paths are passed as `-D` parameters rather
+than written into the profile. The profile is tested as text only; this
+project has not run it on macOS.
+
 ## Safety boundaries
 
 - Approval shows a call as the model sent it. It is only as careful as the
   person who reads it.
+- There is no system call filter (seccomp). Codex and sandbox-runtime use one
+  on Linux to refuse connections to Unix sockets; here only the directories
+  above are hidden, so a socket elsewhere, such as in the workspace or the
+  home directory, can still be reached.
+- Inside a sandbox every file is readable, including `.env` in the workspace
+  and `~/.ssh`; only writes are confined. What a command prints reaches the
+  model provider.
+- Command network access is all or nothing. sandbox-runtime routes it through
+  a proxy with a domain allowlist; here a command with network access needs
+  approval instead.
 - The `none` backend has no limit but the timeout; LangChain also limits CPU
   time and memory.
 - The web tools connect directly and ignore proxy settings, so they do not
