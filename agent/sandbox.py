@@ -6,12 +6,15 @@ restrictions, as Codex and Anthropic's sandbox-runtime do:
     none      the argv as it is
     bwrap     bubblewrap on Linux
     seatbelt  sandbox-exec on macOS
+    docker    a long-lived container
 
 Inside bwrap and Seatbelt the whole file system stays readable, as in Codex;
-writes and the network follow a Policy. Neither adds a seccomp filter, which
-Codex and sandbox-runtime use on Linux.
+Docker sees only the image and the workspace. Writes and the network follow a
+Policy. bwrap adds no seccomp filter, which Codex and sandbox-runtime use on
+Linux; Docker applies its default one.
 """
 
+import math
 import os
 import shutil
 import subprocess
@@ -182,12 +185,81 @@ class Seatbelt(Sandbox):
                 *(f"-D{key}={value}" for key, value in params.items()), "--", *argv]
 
 
-def choose(name: str = "auto") -> Sandbox:
-    """The sandbox called `name`; "auto" picks the first available one that isolates, else none.
+DEFAULT_DOCKER_IMAGE = "python:3.12-slim"
+DOCKER_LABEL = "agent-infra-cookbook"
 
+
+class Docker(Sandbox):
+    """One long-lived container per policy; each command runs in it with docker exec.
+
+    As in the OpenAI Agents SDK, the container is started once instead of for
+    every command. The workspace is mounted at the same path, as LangChain does,
+    so absolute paths agree. The root file system is read-only, capabilities are
+    dropped, and the network is off unless the policy allows it. The image must
+    provide /bin/sh and timeout: the timeout is enforced inside the container,
+    since killing docker exec does not stop the process it started. A container
+    left behind when Python is killed carries the label agent-infra-cookbook=1.
+    """
+
+    name = "docker"
+    isolated = True
+
+    def __init__(self, image: str = DEFAULT_DOCKER_IMAGE, binary: str = "docker"):
+        self.image = image
+        self.binary = binary
+        self._container = None
+        self._policy = None
+
+    def available(self) -> bool:
+        return shutil.which(self.binary) is not None and _succeeds([self.binary, "version"])
+
+    def wrap(self, argv: list[str], policy: Policy, *, timeout: float) -> list[str]:
+        if self._container is None or policy != self._policy or not self._running():
+            self.close()
+            self._container = self._start(policy)
+            self._policy = policy
+        # A second after the host gives up, so the host always reports the timeout;
+        # whole seconds, since busybox timeout takes no fractions.
+        return [self.binary, "exec", "-w", str(policy.workspace), self._container,
+                "timeout", "-s", "KILL", str(math.ceil(timeout) + 1), *argv]
+
+    def close(self) -> None:
+        if self._container is not None:
+            subprocess.run([self.binary, "stop", "-t", "0", self._container], capture_output=True, timeout=60)
+            self._container = None
+
+    def _running(self) -> bool:
+        result = subprocess.run([self.binary, "inspect", "-f", "{{.State.Running}}", self._container],
+                                capture_output=True, text=True, timeout=60)
+        return result.stdout.strip() == "true"
+
+    def _start(self, policy: Policy) -> str:
+        workspace = str(policy.workspace)
+        args = [self.binary, "run", "-d", "--rm", "--init", "--label", f"{DOCKER_LABEL}=1",
+                "--read-only", "--tmpfs", "/tmp", "--cap-drop", "ALL",
+                "--security-opt", "no-new-privileges", "--pids-limit", "256", "--memory", "1g",
+                "--user", f"{os.getuid()}:{os.getgid()}",
+                "-v", f"{workspace}:{workspace}" + ("" if policy.writable else ":ro"), "-w", workspace]
+        git = policy.workspace / ".git"
+        if policy.writable and git.exists():
+            args += ["-v", f"{git}:{git}:ro"]
+        if not policy.network:
+            args += ["--network", "none"]
+        result = subprocess.run([*args, self.image, "sleep", "infinity"], capture_output=True, text=True,
+                                timeout=600)  # may pull the image first
+        if result.returncode != 0:
+            raise OSError(f"cannot start a {self.image} container: {result.stderr.strip()}")
+        return result.stdout.strip()
+
+
+def choose(name: str = "auto", *, docker_image: str = DEFAULT_DOCKER_IMAGE) -> Sandbox:
+    """The sandbox called `name`; "auto" picks bwrap or Seatbelt when available, else none.
+
+    Docker is never picked automatically: it needs a running daemon and an image.
     A named backend that is not available is an error, never a silent fallback.
     """
-    backends = {"none": Sandbox, "bwrap": Bubblewrap, "seatbelt": Seatbelt}
+    backends = {"none": Sandbox, "bwrap": Bubblewrap, "seatbelt": Seatbelt,
+                "docker": lambda: Docker(docker_image)}
     if name == "auto":
         for candidate in (Bubblewrap(), Seatbelt()):
             if candidate.available():

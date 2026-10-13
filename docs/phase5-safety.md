@@ -135,6 +135,28 @@ and the network only when allowed. Paths are passed as `-D` parameters rather
 than written into the profile. The profile is tested as text only; this
 project has not run it on macOS.
 
+### Docker
+
+`choose("docker")` runs commands in one long-lived container per policy,
+started on the first command and stopped by `sandbox.close()`, as the OpenAI
+Agents SDK keeps a container for a session (LangChain keeps a shell in one).
+The workspace is mounted at the same path: read-only, or writable with `.git`
+read-only. The root is read-only with a fresh `/tmp`; capabilities are dropped,
+privileges cannot be raised, processes and memory are limited, commands run
+with your user ID, and `--network none` applies unless the network is allowed.
+Host environment variables are not passed in. `auto` never picks Docker.
+
+The timeout is enforced inside the container with `timeout -s KILL`, because
+stopping `docker exec` does not stop what it started, so the image must
+provide `/bin/sh` and `timeout` (Debian-based images and busybox do). A
+container that stopped, for example after running out of memory, is replaced
+on the next command. A container left behind when Python is killed carries a
+label:
+
+```bash
+docker rm -f $(docker ps -aq --filter label=agent-infra-cookbook=1)
+```
+
 ## Safety boundaries
 
 - Approval shows a call as the model sent it. It is only as careful as the
