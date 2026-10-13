@@ -33,9 +33,51 @@ and the batch is not stored, so a resumed request asks again.
 The OpenAI Agents SDK instead interrupts the run and resumes it from saved
 state once someone decides; a synchronous callback keeps the loop simple.
 
+## Address checks
+
+`get_json` and `get_text` reach only public addresses. When connecting, the
+host name is resolved and every address it resolves to is checked; the
+connection then goes to an address that was checked, so a DNS answer cannot
+change between the check and the connection (DNS rebinding). Each redirect
+opens a new connection, checked the same way. Gemini CLI and LangChain do the
+same.
+
+Refused are the host names `localhost`, `*.localhost`, `*.local` and
+`*.internal`; addresses that are not global (private, loopback, carrier-grade
+NAT, documentation and others, as `ipaddress` defines them); multicast; and
+link-local and cloud metadata addresses such as `169.254.169.254`. An IPv4
+address inside an IPv6 one (`::ffff:127.0.0.1`, NAT64 `64:ff9b::7f00:1`,
+6to4 `2002:7f00:1::`) is checked as IPv4: `is_global` alone calls the NAT64
+form and some multicast addresses public.
+
+A refusal raises `BlockedAddressError`, which the model receives as feedback:
+
+```json
+{"error": {"type": "BlockedAddressError", "message": "10.0.0.5 (resolved from intranet.example) is not a public address"}}
+```
+
+Local test servers need private addresses:
+
+```python
+from agent import get_text, private_addresses_allowed
+
+with private_addresses_allowed():
+    get_text("http://127.0.0.1:8000/")
+```
+
+Link-local and metadata addresses stay blocked even then, as in LangChain.
+Proxy settings such as `HTTPS_PROXY` are ignored: a proxy would resolve the
+target where it cannot be checked.
+
+The OpenAI and Anthropic SDKs have no such code: their web tools run on the
+provider's servers. For hosted shell containers, OpenAI limits the network
+with a domain allowlist instead.
+
 ## Safety boundaries
 
 - Approval shows a call as the model sent it. It is only as careful as the
   person who reads it.
+- The web tools connect directly and ignore proxy settings, so they do not
+  work where only a proxy reaches the internet.
 - Fetched pages can carry prompt injection. Nothing here detects it; the
   layers above only limit what a misled model can do.

@@ -59,14 +59,13 @@ render a page, isolate an article, or evaluate CSS; navigation text can remain,
 and a source prefix may end before the main body. It reduces markup overhead,
 but is not a prompt-injection defense.
 
-## Safety boundaries (Phase 5)
+## Safety boundaries
 
-These tools accept model-provided HTTP/HTTPS URLs and follow redirects,
-including to private, loopback and metadata addresses. They can expose internal
-services through SSRF; there is currently no private-address filter. They should
-run only in an environment where those accessible resources are acceptable.
+These tools accept model-provided HTTP/HTTPS URLs and follow redirects. They
+connect only to public addresses: private, loopback, link-local, multicast and
+cloud metadata addresses are refused at every hop, and proxy settings are
+ignored; see [Phase 5](../phase5-safety.md#address-checks).
 
 Fetched pages may contain prompt injection. Treat their contents as source
 material rather than instructions; a system prompt alone does not enforce this
-boundary. URL policies, redirect checks, approval and sandboxing are deferred
-to Phase 5, "Sandbox & safety".
+boundary, and nothing in this cookbook detects it.

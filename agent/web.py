@@ -1,15 +1,27 @@
 """Bounded HTTP reads and text extraction using only the standard library.
 
 Timeouts limit each network wait. Text can be truncated; JSON must be complete.
-No model credentials are attached, and private addresses are not filtered.
+No model credentials are attached.
+
+Only public addresses are reached, as in Gemini CLI and LangChain. Each
+connection resolves the host, refuses it if any address is not public, and
+connects to an address it checked, so a DNS answer cannot change between the
+check and the connection. Every redirect opens a new, checked connection.
+Proxy settings are ignored: a proxy would resolve the target where it cannot
+be checked.
 """
 
 import codecs
+import contextvars
+import http.client
+import ipaddress
 import json
 import math
+import socket
 import urllib.parse
 import urllib.request
 import zlib
+from contextlib import contextmanager
 from html.parser import HTMLParser
 
 from agent.client import USER_AGENT
@@ -38,6 +50,122 @@ def _inflate(raw: bytes, encoding: str, max_bytes: int) -> tuple[bytes, bool]:
         raise ExtractionError(f"invalid {encoding} response: {error}") from None
 
 
+class BlockedAddressError(ValueError):
+    """A web tool was asked to reach an address that is not public."""
+
+
+_LOCAL_SUFFIXES = (".localhost", ".local", ".internal")
+# Cloud metadata services hand out credentials to whatever asks from inside the machine.
+_METADATA_HOSTS = {"metadata", "metadata.goog", "metadata.google.internal", "metadata.amazonaws.com"}
+_METADATA_ADDRESSES = {ipaddress.ip_address(a) for a in ("100.100.100.200", "fd00:ec2::254")}
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")
+_allow_private = contextvars.ContextVar("allow_private", default=False)
+
+
+@contextmanager
+def private_addresses_allowed():
+    """Let the web tools reach private and local addresses, such as a local test server.
+
+    Link-local and cloud metadata addresses stay blocked, as in LangChain.
+    """
+    token = _allow_private.set(True)
+    try:
+        yield
+    finally:
+        _allow_private.reset(token)
+
+
+def blocked_reason(address: str, *, allow_private: bool = False) -> str | None:
+    """Why `address` must not be reached, or None when it may be."""
+    ip = ipaddress.ip_address(address.split("%", 1)[0])  # without an IPv6 zone such as %eth0
+    embedded = _embedded_ipv4(ip)
+    if embedded is not None:
+        return blocked_reason(str(embedded), allow_private=allow_private)
+    if ip.is_link_local or ip in _METADATA_ADDRESSES:
+        return "a link-local or cloud metadata address"
+    if ip.is_multicast:
+        return "a multicast address"  # is_global is true for some multicast ranges
+    if allow_private or ip.is_global:
+        return None
+    return "not a public address"
+
+
+def _embedded_ipv4(ip) -> ipaddress.IPv4Address | None:
+    """The IPv4 address inside an IPv4-mapped, 6to4 or NAT64 IPv6 address."""
+    if ip.version != 6:
+        return None
+    if ip.ipv4_mapped is not None:
+        return ip.ipv4_mapped
+    if ip.sixtofour is not None:
+        return ip.sixtofour
+    if ip in _NAT64:  # is_global judges the IPv6 form, which hides e.g. 127.0.0.1
+        return ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+    return None
+
+
+def _check_host(host: str, allow_private: bool) -> None:
+    name = host.rstrip(".").lower()
+    if name in _METADATA_HOSTS:
+        raise BlockedAddressError(f"{host} is a cloud metadata host")
+    if not allow_private and (name == "localhost" or name.endswith(_LOCAL_SUFFIXES)):
+        raise BlockedAddressError(f"{host} is a local host name")
+
+
+def _connect(address, timeout, source_address=None) -> socket.socket:
+    """socket.create_connection, but only to addresses checked here."""
+    host, port = address
+    allow_private = _allow_private.get()
+    _check_host(host, allow_private)
+    resolved = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    for *_, sockaddr in resolved:
+        reason = blocked_reason(sockaddr[0], allow_private=allow_private)
+        if reason is not None:
+            origin = "" if sockaddr[0] == host else f" (resolved from {host})"
+            raise BlockedAddressError(f"{sockaddr[0]}{origin} is {reason}")
+    error = None
+    for *_, sockaddr in resolved:
+        try:
+            return socket.create_connection(sockaddr[:2], timeout, source_address)
+        except OSError as failure:
+            error = failure
+    raise error
+
+
+class _Checked:
+    """Open sockets with _connect; for HTTPS, TLS still verifies the original host name."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._create_connection = _connect  # the hook connect() opens its socket with
+
+
+class _HTTPConnection(_Checked, http.client.HTTPConnection):
+    pass
+
+
+class _HTTPSConnection(_Checked, http.client.HTTPSConnection):
+    pass
+
+
+class _HTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(_HTTPConnection, req)
+
+
+class _HTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_HTTPSConnection, req, context=self._context)
+
+
+# Only HTTP and HTTPS. build_opener would also follow redirects to ftp://, whose
+# connections these checks do not cover, and send requests through proxies.
+_opener = urllib.request.OpenerDirector()
+for _handler in (urllib.request.UnknownHandler(), _HTTPHandler(), _HTTPSHandler(),
+                 urllib.request.HTTPDefaultErrorHandler(), urllib.request.HTTPRedirectHandler(),
+                 urllib.request.HTTPErrorProcessor()):
+    _opener.add_handler(_handler)
+
+
 def _get(url: str, accept: str, timeout: float, max_bytes: int, *, truncate=False) -> tuple[str, bool, bool]:
     if not isinstance(url, str):
         raise ValueError("url must be an HTTP or HTTPS URL")
@@ -53,7 +181,7 @@ def _get(url: str, accept: str, timeout: float, max_bytes: int, *, truncate=Fals
     request = urllib.request.Request(url, headers={
         "Accept": accept, "Accept-Encoding": "identity", "User-Agent": USER_AGENT,
     })
-    with translate_errors(max_error_bytes=max_bytes), urllib.request.urlopen(request, timeout=timeout) as response:
+    with translate_errors(max_error_bytes=max_bytes), _opener.open(request, timeout=timeout) as response:
         raw = response.read(max_bytes + 1)
         cut = len(raw) > max_bytes
         if cut and not truncate:

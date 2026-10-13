@@ -118,7 +118,8 @@ Agent Infra Cookbook is in Phase 2: define tools, execute calls, access APIs and
 The fixture describes the Phase 2 tool layer. This Phase 3 example adds the
 feedback loop. Without `--offline`, it reads GitHub's CPython repository API and
 `https://www.python.org/`; use `--api-url` and `--page-url` to change the sources.
-The [HTTP safety boundaries](reference/tools.md#safety-boundaries-phase-5) apply.
+The [HTTP safety boundaries](reference/tools.md#safety-boundaries) apply; offline mode
+lets the tools reach its local fixture with `private_addresses_allowed()`.
 
 ## Boundaries
 

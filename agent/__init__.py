@@ -19,7 +19,7 @@ from agent.runtime import Agent
 from agent.session import JSONSession, Session, SQLiteSession
 from agent.stream import StreamAccumulator, iter_sse_data
 from agent.tools import Tool, ToolRegistry
-from agent.web import get_json, get_text
+from agent.web import BlockedAddressError, get_json, get_text, private_addresses_allowed
 
 __all__ = [
     "APIConnectionError",
@@ -30,6 +30,7 @@ __all__ = [
     "AgentError",
     "AgentResult",
     "AuthenticationError",
+    "BlockedAddressError",
     "ConfigError",
     "DEFAULT_MODEL",
     "ExtractionError",
@@ -49,6 +50,7 @@ __all__ = [
     "get_text",
     "iter_sse_data",
     "load_env",
+    "private_addresses_allowed",
     "run_agent",
     "stream_agent",
 ]

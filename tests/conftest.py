@@ -4,6 +4,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
+from agent.web import private_addresses_allowed
+
 
 @pytest.fixture
 def web():
@@ -33,7 +35,8 @@ def web():
     worker = threading.Thread(target=lambda: server.serve_forever(poll_interval=0.01), daemon=True)
     worker.start()
     try:
-        yield f"http://127.0.0.1:{server.server_port}", routes, requests
+        with private_addresses_allowed():  # the fixture server listens on 127.0.0.1
+            yield f"http://127.0.0.1:{server.server_port}", routes, requests
     finally:
         server.shutdown()
         server.server_close()
