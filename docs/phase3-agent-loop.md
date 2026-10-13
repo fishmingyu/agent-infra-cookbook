@@ -1,186 +1,134 @@
 # Phase 3: Agent Loop
 
-Phase 2 executes tools once. Phase 3 appends their results and asks the model
-again until it produces a final answer or reaches a stop condition.
+Feed tool results back to the model so it can use them in another call or a
+final answer. The loop repeats **request → execute → append results** until it
+finishes or reaches a limit.
 
-## Loop
+## Run it
 
-`run_agent(messages, model, tools, max_turns=10, **params)` uses non-streaming
-`chat()` requests. Input messages are copied. On each turn it extracts choice 0
-with `extract_response`, preserves the full assistant message (including opaque
-reasoning metadata), validates all calls, executes tools sequentially and
-appends one result per call ID. Actual tool calls drive execution: both `stop`
-and `tool_calls` finish reasons are accepted when calls are present.
+After the [setup](../README.md#quickstart), run:
 
-A final answer requires `stop`, no calls and nonempty text content. Text parts
-are joined as in Phase 1. A truncated or otherwise unfinished response raises `AgentError`
-before executing tools. Malformed response structure raises `ExtractionError`.
-The extracted `refusal` field is kept separate from answer content. A model
-refusal raises `AgentError` with the refusal text before any tools execute.
-The client retries a failed request with backoff (Phase 1, `client.py`); an API
-error that still reaches the loop propagates. The loop itself never runs tools again.
-Tool execution failures become feedback so the model can correct a call.
-`APIError` and `AgentError` raised during the loop carry completed history in
-`messages`, excluding the failed response. Passing this history to `run_agent()`
-preserves the results of tools already executed.
-
-`max_turns` counts model requests, not tool executions. `MaxTurnsExceeded`
-subclasses `AgentError`. Tools requested on the last permitted turn are not
-executed, and that assistant message is excluded from the exception's history.
-The exception retains those calls in `pending_calls` for diagnostics.
-Passing `stream=` (even `False`) raises `TypeError`, matching `chat()`.
-Multiple-choice requests are unsupported.
-
-`AgentResult` contains `content` (string), `messages`, `turns`, `usage` (one entry
-per response), and the final response's `model` and `reasoning`. The printed
-summary adds token usage and cost across every turn and any compaction request.
-A total field is shown as `?` if a request omits it; known partial cost is not
-presented as full cost.
-
-## Streaming
-
-`stream_agent()` takes the same arguments and runs the same loop with
-`chat_stream()`, yielding events as they happen:
-
-```python
-for event in stream_agent(messages, model, tools):
-    if event["type"] in ("reasoning", "content", "refusal"):
-        print(event["text"], end="", flush=True)   # a piece of text as it arrives
-    elif event["type"] == "tool_call":              # a complete call, before it runs
-        print(event["call"]["function"]["name"])
-    elif event["type"] == "tool_result":            # the tool message it produced
-        ...
-    elif event["type"] == "done":                   # always last
-        result = event["result"]                    # the AgentResult run_agent() returns
+```bash
+uv run python -m examples.04_agent_loop --offline
 ```
 
-Each streamed response is assembled by Phase 1's `StreamAccumulator` into the
-message a non-streaming response would carry, with the same checks, so history,
-limits and errors match `run_agent()`. That includes `reasoning_details`: some
-models need their signed reasoning sent back with tool calls. Text already
-shown cannot be taken back, so a stream that fails midway raises with the text
-received so far in `partial`, and only opening a stream is retried. Requests
-start when you iterate; close the iterator if you stop early.
-`Agent.run_stream()` and `Agent.resume_stream()` are the streaming forms of
-`run()` and `resume()`.
+The task is `Compute (2 + 3) + (4 + 5).` Scripted replies drive three model turns;
+the registered Python tools execute normally:
 
-Display text is normalized, but replay keeps the original `reasoning` or
-`reasoning_content` field names. Text and summary fragments are joined within
-their blocks; encrypted entries stay intact and in order. The client requests
-streamed usage by default and also reads Groq's `x_groq.usage`. Pass
-`stream_options={"include_usage": False}` to opt out, or `stream_options=None`
-to omit the option for an endpoint that rejects it. OpenRouter already returns
-usage automatically. This client uses the Chat Completions protocol; native
-Anthropic Messages and Google GenerateContent endpoints require a different protocol.
+1. The model calls `add(2, 3)` and `add(4, 5)`; the tools return `5` and `9`.
+2. The model calls `add(5, 9)` using those results; the tool returns `14`.
+3. The model answers `(2 + 3) + (4 + 5) = 14.`
 
-With a session, the Agent streaming methods yield `{"type": "compacting"}`
-before requesting an automatic summary, then `done` with the result. The CLI
-shows that work and numbers tool calls so repeated calls to the same tool can
-be matched to their results.
+The example prints every assistant/tool message, the final answer and task totals.
+Offline replies omit model and usage fields, so the summary shows `None` and `?`.
 
-All calls in one response are announced before any tools execute. The tools
-then run sequentially, and their complete batch is recorded through
-`on_messages` before the first `tool_result` event. Closing the iterator during
-those result events leaves the whole batch recorded; a storage failure raises
-before any result event is emitted. JSON sessions record batches in memory
-until an explicit `save()`; SQLite sessions commit each batch when added.
+## Follow the core loop
 
-## Startup configuration
+This runnable sketch uses the same valid offline replies to expose how history
+changes on each turn:
 
-`Agent.from_files()` loads `config/tools.json` and `config/system.md` once when
-constructed. There is no intermediary agent manifest. Tools use Phase 2's
-`ToolRegistry.from_file`; the prompt is read directly as text. Repository defaults
-work independently of the current directory; explicit relative paths resolve
-against the caller's current directory.
+```python
+from agent import ToolRegistry, extract_response
+from examples._offline import arithmetic_chat
+
+tools = ToolRegistry.from_file()
+request = arithmetic_chat()
+messages = [{"role": "user", "content": "Compute (2 + 3) + (4 + 5)."}]
+max_turns = 5
+
+for turn in range(1, max_turns + 1):
+    raw = request(messages=messages, model="offline", tools=tools.definitions())
+    result = extract_response(raw, include_message=True)
+    calls = result["tool_calls"]
+    if calls and turn == max_turns:
+        raise RuntimeError("Model request limit reached")
+    messages.append(result["message"])
+    if not calls:
+        print(result["content"])
+        break
+    for call in calls:
+        messages.append(tools.execute(call))
+```
+
+The next request receives both the assistant's calls and their tool results.
+The model can therefore use returned values in later calls. Keeping the full
+assistant message also preserves metadata needed when replaying the conversation.
+
+The complete implementation in [loop.py](../agent/loop.py) adds finish-reason and
+refusal checks, completed history on failure, and callbacks for storing each
+batch. `run_agent()` and `stream_agent()` share that implementation. Use those
+functions or the `Agent` wrapper for live requests.
+
+## Configure an agent
+
+With a [live model configured](../README.md#use-a-live-model):
 
 ```python
 from agent import Agent, load_env
 
 load_env()
-agent = Agent.from_files()              # load the two default files
+agent = Agent.from_files()
 result = agent.run("Compute (2 + 3) + (4 + 5).")
 print(result.content)
 ```
 
-Supply file paths or completely replace fields:
+`Agent.from_files()` reads [config/tools.json](../config/tools.json) and
+[config/system.md](../config/system.md) once. `Agent.run()` starts a fresh task;
+[Phase 4](phase4-context.md) adds a session to keep history across user requests.
+Use `tools_path` and `system_prompt_path` to load different files, or construct
+`Agent(tools=my_tools, system_prompt="My instructions.")` directly.
+
+## Stream the loop
+
+Using the configured `agent` above:
 
 ```python
-agent = Agent.from_files(tools_path="my-tools.json", system_prompt_path="my-system.md")
-agent = Agent(tools=my_tools, system_prompt="My instructions.")
-agent = Agent(tools=[], system_prompt="")  # no files, tools or system message
+from contextlib import closing
+
+with closing(agent.run_stream("Compute 2 + 3.")) as events:
+    for event in events:
+        if event["type"] == "content":
+            print(event["text"], end="", flush=True)
+        elif event["type"] == "tool_result":
+            print(event["message"])
+        elif event["type"] == "done":
+            result = event["result"]
 ```
 
-The constructor accepts explicit configuration and never reads files. In
-`from_files`, `None` loads the corresponding file; supplying `tools` or
-`system_prompt` skips that file completely, including intentional `[]` and `""`.
-The library does not read `.env`; callers invoke `load_env()` as in Phase 1.
-An explicit `model` overrides `OPENROUTER_MODEL`, which overrides the shared
-default model. `Agent.run()` starts a fresh task; `run_agent()` accepts a history.
-File-loading failures raise `ConfigError` with the relevant file path once.
+Text arrives in pieces. A tool call executes only after its complete response
+has been assembled and validated. The final `done` event carries an `AgentResult`,
+just as `run()` returns one. Close the iterator if you stop early.
 
-## Arithmetic example
+The [observation recipe](recipes/observe-and-store.md) shows exactly when events
+arrive relative to session writes, using an offline run.
+
+## Read an API and a web page
 
 ```bash
-python -m examples.04_agent_loop --offline
+uv run python -m examples.05_web_tools --offline
 ```
 
-The task input is `Compute (2 + 3) + (4 + 5).` The model receives the loaded
-system prompt and tool schemas. Offline mode uses scripted replies, but the
-registered Python tools execute normally. There are three model turns:
-
-1. Assistant calls `add(2, 3)` and `add(4, 5)`; tools return `5` and `9`.
-2. Assistant calls `add(5, 9)` using those results; the tool returns `14`.
-3. Assistant returns `(2 + 3) + (4 + 5) = 14.`
-
-The feedback message format is:
-
-```json
-{"role": "assistant", "content": null, "tool_calls": [{"id": "c", "type": "function", "function": {"name": "add", "arguments": "{\"a\": 5, \"b\": 9}"}}]}
-{"role": "tool", "tool_call_id": "c", "content": "14"}
-{"role": "assistant", "content": "(2 + 3) + (4 + 5) = 14."}
-```
-
-The example prints all assistant/tool feedback, final text, turn count and the
-Phase 1 summary format with totals for the entire task. Offline replies omit
-model and token usage, so these summary fields show `None` / `?`.
-`--tools my-tools.json` and `--system-prompt my-system.md` replace the respective
-files. Omit `--offline` to use a real tool-capable model; live wording and call
-order may differ.
-
-## Web example
-
-```bash
-python -m examples.05_web_tools --offline
-python -m examples.05_web_tools --api-url https://example.com/api/project --page-url https://example.com/handbook
-```
-
-The task is `Read the JSON API at <api_url> and the page at <page_url>.` Offline
-mode starts a local HTTP fixture in `examples/_offline.py` and makes real HTTP
-tool requests. It returns the following data:
-
-```json
-{"name": "Agent Infra Cookbook", "phase": 2}
-```
-
-```html
-<html><body><h1>Phase 2</h1><p>Define tools, execute calls, access APIs and web pages.</p></body></html>
-```
-
-Turn 1 requests `get_json` and `get_text`. The tool results contain serialized
-JSON and extracted body text respectively. The text result is:
-
-```text
-Phase 2
-Define tools, execute calls, access APIs and web pages.
-```
-Turn 2 returns:
+This starts a local HTTP server. Turn 1 calls `get_json` and `get_text`; turn 2
+summarizes their results:
 
 ```text
 Agent Infra Cookbook is in Phase 2: define tools, execute calls, access APIs and web pages.
 ```
 
-The fixture describes the Phase 2 tool layer; the loop demonstrating it is
-Phase 3. Live defaults use GitHub's CPython API and `https://www.python.org/`.
-The [HTTP safety boundaries](phase2-tools.md#safety-boundaries-phase-5) apply to
-all web calls; private-address restrictions and prompt-injection defenses
-remain Phase 5 work.
+The fixture describes the Phase 2 tool layer. This Phase 3 example adds the
+feedback loop. Without `--offline`, it reads GitHub's CPython repository API and
+`https://www.python.org/`; use `--api-url` and `--page-url` to change the sources.
+The [HTTP safety boundaries](reference/tools.md#safety-boundaries-phase-5) apply.
+
+## Boundaries
+
+- `max_turns` counts model requests, not tool calls. Calls requested on the last
+  permitted turn are not executed; the loop raises `MaxTurnsExceeded`.
+- A final answer requires a normal stop, no tool calls and nonempty text. An
+  unfinished response or refusal raises before any tools execute.
+- Tools run sequentially. Their failures become model feedback; API failures
+  propagate after the client's retries. The loop does not automatically replay tools.
+
+See the [agent loop reference](reference/agent-loop.md) for stop rules, events,
+configuration precedence and error recovery, and [runtime.py](../agent/runtime.py)
+for the wrapper. Next: [Phase 4: Context](phase4-context.md).

@@ -40,6 +40,26 @@ def arithmetic_chat():
     return respond
 
 
+def arithmetic_stream():
+    """Expose the arithmetic replies as SSE, with one complete delta per reply."""
+    chat = arithmetic_chat()
+
+    def respond(messages, **kwargs):
+        choice = json.loads(chat(messages, **kwargs))["choices"][0]
+        delta = dict(choice["message"])
+        if delta.get("tool_calls"):
+            delta["tool_calls"] = [
+                {"index": index, **call} for index, call in enumerate(delta["tool_calls"])
+            ]
+        chunk = {"choices": [{"index": 0, "delta": delta, "finish_reason": choice["finish_reason"]}]}
+        yield "data: " + json.dumps(chunk)
+        yield ""
+        yield "data: [DONE]"
+        yield ""
+
+    return respond
+
+
 def session_chat(*, fail_after_tool=False):
     """Use actual arithmetic results, optionally failing once before the answer."""
     failed = False

@@ -1,0 +1,72 @@
+# Tools reference
+
+For the walkthrough, start with [Phase 2: Tools](../phase2-tools.md).
+
+## Registration
+
+A `Tool` pairs a name, description, JSON Schema and Python handler. Schemas are
+sent unchanged. The registry checks JSON object arguments, Python checks call
+signatures, and handlers validate their own values. Full JSON Schema validation
+is not implemented.
+
+`ToolRegistry.from_file()` loads `config/tools.json` by default. Pass a path to
+replace it, or construct `ToolRegistry([Tool(...)])` directly. Handler paths use
+`module:function`. Only load trusted files: importing handlers executes Python
+code. Invalid registrations raise `ConfigError` before a model request.
+
+## Tool results and failures
+
+Strings are returned directly as tool-message content, so HTML does not acquire
+an extra layer of JSON escaping. Other JSON-compatible results are serialized
+once. Unknown names, malformed arguments, handler exceptions and serialization
+errors become feedback messages, for example:
+
+```json
+{"role": "tool", "tool_call_id": "sum", "content": "{\"error\": {\"type\": \"ValueError\", \"message\": \"unknown tool: missing\"}}"}
+```
+
+Call structure and distinct IDs are validated before execution. Tool functions
+are responsible for their own timeouts and any effects they perform.
+
+## HTTP tools
+
+`get_json(url, timeout=10, max_bytes=1_000_000)` parses any JSON value.
+`get_text(...)` returns text, extracting HTML body text by default. Use
+`get_text(url, raw_html=True)` to retain markup. Neither mode runs JavaScript.
+Both use `urllib`, send no model API credentials, follow redirects, decode the
+response charset (UTF-8 by default), and use the errors in
+[errors.py](../../agent/errors.py).
+The default registered handlers set a 10-second timeout and 64,000-byte cap.
+
+The timeout limits each network wait, not the total download duration. The byte
+cap applies to both compressed and decoded source bytes, before HTML extraction.
+Oversized text returns the available prefix with `[truncated at 64000 bytes]`
+(for the default registered handler); the marker is outside the byte cap.
+If the wire limit is reached first, the decoded prefix can be shorter. A cut
+through a multibyte character drops only the incomplete trailing character.
+JSON responses still require complete data and raise on either size limit.
+HTTP error bodies are bounded and may be truncated.
+
+Gzip and deflate are decoded within the same limits. For deliberately truncated
+text, the unread remainder and compression trailer cannot be validated. Otherwise
+invalid compression, malformed JSON or undecodable text raises `ExtractionError`;
+network failures use `APIConnectionError` / `APITimeoutError`, and HTTP failures
+use `APIStatusError` subclasses. The registry turns failures into tool feedback.
+
+HTML extraction uses `html.parser`, removes tags, head content, scripts, styles,
+comments and templates, and preserves basic paragraph boundaries. It does not
+render a page, isolate an article, or evaluate CSS; navigation text can remain,
+and a source prefix may end before the main body. It reduces markup overhead,
+but is not a prompt-injection defense.
+
+## Safety boundaries (Phase 5)
+
+These tools accept model-provided HTTP/HTTPS URLs and follow redirects,
+including to private, loopback and metadata addresses. They can expose internal
+services through SSRF; there is currently no private-address filter. They should
+run only in an environment where those accessible resources are acceptable.
+
+Fetched pages may contain prompt injection. Treat their contents as source
+material rather than instructions; a system prompt alone does not enforce this
+boundary. URL policies, redirect checks, approval and sandboxing are deferred
+to Phase 5, "Sandbox & safety".
