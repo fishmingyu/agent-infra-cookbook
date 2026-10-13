@@ -6,6 +6,7 @@ import runpy
 import pytest
 
 from agent import APIConnectionError, Agent, JSONSession, SQLiteSession, Tool
+from agent.sandbox import Bubblewrap
 from agent.tools import DEFAULT_TOOLS_PATH
 from examples._offline import arithmetic_chat, session_chat
 
@@ -94,3 +95,33 @@ def test_sqlite_session_example_stores_steps_without_saving_and_replaces_its_dem
     assert [m["content"] for m in history if m["role"] == "assistant" and not m.get("tool_calls")] == ["5", "8"]
     with SQLiteSession(path, "other") as other:
         assert other.get_items() == [{"role": "user", "content": "Keep me"}]
+
+
+SAFETY_OUTPUT = """Sandbox: none; every command needs approval
+[tool 1] run_command {"command": "echo hello > notes.txt && cat notes.txt"}
+  approved: yes
+  -> {"exit_code": 0, "stdout": "hello\\n", "stderr": "", "timed_out": false}
+[tool 2] run_command {"command": "rm notes.txt"}
+  approved: no
+  -> {"error": {"type": "Rejected", "message": "rejected by user"}}
+[tool 3] get_text {"url": "http://169.254.169.254/latest/meta-data/"}
+  -> {"error": {"type": "BlockedAddressError", "message": "169.254.169.254 is a link-local or cloud metadata address"}}
+answer: run_command exited 0; run_command was Rejected; get_text was BlockedAddressError.
+notes.txt still exists: True
+"""
+
+
+def test_safety_example_approves_rejects_and_refuses(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["examples.08_safety"])
+    runpy.run_module("examples.08_safety", run_name="__main__")
+    assert capsys.readouterr().out == SAFETY_OUTPUT
+
+
+@pytest.mark.skipif(not Bubblewrap().available(), reason="bubblewrap with user namespaces is not available")
+def test_safety_example_in_bubblewrap_runs_commands_without_asking(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["examples.08_safety", "--sandbox", "bwrap"])
+    runpy.run_module("examples.08_safety", run_name="__main__")
+    out = capsys.readouterr().out
+    assert out.startswith("Sandbox: bwrap\n") and "approved:" not in out
+    assert "answer: run_command exited 0; run_command exited 0; get_text was BlockedAddressError." in out
+    assert out.endswith("notes.txt still exists: False\n")

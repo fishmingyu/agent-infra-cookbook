@@ -144,4 +144,5 @@ the stored entry count and the smaller model context after compaction.
 See the [session reference](reference/sessions.md) for validation, storage
 formats, recovery and compaction rules. Read [session.py](../agent/session.py),
 [runtime.py](../agent/runtime.py) and [compaction.py](../agent/compaction.py) for
-the implementation. Further extensions are listed in the [roadmap](../ROADMAP.md).
+the implementation. Next: [Phase 5: Sandbox & Safety](phase5-safety.md); further
+extensions are listed in the [roadmap](../ROADMAP.md).

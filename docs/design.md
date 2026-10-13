@@ -23,7 +23,8 @@ loop's `on_messages` callback; the runtime connects that callback to the session
 | Layer | Owns | Source |
 | --- | --- | --- |
 | Transport | HTTP, retries, SSE framing and response extraction | [client.py](../agent/client.py), [extract.py](../agent/extract.py), [stream.py](../agent/stream.py) |
-| Tools | Schemas, handler lookup, argument decoding and result serialization | [tools.py](../agent/tools.py) |
+| Tools | Schemas, handler lookup, argument decoding, approval and result serialization | [tools.py](../agent/tools.py) |
+| Execution boundaries | Public-address checks for HTTP tools, and sandboxes that wrap shell commands | [web.py](../agent/web.py), [command.py](../agent/command.py), [sandbox.py](../agent/sandbox.py) |
 | Loop | Model requests, stop rules, sequential tool batches and progress events | [loop.py](../agent/loop.py) |
 | Session | Validated conversation storage and persistence | [session.py](../agent/session.py) |
 | Context | The messages sent from stored history, and summaries of older turns | [compaction.py](../agent/compaction.py) |
@@ -86,6 +87,8 @@ The checks are in [test_loop.py](../tests/test_loop.py),
 | Add a storage backend | Subclass `Session` and implement its four methods | Copy returned history, validate batches, and store each batch completely or not at all |
 | Build another interface | Consume `Agent.run_stream()` or `stream_agent()` | Render progress; let the runtime record session messages |
 | Supply scripted model responses | Pass `chat_fn` | Return raw Chat Completions JSON or SSE lines, matching the chosen mode |
+| Require a person's approval | `needs_approval` on a `Tool`, and `approve=` on a run | Return `True` only for an explicit yes; anything else rejects the call |
+| Add a sandbox backend | Subclass `Sandbox` and implement `wrap()` | Confine writes and network as the `Policy` says; set `isolated` only if it does |
 | Change startup settings | Pass constructor arguments or `Agent.from_files()` overrides | Explicit values replace defaults; file loading is opt-in |
 
 The current transport speaks Chat Completions. Supporting another native protocol

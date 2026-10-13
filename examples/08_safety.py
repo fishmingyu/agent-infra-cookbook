@@ -1,0 +1,48 @@
+"""Phase 5, offline: approve a command, reject another, and see a metadata address refused.
+
+Scripted model replies call run_command twice and get_text once, in a temporary
+workspace. The approve callback stands in for a person: it allows everything but rm.
+"""
+
+import argparse
+import json
+import tempfile
+from pathlib import Path
+
+from agent import Agent, Policy, ToolRegistry, choose, command_tool
+from examples._offline import safety_chat
+
+parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+parser.add_argument("--sandbox", choices=["auto", "bwrap", "seatbelt", "docker", "none"], default="none",
+                    help="where run_command runs (default: none, so each command asks)")
+args = parser.parse_args()
+approvals = {}
+
+
+def approve(call: dict) -> bool:
+    command = json.loads(call["function"]["arguments"])["command"]
+    approvals[call["id"]] = not command.startswith("rm ")
+    return approvals[call["id"]]
+
+
+with tempfile.TemporaryDirectory() as directory:
+    workspace = Path(directory).resolve()
+    sandbox = choose(args.sandbox)
+    try:
+        tools = ToolRegistry([*ToolRegistry.from_file(), command_tool(sandbox, Policy(workspace, writable=True))])
+        agent = Agent.from_files(tools=tools, compact_at=None)
+        result = agent.run("Make a note, delete it, then read the cloud metadata.",
+                           approve=approve, chat_fn=safety_chat())
+    finally:
+        sandbox.close()
+    print(f"Sandbox: {sandbox.name}" + ("" if sandbox.isolated else "; every command needs approval"))
+    calls = {call["id"]: call for message in result.messages for call in message.get("tool_calls") or []}
+    tool_messages = [message for message in result.messages if message["role"] == "tool"]
+    for number, message in enumerate(tool_messages, 1):
+        function = calls[message["tool_call_id"]]["function"]
+        print(f"[tool {number}] {function['name']} {function['arguments']}")
+        if message["tool_call_id"] in approvals:
+            print(f"  approved: {'yes' if approvals[message['tool_call_id']] else 'no'}")
+        print(f"  -> {message['content']}")
+    print(f"answer: {result.content}")
+    print(f"notes.txt still exists: {(workspace / 'notes.txt').exists()}")

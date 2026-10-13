@@ -81,16 +81,18 @@ tools; omit `--offline` to run them live.
 | [2. Tools](docs/phase2-tools.md) | Function schemas and tool execution | `03_tools` |
 | [3. Agent loop](docs/phase3-agent-loop.md) | Tool feedback, stop conditions and streaming | `04_agent_loop`, `05_web_tools` |
 | [4. Context](docs/phase4-context.md) | Conversation history, storage and compaction | `06_session` |
+| [5. Sandbox & safety](docs/phase5-safety.md) | Tool approval, address checks and sandboxed commands | `08_safety` |
 
 Run an example with `uv run python -m examples.<name>`. Examples `03`–`06`
-support `--offline`; the web example uses a local HTTP server.
+support `--offline`; the web example uses a local HTTP server. `08_safety` is
+always offline and runs its commands in a temporary directory.
 
 Read the [design](docs/design.md) for module ownership, extension points and
 lessons from DSH and Pi. The [observation recipe](docs/recipes/observe-and-store.md)
 uses `07_observe` to show progress events, stored history and model context;
 it is always offline.
 
-**Planned:** subagents, MCP, sandboxing and evaluation. See the [roadmap](ROADMAP.md).
+**Planned:** evaluation, subagents and MCP. See the [roadmap](ROADMAP.md).
 
 ## Tests
 
