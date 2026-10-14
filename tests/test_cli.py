@@ -515,6 +515,14 @@ def test_allowed_domains_run_commands_without_asking(tmp_path, monkeypatch, caps
     assert "pypi.org, *.github.com" in tool["function"]["description"]
 
 
+def test_hidden_paths_are_announced(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr("agent.__main__.choose", lambda name, **kwargs: Isolated())
+    monkeypatch.setattr("sys.stdin", StringIO("/exit\n"))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert main(["--workspace", str(tmp_path / ".."), "--deny-read", "~/.ssh"]) == 0
+    assert f"no network, hiding {tmp_path.resolve() / '.ssh'}." in capsys.readouterr().out
+
+
 def test_a_relative_workspace_is_resolved(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("sys.stdin", StringIO("/exit\n"))
@@ -528,6 +536,8 @@ def test_a_relative_workspace_is_resolved(tmp_path, monkeypatch, capsys):
     (["--sandbox", "none", "--allow-domain", "pypi.org"], "the none sandbox cannot limit the network to domains"),
     (["--sandbox", "none", "--allow-domain", "https://pypi.org"], "is not a domain such as example.com"),
     (["--sandbox", "none", "--network", "--allow-domain", "pypi.org"], "already reaches every domain"),
+    (["--sandbox", "none", "--deny-read", "/etc/ssh"], "the none sandbox cannot hide paths"),
+    (["--deny-read", "/"], "cannot hide the workspace or a directory above it"),
 ])
 def test_a_sandbox_that_cannot_be_used_stops_the_cli(argv, message, monkeypatch, capsys):
     monkeypatch.setattr("builtins.input", lambda *args: pytest.fail("must stop before input"))

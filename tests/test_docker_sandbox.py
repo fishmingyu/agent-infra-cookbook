@@ -68,6 +68,16 @@ def test_a_writable_workspace_keeps_git_read_only(tmp_path, docker):
     assert "--network" not in args
 
 
+def test_hidden_paths_in_the_workspace_are_covered(tmp_path, docker):
+    (tmp_path / "secrets").mkdir()
+    (tmp_path / ".env").write_text("TOKEN=x\n")
+    outside = tmp_path.parent / "elsewhere"  # the container sees no host path outside the workspace anyway
+    Docker().wrap(["true"], Policy(tmp_path, deny_read=(tmp_path / "secrets", tmp_path / ".env", outside)), timeout=1)
+    ws, args = str(tmp_path), docker.calls[0]
+    assert contains(args, ["--tmpfs", f"{ws}/secrets:ro"]) and contains(args, ["-v", f"/dev/null:{ws}/.env:ro"])
+    assert not any(str(outside) in arg for arg in args)
+
+
 def test_a_new_policy_or_a_stopped_container_starts_a_new_one(tmp_path, docker):
     sandbox = Docker()
     sandbox.wrap(["true"], Policy(tmp_path), timeout=1)

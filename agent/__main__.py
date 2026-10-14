@@ -105,13 +105,14 @@ def _sandbox_status(sandbox: Sandbox, policy: Policy) -> str:
     if not sandbox.isolated:
         return f"Commands run without a sandbox in {policy.workspace}; each one needs approval."
     access = "writable" if policy.writable else "read-only"
+    hidden = f", hiding {', '.join(map(str, policy.deny_read))}" if policy.deny_read else ""
     if policy.network:
         network = "network on, so each command needs approval"
     elif policy.domains:
         network = f"network only to {', '.join(policy.domains)}"
     else:
         network = "no network"
-    return f"Commands run in {sandbox.name}: workspace {policy.workspace} {access}, {network}."
+    return f"Commands run in {sandbox.name}: workspace {policy.workspace} {access}, {network}{hidden}."
 
 
 def _brief(content, limit: int = 80) -> str:
@@ -182,6 +183,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--allow-domain", action="append", default=[], metavar="DOMAIN",
                         help="let commands reach DOMAIN (or *.DOMAIN for its subdomains) through a proxy, "
                              "without approval; repeatable; bwrap and seatbelt only")
+    parser.add_argument("--deny-read", action="append", default=[], type=Path, metavar="PATH",
+                        help="keep commands from reading or writing PATH, such as ~/.ssh; repeatable")
     parser.add_argument("--docker-image", default=DEFAULT_DOCKER_IMAGE,
                         help=f"image for --sandbox docker (default: {DEFAULT_DOCKER_IMAGE})")
     args = parser.parse_args(argv)
@@ -195,7 +198,8 @@ def main(argv: list[str] | None = None) -> int:
                                  system_prompt_path=args.system_prompt, context_window=args.context_window)
         if shell_command.AVAILABLE:
             policy = Policy(args.workspace.resolve(), writable=args.write, network=args.network,
-                            domains=tuple(args.allow_domain))
+                            domains=tuple(args.allow_domain),
+                            deny_read=tuple(path.expanduser().absolute() for path in args.deny_read))
             sandbox = choose(args.sandbox, docker_image=args.docker_image)
             agent.tools = ToolRegistry([*agent.tools, shell_command.command_tool(sandbox, policy)])
             print(_sandbox_status(sandbox, policy))

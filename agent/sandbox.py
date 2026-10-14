@@ -38,6 +38,7 @@ class Policy:
     writable: bool = False  # False is Codex's read-only mode; True its workspace-write
     network: bool = False   # True reaches every host
     domains: tuple[str, ...] = ()  # without network, reach only these, such as "pypi.org" or "*.github.com"
+    deny_read: tuple[Path, ...] = ()  # files and directories commands can neither read nor write
 
     def __post_init__(self):
         if not isinstance(self.workspace, Path) or not self.workspace.is_absolute():
@@ -51,6 +52,17 @@ class Policy:
         object.__setattr__(self, "domains", tuple(dict.fromkeys(normalize_domain(d) for d in self.domains)))
         if self.network and self.domains:
             raise ValueError("network=True already reaches every domain; give domains without it")
+        if not isinstance(self.deny_read, (tuple, list)):
+            raise ValueError("deny_read must be a tuple of paths")
+        hidden = []
+        for path in self.deny_read:
+            if not isinstance(path, Path) or not path.is_absolute():
+                raise ValueError(f"deny_read paths must be absolute Paths, not {path!r}")
+            path = Path(os.path.realpath(path))  # bwrap and Seatbelt work on resolved paths
+            if self.workspace.is_relative_to(path):
+                raise ValueError(f"deny_read cannot hide the workspace or a directory above it: {path}")
+            hidden.append(path)
+        object.__setattr__(self, "deny_read", tuple(dict.fromkeys(hidden)))
 
 
 class Sandbox:
@@ -106,6 +118,21 @@ def _resolv_conf() -> list[str]:
     return []
 
 
+def _deny_read_mounts(policy: Policy) -> list[str]:
+    """Mounts that cover each hidden path, after the workspace that may hold it.
+
+    A directory becomes an empty read-only tmpfs and a file reads as /dev/null,
+    as in sandbox-runtime; a path that does not exist has nothing to hide.
+    """
+    args = []
+    for path in policy.deny_read:
+        if path.is_dir():
+            args += ["--tmpfs", str(path), "--remount-ro", str(path)]
+        elif path.exists():
+            args += ["--ro-bind", "/dev/null", str(path)]
+    return args
+
+
 def _helper_mounts(*mounted: Path) -> list[str]:
     """Read-only mounts, last of all, of this package and the Python that runs its helpers.
 
@@ -144,8 +171,9 @@ class Bubblewrap(Sandbox):
 
     With domains, the proxy's Unix socket is mounted in and bridge.py, started
     before the filter and unreadable to the command, serves it on
-    127.0.0.1:3128 inside the namespace. This package and the Python that runs
-    these helpers are mounted read-only after everything else.
+    127.0.0.1:3128 inside the namespace. Hidden paths are covered after the
+    workspace, and this package and the Python that runs these helpers are
+    mounted read-only after everything else.
     """
 
     name = "bwrap"
@@ -184,6 +212,7 @@ class Bubblewrap(Sandbox):
             for name, value in proxy_env(f"http://127.0.0.1:{BRIDGE_PORT}").items():
                 args += ["--setenv", name, value]
             argv = [sys.executable, "-I", str(HELPERS / "bridge.py"), str(socket_path), str(BRIDGE_PORT), "--", *argv]
+        args += _deny_read_mounts(policy)
         args += _helper_mounts(*mounted)
         args += ["--unshare-user", "--unshare-pid", "--unshare-ipc"]
         if not policy.network:
@@ -205,16 +234,18 @@ _SEATBELT_BASE = """(version 1)
 (allow ipc-posix-sem)
 (allow pseudo-tty)
 (allow file-read* file-write* file-ioctl (literal "/dev/ptmx"))
-(allow file-read*)
+"""
+# Everything is readable except hidden paths, each a DENY_READ_n parameter.
+_SEATBELT_READ = """(allow file-read*{hidden})
 """
 # The temporary directories are writable, except a .git or read-only workspace inside them:
 # on macOS, mktemp -d and pytest put directories under TMP.
 _SEATBELT_TMP = """(allow file-write*
-  (require-all (subpath (param "{tmp}")) (require-not (subpath (param "GIT"))){read_only}))
+  (require-all (subpath (param "{tmp}")) (require-not (subpath (param "GIT"))){read_only}{hidden}))
 """
 _SEATBELT_READ_ONLY = ' (require-not (subpath (param "WORKSPACE")))'
 _SEATBELT_WORKSPACE = """(allow file-write*
-  (require-all (subpath (param "WORKSPACE")) (require-not (subpath (param "GIT")))))
+  (require-all (subpath (param "WORKSPACE")) (require-not (subpath (param "GIT"))){hidden}))
 """
 _SEATBELT_NETWORK = """(allow network-outbound)
 (allow network-inbound)
@@ -237,10 +268,12 @@ def seatbelt_profile(policy: Policy, proxy_port: int | None = None) -> str:
     With `proxy_port`, the only connections allowed go to that port on localhost.
     """
     read_only = "" if policy.writable else _SEATBELT_READ_ONLY
-    profile = _SEATBELT_BASE + "".join(_SEATBELT_TMP.format(tmp=tmp, read_only=read_only)
-                                       for tmp in ("TMP", "SYSTEM_TMP"))
+    hidden = "".join(f' (require-not (subpath (param "DENY_READ_{i}")))' for i in range(len(policy.deny_read)))
+    profile = _SEATBELT_BASE + _SEATBELT_READ.format(hidden=f" (require-all{hidden})" if hidden else "")
+    profile += "".join(_SEATBELT_TMP.format(tmp=tmp, read_only=read_only, hidden=hidden)
+                       for tmp in ("TMP", "SYSTEM_TMP"))
     if policy.writable:
-        profile += _SEATBELT_WORKSPACE
+        profile += _SEATBELT_WORKSPACE.format(hidden=hidden)
     if policy.network:
         profile += _SEATBELT_NETWORK
     elif proxy_port is not None:
@@ -251,8 +284,8 @@ def seatbelt_profile(policy: Policy, proxy_port: int | None = None) -> str:
 class Seatbelt(Sandbox):
     """sandbox-exec with a profile adapted from Codex.
 
-    Reads are allowed; writes only to the temporary directories and, when
-    writable, the workspace, never .git; the network only when allowed, or only
+    Reads are allowed except of hidden paths; writes only to the temporary
+    directories and, when writable, the workspace, never .git or hidden paths; the network only when allowed, or only
     the domain proxy's port when the policy has domains.
     """
 
@@ -266,7 +299,8 @@ class Seatbelt(Sandbox):
     def wrap(self, argv: list[str], policy: Policy, *, timeout: float) -> list[str]:
         workspace = os.path.realpath(policy.workspace)  # Seatbelt matches resolved paths: /tmp is /private/tmp
         params = {"WORKSPACE": workspace, "GIT": os.path.join(workspace, ".git"),
-                  "TMP": os.path.realpath(tempfile.gettempdir()), "SYSTEM_TMP": "/private/tmp"}
+                  "TMP": os.path.realpath(tempfile.gettempdir()), "SYSTEM_TMP": "/private/tmp",
+                  **{f"DENY_READ_{i}": str(path) for i, path in enumerate(policy.deny_read)}}
         port = self._proxy_for(policy).tcp_port() if policy.domains else None
         if port is not None:  # sandbox-exec cannot set variables, so env does
             argv = ["/usr/bin/env", *(f"{name}={value}" for name, value
@@ -334,6 +368,11 @@ class Docker(Sandbox):
         git = policy.workspace / ".git"
         if policy.writable and git.exists():
             args += ["-v", f"{git}:{git}:ro"]
+        for path in policy.deny_read:  # the container sees nothing else of the host
+            if path.is_relative_to(policy.workspace) and path.is_dir():
+                args += ["--tmpfs", f"{path}:ro"]
+            elif path.is_relative_to(policy.workspace) and path.exists():
+                args += ["-v", f"/dev/null:{path}:ro"]
         if not policy.network:
             args += ["--network", "none"]
         result = subprocess.run([*args, self.image, "sleep", "infinity"], capture_output=True, text=True,

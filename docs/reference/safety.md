@@ -107,8 +107,34 @@ so every command needs approval. With a sandbox, a command runs without
 approval unless it may reach the whole network: every file is readable inside
 the sandbox, so a command with network access could send `.env` or `~/.ssh`
 anywhere. A domain allowlist narrows where it could send them, as in Claude
-Code's sandbox; see below. On Windows, which has no `/bin/sh`, `run_command`
-is not available.
+Code's sandbox; hiding paths keeps them from being read at all. Both are
+described below. On Windows, which has no `/bin/sh`, `run_command` is not
+available.
+
+## Hidden paths
+
+`Policy(workspace, deny_read=(Path.home() / ".ssh", Path.home() / ".zshrc"))`,
+or `--deny-read PATH` in the CLI, keeps commands from reading or writing those
+files and directories, as sandbox-runtime's `denyRead` does. Like it, nothing
+is hidden by default; candidates are `~/.ssh`, `~/.aws`, `~/.config/gh`,
+shell profiles that export API keys, and `.env` files. Paths are absolute and
+resolved, so hiding a symbolic link hides its target. The workspace and the
+directories above it cannot be hidden, and the `none` backend refuses hidden
+paths, since it cannot enforce them.
+
+| Sandbox | A hidden directory | A hidden file |
+|---|---|---|
+| bwrap | an empty read-only tmpfs, mounted after the workspace | `/dev/null`, mounted read-only |
+| Seatbelt | `file-read*` and `file-write*` refused beneath it | the same, for the file |
+| Docker | an empty read-only tmpfs, inside the workspace | `/dev/null`, inside the workspace |
+
+Docker covers only hidden paths inside the workspace, since a container sees
+no other host path. Under bwrap a path that did not exist when the command
+started is not covered, and a command reads an empty directory or file rather
+than getting an error; Seatbelt answers `Operation not permitted`. The tool
+description lists the hidden paths, so that the model knows why they look
+empty. sandbox-runtime also lets `allowRead` re-allow paths inside a hidden
+directory; here a directory is hidden whole.
 
 ## Domain allowlist
 
@@ -252,6 +278,7 @@ docker rm -f $(docker ps -aq --filter label=agent-infra-cookbook=1)
 | `--write` | off | let commands write to the workspace, except `.git` |
 | `--network` | off | let commands reach the network; each then needs approval |
 | `--allow-domain DOMAIN` | none | let commands reach `DOMAIN` (or `*.DOMAIN`) through the proxy, without approval; repeatable; bwrap and Seatbelt |
+| `--deny-read PATH` | none | keep commands from reading or writing `PATH`, such as `~/.ssh`; repeatable; not with `none` |
 | `--docker-image IMAGE` | `python:3.12-slim` | for `--sandbox docker` |
 
 It says where commands run when it starts, for example

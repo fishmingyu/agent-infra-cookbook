@@ -120,8 +120,9 @@ The CLI offers `run_command` too: `--sandbox`, `--workspace`, `--write`,
   cannot create the namespaces they need. The filter covers x86_64 and
   aarch64; elsewhere bwrap is not available.
 - Inside a sandbox every file is readable, including `.env` in the workspace
-  and `~/.ssh`; only writes are confined. What a command prints reaches the
-  model provider.
+  and `~/.ssh`, unless it is hidden with `--deny-read` (`Policy.deny_read`).
+  Nothing is hidden by default, as in sandbox-runtime. What a command prints
+  reaches the model provider.
 - An allowed domain is trusted with everything the command can read: a
   command allowed to reach `github.com` can upload `~/.ssh` to a gist. Allow
   hosts that only serve downloads where you can. Only HTTP and HTTPS go

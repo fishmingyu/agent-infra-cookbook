@@ -48,6 +48,24 @@ def test_policy_domains_are_normalized_and_exclude_the_whole_network(tmp_path):
             Policy(tmp_path, domains=domains)
 
 
+def test_policy_hides_resolved_absolute_paths_but_never_the_workspace(tmp_path):
+    (tmp_path / "ws").mkdir()
+    (tmp_path / "real").mkdir()
+    (tmp_path / "link").symlink_to(tmp_path / "real")
+    policy = Policy(tmp_path / "ws", deny_read=[tmp_path / "link", tmp_path / "real", tmp_path / "missing"])
+    assert policy.deny_read == (tmp_path.resolve() / "real", tmp_path.resolve() / "missing")
+    for hidden in (tmp_path / "ws", tmp_path, Path("relative"), str(tmp_path / "real")):
+        with pytest.raises(ValueError):
+            Policy(tmp_path / "ws", deny_read=(hidden,))
+
+
+def test_the_none_backend_cannot_hide_paths(tmp_path):
+    policy = Policy(tmp_path, deny_read=(Path.home() / ".ssh",))
+    with pytest.raises(ValueError, match="the none sandbox cannot hide paths"):
+        command_tool(Sandbox(), policy)
+    assert "these paths are hidden: " + str(policy.deny_read[0]) in command_tool(Bubblewrap(), policy).description
+
+
 @pytest.mark.parametrize("sandbox", [Sandbox(), Docker()])
 def test_only_bwrap_and_seatbelt_limit_the_network_to_domains(tmp_path, sandbox):
     with pytest.raises(ValueError, match="cannot limit the network to domains"):
@@ -89,6 +107,19 @@ def test_bwrap_keeps_git_read_only_in_a_writable_workspace(tmp_path, monkeypatch
                            "--tmpfs", "/run", "--tmpfs", "/mnt/wslg", "--ro-bind", stub, stub])
     assert args.index("/tmp") < args.index(ws)  # the workspace is mounted after the /tmp that may hold it
     assert "--unshare-net" not in args
+
+
+def test_bwrap_covers_hidden_paths_after_the_workspace(tmp_path, monkeypatch):
+    monkeypatch.setattr("agent.sandbox._hidden_dirs", lambda: [])
+    monkeypatch.setattr("agent.sandbox._resolv_conf", lambda: [])
+    (tmp_path / "secrets").mkdir()
+    (tmp_path / ".env").write_text("TOKEN=x\n")
+    ws, secrets, env = str(tmp_path), str(tmp_path / "secrets"), str(tmp_path / ".env")
+    policy = Policy(tmp_path, writable=True, deny_read=(tmp_path / "secrets", tmp_path / ".env", tmp_path / "gone"))
+    args = Bubblewrap().wrap(["true"], policy, timeout=10)
+    assert contains(args, ["--bind", ws, ws, "--tmpfs", secrets, "--remount-ro", secrets,
+                           "--ro-bind", "/dev/null", env])
+    assert str(tmp_path / "gone") not in args  # nothing to hide yet
 
 
 def test_bwrap_with_domains_bridges_to_the_proxy_without_a_network(tmp_path, monkeypatch):
@@ -164,6 +195,19 @@ def test_seatbelt_profile_follows_the_policy(tmp_path, writable, network):
     assert profile.count('(require-not (subpath (param "WORKSPACE")))') == (0 if writable else 2)
     assert profile.count('(require-not (subpath (param "GIT")))') == (3 if writable else 2)
     assert ("(allow network-outbound)" in profile) is network
+
+
+def test_seatbelt_hides_paths_from_reads_and_writes(tmp_path):
+    policy = Policy(tmp_path, writable=True, deny_read=(Path("/etc/ssh"), tmp_path / ".env"))
+    profile = seatbelt_profile(policy)
+    hidden = ' (require-not (subpath (param "DENY_READ_0"))) (require-not (subpath (param "DENY_READ_1")))'
+    assert f"(allow file-read* (require-all{hidden}))" in profile
+    assert profile.count(hidden) == 4  # reads, both temporary directories and the workspace
+    args = Seatbelt().wrap(["true"], policy, timeout=10)
+    # Resolved, as Seatbelt matches them: on macOS /etc is /private/etc.
+    assert f"-DDENY_READ_0={os.path.realpath('/etc/ssh')}" in args
+    assert f"-DDENY_READ_1={os.path.realpath(tmp_path)}/.env" in args
+    assert "(allow file-read*)\n" in seatbelt_profile(Policy(tmp_path))  # nothing hidden by default
 
 
 def test_seatbelt_with_domains_reaches_only_the_proxy_port(tmp_path):
@@ -396,3 +440,22 @@ def test_a_writable_workspace_cannot_rewrite_the_sandbox_helpers(tmp_path, monke
     assert "Read-only file system" in result["stderr"]
     assert run("echo still-filtered", sandbox, policy)["stdout"] == "still-filtered\n"
     assert (helpers / "seccomp.py").read_text() == SECCOMP.read_text()
+
+
+@pytest.mark.parametrize("backend", REAL)
+def test_hidden_paths_can_be_neither_read_nor_written(tmp_path, sandboxes, backend):
+    workspace, keys = tmp_path / "ws", tmp_path / "keys"
+    workspace.mkdir()
+    keys.mkdir()
+    (keys / "id").write_text("SECRET-KEY\n")
+    (tmp_path / "rc").write_text("SECRET-RC\n")
+    (workspace / ".env").write_text("SECRET-ENV\n")
+    (workspace / "notes").write_text("visible\n")
+    policy = Policy(workspace, writable=True, deny_read=(keys, tmp_path / "rc", workspace / ".env"))
+    script = (f"cat {keys}/id {tmp_path}/rc .env notes; "
+              f"(echo x > {keys}/new) 2>/dev/null || echo keys-protected; "
+              "(echo x > .env) 2>/dev/null || echo env-protected")
+    result = run(script, sandboxes(backend), policy)
+    assert "SECRET" not in result["stdout"] and result["stdout"].split() == ["visible", "keys-protected",
+                                                                            "env-protected"], result
+    assert (workspace / ".env").read_text() == "SECRET-ENV\n" and not (keys / "new").exists()

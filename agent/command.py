@@ -43,7 +43,7 @@ def run(command: str, sandbox: Sandbox, policy: Policy, *, timeout: float = DEFA
         raise ValueError("command must be a nonempty string")
     if type(timeout) not in (int, float) or not math.isfinite(timeout) or not 0 < timeout <= MAX_TIMEOUT:
         raise ValueError(f"timeout must be a number of seconds in (0, {MAX_TIMEOUT}]")
-    _check_domains(sandbox, policy)
+    _check_policy(sandbox, policy)
     argv = sandbox.wrap(["/bin/sh", "-c", command], policy, timeout=timeout)
     process = subprocess.Popen(argv, cwd=policy.workspace, env=command_env(), stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
@@ -70,7 +70,7 @@ def command_tool(sandbox: Sandbox, policy: Policy) -> Tool:
     """
     if not AVAILABLE:
         raise OSError("run_command needs a POSIX system with /bin/sh")
-    _check_domains(sandbox, policy)
+    _check_policy(sandbox, policy)
     needs_approval = not sandbox.isolated or policy.network
     if sandbox.isolated:
         access = "writable except .git" if policy.writable else "read-only"
@@ -83,6 +83,8 @@ def command_tool(sandbox: Sandbox, policy: Policy) -> Tool:
             network = "the network is unreachable"
         where = (f"in a {sandbox.name} sandbox: the workspace {policy.workspace} is {access}, "
                  f"other files are read-only and {network}")
+        if policy.deny_read:
+            where += f"; these paths are hidden: {', '.join(map(str, policy.deny_read))}"
     else:
         where = f"in {policy.workspace} without a sandbox"
     if needs_approval:
@@ -101,9 +103,12 @@ def command_tool(sandbox: Sandbox, policy: Policy) -> Tool:
     return Tool("run_command", description, parameters, run_command, needs_approval)
 
 
-def _check_domains(sandbox: Sandbox, policy: Policy) -> None:
+def _check_policy(sandbox: Sandbox, policy: Policy) -> None:
+    """Refuse a policy the sandbox cannot enforce, rather than run commands without it."""
     if policy.domains and not sandbox.filters_domains:
         raise ValueError(f"the {sandbox.name} sandbox cannot limit the network to domains; use bwrap or seatbelt")
+    if policy.deny_read and not sandbox.isolated:
+        raise ValueError(f"the {sandbox.name} sandbox cannot hide paths; use bwrap, seatbelt or docker")
 
 
 class _Capture:
