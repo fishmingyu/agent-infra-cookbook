@@ -133,7 +133,8 @@ to the temporary directories and, when writable, the workspace except `.git`,
 and the network only when allowed. Paths are passed as `-D` parameters rather
 than written into the profile. On macOS, `mktemp -d` and pytest create
 directories inside the temporary directory, so its write rule excludes `.git`
-and a read-only workspace.
+and a read-only workspace. CI runs the real profile on macOS, as it runs
+bubblewrap and Docker on Linux.
 
 ## Docker
 

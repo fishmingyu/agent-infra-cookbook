@@ -117,7 +117,8 @@ The CLI offers `run_command` too: `--sandbox`, `--workspace`, `--write`,
 
 Read [tools.py](../agent/tools.py) for approval, [web.py](../agent/web.py) for
 address checks, and [command.py](../agent/command.py) and
-[sandbox.py](../agent/sandbox.py) for commands. The
+[sandbox.py](../agent/sandbox.py) for commands. CI runs the real bubblewrap
+and Docker sandboxes on Linux and Seatbelt on macOS. The
 [safety reference](reference/safety.md) has the exact rules, each sandbox's
 mounts and flags, the CLI options and the comparison with other SDKs.
 Further extensions are listed in the [roadmap](../ROADMAP.md).

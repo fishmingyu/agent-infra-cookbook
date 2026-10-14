@@ -6,7 +6,7 @@ import runpy
 import pytest
 
 from agent import APIConnectionError, Agent, JSONSession, SQLiteSession, Tool
-from agent.sandbox import Bubblewrap
+from agent.sandbox import Bubblewrap, Seatbelt
 from agent.tools import DEFAULT_TOOLS_PATH
 from examples._offline import arithmetic_chat, session_chat
 
@@ -117,11 +117,15 @@ def test_safety_example_approves_rejects_and_refuses(monkeypatch, capsys):
     assert capsys.readouterr().out == SAFETY_OUTPUT
 
 
-@pytest.mark.skipif(not Bubblewrap().available(), reason="bubblewrap with user namespaces is not available")
-def test_safety_example_in_bubblewrap_runs_commands_without_asking(monkeypatch, capsys):
-    monkeypatch.setattr("sys.argv", ["examples.08_safety", "--sandbox", "bwrap"])
+@pytest.mark.parametrize("backend", [
+    pytest.param(Bubblewrap, id="bwrap", marks=pytest.mark.skipif(
+        not Bubblewrap().available(), reason="bubblewrap with user namespaces is not available")),
+    pytest.param(Seatbelt, id="seatbelt", marks=pytest.mark.skipif(
+        not Seatbelt().available(), reason="Seatbelt needs macOS"))])
+def test_safety_example_in_a_sandbox_runs_commands_without_asking(monkeypatch, capsys, backend):
+    monkeypatch.setattr("sys.argv", ["examples.08_safety", "--sandbox", backend.name])
     runpy.run_module("examples.08_safety", run_name="__main__")
     out = capsys.readouterr().out
-    assert out.startswith("Sandbox: bwrap\n") and "approved:" not in out
+    assert out.startswith(f"Sandbox: {backend.name}\n") and "approved:" not in out
     assert "answer: run_command exited 0; run_command exited 0; get_text was BlockedAddressError." in out
     assert out.endswith("notes.txt still exists: False\n")
