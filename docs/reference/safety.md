@@ -177,8 +177,8 @@ a SOCKS proxy for those.
 Naming a backend that is not available is an error, not a silent fallback.
 
 bubblewrap mounts the root read-only, gives the command a fresh `/tmp`, and
-mounts the workspace after it: read-only, or writable with `.git` read-only so
-that a command cannot plant git hooks. It creates new user, PID and IPC
+mounts the workspace after it: read-only, or writable with its protected
+paths read-only (see below). It creates new user, PID and IPC
 namespaces, drops all capabilities and removes the network unless the policy
 allows it, as Codex does. `/etc/resolv.conf` stays readable.
 
@@ -238,20 +238,43 @@ allowed.
 
 Seatbelt runs `/usr/bin/sandbox-exec`, never one found on `PATH`, with a
 deny-by-default profile adapted from Codex: reads are allowed, writes go only
-to the temporary directories and, when writable, the workspace except `.git`,
-and the network only when allowed. Paths are passed as `-D` parameters rather
-than written into the profile. On macOS, `mktemp -d` and pytest create
-directories inside the temporary directory, so its write rule excludes `.git`
-and a read-only workspace. CI runs the real profile on macOS, as it runs
-bubblewrap and Docker on Linux.
+to the temporary directories and, when writable, the workspace except its
+protected paths, and the network only when allowed. Paths are passed as `-D`
+parameters rather than written into the profile. On macOS, `mktemp -d` and
+pytest create directories inside the temporary directory, so its write rule
+excludes protected paths and a read-only workspace. CI runs the real profile
+on macOS, as it runs bubblewrap and Docker on Linux.
+
+## Protected paths
+
+Some files in a workspace are run or loaded later outside the sandbox: git
+hooks run on the next commit, `.vscode/tasks.json` can run when the folder
+opens, `.mcp.json` and `.claude/commands` configure agents, and a shell
+profile runs in every terminal. A writable workspace therefore keeps these
+read-only, the paths sandbox-runtime always blocks plus Codex's `.codex`:
+
+| Kind | Paths in the workspace |
+|---|---|
+| Git | `.git` (all of it, as in Codex), `.gitconfig`, `.gitmodules` |
+| Editors | `.vscode`, `.idea` |
+| Agents | `.claude/commands`, `.claude/agents`, `.codex`, `.mcp.json` |
+| Shells and tools | `.bashrc`, `.bash_profile`, `.zshrc`, `.zprofile`, `.profile`, `.ripgreprc` |
+
+Seatbelt refuses them whether or not they exist, so a command cannot create
+`.vscode/tasks.json` in a workspace without `.vscode`. bubblewrap and Docker
+can only mount over paths that exist: creating the others to mount over them
+would leave empty files in the workspace, so there a command can still create
+a protected path that was missing. sandbox-runtime also looks for these names
+in subdirectories, up to three levels deep; here only the workspace's top
+level is checked.
 
 ## Docker
 
 `choose("docker")` runs commands in one long-lived container per policy,
 started on the first command and stopped by `sandbox.close()`, as the OpenAI
 Agents SDK keeps a container for a session (LangChain keeps a shell in one).
-The workspace is mounted at the same path: read-only, or writable with `.git`
-read-only. The root is read-only with a fresh `/tmp`; capabilities are dropped,
+The workspace is mounted at the same path: read-only, or writable with its
+protected paths read-only. The root is read-only with a fresh `/tmp`; capabilities are dropped,
 privileges cannot be raised, processes and memory are limited, commands run
 with your user ID, and `--network none` applies unless the network is allowed.
 Host environment variables are not passed in. `auto` never picks Docker.
@@ -275,7 +298,7 @@ docker rm -f $(docker ps -aq --filter label=agent-infra-cookbook=1)
 |---|---|---|
 | `--sandbox auto\|bwrap\|seatbelt\|docker\|none` | `auto` | `none` asks before every command |
 | `--workspace DIR` | current directory | where commands start |
-| `--write` | off | let commands write to the workspace, except `.git` |
+| `--write` | off | let commands write to the workspace, except its protected paths |
 | `--network` | off | let commands reach the network; each then needs approval |
 | `--allow-domain DOMAIN` | none | let commands reach `DOMAIN` (or `*.DOMAIN`) through the proxy, without approval; repeatable; bwrap and Seatbelt |
 | `--deny-read PATH` | none | keep commands from reading or writing `PATH`, such as `~/.ssh`; repeatable; not with `none` |

@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from agent.command import command_tool, run
-from agent.sandbox import (BRIDGE, BRIDGE_PORT, SECCOMP, Bubblewrap, Docker, Policy, Sandbox, Seatbelt,
+from agent.sandbox import (BRIDGE, BRIDGE_PORT, PROTECTED, SECCOMP, Bubblewrap, Docker, Policy, Sandbox, Seatbelt,
                            _helper_mounts, _resolv_conf, choose, seatbelt_profile)
 
 
@@ -96,15 +96,21 @@ def test_bwrap_mounts_a_read_only_workspace_and_cuts_the_network(tmp_path, monke
         sys.executable, "-I", str(SECCOMP), "--", "/bin/sh", "-c", "ls"]
 
 
-def test_bwrap_keeps_git_read_only_in_a_writable_workspace(tmp_path, monkeypatch):
+def test_bwrap_keeps_protected_paths_read_only_in_a_writable_workspace(tmp_path, monkeypatch):
     stub = "/run/systemd/resolve/stub-resolv.conf"
     monkeypatch.setattr("agent.sandbox._hidden_dirs", lambda: ["/run", "/mnt/wslg"])
     monkeypatch.setattr("agent.sandbox._resolv_conf", lambda: ["--ro-bind", stub, stub])
     (tmp_path / ".git").mkdir()
+    (tmp_path / ".claude" / "commands").mkdir(parents=True)
+    (tmp_path / ".mcp.json").write_text("{}")
     ws, git = str(tmp_path), str(tmp_path / ".git")
+    commands, mcp = str(tmp_path / ".claude" / "commands"), str(tmp_path / ".mcp.json")
     args = Bubblewrap().wrap(["true"], Policy(tmp_path, writable=True, network=True), timeout=10)
-    assert contains(args, ["--bind", ws, ws, "--ro-bind", git, git,
+    assert contains(args, ["--bind", ws, ws, "--ro-bind", git, git, "--ro-bind", commands, commands,
+                           "--ro-bind", mcp, mcp,
                            "--tmpfs", "/run", "--tmpfs", "/mnt/wslg", "--ro-bind", stub, stub])
+    assert str(tmp_path / ".vscode") not in args  # only existing paths can be mounted over
+    assert git not in Bubblewrap().wrap(["true"], Policy(tmp_path), timeout=10)  # all read-only anyway
     assert args.index("/tmp") < args.index(ws)  # the workspace is mounted after the /tmp that may hold it
     assert "--unshare-net" not in args
 
@@ -180,7 +186,8 @@ def test_seatbelt_passes_paths_as_parameters(tmp_path):
     args = Seatbelt().wrap(["/bin/sh", "-c", "ls"], Policy(tmp_path, writable=True), timeout=10)
     ws = os.path.realpath(tmp_path)
     assert args[:2] == ["/usr/bin/sandbox-exec", "-p"]
-    assert f"-DWORKSPACE={ws}" in args and f"-DGIT={ws}/.git" in args
+    assert f"-DWORKSPACE={ws}" in args
+    assert all(f"-DPROTECTED_{i}={ws}/{name}" in args for i, name in enumerate(PROTECTED))
     assert ws not in args[2]  # paths never enter the profile text
     assert args[-4:] == ["--", "/bin/sh", "-c", "ls"]
 
@@ -191,9 +198,10 @@ def test_seatbelt_profile_follows_the_policy(tmp_path, writable, network):
     assert profile.startswith("(version 1)\n(deny default)\n") and "(allow file-read*)" in profile
     assert '(subpath (param "TMP"))' in profile and '(subpath (param "SYSTEM_TMP"))' in profile
     assert ('(require-all (subpath (param "WORKSPACE"))' in profile) is writable
-    # A workspace inside TMP stays read-only, and .git always, whatever TMP allows.
+    # A workspace inside TMP stays read-only, and protected paths always, whatever TMP allows.
     assert profile.count('(require-not (subpath (param "WORKSPACE")))') == (0 if writable else 2)
-    assert profile.count('(require-not (subpath (param "GIT")))') == (3 if writable else 2)
+    for i in range(len(PROTECTED)):
+        assert profile.count(f'(require-not (subpath (param "PROTECTED_{i}")))') == (3 if writable else 2)
     assert ("(allow network-outbound)" in profile) is network
 
 
@@ -459,3 +467,18 @@ def test_hidden_paths_can_be_neither_read_nor_written(tmp_path, sandboxes, backe
     assert "SECRET" not in result["stdout"] and result["stdout"].split() == ["visible", "keys-protected",
                                                                             "env-protected"], result
     assert (workspace / ".env").read_text() == "SECRET-ENV\n" and not (keys / "new").exists()
+
+
+@pytest.mark.parametrize("backend", REAL)
+def test_files_that_run_outside_the_sandbox_stay_read_only(tmp_path, sandboxes, backend):
+    (tmp_path / ".vscode").mkdir()
+    (tmp_path / ".mcp.json").write_text("{}\n")
+    script = ("(echo '{}' > .vscode/tasks.json) 2>/dev/null || echo tasks-protected; "
+              "(echo x >> .mcp.json) 2>/dev/null || echo mcp-protected; "
+              "(mkdir -p .claude/agents && echo x > .claude/agents/a.md) 2>/dev/null || echo agents-protected; "
+              "echo x > notes && echo notes-written")
+    result = run(script, sandboxes(backend), Policy(tmp_path, writable=True))
+    # Seatbelt refuses a protected path that does not exist yet; bubblewrap can only cover existing ones.
+    expected = ["tasks-protected", "mcp-protected"] + (["agents-protected"] if backend is Seatbelt else [])
+    assert result["stdout"].split() == expected + ["notes-written"], result
+    assert not (tmp_path / ".vscode" / "tasks.json").exists() and (tmp_path / ".mcp.json").read_text() == "{}\n"

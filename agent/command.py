@@ -73,7 +73,7 @@ def command_tool(sandbox: Sandbox, policy: Policy) -> Tool:
     _check_policy(sandbox, policy)
     needs_approval = not sandbox.isolated or policy.network
     if sandbox.isolated:
-        access = "writable except .git" if policy.writable else "read-only"
+        access = "writable except .git and editor, agent and shell configuration" if policy.writable else "read-only"
         if policy.network:
             network = "the network is reachable"
         elif policy.domains:

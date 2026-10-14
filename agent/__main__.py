@@ -177,7 +177,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workspace", type=Path, default=Path("."),
                         help="directory commands start in (default: the current directory)")
     parser.add_argument("--write", action="store_true",
-                        help="let commands write to the workspace, except .git")
+                        help="let commands write to the workspace, except .git and other protected paths")
     parser.add_argument("--network", action="store_true",
                         help="let commands reach the network; each command then needs approval")
     parser.add_argument("--allow-domain", action="append", default=[], metavar="DOMAIN",

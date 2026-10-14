@@ -60,11 +60,13 @@ def test_run_arguments_follow_a_read_only_offline_policy(tmp_path, docker):
     assert not any(arg.endswith("/.git:ro") for arg in args)  # nothing to protect in a read-only workspace
 
 
-def test_a_writable_workspace_keeps_git_read_only(tmp_path, docker):
+def test_a_writable_workspace_keeps_protected_paths_read_only(tmp_path, docker):
     (tmp_path / ".git").mkdir()
+    (tmp_path / ".vscode").mkdir()
     Docker().wrap(["true"], Policy(tmp_path, writable=True, network=True), timeout=1)
     ws, args = str(tmp_path), docker.calls[0]
     assert contains(args, ["-v", f"{ws}:{ws}"]) and contains(args, ["-v", f"{ws}/.git:{ws}/.git:ro"])
+    assert contains(args, ["-v", f"{ws}/.vscode:{ws}/.vscode:ro"]) and f"{ws}/.idea:{ws}/.idea:ro" not in args
     assert "--network" not in args
 
 
