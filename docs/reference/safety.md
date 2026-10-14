@@ -170,9 +170,18 @@ with `EPERM`, wherever the socket is:
 | `socket` with any other family | allowed; the network namespace decides |
 | `socketpair` | allowed, for pipes between related processes |
 | `io_uring_setup`, `io_uring_enter`, `io_uring_register` | `EPERM`, since io_uring can create sockets without `socket()` |
+| `unshare` and `clone` with `CLONE_NEWUSER` or `CLONE_NEWNS` | `EPERM` |
+| `setns`, `mount`, `umount2`, `pivot_root`, `open_tree`, `move_mount`, `fsopen`, `fsconfig`, `fsmount`, `fspick`, `mount_setattr` | `EPERM` |
+| `clone3` | `ENOSYS`: its flags are in memory the filter cannot read, and libc falls back to `clone` |
 | x32 system calls on x86_64 | `EPERM` |
 | another architecture's system calls, such as 32-bit code | the process is killed |
 | everything else | allowed |
+
+The namespace rows follow sandbox-runtime: a command with a user and mount
+namespace of its own could unmount what the sandbox mounted over `/run` or a
+hidden path. Programs that build their own sandbox, such as Chromium,
+Electron, rootless Podman or a nested bubblewrap, fail with
+`Operation not permitted`.
 
 seccomp sees a system call's number and integer arguments, not the memory they
 point to, so it cannot tell one socket path from another. The filter is

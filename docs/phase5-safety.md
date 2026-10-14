@@ -115,8 +115,10 @@ The CLI offers `run_command` too: `--sandbox`, `--workspace`, `--write`,
 - Under bubblewrap, no command can open a Unix socket, so programs that need
   one fail with `Operation not permitted`: Docker and SSH agent clients, and
   Python's `multiprocessing` with the `forkserver` start method, the default
-  on Linux since Python 3.14. Pipes and `socketpair()` keep working. The filter
-  covers x86_64 and aarch64; elsewhere bwrap is not available.
+  on Linux since Python 3.14. Pipes and `socketpair()` keep working. Programs
+  that build a sandbox of their own, such as Chromium or rootless Podman,
+  cannot create the namespaces they need. The filter covers x86_64 and
+  aarch64; elsewhere bwrap is not available.
 - Inside a sandbox every file is readable, including `.env` in the workspace
   and `~/.ssh`; only writes are confined. What a command prints reaches the
   model provider.

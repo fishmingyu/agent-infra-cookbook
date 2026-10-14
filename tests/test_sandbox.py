@@ -314,6 +314,30 @@ def test_unix_sockets_are_refused_wherever_they_are(sandboxes, backend):
     assert result["stdout"].split() == expected, result
 
 
+NAMESPACE_PROBE = r"""
+import ctypes, os, subprocess, threading
+
+libc = ctypes.CDLL(None, use_errno=True)
+for name, flag in (("user", 0x10000000), ("mount", 0x00020000)):
+    print(name, "refused" if libc.unshare(flag) == -1 and ctypes.get_errno() == 1 else "created")
+print("mount", "refused" if libc.mount(b"none", b"/tmp", b"tmpfs", 0, None) == -1 else "mounted")
+thread = threading.Thread(target=print, args=("thread", "ran"))
+thread.start()
+thread.join()
+print("process", subprocess.run(["echo", "ran"], capture_output=True, text=True).stdout.strip())
+"""
+
+
+@needs_bwrap
+def test_bwrap_refuses_namespaces_of_the_commands_own(tmp_path):
+    # A user namespace of its own would let a command remount what the sandbox hides.
+    (tmp_path / "probe.py").write_text(NAMESPACE_PROBE)
+    result = run(f"{sys.executable} probe.py; unshare -U true", Bubblewrap(), Policy(tmp_path))
+    assert result["stdout"].split() == ["user", "refused", "mount", "refused", "mount", "refused",
+                                        "thread", "ran", "process", "ran"], result
+    assert "unshare failed: Operation not permitted" in result["stderr"]
+
+
 PROCESS_PROBE = r"""
 import os
 
