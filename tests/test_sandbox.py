@@ -13,7 +13,7 @@ import pytest
 
 from agent.command import command_tool, run
 from agent.sandbox import (BRIDGE, BRIDGE_PORT, SECCOMP, Bubblewrap, Docker, Policy, Sandbox, Seatbelt,
-                           _resolv_conf, choose, seatbelt_profile)
+                           _helper_mounts, _resolv_conf, choose, seatbelt_profile)
 
 
 def contains(args, part):
@@ -68,10 +68,12 @@ def test_a_domain_allowlist_runs_without_approval_and_names_the_domains(tmp_path
 def test_bwrap_mounts_a_read_only_workspace_and_cuts_the_network(tmp_path, monkeypatch):
     monkeypatch.setattr("agent.sandbox._hidden_dirs", lambda: ["/run"])
     monkeypatch.setattr("agent.sandbox._resolv_conf", lambda: [])
+    monkeypatch.setattr("agent.sandbox._helper_mounts", lambda *mounted: ["--ro-bind", "/py", "/py"])
     ws = str(tmp_path)
     assert Bubblewrap().wrap(["/bin/sh", "-c", "ls"], Policy(tmp_path), timeout=10) == [
         "bwrap", "--new-session", "--die-with-parent", "--ro-bind", "/", "/", "--dev", "/dev",
-        "--tmpfs", "/tmp", "--ro-bind", ws, ws, "--tmpfs", "/run", "--unshare-user", "--unshare-pid", "--unshare-ipc",
+        "--tmpfs", "/tmp", "--ro-bind", ws, ws, "--tmpfs", "/run", "--ro-bind", "/py", "/py",
+        "--unshare-user", "--unshare-pid", "--unshare-ipc",
         "--unshare-net", "--as-pid-1", "--proc", "/proc", "--chdir", ws, "--cap-drop", "ALL", "--",
         sys.executable, "-I", str(SECCOMP), "--", "/bin/sh", "-c", "ls"]
 
@@ -112,6 +114,21 @@ def test_bwrap_with_domains_bridges_to_the_proxy_without_a_network(tmp_path, mon
     finally:
         sandbox.close()
     assert sandbox._proxy is None
+
+
+def test_helpers_and_python_are_mounted_read_only_unless_they_hold_a_mount(monkeypatch):
+    monkeypatch.setattr("agent.sandbox.HELPERS", Path("/work/agent"))
+    monkeypatch.setattr("agent.sandbox.sys.prefix", "/work/.venv")
+    monkeypatch.setattr("agent.sandbox.sys.base_prefix", "/opt/python")
+    monkeypatch.setattr("agent.sandbox.sys.executable", "/opt/python/bin/python3")
+    monkeypatch.setattr("agent.sandbox.os.path.realpath", lambda path: str(path))
+    assert _helper_mounts(Path("/work")) == ["--ro-bind", "/opt/python", "/opt/python",
+                                             "--ro-bind", "/opt/python/bin", "/opt/python/bin",
+                                             "--ro-bind", "/work/.venv", "/work/.venv",
+                                             "--ro-bind", "/work/agent", "/work/agent"]
+    # Python installed at the root of the workspace's file system would cover the workspace.
+    monkeypatch.setattr("agent.sandbox.sys.base_prefix", "/")
+    assert "/" not in _helper_mounts(Path("/work"))
 
 
 def test_resolv_conf_stays_readable_when_it_points_into_a_hidden_directory(tmp_path, monkeypatch):
@@ -363,3 +380,19 @@ def test_no_process_without_the_filter_is_open_to_the_command(tmp_path, sandboxe
     (tmp_path / "probe.py").write_text(PROCESS_PROBE)
     result = run(f"{sys.executable} probe.py", sandboxes(Bubblewrap), Policy(tmp_path, domains=domains))
     assert result["stdout"].split() == ["processes", "seen", "exposed", "0"], result
+
+
+@needs_bwrap
+@pytest.mark.parametrize("domains", [(), ("example.com",)])
+def test_a_writable_workspace_cannot_rewrite_the_sandbox_helpers(tmp_path, monkeypatch, sandboxes, domains):
+    # As when this project's own checkout is the workspace; under /tmp too, which bwrap replaces.
+    helpers = tmp_path / "agent"
+    helpers.mkdir()
+    for name in ("seccomp.py", "bridge.py"):
+        shutil.copy(SECCOMP.with_name(name), helpers / name)
+    monkeypatch.setattr("agent.sandbox.HELPERS", helpers)
+    sandbox, policy = sandboxes(Bubblewrap), Policy(tmp_path, writable=True, domains=domains)
+    result = run("echo 'raise SystemExit' >> agent/seccomp.py", sandbox, policy)
+    assert "Read-only file system" in result["stderr"]
+    assert run("echo still-filtered", sandbox, policy)["stdout"] == "still-filtered\n"
+    assert (helpers / "seccomp.py").read_text() == SECCOMP.read_text()

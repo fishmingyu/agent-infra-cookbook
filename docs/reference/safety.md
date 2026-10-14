@@ -199,6 +199,13 @@ Unix socket and starts before the filter, makes itself non-dumpable: without
 `CAP_SYS_PTRACE`, which the sandbox drops, nothing can then trace it or open
 its memory. `/run`, `/var/run` and `/mnt/wslg` stay hidden as a second layer.
 
+The launcher and the bridge run from this package before the filter is in
+place, so the package and the Python that runs them are mounted read-only
+after every other mount. A writable workspace that holds them, such as this
+project's own checkout or a `.venv` inside the workspace, cannot be used to
+rewrite them for the next command, and bubblewrap's fresh `/tmp` cannot hide
+them; commands cannot install packages into that Python either.
+
 Docker applies its default seccomp profile. Seatbelt's deny-by-default profile
 refuses Unix socket connections like any other, unless the whole network is
 allowed.

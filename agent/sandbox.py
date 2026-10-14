@@ -88,8 +88,9 @@ class Sandbox:
 # a socket; the seccomp filter does, and hiding these directories is a second layer.
 HIDDEN_DIRS = (Path("/run"), Path("/var/run"), Path("/mnt/wslg"))
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"  # never one found on PATH, where another program could stand in
-BRIDGE = Path(__file__).with_name("bridge.py")
-SECCOMP = Path(__file__).with_name("seccomp.py")
+HELPERS = Path(__file__).parent  # bridge.py and seccomp.py, which bubblewrap runs before the command
+BRIDGE = HELPERS / "bridge.py"
+SECCOMP = HELPERS / "seccomp.py"
 BRIDGE_PORT = 3128  # where bridge.py listens inside bubblewrap's network namespace
 
 
@@ -103,6 +104,21 @@ def _resolv_conf() -> list[str]:
     if target.is_file() and any(target.is_relative_to(path) for path in HIDDEN_DIRS):
         return ["--ro-bind", str(target), str(target)]
     return []
+
+
+def _helper_mounts(*mounted: Path) -> list[str]:
+    """Read-only mounts, last of all, of this package and the Python that runs its helpers.
+
+    The fresh /tmp would hide them if they live there, and a writable workspace
+    that holds them, such as this project's own checkout or its .venv, would let
+    a command rewrite the code that installs the next command's seccomp filter.
+    A path that holds one of the `mounted` paths, such as the workspace, is left
+    alone, since mounting it again would cover them.
+    """
+    paths = {Path(os.path.realpath(path)) for path in (HELPERS, sys.prefix, sys.base_prefix,
+                                                        os.path.dirname(os.path.realpath(sys.executable)))}
+    kept = [path for path in sorted(paths) if not any(other.is_relative_to(path) for other in mounted)]
+    return [arg for path in kept for arg in ("--ro-bind", str(path), str(path))]
 
 
 def _succeeds(argv: list[str]) -> bool:
@@ -128,7 +144,8 @@ class Bubblewrap(Sandbox):
 
     With domains, the proxy's Unix socket is mounted in and bridge.py, started
     before the filter and unreadable to the command, serves it on
-    127.0.0.1:3128 inside the namespace.
+    127.0.0.1:3128 inside the namespace. This package and the Python that runs
+    these helpers are mounted read-only after everything else.
     """
 
     name = "bwrap"
@@ -157,14 +174,17 @@ class Bubblewrap(Sandbox):
         for path in _hidden_dirs():
             args += ["--tmpfs", path]
         args += _resolv_conf()
-        argv = [sys.executable, "-I", str(SECCOMP), "--", *argv]
+        argv = [sys.executable, "-I", str(HELPERS / "seccomp.py"), "--", *argv]
+        mounted = [policy.workspace]
         if policy.domains:
             # After the hidden directories and /tmp, either of which may hold it.
             socket_path = self._proxy_for(policy).unix_path()
+            mounted.append(socket_path.parent)
             args += ["--ro-bind", str(socket_path.parent), str(socket_path.parent)]
             for name, value in proxy_env(f"http://127.0.0.1:{BRIDGE_PORT}").items():
                 args += ["--setenv", name, value]
-            argv = [sys.executable, "-I", str(BRIDGE), str(socket_path), str(BRIDGE_PORT), "--", *argv]
+            argv = [sys.executable, "-I", str(HELPERS / "bridge.py"), str(socket_path), str(BRIDGE_PORT), "--", *argv]
+        args += _helper_mounts(*mounted)
         args += ["--unshare-user", "--unshare-pid", "--unshare-ipc"]
         if not policy.network:
             args.append("--unshare-net")
