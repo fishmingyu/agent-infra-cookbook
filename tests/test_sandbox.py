@@ -1,6 +1,7 @@
 """Sandbox backends turn a command's argv into one that runs under their restrictions."""
 
 import os
+import shlex
 import shutil
 import socket
 import sys
@@ -14,6 +15,8 @@ import pytest
 from agent.command import command_tool, run
 from agent.sandbox import (BRIDGE, BRIDGE_PORT, PROTECTED, SECCOMP, Bubblewrap, Docker, Policy, Sandbox, Seatbelt,
                            _helper_mounts, _resolv_conf, choose, seatbelt_profile)
+
+PYTHON = shlex.quote(sys.executable)  # the interpreter path may contain spaces
 
 
 def contains(args, part):
@@ -276,7 +279,7 @@ def test_writes_and_network_are_confined(tmp_path, sandboxes, backend):
               "(echo x > .git/x) 2>/dev/null || echo git-protected; "
               f"(echo x > {home_file}) 2>/dev/null || echo home-protected; "
               f"echo t > {tmp_file} && echo tmp-ok; "
-              f"{sys.executable} -c 'import socket; socket.create_connection((\"1.1.1.1\", 80), 2)' "
+              f"{PYTHON} -c 'import socket; socket.create_connection((\"1.1.1.1\", 80), 2)' "
               "2>/dev/null || echo network-off")
     try:
         result = run(script, sandboxes(backend), Policy(tmp_path, writable=True))
@@ -328,7 +331,7 @@ def test_allowed_domains_are_reached_only_through_the_proxy(tmp_path, web, sandb
     routes["/hello"] = (b"hi", {}, 200, 0)
     (tmp_path / "probe.py").write_text(PROBE)
     target = base.removeprefix("http://")
-    result = run(f"{sys.executable} probe.py {target}", sandboxes(backend), Policy(tmp_path, domains=("127.0.0.1",)))
+    result = run(f"{PYTHON} probe.py {target}", sandboxes(backend), Policy(tmp_path, domains=("127.0.0.1",)))
     assert result["stdout"].split() == ["allowed", "200", "denied", "403", "direct", "blocked"], result
     assert [path for path, _ in requests] == ["/hello"]
 
@@ -374,7 +377,7 @@ def test_unix_sockets_are_refused_wherever_they_are(sandboxes, backend):
         with socket.socket(socket.AF_UNIX) as server:
             server.bind(str(path))
             server.listen()
-            command = f"{sys.executable} probe.py {path}"
+            command = f"{PYTHON} probe.py {path}"
             assert run(command, Sandbox(), Policy(workspace))["stdout"].split()[:2] == ["unix", "connected"]
             result = run(command, sandboxes(backend), Policy(workspace))
     finally:
@@ -401,7 +404,7 @@ print("process", subprocess.run(["echo", "ran"], capture_output=True, text=True)
 def test_bwrap_refuses_namespaces_of_the_commands_own(tmp_path):
     # A user namespace of its own would let a command remount what the sandbox hides.
     (tmp_path / "probe.py").write_text(NAMESPACE_PROBE)
-    result = run(f"{sys.executable} probe.py; unshare -U true", Bubblewrap(), Policy(tmp_path))
+    result = run(f"{PYTHON} probe.py; unshare -U true", Bubblewrap(), Policy(tmp_path))
     assert result["stdout"].split() == ["user", "refused", "mount", "refused", "mount", "refused",
                                         "thread", "ran", "process", "ran"], result
     assert "unshare failed: Operation not permitted" in result["stderr"]
@@ -430,7 +433,7 @@ def test_no_process_without_the_filter_is_open_to_the_command(tmp_path, sandboxe
     # Rewriting the memory of a process without the filter, such as bubblewrap's
     # init or the bridge, would let a command open Unix sockets through it.
     (tmp_path / "probe.py").write_text(PROCESS_PROBE)
-    result = run(f"{sys.executable} probe.py", sandboxes(Bubblewrap), Policy(tmp_path, domains=domains))
+    result = run(f"{PYTHON} probe.py", sandboxes(Bubblewrap), Policy(tmp_path, domains=domains))
     assert result["stdout"].split() == ["processes", "seen", "exposed", "0"], result
 
 
