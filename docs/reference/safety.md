@@ -131,8 +131,9 @@ Seatbelt runs `/usr/bin/sandbox-exec`, never one found on `PATH`, with a
 deny-by-default profile adapted from Codex: reads are allowed, writes go only
 to the temporary directories and, when writable, the workspace except `.git`,
 and the network only when allowed. Paths are passed as `-D` parameters rather
-than written into the profile. The profile is tested as text only; this
-project has not run it on macOS.
+than written into the profile. On macOS, `mktemp -d` and pytest create
+directories inside the temporary directory, so its write rule excludes `.git`
+and a read-only workspace.
 
 ## Docker
 

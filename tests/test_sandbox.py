@@ -3,6 +3,7 @@
 import os
 import sys
 import time
+import uuid
 from pathlib import Path
 
 import pytest
@@ -86,8 +87,11 @@ def test_seatbelt_passes_paths_as_parameters(tmp_path):
 def test_seatbelt_profile_follows_the_policy(tmp_path, writable, network):
     profile = seatbelt_profile(Policy(tmp_path, writable=writable, network=network))
     assert profile.startswith("(version 1)\n(deny default)\n") and "(allow file-read*)" in profile
-    assert '(subpath (param "TMP"))' in profile
-    assert ('(param "WORKSPACE")' in profile) is writable
+    assert '(subpath (param "TMP"))' in profile and '(subpath (param "SYSTEM_TMP"))' in profile
+    assert ('(require-all (subpath (param "WORKSPACE"))' in profile) is writable
+    # A workspace inside TMP stays read-only, and .git always, whatever TMP allows.
+    assert profile.count('(require-not (subpath (param "WORKSPACE")))') == (0 if writable else 2)
+    assert profile.count('(require-not (subpath (param "GIT")))') == (3 if writable else 2)
     assert ("(allow network-outbound)" in profile) is network
 
 
@@ -107,25 +111,55 @@ def test_an_unavailable_sandbox_is_an_error_not_a_fallback(monkeypatch):
         choose("bwrap")
 
 
-# ---- the real bubblewrap ----
+# ---- the real sandboxes ----
 
 needs_bwrap = pytest.mark.skipif(not Bubblewrap().available(),
                                  reason="bubblewrap with user namespaces is not available")
+needs_seatbelt = pytest.mark.skipif(not Seatbelt().available(), reason="Seatbelt needs macOS")
+REAL = [pytest.param(Bubblewrap, marks=needs_bwrap, id="bwrap"),
+        pytest.param(Seatbelt, marks=needs_seatbelt, id="seatbelt")]
 
 
-@needs_bwrap
-def test_bwrap_confines_writes_and_network(tmp_path):
+@pytest.fixture
+def sandboxes():
+    made = []
+    yield lambda backend: made.append(backend()) or made[-1]
+    for sandbox in made:
+        sandbox.close()
+
+
+@pytest.mark.parametrize("backend", REAL)
+def test_writes_and_network_are_confined(tmp_path, sandboxes, backend):
+    # On macOS, tmp_path lies inside the temporary directory, which Seatbelt lets commands write to.
     (tmp_path / ".git").mkdir()
-    home_file = Path.home() / "agent-sandbox-test"
+    home_file = Path.home() / f"agent-sandbox-test-{uuid.uuid4().hex}"
+    tmp_file = f"/tmp/agent-sandbox-test-{uuid.uuid4().hex}"
     script = ("echo w > written && echo workspace-ok; "
               "(echo x > .git/x) 2>/dev/null || echo git-protected; "
               f"(echo x > {home_file}) 2>/dev/null || echo home-protected; "
-              "echo t > /tmp/t && echo tmp-ok; "
+              f"echo t > {tmp_file} && echo tmp-ok; "
               f"{sys.executable} -c 'import socket; socket.create_connection((\"1.1.1.1\", 80), 2)' "
               "2>/dev/null || echo network-off")
-    result = run(script, Bubblewrap(), Policy(tmp_path, writable=True))
+    try:
+        result = run(script, sandboxes(backend), Policy(tmp_path, writable=True))
+    finally:
+        Path(tmp_file).unlink(missing_ok=True)
     assert result["stdout"].split() == ["workspace-ok", "git-protected", "home-protected", "tmp-ok", "network-off"]
-    assert (tmp_path / "written").exists() and not home_file.exists()
+    assert (tmp_path / "written").exists() and not home_file.exists() and not (tmp_path / ".git" / "x").exists()
+
+
+@pytest.mark.parametrize("backend", REAL)
+def test_a_read_only_workspace_refuses_writes(tmp_path, sandboxes, backend):
+    result = run("echo w > written", sandboxes(backend), Policy(tmp_path))
+    assert result["exit_code"] != 0 and not (tmp_path / "written").exists()
+    assert ("Read-only file system" if backend is Bubblewrap else "Operation not permitted") in result["stderr"]
+
+
+@pytest.mark.parametrize("backend", REAL)
+def test_the_timeout_ends_the_sandbox(tmp_path, sandboxes, backend):
+    started = time.monotonic()
+    assert run("sleep 30", sandboxes(backend), Policy(tmp_path), timeout=0.5)["timed_out"]
+    assert time.monotonic() - started < 5
 
 
 @needs_bwrap
@@ -138,16 +172,3 @@ def test_bwrap_hides_host_sockets(tmp_path, root):
               "test -r /etc/resolv.conf && echo resolv-ok")
     workspace = Path("/") if root else tmp_path
     assert run(script, Bubblewrap(), Policy(workspace))["stdout"].split() == ["0", "no-docker", "resolv-ok"]
-
-
-@needs_bwrap
-def test_bwrap_read_only_workspace(tmp_path):
-    result = run("echo w > written", Bubblewrap(), Policy(tmp_path))
-    assert result["exit_code"] != 0 and "Read-only file system" in result["stderr"]
-
-
-@needs_bwrap
-def test_bwrap_timeout_ends_the_sandbox(tmp_path):
-    started = time.monotonic()
-    assert run("sleep 30", Bubblewrap(), Policy(tmp_path), timeout=0.5)["timed_out"]
-    assert time.monotonic() - started < 5

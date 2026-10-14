@@ -137,8 +137,13 @@ _SEATBELT_BASE = """(version 1)
 (allow pseudo-tty)
 (allow file-read* file-write* file-ioctl (literal "/dev/ptmx"))
 (allow file-read*)
-(allow file-write* (subpath (param "TMP")) (subpath (param "SYSTEM_TMP")))
 """
+# The temporary directories are writable, except a .git or read-only workspace inside them:
+# on macOS, mktemp -d and pytest put directories under TMP.
+_SEATBELT_TMP = """(allow file-write*
+  (require-all (subpath (param "{tmp}")) (require-not (subpath (param "GIT"))){read_only}))
+"""
+_SEATBELT_READ_ONLY = ' (require-not (subpath (param "WORKSPACE")))'
 _SEATBELT_WORKSPACE = """(allow file-write*
   (require-all (subpath (param "WORKSPACE")) (require-not (subpath (param "GIT")))))
 """
@@ -159,16 +164,21 @@ _SEATBELT_NETWORK = """(allow network-outbound)
 
 def seatbelt_profile(policy: Policy) -> str:
     """A deny-by-default profile; paths arrive as -D parameters, never as profile text."""
-    return (_SEATBELT_BASE + (_SEATBELT_WORKSPACE if policy.writable else "")
-            + (_SEATBELT_NETWORK if policy.network else ""))
+    read_only = "" if policy.writable else _SEATBELT_READ_ONLY
+    profile = _SEATBELT_BASE + "".join(_SEATBELT_TMP.format(tmp=tmp, read_only=read_only)
+                                       for tmp in ("TMP", "SYSTEM_TMP"))
+    if policy.writable:
+        profile += _SEATBELT_WORKSPACE
+    if policy.network:
+        profile += _SEATBELT_NETWORK
+    return profile
 
 
 class Seatbelt(Sandbox):
     """sandbox-exec with a profile adapted from Codex.
 
     Reads are allowed; writes only to the temporary directories and, when
-    writable, the workspace except .git; the network only when allowed. Only
-    the generated profile is tested here: this project has not run it on macOS.
+    writable, the workspace, never .git; the network only when allowed.
     """
 
     name = "seatbelt"
