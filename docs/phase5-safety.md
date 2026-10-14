@@ -125,12 +125,14 @@ The CLI offers `run_command` too: `--sandbox`, `--workspace`, `--write`,
   reaches the model provider.
 - An allowed domain is trusted with everything the command can read: a
   command allowed to reach `github.com` can upload `~/.ssh` to a gist. Allow
-  hosts that only serve downloads where you can. Only HTTP and HTTPS go
-  through the proxy; Docker has no domain allowlist.
+  hosts that only serve downloads where you can. HTTP, HTTPS and git over
+  SSH go through the proxy, other protocols do not; Docker has no domain
+  allowlist.
 - The `none` backend has no limit but the timeout; LangChain also limits CPU
   time and memory.
-- The web tools and the domain proxy connect directly and ignore proxy
-  settings, so they do not work where only a proxy reaches the internet.
+- The web tools connect directly and ignore proxy settings, so they do not
+  work where only a proxy reaches the internet. The domain proxy goes through
+  the host's `HTTPS_PROXY` or `HTTP_PROXY` when one is set.
 - Fetched pages and command output can carry prompt injection. Nothing here
   detects it; the layers above only limit what a misled model can do.
 

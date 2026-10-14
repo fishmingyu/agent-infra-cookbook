@@ -14,15 +14,23 @@ gets 403 Forbidden, which the command reports, for example as
 `curl: (56) CONNECT tunnel failed, response 403`. A program that ignores the
 proxy variables has no route out at all.
 
+Where the host itself reaches the internet through a proxy, as sandbox-runtime
+does it picks that parent proxy up from HTTP_PROXY, HTTPS_PROXY and NO_PROXY
+when it starts, and sends allowed requests through it. The parent resolves
+the name, so it owns the address policy for those requests; the allowlist
+still applies first. Only http:// parent proxies are supported.
+
 Patterns are host names, matched without case: `example.com` matches only that
 host and `*.example.com` only its subdomains. Ports are not restricted.
 """
 
+import base64
 import re
 import socket
 import tempfile
 import threading
 import urllib.parse
+import urllib.request
 from pathlib import Path
 
 from agent.web import BlockedAddressError, _allow_private, checked_connection
@@ -59,6 +67,9 @@ def proxy_env(url: str) -> dict[str, str]:
     names = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY")
     env = {name: url for upper in names for name in (upper, upper.lower())}
     env.update(NO_PROXY="localhost,127.0.0.1,::1", no_proxy="localhost,127.0.0.1,::1")
+    # git over SSH tunnels through CONNECT, as in sandbox-runtime; it needs a netcat with -X.
+    address = url.removeprefix("http://")
+    env["GIT_SSH_COMMAND"] = f"ssh -o ProxyCommand='nc -X connect -x {address} %h %p'"
     return env
 
 
@@ -72,6 +83,10 @@ class DomainProxy:
     def __init__(self, domains: tuple[str, ...]):
         self.domains = tuple(normalize_domain(domain) for domain in domains)
         self.allow_private = _allow_private.get()
+        self.parents = urllib.request.getproxies_environment()  # the host's own proxies, if any
+        for scheme in ("http", "https"):
+            if scheme in self.parents and _parent_url(self.parents[scheme]).scheme != "http":
+                raise ValueError(f"only http:// parent proxies are supported, not {self.parents[scheme]}")
         self._lock = threading.Lock()
         self._listeners: list[socket.socket] = []
         self._threads: list[threading.Thread] = []
@@ -159,8 +174,15 @@ class DomainProxy:
                 return _reply(client, 400, str(error))
             if not domain_allowed(host, self.domains):
                 return _reply(client, 403, f"{host} is not an allowed domain")
+            parent = self._parent(host, tunnel=method == "CONNECT")
+            early = b""  # bytes the parent sent after its answer to CONNECT
             try:
-                upstream = checked_connection(host, port, CONNECT_TIMEOUT, allow_private=self.allow_private)
+                if parent is None:
+                    upstream = checked_connection(host, port, CONNECT_TIMEOUT, allow_private=self.allow_private)
+                elif method == "CONNECT":
+                    upstream, early = _tunnel(parent, host, port)
+                else:
+                    upstream = socket.create_connection((parent.hostname, parent.port or 80), CONNECT_TIMEOUT)
             except BlockedAddressError as error:
                 return _reply(client, 403, str(error))
             except OSError as error:
@@ -168,12 +190,14 @@ class DomainProxy:
             if not self._track(upstream):
                 return
             if method == "CONNECT":
-                client.sendall(b"HTTP/1.1 200 Connection Established\r\n\r\n")
+                client.sendall(b"HTTP/1.1 200 Connection Established\r\n\r\n" + early)
             else:
-                # Origin form for the server; one request per connection, so every
-                # later request on the client's connection is checked again.
+                # Origin form for the server, absolute form for a parent proxy; one request per
+                # connection, so every later request on the client's connection is checked again.
                 kept = [line for line in headers if line.split(b":", 1)[0].strip().lower() not in _HOP_HEADERS]
-                upstream.sendall(b"\r\n".join([f"{method} {path} {version}".encode("latin-1"), *kept,
+                kept += _proxy_authorization(parent)
+                request_target = path if parent is None else target
+                upstream.sendall(b"\r\n".join([f"{method} {request_target} {version}".encode("latin-1"), *kept,
                                                b"Connection: close", b"", b""]))
             if rest:
                 upstream.sendall(rest)
@@ -188,6 +212,44 @@ class DomainProxy:
                     with self._lock:
                         self._open.discard(sock)
                     _close(sock)
+
+
+    def _parent(self, host: str, *, tunnel: bool):
+        """The parent proxy for a request to `host`, or None to connect directly."""
+        url = self.parents.get("https" if tunnel else "http")
+        if url is None or urllib.request.proxy_bypass_environment(host, self.parents):
+            return None
+        return _parent_url(url)
+
+
+def _parent_url(url: str) -> urllib.parse.SplitResult:
+    return urllib.parse.urlsplit(url if "://" in url else f"http://{url}")
+
+
+def _proxy_authorization(parent) -> list[bytes]:
+    if parent is None or parent.username is None:
+        return []
+    credentials = f"{urllib.parse.unquote(parent.username)}:{urllib.parse.unquote(parent.password or '')}"
+    return [b"Proxy-Authorization: Basic " + base64.b64encode(credentials.encode())]
+
+
+def _tunnel(parent, host: str, port: int) -> tuple[socket.socket, bytes]:
+    """A connection to host:port through the parent proxy's CONNECT, and any bytes it sent early."""
+    sock = socket.create_connection((parent.hostname, parent.port or 80), CONNECT_TIMEOUT)
+    try:
+        sock.settimeout(CONNECT_TIMEOUT)
+        authority = f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
+        sock.sendall(b"\r\n".join([f"CONNECT {authority} HTTP/1.1".encode(), f"Host: {authority}".encode(),
+                                    *_proxy_authorization(parent), b"", b""]))
+        head, early = _read_head(sock)
+        status = head.split(b" ", 2)[1:2] if head else []
+        if status != [b"200"]:
+            answer = head.split(b"\r\n", 1)[0].decode("latin-1") if head else "no answer"
+            raise OSError(f"the host's proxy refused CONNECT: {answer}")
+        return sock, early
+    except BaseException:
+        sock.close()
+        raise
 
 
 def _target(method: str, target: str) -> tuple[str, int, str]:

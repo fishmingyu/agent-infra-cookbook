@@ -7,6 +7,14 @@ import pytest
 from agent.web import private_addresses_allowed
 
 
+@pytest.fixture(autouse=True)
+def no_host_proxy(monkeypatch):
+    """Tests see no proxy of the machine running them; those about a parent proxy set one."""
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+        monkeypatch.delenv(name.lower(), raising=False)
+
+
 @pytest.fixture
 def web():
     routes, requests = {}, []

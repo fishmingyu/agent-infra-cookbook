@@ -1,7 +1,9 @@
 """The domain proxy: sandboxed commands reach only allowed hosts, through the web tools' address checks."""
 
+import base64
 import contextvars
 import socket
+import threading
 
 import pytest
 
@@ -131,3 +133,95 @@ def test_close_ends_open_tunnels(web, proxy):
         assert sock.recv(65536).startswith(b"HTTP/1.1 200")
         made.close()
         assert sock.recv(65536) == b""
+
+
+@pytest.fixture
+def parent(monkeypatch):
+    """A parent proxy that records each request head and answers with `reply`."""
+    heads, state = [], {"reply": b"HTTP/1.1 200 Connection Established\r\n\r\nearly", "open": True}
+    server = socket.create_server(("127.0.0.1", 0))
+    server.settimeout(0.05)
+
+    def serve():
+        while state["open"]:
+            try:
+                conn, _ = server.accept()
+            except socket.timeout:
+                continue
+            conn.settimeout(5)
+            with conn:
+                head = b""
+                while b"\r\n\r\n" not in head:
+                    head += conn.recv(65536)
+                heads.append(head.split(b"\r\n\r\n")[0].decode())
+                conn.sendall(state["reply"])
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    url = f"http://user:p%40ss@127.0.0.1:{server.getsockname()[1]}"
+    monkeypatch.setenv("HTTPS_PROXY", url)
+    monkeypatch.setenv("HTTP_PROXY", url)
+    yield heads, state
+    state["open"] = False
+    thread.join()
+    server.close()
+
+
+def test_connect_goes_through_the_host_proxy_with_its_credentials(proxy, parent):
+    heads, _ = parent
+    port = proxy("pypi.org").tcp_port()
+    response = ask(("127.0.0.1", port), b"CONNECT pypi.org:443 HTTP/1.1\r\nProxy-Authorization: mine\r\n\r\n")
+    assert response == b"HTTP/1.1 200 Connection Established\r\n\r\nearly"
+    request_line, *headers = heads[0].split("\r\n")
+    assert request_line == "CONNECT pypi.org:443 HTTP/1.1"
+    assert headers == ["Host: pypi.org:443", "Proxy-Authorization: Basic " + base64.b64encode(b"user:p@ss").decode()]
+
+
+def test_plain_http_goes_to_the_host_proxy_in_absolute_form(proxy, parent):
+    heads, state = parent
+    state["reply"] = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"
+    port = proxy("pypi.org").tcp_port()
+    response = ask(("127.0.0.1", port), b"GET http://pypi.org/simple/ HTTP/1.1\r\nHost: pypi.org\r\n"
+                                        b"Proxy-Authorization: mine\r\n\r\n")
+    assert response.endswith(b"\r\n\r\nok")
+    request_line, *headers = heads[0].split("\r\n")
+    assert request_line == "GET http://pypi.org/simple/ HTTP/1.1"
+    assert "Connection: close" in headers and "Proxy-Authorization: mine" not in headers
+    assert any(header.startswith("Proxy-Authorization: Basic ") for header in headers)
+
+
+def test_the_allowlist_applies_before_the_host_proxy(proxy, parent):
+    heads, _ = parent
+    port = proxy("pypi.org").tcp_port()
+    assert ask(("127.0.0.1", port), b"CONNECT example.com:443 HTTP/1.1\r\n\r\n").startswith(b"HTTP/1.1 403")
+    assert heads == []
+
+
+def test_a_refusal_from_the_host_proxy_is_a_bad_gateway(proxy, parent):
+    _, state = parent
+    state["reply"] = b"HTTP/1.1 407 Proxy Authentication Required\r\n\r\n"
+    port = proxy("pypi.org").tcp_port()
+    response = ask(("127.0.0.1", port), b"CONNECT pypi.org:443 HTTP/1.1\r\n\r\n")
+    assert response.startswith(b"HTTP/1.1 502 Bad Gateway")
+    assert b"the host's proxy refused CONNECT: HTTP/1.1 407 Proxy Authentication Required" in response
+
+
+def test_no_proxy_hosts_are_reached_directly_with_the_address_checks(web, proxy, parent, monkeypatch):
+    base, routes, _ = web
+    heads, _ = parent
+    routes["/"] = (b"direct", {}, 200, 0)
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    port = proxy("127.0.0.1").tcp_port()
+    assert ask(("127.0.0.1", port), f"GET {base}/ HTTP/1.1\r\n\r\n".encode()).endswith(b"direct")
+    assert heads == []
+
+
+def test_only_http_parent_proxies_are_supported(monkeypatch):
+    monkeypatch.setenv("HTTPS_PROXY", "socks5://127.0.0.1:1080")
+    with pytest.raises(ValueError, match="only http:// parent proxies are supported"):
+        DomainProxy(("pypi.org",))
+
+
+def test_git_over_ssh_tunnels_through_the_proxy():
+    command = proxy_env("http://127.0.0.1:3128")["GIT_SSH_COMMAND"]
+    assert command == "ssh -o ProxyCommand='nc -X connect -x 127.0.0.1:3128 %h %p'"

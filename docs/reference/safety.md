@@ -166,9 +166,23 @@ How the command reaches the proxy differs:
 
 Allowing a domain trusts it with everything a command can read. A command
 allowed to reach `github.com` or `pastebin.com` can upload files there; package
-indexes and download hosts are the safer kind. Only HTTP and HTTPS go
-through the proxy: no DNS, SSH or other protocols. sandbox-runtime also runs
+indexes and download hosts are the safer kind.
+
+HTTP and HTTPS go through the proxy, and so does git over SSH: as in
+sandbox-runtime, `GIT_SSH_COMMAND` makes ssh reach the server through a
+`CONNECT` tunnel (`nc -X connect`, which needs OpenBSD netcat, as macOS and
+Ubuntu ship it), so `--allow-domain github.com` covers `git@github.com:...`
+too. Other protocols, DNS included, have no route; sandbox-runtime also runs
 a SOCKS proxy for those.
+
+Where the host reaches the internet only through a proxy, the domain proxy
+picks it up from `HTTPS_PROXY` (for `CONNECT`) and `HTTP_PROXY` (for plain
+HTTP) when it starts, honours `NO_PROXY`, and sends credentials in the proxy
+URL as `Proxy-Authorization`, as sandbox-runtime's `parentProxy` does. That
+parent resolves names, so it owns the address policy for what goes through it:
+the allowlist still applies first, but the private-address checks do not.
+Only `http://` parent proxies are supported. A refusal from the parent
+reaches the command as `502 Bad Gateway` with the parent's answer.
 
 ## bubblewrap and Seatbelt
 
