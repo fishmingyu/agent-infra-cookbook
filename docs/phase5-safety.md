@@ -112,9 +112,11 @@ The CLI offers `run_command` too: `--sandbox`, `--workspace`, `--write`,
 
 - Approval shows a call as the model sent it. It is only as careful as the
   person who reads it.
-- There is no system call filter (seccomp). Codex and sandbox-runtime use one
-  on Linux to refuse connections to Unix sockets; bubblewrap here only hides
-  `/run`, `/var/run` and `/mnt/wslg`, so a socket elsewhere can still be reached.
+- Under bubblewrap, no command can open a Unix socket, so programs that need
+  one fail with `Operation not permitted`: Docker and SSH agent clients, and
+  Python's `multiprocessing` with the `forkserver` start method, the default
+  on Linux since Python 3.14. Pipes and `socketpair()` keep working. The filter
+  covers x86_64 and aarch64; elsewhere bwrap is not available.
 - Inside a sandbox every file is readable, including `.env` in the workspace
   and `~/.ssh`; only writes are confined. What a command prints reaches the
   model provider.

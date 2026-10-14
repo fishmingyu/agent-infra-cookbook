@@ -1,7 +1,10 @@
 """Sandbox backends turn a command's argv into one that runs under their restrictions."""
 
 import os
+import shutil
+import socket
 import sys
+import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -9,8 +12,8 @@ from pathlib import Path
 import pytest
 
 from agent.command import command_tool, run
-from agent.sandbox import (BRIDGE, BRIDGE_PORT, Bubblewrap, Docker, Policy, Sandbox, Seatbelt, _resolv_conf,
-                           choose, seatbelt_profile)
+from agent.sandbox import (BRIDGE, BRIDGE_PORT, SECCOMP, Bubblewrap, Docker, Policy, Sandbox, Seatbelt,
+                           _resolv_conf, choose, seatbelt_profile)
 
 
 def contains(args, part):
@@ -69,7 +72,8 @@ def test_bwrap_mounts_a_read_only_workspace_and_cuts_the_network(tmp_path, monke
     assert Bubblewrap().wrap(["/bin/sh", "-c", "ls"], Policy(tmp_path), timeout=10) == [
         "bwrap", "--new-session", "--die-with-parent", "--ro-bind", "/", "/", "--dev", "/dev",
         "--tmpfs", "/tmp", "--ro-bind", ws, ws, "--tmpfs", "/run", "--unshare-user", "--unshare-pid", "--unshare-ipc",
-        "--unshare-net", "--proc", "/proc", "--chdir", ws, "--cap-drop", "ALL", "--", "/bin/sh", "-c", "ls"]
+        "--unshare-net", "--as-pid-1", "--proc", "/proc", "--chdir", ws, "--cap-drop", "ALL", "--",
+        sys.executable, "-I", str(SECCOMP), "--", "/bin/sh", "-c", "ls"]
 
 
 def test_bwrap_keeps_git_read_only_in_a_writable_workspace(tmp_path, monkeypatch):
@@ -97,8 +101,9 @@ def test_bwrap_with_domains_bridges_to_the_proxy_without_a_network(tmp_path, mon
         assert contains(args, ["--tmpfs", "/run", "--ro-bind", folder, folder])  # mounted after hidden directories
         assert contains(args, ["--setenv", "http_proxy", f"http://127.0.0.1:{BRIDGE_PORT}"])
         assert "--unshare-net" in args
-        assert args[args.index("--") + 1:] == [sys.executable, "-I", str(BRIDGE), str(socket_path),
-                                               str(BRIDGE_PORT), "--", "/bin/sh", "-c", "ls"]
+        assert args[args.index("--") + 1:] == [  # the bridge starts before the filter
+            sys.executable, "-I", str(BRIDGE), str(socket_path), str(BRIDGE_PORT), "--",
+            sys.executable, "-I", str(SECCOMP), "--", "/bin/sh", "-c", "ls"]
         first = sandbox._proxy
         sandbox.wrap(["true"], Policy(tmp_path, domains=("pypi.org",)), timeout=10)
         assert sandbox._proxy is first  # one proxy while the domains stay the same
@@ -269,3 +274,68 @@ def test_bwrap_hides_host_sockets(tmp_path, root):
               "test -r /etc/resolv.conf && echo resolv-ok")
     workspace = Path("/") if root else tmp_path
     assert run(script, Bubblewrap(), Policy(workspace))["stdout"].split() == ["0", "no-docker", "resolv-ok"]
+
+
+UNIX_PROBE = r"""
+import ctypes, errno, socket, sys
+
+try:
+    socket.socket(socket.AF_UNIX).connect(sys.argv[1])
+    print("unix", "connected")
+except PermissionError:
+    print("unix", "refused")
+a, b = socket.socketpair()
+a.sendall(b"x")
+print("socketpair", b.recv(1).decode())
+if sys.platform.startswith("linux"):
+    libc = ctypes.CDLL(None, use_errno=True)
+    refused = libc.syscall(425, 1, None) == -1 and ctypes.get_errno() == errno.EPERM
+    print("io_uring", "refused" if refused else "allowed")
+"""
+
+
+@pytest.mark.parametrize("backend", REAL)
+def test_unix_sockets_are_refused_wherever_they_are(sandboxes, backend):
+    # Outside the hidden directories, as Docker Desktop's ~/.docker/run/docker.sock is;
+    # in /tmp, since macOS limits socket paths to 104 bytes.
+    workspace = Path(tempfile.mkdtemp(dir="/tmp")).resolve()
+    try:
+        (workspace / "probe.py").write_text(UNIX_PROBE)
+        path = workspace / "host.sock"
+        with socket.socket(socket.AF_UNIX) as server:
+            server.bind(str(path))
+            server.listen()
+            command = f"{sys.executable} probe.py {path}"
+            assert run(command, Sandbox(), Policy(workspace))["stdout"].split()[:2] == ["unix", "connected"]
+            result = run(command, sandboxes(backend), Policy(workspace))
+    finally:
+        shutil.rmtree(workspace)
+    expected = ["unix", "refused", "socketpair", "x"] + (["io_uring", "refused"] if backend is Bubblewrap else [])
+    assert result["stdout"].split() == expected, result
+
+
+PROCESS_PROBE = r"""
+import os
+
+seen, exposed = 0, []
+for pid in filter(str.isdigit, os.listdir("/proc")):
+    seen += 1
+    if "Seccomp:\t2" in open(f"/proc/{pid}/status").read():
+        continue
+    try:
+        open(f"/proc/{pid}/mem", "rb").close()
+        exposed.append(pid)
+    except OSError:
+        pass
+print("processes", "seen" if seen else "none", "exposed", len(exposed))
+"""
+
+
+@needs_bwrap
+@pytest.mark.parametrize("domains", [(), ("example.com",)])
+def test_no_process_without_the_filter_is_open_to_the_command(tmp_path, sandboxes, domains):
+    # Rewriting the memory of a process without the filter, such as bubblewrap's
+    # init or the bridge, would let a command open Unix sockets through it.
+    (tmp_path / "probe.py").write_text(PROCESS_PROBE)
+    result = run(f"{sys.executable} probe.py", sandboxes(Bubblewrap), Policy(tmp_path, domains=domains))
+    assert result["stdout"].split() == ["processes", "seen", "exposed", "0"], result

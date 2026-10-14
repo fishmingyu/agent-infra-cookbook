@@ -135,7 +135,7 @@ How the command reaches the proxy differs:
 
 | Sandbox | Route to the proxy |
 |---|---|
-| bwrap | The network namespace has only a loopback interface. The proxy also listens on a Unix socket in a private temporary directory, mounted read-only into the sandbox; [bridge.py](../agent/bridge.py) starts first in the sandbox, listens on `127.0.0.1:3128` and copies each connection to that socket, as sandbox-runtime does with socat. |
+| bwrap | The network namespace has only a loopback interface. The proxy also listens on a Unix socket in a private temporary directory, mounted read-only into the sandbox; [bridge.py](../agent/bridge.py) starts first in the sandbox, before the seccomp filter, listens on `127.0.0.1:3128` and copies each connection to that socket, as sandbox-runtime does with socat. |
 | Seatbelt | The proxy listens on a free port on `127.0.0.1`, and the profile allows `network-outbound` to `localhost` on that port only. |
 
 Allowing a domain trusts it with everything a command can read. A command
@@ -154,12 +154,45 @@ bubblewrap mounts the root read-only, gives the command a fresh `/tmp`, and
 mounts the workspace after it: read-only, or writable with `.git` read-only so
 that a command cannot plant git hooks. It creates new user, PID and IPC
 namespaces, drops all capabilities and removes the network unless the policy
-allows it, as Codex does. It also hides `/run`, `/var/run` and `/mnt/wslg`. A
-read-only mount does not stop a program from connecting to a Unix socket, and
-the sockets there lead out of the sandbox: a session bus can start commands on
+allows it, as Codex does. `/etc/resolv.conf` stays readable.
+
+A read-only mount does not stop a program from connecting to a Unix socket,
+and some sockets lead out of any sandbox: a session bus can start commands on
 the host (`systemd-run --user`), `docker.sock` can start containers, and WSL's
-interop starts Windows programs such as `cmd.exe`, which no Linux sandbox
-confines. `/etc/resolv.conf` stays readable.
+interop starts Windows programs such as `cmd.exe`. As in Codex and
+sandbox-runtime, the command therefore starts under a seccomp filter,
+[seccomp.py](../agent/seccomp.py), that makes `socket(AF_UNIX, ...)` fail
+with `EPERM`, wherever the socket is:
+
+| System call | Under the filter |
+|---|---|
+| `socket` with `AF_UNIX` | `EPERM` |
+| `socket` with any other family | allowed; the network namespace decides |
+| `socketpair` | allowed, for pipes between related processes |
+| `io_uring_setup`, `io_uring_enter`, `io_uring_register` | `EPERM`, since io_uring can create sockets without `socket()` |
+| x32 system calls on x86_64 | `EPERM` |
+| another architecture's system calls, such as 32-bit code | the process is killed |
+| everything else | allowed |
+
+seccomp sees a system call's number and integer arguments, not the memory they
+point to, so it cannot tell one socket path from another. The filter is
+installed with `PR_SET_NO_NEW_PRIVS` in a small Python launcher that then
+becomes the command; everything the command starts inherits it, and nothing
+can remove it. Only x86_64 and aarch64 are supported, as in sandbox-runtime;
+elsewhere `Bubblewrap.available()` is false, so `auto` falls back to `none`
+and every command needs approval.
+
+A process without the filter in the same namespace would be a way around it:
+a command could rewrite its memory through `/proc/PID/mem` and open sockets
+from inside it. So the first process runs as PID 1 (`--as-pid-1`) instead of
+under bubblewrap's own init, and the domain allowlist's bridge, which needs a
+Unix socket and starts before the filter, makes itself non-dumpable: without
+`CAP_SYS_PTRACE`, which the sandbox drops, nothing can then trace it or open
+its memory. `/run`, `/var/run` and `/mnt/wslg` stay hidden as a second layer.
+
+Docker applies its default seccomp profile. Seatbelt's deny-by-default profile
+refuses Unix socket connections like any other, unless the whole network is
+allowed.
 
 Seatbelt runs `/usr/bin/sandbox-exec`, never one found on `PATH`, with a
 deny-by-default profile adapted from Codex: reads are allowed, writes go only

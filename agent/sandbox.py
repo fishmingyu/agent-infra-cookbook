@@ -10,8 +10,8 @@ restrictions, as Codex and Anthropic's sandbox-runtime do:
 
 Inside bwrap and Seatbelt the whole file system stays readable, as in Codex;
 Docker sees only the image and the workspace. Writes and the network follow a
-Policy. bwrap adds no seccomp filter, which Codex and sandbox-runtime use on
-Linux; Docker applies its default one.
+Policy. Under bwrap a seccomp filter refuses Unix sockets, as in Codex and
+sandbox-runtime (see agent/seccomp.py); Docker applies its default filter.
 
 The network is off, on, or limited to Policy.domains. With domains, bwrap and
 Seatbelt keep the command off the network except for a proxy on the host that
@@ -27,6 +27,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from agent import seccomp
 from agent.proxy import DomainProxy, normalize_domain, proxy_env
 from agent.web import _allow_private
 
@@ -84,10 +85,11 @@ class Sandbox:
 
 # Unix sockets live here: session buses, docker.sock, and on WSL the interop that starts
 # Windows programs outside any Linux sandbox. A read-only mount does not stop connect() on
-# a socket, and Codex and sandbox-runtime block it with seccomp; hiding them is the substitute.
+# a socket; the seccomp filter does, and hiding these directories is a second layer.
 HIDDEN_DIRS = (Path("/run"), Path("/var/run"), Path("/mnt/wslg"))
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"  # never one found on PATH, where another program could stand in
 BRIDGE = Path(__file__).with_name("bridge.py")
+SECCOMP = Path(__file__).with_name("seccomp.py")
 BRIDGE_PORT = 3128  # where bridge.py listens inside bubblewrap's network namespace
 
 
@@ -115,12 +117,18 @@ class Bubblewrap(Sandbox):
 
     The root is read-only, /tmp is a fresh tmpfs, and the workspace is mounted
     after it: read-only, or writable with .git read-only so that a command cannot
-    plant git hooks. /run, /var/run and /mnt/wslg are hidden, since their Unix
-    sockets lead out of any sandbox. New user, PID and IPC namespaces; a network
-    namespace with only a loopback interface unless the policy allows the network.
+    plant git hooks. New user, PID and IPC namespaces; a network namespace with
+    only a loopback interface unless the policy allows the network.
+
+    Unix sockets lead out of any sandbox, so seccomp.py starts the command
+    under a filter that refuses them, and /run, /var/run and /mnt/wslg are
+    hidden as well. The first process runs as PID 1 (--as-pid-1), so that no
+    process without the filter, such as bubblewrap's own init, shares the
+    namespace with the command.
 
     With domains, the proxy's Unix socket is mounted in and bridge.py, started
-    first, serves it on 127.0.0.1:3128 inside the namespace.
+    before the filter and unreadable to the command, serves it on
+    127.0.0.1:3128 inside the namespace.
     """
 
     name = "bwrap"
@@ -132,8 +140,9 @@ class Bubblewrap(Sandbox):
 
     def available(self) -> bool:
         path = shutil.which(self.binary)  # user namespaces can be disabled even where bwrap is installed
-        return (sys.platform.startswith("linux") and path is not None
-                and _succeeds([path, "--ro-bind", "/", "/", "--unshare-user", "--", "true"]))
+        return (sys.platform.startswith("linux") and path is not None and seccomp.supported()
+                and _succeeds([path, "--ro-bind", "/", "/", "--unshare-user", "--",
+                               sys.executable, "-I", str(SECCOMP), "--", "true"]))
 
     def wrap(self, argv: list[str], policy: Policy, *, timeout: float) -> list[str]:
         workspace = str(policy.workspace)
@@ -148,6 +157,7 @@ class Bubblewrap(Sandbox):
         for path in _hidden_dirs():
             args += ["--tmpfs", path]
         args += _resolv_conf()
+        argv = [sys.executable, "-I", str(SECCOMP), "--", *argv]
         if policy.domains:
             # After the hidden directories and /tmp, either of which may hold it.
             socket_path = self._proxy_for(policy).unix_path()
@@ -158,7 +168,7 @@ class Bubblewrap(Sandbox):
         args += ["--unshare-user", "--unshare-pid", "--unshare-ipc"]
         if not policy.network:
             args.append("--unshare-net")
-        return args + ["--proc", "/proc", "--chdir", workspace, "--cap-drop", "ALL", "--", *argv]
+        return args + ["--as-pid-1", "--proc", "/proc", "--chdir", workspace, "--cap-drop", "ALL", "--", *argv]
 
 
 # Adapted from Codex's seatbelt_base_policy.sbpl and seatbelt_network_policy.sbpl
