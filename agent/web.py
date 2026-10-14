@@ -66,7 +66,8 @@ _allow_private = contextvars.ContextVar("allow_private", default=False)
 def private_addresses_allowed():
     """Let the web tools reach private and local addresses, such as a local test server.
 
-    Link-local and cloud metadata addresses stay blocked, as in LangChain.
+    A sandbox domain proxy started here reaches them too. Link-local and cloud
+    metadata addresses stay blocked, as in LangChain.
     """
     token = _allow_private.set(True)
     try:
@@ -114,7 +115,16 @@ def _check_host(host: str, allow_private: bool) -> None:
 def _connect(address, timeout, source_address=None) -> socket.socket:
     """socket.create_connection, but only to addresses checked here."""
     host, port = address
-    allow_private = _allow_private.get()
+    return checked_connection(host, port, timeout, allow_private=_allow_private.get(),
+                              source_address=source_address)
+
+
+def checked_connection(host: str, port: int, timeout: float | None, *, allow_private: bool = False,
+                       source_address=None) -> socket.socket:
+    """A TCP connection to `host`, refused with BlockedAddressError unless every address it resolves to is public.
+
+    The web tools and the sandbox's domain proxy connect through it.
+    """
     _check_host(host, allow_private)
     resolved = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     for *_, sockaddr in resolved:

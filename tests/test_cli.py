@@ -497,6 +497,24 @@ def test_network_access_makes_every_command_ask(tmp_path, monkeypatch, capsys):
     assert "Approve tool 1? [y/N] " in out and "rejected by user" in out
 
 
+class Filtering(Isolated):
+    filters_domains = True
+
+
+def test_allowed_domains_run_commands_without_asking(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr("agent.__main__.choose", lambda name, **kwargs: Filtering())
+    requests = []
+    replies = command_reply("echo hi")
+    monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: requests.append(kwargs) or iter(next(replies)))
+    monkeypatch.setattr("sys.stdin", StringIO("Say hi.\n/exit\n"))
+    assert main(["--workspace", str(tmp_path), "--allow-domain", "PyPI.org", "--allow-domain", "*.github.com"]) == 0
+    out = capsys.readouterr().out
+    assert "read-only, network only to pypi.org, *.github.com." in out
+    assert "Approve" not in out and '"stdout": "hi\\n"' in out
+    tool = next(t for t in requests[0]["tools"] if t["function"]["name"] == "run_command")
+    assert "pypi.org, *.github.com" in tool["function"]["description"]
+
+
 def test_a_relative_workspace_is_resolved(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("sys.stdin", StringIO("/exit\n"))
@@ -507,6 +525,9 @@ def test_a_relative_workspace_is_resolved(tmp_path, monkeypatch, capsys):
 @pytest.mark.parametrize("argv, message", [
     (["--sandbox", "bwrap"], "the bwrap sandbox is not available here"),
     (["--workspace", "/nonexistent/agent-workspace"], "is not a directory"),
+    (["--sandbox", "none", "--allow-domain", "pypi.org"], "the none sandbox cannot limit the network to domains"),
+    (["--sandbox", "none", "--allow-domain", "https://pypi.org"], "is not a domain such as example.com"),
+    (["--sandbox", "none", "--network", "--allow-domain", "pypi.org"], "already reaches every domain"),
 ])
 def test_a_sandbox_that_cannot_be_used_stops_the_cli(argv, message, monkeypatch, capsys):
     monkeypatch.setattr("builtins.input", lambda *args: pytest.fail("must stop before input"))

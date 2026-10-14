@@ -43,6 +43,7 @@ def run(command: str, sandbox: Sandbox, policy: Policy, *, timeout: float = DEFA
         raise ValueError("command must be a nonempty string")
     if type(timeout) not in (int, float) or not math.isfinite(timeout) or not 0 < timeout <= MAX_TIMEOUT:
         raise ValueError(f"timeout must be a number of seconds in (0, {MAX_TIMEOUT}]")
+    _check_domains(sandbox, policy)
     argv = sandbox.wrap(["/bin/sh", "-c", command], policy, timeout=timeout)
     process = subprocess.Popen(argv, cwd=policy.workspace, env=command_env(), stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
@@ -63,15 +64,25 @@ def run(command: str, sandbox: Sandbox, policy: Policy, *, timeout: float = DEFA
 
 
 def command_tool(sandbox: Sandbox, policy: Policy) -> Tool:
-    """The run_command tool. It needs approval unless the sandbox isolates commands from the network."""
+    """The run_command tool. It needs approval unless the sandbox isolates commands from the open network.
+
+    A domain allowlist counts as isolation: commands reach only those domains, through a proxy.
+    """
     if not AVAILABLE:
         raise OSError("run_command needs a POSIX system with /bin/sh")
+    _check_domains(sandbox, policy)
     needs_approval = not sandbox.isolated or policy.network
     if sandbox.isolated:
         access = "writable except .git" if policy.writable else "read-only"
-        network = "reachable" if policy.network else "unreachable"
+        if policy.network:
+            network = "the network is reachable"
+        elif policy.domains:
+            network = (f"only these domains are reachable, over HTTP and HTTPS through a proxy: "
+                       f"{', '.join(policy.domains)}")
+        else:
+            network = "the network is unreachable"
         where = (f"in a {sandbox.name} sandbox: the workspace {policy.workspace} is {access}, "
-                 f"other files are read-only and the network is {network}")
+                 f"other files are read-only and {network}")
     else:
         where = f"in {policy.workspace} without a sandbox"
     if needs_approval:
@@ -88,6 +99,11 @@ def command_tool(sandbox: Sandbox, policy: Policy) -> Tool:
         return run(command, sandbox, policy, timeout=timeout)
 
     return Tool("run_command", description, parameters, run_command, needs_approval)
+
+
+def _check_domains(sandbox: Sandbox, policy: Policy) -> None:
+    if policy.domains and not sandbox.filters_domains:
+        raise ValueError(f"the {sandbox.name} sandbox cannot limit the network to domains; use bwrap or seatbelt")
 
 
 class _Capture:

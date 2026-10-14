@@ -12,6 +12,10 @@ Inside bwrap and Seatbelt the whole file system stays readable, as in Codex;
 Docker sees only the image and the workspace. Writes and the network follow a
 Policy. bwrap adds no seccomp filter, which Codex and sandbox-runtime use on
 Linux; Docker applies its default one.
+
+The network is off, on, or limited to Policy.domains. With domains, bwrap and
+Seatbelt keep the command off the network except for a proxy on the host that
+checks each request's host (see agent/proxy.py), as sandbox-runtime does.
 """
 
 import math
@@ -23,12 +27,16 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from agent.proxy import DomainProxy, normalize_domain, proxy_env
+from agent.web import _allow_private
+
 
 @dataclass(frozen=True)
 class Policy:
     workspace: Path         # where commands start; the only place they may write
     writable: bool = False  # False is Codex's read-only mode; True its workspace-write
-    network: bool = False
+    network: bool = False   # True reaches every host
+    domains: tuple[str, ...] = ()  # without network, reach only these, such as "pypi.org" or "*.github.com"
 
     def __post_init__(self):
         if not isinstance(self.workspace, Path) or not self.workspace.is_absolute():
@@ -37,13 +45,20 @@ class Policy:
             raise ValueError(f"workspace {self.workspace} is not a directory")
         if not isinstance(self.writable, bool) or not isinstance(self.network, bool):
             raise ValueError("writable and network must be bools")
+        if not isinstance(self.domains, (tuple, list)):
+            raise ValueError("domains must be a tuple of domain names")
+        object.__setattr__(self, "domains", tuple(dict.fromkeys(normalize_domain(d) for d in self.domains)))
+        if self.network and self.domains:
+            raise ValueError("network=True already reaches every domain; give domains without it")
 
 
 class Sandbox:
     """No sandbox: commands run as they are, so each one needs approval."""
 
     name = "none"
-    isolated = False  # True when the backend confines writes and network access
+    isolated = False         # True when the backend confines writes and network access
+    filters_domains = False  # True when it can limit the network to Policy.domains
+    _proxy = None
 
     def available(self) -> bool:
         return True
@@ -53,7 +68,18 @@ class Sandbox:
         return list(argv)
 
     def close(self) -> None:
-        """Release what the backend holds, such as a container."""
+        """Release what the backend holds, such as a container or a domain proxy."""
+        if self._proxy is not None:
+            self._proxy.close()
+            self._proxy = None
+
+    def _proxy_for(self, policy: Policy) -> DomainProxy:
+        """The proxy for the policy's domains: started on first use, replaced when they change."""
+        wanted = (policy.domains, _allow_private.get())
+        if self._proxy is None or (self._proxy.domains, self._proxy.allow_private) != wanted:
+            Sandbox.close(self)
+            self._proxy = DomainProxy(policy.domains)
+        return self._proxy
 
 
 # Unix sockets live here: session buses, docker.sock, and on WSL the interop that starts
@@ -61,6 +87,8 @@ class Sandbox:
 # a socket, and Codex and sandbox-runtime block it with seccomp; hiding them is the substitute.
 HIDDEN_DIRS = (Path("/run"), Path("/var/run"), Path("/mnt/wslg"))
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"  # never one found on PATH, where another program could stand in
+BRIDGE = Path(__file__).with_name("bridge.py")
+BRIDGE_PORT = 3128  # where bridge.py listens inside bubblewrap's network namespace
 
 
 def _hidden_dirs() -> list[str]:
@@ -89,11 +117,15 @@ class Bubblewrap(Sandbox):
     after it: read-only, or writable with .git read-only so that a command cannot
     plant git hooks. /run, /var/run and /mnt/wslg are hidden, since their Unix
     sockets lead out of any sandbox. New user, PID and IPC namespaces; a network
-    namespace without interfaces unless the policy allows the network.
+    namespace with only a loopback interface unless the policy allows the network.
+
+    With domains, the proxy's Unix socket is mounted in and bridge.py, started
+    first, serves it on 127.0.0.1:3128 inside the namespace.
     """
 
     name = "bwrap"
     isolated = True
+    filters_domains = True
 
     def __init__(self, binary: str = "bwrap"):
         self.binary = binary
@@ -116,6 +148,13 @@ class Bubblewrap(Sandbox):
         for path in _hidden_dirs():
             args += ["--tmpfs", path]
         args += _resolv_conf()
+        if policy.domains:
+            # After the hidden directories and /tmp, either of which may hold it.
+            socket_path = self._proxy_for(policy).unix_path()
+            args += ["--ro-bind", str(socket_path.parent), str(socket_path.parent)]
+            for name, value in proxy_env(f"http://127.0.0.1:{BRIDGE_PORT}").items():
+                args += ["--setenv", name, value]
+            argv = [sys.executable, "-I", str(BRIDGE), str(socket_path), str(BRIDGE_PORT), "--", *argv]
         args += ["--unshare-user", "--unshare-pid", "--unshare-ipc"]
         if not policy.network:
             args.append("--unshare-net")
@@ -162,8 +201,11 @@ _SEATBELT_NETWORK = """(allow network-outbound)
 """
 
 
-def seatbelt_profile(policy: Policy) -> str:
-    """A deny-by-default profile; paths arrive as -D parameters, never as profile text."""
+def seatbelt_profile(policy: Policy, proxy_port: int | None = None) -> str:
+    """A deny-by-default profile; paths arrive as -D parameters, never as profile text.
+
+    With `proxy_port`, the only connections allowed go to that port on localhost.
+    """
     read_only = "" if policy.writable else _SEATBELT_READ_ONLY
     profile = _SEATBELT_BASE + "".join(_SEATBELT_TMP.format(tmp=tmp, read_only=read_only)
                                        for tmp in ("TMP", "SYSTEM_TMP"))
@@ -171,6 +213,8 @@ def seatbelt_profile(policy: Policy) -> str:
         profile += _SEATBELT_WORKSPACE
     if policy.network:
         profile += _SEATBELT_NETWORK
+    elif proxy_port is not None:
+        profile += f'(allow network-outbound (remote ip "localhost:{int(proxy_port)}"))\n'
     return profile
 
 
@@ -178,11 +222,13 @@ class Seatbelt(Sandbox):
     """sandbox-exec with a profile adapted from Codex.
 
     Reads are allowed; writes only to the temporary directories and, when
-    writable, the workspace, never .git; the network only when allowed.
+    writable, the workspace, never .git; the network only when allowed, or only
+    the domain proxy's port when the policy has domains.
     """
 
     name = "seatbelt"
     isolated = True
+    filters_domains = True
 
     def available(self) -> bool:
         return sys.platform == "darwin" and os.access(SANDBOX_EXEC, os.X_OK)
@@ -191,7 +237,11 @@ class Seatbelt(Sandbox):
         workspace = os.path.realpath(policy.workspace)  # Seatbelt matches resolved paths: /tmp is /private/tmp
         params = {"WORKSPACE": workspace, "GIT": os.path.join(workspace, ".git"),
                   "TMP": os.path.realpath(tempfile.gettempdir()), "SYSTEM_TMP": "/private/tmp"}
-        return [SANDBOX_EXEC, "-p", seatbelt_profile(policy),
+        port = self._proxy_for(policy).tcp_port() if policy.domains else None
+        if port is not None:  # sandbox-exec cannot set variables, so env does
+            argv = ["/usr/bin/env", *(f"{name}={value}" for name, value
+                                      in proxy_env(f"http://127.0.0.1:{port}").items()), *argv]
+        return [SANDBOX_EXEC, "-p", seatbelt_profile(policy, port),
                 *(f"-D{key}={value}" for key, value in params.items()), "--", *argv]
 
 
@@ -234,6 +284,7 @@ class Docker(Sandbox):
                 "timeout", "-s", "KILL", str(math.ceil(timeout) + 1), *argv]
 
     def close(self) -> None:
+        super().close()
         if self._container is not None:
             subprocess.run([self.binary, "stop", "-t", "0", self._container], capture_output=True, timeout=60)
             self._container = None

@@ -104,11 +104,45 @@ sandbox; only a wider policy lets it through.
 
 A sandbox only wraps the command's argv. The `none` backend runs it as it is,
 so every command needs approval. With a sandbox, a command runs without
-approval only while the network is off: every file is readable inside the
-sandbox, so a command with network access could send `.env` or `~/.ssh`
-away. Claude Code's sandbox prevents that with a proxy and a domain
-allowlist; here approval stands in for it. On Windows, which has no
-`/bin/sh`, `run_command` is not available.
+approval unless it may reach the whole network: every file is readable inside
+the sandbox, so a command with network access could send `.env` or `~/.ssh`
+anywhere. A domain allowlist narrows where it could send them, as in Claude
+Code's sandbox; see below. On Windows, which has no `/bin/sh`, `run_command`
+is not available.
+
+## Domain allowlist
+
+`Policy(workspace, domains=(...))` lets commands reach only the listed hosts.
+`example.com` matches that host, `*.example.com` its subdomains but not
+`example.com` itself; case and a trailing dot do not matter, and ports are not
+restricted. `network=True` with domains is an error, since it already reaches
+every host. Only bwrap and Seatbelt support it; `command_tool()` refuses
+domains with `none`, which cannot confine anything, and with Docker.
+
+The command gets no network of its own. Instead a proxy on the host,
+[proxy.py](../agent/proxy.py), started on the first command and stopped by
+`sandbox.close()`, reads the host from each request before connecting:
+`CONNECT host:port` for HTTPS and other tunnels, `GET http://host/...` for
+plain HTTP, which it forwards with `Connection: close` so that every request
+is checked. An allowed host is reached through the same address checks as
+the web tools, so a domain that resolves to a private or metadata address is
+still refused. Other requests get `403 Forbidden` with a one-line reason.
+`HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY`, in both cases since curl reads
+only `http_proxy`, point at the proxy, and `NO_PROXY` keeps `localhost` inside
+the sandbox. A program that ignores these variables cannot connect at all.
+
+How the command reaches the proxy differs:
+
+| Sandbox | Route to the proxy |
+|---|---|
+| bwrap | The network namespace has only a loopback interface. The proxy also listens on a Unix socket in a private temporary directory, mounted read-only into the sandbox; [bridge.py](../agent/bridge.py) starts first in the sandbox, listens on `127.0.0.1:3128` and copies each connection to that socket, as sandbox-runtime does with socat. |
+| Seatbelt | The proxy listens on a free port on `127.0.0.1`, and the profile allows `network-outbound` to `localhost` on that port only. |
+
+Allowing a domain trusts it with everything a command can read. A command
+allowed to reach `github.com` or `pastebin.com` can upload files there; package
+indexes and download hosts are the safer kind. Only HTTP and HTTPS go
+through the proxy: no DNS, SSH or other protocols. sandbox-runtime also runs
+a SOCKS proxy for those.
 
 ## bubblewrap and Seatbelt
 
@@ -168,6 +202,7 @@ docker rm -f $(docker ps -aq --filter label=agent-infra-cookbook=1)
 | `--workspace DIR` | current directory | where commands start |
 | `--write` | off | let commands write to the workspace, except `.git` |
 | `--network` | off | let commands reach the network; each then needs approval |
+| `--allow-domain DOMAIN` | none | let commands reach `DOMAIN` (or `*.DOMAIN`) through the proxy, without approval; repeatable; bwrap and Seatbelt |
 | `--docker-image IMAGE` | `python:3.12-slim` | for `--sandbox docker` |
 
 It says where commands run when it starts, for example

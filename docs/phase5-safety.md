@@ -89,10 +89,23 @@ finally:
 | Sandbox | Isolation | Needs approval |
 | --- | --- | --- |
 | `none` | none | every command |
-| `bwrap`, `seatbelt`, `docker` | writes outside the workspace, host sockets and, by default, the network | only when the network is allowed |
+| `bwrap`, `seatbelt`, `docker` | writes outside the workspace, host sockets and, by default, the network | only when the whole network is allowed |
+
+Between no network and all of it, `Policy(..., domains=("pypi.org", "*.github.com"))`
+lets bwrap and Seatbelt commands reach only those hosts, without approval. The
+command still has no network of its own; `HTTP_PROXY` and `HTTPS_PROXY` point
+at a proxy on the host that checks each request's host, as in Claude Code's
+sandbox:
+
+```text
+$ curl -sS https://example.com
+curl: (56) CONNECT tunnel failed, response 403
+$ curl -sS --noproxy '*' https://pypi.org
+curl: (6) Could not resolve host: pypi.org
+```
 
 The CLI offers `run_command` too: `--sandbox`, `--workspace`, `--write`,
-`--network` and `--docker-image` configure it, and it asks
+`--network`, `--allow-domain` and `--docker-image` configure it, and it asks
 `Approve tool N? [y/N]` before a call that needs approval.
 
 ## Boundaries
@@ -105,20 +118,22 @@ The CLI offers `run_command` too: `--sandbox`, `--workspace`, `--write`,
 - Inside a sandbox every file is readable, including `.env` in the workspace
   and `~/.ssh`; only writes are confined. What a command prints reaches the
   model provider.
-- Command network access is all or nothing. sandbox-runtime routes it through
-  a proxy with a domain allowlist; here a command with network access needs
-  approval instead.
+- An allowed domain is trusted with everything the command can read: a
+  command allowed to reach `github.com` can upload `~/.ssh` to a gist. Allow
+  hosts that only serve downloads where you can. Only HTTP and HTTPS go
+  through the proxy; Docker has no domain allowlist.
 - The `none` backend has no limit but the timeout; LangChain also limits CPU
   time and memory.
-- The web tools connect directly and ignore proxy settings, so they do not
-  work where only a proxy reaches the internet.
+- The web tools and the domain proxy connect directly and ignore proxy
+  settings, so they do not work where only a proxy reaches the internet.
 - Fetched pages and command output can carry prompt injection. Nothing here
   detects it; the layers above only limit what a misled model can do.
 
 Read [tools.py](../agent/tools.py) for approval, [web.py](../agent/web.py) for
-address checks, and [command.py](../agent/command.py) and
-[sandbox.py](../agent/sandbox.py) for commands. CI runs the real bubblewrap
-and Docker sandboxes on Linux and Seatbelt on macOS. The
+address checks, [command.py](../agent/command.py) and
+[sandbox.py](../agent/sandbox.py) for commands, and
+[proxy.py](../agent/proxy.py) for the domain allowlist. CI runs the real
+bubblewrap and Docker sandboxes on Linux and Seatbelt on macOS. The
 [safety reference](reference/safety.md) has the exact rules, each sandbox's
 mounts and flags, the CLI options and the comparison with other SDKs.
 Further extensions are listed in the [roadmap](../ROADMAP.md).

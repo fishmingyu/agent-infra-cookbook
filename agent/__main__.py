@@ -105,7 +105,12 @@ def _sandbox_status(sandbox: Sandbox, policy: Policy) -> str:
     if not sandbox.isolated:
         return f"Commands run without a sandbox in {policy.workspace}; each one needs approval."
     access = "writable" if policy.writable else "read-only"
-    network = "network on, so each command needs approval" if policy.network else "no network"
+    if policy.network:
+        network = "network on, so each command needs approval"
+    elif policy.domains:
+        network = f"network only to {', '.join(policy.domains)}"
+    else:
+        network = "no network"
     return f"Commands run in {sandbox.name}: workspace {policy.workspace} {access}, {network}."
 
 
@@ -174,6 +179,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="let commands write to the workspace, except .git")
     parser.add_argument("--network", action="store_true",
                         help="let commands reach the network; each command then needs approval")
+    parser.add_argument("--allow-domain", action="append", default=[], metavar="DOMAIN",
+                        help="let commands reach DOMAIN (or *.DOMAIN for its subdomains) through a proxy, "
+                             "without approval; repeatable; bwrap and seatbelt only")
     parser.add_argument("--docker-image", default=DEFAULT_DOCKER_IMAGE,
                         help=f"image for --sandbox docker (default: {DEFAULT_DOCKER_IMAGE})")
     args = parser.parse_args(argv)
@@ -186,7 +194,8 @@ def main(argv: list[str] | None = None) -> int:
         agent = Agent.from_files(model=args.model, tools_path=args.tools,
                                  system_prompt_path=args.system_prompt, context_window=args.context_window)
         if shell_command.AVAILABLE:
-            policy = Policy(args.workspace.resolve(), writable=args.write, network=args.network)
+            policy = Policy(args.workspace.resolve(), writable=args.write, network=args.network,
+                            domains=tuple(args.allow_domain))
             sandbox = choose(args.sandbox, docker_image=args.docker_image)
             agent.tools = ToolRegistry([*agent.tools, shell_command.command_tool(sandbox, policy)])
             print(_sandbox_status(sandbox, policy))

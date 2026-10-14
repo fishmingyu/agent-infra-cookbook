@@ -8,8 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from agent.command import run
-from agent.sandbox import Bubblewrap, Policy, Seatbelt, _resolv_conf, choose, seatbelt_profile
+from agent.command import command_tool, run
+from agent.sandbox import (BRIDGE, BRIDGE_PORT, Bubblewrap, Docker, Policy, Sandbox, Seatbelt, _resolv_conf,
+                           choose, seatbelt_profile)
 
 
 def contains(args, part):
@@ -35,6 +36,30 @@ def test_policy_needs_an_absolute_existing_directory(tmp_path):
         Policy(tmp_path, writable="yes")
 
 
+def test_policy_domains_are_normalized_and_exclude_the_whole_network(tmp_path):
+    assert Policy(tmp_path, domains=["PyPI.org", "*.github.com", "pypi.org."]).domains == ("pypi.org", "*.github.com")
+    with pytest.raises(ValueError, match="already reaches every domain"):
+        Policy(tmp_path, network=True, domains=("pypi.org",))
+    for domains in ("pypi.org", ("https://pypi.org",)):
+        with pytest.raises(ValueError):
+            Policy(tmp_path, domains=domains)
+
+
+@pytest.mark.parametrize("sandbox", [Sandbox(), Docker()])
+def test_only_bwrap_and_seatbelt_limit_the_network_to_domains(tmp_path, sandbox):
+    with pytest.raises(ValueError, match="cannot limit the network to domains"):
+        command_tool(sandbox, Policy(tmp_path, domains=("pypi.org",)))
+    with pytest.raises(ValueError, match="cannot limit the network to domains"):
+        run("true", sandbox, Policy(tmp_path, domains=("pypi.org",)))
+
+
+def test_a_domain_allowlist_runs_without_approval_and_names_the_domains(tmp_path):
+    tool = command_tool(Bubblewrap(), Policy(tmp_path, domains=("pypi.org", "*.github.com")))
+    assert tool.needs_approval is False
+    assert "only these domains are reachable, over HTTP and HTTPS through a proxy: pypi.org, *.github.com" \
+        in tool.description
+
+
 # ---- bubblewrap ----
 
 def test_bwrap_mounts_a_read_only_workspace_and_cuts_the_network(tmp_path, monkeypatch):
@@ -58,6 +83,30 @@ def test_bwrap_keeps_git_read_only_in_a_writable_workspace(tmp_path, monkeypatch
                            "--tmpfs", "/run", "--tmpfs", "/mnt/wslg", "--ro-bind", stub, stub])
     assert args.index("/tmp") < args.index(ws)  # the workspace is mounted after the /tmp that may hold it
     assert "--unshare-net" not in args
+
+
+def test_bwrap_with_domains_bridges_to_the_proxy_without_a_network(tmp_path, monkeypatch):
+    monkeypatch.setattr("agent.sandbox._hidden_dirs", lambda: ["/run"])
+    monkeypatch.setattr("agent.sandbox._resolv_conf", lambda: [])
+    sandbox = Bubblewrap()
+    try:
+        args = sandbox.wrap(["/bin/sh", "-c", "ls"], Policy(tmp_path, domains=("pypi.org",)), timeout=10)
+        socket_path = sandbox._proxy.unix_path()
+        folder = str(socket_path.parent)
+        assert sandbox._proxy.domains == ("pypi.org",) and socket_path.exists()
+        assert contains(args, ["--tmpfs", "/run", "--ro-bind", folder, folder])  # mounted after hidden directories
+        assert contains(args, ["--setenv", "http_proxy", f"http://127.0.0.1:{BRIDGE_PORT}"])
+        assert "--unshare-net" in args
+        assert args[args.index("--") + 1:] == [sys.executable, "-I", str(BRIDGE), str(socket_path),
+                                               str(BRIDGE_PORT), "--", "/bin/sh", "-c", "ls"]
+        first = sandbox._proxy
+        sandbox.wrap(["true"], Policy(tmp_path, domains=("pypi.org",)), timeout=10)
+        assert sandbox._proxy is first  # one proxy while the domains stay the same
+        sandbox.wrap(["true"], Policy(tmp_path, domains=("example.com",)), timeout=10)
+        assert sandbox._proxy is not first and not socket_path.exists()
+    finally:
+        sandbox.close()
+    assert sandbox._proxy is None
 
 
 def test_resolv_conf_stays_readable_when_it_points_into_a_hidden_directory(tmp_path, monkeypatch):
@@ -93,6 +142,21 @@ def test_seatbelt_profile_follows_the_policy(tmp_path, writable, network):
     assert profile.count('(require-not (subpath (param "WORKSPACE")))') == (0 if writable else 2)
     assert profile.count('(require-not (subpath (param "GIT")))') == (3 if writable else 2)
     assert ("(allow network-outbound)" in profile) is network
+
+
+def test_seatbelt_with_domains_reaches_only_the_proxy_port(tmp_path):
+    sandbox = Seatbelt()
+    try:
+        args = sandbox.wrap(["/bin/sh", "-c", "ls"], Policy(tmp_path, domains=("pypi.org",)), timeout=10)
+        port = sandbox._proxy.tcp_port()
+        profile = args[2]
+        assert f'(allow network-outbound (remote ip "localhost:{port}"))' in profile
+        assert "(allow network-outbound)" not in profile and "system-socket" not in profile
+        tail = args[args.index("--") + 1:]
+        assert tail[0] == "/usr/bin/env" and f"http_proxy=http://127.0.0.1:{port}" in tail
+        assert tail[-3:] == ["/bin/sh", "-c", "ls"]
+    finally:
+        sandbox.close()
 
 
 # ---- choosing ----
@@ -155,11 +219,44 @@ def test_a_read_only_workspace_refuses_writes(tmp_path, sandboxes, backend):
     assert ("Read-only file system" if backend is Bubblewrap else "Operation not permitted") in result["stderr"]
 
 
+@pytest.mark.parametrize("domains", [(), ("example.com",)])
 @pytest.mark.parametrize("backend", REAL)
-def test_the_timeout_ends_the_sandbox(tmp_path, sandboxes, backend):
+def test_the_timeout_ends_the_sandbox(tmp_path, sandboxes, backend, domains):
     started = time.monotonic()
-    assert run("sleep 30", sandboxes(backend), Policy(tmp_path), timeout=0.5)["timed_out"]
+    assert run("sleep 30", sandboxes(backend), Policy(tmp_path, domains=domains), timeout=0.5)["timed_out"]
     assert time.monotonic() - started < 5
+
+
+PROBE = r"""
+import os, socket, sys
+
+host, port = os.environ["http_proxy"].removeprefix("http://").rsplit(":", 1)
+
+def ask(line):
+    with socket.create_connection((host, int(port)), 5) as sock:
+        sock.sendall(line.encode() + b"\r\n\r\n")
+        return sock.recv(65536).split()[1].decode()
+
+target = sys.argv[1]
+print("allowed", ask(f"GET http://{target}/hello HTTP/1.1"))
+print("denied", ask("CONNECT example.com:443 HTTP/1.1"))
+try:
+    socket.create_connection(("127.0.0.1", int(target.rsplit(":", 1)[1])), 2)
+    print("direct", "open")
+except OSError:
+    print("direct", "blocked")
+"""
+
+
+@pytest.mark.parametrize("backend", REAL)
+def test_allowed_domains_are_reached_only_through_the_proxy(tmp_path, web, sandboxes, backend):
+    base, routes, requests = web
+    routes["/hello"] = (b"hi", {}, 200, 0)
+    (tmp_path / "probe.py").write_text(PROBE)
+    target = base.removeprefix("http://")
+    result = run(f"{sys.executable} probe.py {target}", sandboxes(backend), Policy(tmp_path, domains=("127.0.0.1",)))
+    assert result["stdout"].split() == ["allowed", "200", "denied", "403", "direct", "blocked"], result
+    assert [path for path, _ in requests] == ["/hello"]
 
 
 @needs_bwrap

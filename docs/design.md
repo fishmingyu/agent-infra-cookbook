@@ -88,7 +88,7 @@ The checks are in [test_loop.py](../tests/test_loop.py),
 | Build another interface | Consume `Agent.run_stream()` or `stream_agent()` | Render progress; let the runtime record session messages |
 | Supply scripted model responses | Pass `chat_fn` | Return raw Chat Completions JSON or SSE lines, matching the chosen mode |
 | Require a person's approval | `needs_approval` on a `Tool`, and `approve=` on a run | Return `True` only for an explicit yes; anything else rejects the call |
-| Add a sandbox backend | Subclass `Sandbox` and implement `wrap()` | Confine writes and network as the `Policy` says; set `isolated` only if it does |
+| Add a sandbox backend | Subclass `Sandbox` and implement `wrap()` | Confine writes and network as the `Policy` says; set `isolated` only if it does, and `filters_domains` only if it routes `Policy.domains` through the proxy |
 | Change startup settings | Pass constructor arguments or `Agent.from_files()` overrides | Explicit values replace defaults; file loading is opt-in |
 
 The current transport speaks Chat Completions. Supporting another native protocol

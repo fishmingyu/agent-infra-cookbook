@@ -63,8 +63,8 @@ uv run python -m agent
 
 The CLI streams the answer, tool calls and any reasoning returned by the model.
 It can also run shell commands: in bubblewrap, Seatbelt or Docker, read-only and
-offline unless you pass `--write` or `--network`, or without a sandbox after you
-approve each one.
+offline unless you pass `--write`, `--network` or `--allow-domain pypi.org`, or
+without a sandbox after you approve each one.
 Use `--session conversation.json` to save a conversation, or
 `--session-db sessions.db` for storage after each completed step.
 Run `uv run python -m agent --help` for all options.
