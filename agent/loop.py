@@ -52,7 +52,8 @@ def run_agent(
     Tool exceptions are fed back so the model can correct a call. The client
     retries a failed request; an APIError that still reaches the loop propagates,
     and the loop never runs tools again. APIError and AgentError carry completed
-    history in `messages`, excluding the failed or unexecuted response.
+    history in `messages`, excluding the failed or unexecuted response, and in
+    `usage` one entry per response received, including one that failed its checks.
     `max_turns` bounds model requests; no tools run after the final budgeted turn.
     Input messages are copied. `chat_fn` permits offline tests with scripted replies
     and must treat the supplied history as read-only.
@@ -62,7 +63,8 @@ def run_agent(
     `ToolRegistry.execute()`.
     """
     check_run_options(max_turns, approve, **params)
-    turns = _turns(messages, model, tools, max_turns, chat_fn or chat, on_messages, params, stream=False,
+    request = chat if chat_fn is None else chat_fn
+    turns = _turns(messages, model, tools, max_turns, request, on_messages, params, stream=False,
                    approve=approve)
     while True:
         try:
@@ -96,7 +98,8 @@ def stream_agent(
     is executed and handed to `on_messages` before any tool result is yielded.
     """
     check_run_options(max_turns, approve, **params)
-    return _with_done(_turns(messages, model, tools, max_turns, chat_fn or chat_stream, on_messages,
+    request = chat_stream if chat_fn is None else chat_fn
+    return _with_done(_turns(messages, model, tools, max_turns, request, on_messages,
                              params, stream=True, approve=approve))
 
 
@@ -114,10 +117,17 @@ def _turns(messages, model, tools, max_turns, request, on_messages, params, *, s
 
     try:
         for turn in range(1, max_turns + 1):
-            if stream:
-                result = yield from _streamed_response(request(messages=history, model=model, **options))
-            else:
-                result = extract_response(request(messages=history, model=model, **options), include_message=True)
+            try:
+                if stream:
+                    result = yield from _streamed_response(request(messages=history, model=model, **options))
+                else:
+                    result = extract_response(request(messages=history, model=model, **options), include_message=True)
+            except APIError as error:
+                partial = error.partial
+                if isinstance(partial, dict) and partial.get("usage") is not None:
+                    usage.append(partial["usage"])
+                raise
+            usage.append(result["usage"])  # a response that fails the checks below was still billed
             message = result["message"]
             if message.get("role") != "assistant":
                 raise ExtractionError("expected an assistant message")
@@ -139,7 +149,6 @@ def _turns(messages, model, tools, max_turns, request, on_messages, params, *, s
             # No yield between executing tools and recording their complete batch.
             batch = [message, *(tools.execute(call, approve) for call in calls)]
             history.extend(batch)
-            usage.append(result["usage"])
             if on_messages is not None:
                 on_messages(batch)
             for tool_message in batch[1:]:
@@ -152,17 +161,23 @@ def _turns(messages, model, tools, max_turns, request, on_messages, params, *, s
             )
     except (APIError, AgentError) as error:
         error.messages = history
+        error.usage = usage
         raise
 
 
 def _streamed_response(lines: Iterable[str]) -> Generator[dict, None, dict]:
     """Yield the text pieces of one streamed response; return it shaped like `extract_response()`."""
     accumulator = StreamAccumulator()
-    for chunk in iter_sse_data(lines):  # closes `lines` however it ends
-        for kind, text in accumulator.feed(chunk).items():
-            if text:
-                yield {"type": kind, "text": text}
-    result = accumulator.result()
-    check_tool_calls(result["tool_calls"])
-    result["message"] = accumulator.message()
-    return result
+    try:
+        for chunk in iter_sse_data(lines):  # closes `lines` however it ends
+            for kind, text in accumulator.feed(chunk).items():
+                if text:
+                    yield {"type": kind, "text": text}
+        result = accumulator.result()
+        check_tool_calls(result["tool_calls"])
+        result["message"] = accumulator.message()
+        return result
+    except APIError as error:
+        if error.partial is None:
+            error.partial = accumulator.result()
+        raise

@@ -297,3 +297,42 @@ def test_unexecuted_calls_and_failed_responses_are_not_reported():
         run_agent([{"role": "user", "content": "Task"}], "test", registry(),
                   chat_fn=lambda **kw: reply(content="cut", finish="length"), on_messages=batches.append)
     assert batches == []
+
+
+def billed(total, calls=None, content=None, finish=None, refusal=None):
+    """A response whose usage identifies it, so the test can tell which requests were counted."""
+    message = {"role": "assistant", "content": content, **({"refusal": refusal} if refusal else {})}
+    if calls:
+        message["tool_calls"] = calls
+    return json.dumps({"choices": [{"index": 0, "message": message,
+        "finish_reason": finish or ("tool_calls" if calls else "stop")}], "usage": {"total_tokens": total}})
+
+
+@pytest.mark.parametrize("last, error_type, expected", [
+    (RateLimitError(429, "slow down"), RateLimitError, [1]),      # no response: nothing to count
+    ("not JSON", ExtractionError, [1]),
+    (json.dumps({"choices": [{"index": 0, "message": {"role": "assistant", "content": "cut"},
+        "finish_reason": "error", "error": {"code": 502, "message": "generation failed"}}],
+        "usage": {"total_tokens": 2}}), InternalServerError, [1, 2]),
+    (billed(2, refusal="No."), AgentError, [1, 2]),              # received, then rejected
+    (billed(2, content="cut", finish="length"), AgentError, [1, 2]),
+    (billed(2, calls=[call("b", '{"a":5,"b":3}')]), MaxTurnsExceeded, [1, 2]),
+])
+def test_failures_carry_the_usage_of_every_response_received(last, error_type, expected):
+    responses = iter([billed(1, calls=[call("a", '{"a":2,"b":3}')]), last])
+    def respond(**kwargs):
+        response = next(responses)
+        if isinstance(response, Exception):
+            raise response
+        return response
+    with pytest.raises(error_type) as caught:
+        run_agent([{"role": "user", "content": "Task"}], "test", registry(), chat_fn=respond, max_turns=2)
+    assert [entry["total_tokens"] for entry in caught.value.usage] == expected
+    assert [m["role"] for m in caught.value.messages] == ["user", "assistant", "tool"]
+
+
+def test_success_counts_each_response_once():
+    responses = iter([billed(1, calls=[call("a", '{"a":2,"b":3}')]), billed(2, content="5")])
+    result = run_agent([{"role": "user", "content": "Task"}], "test", registry(),
+                       chat_fn=lambda **kwargs: next(responses))
+    assert [entry["total_tokens"] for entry in result.usage] == [1, 2]

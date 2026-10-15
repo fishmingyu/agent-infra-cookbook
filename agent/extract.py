@@ -38,7 +38,8 @@ def raise_error(error, text: str, partial: dict | None = None):
 def check_error(data: dict, text: str) -> None:
     """Raise if the body carries a top-level `error` object instead of a result."""
     if error := data.get("error"):
-        raise_error(error, text)
+        partial = {"usage": data["usage"]} if data.get("usage") is not None else None
+        raise_error(error, text, partial=partial)
 
 
 def as_object(value, what: str) -> dict:
@@ -100,23 +101,28 @@ def extract_response(text: str, *, include_message: bool = False) -> dict:
     """Extract choice 0, optionally keeping the full message for tool feedback."""
     data = parse(text)
     check_error(data, text)
-    choice = first_choice(data) or {}
-    message = as_object(choice.get("message"), "message")
-    calls = message.get("tool_calls")
-    result = {
-        "model": data.get("model"),
-        "reasoning": reasoning_text(message),
-        "content": content_text(message.get("content")),
-        "refusal": refusal_text(message),
-        "tool_calls": calls or [],
-        "finish_reason": choice.get("finish_reason"),
-        "usage": data.get("usage"),
-    }
-    if error := choice.get("error"):  # failed mid-generation: HTTP 200, finish_reason "error"
-        raise_error(error, text, partial=result)
-    if calls is not None and not isinstance(calls, list):
-        raise ExtractionError("tool_calls must be a list")
-    check_tool_calls(calls or [])
-    if include_message:
-        result["message"] = message
-    return result
+    try:
+        choice = first_choice(data) or {}
+        message = as_object(choice.get("message"), "message")
+        calls = message.get("tool_calls")
+        result = {
+            "model": data.get("model"),
+            "reasoning": reasoning_text(message),
+            "content": content_text(message.get("content")),
+            "refusal": refusal_text(message),
+            "tool_calls": calls or [],
+            "finish_reason": choice.get("finish_reason"),
+            "usage": data.get("usage"),
+        }
+        if error := choice.get("error"):  # failed mid-generation: HTTP 200, finish_reason "error"
+            raise_error(error, text, partial=result)
+        if calls is not None and not isinstance(calls, list):
+            raise ExtractionError("tool_calls must be a list")
+        check_tool_calls(calls or [])
+        if include_message:
+            result["message"] = message
+        return result
+    except ExtractionError as error:
+        if data.get("usage") is not None:
+            error.partial = {"usage": data["usage"]}
+        raise
