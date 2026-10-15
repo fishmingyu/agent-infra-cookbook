@@ -29,7 +29,7 @@ def reply(content="done", calls=None):
 def test_default_files_work_outside_repository(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     agent = Agent.from_files()
-    assert [t["function"]["name"] for t in agent.tools.definitions()] == ["add", "get_json", "get_text"]
+    assert [t["function"]["name"] for t in agent.tools.definitions()] == ["add", "multiply", "get_json", "get_text"]
     assert agent.system_prompt == DEFAULT_SYSTEM_PROMPT_PATH.read_text(encoding="utf-8-sig").strip()
 
 

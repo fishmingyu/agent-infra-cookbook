@@ -21,6 +21,27 @@
     "handler": "agent.builtin_tools:add"
   },
   {
+    "name": "multiply",
+    "description": "Multiply two finite numbers.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "number"
+        },
+        "b": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "a",
+        "b"
+      ],
+      "additionalProperties": false
+    },
+    "handler": "agent.builtin_tools:multiply"
+  },
+  {
     "name": "get_json",
     "description": "Read JSON from an HTTP API.",
     "parameters": {
