@@ -40,6 +40,28 @@ def arithmetic_chat():
     return respond
 
 
+def eval_fixture(task, trial):
+    """Arithmetic replies for the eval example, scripted to show every outcome.
+
+    The replies always add, so `multiply` fails its check. Trial 2 of `add-nested`
+    answers 15 instead of 14, and trial 3 of `multiply` loses its connection.
+    """
+    chat = arithmetic_chat()
+
+    def respond(messages, **kwargs):
+        if task.id == "multiply" and trial == 3:
+            raise APIConnectionError("simulated connection failure")
+        raw = json.loads(chat(messages, **kwargs))
+        message = raw["choices"][0]["message"]
+        if message.get("content"):
+            message["content"] = messages[-1]["content"]
+            if task.id == "add-nested" and trial == 2:
+                message["content"] = "15"
+        return json.dumps(raw)
+
+    return respond
+
+
 def arithmetic_stream():
     """Expose the arithmetic replies as SSE, with one complete delta per reply."""
     chat = arithmetic_chat()
