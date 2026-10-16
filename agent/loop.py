@@ -4,7 +4,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Callable, Generator, Iterable, Iterator
 
-from agent.client import chat, chat_stream
+from agent.client import DEFAULT_MAX_RETRIES, _check_retry_options, chat, chat_stream
 from agent.errors import (APIError, APIStatusError, AgentError, ExtractionError, MaxTurnsExceeded,
                           context_limit_error)
 from agent.extract import check_tool_calls, extract_response
@@ -25,12 +25,13 @@ class AgentResult:
     compactions: list[dict | None] = field(default_factory=list)  # usage of every summary request, in order
 
 
-def check_run_options(max_turns: int = 10, approve=None, **params) -> None:
+def check_run_options(max_turns: int = 10, approve=None, max_retries=DEFAULT_MAX_RETRIES, **params) -> None:
     """Reject invalid loop options before any request or session write."""
     if isinstance(max_turns, bool) or not isinstance(max_turns, int) or max_turns < 1:
         raise ValueError("max_turns must be a positive integer")
     if approve is not None and not callable(approve):
         raise TypeError("approve must be a function or None")
+    _check_retry_options(max_retries)
     if "stream" in params:
         raise TypeError("do not pass stream=; use run_agent() or stream_agent()")
     choices = params.get("n", 1)
