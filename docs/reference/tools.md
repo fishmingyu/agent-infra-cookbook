@@ -28,6 +28,15 @@ errors become feedback messages, for example:
 Call structure and distinct IDs are validated before execution. Tool functions
 are responsible for their own timeouts and any effects they perform.
 
+Every tool message is bounded before it reaches the conversation, including the
+errors for an unknown tool or invalid arguments, whose text comes from the
+model. Content longer than 100,000 UTF-8 bytes keeps its first and last 50,000
+and replaces the middle with `[... N bytes omitted ...]`, as `run_command` does
+with its output. Set `ToolRegistry(tools, max_result_bytes=...)` for every tool,
+`max_result_bytes` on one `Tool` or registration entry, or `None` for no limit.
+The default sits above the built-in tools' own limits, so it only bounds tools
+that have none.
+
 ## HTTP tools
 
 `get_json(url, timeout=10, max_bytes=1_000_000)` parses any JSON value.

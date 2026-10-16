@@ -203,6 +203,51 @@ def test_run_stream_stores_what_run_stores():
 
 
 @pytest.mark.parametrize("storage", ["json", "sqlite"])
+@pytest.mark.parametrize("streaming", [False, True])
+def test_invalid_tool_text_keeps_the_loop_history_and_usage(storage, streaming, tmp_path):
+    tool_call = {"id": "bad-text", "type": "function", "function": {"name": "echo", "arguments": '{"text":"\\ud800"}'}}
+    usage = {"prompt_tokens": 20, "completion_tokens": 10, "cost": 0.01}
+    requests = []
+    path = tmp_path / "session"
+    session = SQLiteSession(path) if storage == "sqlite" else JSONSession()
+
+    def respond(messages, **options):
+        json.dumps(messages, ensure_ascii=False).encode("utf-8")
+        requests.append(messages)
+        if len(requests) == 1:
+            message = {"role": "assistant", "content": None, "tool_calls": [tool_call]}
+            finish = "tool_calls"
+        else:
+            assert session.get_items()[-1] == messages[-1]
+            assert json.loads(messages[-1]["content"])["error"]["type"] == "UnicodeEncodeError"
+            message, finish = {"role": "assistant", "content": "Recovered."}, "stop"
+        if streaming:
+            delta = {**message, **({"tool_calls": [{**tool_call, "index": 0}]} if finish == "tool_calls" else {})}
+            return iter(sse(delta, finish=finish, usage=usage))
+        return json.dumps({"choices": [{"message": message, "finish_reason": finish}], "usage": usage})
+
+    agent = Agent(model="m", compact_at=None, tools=[Tool("echo", "Echo", {}, lambda text: text)])
+    try:
+        if streaming:
+            result = list(agent.run_stream("Echo the text.", session=session, chat_fn=respond))[-1]["result"]
+        else:
+            result = agent.run("Echo the text.", session=session, chat_fn=respond)
+        assert result.content == "Recovered." and result.turns == len(requests) == 2
+        assert result.usage == [usage, usage]
+        assert result.messages == session.get_items()
+        assert [message["role"] for message in result.messages] == ["user", "assistant", "tool", "assistant"]
+        if storage == "json":
+            session.save(path)
+            assert JSONSession.load(path).get_items() == result.messages
+    finally:
+        if storage == "sqlite":
+            session.close()
+    if storage == "sqlite":
+        with SQLiteSession(path) as restored:
+            assert restored.get_items() == result.messages
+
+
+@pytest.mark.parametrize("storage", ["json", "sqlite"])
 @pytest.mark.parametrize("tool_count", [1, 2])
 def test_closing_after_a_tool_result_keeps_the_whole_batch(storage, tool_count, tmp_path):
     executed = []
