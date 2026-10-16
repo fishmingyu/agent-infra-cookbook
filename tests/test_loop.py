@@ -336,3 +336,45 @@ def test_success_counts_each_response_once():
     result = run_agent([{"role": "user", "content": "Task"}], "test", registry(),
                        chat_fn=lambda **kwargs: next(responses))
     assert [entry["total_tokens"] for entry in result.usage] == [1, 2]
+
+
+# ---- context overflow ----
+
+OPENROUTER_OVERFLOW = json.dumps({"error": {"message": (
+    "This endpoint's maximum context length is 128000 tokens. However, you requested about 152009 tokens "
+    "(152004 of text input, 5 in the output). Please reduce the length of either one, or use the "
+    "context-compression plugin to compress your prompt automatically."), "code": 400,
+    "metadata": {"provider_name": None}}})  # observed from OpenRouter on 2026-10-15
+
+
+def test_a_context_overflow_becomes_context_limit_exceeded():
+    from agent import APIStatusError, ContextLimitExceeded
+    from agent.errors import status_error
+    replies = iter([reply([call("a", '{"a":2,"b":3}')]), status_error(400, OPENROUTER_OVERFLOW)])
+    def respond(**kwargs):
+        response = next(replies)
+        if isinstance(response, Exception):
+            raise response
+        return response
+    with pytest.raises(ContextLimitExceeded) as caught:
+        run_agent([{"role": "user", "content": "Task"}], "test", registry(), chat_fn=respond)
+    error = caught.value
+    assert (error.requested, error.window) == (152009, 128000)
+    assert isinstance(error.__cause__, APIStatusError) and error.__cause__.status == 400
+    assert isinstance(error, AgentError) and "about 152009 tokens for a window of 128000" in str(error)
+    assert [m["role"] for m in error.messages] == ["user", "assistant", "tool"] and len(error.usage) == 1
+
+
+@pytest.mark.parametrize("status, message, overflow", [
+    (400, "This model's maximum context length is 8192 tokens", True),            # OpenRouter wording, no counts
+    (400, '{"error": {"code": "context_length_exceeded"}}', True),               # OpenAI's structured code
+    (400, "Your input exceeds the context window of this model", True),          # OpenAI
+    (413, "prompt is too long: 213462 tokens > 200000 maximum", True),           # Anthropic
+    (400, "Invalid model: test", False),
+    (429, "Rate limit reached: too many tokens per minute", False),              # throttling, not overflow
+    (400, "prompt is too long; rate limit applies", False),                      # excluded wording wins
+    (500, "maximum context length is 8192 tokens", False),                       # a server error is not overflow
+])
+def test_which_errors_count_as_context_overflow(status, message, overflow):
+    from agent.errors import context_limit_error, status_error
+    assert (context_limit_error(status_error(status, message)) is not None) is overflow

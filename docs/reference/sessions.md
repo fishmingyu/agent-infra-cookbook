@@ -107,7 +107,9 @@ summary manually and returns `False` when no useful marker is stored.
 - After the run, the size is the last request's reported prompt plus completion
   tokens, measured against the window of the model that answered.
 - A compaction that stores no marker is not attempted again before later
-  requests of the same run. The request is sent, and the API decides.
+  requests of the same run. The request is sent, and the API decides; a refusal
+  for size raises `ContextLimitExceeded` (see the
+  [agent loop reference](agent-loop.md#loop)).
 
 An explicit `context_window` bypasses lookup. Otherwise, the client reads
 `GET /models` and caches context lengths per base URL for the process. An

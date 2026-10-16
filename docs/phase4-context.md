@@ -143,8 +143,10 @@ the stored entry count and the smaller model context after compaction.
   Use idempotent tools where possible.
 - Compaction needs a session to store its marker; a run without one is sent as
   it is. The size before a request is estimated, deliberately high; whether a
-  request fits is decided by the API. A first message larger than the window
-  has nothing older to summarize.
+  request fits is decided by the API. A request it refuses for its size raises
+  `ContextLimitExceeded` and stops the run without a retry; completed batches
+  stay stored. A first message larger than the window has nothing older to
+  summarize.
 - Failed or unhelpful summaries leave the previous context unchanged and are
   not retried in the same run.
 

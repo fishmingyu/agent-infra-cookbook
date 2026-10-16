@@ -19,7 +19,15 @@ The extracted `refusal` field is kept separate from answer content. A model
 refusal raises `AgentError` with the refusal text before any tools execute.
 The client retries failed requests with backoff; see [client.py](../../agent/client.py).
 An API error that still reaches the loop propagates. The loop does not
-automatically retry an executed tool batch.
+automatically retry an executed tool batch. A refusal because the request is
+larger than the context window (HTTP 400 or 413 whose message reads like
+OpenRouter's "maximum context length is N tokens", OpenAI's
+`context_length_exceeded` or "exceeds the context window", or Anthropic's
+"prompt is too long", and not like a rate limit) is raised as
+`ContextLimitExceeded`, an `AgentError` whose cause is the API error. Its
+`requested` and `window` hold the token counts the message states, or None.
+Only OpenRouter's wording was observed for this cookbook; the others follow Pi
+and LangChain.
 Tool execution failures become feedback so the model can correct a call.
 `APIError` and `AgentError` raised during the loop carry completed history in
 `messages`, excluding the failed response. Passing this history to `run_agent()`

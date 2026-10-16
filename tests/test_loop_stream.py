@@ -456,3 +456,13 @@ def test_run_stream_compacts_before_a_request_that_may_not_fit(monkeypatch):
     done = events[-1]["result"]
     assert done.compacted and summaries == ["m"] and len(done.compactions) == 1
     assert [m["role"] for m in session.get_items()] == ["user", "assistant", "user", "compaction", "assistant"]
+
+
+def test_a_streamed_request_that_does_not_fit_raises_context_limit_exceeded():
+    from agent import ContextLimitExceeded
+    from agent.errors import status_error
+    def respond(**kwargs):
+        raise status_error(400, "maximum context length is 8192 tokens. However, you requested about 9000 tokens")
+    with pytest.raises(ContextLimitExceeded) as caught:
+        list(stream_agent([{"role": "user", "content": "x"}], "m", ADD, chat_fn=respond))
+    assert (caught.value.requested, caught.value.window) == (9000, 8192)

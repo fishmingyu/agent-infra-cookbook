@@ -527,3 +527,51 @@ def test_an_unknown_window_sends_the_request_unchanged():
         assert not is_summary_request(messages)
         return reply("ok")
     assert not Agent(model="m").run("next", session=session, chat_fn=respond).compacted
+
+
+# ---- a provider with a real limit ----
+
+def limited_provider(window_tokens, pages):
+    """A model that reads `pages` and then answers, served by an API that refuses oversized requests.
+
+    The API counts 4 bytes per token, fewer tokens than the runtime's estimate, and
+    reports usage like a real provider; a summary request is answered too.
+    """
+    from agent.errors import status_error
+    calls, refused, summaries = iter(range(pages)), [], []
+
+    def respond(messages, **kwargs):
+        tokens = len(json.dumps(messages, ensure_ascii=False).encode()) // 4
+        if tokens > window_tokens:
+            refused.append(tokens)
+            raise status_error(400, f"This endpoint's maximum context length is {window_tokens} tokens. "
+                                    f"However, you requested about {tokens} tokens")
+        usage = {"prompt_tokens": tokens, "completion_tokens": 10}
+        if is_summary_request(messages):
+            summaries.append(tokens)
+            return reply("Pages read so far: all w.", usage=usage)
+        number = next(calls, None)
+        if number is None:
+            return reply("done", usage=usage)
+        return reply(calls=[read_call(f"c{number}", f"p{number}")], usage=usage)
+    return respond, refused, summaries
+
+
+def test_a_tool_loop_that_would_overflow_is_compacted_in_time():
+    respond, refused, summaries = limited_provider(1000, pages=6)
+    session = JSONSession()
+    result = reading_agent(compact_at=0.8, context_window=1000).run("read six pages", session=session, chat_fn=respond)
+    assert result.content == "done" and refused == []
+    assert summaries and result.compacted and len(result.compactions) == len(summaries)
+    assert [m["role"] for m in session.get_items()].count("tool") == 6  # every page is still stored
+
+
+def test_without_compaction_the_refused_request_stops_the_run():
+    from agent import ContextLimitExceeded
+    respond, refused, _ = limited_provider(1000, pages=6)
+    session = JSONSession()
+    with pytest.raises(ContextLimitExceeded) as caught:
+        reading_agent(compact_at=None, context_window=1000).run("read six pages", session=session, chat_fn=respond)
+    assert len(refused) == 1 and caught.value.requested == refused[0] and caught.value.window == 1000
+    stored = session.get_items()
+    assert stored[-1]["role"] == "tool"  # the completed batches stay stored, ready to compact and resume

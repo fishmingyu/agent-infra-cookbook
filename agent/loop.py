@@ -5,7 +5,8 @@ from dataclasses import dataclass, field
 from typing import Callable, Generator, Iterable, Iterator
 
 from agent.client import chat, chat_stream
-from agent.errors import APIError, AgentError, ExtractionError, MaxTurnsExceeded
+from agent.errors import (APIError, APIStatusError, AgentError, ExtractionError, MaxTurnsExceeded,
+                          context_limit_error)
 from agent.extract import check_tool_calls, extract_response
 from agent.stream import StreamAccumulator, iter_sse_data
 from agent.tools import ToolRegistry
@@ -133,6 +134,9 @@ def _turns(messages, model, tools, max_turns, request, on_messages, params, *, s
                 partial = error.partial
                 if isinstance(partial, dict) and partial.get("usage") is not None:
                     usage.append(partial["usage"])
+                overflow = context_limit_error(error) if isinstance(error, APIStatusError) else None
+                if overflow is not None:
+                    raise overflow from error
                 raise
             usage.append(result["usage"])  # a response that fails the checks below was still billed
             message = result["message"]

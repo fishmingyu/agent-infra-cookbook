@@ -97,7 +97,7 @@ example uses.
 | Outcome | Raised or returned | Counts toward pass rates |
 | --- | --- | --- |
 | `passed` | an answer that passes every check | yes |
-| `failed` | an answer that fails a check, or an `AgentError` such as a refusal or a truncated answer; the report names the reason | yes |
+| `failed` | an answer that fails a check, or an `AgentError` such as a refusal, a truncated answer or a request too large for the context window; the report names the reason | yes |
 | `budget_exceeded` | `MaxTurnsExceeded`: the budget ran out before a final answer | yes, as not passed |
 | `error` | an `APIError`: a lost connection, an HTTP error, an unparsable response or missing configuration | no, reported separately |
 
