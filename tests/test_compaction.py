@@ -179,7 +179,7 @@ def test_auto_summary_does_not_inherit_task_parameters():
 
     def respond(messages, **options):
         if is_summary_request(messages):
-            assert options == {"model": "m", **transport}
+            assert options == {"model": "m", **transport, "max_tokens": 100}  # its own cap: a tenth of the window
             return reply("Short.")
         assert options == {"model": "m", **transport, **business}
         return reply("answer", usage={"prompt_tokens": 900, "completion_tokens": 50})
@@ -336,3 +336,38 @@ def test_an_api_without_a_model_list_is_asked_once():
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_transcript_keeps_both_ends_of_long_tool_text():
+    from agent.compaction import TRANSCRIPT_TOOL_CHARS
+    long = "H" * 1500 + "M" * 3000 + "T" * 1500
+    text = transcript([{"role": "user", "content": "U" * 5000},
+                       {"role": "assistant", "content": None, "tool_calls": [
+                           {"id": "c", "type": "function", "function": {"name": "write", "arguments": long}}]},
+                       {"role": "tool", "tool_call_id": "c", "content": long}])
+    half = TRANSCRIPT_TOOL_CHARS // 2
+    assert "U" * 5000 in text  # user text is not clipped
+    assert text.count("H" * half) == 2 and text.count("T" * half) == 2
+    assert "M" * 100 not in text and text.count("[... 4000 characters omitted ...]") == 2
+
+
+@pytest.mark.parametrize("window, expected", [(None, 8192), (1_000_000, 8192), (40_000, 4000), (5, 1)])
+def test_summary_length_cap(window, expected):
+    from agent.compaction import summary_max_tokens
+    assert summary_max_tokens(window) == expected
+
+
+def test_manual_compaction_caps_the_summary_unless_told_otherwise():
+    seen = []
+    def respond(messages, **options):
+        seen.append(options.get("max_tokens"))
+        return reply("Short.")
+    def long_session():
+        session = JSONSession()
+        session.add_items([{"role": "user", "content": "old " * 200}])
+        session.add_items([{"role": "assistant", "content": "done " * 200}])
+        return session
+    Agent(model="m").compact(long_session(), chat_fn=respond)
+    Agent(model="m", context_window=20_000).compact(long_session(), chat_fn=respond)
+    Agent(model="m").compact(long_session(), chat_fn=respond, max_tokens=300)
+    assert seen == [8192, 2000, 300]

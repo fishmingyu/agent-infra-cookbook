@@ -144,6 +144,13 @@ choices and streaming options. Manual `compact()` accepts explicit summary
 parameters. Streaming runs yield `{"type": "compacting"}` before requesting an
 automatic summary and emit `done` afterward.
 
+The summary request is smaller than the context it replaces. Its transcript keeps
+the first and last 1,000 characters of each tool result and of each call's
+arguments, as Pi keeps 2,000, and its `max_tokens` is 8,192, or a tenth of the
+context window when that is smaller. A summary cut off at that length is
+discarded like any other incomplete summary. Pass `max_tokens` to `compact()` to
+choose another cap.
+
 `result.compaction_usage` holds the summary request's usage when available,
 whether or not the summary is kept. `result.usage` holds the run's model requests.
 Example task totals include both. The summary is an additional model request

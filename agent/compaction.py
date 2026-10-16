@@ -26,6 +26,8 @@ SUMMARY_PREFIX = ("The earlier part of this conversation was summarized to save 
                   "Use the summary to continue; the messages after it follow the summary in full.")
 
 KEEP_FRACTION = 0.3  # share of the conversation, by size, kept verbatim after the summary
+TRANSCRIPT_TOOL_CHARS = 2000  # of each tool result and call's arguments in the summary request, as in Pi
+SUMMARY_MAX_TOKENS = 8192  # cap on the summary's length, also at most a tenth of the window
 
 
 def model_view(items: list[dict]) -> list[dict]:
@@ -69,17 +71,31 @@ def transcript(messages: list[dict]) -> str:
 
     Plain text sidesteps provider rules about tool calls (some require the tool
     definitions to be present whenever a request contains them).
+    Tool results and call arguments keep their first and last TRANSCRIPT_TOOL_CHARS / 2
+    characters: they are usually the largest part, and the summary needs their gist.
     """
     lines = []
     for message in messages:
         role = message["role"]
         text = content_text(message.get("content"))
         if text:
-            lines.append(f"[{role}] {text}")
+            lines.append(f"[{role}] {_clip(text) if role == 'tool' else text}")
         for call in message.get("tool_calls") or []:
             function = call["function"]
-            lines.append(f"[assistant called {function['name']}] {function['arguments']}")
+            lines.append(f"[assistant called {function['name']}] {_clip(function['arguments'])}")
     return "\n\n".join(lines)
+
+
+def summary_max_tokens(window: int | None) -> int:
+    """The output cap for a summary request: SUMMARY_MAX_TOKENS, and at most a tenth of the window."""
+    return SUMMARY_MAX_TOKENS if not window else max(1, min(SUMMARY_MAX_TOKENS, window // 10))
+
+
+def _clip(text: str) -> str:
+    if len(text) <= TRANSCRIPT_TOOL_CHARS:
+        return text
+    half = TRANSCRIPT_TOOL_CHARS // 2
+    return f"{text[:half]}\n[... {len(text) - 2 * half} characters omitted ...]\n{text[-half:]}"
 
 
 def summarize(messages: list[dict], model: str, request: Callable, **params) -> tuple[str, dict | None]:

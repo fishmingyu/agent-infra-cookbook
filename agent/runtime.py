@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Iterable, Iterator
 
 from agent.client import DEFAULT_MODEL, chat, context_window
-from agent.compaction import compaction_marker, model_view
+from agent.compaction import compaction_marker, model_view, summary_max_tokens
 from agent.errors import APIError, AgentError, ConfigError
 from agent.loop import AgentResult, check_run_options, run_agent, stream_agent
 from agent.session import Session
@@ -131,10 +131,14 @@ class Agent:
             raise TypeError("session must be a Session")
         return self._compact(session, **params)[0]
 
-    def _compact(self, session: Session, **params) -> tuple[bool, dict | None]:
-        """Compact and report whether a marker was stored, plus the summary request's usage."""
+    def _compact(self, session: Session, *, window: int | None = None, **params) -> tuple[bool, dict | None]:
+        """Compact and report whether a marker was stored, plus the summary request's usage.
+
+        The summary's length is capped (see `summary_max_tokens`) unless `max_tokens` is given.
+        """
         request = params.pop("chat_fn", None) or chat
         params.pop("max_turns", None)
+        params.setdefault("max_tokens", summary_max_tokens(window or self.context_window))
         marker, usage = compaction_marker(session.get_items(), self.model, request, **params)
         if marker is not None:
             session.add_items([marker])
@@ -167,7 +171,7 @@ class Agent:
                 if not streaming and "chat_fn" in params:
                     summary_params["chat_fn"] = params["chat_fn"]
                 yield {"type": "compacting"}
-                result.compacted, result.compaction_usage = self._compact(session, **summary_params)
+                result.compacted, result.compaction_usage = self._compact(session, window=window, **summary_params)
         except (APIError, AgentError):
             pass
 
