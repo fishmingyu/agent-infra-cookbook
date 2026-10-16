@@ -335,8 +335,8 @@ def test_run_stream_compacts_before_the_last_event(monkeypatch):
 
     def chat(messages, model, **options):  # the summary request is an ordinary chat() call
         assert messages[0]["content"] == SUMMARY_PROMPT and "chat_fn" not in options
-        assert options == {"base_url": "https://example.com/v1", "api_key": "test", "timeout": 2, "max_retries": 0,
-                           "max_tokens": 100}
+        assert 0 < options.pop("max_tokens") < 1000  # within what the window leaves
+        assert options == {"base_url": "https://example.com/v1", "api_key": "test", "timeout": 2, "max_retries": 0}
         summaries.append(model)
         return json.dumps({"choices": [{"message": {"role": "assistant", "content": "S."}, "finish_reason": "stop"}],
                            "usage": {"total_tokens": 3}})

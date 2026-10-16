@@ -103,12 +103,23 @@ summary manually and returns `False` when no useful marker is stored.
 - Before a request, the size is the previous request's reported prompt and
   completion tokens plus an estimate of the messages added since. Before the
   first request, and after a compaction, every message and the tool schemas are
-  estimated. Estimates count UTF-8 bytes / 3 (see below), so they run high.
+  estimated. Estimates count UTF-8 bytes / 3 (see below). A
+  `max_tokens` or `max_completion_tokens` given to the run is added, since APIs
+  count the requested output toward the context.
 - After the run, the size is the last request's reported prompt plus completion
-  tokens, measured against the window of the model that answered.
-- A compaction that stores no marker is not attempted again before later
-  requests of the same run. The request is sent, and the API decides; a refusal
-  for size raises `ContextLimitExceeded` (see the
+  tokens.
+- The window is that of the model that answered last, so a router that picks a
+  model with a smaller window is checked against that window from its second
+  request on. Before the first answer the configured model's listing is used,
+  which can be larger than the selected model's window. An explicit
+  `context_window` is used throughout.
+- A summary that is requested but not kept, or a compaction that leaves the
+  view still over the threshold, is not attempted again at that window before
+  later model requests in the same run. The check after a successful run is
+  independent and may request another summary. When there is nothing older to
+  summarize yet, no summary is requested and later requests check again. The
+  request is sent, and the API decides; a refusal for size raises
+  `ContextLimitExceeded` (see the
   [agent loop reference](agent-loop.md#loop)).
 
 An explicit `context_window` bypasses lookup. Otherwise, the client reads
@@ -116,16 +127,15 @@ An explicit `context_window` bypasses lookup. Otherwise, the client reads
 unusable catalog is cached; a network failure can be retried on a later lookup.
 This lookup reads OpenRouter's public `context_length` field. For endpoints that
 need authentication or different fields, supply `context_window`, or
-`--context-window` in the CLI. Unknown windows or absent token usage skip
-automatic compaction.
+`--context-window` in the CLI. Unknown windows skip automatic compaction.
+Without token usage, pre-request checks use estimates and the post-run check is
+skipped.
 
 ## Compaction format
 
-Sizes are estimated as UTF-8 bytes of the messages' JSON divided by 3, which
-overestimates: English, Chinese and code all measured at 3 or more bytes per
-token on the models tried. The kept part has a budget of 20,000 tokens, or a
-quarter of the context window when that is smaller, as Pi and Codex keep about
-20,000:
+Sizes are estimated as UTF-8 bytes of the messages' JSON divided by 3; this is
+an approximation, not model-specific tokenization. The kept part has a budget
+of 20,000 tokens, or a quarter of the context window when that is smaller:
 
 - Walking back from the end, the earliest user message whose remaining turns fit
   starts the kept part, so whole turns are kept.
@@ -135,10 +145,10 @@ quarter of the context window when that is smaller, as Pi and Codex keep about
   The view then repeats the turn's request after the summary. A tool result never
   starts the kept part, so calls stay with their results.
 
-A repeated request, or the request of a single kept turn, longer than 20,000
-tokens (or 15% of the window) keeps its first and last halves. When the last
-batch alone is over the budget, its tool results are shortened the same way in
-the view. Stored messages are never changed.
+A repeated request longer than 20,000 tokens (or 15% of the window) keeps its
+first and last halves, as does the request of a single kept turn that is over
+the budget. When the last batch alone is over the budget, its tool results are
+shortened the same way in the view. Stored messages are never changed.
 
 Compaction appends a marker to the full session history:
 
@@ -168,17 +178,29 @@ Automatic summaries inherit connection settings (`base_url`, `api_key`,
 `timeout`, `max_retries`), excluding business output formats, stop sequences, tool
 choices and streaming options. Manual `compact()` accepts explicit summary
 parameters. Streaming runs yield `{"type": "compacting"}` before each automatic
-summary, whether it comes before a request or after the run, and emit `done` last.
+summary request, whether before a request or after the run, and emit `done` last.
 
-The summary request is smaller than the context it replaces. Its transcript keeps
-the first and last 1,000 characters of each tool result and of each call's
-arguments, as Pi keeps 2,000, and its `max_tokens` is 8,192, or a tenth of the
-context window when that is smaller. A summary cut off at that length is
-discarded like any other incomplete summary. Pass `max_tokens` to `compact()` to
-choose another cap.
+The summary request uses a plain-text transcript that keeps the first and last
+1,000 characters of each tool result and of each call's arguments. By default,
+the summary output cap is at most 8,192 tokens and must fit both the summary
+request and the resulting model context.
+The latter reserves the system prompt, tool definitions, summary prefix, kept
+messages, repeated request and the run's requested output. When the request
+would leave the summary less than 8,192 tokens, a quarter of the window, or that
+remaining budget, whichever is smaller, its oldest summarized messages are left
+out, and a note says how many; an earlier summary and a repeated request stay.
+Those messages remain stored but are no longer described to the model.
+With no room even then, no summary is
+requested. Reasoning models spend part of the cap on reasoning. Pass
+`max_tokens` or `max_completion_tokens` to `compact()` to choose another cap;
+it must be a positive integer and fit both estimates too. The two parameters
+are mutually exclusive; an explicit cap keeps its parameter name in the request.
 
 `result.compactions` lists the usage of every summary request made during and
-after the run, in order, whether or not the summary was kept; `result.compaction_usage`
-is the last of them, and `result.compacted` says whether any marker was stored.
-`result.usage` holds the run's model requests only. Example task totals include both. The summary is an additional model request
-and can incur cost even when it is discarded.
+after the run, in order, whether or not the summary was kept, including the
+usage a failed summary's error reports; `result.compaction_usage` is the last of
+them, and `result.compacted` says whether any marker was stored. `result.usage`
+holds the run's model requests only. A failed session run's `APIError` or
+`AgentError` carries `compactions` too. Example task totals include both. The
+summary is an additional model request and can incur cost even when it is
+discarded.

@@ -1,11 +1,13 @@
-"""Agent setup and an explicit file loader around the synchronous loop."""
+"""Agent setup, file loading and session coordination around the model loop."""
 
+from contextlib import contextmanager
 import os
 from pathlib import Path
 from typing import Iterable, Iterator
 
 from agent.client import DEFAULT_MODEL, chat, context_window
-from agent.compaction import compaction_marker, estimate_tokens, model_view, summary_max_tokens
+from agent.compaction import (CompactionPlan, compaction_marker, estimate_tokens, model_view,
+                              plan_compaction, summary_output_limit)
 from agent.errors import APIError, AgentError, ConfigError
 from agent.loop import AgentResult, check_run_options, run_agent, stream_agent
 from agent.session import Session
@@ -25,8 +27,8 @@ class Agent:
         context_window: int | None = None,
     ):
         """`compact_at` is the share of the context window at which a session is
-        compacted after a run (None turns it off). `context_window` overrides the
-        size the API reports for the model."""
+        compacted before model requests and after a run (None turns it off).
+        `context_window` overrides the size the API reports for the model."""
         if not isinstance(system_prompt, str):
             raise TypeError("system_prompt must be a string")
         if compact_at is not None and (type(compact_at) not in (int, float) or not 0 < compact_at <= 1):
@@ -118,53 +120,72 @@ class Agent:
             conversation = session.get_items()
         record = session.add_items if session is not None else None
         compactions: list[tuple[bool, dict | None]] = []
-        prepare = self._preparer(session, params, compactions, streaming=True) if session is not None else None
-        for event in stream_agent(self._messages(conversation), self.model, self.tools, on_messages=record,
-                                  prepare=prepare, **params):
-            if event["type"] == "done" and session is not None:
-                yield from self._compact_if_needed(session, event["result"], params, compactions, streaming=True)
-                _report(event["result"], compactions)
-            yield event
+        windows: dict[str, int | None] = {}
+        window = self._run_window(session, params, windows)
+        prepare = (self._preparer(session, params, compactions, windows, streaming=True)
+                   if session is not None else None)
+        events = stream_agent(self._messages(conversation, window), self.model, self.tools, on_messages=record,
+                              prepare=prepare, **params)
+        with _reporting_errors(compactions):
+            for event in events:
+                if event["type"] == "done" and session is not None:
+                    yield from self._compact_if_needed(session, event["result"], params, compactions, windows,
+                                                       streaming=True)
+                    _report(event["result"], compactions)
+                yield event
 
     def compact(self, session: Session, **params) -> bool:
         """Summarize the older part of the session now. Returns False when that would not shrink it.
 
-        The full history stays in the session; see agent/compaction.py.
+        The full history stays in the session; see agent/compaction.py. Budgets
+        follow the model's window, looked up as for automatic compaction.
         """
         if not isinstance(session, Session):
             raise TypeError("session must be a Session")
-        return self._compact(session, **params)[0]
+        return self._compact(session, window=self._window(params), **params)[0]
 
-    def _compact(self, session: Session, *, window: int | None = None, **params) -> tuple[bool, dict | None, bool]:
+    def _compaction_plan(self, session: Session, window: int | None, *,
+                         output: int = 0, max_tokens: int | None = None) -> CompactionPlan | None:
+        reserve = estimate_tokens(self._messages([], window)) + estimate_tokens(self.tools.definitions()) + output
+        return plan_compaction(session.get_items(), window, max_tokens=max_tokens, reserve_tokens=reserve)
+
+    def _compact(self, session: Session, *, window: int | None = None,
+                 plan: CompactionPlan | None = None, **params) -> tuple[bool, dict | None, bool]:
         """Compact; report whether a marker was stored, the summary's usage, and whether one was requested.
 
-        The summary's length is capped (see `summary_max_tokens`) unless `max_tokens` is given.
+        An explicit `max_tokens` or `max_completion_tokens` replaces the computed cap.
         """
         chat_fn = params.pop("chat_fn", None) or chat
         params.pop("max_turns", None)
         window = window or self.context_window
-        params.setdefault("max_tokens", summary_max_tokens(window))
+        if plan is None:
+            plan = self._compaction_plan(session, window, max_tokens=summary_output_limit(params))
+        if plan is None:
+            return False, None, False
         requested = []
 
         def request(**kwargs):
             requested.append(True)
             return chat_fn(**kwargs)
 
-        marker, usage = compaction_marker(session.get_items(), self.model, request, window=window, **params)
+        marker, usage = compaction_marker(session.get_items(), self.model, request, window=window, plan=plan, **params)
         if marker is not None:
             session.add_items([marker])
         return marker is not None, usage, bool(requested)
 
     def _run_and_compact(self, session: Session, **params) -> AgentResult:
         compactions: list[tuple[bool, dict | None]] = []
-        result = self._run(session.get_items(), session, compactions, **params)
-        for _ in self._compact_if_needed(session, result, params, compactions):
+        windows: dict[str, int | None] = {}
+        with _reporting_errors(compactions):
+            result = self._run(session.get_items(), session, compactions, windows, **params)
+        for _ in self._compact_if_needed(session, result, params, compactions, windows):
             pass  # synchronous runs consume the same compaction notification
         _report(result, compactions)
         return result
 
     def _compact_if_needed(self, session: Session, result: AgentResult, params: dict,
-                           compactions: list, *, streaming: bool = False) -> Iterator[dict]:
+                           compactions: list, windows: dict | None = None, *,
+                           streaming: bool = False) -> Iterator[dict]:
         """Compact once the last request used `compact_at` of the context window.
 
         A failure leaves the history as it was, since the next request may still fit.
@@ -174,22 +195,27 @@ class Agent:
         if self.compact_at is None or not tokens:
             return
         # The model that answered: with a router such as openrouter/auto it differs from self.model.
-        window = self._window(params, result.model)
+        window = self._window(params, result.model, windows)
         if window and tokens >= self.compact_at * window:
-            yield {"type": "compacting"}
-            self._try_compact(session, window, params, compactions, streaming)
+            plan = self._compaction_plan(session, window, output=_output_tokens(params))
+            if plan is not None:
+                yield {"type": "compacting"}
+                self._try_compact(session, window, params, compactions, streaming, plan)
 
-    def _preparer(self, session: Session, params: dict, compactions: list, *, streaming: bool = False):
+    def _preparer(self, session: Session, params: dict, compactions: list, windows: dict, *,
+                  streaming: bool = False):
         """The loop's `prepare`: send the session's view, compacting first when it may be too large.
 
-        The size is the last request's reported tokens plus an overestimate of what
-        was added since, or an overestimate of everything before the first request
-        and after a compaction. A compaction that stores nothing is not retried in
-        this run; the request is sent and the API decides whether it fits.
+        Use reported tokens plus estimated additions, or estimate the full view
+        before the first request and after compaction. Stop further attempts at a
+        window if a summary is not kept or leaves the view above the threshold.
+        The post-run check is independent; the API decides whether a request fits.
         """
-        window = self._window(params) if self.compact_at is not None else None
         definitions = estimate_tokens(self.tools.definitions())
-        state = {"sent": None, "requests": 0, "gave_up": False}
+        # APIs count the requested output toward the context, so it must fit too.
+        output = _output_tokens(params)
+        state = {"sent": None, "requests": 0}
+        gave_up: set[int] = set()  # windows at which compaction stopped helping during the loop
 
         def size(view: list[dict], usage: list) -> int:
             last = usage[-1] if usage else None
@@ -199,54 +225,100 @@ class Agent:
                     return reported + estimate_tokens(view[len(state["sent"]):])
             return estimate_tokens(view) + definitions
 
-        def prepare(history: list[dict], usage: list):
+        def prepare(history: list[dict], usage: list, models: list):
+            # The window of the model that last answered: a router can pick one smaller than its own.
+            answered = next((model for model in reversed(models) if model), None)
+            window = self._window(params, answered, windows) if self.compact_at is not None else self.context_window
             view = self._messages(session.get_items(), window)
-            if window and not state["gave_up"] and size(view, usage) >= self.compact_at * window:
-                yield {"type": "compacting"}
-                if self._try_compact(session, window, params, compactions, streaming):
-                    view = self._messages(session.get_items(), window)
-                    state["sent"] = None
-                else:
-                    state["gave_up"] = True
+            if (self.compact_at is not None and window and window not in gave_up
+                    and size(view, usage) + output >= self.compact_at * window):
+                plan = self._compaction_plan(session, window, output=output)
+                if plan is not None:
+                    yield {"type": "compacting"}
+                    compacted, requested = self._try_compact(session, window, params, compactions, streaming, plan)
+                    if compacted:
+                        view = self._messages(session.get_items(), window)
+                        # Stop further attempts at this window during the loop.
+                        if estimate_tokens(view) + definitions + output >= self.compact_at * window:
+                            gave_up.add(window)
+                    elif requested:  # an unkept summary is not paid for again at this window
+                        gave_up.add(window)
             state["sent"], state["requests"] = view, len(usage)
             return view
 
         return prepare
 
-    def _try_compact(self, session: Session, window: int, params: dict, compactions: list, streaming: bool) -> bool:
-        """Compact with the run's connection settings; returns whether a marker was stored."""
+    def _try_compact(self, session: Session, window: int, params: dict, compactions: list,
+                     streaming: bool, plan: CompactionPlan) -> tuple[bool, bool]:
+        """Compact with the run's connection settings; returns whether a marker was stored and
+        whether a summary was requested. A failed summary's known usage is still recorded."""
         summary_params = {key: value for key, value in params.items()
                           if key in ("base_url", "api_key", "timeout", "max_retries")}
         if not streaming and "chat_fn" in params:
             summary_params["chat_fn"] = params["chat_fn"]
         try:
-            compacted, usage, requested = self._compact(session, window=window, **summary_params)
-        except (APIError, AgentError):
-            return False
+            compacted, usage, requested = self._compact(session, window=window, plan=plan, **summary_params)
+        except (APIError, AgentError) as error:
+            partial = getattr(error, "partial", None)
+            if isinstance(partial, dict) and partial.get("usage") is not None:
+                compactions.append((False, partial["usage"]))
+            return False, True
         if requested:
             compactions.append((compacted, usage))
-        return compacted
+        return compacted, requested
 
-    def _window(self, params: dict, model: str | None = None) -> int | None:
-        """The context window: the explicit one, else the API's listing; None when unknown."""
+    def _run_window(self, session: Session | None, params: dict, windows: dict) -> int | None:
+        """The window for a run's first view: looked up only when automatic compaction can use it."""
+        if session is None or self.compact_at is None:
+            return self.context_window
+        return self._window(params, None, windows)
+
+    def _window(self, params: dict, model: str | None = None, windows: dict | None = None) -> int | None:
+        """The context window: the explicit one, else the API's listing for `model`; None when unknown.
+
+        `windows` remembers lookups within one run.
+        """
         if self.context_window:
             return self.context_window
+        model = model or self.model
+        if windows is not None and model in windows:
+            return windows[model]
         try:
-            return context_window(model or self.model, base_url=params.get("base_url"))
+            window = context_window(model, base_url=params.get("base_url"))
         except (APIError, AgentError):
-            return None
+            window = None
+        if windows is not None:
+            windows[model] = window
+        return window
 
     def _run(self, conversation: list[dict], session: Session | None, compactions: list | None = None,
-             **params) -> AgentResult:
+             windows: dict | None = None, **params) -> AgentResult:
         record = session.add_items if session is not None else None
-        prepare = self._preparer(session, params, compactions) if session is not None else None
-        return run_agent(self._messages(conversation), self.model, self.tools, on_messages=record,
+        windows = {} if windows is None else windows
+        window = self._run_window(session, params, windows)
+        prepare = self._preparer(session, params, compactions, windows) if session is not None else None
+        return run_agent(self._messages(conversation, window), self.model, self.tools, on_messages=record,
                          prepare=prepare, **params)
 
     def _messages(self, conversation: list[dict], window: int | None = None) -> list[dict]:
         """The current system prompt, then what the model should see of the conversation."""
         system = [{"role": "system", "content": self.system_prompt}] if self.system_prompt else []
         return [*system, *model_view(conversation, window or self.context_window)]
+
+
+def _output_tokens(params: dict) -> int:
+    return next((params[key] for key in ("max_tokens", "max_completion_tokens")
+                 if type(params.get(key)) is int), 0)
+
+
+@contextmanager
+def _reporting_errors(compactions: list[tuple[bool, dict | None]]):
+    """Let a failed run's error carry the usage of the summary requests it already made."""
+    try:
+        yield
+    except (APIError, AgentError) as error:
+        error.compactions = [usage for _, usage in compactions]
+        raise
 
 
 def _report(result: AgentResult, compactions: list[tuple[bool, dict | None]]) -> None:

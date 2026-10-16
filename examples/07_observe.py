@@ -10,7 +10,7 @@ from examples._offline import arithmetic_stream
 
 def main():
     # A small window, so this short conversation is larger than the kept budget (a quarter of it).
-    agent = Agent.from_files(compact_at=None, context_window=600)
+    agent = Agent.from_files(compact_at=None, context_window=800)
     session = JSONSession()
     events = agent.run_stream(
         "Compute (2 + 3) + (4 + 5).", session=session, chat_fn=arithmetic_stream(),

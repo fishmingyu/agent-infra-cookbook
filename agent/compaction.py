@@ -8,12 +8,13 @@ The model then sees only the latest marker's view: one user message holding the
 summary, the `keep` messages stored just before the marker, and everything after
 it. Earlier messages stay in the session for the record but are not sent again.
 
-The kept messages are the latest whole turns that fit KEEP_TOKENS. When the
+The kept messages are the latest whole turns that fit the keep budget. When the
 current turn alone is larger, the cut falls inside it at an assistant message:
 the view then repeats that turn's request after the summary, so the model still
 sees what it is working on, followed by the turn's latest batches.
 """
 
+from dataclasses import dataclass
 import json
 from typing import Callable
 
@@ -29,22 +30,26 @@ Write a handoff summary for the assistant that will continue it. Include:
 Be concise and structured. Write only the summary."""
 
 SUMMARY_PREFIX = ("The earlier part of this conversation was summarized to save space. "
-                  "The messages after the summary follow in full; they can include the current request "
+                  "The messages after the summary can include the current request "
                   "and its latest steps. Build on the work already done and avoid repeating it.")
 
-BYTES_PER_TOKEN = 3  # an overestimate: measured English, Chinese and code all used at least 3 bytes per token
-KEEP_TOKENS = 20_000  # kept verbatim after the summary, as in Pi and Codex ...
-KEEP_SHARE = 0.25  # ... and at most this share of the window
-REQUEST_TOKENS = 20_000  # the current request, when a turn is cut, keeps its head and tail halves ...
-REQUEST_SHARE = 0.15  # ... and at most this share of the window
-TRANSCRIPT_TOOL_CHARS = 2000  # of each tool result and call's arguments in the summary request, as in Pi
-SUMMARY_MAX_TOKENS = 8192  # cap on the summary's length, also at most a tenth of the window
+BYTES_PER_TOKEN = 3  # approximate UTF-8 bytes per token
+KEEP_TOKENS = 20_000
+KEEP_SHARE = 0.25
+REQUEST_TOKENS = 20_000
+REQUEST_SHARE = 0.15
+TRANSCRIPT_TOOL_CHARS = 2000
+SUMMARY_MAX_TOKENS = 8192
 
 
 def estimate_tokens(messages: list[dict]) -> int:
-    """A deliberately high token count for `messages`: their JSON bytes / BYTES_PER_TOKEN."""
-    size = sum(len(json.dumps(message, ensure_ascii=False).encode("utf-8")) for message in messages)
+    """Estimate tokens from the UTF-8 size of the messages' JSON."""
+    size = sum(_json_size(message) for message in messages)
     return -(-size // BYTES_PER_TOKEN)
+
+
+def _json_size(value) -> int:
+    return len(json.dumps(value, ensure_ascii=False).encode("utf-8"))
 
 
 def budgets(window: int | None) -> tuple[int, int]:
@@ -72,11 +77,12 @@ def _view(items: list[dict], window: int | None) -> tuple[list[dict], int]:
     kept = before[start:]
     head = [{"role": "user", "content": f"{SUMMARY_PREFIX}\n\n{marker['summary']}"}]
     if kept and kept[0]["role"] != "user":  # the cut fell inside a turn: repeat its request
-        request = next(item for item in reversed(before[:start]) if item["role"] == "user")
-        head.append(_shortened(request, request_tokens))
+        request = next((item for item in reversed(before[:start]) if item["role"] == "user"), None)
+        if request is not None:  # stored sessions always have one; see session._validate_marker
+            head.append(_shortened(request, request_tokens))
         kept = _fitted(kept, keep_tokens)
-    elif kept and all(item["role"] != "user" for item in kept[1:]):  # a single kept turn
-        kept = [_shortened(kept[0], request_tokens), *kept[1:]]
+    elif kept and all(item["role"] != "user" for item in kept[1:]) and estimate_tokens(kept) > keep_tokens:
+        kept = [_shortened(kept[0], request_tokens), *kept[1:]]  # a single kept turn over the budget
     return [*head, *kept, *items[last + 1:]], len(head)
 
 
@@ -89,7 +95,7 @@ def _shortened(message: dict, tokens: int) -> dict:
 
 
 def _fitted(messages: list[dict], tokens: int) -> list[dict]:
-    """`messages`, with tool results cut from the middle until they fit `tokens` if they do not."""
+    """Shorten tool results toward the token budget without separating calls from results."""
     if estimate_tokens(messages) <= tokens:
         return messages
     results = {id(message) for message in messages
@@ -154,9 +160,29 @@ def transcript(messages: list[dict]) -> str:
     return "\n\n".join(lines)
 
 
-def summary_max_tokens(window: int | None) -> int:
-    """The output cap for a summary request: SUMMARY_MAX_TOKENS, and at most a tenth of the window."""
-    return SUMMARY_MAX_TOKENS if not window else max(1, min(SUMMARY_MAX_TOKENS, window // 10))
+def summary_max_tokens(window: int | None, request_tokens: int = 0) -> int | None:
+    """The output cap for a summary request, or None when the window leaves no room for one.
+
+    It is SUMMARY_MAX_TOKENS, but no more than the window leaves after the request:
+    APIs count the requested output toward the context, so a larger cap is refused.
+    """
+    if not window:
+        return SUMMARY_MAX_TOKENS
+    room = window - request_tokens
+    return min(SUMMARY_MAX_TOKENS, room) if room > 0 else None
+
+
+def summary_output_limit(params: dict) -> int | None:
+    """The caller's summary cap, accepting either output-limit spelling."""
+    keys = [key for key in ("max_tokens", "max_completion_tokens") if key in params]
+    if len(keys) > 1:
+        raise ValueError("pass only one of max_tokens and max_completion_tokens")
+    if not keys:
+        return None
+    value = params[keys[0]]
+    if type(value) is not int or value < 1:
+        raise ValueError(f"{keys[0]} must be a positive integer")
+    return value
 
 
 def _clip(text: str) -> str:
@@ -166,37 +192,101 @@ def _clip(text: str) -> str:
     return f"{text[:half]}\n[... {len(text) - 2 * half} characters omitted ...]\n{text[-half:]}"
 
 
-def summarize(messages: list[dict], model: str, request: Callable, **params) -> tuple[str, dict | None]:
-    """Ask the model for a handoff summary of `messages`. Returns the summary and the request's usage.
-
-    The summary is "" when the model did not finish one: a summary cut off at the
-    output limit, or a refusal, would silently replace what it was meant to keep.
-    A refusal written only as ordinary text cannot be told apart from a summary.
-    """
-    raw = request(messages=[{"role": "system", "content": SUMMARY_PROMPT},
-                            {"role": "user", "content": transcript(messages)}],
-                  model=model, **params)
-    result = extract_response(raw)
-    if result["finish_reason"] != "stop" or result["refusal"]:
-        return "", result["usage"]
-    return (result["content"] or "").strip(), result["usage"]
+@dataclass
+class CompactionPlan:
+    """A summary request ready to send: the view it shortens, where the kept part starts, and the prompt."""
+    view: list[dict]
+    split: int
+    prompt: list[dict]
+    max_tokens: int | None  # None: the caller supplied the output limit
+    omitted: int = 0  # oldest summarized messages left out so that the request fits the window
 
 
-def compaction_marker(items: list[dict], model: str, request: Callable, *, window: int | None = None,
-                      **params) -> tuple[dict | None, dict | None]:
-    """Summarize the older part of `items`. Returns the marker to store and the summary request's usage.
+def plan_compaction(items: list[dict], window: int | None = None, *,
+                    max_tokens: int | None = None, reserve_tokens: int = 0) -> CompactionPlan | None:
+    """Plan a summary of the older part of `items`; None when there is nothing to summarize or no room.
 
-    The marker is None when there is nothing to summarize or compacting would not
-    shrink the view; the usage is None when no summary was requested.
+    When the window is known and the summary request would not leave room for the
+    summary, the oldest summarized messages are left out of the request. An earlier
+    summary and a repeated request stay. Stored history is never changed.
+    The summary must also leave room for the kept view and `reserve_tokens`
+    (the system prompt, tool definitions and the next request's output cap).
     """
     view, synthetic = _view(items, window)
     split = split_point(view, synthetic, window)
     if split == 0:
-        return None, None
-    summary, usage = summarize(view[:split], model, request, **params)
+        return None
+    room = SUMMARY_MAX_TOKENS
+    if window:
+        marker = {"role": "compaction", "summary": "", "keep": len(view) - split}
+        room = window - reserve_tokens - estimate_tokens(model_view([*items, marker], window))
+        if room <= 0 or (max_tokens is not None and max_tokens > room):
+            return None
+    first, rest = view[:min(synthetic, split)], view[min(synthetic, split):split]
+    head = transcript(first)
+    parts = [transcript([message]) for message in rest]
+    # JSON string sizes add, including escaped quotes and newlines. Size each
+    # fragment once, then drop prefixes without rendering every suffix again.
+    suffix = [0] * (len(parts) + 1)
+    for index in range(len(parts) - 1, -1, -1):
+        size = _json_size(parts[index]) - 2 if parts[index] else 0
+        suffix[index] = size + suffix[index + 1] + (4 if size and suffix[index + 1] else 0)
+    prompt = [{"role": "system", "content": SUMMARY_PROMPT}, {"role": "user", "content": ""}]
+    fixed = sum(_json_size(message) for message in prompt)
+    head_size = _json_size(head) - 2 if head else 0
+    for omitted in range(len(rest) + 1):
+        note = f"[... {omitted} earlier messages left out so that this request fits ...]" if omitted else ""
+        sizes = [size for size in (head_size, _json_size(note) - 2, suffix[omitted]) if size]
+        size = fixed + sum(sizes) + 4 * max(0, len(sizes) - 1)
+        tokens = -(-size // BYTES_PER_TOKEN)
+        if max_tokens is not None:  # the caller's cap must fit as it is
+            fits = not window or tokens + max_tokens <= window
+            cap = None
+        else:
+            cap = summary_max_tokens(window, tokens)
+            cap = min(cap, room) if cap is not None else None
+            fits = cap is not None and (not window or cap >= min(SUMMARY_MAX_TOKENS, window // 4, room))
+        if fits:
+            prompt[1]["content"] = "\n\n".join(part for part in [head, note, *parts[omitted:]] if part)
+            return CompactionPlan(view, split, prompt, cap, omitted)
+        if not window:
+            break
+    return None
+
+
+def marker_from_summary(items: list[dict], plan: CompactionPlan, raw: str,
+                        window: int | None = None) -> tuple[dict | None, dict | None]:
+    """The marker for a summary response, or None, and the response's usage.
+
+    Reject unfinished, empty or refused summaries, and summaries that do not shrink the view.
+    A refusal written only as ordinary text cannot be told apart from a summary.
+    """
+    result = extract_response(raw)
+    if result["finish_reason"] != "stop" or result["refusal"]:
+        return None, result["usage"]
+    summary = (result["content"] or "").strip()
     if not summary:
-        return None, usage
-    marker = {"role": "compaction", "summary": summary, "keep": len(view) - split}
-    if estimate_tokens(model_view([*items, marker], window)) >= estimate_tokens(view):
-        return None, usage  # a summary longer than what it replaces does not help
-    return marker, usage
+        return None, result["usage"]
+    marker = {"role": "compaction", "summary": summary, "keep": len(plan.view) - plan.split}
+    if estimate_tokens(model_view([*items, marker], window)) >= estimate_tokens(plan.view):
+        return None, result["usage"]
+    return marker, result["usage"]
+
+
+def compaction_marker(items: list[dict], model: str, request: Callable, *, window: int | None = None,
+                      plan: CompactionPlan | None = None, **params) -> tuple[dict | None, dict | None]:
+    """Summarize the older part of `items`. Returns the marker to store and the summary request's usage.
+
+    The marker is None when there is nothing to summarize, no room for a summary
+    request, or compacting would not shrink the view; the usage is None when no
+    summary was requested. Without an explicit output limit, the summary's length
+    is capped by `summary_max_tokens`.
+    """
+    if plan is None:
+        plan = plan_compaction(items, window, max_tokens=summary_output_limit(params))
+    if plan is None:
+        return None, None
+    if plan.max_tokens is not None:
+        params = {**params, "max_tokens": plan.max_tokens}
+    raw = request(messages=plan.prompt, model=model, **params)
+    return marker_from_summary(items, plan, raw, window)

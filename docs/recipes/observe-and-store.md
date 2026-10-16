@@ -41,7 +41,7 @@ recorded. `done` follows the final stored assistant message. The observer only
 reads the session; it never calls `add_items()` or reconstructs history from text.
 
 The example then requests a scripted summary through `Agent.compact()`. Its
-agent has a 600-token window, so this short conversation is larger than the kept
+agent has an 800-token window, so this short conversation is larger than the kept
 budget, a quarter of the window. Seven original messages plus one marker remain
 stored. `model_view()` produces one summary message; the runtime will prepend
 its current system prompt when making the next request. The summary fixture uses

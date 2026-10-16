@@ -51,13 +51,15 @@ summary adds token usage and cost across every turn and any compaction request.
 A total field is shown as `?` if a request omits it; known partial cost is not
 presented as full cost.
 
-Pass `chat_fn` to supply scripted responses. `on_messages` receives each completed
-batch for storage; exceptions from that callback propagate. `prepare(history, usage)`
-is a generator called before every request: it may yield events and returns the
-messages to send. Session runs use it to send a compacted view, while the loop's
-own history, the result and errors keep every message. Session runs also set
-`compacted`, `compactions` and `compaction_usage` on the result; see the
-[compaction reference](sessions.md#compaction-options-and-usage).
+Pass `chat_fn` to supply scripted responses. `on_messages` receives each
+completed batch for storage; exceptions from that callback propagate.
+`prepare(history, usage, models)` is a generator called before every request;
+`models` names the model of each response so far, which a router can vary. It
+may yield events and returns the messages to send. Session runs use it to send a
+compacted view, while the loop's own history, the result and errors keep every
+message. Session runs also set `compacted`, `compactions` and `compaction_usage`
+on the result; see the [compaction
+reference](sessions.md#compaction-options-and-usage).
 
 ## Streaming
 
@@ -118,7 +120,7 @@ read-only: they can refer to messages and calls still used by the loop.
 | `reasoning`, `content`, `refusal` | `text` | A text fragment; the response may still fail validation |
 | `tool_call` | `call` | A call with validated structure has been announced; execution has not started |
 | `tool_result` | `message` | The complete batch has executed and `on_messages` has returned |
-| `compacting` | None | The session runtime is about to request an automatic summary, before a request or after the run |
+| `compacting` | None | The session runtime is about to send an automatic summary request, before a request or after the run; it is not emitted when there is nothing to summarize |
 | `done` | `result` | Successful completion; the Agent wrapper has also finished any automatic compaction |
 
 Within each tool response, the ordering is:

@@ -172,7 +172,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-turns", type=_positive_int, default=10,
                         help="maximum model requests per user input (default: 10)")
     parser.add_argument("--context-window", type=_positive_int,
-                        help="model context size in tokens when the API cannot report it")
+                        help="model context size in tokens: when the API cannot report it, or to fix it "
+                             "for a router, whose own listing is used before its first answer")
     parser.add_argument("--sandbox", choices=["auto", "bwrap", "seatbelt", "docker", "none"], default="auto",
                         help="where run_command runs; none asks before every command (default: auto)")
     parser.add_argument("--workspace", type=Path, default=Path("."),

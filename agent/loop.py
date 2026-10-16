@@ -64,9 +64,10 @@ def run_agent(
     message with all its tool results, or the final answer. Its exceptions propagate.
     `approve(call)` decides whether a tool marked `needs_approval` runs; see
     `ToolRegistry.execute()`.
-    `prepare(history, usage)` is a generator called before every request: it may
-    yield events and returns the messages to send, such as a compacted view of
-    `history`. The run's own history, result and errors always keep every message.
+    `prepare(history, usage, models)` is a generator called before every request:
+    `models` names the model of each response so far. It may yield events and
+    returns the messages to send, such as a compacted view of `history`. The run's
+    own history, result and errors always keep every message.
     """
     check_run_options(max_turns, approve, **params)
     request = chat if chat_fn is None else chat_fn
@@ -119,12 +120,13 @@ def _turns(messages, model, tools, max_turns, request, on_messages, params, *, s
     """The loop shared by both modes. Yields events and returns the AgentResult."""
     history = deepcopy(messages)
     usage: list[dict | None] = []
+    models: list[str | None] = []  # the model of each response, which a router can vary
     definitions = tools.definitions()
     options = {**params, **({"tools": definitions} if definitions else {})}
 
     try:
         for turn in range(1, max_turns + 1):
-            sent = history if prepare is None else (yield from prepare(history, usage))
+            sent = history if prepare is None else (yield from prepare(history, usage, models))
             try:
                 if stream:
                     result = yield from _streamed_response(request(messages=sent, model=model, **options))
@@ -139,6 +141,7 @@ def _turns(messages, model, tools, max_turns, request, on_messages, params, *, s
                     raise overflow from error
                 raise
             usage.append(result["usage"])  # a response that fails the checks below was still billed
+            models.append(result["model"])
             message = result["message"]
             if message.get("role") != "assistant":
                 raise ExtractionError("expected an assistant message")

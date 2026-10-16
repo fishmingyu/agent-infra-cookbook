@@ -121,8 +121,9 @@ agent = Agent.from_files(compact_at=0.8, context_window=128_000)
 
 Use `compact_at=None` to disable automatic compaction, or
 `agent.compact(session)` to request a summary now. Without an explicit window,
-the client reads the API's model catalog; an unknown window or missing token
-usage skips automatic compaction.
+the client reads the API's model catalog; an unknown window skips automatic
+compaction. Without token usage, pre-request checks use estimates and the
+post-run check is skipped.
 
 The model receives a summary plus the latest whole turns that fit 20,000
 tokens, or a quarter of the window if that is smaller. When the current,
@@ -142,13 +143,15 @@ the stored entry count and the smaller model context after compaction.
   a batch can leave an external effect unrecorded; resuming can repeat it.
   Use idempotent tools where possible.
 - Compaction needs a session to store its marker; a run without one is sent as
-  it is. The size before a request is estimated, deliberately high; whether a
-  request fits is decided by the API. A request it refuses for its size raises
+  it is. The size before a request is estimated; the API decides whether it fits.
+  A request it refuses for its size raises
   `ContextLimitExceeded` and stops the run without a retry; completed batches
   stay stored. A first message larger than the window has nothing older to
-  summarize.
-- Failed or unhelpful summaries leave the previous context unchanged and are
-  not retried in the same run.
+  summarize. A router's first request is checked against the router's own
+  listing; later ones use the window of the model that answered.
+- Failed or unhelpful summaries leave the previous context unchanged. They are
+  not retried before later model requests at the same window in that run; the
+  independent post-run check may try again.
 
 See the [session reference](reference/sessions.md) for validation, storage
 formats, recovery and compaction rules. Read [session.py](../agent/session.py),

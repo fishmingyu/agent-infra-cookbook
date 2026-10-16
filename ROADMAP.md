@@ -34,7 +34,7 @@ Work in this order, following the [design criteria](docs/design.md#criteria-for-
 
 - [x] [Evaluation](docs/phase5-evaluation.md): versioned tasks with expected outcomes, model or fixture, request budgets and usage reporting
 - [x] [Sandbox & safety](docs/phase5-safety.md): execution boundaries and URL policies at the tool layer
-- [x] [Context control](docs/phase4-context.md#compact-a-long-conversation): checks before model requests and bounded recovery from context overflow
+- [x] [Context control](docs/phase4-context.md#compact-a-long-conversation): checks before model requests and window-aware compaction budgets
 - [ ] Cancellation: define interruption behavior for requests, running tools and stored batches
 - [ ] Subagents: separate child history, bounded execution and explicit results returned to the parent
 - [ ] MCP client: adapt external tools to the registry with explicit connection and timeout ownership
