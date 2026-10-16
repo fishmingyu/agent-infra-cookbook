@@ -1,6 +1,6 @@
 # Roadmap
 
-Phases 1–4 are implemented. Phase 5 is planned.
+Phases 1–4 are implemented. Phase 5 is in progress.
 
 ## [Phase 1: Talk to the Model](docs/phase1-model.md)
 
@@ -28,12 +28,12 @@ Phases 1–4 are implemented. Phase 5 is planned.
 - [x] Context window management
 - [x] Session save & resume
 
-## Phase 5: Composition & Extensions (planned)
+## Phase 5: Composition & Extensions (in progress)
 
 Work in this order, following the [design criteria](docs/design.md#criteria-for-the-next-phase):
 
 - [ ] Evaluation: versioned tasks with expected outcomes, model or fixture, request budgets and usage reporting
-- [ ] Sandbox & safety: execution boundaries and URL policies at the tool layer
+- [x] [Sandbox & safety](docs/phase5-safety.md): execution boundaries and URL policies at the tool layer
 - [ ] Context control: checks before model requests and bounded recovery from context overflow
 - [ ] Cancellation: define interruption behavior for requests, running tools and stored batches
 - [ ] Subagents: separate child history, bounded execution and explicit results returned to the parent

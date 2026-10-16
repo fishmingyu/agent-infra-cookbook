@@ -4,6 +4,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
+from agent.web import private_addresses_allowed
+
+
+@pytest.fixture(autouse=True)
+def no_host_proxy(monkeypatch):
+    """Tests see no proxy of the machine running them; those about a parent proxy set one."""
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+        monkeypatch.delenv(name.lower(), raising=False)
+
 
 @pytest.fixture
 def web():
@@ -33,7 +43,8 @@ def web():
     worker = threading.Thread(target=lambda: server.serve_forever(poll_interval=0.01), daemon=True)
     worker.start()
     try:
-        yield f"http://127.0.0.1:{server.server_port}", routes, requests
+        with private_addresses_allowed():  # the fixture server listens on 127.0.0.1
+            yield f"http://127.0.0.1:{server.server_port}", routes, requests
     finally:
         server.shutdown()
         server.server_close()

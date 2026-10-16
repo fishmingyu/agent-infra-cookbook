@@ -97,9 +97,10 @@ registration list.
 - Call structure and distinct IDs are validated before execution. Unknown tools,
   invalid arguments and handler failures become error messages for the model.
 - Registration files import Python handlers: load only trusted files.
-- HTTP tools follow redirects and can reach private addresses. Fetched pages can
-  contain prompt injection. See the [HTTP and safety reference](reference/tools.md#http-tools)
-  before using them against untrusted URLs.
+- HTTP tools follow redirects but reach only public addresses: private,
+  loopback, link-local and cloud metadata addresses are refused at every hop
+  (see [Phase 5](phase5-safety.md#address-checks)). Fetched pages can contain
+  prompt injection; see the [HTTP and safety reference](reference/tools.md#http-tools).
 
 Read [tools.py](../agent/tools.py) for registration and execution,
 [builtin_tools.py](../agent/builtin_tools.py) for the handlers, and

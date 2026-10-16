@@ -94,6 +94,30 @@ def session_chat(*, fail_after_tool=False):
     return respond
 
 
+
+def safety_chat():
+    """Ask for a command, a deletion and a metadata URL in turn, then report what each returned."""
+    requests = [("run_command", {"command": "echo hello > notes.txt && cat notes.txt"}),
+                ("run_command", {"command": "rm notes.txt"}),
+                ("get_text", {"url": "http://169.254.169.254/latest/meta-data/"})]
+
+    def respond(messages, **kwargs):
+        results = [json.loads(m["content"]) for m in messages if m["role"] == "tool"]
+        if len(results) < len(requests):
+            name, arguments = requests[len(results)]
+            message = {"role": "assistant", "content": None, "tool_calls": [{
+                "id": f"call-{len(results) + 1}", "type": "function",
+                "function": {"name": name, "arguments": json.dumps(arguments)},
+            }]}
+            return json.dumps({"choices": [{"index": 0, "message": message, "finish_reason": "tool_calls"}]})
+        outcomes = [f"{name} was {result['error']['type']}" if "error" in result
+                    else f"{name} exited {result['exit_code']}"
+                    for (name, _), result in zip(requests, results)]
+        message = {"role": "assistant", "content": "; ".join(outcomes) + "."}
+        return json.dumps({"choices": [{"index": 0, "message": message, "finish_reason": "stop"}]})
+
+    return respond
+
 @contextmanager
 def local_web():
     class Handler(BaseHTTPRequestHandler):

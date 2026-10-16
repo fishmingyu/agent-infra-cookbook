@@ -1,0 +1,332 @@
+# Safety reference
+
+For the walkthrough, start with [Phase 5: Sandbox & Safety](../phase5-safety.md).
+
+## Approval
+
+A tool marked `needs_approval` runs only when an `approve(call)` callback
+returns `True`:
+
+```python
+from agent import Agent, Tool
+
+delete = Tool("delete", "Delete a file", schema, delete_file, needs_approval=True)
+agent = Agent(tools=[delete])
+agent.run("Remove notes.txt", approve=lambda call: input("Run it? ") == "y")
+```
+
+`needs_approval` is a bool, or a function of the parsed arguments that
+decides each call, as in the OpenAI Agents SDK. In `tools.json` it is
+`"needs_approval": true`. Without a callback, or when it returns anything
+but `True`, the tool does not run and the model receives
+`{"error": {"type": "Rejected", "message": "rejected by user"}}`, the wording
+Codex uses, so that it can try another way. Invalid arguments are reported
+without asking.
+
+`run_agent()`, `stream_agent()` and the `Agent` run methods accept `approve`.
+All calls of a response are announced first; each is then approved just
+before it runs, and a rejection is stored with the other results of its
+batch. An exception from `approve`, such as Ctrl+C at a prompt, propagates
+and the batch is not stored, so a resumed request asks again.
+
+The OpenAI Agents SDK instead interrupts the run and resumes it from saved
+state once someone decides; a synchronous callback keeps the loop simple.
+
+## Address checks
+
+`get_json` and `get_text` reach only public addresses. When connecting, the
+host name is resolved and every address it resolves to is checked; the
+connection then goes to an address that was checked, so a DNS answer cannot
+change between the check and the connection (DNS rebinding). Each redirect
+opens a new connection, checked the same way. Gemini CLI and LangChain do the
+same.
+
+Refused are the host names `localhost`, `*.localhost`, `*.local` and
+`*.internal`; addresses that are not global (private, loopback, carrier-grade
+NAT, documentation and others, as `ipaddress` defines them); multicast; and
+link-local and cloud metadata addresses such as `169.254.169.254`. An IPv4
+address inside an IPv6 one (`::ffff:127.0.0.1`, NAT64 `64:ff9b::7f00:1`,
+6to4 `2002:7f00:1::`) is checked as IPv4: `is_global` alone calls the NAT64
+form and some multicast addresses public.
+
+A refusal raises `BlockedAddressError`, which the model receives as feedback:
+
+```json
+{"error": {"type": "BlockedAddressError", "message": "10.0.0.5 (resolved from intranet.example) is not a public address"}}
+```
+
+Local test servers need private addresses:
+
+```python
+from agent import get_text, private_addresses_allowed
+
+with private_addresses_allowed():
+    get_text("http://127.0.0.1:8000/")
+```
+
+Link-local and metadata addresses stay blocked even then, as in LangChain.
+Proxy settings such as `HTTPS_PROXY` are ignored: a proxy would resolve the
+target where it cannot be checked.
+
+The OpenAI and Anthropic SDKs have no such code: their web tools run on the
+provider's servers. For hosted shell containers, OpenAI limits the network
+with a domain allowlist instead.
+
+## Shell commands
+
+`command_tool(sandbox, policy)` builds `run_command`, which runs one command
+with `/bin/sh -c` in `policy.workspace`:
+
+```python
+from pathlib import Path
+from agent import Agent, Policy, choose, command_tool
+
+sandbox = choose("auto")
+policy = Policy(Path.cwd(), writable=False, network=False)
+agent = Agent(tools=[command_tool(sandbox, policy)])
+try:
+    print(agent.run("How many Python files are here?").content)
+finally:
+    sandbox.close()
+```
+
+Each command is a new process with Codex's defaults: a 10 second timeout
+(the model may ask for up to 120), no environment variable whose name
+contains `KEY`, `SECRET` or `TOKEN`, and empty standard input. When the shell
+exits or the time is up, its whole process group is killed, so nothing it
+started in the background outlives it, and a `cd` or `export` lasts one
+command; Anthropic's bash tool and LangChain keep one shell running instead.
+Each output stream keeps its first and last 8,000 bytes. The model receives
+`{"exit_code": ..., "stdout": ..., "stderr": ..., "timed_out": ...}`; a
+sandbox refusal shows up in `stderr`, such as `Read-only file system`.
+Unlike in Codex, the model cannot ask to run a refused command outside the
+sandbox; only a wider policy lets it through.
+
+A sandbox only wraps the command's argv. The `none` backend runs it as it is,
+so every command needs approval. With a sandbox, a command runs without
+approval unless it may reach the whole network: every file is readable inside
+the sandbox, so a command with network access could send `.env` or `~/.ssh`
+anywhere. A domain allowlist narrows where it could send them, as in Claude
+Code's sandbox; hiding paths keeps them from being read at all. Both are
+described below. On Windows, which has no `/bin/sh`, `run_command` is not
+available.
+
+## Hidden paths
+
+`Policy(workspace, deny_read=(Path.home() / ".ssh", Path.home() / ".zshrc"))`,
+or `--deny-read PATH` in the CLI, keeps commands from reading or writing those
+files and directories, as sandbox-runtime's `denyRead` does. Like it, nothing
+is hidden by default; candidates are `~/.ssh`, `~/.aws`, `~/.config/gh`,
+shell profiles that export API keys, and `.env` files. Paths are absolute and
+resolved, so hiding a symbolic link hides its target. The workspace and the
+directories above it cannot be hidden, and the `none` backend refuses hidden
+paths, since it cannot enforce them.
+
+| Sandbox | A hidden directory | A hidden file |
+|---|---|---|
+| bwrap | an empty read-only tmpfs, mounted after the workspace | `/dev/null`, mounted read-only |
+| Seatbelt | `file-read*` and `file-write*` refused beneath it | the same, for the file |
+| Docker | an empty read-only tmpfs, inside the workspace | `/dev/null`, inside the workspace |
+
+Docker covers only hidden paths inside the workspace, since a container sees
+no other host path. Under bwrap a path that did not exist when the command
+started is not covered, and a command reads an empty directory or file rather
+than getting an error; Seatbelt answers `Operation not permitted`. The tool
+description lists the hidden paths, so that the model knows why they look
+empty. sandbox-runtime also lets `allowRead` re-allow paths inside a hidden
+directory; here a directory is hidden whole.
+
+## Domain allowlist
+
+`Policy(workspace, domains=(...))` lets commands reach only the listed hosts.
+`example.com` matches that host, `*.example.com` its subdomains but not
+`example.com` itself; case and a trailing dot do not matter, and ports are not
+restricted. `network=True` with domains is an error, since it already reaches
+every host. Only bwrap and Seatbelt support it; `command_tool()` refuses
+domains with `none`, which cannot confine anything, and with Docker.
+
+The command gets no network of its own. Instead a proxy on the host,
+[proxy.py](../agent/proxy.py), started on the first command and stopped by
+`sandbox.close()`, reads the host from each request before connecting:
+`CONNECT host:port` for HTTPS and other tunnels, `GET http://host/...` for
+plain HTTP, which it forwards with `Connection: close` so that every request
+is checked. An allowed host is reached through the same address checks as
+the web tools, so a domain that resolves to a private or metadata address is
+still refused. Other requests get `403 Forbidden` with a one-line reason.
+`HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY`, in both cases since curl reads
+only `http_proxy`, point at the proxy, and `NO_PROXY` keeps `localhost` inside
+the sandbox. A program that ignores these variables cannot connect at all.
+
+How the command reaches the proxy differs:
+
+| Sandbox | Route to the proxy |
+|---|---|
+| bwrap | The network namespace has only a loopback interface. The proxy also listens on a Unix socket in a private temporary directory, mounted read-only into the sandbox; [bridge.py](../agent/bridge.py) starts first in the sandbox, before the seccomp filter, listens on `127.0.0.1:3128` and copies each connection to that socket, as sandbox-runtime does with socat. |
+| Seatbelt | The proxy listens on a free port on `127.0.0.1`, and the profile allows `network-outbound` to `localhost` on that port only. |
+
+Allowing a domain trusts it with everything a command can read. A command
+allowed to reach `github.com` or `pastebin.com` can upload files there; package
+indexes and download hosts are the safer kind.
+
+HTTP and HTTPS go through the proxy, and so does git over SSH: as in
+sandbox-runtime, `GIT_SSH_COMMAND` makes ssh reach the server through a
+`CONNECT` tunnel (`nc -X connect`, which needs OpenBSD netcat, as macOS and
+Ubuntu ship it), so `--allow-domain github.com` covers `git@github.com:...`
+too. Other protocols, DNS included, have no route; sandbox-runtime also runs
+a SOCKS proxy for those.
+
+Where the host reaches the internet only through a proxy, the domain proxy
+picks it up from `HTTPS_PROXY` (for `CONNECT`) and `HTTP_PROXY` (for plain
+HTTP) when it starts, honours `NO_PROXY`, and sends credentials in the proxy
+URL as `Proxy-Authorization`, as sandbox-runtime's `parentProxy` does. That
+parent resolves names, so it owns the address policy for what goes through it:
+the allowlist still applies first, but the private-address checks do not.
+Only `http://` parent proxies are supported. A refusal from the parent
+reaches the command as `502 Bad Gateway` with the parent's answer.
+
+## bubblewrap and Seatbelt
+
+`choose("auto")` picks bubblewrap on Linux when it can create user namespaces
+(`sudo apt install bubblewrap`), Seatbelt on macOS, and otherwise `none`.
+Naming a backend that is not available is an error, not a silent fallback.
+
+bubblewrap mounts the root read-only, gives the command a fresh `/tmp`, and
+mounts the workspace after it: read-only, or writable with its protected
+paths read-only (see below). It creates new user, PID and IPC
+namespaces, drops all capabilities and removes the network unless the policy
+allows it, as Codex does. `/etc/resolv.conf` stays readable.
+
+A read-only mount does not stop a program from connecting to a Unix socket,
+and some sockets lead out of any sandbox: a session bus can start commands on
+the host (`systemd-run --user`), `docker.sock` can start containers, and WSL's
+interop starts Windows programs such as `cmd.exe`. As in Codex and
+sandbox-runtime, the command therefore starts under a seccomp filter,
+[seccomp.py](../agent/seccomp.py), that makes `socket(AF_UNIX, ...)` fail
+with `EPERM`, wherever the socket is:
+
+| System call | Under the filter |
+|---|---|
+| `socket` with `AF_UNIX` | `EPERM` |
+| `socket` with any other family | allowed; the network namespace decides |
+| `socketpair` | allowed, for pipes between related processes |
+| `io_uring_setup`, `io_uring_enter`, `io_uring_register` | `EPERM`, since io_uring can create sockets without `socket()` |
+| `unshare` and `clone` with `CLONE_NEWUSER` or `CLONE_NEWNS` | `EPERM` |
+| `setns`, `mount`, `umount2`, `pivot_root`, `open_tree`, `move_mount`, `fsopen`, `fsconfig`, `fsmount`, `fspick`, `mount_setattr` | `EPERM` |
+| `clone3` | `ENOSYS`: its flags are in memory the filter cannot read, and libc falls back to `clone` |
+| x32 system calls on x86_64 | `EPERM` |
+| another architecture's system calls, such as 32-bit code | the process is killed |
+| everything else | allowed |
+
+The namespace rows follow sandbox-runtime: a command with a user and mount
+namespace of its own could unmount what the sandbox mounted over `/run` or a
+hidden path. Programs that build their own sandbox, such as Chromium,
+Electron, rootless Podman or a nested bubblewrap, fail with
+`Operation not permitted`.
+
+seccomp sees a system call's number and integer arguments, not the memory they
+point to, so it cannot tell one socket path from another. The filter is
+installed with `PR_SET_NO_NEW_PRIVS` in a small Python launcher that then
+becomes the command; everything the command starts inherits it, and nothing
+can remove it. Only x86_64 and aarch64 are supported, as in sandbox-runtime;
+elsewhere `Bubblewrap.available()` is false, so `auto` falls back to `none`
+and every command needs approval.
+
+A process without the filter in the same namespace would be a way around it:
+a command could rewrite its memory through `/proc/PID/mem` and open sockets
+from inside it. So the first process runs as PID 1 (`--as-pid-1`) instead of
+under bubblewrap's own init, and the domain allowlist's bridge, which needs a
+Unix socket and starts before the filter, makes itself non-dumpable: without
+`CAP_SYS_PTRACE`, which the sandbox drops, nothing can then trace it or open
+its memory. `/run`, `/var/run` and `/mnt/wslg` stay hidden as a second layer.
+
+The launcher and the bridge run from this package before the filter is in
+place, so the package and the Python that runs them are mounted read-only
+after every other mount. A writable workspace that holds them, such as this
+project's own checkout or a `.venv` inside the workspace, cannot be used to
+rewrite them for the next command, and bubblewrap's fresh `/tmp` cannot hide
+them; commands cannot install packages into that Python either.
+
+Docker applies its default seccomp profile. Seatbelt's deny-by-default profile
+refuses Unix socket connections like any other, unless the whole network is
+allowed.
+
+Seatbelt runs `/usr/bin/sandbox-exec`, never one found on `PATH`, with a
+deny-by-default profile adapted from Codex: reads are allowed, writes go only
+to the temporary directories and, when writable, the workspace except its
+protected paths, and the network only when allowed. Paths are passed as `-D`
+parameters rather than written into the profile. On macOS, `mktemp -d` and
+pytest create directories inside the temporary directory, so its write rule
+excludes protected paths and a read-only workspace. CI runs the real profile
+on macOS, as it runs bubblewrap and Docker on Linux.
+
+## Protected paths
+
+Some files in a workspace are run or loaded later outside the sandbox: git
+hooks run on the next commit, `.vscode/tasks.json` can run when the folder
+opens, `.mcp.json` and `.claude/commands` configure agents, and a shell
+profile runs in every terminal. A writable workspace therefore keeps these
+read-only, the paths sandbox-runtime always blocks plus Codex's `.codex`:
+
+| Kind | Paths in the workspace |
+|---|---|
+| Git | `.git` (all of it, as in Codex), `.gitconfig`, `.gitmodules` |
+| Editors | `.vscode`, `.idea` |
+| Agents | `.claude/commands`, `.claude/agents`, `.codex`, `.mcp.json` |
+| Shells and tools | `.bashrc`, `.bash_profile`, `.zshrc`, `.zprofile`, `.profile`, `.ripgreprc` |
+
+Seatbelt refuses them whether or not they exist, so a command cannot create
+`.vscode/tasks.json` in a workspace without `.vscode`. bubblewrap and Docker
+can only mount over paths that exist: creating the others to mount over them
+would leave empty files in the workspace, so there a command can still create
+a protected path that was missing. sandbox-runtime also looks for these names
+in subdirectories, up to three levels deep; here only the workspace's top
+level is checked.
+
+## Docker
+
+`choose("docker")` runs commands in one long-lived container per policy,
+started on the first command and stopped by `sandbox.close()`, as the OpenAI
+Agents SDK keeps a container for a session (LangChain keeps a shell in one).
+The workspace is mounted at the same path: read-only, or writable with its
+protected paths read-only. The root is read-only with a fresh `/tmp`; capabilities are dropped,
+privileges cannot be raised, processes and memory are limited, commands run
+with your user ID, and `--network none` applies unless the network is allowed.
+Host environment variables are not passed in. `auto` never picks Docker.
+
+The timeout is enforced inside the container with `timeout -s KILL`, because
+stopping `docker exec` does not stop what it started, so the image must
+provide `/bin/sh` and `timeout` (Debian-based images and busybox do). A
+container that stopped, for example after running out of memory, is replaced
+on the next command. A container left behind when Python is killed carries a
+label:
+
+```bash
+docker rm -f $(docker ps -aq --filter label=agent-infra-cookbook=1)
+```
+
+## CLI
+
+`python -m agent` offers `run_command`:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--sandbox auto\|bwrap\|seatbelt\|docker\|none` | `auto` | `none` asks before every command |
+| `--workspace DIR` | current directory | where commands start |
+| `--write` | off | let commands write to the workspace, except its protected paths |
+| `--network` | off | let commands reach the network; each then needs approval |
+| `--allow-domain DOMAIN` | none | let commands reach `DOMAIN` (or `*.DOMAIN`) through the proxy, without approval; repeatable; bwrap and Seatbelt |
+| `--deny-read PATH` | none | keep commands from reading or writing `PATH`, such as `~/.ssh`; repeatable; not with `none` |
+| `--docker-image IMAGE` | `python:3.12-slim` | for `--sandbox docker` |
+
+It says where commands run when it starts, for example
+`Commands run in bwrap: workspace /home/me/project read-only, no network.`
+A call that needs approval is shown before it runs:
+
+```text
+[tool 1] run_command({"command": "rm -rf build"})
+Approve tool 1? [y/N] n
+[tool 1] run_command -> {"error": {"type": "Rejected", "message": "rejected by user"}}
+```
+
+Only `y` or `yes` approves; anything else, an empty line or the end of input
+rejects. The sandbox is closed when the CLI exits, Ctrl+C included.
