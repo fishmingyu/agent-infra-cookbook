@@ -342,7 +342,8 @@ def test_run_stream_compacts_before_the_last_event(monkeypatch):
                            "usage": {"total_tokens": 3}})
     monkeypatch.setattr("agent.runtime.chat", chat)
     session = JSONSession()
-    session.add_items([{"role": "user", "content": "old " * 200}, {"role": "assistant", "content": "ok " * 200}])
+    # Below half the window before the request, so the summary comes after it; above the kept budget.
+    session.add_items([{"role": "user", "content": "old " * 150}, {"role": "assistant", "content": "ok " * 150}])
     respond, _ = scripted(sse({"content": "new"}, usage={"prompt_tokens": 900, "completion_tokens": 10}))
     agent = Agent(model="m", tools=ADD, compact_at=0.5, context_window=1000)
     events = []
@@ -437,3 +438,21 @@ def test_streamed_generation_error_keeps_known_usage(failure, error_type):
     assert [entry["total_tokens"] for entry in caught.value.usage] == [1, 2]
     assert caught.value.partial["usage"] == usage
     assert [m["role"] for m in caught.value.messages] == ["user", "assistant", "tool"]
+
+
+def test_run_stream_compacts_before_a_request_that_may_not_fit(monkeypatch):
+    summaries = []
+    def chat(messages, model, **options):
+        summaries.append(model)
+        return json.dumps({"choices": [{"message": {"role": "assistant", "content": "S."}, "finish_reason": "stop"}]})
+    monkeypatch.setattr("agent.runtime.chat", chat)
+    session = JSONSession()
+    session.add_items([{"role": "user", "content": "old " * 300}, {"role": "assistant", "content": "ok " * 300}])
+    respond, requests = scripted(sse({"content": "new"}))
+    agent = Agent(model="m", compact_at=0.5, context_window=1000)
+    events = list(agent.run_stream("next", session=session, chat_fn=respond))
+    assert [event["type"] for event in events] == ["compacting", "content", "done"]
+    assert "old " * 300 not in json.dumps(requests[0]["messages"])  # the request went out compacted
+    done = events[-1]["result"]
+    assert done.compacted and summaries == ["m"] and len(done.compactions) == 1
+    assert [m["role"] for m in session.get_items()] == ["user", "assistant", "user", "compaction", "assistant"]

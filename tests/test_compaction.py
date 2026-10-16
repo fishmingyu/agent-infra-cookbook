@@ -202,7 +202,7 @@ def test_window_comes_from_the_api_when_not_given(monkeypatch):
     monkeypatch.setattr("agent.runtime.context_window", lambda model, **kw: looked_up.append(model) or 1000)
     respond, _ = scripted(["answer " * 50], usage={"prompt_tokens": 900, "completion_tokens": 50})
     assert Agent(model="m").run("task " * 400, session=JSONSession(), chat_fn=respond).compacted
-    assert looked_up == ["m"]
+    assert looked_up == ["m", "m"]  # before the first request, and after the run (the client caches the list)
 
 
 def test_window_is_that_of_the_model_that_answered(monkeypatch):
@@ -211,7 +211,9 @@ def test_window_is_that_of_the_model_that_answered(monkeypatch):
     routed = json.dumps({"model": "x/routed", "usage": {"prompt_tokens": 10},
                          "choices": [{"message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}]})
     Agent(model="openrouter/auto").run("task", session=JSONSession(), chat_fn=lambda **kw: routed)
-    assert looked_up == ["x/routed"]  # a router's own listing says little about the model it picked
+    # Before the request only the configured name is known; afterwards, the model that answered,
+    # since a router's own listing says little about the model it picked.
+    assert looked_up == ["openrouter/auto", "x/routed"]
 
 
 @pytest.mark.parametrize("summary_finish, stored", [("stop", True), ("length", False)])
@@ -454,3 +456,74 @@ def test_an_unfinished_long_turn_is_cut_inside_and_resumes_with_its_request():
     assert sent[1] == {"role": "user", "content": "read a, b and c"}
     assert sent[2:] == batch("b", "B" * 300)
     assert "A" * 100 not in json.dumps(sent)  # a's result is only in the summary now
+
+
+# ---- before each request ----
+
+def reading_agent(**options):
+    """An agent with a `read` tool returning a large page for each call."""
+    page = Tool("read", "Read", {}, lambda name: f"{name}: " + "w" * 900)
+    return Agent(model="m", tools=[page], **options)
+
+
+def read_call(call_id, name):
+    return {"id": call_id, "type": "function", "function": {"name": "read", "arguments": json.dumps({"name": name})}}
+
+
+def test_a_growing_turn_is_compacted_between_batches_and_continues():
+    session = JSONSession()
+    sent = []
+    replies = iter([reply(calls=[read_call("a", "a")], usage={"prompt_tokens": 60, "completion_tokens": 10}),
+                    reply(calls=[read_call("b", "b")], usage={"prompt_tokens": 400, "completion_tokens": 10}),
+                    reply(calls=[read_call("c", "c")], usage={"prompt_tokens": 700, "completion_tokens": 10}),
+                    reply("done", usage={"prompt_tokens": 500, "completion_tokens": 5})])
+    def respond(messages, **kwargs):
+        if is_summary_request(messages):
+            return reply("Read a and b.", usage={"prompt_tokens": 300, "completion_tokens": 20})
+        sent.append(json.loads(json.dumps(messages)))
+        return next(replies)
+    result = reading_agent(compact_at=0.8, context_window=1000).run(
+        "read a, b and c", session=session, chat_fn=respond)
+    assert result.content == "done"
+    before, after = sent[2], sent[3]  # 700 reported + c's page added crosses 800 before the fourth request
+    assert any("w" * 900 in (m.get("content") or "") for m in before)
+    assert "Read a and b." in after[0]["content"] and after[1] == {"role": "user", "content": "read a, b and c"}
+    assert after[2]["tool_calls"][0]["id"] == "c"  # the latest batch, kept from its assistant message
+    assert result.compacted and result.compactions == [{"prompt_tokens": 300, "completion_tokens": 20}]
+    assert result.usage[-1] == {"prompt_tokens": 500, "completion_tokens": 5}  # summaries are not model turns
+    stored = [m["role"] for m in session.get_items()]
+    assert stored.count("tool") == 3 and "compaction" in stored  # nothing was deleted
+    assert [m["role"] for m in result.messages].count("tool") == 3  # the run's own record is complete
+
+
+def test_a_compaction_that_stores_nothing_is_not_retried_in_the_same_run():
+    session = JSONSession()
+    summaries = []
+    replies = iter([reply(calls=[read_call(str(i), str(i))], usage={"prompt_tokens": 900, "completion_tokens": 10})
+                    for i in range(3)] + [reply("done")])
+    def respond(messages, **kwargs):
+        if is_summary_request(messages):
+            summaries.append(1)
+            return reply("cut off", finish="length")  # an incomplete summary is never stored
+        return next(replies)
+    result = reading_agent(compact_at=0.8, context_window=1000).run("read", session=session, chat_fn=respond)
+    assert result.content == "done" and summaries == [1]  # tried once, then the API decides
+    assert not result.compacted and len(result.compactions) == 1
+
+
+@pytest.mark.parametrize("options, session", [
+    ({"compact_at": 0.8}, None),                  # a fresh task: nothing to store a summary in
+    ({"compact_at": None}, JSONSession()),        # automatic compaction is off
+])
+def test_no_window_lookup_without_automatic_compaction(options, session, monkeypatch):
+    monkeypatch.setattr("agent.runtime.context_window", lambda *a, **k: pytest.fail("no lookup needed"))
+    Agent(model="m", **options).run("task", session=session, chat_fn=lambda **kw: reply("ok"))
+
+
+def test_an_unknown_window_sends_the_request_unchanged():
+    session = JSONSession()
+    session.add_items([{"role": "user", "content": "old " * 20_000}, {"role": "assistant", "content": "ok"}])
+    def respond(messages, **kwargs):
+        assert not is_summary_request(messages)
+        return reply("ok")
+    assert not Agent(model="m").run("next", session=session, chat_fn=respond).compacted

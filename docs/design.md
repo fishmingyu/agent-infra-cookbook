@@ -42,7 +42,7 @@ arguments, constructors and the file loader.
 | --- | --- | --- |
 | Progress events | Show text fragments, announced calls and completed results | Current iterator; consumers may stop reading |
 | Session history | Keep user messages, completed assistant/tool batches and compaction markers | Memory or disk, depending on the backend |
-| Model context | Select history for the next request and prepend the current system prompt | Rebuilt for each run |
+| Model context | Select history for the next request and prepend the current system prompt | Rebuilt before each request |
 
 These views have different completion rules. A text fragment can appear before
 the response is validated. A `tool_call` event announces a call before execution.

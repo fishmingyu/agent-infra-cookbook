@@ -424,7 +424,7 @@ def test_automatic_compaction_is_reported(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", StringIO("Hello\n/exit\n"))
     assert main(["--session", str(path), "--context-window", "1000"]) == 0
     assert "(Older history was summarized" in capsys.readouterr().out
-    assert JSONSession.load(path).get_items()[-1]["role"] == "compaction"
+    assert any(m["role"] == "compaction" for m in JSONSession.load(path).get_items())
 
 
 def command_reply(line):

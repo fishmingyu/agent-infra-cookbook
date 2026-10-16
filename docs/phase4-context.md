@@ -109,9 +109,11 @@ new execution. Empty or already answered sessions raise `ValueError`.
 
 ## Compact a long conversation
 
-After a completed run, the agent compares the last request's reported prompt
-plus completion tokens with the model's context window. At 80% by default, it
-requests a summary of older turns. Set the window explicitly when needed:
+Before each model request of a session run, and again after the run, the agent
+compares the size of the context with the model's context window. At 80% by
+default, it requests a summary of older turns, so a long tool loop is compacted
+between its batches instead of growing until the API rejects it. Set the window
+explicitly when needed:
 
 ```python
 agent = Agent.from_files(compact_at=0.8, context_window=128_000)
@@ -139,9 +141,12 @@ the stored entry count and the smaller model context after compaction.
 - Storage records a tool batch after all its tools finish. Interruption during
   a batch can leave an external effect unrecorded; resuming can repeat it.
   Use idempotent tools where possible.
-- Compaction runs between user turns. It does not prevent a single large turn
-  from exceeding the context window. Failed or unhelpful summaries leave the
-  previous context unchanged.
+- Compaction needs a session to store its marker; a run without one is sent as
+  it is. The size before a request is estimated, deliberately high; whether a
+  request fits is decided by the API. A first message larger than the window
+  has nothing older to summarize.
+- Failed or unhelpful summaries leave the previous context unchanged and are
+  not retried in the same run.
 
 See the [session reference](reference/sessions.md) for validation, storage
 formats, recovery and compaction rules. Read [session.py](../agent/session.py),

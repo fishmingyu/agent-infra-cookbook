@@ -95,10 +95,19 @@ until `save()`; SQLite commits them when added.
 
 ## Compaction trigger
 
-After a completed run, the agent compares the last request's reported prompt
-plus completion tokens with `compact_at` of the context window. The default is
-`0.8`; `None` disables automatic compaction. `agent.compact(session)` requests a
+A session run checks the context against `compact_at` of the context window
+before each model request and once more after the run. The default is `0.8`;
+`None` disables automatic compaction. `agent.compact(session)` requests a
 summary manually and returns `False` when no useful marker is stored.
+
+- Before a request, the size is the previous request's reported prompt and
+  completion tokens plus an estimate of the messages added since. Before the
+  first request, and after a compaction, every message and the tool schemas are
+  estimated. Estimates count UTF-8 bytes / 3 (see below), so they run high.
+- After the run, the size is the last request's reported prompt plus completion
+  tokens, measured against the window of the model that answered.
+- A compaction that stores no marker is not attempted again before later
+  requests of the same run. The request is sent, and the API decides.
 
 An explicit `context_window` bypasses lookup. Otherwise, the client reads
 `GET /models` and caches context lengths per base URL for the process. An
@@ -148,16 +157,16 @@ No marker is stored if the summary fails, is truncated, carries a `refusal`, or
 would not shorten the serialized model view. A refusal expressed only as ordinary
 text cannot be distinguished from a summary. Automatic API or agent errors during
 compaction leave the conversation unchanged; explicit manual calls propagate them.
-Automatic compaction runs after a completed run; `compact()` can also cut an
-unfinished turn so that it resumes with a smaller context.
+Automatic compaction before a request can cut the turn in progress, and
+`compact()` can cut an unfinished turn so that it resumes with a smaller context.
 
 ## Compaction options and usage
 
 Automatic summaries inherit connection settings (`base_url`, `api_key`,
 `timeout`, `max_retries`), excluding business output formats, stop sequences, tool
 choices and streaming options. Manual `compact()` accepts explicit summary
-parameters. Streaming runs yield `{"type": "compacting"}` before requesting an
-automatic summary and emit `done` afterward.
+parameters. Streaming runs yield `{"type": "compacting"}` before each automatic
+summary, whether it comes before a request or after the run, and emit `done` last.
 
 The summary request is smaller than the context it replaces. Its transcript keeps
 the first and last 1,000 characters of each tool result and of each call's
@@ -166,7 +175,8 @@ context window when that is smaller. A summary cut off at that length is
 discarded like any other incomplete summary. Pass `max_tokens` to `compact()` to
 choose another cap.
 
-`result.compaction_usage` holds the summary request's usage when available,
-whether or not the summary is kept. `result.usage` holds the run's model requests.
-Example task totals include both. The summary is an additional model request
+`result.compactions` lists the usage of every summary request made during and
+after the run, in order, whether or not the summary was kept; `result.compaction_usage`
+is the last of them, and `result.compacted` says whether any marker was stored.
+`result.usage` holds the run's model requests only. Example task totals include both. The summary is an additional model request
 and can incur cost even when it is discarded.
