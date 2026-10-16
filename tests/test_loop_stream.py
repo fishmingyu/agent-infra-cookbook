@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from agent import (
-    Agent, APIStatusError, AgentError, ExtractionError, JSONSession, MaxTurnsExceeded,
+    Agent, APIConnectionError, APIStatusError, AgentError, ExtractionError, JSONSession, MaxTurnsExceeded,
     SQLiteSession, Tool, ToolRegistry, run_agent, stream_agent,
 )
 from agent.compaction import SUMMARY_PROMPT
@@ -345,3 +345,49 @@ def test_stream_agent_over_http():
     assert bodies[1]["messages"][-1] == {"role": "tool", "tool_call_id": "c1", "content": "5"}
     assert bodies[1]["messages"][1]["reasoning_content"] == "Need the sum."
     assert "reasoning" not in bodies[1]["messages"][1]
+
+
+def test_streamed_failures_carry_the_usage_of_every_response_received():
+    respond, _ = scripted(sse(*call_fragments("c1", '{"a":2,"b":3}'), finish="tool_calls", usage={"total_tokens": 1}),
+                          sse(*call_fragments("c2", '{"a":5,"b":3}'), finish="tool_calls", usage={"total_tokens": 2}))
+    with pytest.raises(MaxTurnsExceeded) as e:
+        list(stream_agent([{"role": "user", "content": "x"}], "m", ADD, chat_fn=respond, max_turns=2))
+    assert [entry["total_tokens"] for entry in e.value.usage] == [1, 2]
+    respond, _ = scripted(
+        sse(*call_fragments("c1", '{"a":2,"b":3}'), finish="tool_calls", usage={"total_tokens": 1}),
+        ["data: " + json.dumps({"error": {"code": 502, "message": "upstream died"}}), ""])
+    with pytest.raises(APIStatusError) as e:
+        list(stream_agent([{"role": "user", "content": "x"}], "m", ADD, chat_fn=respond))
+    assert [entry["total_tokens"] for entry in e.value.usage] == [1]
+
+
+@pytest.mark.parametrize("failure, error_type", [
+    ("choice", APIStatusError), ("top", APIStatusError), ("top_same_chunk", APIStatusError),
+    ("disconnect", APIConnectionError), ("invalid_json", ExtractionError), ("invalid_calls", ExtractionError),
+])
+def test_streamed_generation_error_keeps_known_usage(failure, error_type):
+    usage = {"total_tokens": 2}
+    error = {"code": 502, "message": "generation failed"}
+    chunks = {
+        "choice": [{"usage": usage, "choices": [{"index": 0, "delta": {"content": "cut"},
+                    "finish_reason": "error", "error": error}]}],
+        "top": [{"choices": [], "usage": usage}, {"error": error}],
+        "top_same_chunk": [{"error": error, "usage": usage}],
+        "disconnect": [{"choices": [], "usage": usage}],
+        "invalid_json": [{"choices": [], "usage": usage}],
+        "invalid_calls": [{"usage": usage, "choices": [{"delta": {"tool_calls": [
+            {"index": 0, "function": {"arguments": "{"}}]}}]}],
+    }[failure]
+    failed = [line for chunk in chunks for line in ("data: " + json.dumps(chunk), "")]
+    if failure == "invalid_json":
+        failed += ["data: not JSON", ""]
+    elif failure == "invalid_calls":
+        failed += ["data: [DONE]", ""]
+    respond, _ = scripted(
+        sse(*call_fragments("c1", '{"a":2,"b":3}'), finish="tool_calls", usage={"total_tokens": 1}),
+        failed)
+    with pytest.raises(error_type) as caught:
+        list(stream_agent([{"role": "user", "content": "x"}], "m", ADD, chat_fn=respond))
+    assert [entry["total_tokens"] for entry in caught.value.usage] == [1, 2]
+    assert caught.value.partial["usage"] == usage
+    assert [m["role"] for m in caught.value.messages] == ["user", "assistant", "tool"]

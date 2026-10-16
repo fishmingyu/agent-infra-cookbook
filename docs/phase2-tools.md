@@ -45,7 +45,7 @@ Registrations live in [config/tools.json](../config/tools.json). Its `add` entry
 
 `ToolRegistry.from_file()` loads the default registration list. The handler path
 uses `module:function`, so this entry imports `add` from `agent.builtin_tools`.
-The default list also registers `get_json` and `get_text` for HTTP access.
+The default list also registers `multiply`, plus `get_json` and `get_text` for HTTP access.
 
 ## Request and execute
 

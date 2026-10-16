@@ -23,7 +23,12 @@ automatically retry an executed tool batch.
 Tool execution failures become feedback so the model can correct a call.
 `APIError` and `AgentError` raised during the loop carry completed history in
 `messages`, excluding the failed response. Passing this history to `run_agent()`
-preserves the results of tools already executed.
+preserves the results of tools already executed. They also carry `usage`, shaped
+like `AgentResult.usage`: one entry per response received, including a response
+that then failed its checks (a refusal, a truncated answer, or calls on the last
+permitted turn), plus usage retained in an error's `partial` response.
+A request with neither a usable response nor partial usage, such as a connection
+or HTTP error or an unparsable body, adds no entry.
 
 `max_turns` counts model requests, not tool executions. `MaxTurnsExceeded`
 subclasses `AgentError`. Tools requested on the last permitted turn are not
@@ -66,7 +71,7 @@ limits and errors match `run_agent()`. That includes `reasoning_details`: some
 models need their signed reasoning sent back with tool calls. Only opening a
 stream is retried; text already shown cannot be taken back. Server error events
 raise `APIStatusError` with the assembled result in `partial`; connection and
-parsing failures may not carry a partial result. Requests start when you iterate;
+parsing failures also retain the fields received so far. Requests start when you iterate;
 close the iterator if you stop early.
 `Agent.run_stream()` and `Agent.resume_stream()` are the streaming forms of
 `run()` and `resume()`.

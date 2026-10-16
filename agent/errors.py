@@ -25,10 +25,15 @@ from contextlib import contextmanager
 class APIError(Exception):
     """Base class for everything that can go wrong while talking to the API.
 
-    `run_agent()` attaches completed history to `messages` on failure.
+    `run_agent()` attaches completed history to `messages` and the usage of
+    every response it received to `usage` on failure.
+    `partial` holds response fields recovered before parsing or streaming failed;
+    when no answer could be parsed, it may contain only usage.
     """
 
     messages: list[dict] | None = None
+    usage: list[dict | None] | None = None
+    partial: dict | None = None
 
 
 class ConfigError(APIError):
@@ -44,13 +49,7 @@ class APITimeoutError(APIConnectionError):
 
 
 class APIStatusError(APIError):
-    """The server answered with an error: an HTTP error status, or an `error` object in the body.
-
-    `partial` holds what was generated before a mid-response error (same shape
-    as `extract_response()`), or None when nothing was.
-    """
-
-    partial: dict | None = None
+    """The server answered with an error: an HTTP error status, or an `error` object in the body."""
 
     def __init__(self, status: int, body: str, message: str | None = None, headers=None):
         """`body` is the raw response text; `message` is the readable part of it,
@@ -81,10 +80,12 @@ class ExtractionError(APIError):
 class AgentError(Exception):
     """The response was parsed, but the agent could not complete its task.
 
-    `run_agent()` attaches completed history to `messages` on failure.
+    `run_agent()` attaches completed history to `messages` and the usage of
+    every response it received to `usage` on failure.
     """
 
     messages: list[dict] | None = None
+    usage: list[dict | None] | None = None
 
 
 class MaxTurnsExceeded(AgentError):

@@ -32,7 +32,7 @@ Phases 1–4 are implemented. Phase 5 is in progress.
 
 Work in this order, following the [design criteria](docs/design.md#criteria-for-the-next-phase):
 
-- [ ] Evaluation: versioned tasks with expected outcomes, model or fixture, request budgets and usage reporting
+- [x] [Evaluation](docs/phase5-evaluation.md): versioned tasks with expected outcomes, model or fixture, request budgets and usage reporting
 - [x] [Sandbox & safety](docs/phase5-safety.md): execution boundaries and URL policies at the tool layer
 - [ ] Context control: checks before model requests and bounded recovery from context overflow
 - [ ] Cancellation: define interruption behavior for requests, running tools and stored batches

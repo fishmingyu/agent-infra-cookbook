@@ -104,3 +104,18 @@ def test_builtin_handler_without_inspectable_signature():
     registry = ToolRegistry([Tool("clock", "Current timestamp", {"type": "object"}, time.time)])
     result = registry.execute(call("clock", "{}"))
     assert isinstance(json.loads(result["content"]), float)
+
+
+@pytest.mark.parametrize("name, arguments, content", [
+    ("add", '{"a":2,"b":3}', "5"),
+    ("multiply", '{"a":5,"b":9}', "45"),
+    ("multiply", '{"a":2.5,"b":-2}', "-5.0"),
+])
+def test_default_arithmetic_tools(name, arguments, content):
+    assert ToolRegistry.from_file().execute(call(name, arguments))["content"] == content
+
+
+@pytest.mark.parametrize("arguments", ['{"a":true,"b":2}', '{"a":"5","b":9}', '{"a":1e308,"b":10}'])
+def test_multiply_rejects_non_numbers_and_non_finite_products(arguments):
+    error = json.loads(ToolRegistry.from_file().execute(call("multiply", arguments))["content"])["error"]
+    assert error["type"] == "ValueError"
