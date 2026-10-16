@@ -122,11 +122,13 @@ Use `compact_at=None` to disable automatic compaction, or
 the client reads the API's model catalog; an unknown window or missing token
 usage skips automatic compaction.
 
-The model receives a summary plus recent whole user turns. The split targets
-the latest 30% of history by serialized character count, keeping calls with their
-results. If the latest completed turn is too large, the entire answered
-conversation is summarized. The session retains the original messages and adds
-a compaction marker, so saving a session preserves its full record.
+The model receives a summary plus the latest whole turns that fit 20,000
+tokens, or a quarter of the window if that is smaller. When the current,
+unfinished turn alone is larger, the cut falls inside it: the model sees the
+summary, that turn's request again, and the turn's latest tool batches. A call
+always stays with its results. An answered conversation with no turn that fits
+is summarized entirely. The session retains the original messages and adds a
+compaction marker, so saving a session preserves its full record.
 
 See the [observation recipe](recipes/observe-and-store.md) for a run that prints
 the stored entry count and the smaller model context after compaction.

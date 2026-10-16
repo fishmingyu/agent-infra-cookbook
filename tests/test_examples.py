@@ -129,3 +129,12 @@ def test_safety_example_in_a_sandbox_runs_commands_without_asking(monkeypatch, c
     assert out.startswith(f"Sandbox: {backend.name}\n") and "approved:" not in out
     assert "answer: run_command exited 0; run_command exited 0; get_text was BlockedAddressError." in out
     assert out.endswith("notes.txt still exists: False\n")
+
+
+def test_observe_example_prints_what_its_recipe_shows(capsys):
+    import re
+    from pathlib import Path
+    runpy.run_module("examples.07_observe", run_name="__main__")
+    recipe = (Path(__file__).resolve().parent.parent / "docs" / "recipes" / "observe-and-store.md").read_text()
+    shown = re.search(r"```text\n(.*?)\n```", recipe, re.S).group(1)
+    assert capsys.readouterr().out.rstrip("\n") == shown

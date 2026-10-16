@@ -335,8 +335,8 @@ def test_command_with_arguments_is_refused_without_a_request(monkeypatch, capsys
 
 
 @pytest.mark.parametrize("earlier, output", [
-    ([{"role": "user", "content": "old " * 200}, {"role": "assistant", "content": "done " * 200}],
-     "Context compacted."),
+    ([{"role": "user", "content": "old " * 20_000}, {"role": "assistant", "content": "done " * 200}],
+     "Context compacted."),  # more than the 20,000 tokens kept without a known window
     ([], "Nothing to compact."),
 ])
 def test_compact_command(earlier, output, tmp_path, monkeypatch, capsys):

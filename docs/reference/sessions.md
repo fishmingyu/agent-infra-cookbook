@@ -110,11 +110,24 @@ automatic compaction.
 
 ## Compaction format
 
-The split keeps recent whole user turns, targeting 30% of the conversation by
-serialized character count. A user message starts the kept part, so tool calls
-stay with their results. If the latest completed turn is too large, the whole
-answered conversation is summarized. An unfinished turn is retained so it can
-still be resumed. Recent turns are not always kept verbatim.
+Sizes are estimated as UTF-8 bytes of the messages' JSON divided by 3, which
+overestimates: English, Chinese and code all measured at 3 or more bytes per
+token on the models tried. The kept part has a budget of 20,000 tokens, or a
+quarter of the context window when that is smaller, as Pi and Codex keep about
+20,000:
+
+- Walking back from the end, the earliest user message whose remaining turns fit
+  starts the kept part, so whole turns are kept.
+- If no whole turn fits and the conversation is answered, all of it is summarized.
+- If the current turn is unfinished and too large, the cut falls inside it, at
+  the earliest assistant message whose remainder fits, or else at its last batch.
+  The view then repeats the turn's request after the summary. A tool result never
+  starts the kept part, so calls stay with their results.
+
+A repeated request, or the request of a single kept turn, longer than 20,000
+tokens (or 15% of the window) keeps its first and last halves. When the last
+batch alone is over the budget, its tool results are shortened the same way in
+the view. Stored messages are never changed.
 
 Compaction appends a marker to the full session history:
 
@@ -123,8 +136,10 @@ Compaction appends a marker to the full session history:
 ```
 
 `keep` counts the non-marker messages immediately before this marker that are
-still sent. The model sees one user message holding the summary, those kept
-messages, and everything after the marker. Earlier messages remain stored.
+still sent; they start at a user message, or at an assistant message when the
+cut fell inside a turn. The model sees one user message holding the summary, the
+repeated request in the second case, those kept messages, and everything after
+the marker. Earlier messages remain stored.
 Only the latest marker determines the view; later compaction summarizes the
 previous summary together with newer messages. Markers are saved, loaded and
 validated with the rest of the history.
@@ -133,8 +148,8 @@ No marker is stored if the summary fails, is truncated, carries a `refusal`, or
 would not shorten the serialized model view. A refusal expressed only as ordinary
 text cannot be distinguished from a summary. Automatic API or agent errors during
 compaction leave the conversation unchanged; explicit manual calls propagate them.
-Compaction happens between user turns and does not split a single turn that
-outgrows the context window.
+Automatic compaction runs after a completed run; `compact()` can also cut an
+unfinished turn so that it resumes with a smaller context.
 
 ## Compaction options and usage
 

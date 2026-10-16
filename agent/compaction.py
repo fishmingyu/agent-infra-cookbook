@@ -7,12 +7,18 @@ Compaction never deletes history. It appends a marker to the session:
 The model then sees only the latest marker's view: one user message holding the
 summary, the `keep` messages stored just before the marker, and everything after
 it. Earlier messages stay in the session for the record but are not sent again.
+
+The kept messages are the latest whole turns that fit KEEP_TOKENS. When the
+current turn alone is larger, the cut falls inside it at an assistant message:
+the view then repeats that turn's request after the summary, so the model still
+sees what it is working on, followed by the turn's latest batches.
 """
 
 import json
 from typing import Callable
 
 from agent.extract import content_text, extract_response
+from agent.tools import truncate_middle
 
 SUMMARY_PROMPT = """You are compacting a conversation so that it can continue within a limited context window.
 Write a handoff summary for the assistant that will continue it. Include:
@@ -23,47 +29,109 @@ Write a handoff summary for the assistant that will continue it. Include:
 Be concise and structured. Write only the summary."""
 
 SUMMARY_PREFIX = ("The earlier part of this conversation was summarized to save space. "
-                  "Use the summary to continue; the messages after it follow the summary in full.")
+                  "The messages after the summary follow in full; they can include the current request "
+                  "and its latest steps. Build on the work already done and avoid repeating it.")
 
-KEEP_FRACTION = 0.3  # share of the conversation, by size, kept verbatim after the summary
+BYTES_PER_TOKEN = 3  # an overestimate: measured English, Chinese and code all used at least 3 bytes per token
+KEEP_TOKENS = 20_000  # kept verbatim after the summary, as in Pi and Codex ...
+KEEP_SHARE = 0.25  # ... and at most this share of the window
+REQUEST_TOKENS = 20_000  # the current request, when a turn is cut, keeps its head and tail halves ...
+REQUEST_SHARE = 0.15  # ... and at most this share of the window
 TRANSCRIPT_TOOL_CHARS = 2000  # of each tool result and call's arguments in the summary request, as in Pi
 SUMMARY_MAX_TOKENS = 8192  # cap on the summary's length, also at most a tenth of the window
 
 
-def model_view(items: list[dict]) -> list[dict]:
+def estimate_tokens(messages: list[dict]) -> int:
+    """A deliberately high token count for `messages`: their JSON bytes / BYTES_PER_TOKEN."""
+    size = sum(len(json.dumps(message, ensure_ascii=False).encode("utf-8")) for message in messages)
+    return -(-size // BYTES_PER_TOKEN)
+
+
+def budgets(window: int | None) -> tuple[int, int]:
+    """Token budgets for the kept messages and for a repeated request, given the window if known."""
+    if not window:
+        return KEEP_TOKENS, REQUEST_TOKENS
+    return (max(1, min(KEEP_TOKENS, int(window * KEEP_SHARE))),
+            max(1, min(REQUEST_TOKENS, int(window * REQUEST_SHARE))))
+
+
+def model_view(items: list[dict], window: int | None = None) -> list[dict]:
     """The messages a model should see for stored `items`: everything, or the latest compaction's view."""
+    return _view(items, window)[0]
+
+
+def _view(items: list[dict], window: int | None) -> tuple[list[dict], int]:
+    """The view, and how many of its leading messages were built from the marker rather than stored."""
     last = max((i for i, item in enumerate(items) if item["role"] == "compaction"), default=None)
     if last is None:
-        return items
+        return items, 0
+    keep_tokens, request_tokens = budgets(window)
     marker = items[last]
     before = [item for item in items[:last] if item["role"] != "compaction"]
-    kept = before[len(before) - marker["keep"]:]
-    summary = {"role": "user", "content": f"{SUMMARY_PREFIX}\n\n{marker['summary']}"}
-    return [summary, *kept, *items[last + 1:]]
+    start = len(before) - marker["keep"]
+    kept = before[start:]
+    head = [{"role": "user", "content": f"{SUMMARY_PREFIX}\n\n{marker['summary']}"}]
+    if kept and kept[0]["role"] != "user":  # the cut fell inside a turn: repeat its request
+        request = next(item for item in reversed(before[:start]) if item["role"] == "user")
+        head.append(_shortened(request, request_tokens))
+        kept = _fitted(kept, keep_tokens)
+    elif kept and all(item["role"] != "user" for item in kept[1:]):  # a single kept turn
+        kept = [_shortened(kept[0], request_tokens), *kept[1:]]
+    return [*head, *kept, *items[last + 1:]], len(head)
 
 
-def split_point(view: list[dict]) -> int:
+def _shortened(message: dict, tokens: int) -> dict:
+    """`message` with text content beyond `tokens` cut from its middle."""
+    content = message.get("content")
+    if not isinstance(content, str) or len(content.encode("utf-8")) <= tokens * BYTES_PER_TOKEN:
+        return message
+    return {**message, "content": truncate_middle(content, tokens * BYTES_PER_TOKEN)}
+
+
+def _fitted(messages: list[dict], tokens: int) -> list[dict]:
+    """`messages`, with tool results cut from the middle until they fit `tokens` if they do not."""
+    if estimate_tokens(messages) <= tokens:
+        return messages
+    results = {id(message) for message in messages
+               if message["role"] == "tool" and isinstance(message.get("content"), str)}
+    if not results:
+        return messages
+    # Everything but the results' text, including their own fields and room for the omission marker.
+    fixed = sum(len(json.dumps({**message, "content": ""} if id(message) in results else message,
+                               ensure_ascii=False).encode("utf-8")) for message in messages)
+    each = max(256, (tokens * BYTES_PER_TOKEN - fixed) // len(results) - 48)
+    return [{**message, "content": truncate_middle(message["content"], each)} if id(message) in results
+            else message for message in messages]
+
+
+def split_point(view: list[dict], synthetic: int = 0, window: int | None = None) -> int:
     """Index where the kept part of `view` starts; 0 means there is nothing worth summarizing.
 
-    Only a user message can start the kept part, so a tool call is never separated
-    from its results. The kept part is the latest KEEP_FRACTION of the conversation,
-    measured in characters. If no user message falls inside it, everything is
-    summarized when the conversation ends with an answer; otherwise the current,
-    unfinished turn is kept so that it can still be resumed.
+    `synthetic` leading messages came from an earlier marker. The kept part is the
+    latest whole turns that fit the keep budget, so it starts at a user message.
+    When no whole turn fits, an answered conversation is summarized entirely; an
+    unfinished one is cut inside its current turn at the earliest assistant message
+    whose remainder fits, or at its last batch, so a tool call stays with its results.
     """
-    if not view:
+    keep_tokens, _ = budgets(window)
+    if len(view) <= synthetic:
         return 0
-    sizes = [_size([message]) for message in view]
-    target = sum(sizes) * (1 - KEEP_FRACTION)
-    seen, last_user = 0, 0
-    for index, message in enumerate(view):
-        if index > 0 and message["role"] == "user":
-            if seen >= target:
-                return index
-            last_user = index
-        seen += sizes[index]
+    tail = [0] * (len(view) + 1)
+    for index in range(len(view) - 1, -1, -1):
+        tail[index] = tail[index + 1] + estimate_tokens([view[index]])
+    users = [i for i in range(synthetic, len(view)) if view[i]["role"] == "user"]
+    fitting = [i for i in users if tail[i] <= keep_tokens]
     answered = view[-1]["role"] == "assistant" and not view[-1].get("tool_calls")
-    return len(view) if answered else last_user
+    if fitting:
+        split = fitting[0]
+    elif answered:
+        split = len(view)
+    else:
+        turn_start = users[-1] if users else synthetic - 1
+        cuts = [i for i in range(max(turn_start + 1, synthetic), len(view)) if view[i]["role"] == "assistant"]
+        fitting_cuts = [i for i in cuts if tail[i] <= keep_tokens]
+        split = fitting_cuts[0] if fitting_cuts else cuts[-1] if cuts else turn_start
+    return split if split > synthetic else 0
 
 
 def transcript(messages: list[dict]) -> str:
@@ -114,24 +182,21 @@ def summarize(messages: list[dict], model: str, request: Callable, **params) -> 
     return (result["content"] or "").strip(), result["usage"]
 
 
-def compaction_marker(items: list[dict], model: str, request: Callable, **params) -> tuple[dict | None, dict | None]:
+def compaction_marker(items: list[dict], model: str, request: Callable, *, window: int | None = None,
+                      **params) -> tuple[dict | None, dict | None]:
     """Summarize the older part of `items`. Returns the marker to store and the summary request's usage.
 
     The marker is None when there is nothing to summarize or compacting would not
     shrink the view; the usage is None when no summary was requested.
     """
-    view = model_view(items)
-    split = split_point(view)
+    view, synthetic = _view(items, window)
+    split = split_point(view, synthetic, window)
     if split == 0:
         return None, None
     summary, usage = summarize(view[:split], model, request, **params)
     if not summary:
         return None, usage
     marker = {"role": "compaction", "summary": summary, "keep": len(view) - split}
-    if _size(model_view([*items, marker])) >= _size(view):
+    if estimate_tokens(model_view([*items, marker], window)) >= estimate_tokens(view):
         return None, usage  # a summary longer than what it replaces does not help
     return marker, usage
-
-
-def _size(messages: list[dict]) -> int:
-    return sum(len(json.dumps(message, ensure_ascii=False)) for message in messages)

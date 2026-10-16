@@ -138,8 +138,9 @@ class Agent:
         """
         request = params.pop("chat_fn", None) or chat
         params.pop("max_turns", None)
-        params.setdefault("max_tokens", summary_max_tokens(window or self.context_window))
-        marker, usage = compaction_marker(session.get_items(), self.model, request, **params)
+        window = window or self.context_window
+        params.setdefault("max_tokens", summary_max_tokens(window))
+        marker, usage = compaction_marker(session.get_items(), self.model, request, window=window, **params)
         if marker is not None:
             session.add_items([marker])
         return marker is not None, usage
@@ -182,4 +183,4 @@ class Agent:
     def _messages(self, conversation: list[dict]) -> list[dict]:
         """The current system prompt, then what the model should see of the conversation."""
         system = [{"role": "system", "content": self.system_prompt}] if self.system_prompt else []
-        return [*system, *model_view(conversation)]
+        return [*system, *model_view(conversation, self.context_window)]

@@ -73,20 +73,75 @@ def test_split_keeps_the_latest_whole_turns():
         {"role": "assistant", "content": None, "tool_calls": [call("t", 1, 2)]},
         {"role": "tool", "tool_call_id": "t", "content": "3"},
         {"role": "assistant", "content": "3"}]
-    assert split_point(view) == 4  # the kept part starts at a user message, never inside a tool batch
+    assert split_point(view, window=1000) == 4  # whole turns that fit 250 tokens: only the last
+
+
+def batch(call_id, result):
+    return [{"role": "assistant", "content": None, "tool_calls": [call(call_id, 1, 2)]},
+            {"role": "tool", "tool_call_id": call_id, "content": result}]
 
 
 @pytest.mark.parametrize("view, expected", [
     ([], 0),
-    (turn("x" * 300, "1"), 2),                                          # answered: summarize it all
-    # Unfinished, and the current turn alone is more than the kept share: keep that turn anyway.
-    (turn("a", "1") + [{"role": "user", "content": "x" * 600}], 2),
-    (turn("a", "1") + [{"role": "user", "content": "x" * 600},
-                       {"role": "assistant", "content": None, "tool_calls": [call("t", 1, 2)]},
-                       {"role": "tool", "tool_call_id": "t", "content": "3"}], 2),
+    (turn("a", "1"), 0),                                                  # everything fits: nothing to do
+    (turn("x" * 1000, "1"), 2),                                           # answered, too large: summarize it all
+    (turn("a", "1") + [{"role": "user", "content": "x" * 1500}], 2),     # a large request alone: keep it
+    # The current turn is too large: cut inside it, at the first batch whose remainder fits.
+    (turn("a", "1") + [{"role": "user", "content": "x" * 1500}, *batch("t", "3")], 3),
+    ([{"role": "user", "content": "q"}, *batch("a", "r" * 900), *batch("b", "s" * 300)], 3),
+    # Even the last batch is too large: keep it anyway; the view shortens its results.
+    ([{"role": "user", "content": "q"}, *batch("a", "r" * 900), *batch("b", "s" * 3000)], 3),
 ])
 def test_split_edges(view, expected):
-    assert split_point(view) == expected
+    assert split_point(view, window=1000) == expected
+
+
+def test_without_a_window_the_budget_is_twenty_thousand_tokens():
+    from agent.compaction import budgets, estimate_tokens
+    assert budgets(None) == (20_000, 20_000) and budgets(1_000_000) == (20_000, 20_000)
+    assert budgets(40_000) == (10_000, 6_000)
+    small = turn("x" * 30_000, "1") + [{"role": "user", "content": "next"}]
+    assert estimate_tokens(small) < 20_000 and split_point(small) == 0
+    large = turn("x" * 90_000, "1") + [{"role": "user", "content": "next"}]
+    assert split_point(large) == 2
+
+
+def test_estimates_count_bytes_so_other_scripts_are_not_underestimated():
+    from agent.compaction import estimate_tokens
+    assert estimate_tokens([{"role": "user", "content": "汉" * 300}]) > 300  # Claude uses about one token each
+
+
+def test_view_after_a_cut_inside_a_turn_repeats_the_request():
+    request = {"role": "user", "content": "read a, b and c"}
+    history = [request, *batch("a", "A"), *batch("b", "B"),
+               {"role": "compaction", "summary": "Read a and b.", "keep": 2}]
+    view = model_view(history)
+    assert "Read a and b." in view[0]["content"]
+    assert view[1] == request and view[2:] == batch("b", "B")
+    assert view[2]["role"] == "assistant"  # the kept batch follows its request, never a bare tool result
+
+
+def test_a_repeated_request_keeps_its_head_and_tail():
+    request = {"role": "user", "content": "HEAD" + "m" * 5000 + "TAIL?"}
+    history = [request, *batch("a", "A"), {"role": "compaction", "summary": "S", "keep": 2}]
+    shown = model_view(history, window=1000)[1]["content"]  # 150 tokens: 450 bytes
+    assert shown.startswith("HEAD") and shown.endswith("TAIL?") and "bytes omitted" in shown
+    assert history[0] == request  # stored history is unchanged
+
+
+def test_a_single_kept_turn_with_a_huge_request_is_shortened():
+    history = [*turn("a", "1"), {"role": "user", "content": "x" * 5000},
+               {"role": "compaction", "summary": "S", "keep": 1}]
+    assert "bytes omitted" in model_view(history, window=1000)[1]["content"]
+
+
+def test_a_kept_batch_larger_than_the_budget_has_its_results_shortened():
+    history = [{"role": "user", "content": "q"}, *batch("a", "r" * 900), *batch("b", "s" * 3000),
+               {"role": "compaction", "summary": "S", "keep": 2}]
+    view = model_view(history, window=1000)
+    from agent.compaction import estimate_tokens
+    assert view[2:4][0]["tool_calls"] == batch("b", "")[0]["tool_calls"]
+    assert "bytes omitted" in view[3]["content"] and estimate_tokens(view[2:]) <= 250
 
 
 def test_transcript_shows_text_and_tool_calls():
@@ -146,7 +201,7 @@ def test_window_comes_from_the_api_when_not_given(monkeypatch):
     looked_up = []
     monkeypatch.setattr("agent.runtime.context_window", lambda model, **kw: looked_up.append(model) or 1000)
     respond, _ = scripted(["answer " * 50], usage={"prompt_tokens": 900, "completion_tokens": 50})
-    assert Agent(model="m").run("task " * 50, session=JSONSession(), chat_fn=respond).compacted
+    assert Agent(model="m").run("task " * 400, session=JSONSession(), chat_fn=respond).compacted
     assert looked_up == ["m"]
 
 
@@ -166,7 +221,7 @@ def test_the_summary_request_is_accounted_for(summary_finish, stored):
         if is_summary_request(messages):
             return reply("Short.", usage=summary_usage, finish=summary_finish)
         return reply("answer", usage={"prompt_tokens": 900, "completion_tokens": 50})
-    result = Agent(model="m", context_window=1000).run("task " * 50, session=JSONSession(), chat_fn=respond)
+    result = Agent(model="m", context_window=1000).run("task " * 400, session=JSONSession(), chat_fn=respond)
     assert result.compacted is stored
     assert result.compaction_usage == summary_usage  # paid for even when the summary is not kept
     assert result.usage == [{"prompt_tokens": 900, "completion_tokens": 50}]
@@ -185,7 +240,7 @@ def test_auto_summary_does_not_inherit_task_parameters():
         return reply("answer", usage={"prompt_tokens": 900, "completion_tokens": 50})
 
     result = Agent(model="m", context_window=1000).run(
-        "task " * 50, session=JSONSession(), chat_fn=respond, **transport, **business)
+        "task " * 400, session=JSONSession(), chat_fn=respond, **transport, **business)
     assert result.compacted
 
 
@@ -228,7 +283,7 @@ def test_a_refusal_is_not_stored_as_the_summary(answered):
 def test_manual_compaction_keeps_an_unfinished_request_resumable(answered):
     session = answered
     session.add_items([{"role": "user", "content": "pending request"}])
-    agent = Agent(model="m")
+    agent = Agent(model="m", context_window=1000)
     respond, requests = scripted(["resumed"])
     assert agent.compact(session, chat_fn=respond)
     assert agent.resume(session, chat_fn=respond).content == "resumed"
@@ -238,14 +293,14 @@ def test_manual_compaction_keeps_an_unfinished_request_resumable(answered):
 def test_compacted_answered_session_has_nothing_to_resume(answered):
     session = answered
     respond, _ = scripted([])
-    assert Agent(model="m").compact(session, chat_fn=respond)
+    assert Agent(model="m", context_window=1000).compact(session, chat_fn=respond)
     with pytest.raises(ValueError, match="unfinished request"):
         Agent(model="m").resume(session, chat_fn=respond)  # the summary is not an unanswered request
 
 
 def test_tools_still_work_after_compaction(answered):
     session = answered
-    agent = Agent(model="m", tools=[Tool("add", "Add", {}, lambda a, b: a + b)])
+    agent = Agent(model="m", tools=[Tool("add", "Add", {}, lambda a, b: a + b)], context_window=1000)
     replies = iter([reply("Short summary."), reply(calls=[call("t", 2, 3)]), reply("5")])
     agent.compact(session, chat_fn=lambda **kw: next(replies))
     assert agent.run("add 2 and 3", session=session, chat_fn=lambda **kw: next(replies)).content == "5"
@@ -256,7 +311,7 @@ def test_tools_still_work_after_compaction(answered):
 def test_markers_survive_saving_and_loading(answered, tmp_path):
     session = answered
     respond, _ = scripted([])
-    Agent(model="m").compact(session, chat_fn=respond)
+    assert Agent(model="m", context_window=1000).compact(session, chat_fn=respond)
     session.save(tmp_path / "s.json")
     restored = JSONSession.load(tmp_path / "s.json")
     assert restored.get_items() == session.get_items()
@@ -268,7 +323,6 @@ def test_markers_survive_saving_and_loading(answered, tmp_path):
     {"role": "compaction", "summary": "S", "keep": -1},
     {"role": "compaction", "summary": "S", "keep": True},
     {"role": "compaction", "summary": "S", "keep": 5},   # more than the history holds
-    {"role": "compaction", "summary": "S", "keep": 1},   # would keep a turn that starts with an answer
 ])
 def test_invalid_markers_are_rejected_and_nothing_is_stored(session, marker):
     session.add_items([{"role": "user", "content": "Task"}])
@@ -364,10 +418,39 @@ def test_manual_compaction_caps_the_summary_unless_told_otherwise():
         return reply("Short.")
     def long_session():
         session = JSONSession()
-        session.add_items([{"role": "user", "content": "old " * 200}])
+        session.add_items([{"role": "user", "content": "old " * 20_000}])  # more than 20,000 tokens
         session.add_items([{"role": "assistant", "content": "done " * 200}])
         return session
     Agent(model="m").compact(long_session(), chat_fn=respond)
     Agent(model="m", context_window=20_000).compact(long_session(), chat_fn=respond)
     Agent(model="m").compact(long_session(), chat_fn=respond, max_tokens=300)
     assert seen == [8192, 2000, 300]
+
+
+def test_a_marker_may_keep_from_inside_a_turn_but_never_from_a_tool_result(session):
+    session.add_items([{"role": "user", "content": "Task"}])
+    session.add_items(batch("a", "A"))
+    with pytest.raises(ValueError, match="tool result"):
+        session.add_items([{"role": "compaction", "summary": "S", "keep": 1}])
+    session.add_items([{"role": "compaction", "summary": "S", "keep": 2}])  # from the batch's assistant
+    assert session.get_items()[-1]["keep"] == 2
+
+
+def test_an_unfinished_long_turn_is_cut_inside_and_resumes_with_its_request():
+    session = JSONSession()
+    session.add_items([{"role": "user", "content": "read a, b and c"}])
+    session.add_items(batch("a", "A" * 1500))
+    session.add_items(batch("b", "B" * 300))
+    agent = Agent(model="m", tools=[Tool("add", "Add", {}, lambda a, b: a + b)], context_window=1000)
+    respond, requests = scripted(["done"], summary="Read a: it is all A.")
+    assert agent.compact(session, chat_fn=respond)
+    marker = session.get_items()[-1]
+    assert marker["role"] == "compaction" and marker["keep"] == 2  # the batch for b, from its assistant message
+    summary_request = next(r for r in requests if is_summary_request(r))
+    assert "read a, b and c" in summary_request[1]["content"] and "A" * 1500 in summary_request[1]["content"]
+    assert agent.resume(session, chat_fn=respond).content == "done"
+    sent = requests[-1]
+    assert "Read a: it is all A." in sent[0]["content"]
+    assert sent[1] == {"role": "user", "content": "read a, b and c"}
+    assert sent[2:] == batch("b", "B" * 300)
+    assert "A" * 100 not in json.dumps(sent)  # a's result is only in the summary now
