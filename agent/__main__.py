@@ -7,7 +7,8 @@ import re
 import sqlite3
 import sys
 
-from agent import APIError, Agent, AgentError, AgentResult, JSONSession, SQLiteSession, ToolRegistry, load_env
+from agent import (APIError, Agent, AgentError, AgentResult, ContextLimitExceeded, JSONSession, SQLiteSession,
+                   ToolRegistry, load_env)
 from agent import command as shell_command
 from agent.sandbox import DEFAULT_DOCKER_IMAGE, Policy, Sandbox, choose
 
@@ -244,6 +245,8 @@ def main(argv: list[str] | None = None) -> int:
                         print("(Older history was summarized to stay within the context window.)")
             except (APIError, AgentError, ValueError, sqlite3.Error) as error:
                 print(f"Error: {error}", file=sys.stderr)
+                if isinstance(error, ContextLimitExceeded):
+                    print("Completed steps are kept: use /compact, then /resume to continue.", file=sys.stderr)
             if args.session is not None:
                 try:
                     session.save(args.session)
