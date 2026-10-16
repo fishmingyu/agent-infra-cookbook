@@ -1,6 +1,6 @@
 """Shared errors for configuration, HTTP, response parsing and the agent loop.
 
-A misused argument raises the usual TypeError instead.
+Invalid arguments raise TypeError or ValueError instead.
 
     APIError
     ├── ConfigError               missing or invalid startup settings
@@ -27,8 +27,8 @@ from contextlib import contextmanager
 class APIError(Exception):
     """Base class for everything that can go wrong while talking to the API.
 
-    `run_agent()` attaches completed history to `messages` and the usage of
-    every response it received to `usage` on failure.
+    `run_agent()` attaches completed history to `messages` and collected response
+    usage to `usage` on failure.
     `partial` holds response fields recovered before parsing or streaming failed;
     when no answer could be parsed, it may contain only usage.
     """
@@ -80,10 +80,10 @@ class ExtractionError(APIError):
 
 
 class AgentError(Exception):
-    """The response was parsed, but the agent could not complete its task.
+    """The agent could not complete its task.
 
-    `run_agent()` attaches completed history to `messages` and the usage of
-    every response it received to `usage` on failure.
+    `run_agent()` attaches completed history to `messages` and collected response
+    usage to `usage` on failure.
     """
 
     messages: list[dict] | None = None

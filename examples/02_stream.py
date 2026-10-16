@@ -1,7 +1,6 @@
 """Phase 1.3: stream the answer and print it as it arrives.
 
-Reasoning models think before they answer; their thinking is streamed too
-and printed dimmed under its own heading.
+When the model exposes reasoning, print it dimmed under its own heading.
 """
 
 import os

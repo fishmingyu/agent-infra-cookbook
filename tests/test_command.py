@@ -93,7 +93,7 @@ def test_stdin_is_empty(policy):
 
 
 def test_credentials_are_not_passed_to_commands(policy, monkeypatch):
-    for name in ("OPENROUTER_API_KEY", "MY_SECRET", "github_token", "MONKEY"):  # *KEY* matches MONKEY, as in Codex
+    for name in ("OPENROUTER_API_KEY", "MY_SECRET", "github_token", "MONKEY"):  # *KEY* matches MONKEY
         monkeypatch.setenv(name, "hidden")
     monkeypatch.setenv("KEEP_ME", "visible")
     out = run("env", Sandbox(), policy)["stdout"]
