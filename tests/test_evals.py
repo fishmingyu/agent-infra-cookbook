@@ -327,3 +327,13 @@ def test_one_trial_reports_pass_at_1_once(agent):
     output = format_report(report)
     assert "  pass@1 1.00\n" in output and "pass^1" not in output
     assert output.endswith("mean over tasks: pass@1 1.00")
+
+
+def test_tools_that_need_approval_are_rejected_during_an_evaluation():
+    ran = []
+    guarded = Tool("add", "Add", {"type": "object", "properties": {}},
+                   lambda a, b: ran.append((a, b)) or a + b, needs_approval=True)
+    agent = Agent(model="test/model", tools=[guarded], system_prompt="")
+    trial = run_trial(agent, task(), 1, scripted(reply(calls=[{"a": 2, "b": 3}]), reply("5")))
+    assert ran == []
+    assert json.loads(trial.messages[-2]["content"])["error"]["type"] == "Rejected"

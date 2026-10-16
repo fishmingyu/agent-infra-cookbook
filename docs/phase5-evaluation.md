@@ -162,6 +162,9 @@ Running again adds new lines, and the report covers only the current run.
 - Checks read the final answer only. They do not check which tools ran, what
   a tool changed, or whether the answer was reached for the right reason.
 - Trials run one at a time. There is no retry of errors and no concurrency.
+- No one approves calls during an evaluation: a tool marked `needs_approval`,
+  such as `run_command` without an isolating sandbox, is rejected and the
+  model receives `Rejected`.
 - Records hold whole conversations, including tool results such as fetched
   pages or command output; keep them where that content may be stored.
 - Live results depend on the model, its temperature and the provider;

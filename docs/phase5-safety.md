@@ -143,4 +143,5 @@ address checks, [command.py](../agent/command.py) and
 bubblewrap and Docker sandboxes on Linux and Seatbelt on macOS. The
 [safety reference](reference/safety.md) has the exact rules, each sandbox's
 mounts and flags, the CLI options and the comparison with other SDKs.
-Further extensions are listed in the [roadmap](../ROADMAP.md).
+Next: [Phase 5: Evaluation](phase5-evaluation.md); further extensions are listed
+in the [roadmap](../ROADMAP.md).
