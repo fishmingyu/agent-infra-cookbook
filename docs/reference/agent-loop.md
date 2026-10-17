@@ -13,8 +13,10 @@ and `tool_calls` finish reasons are accepted when calls are present.
 
 A final answer requires `stop`, no calls and nonempty text content. Text parts
 are joined as in [Phase 1](../phase1-model.md). A truncated or otherwise unfinished
-response raises `AgentError` before executing tools. Malformed response structure
-raises `ExtractionError`.
+response raises `AgentError` before executing tools. So does an HTTP 400 that
+reports the output limit in place of `finish_reason` "length", as OpenAI does
+through OpenRouter ("max_tokens or model output limit was reached"); its cause
+is the API error. Malformed response structure raises `ExtractionError`.
 The extracted `refusal` field is kept separate from answer content. A model
 refusal raises `AgentError` with the refusal text before any tools execute.
 The client retries failed requests with backoff; see [client.py](../../agent/client.py).

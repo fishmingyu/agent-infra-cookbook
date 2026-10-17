@@ -378,3 +378,28 @@ def test_a_context_overflow_becomes_context_limit_exceeded():
 def test_which_errors_count_as_context_overflow(status, message, overflow):
     from agent.errors import context_limit_error, status_error
     assert (context_limit_error(status_error(status, message)) is not None) is overflow
+
+
+OPENROUTER_OUTPUT_LIMIT = json.dumps({"error": {"message": "Provider returned error", "code": 400, "metadata": {
+    "raw": json.dumps({"error": {"message": "Could not finish the message because max_tokens or model output "
+                                            "limit was reached. Please try again with higher max_tokens.",
+                                 "type": "invalid_request_error", "param": None, "code": None}}),
+    "provider_name": "OpenAI", "is_byok": False}}})  # observed from OpenRouter on 2026-10-16
+
+
+def test_an_output_limit_refusal_is_an_unfinished_response():
+    from agent import APIStatusError, ContextLimitExceeded
+    from agent.errors import output_limit_error, status_error
+    replies = iter([reply([call("a", '{"a":2,"b":3}')]), status_error(400, OPENROUTER_OUTPUT_LIMIT)])
+    def respond(**kwargs):
+        response = next(replies)
+        if isinstance(response, Exception):
+            raise response
+        return response
+    with pytest.raises(AgentError, match="did not finish normally: length") as caught:
+        run_agent([{"role": "user", "content": "Task"}], "test", registry(), chat_fn=respond)
+    error = caught.value
+    assert not isinstance(error, ContextLimitExceeded)
+    assert isinstance(error.__cause__, APIStatusError) and error.__cause__.status == 400
+    assert [m["role"] for m in error.messages] == ["user", "assistant", "tool"] and len(error.usage) == 1
+    assert output_limit_error(status_error(500, OPENROUTER_OUTPUT_LIMIT)) is None  # only a refused request

@@ -6,7 +6,7 @@ from typing import Callable, Generator, Iterable, Iterator
 
 from agent.client import DEFAULT_MAX_RETRIES, _check_retry_options, chat, chat_stream
 from agent.errors import (APIError, APIStatusError, AgentError, ExtractionError, MaxTurnsExceeded,
-                          context_limit_error)
+                          context_limit_error, output_limit_error)
 from agent.extract import check_tool_calls, extract_response
 from agent.stream import StreamAccumulator, iter_sse_data
 from agent.tools import ToolRegistry
@@ -137,9 +137,10 @@ def _turns(messages, model, tools, max_turns, request, on_messages, params, *, s
                 partial = error.partial
                 if isinstance(partial, dict) and partial.get("usage") is not None:
                     usage.append(partial["usage"])
-                overflow = context_limit_error(error) if isinstance(error, APIStatusError) else None
-                if overflow is not None:
-                    raise overflow from error
+                if isinstance(error, APIStatusError):
+                    refused = context_limit_error(error) or output_limit_error(error)
+                    if refused is not None:
+                        raise refused from error
                 raise
             usage.append(result["usage"])  # a response that fails the checks below was still billed
             models.append(result["model"])
