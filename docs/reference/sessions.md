@@ -85,8 +85,9 @@ tool results. The model can request another execution of a tool.
 A batch is stored once all its tools return, or when `Ctrl+C`
 (`KeyboardInterrupt`) arrives while they run, at an approval prompt included.
 An interrupted batch keeps the results of the calls that finished; the call that
-was pending or running gets an `Interrupted` error saying it may have partially
-executed, and each later call one saying it did not run. The interrupt then
+was running gets an `Interrupted` error saying it may have partially executed,
+or saying it did not run if it was waiting for approval, and each later call one
+saying it did not run. The interrupt then
 propagates, carrying `messages` and `usage` like an `AgentError`. Resuming
 continues from that batch, and the model can tell which effects may have
 happened; Codex and Pi likewise give an unfinished call a result before the next
@@ -94,6 +95,16 @@ request. Any other exception that escapes a batch, from `approve` or from
 storage, stores no part of it. Stored batches do not guarantee exactly-once
 execution: a call cut short may have done part of its work, and a crash loses
 its batch. Use idempotent tools where possible.
+
+A request interrupted while waiting for the model, or one that failed, stays
+unanswered. If `run()` then adds a new request, the session first stores the
+user note `[No answer was given to the request above: it was interrupted or
+failed.]`, so the model does not take both as one request; Codex records a
+similar note after an interrupted turn. `resume()` adds nothing.
+
+Only `Ctrl+C` stops a run. Python raises `KeyboardInterrupt` in the main thread
+only, so a run in another thread, such as a web server's worker, cannot be
+cancelled; there is no cancel API.
 
 For streaming, `Agent.run_stream()` and `resume_stream()` use the same storage
 rules. The whole batch is recorded before the first `tool_result` event. Closing

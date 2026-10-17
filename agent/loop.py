@@ -127,6 +127,13 @@ def _turns(messages, model, tools, max_turns, request, on_messages, params, *, s
     models: list[str | None] = []  # the model of each response, which a router can vary
     definitions = tools.definitions()
     options = {**params, **({"tools": definitions} if definitions else {})}
+    asking: list[dict] = []  # the call whose approval is being asked, so an interrupt there did not run it
+
+    def ask(call: dict) -> bool:
+        asking.append(call)
+        answer = approve(call)
+        asking.clear()
+        return answer
 
     try:
         for turn in range(1, max_turns + 1):
@@ -169,10 +176,10 @@ def _turns(messages, model, tools, max_turns, request, on_messages, params, *, s
             results = []
             try:
                 for call in calls:
-                    results.append(tools.execute(call, approve))
+                    results.append(tools.execute(call, ask if approve is not None else None))
             except KeyboardInterrupt:
                 # Record what ran, so a resumed request neither repeats nor forgets it.
-                batch = [message, *results, *_interrupted(calls[len(results):])]
+                batch = [message, *results, *_interrupted(calls[len(results):], started=not asking)]
                 history.extend(batch)
                 if on_messages is not None:
                     on_messages(batch)
@@ -195,15 +202,16 @@ def _turns(messages, model, tools, max_turns, request, on_messages, params, *, s
         raise
 
 
-INTERRUPTED = ("the user interrupted the run on purpose while this call was pending or running; "
-               "it may have partially executed")
+INTERRUPTED = "the user interrupted the run on purpose while this call was running; it may have partially executed"
+AT_APPROVAL = "the user interrupted the run on purpose at this call's approval prompt; it did not run"
 NOT_STARTED = "the user interrupted the run on purpose before this call started; it did not run"
 
 
-def _interrupted(calls: list[dict]) -> list[dict]:
+def _interrupted(calls: list[dict], *, started: bool) -> list[dict]:
     """Tool messages for the calls an interrupt left without a result: the first may have started."""
+    first = INTERRUPTED if started else AT_APPROVAL
     return [{"role": "tool", "tool_call_id": call["id"], "content": json.dumps(
-        {"error": {"type": "Interrupted", "message": INTERRUPTED if index == 0 else NOT_STARTED}})}
+        {"error": {"type": "Interrupted", "message": first if index == 0 else NOT_STARTED}})}
         for index, call in enumerate(calls)]
 
 

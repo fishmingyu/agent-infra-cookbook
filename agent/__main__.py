@@ -251,7 +251,8 @@ def main(argv: list[str] | None = None) -> int:
                 if isinstance(error, ContextLimitExceeded):
                     print("Completed steps are kept: use /compact, then /resume to continue.", file=sys.stderr)
             except KeyboardInterrupt:
-                print("Interrupted. Completed steps are kept; /resume continues the request.", file=sys.stderr)
+                print("Interrupted; nothing was compacted." if command == "/compact" else
+                      "Interrupted. Completed steps are kept; /resume continues the request.", file=sys.stderr)
             if args.session is not None:
                 try:
                     session.save(args.session)

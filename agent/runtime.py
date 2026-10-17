@@ -67,13 +67,14 @@ class Agent:
         """Add a user request; without a session, run a fresh task.
 
         With a session, the input is stored before the first model request and
-        each completed batch is stored as soon as it exists.
+        each completed batch is stored as soon as it exists. If the previous
+        request got no answer, a note saying so is stored before the input.
         """
         self._check_run(prompt, session, params)
         user = {"role": "user", "content": prompt}
         if session is None:
             return self._run([user], None, **params)
-        session.add_items([user])
+        session.add_items(_new_request(session, user))
         return self._run_and_compact(session, **params)
 
     def resume(self, session: Session, **params) -> AgentResult:
@@ -116,7 +117,7 @@ class Agent:
             conversation = [user]
         else:
             if user is not None:
-                session.add_items([user])
+                session.add_items(_new_request(session, user))
             conversation = session.get_items()
         record = session.add_items if session is not None else None
         compactions: list[tuple[bool, dict | None]] = []
@@ -304,6 +305,18 @@ class Agent:
         """The current system prompt, then what the model should see of the conversation."""
         system = [{"role": "system", "content": self.system_prompt}] if self.system_prompt else []
         return [*system, *model_view(conversation, window or self.context_window)]
+
+
+UNANSWERED = "[No answer was given to the request above: it was interrupted or failed.]"
+
+
+def _new_request(session: Session, user: dict) -> list[dict]:
+    """The items to store for a new request: first a note when the previous request got no answer,
+    so the model does not take both as one request."""
+    stored = [item for item in session.get_items() if item["role"] != "compaction"]
+    if stored and stored[-1]["role"] == "user":
+        return [{"role": "user", "content": UNANSWERED}, user]
+    return [user]
 
 
 def _output_tokens(params: dict) -> int:

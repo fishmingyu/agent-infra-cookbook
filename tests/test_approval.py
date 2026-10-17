@@ -156,3 +156,16 @@ def test_approve_must_be_a_function_and_is_checked_before_storing():
         with pytest.raises(TypeError, match="approve"):
             start()
     assert session.get_items() == []
+
+
+def test_ctrl_c_at_the_approval_prompt_records_that_the_call_did_not_run():
+    tools, ran = registry()
+    def interrupt(c):
+        raise KeyboardInterrupt
+    batches = []
+    with pytest.raises(KeyboardInterrupt):
+        run_agent([{"role": "user", "content": "Delete a."}], "m", tools, chat_fn=scripted(),
+                  on_messages=batches.append, approve=interrupt)
+    error = json.loads(batches[0][1]["content"])["error"]
+    assert error["type"] == "Interrupted" and "approval prompt; it did not run" in error["message"]
+    assert ran == []

@@ -144,6 +144,7 @@ the stored entry count and the smaller model context after compaction.
   cut short may have partly run; any other failure during a batch leaves its
   effects unrecorded, and resuming can repeat them. Use idempotent tools where
   possible.
+- Only Ctrl+C stops a run, and only in the main thread; there is no cancel API.
 - Compaction needs a session to store its marker; a run without one is sent as
   it is. The size before a request is estimated; the API decides whether it fits.
   A request it refuses for its size raises

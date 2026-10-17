@@ -369,3 +369,25 @@ def test_sqlite_pop_item_rejects_non_json_numbers(tmp_path):
         session._connection.commit()
         with pytest.raises(ValueError):
             session.pop_item()
+
+
+@pytest.mark.parametrize("interrupted", [True, False])
+def test_a_new_request_after_an_unanswered_one_says_so(open_session, interrupted):
+    from agent.runtime import UNANSWERED
+    agent, session = Agent(model="test"), open_session()
+    def interrupt(**kwargs):
+        raise KeyboardInterrupt  # Ctrl+C while waiting for the model
+    if interrupted:
+        with pytest.raises(KeyboardInterrupt):
+            agent.run("First task.", session=session, chat_fn=interrupt)
+    else:
+        agent.run("First task.", session=session, chat_fn=lambda **kw: reply("Done."))
+    sent = []
+    def answer(messages, **kwargs):
+        sent.append(messages)
+        return reply("Second done.")
+    agent.run("Second task.", session=session, chat_fn=answer)
+    users = [m["content"] for m in sent[0] if m["role"] == "user"]
+    expected = ["First task.", UNANSWERED, "Second task."] if interrupted else ["First task.", "Second task."]
+    assert users == expected
+    assert [m["content"] for m in open_session().get_items() if m["role"] == "user"] == expected  # stored too

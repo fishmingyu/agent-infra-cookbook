@@ -373,6 +373,20 @@ def test_compact_command(earlier, output, tmp_path, monkeypatch, capsys):
     assert roles == (["user", "assistant", "compaction"] if earlier else [])
 
 
+def test_ctrl_c_during_compact_leaves_the_history_unchanged(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "conversation.json"
+    session = JSONSession()
+    session.add_items([{"role": "user", "content": "old " * 20_000}, {"role": "assistant", "content": "done"}])
+    session.save(path)
+    def interrupt(**kwargs):
+        raise KeyboardInterrupt
+    monkeypatch.setattr("agent.runtime.chat", interrupt)
+    monkeypatch.setattr("sys.stdin", StringIO("/compact\n/exit\n"))
+    assert main(["--session", str(path)]) == 0
+    assert "Interrupted; nothing was compacted." in capsys.readouterr().err
+    assert [m["role"] for m in JSONSession.load(path).get_items()] == ["user", "assistant"]
+
+
 def chunks(*deltas, finish="stop", usage=None):
     """SSE lines carrying `deltas` in turn, then the finish reason."""
     events = [{"choices": [{"index": 0, "delta": delta}]} for delta in deltas]
