@@ -93,8 +93,9 @@ continues from that batch, and the model can tell which effects may have
 happened; Codex and Pi likewise give an unfinished call a result before the next
 request. Any other exception that escapes a batch, from `approve` or from
 storage, stores no part of it. Stored batches do not guarantee exactly-once
-execution: a call cut short may have done part of its work, and a crash loses
-its batch. Use idempotent tools where possible.
+execution: a call cut short may have done part of its work, and a crash, or a
+second `Ctrl+C` while the interrupted batch is being stored, loses its batch.
+Use idempotent tools where possible.
 
 A request interrupted while waiting for the model, or one that failed, stays
 unanswered. If `run()` then adds a new request, the session first stores the

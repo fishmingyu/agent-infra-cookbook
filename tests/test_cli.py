@@ -167,7 +167,7 @@ def test_ctrl_c_during_a_request_returns_to_the_prompt_and_saves(tmp_path, monke
     assert JSONSession.load(path).get_items() == [{"role": "user", "content": "Hello"}]
 
 
-def test_ctrl_c_during_a_tool_records_the_call_as_interrupted(tmp_path, monkeypatch):
+def test_ctrl_c_during_a_tool_records_the_call_as_interrupted(tmp_path, monkeypatch, capsys):
     path = tmp_path / "sessions.db"
     def add(a, b):
         raise KeyboardInterrupt
@@ -178,6 +178,7 @@ def test_ctrl_c_during_a_tool_records_the_call_as_interrupted(tmp_path, monkeypa
     with SQLiteSession(path) as session:
         last = session.get_items()[-1]
     assert last["role"] == "tool" and json.loads(last["content"])["error"]["type"] == "Interrupted"
+    assert '[tool 1] add -> {"error": {"type": "Interrupted"' in capsys.readouterr().out  # shown without an event
 
 
 @pytest.mark.parametrize("case", ["invalid_snapshot", "missing_parent"])

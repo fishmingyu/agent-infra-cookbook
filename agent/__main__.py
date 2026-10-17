@@ -103,6 +103,14 @@ class _Display:
             events.close()  # an interrupted display releases the model stream at once
 
 
+def _show_interrupted(display: _Display, interrupt: KeyboardInterrupt) -> None:
+    """Print the results an interrupted batch recorded without result events."""
+    for message in getattr(interrupt, "messages", None) or []:
+        if message["role"] == "tool" and message["tool_call_id"] in display.tools:
+            number, name = display.tools.pop(message["tool_call_id"])
+            print(f"[tool {number}] {name} -> {_brief(message['content'])}")
+
+
 def _sandbox_status(sandbox: Sandbox, policy: Policy) -> str:
     if not sandbox.isolated:
         return f"Commands run without a sandbox in {policy.workspace}; each one needs approval."
@@ -250,9 +258,12 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Error: {error}", file=sys.stderr)
                 if isinstance(error, ContextLimitExceeded):
                     print("Completed steps are kept: use /compact, then /resume to continue.", file=sys.stderr)
-            except KeyboardInterrupt:
-                print("Interrupted; nothing was compacted." if command == "/compact" else
-                      "Interrupted. Completed steps are kept; /resume continues the request.", file=sys.stderr)
+            except KeyboardInterrupt as interrupt:
+                if command == "/compact":
+                    print("Interrupted; nothing was compacted.", file=sys.stderr)
+                else:
+                    _show_interrupted(display, interrupt)
+                    print("Interrupted. Completed steps are kept; /resume continues the request.", file=sys.stderr)
             if args.session is not None:
                 try:
                     session.save(args.session)
