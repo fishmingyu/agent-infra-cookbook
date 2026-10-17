@@ -249,6 +249,32 @@ def test_completed_batches_survive_an_interrupted_request(arithmetic, open_sessi
     assert effects == [(2, 3)]
 
 
+def test_an_interrupted_batch_keeps_finished_calls_and_marks_the_rest(open_session):
+    effects = []
+    def add(a, b):
+        if effects:
+            raise KeyboardInterrupt  # Ctrl+C while the second call runs
+        effects.append((a, b))
+        return a + b
+    agent = Agent(model="test", tools=[Tool("add", "Add", {}, add)])
+    calls = [call("one", 2, 3), call("two", 5, 3), call("three", 8, 1)]
+    with pytest.raises(KeyboardInterrupt) as caught:
+        agent.run("Add them up.", session=open_session(), chat_fn=lambda **kw: reply(calls=calls))
+    stored = open_session().get_items()
+    assert [m["role"] for m in stored] == ["user", "assistant", "tool", "tool", "tool"]
+    assert json.loads(stored[2]["content"]) == 5  # the finished call keeps its result
+    errors = [json.loads(m["content"])["error"] for m in stored[3:]]
+    assert [error["type"] for error in errors] == ["Interrupted", "Interrupted"]
+    assert "may have partially executed" in errors[0]["message"] and "did not run" in errors[1]["message"]
+    assert caught.value.messages[-4:] == stored[-4:]
+    sent = []
+    def answer(messages, **kwargs):
+        sent.append(messages)
+        return reply("Stopped as asked.")
+    assert agent.resume(open_session(), chat_fn=answer).content == "Stopped as asked."
+    assert sent[0][-4:] == stored[-4:] and effects == [(2, 3)]  # nothing ran twice
+
+
 def test_non_json_batch_is_rejected_whole_and_input_remains_resumable(open_session):
     session = open_session()
     with pytest.raises(ValueError):

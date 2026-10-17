@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from dataclasses import dataclass, field
+import json
 from typing import Callable, Generator, Iterable, Iterator
 
 from agent.client import DEFAULT_MAX_RETRIES, _check_retry_options, chat, chat_stream
@@ -63,6 +64,8 @@ def run_agent(
     and must treat the supplied history as read-only.
     `on_messages` receives each completed batch as soon as it exists: an assistant
     message with all its tool results, or the final answer. Its exceptions propagate.
+    A KeyboardInterrupt during tool calls first hands over the batch so far, with an
+    `Interrupted` result for each call left; it carries `messages` and `usage` too.
     `approve(call)` decides whether a tool marked `needs_approval` runs; see
     `ToolRegistry.execute()`.
     `prepare(history, usage, models)` is a generator called before every request:
@@ -163,7 +166,18 @@ def _turns(messages, model, tools, max_turns, request, on_messages, params, *, s
             for call in calls:
                 yield {"type": "tool_call", "call": call}
             # No yield between executing tools and recording their complete batch.
-            batch = [message, *(tools.execute(call, approve) for call in calls)]
+            results = []
+            try:
+                for call in calls:
+                    results.append(tools.execute(call, approve))
+            except KeyboardInterrupt:
+                # Record what ran, so a resumed request neither repeats nor forgets it.
+                batch = [message, *results, *_interrupted(calls[len(results):])]
+                history.extend(batch)
+                if on_messages is not None:
+                    on_messages(batch)
+                raise
+            batch = [message, *results]
             history.extend(batch)
             if on_messages is not None:
                 on_messages(batch)
@@ -175,10 +189,22 @@ def _turns(messages, model, tools, max_turns, request, on_messages, params, *, s
                 answer, history, turn, usage,
                 model=result["model"], reasoning=result["reasoning"],
             )
-    except (APIError, AgentError) as error:
+    except (APIError, AgentError, KeyboardInterrupt) as error:
         error.messages = history
         error.usage = usage
         raise
+
+
+INTERRUPTED = ("the user interrupted the run on purpose while this call was pending or running; "
+               "it may have partially executed")
+NOT_STARTED = "the user interrupted the run on purpose before this call started; it did not run"
+
+
+def _interrupted(calls: list[dict]) -> list[dict]:
+    """Tool messages for the calls an interrupt left without a result: the first may have started."""
+    return [{"role": "tool", "tool_call_id": call["id"], "content": json.dumps(
+        {"error": {"type": "Interrupted", "message": INTERRUPTED if index == 0 else NOT_STARTED}})}
+        for index, call in enumerate(calls)]
 
 
 def _streamed_response(lines: Iterable[str]) -> Generator[dict, None, dict]:

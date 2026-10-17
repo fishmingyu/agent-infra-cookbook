@@ -26,8 +26,10 @@ without asking.
 `run_agent()`, `stream_agent()` and the `Agent` run methods accept `approve`.
 All calls of a response are announced first; each is then approved just
 before it runs, and a rejection is stored with the other results of its
-batch. An exception from `approve`, such as Ctrl+C at a prompt, propagates
-and the batch is not stored, so a resumed request asks again.
+batch. An exception from `approve` propagates. For Ctrl+C at a prompt the
+batch is first stored with that call and the later ones `Interrupted`; any other
+exception stores no part of it. A resumed request asks again if the model
+repeats the call.
 
 The OpenAI Agents SDK instead interrupts the run and resumes it from saved
 state once someone decides; a synchronous callback keeps the loop simple.

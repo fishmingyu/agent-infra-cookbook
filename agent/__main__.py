@@ -100,6 +100,7 @@ class _Display:
                     return event["result"]
         finally:
             self.start(None)
+            events.close()  # an interrupted display releases the model stream at once
 
 
 def _sandbox_status(sandbox: Sandbox, policy: Policy) -> str:
@@ -156,8 +157,9 @@ def main(argv: list[str] | None = None) -> int:
                 "Tool calls that need approval ask 'Approve tool N? [y/N]'; only y or yes runs them.\n\n"
                 "Start a line with a space to send it as a message even if it looks like a command;\n"
                 "slash paths such as /etc/hosts are sent as messages.\n"
-                "Ctrl+D exits at the prompt. Ctrl+C exits: a JSON session keeps its last save,\n"
-                "a database keeps every completed step of the current request."),
+                "Ctrl+D or Ctrl+C at the prompt exits. Ctrl+C during a request stops it and returns\n"
+                "to the prompt: completed steps are kept, a tool call it cut short is recorded as\n"
+                "interrupted, and /resume continues the request."),
     )
     parser.add_argument("--model", help="override OPENROUTER_MODEL")
     parser.add_argument("--tools", type=Path, help="replace the default tool registration file")
@@ -248,6 +250,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Error: {error}", file=sys.stderr)
                 if isinstance(error, ContextLimitExceeded):
                     print("Completed steps are kept: use /compact, then /resume to continue.", file=sys.stderr)
+            except KeyboardInterrupt:
+                print("Interrupted. Completed steps are kept; /resume continues the request.", file=sys.stderr)
             if args.session is not None:
                 try:
                     session.save(args.session)

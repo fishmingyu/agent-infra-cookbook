@@ -466,3 +466,19 @@ def test_a_streamed_request_that_does_not_fit_raises_context_limit_exceeded():
     with pytest.raises(ContextLimitExceeded) as caught:
         list(stream_agent([{"role": "user", "content": "x"}], "m", ADD, chat_fn=respond))
     assert (caught.value.requested, caught.value.window) == (9000, 8192)
+
+
+def test_an_interrupted_streamed_batch_is_recorded_without_tool_result_events():
+    def interrupt(a, b):
+        raise KeyboardInterrupt
+    tools = ToolRegistry([Tool("add", "Add", {"type": "object", "properties": {}}, interrupt)])
+    respond, _ = scripted(sse(*call_fragments("a", '{"a":2,"b":3}'), finish="tool_calls"))
+    batches, events = [], []
+    with pytest.raises(KeyboardInterrupt):
+        for event in stream_agent([{"role": "user", "content": "2+3?"}], "m", tools, chat_fn=respond,
+                                  on_messages=batches.append):
+            events.append(event["type"])
+    assert events == ["tool_call"]
+    [batch] = batches
+    assert [m["role"] for m in batch] == ["assistant", "tool"]
+    assert json.loads(batch[1]["content"])["error"]["type"] == "Interrupted"

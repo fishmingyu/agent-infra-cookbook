@@ -82,15 +82,24 @@ unexecuted calls are not stored. Invalid run arguments leave the session unchang
 saved or executed by `resume()`. Resuming makes a new model request with recorded
 tool results. The model can request another execution of a tool.
 
-A batch is stored only after all its tools return. If interruption occurs during
-a later tool, an earlier tool's external effect may have happened without being
-recorded. Resuming can repeat that effect. Stored batches do not guarantee
-exactly-once execution; use idempotent tools where possible.
+A batch is stored once all its tools return, or when `Ctrl+C`
+(`KeyboardInterrupt`) arrives while they run, at an approval prompt included.
+An interrupted batch keeps the results of the calls that finished; the call that
+was pending or running gets an `Interrupted` error saying it may have partially
+executed, and each later call one saying it did not run. The interrupt then
+propagates, carrying `messages` and `usage` like an `AgentError`. Resuming
+continues from that batch, and the model can tell which effects may have
+happened; Codex and Pi likewise give an unfinished call a result before the next
+request. Any other exception that escapes a batch, from `approve` or from
+storage, stores no part of it. Stored batches do not guarantee exactly-once
+execution: a call cut short may have done part of its work, and a crash loses
+its batch. Use idempotent tools where possible.
 
 For streaming, `Agent.run_stream()` and `resume_stream()` use the same storage
 rules. The whole batch is recorded before the first `tool_result` event. Closing
 the iterator during those result events leaves the batch recorded; a storage
-failure raises before any result event is emitted. JSON batches stay in memory
+failure raises before any result event is emitted. An interrupted batch is
+recorded without `tool_result` events. JSON batches stay in memory
 until `save()`; SQLite commits them when added.
 
 ## Compaction trigger

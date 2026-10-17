@@ -143,22 +143,41 @@ def test_resume_without_unfinished_history_does_not_request_the_model(monkeypatc
     assert "no unfinished request" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("during_request", [False, True])
-def test_ctrl_c_exits_without_a_traceback_or_replacing_the_previous_snapshot(
-        during_request, tmp_path, monkeypatch, capsys):
+def test_ctrl_c_at_the_prompt_exits_without_a_traceback_or_replacing_the_snapshot(tmp_path, monkeypatch, capsys):
     path = tmp_path / "conversation.json"
     JSONSession().save(path)
     original = path.read_bytes()
     def interrupt(*args, **kwargs):
         raise KeyboardInterrupt
-    if during_request:
-        monkeypatch.setattr("sys.stdin", StringIO("Hello\n"))
-        monkeypatch.setattr("agent.loop.chat_stream", streamed(interrupt))
-    else:
-        monkeypatch.setattr("builtins.input", interrupt)
+    monkeypatch.setattr("builtins.input", interrupt)
     assert main(["--session", str(path)]) == 130
     assert "Interrupted." in capsys.readouterr().err
     assert path.read_bytes() == original
+
+
+def test_ctrl_c_during_a_request_returns_to_the_prompt_and_saves(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "conversation.json"
+    JSONSession().save(path)
+    def interrupt(*args, **kwargs):
+        raise KeyboardInterrupt
+    monkeypatch.setattr("sys.stdin", StringIO("Hello\n/exit\n"))
+    monkeypatch.setattr("agent.loop.chat_stream", streamed(interrupt))
+    assert main(["--session", str(path)]) == 0
+    assert "Interrupted. Completed steps are kept; /resume continues the request." in capsys.readouterr().err
+    assert JSONSession.load(path).get_items() == [{"role": "user", "content": "Hello"}]
+
+
+def test_ctrl_c_during_a_tool_records_the_call_as_interrupted(tmp_path, monkeypatch):
+    path = tmp_path / "sessions.db"
+    def add(a, b):
+        raise KeyboardInterrupt
+    monkeypatch.setattr("agent.builtin_tools.add", add)
+    monkeypatch.setattr("agent.loop.chat_stream", streamed(session_chat()))
+    monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n/exit\n"))
+    assert main(["--session-db", str(path)]) == 0
+    with SQLiteSession(path) as session:
+        last = session.get_items()[-1]
+    assert last["role"] == "tool" and json.loads(last["content"])["error"]["type"] == "Interrupted"
 
 
 @pytest.mark.parametrize("case", ["invalid_snapshot", "missing_parent"])
@@ -205,7 +224,7 @@ def test_ctrl_c_keeps_completed_database_steps_for_resume(tmp_path, monkeypatch,
     monkeypatch.setattr("agent.builtin_tools.add", add)
     monkeypatch.setattr("agent.loop.chat_stream", streamed(interrupt_after_tool))
     monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n"))
-    assert main(["--session-db", str(path)]) == 130
+    assert main(["--session-db", str(path)]) == 0  # back at the prompt, then the input ends
     with SQLiteSession(path) as session:
         assert session.get_items()[-1]["role"] == "tool"
     monkeypatch.setattr("agent.loop.chat_stream", streamed(session_chat()))
