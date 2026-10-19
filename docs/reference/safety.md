@@ -100,6 +100,10 @@ contains `KEY`, `SECRET` or `TOKEN`, and empty standard input. When the shell
 exits or the time is up, its whole process group is killed, so nothing it
 started in the background outlives it, and a `cd` or `export` lasts one
 command; Anthropic's bash tool and LangChain keep one shell running instead.
+If the run is cancelled through its `cancel` event, the command's group is
+killed within a tenth of a second and the call returns a `Cancelled` error; the
+sandbox stays open for other agents' commands, so under Docker the command
+itself stops at its timeout inside the container.
 Each output stream keeps its first and last 8,000 bytes. The model receives
 `{"exit_code": ..., "stdout": ..., "stderr": ..., "timed_out": ...}`; a
 sandbox refusal shows up in `stderr`, such as `Read-only file system`.
@@ -301,7 +305,12 @@ The timeout is enforced inside the container with `timeout -s KILL`, because
 stopping `docker exec` does not stop what it started, so the image must
 provide `/bin/sh` and `timeout` (Debian-based images and busybox do). A
 container that stopped, for example after running out of memory, is replaced
-on the next command. A container left behind when Python is killed carries a
+on the next command. Each `docker exec` passes the command a marker variable,
+inherited by everything it starts. When a command is interrupted, cancelled or
+timed out, a second `docker exec` kills the container's processes that carry its
+marker, since killing `docker exec` alone does not stop them; the container stays
+up for other agents' commands until `close()`. A process that clears its
+environment escapes the marker and stops at the timeout. A container left behind when Python is killed carries a
 label:
 
 ```bash

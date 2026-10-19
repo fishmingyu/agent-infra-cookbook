@@ -26,7 +26,9 @@ errors become feedback messages, for example:
 ```
 
 Call structure and distinct IDs are validated before execution. Tool functions
-are responsible for their own timeouts and any effects they perform.
+are responsible for their own timeouts and any effects they perform. A long tool
+can poll `agent.tools.cancel_requested()`, which reports whether the run
+executing it was cancelled through its `cancel` event, and stop early.
 
 Every tool message is bounded before it reaches the conversation, including the
 errors for an unknown tool or invalid arguments, whose text comes from the

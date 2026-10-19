@@ -403,3 +403,36 @@ def test_an_output_limit_refusal_is_an_unfinished_response():
     assert isinstance(error.__cause__, APIStatusError) and error.__cause__.status == 400
     assert [m["role"] for m in error.messages] == ["user", "assistant", "tool"] and len(error.usage) == 1
     assert output_limit_error(status_error(500, OPENROUTER_OUTPUT_LIMIT)) is None  # only a refused request
+
+
+def test_a_cancel_before_the_first_request_sends_nothing():
+    import threading
+    from agent import Cancelled
+    cancel = threading.Event()
+    cancel.set()
+    with pytest.raises(Cancelled) as caught:
+        run_agent([{"role": "user", "content": "Task"}], "test", registry(),
+                  chat_fn=lambda **kw: pytest.fail("no request after a cancel"), cancel=cancel)
+    assert caught.value.messages == [{"role": "user", "content": "Task"}] and caught.value.usage == []
+
+
+def test_a_cancel_during_a_batch_stores_it_and_marks_the_calls_left():
+    import threading
+    from agent import Cancelled
+    cancel, batches, ran = threading.Event(), [], []
+    def add(a, b):
+        ran.append((a, b))
+        cancel.set()  # another thread cancels while the first call runs
+        return a + b
+    calls = [call("a", '{"a":1,"b":2}'), call("b", '{"a":3,"b":4}')]
+    with pytest.raises(Cancelled):
+        run_agent([{"role": "user", "content": "Task"}], "test", registry(add), on_messages=batches.append,
+                  chat_fn=lambda **kw: reply(calls), cancel=cancel)
+    [batch] = batches
+    assert batch[1]["content"] == "3" and ran == [(1, 2)]
+    assert json.loads(batch[2]["content"])["error"]["type"] == "Cancelled"
+
+
+def test_cancel_must_be_an_event():
+    with pytest.raises(TypeError, match="cancel"):
+        run_agent([{"role": "user", "content": "Task"}], "test", registry(), chat_fn=lambda **kw: reply(), cancel=True)

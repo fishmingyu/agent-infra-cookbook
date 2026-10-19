@@ -35,7 +35,9 @@ Tool execution failures become feedback so the model can correct a call.
 `messages`, excluding the failed response. Passing this history to `run_agent()`
 preserves the results of tools already executed. A `KeyboardInterrupt` carries
 the same two fields; during tool calls, it first records the interrupted batch,
-as [sessions](sessions.md#recording-and-recovery) describes. They also carry `usage`, shaped
+as [sessions](sessions.md#recording-and-recovery) describes. `cancel`, a
+`threading.Event`, stops a run from another thread the same way and raises
+`Cancelled`. They also carry `usage`, shaped
 like `AgentResult.usage`: one entry per response received, including a response
 that then failed its checks (a refusal, a truncated answer, or calls on the last
 permitted turn), plus usage retained in an error's `partial` response.

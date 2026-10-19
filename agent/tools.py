@@ -7,6 +7,7 @@ A result longer than its byte limit keeps its beginning and end, with the middle
 replaced by a marker, before it reaches the conversation.
 """
 
+import contextvars
 import importlib
 import json
 from dataclasses import dataclass
@@ -111,7 +112,7 @@ class ToolRegistry:
     def __iter__(self) -> Iterator[Tool]:
         return iter(self._tools.values())
 
-    def execute(self, call: dict, approve: Callable[[dict], bool] | None = None) -> dict:
+    def execute(self, call: dict, approve: Callable[[dict], bool] | None = None, cancel=None) -> dict:
         """Return a tool message; execution errors become feedback to the model.
 
         The caller validates call IDs and structure before executing any tools.
@@ -119,6 +120,7 @@ class ToolRegistry:
         A tool that needs approval runs only when `approve(call)` returns True;
         otherwise, and without `approve`, the model is told the call was rejected.
         Exceptions from `approve`, such as KeyboardInterrupt at a prompt, propagate.
+        While the tool runs, `cancel_requested()` reports whether `cancel` is set.
         """
         try:
             name = call["function"]["name"]
@@ -133,16 +135,26 @@ class ToolRegistry:
         if tool._requires_approval(arguments) and (approve is None or approve(call) is not True):
             reason = NO_APPROVER if approve is None else "rejected by user"
             return _message(call, json.dumps({"error": {"type": "Rejected", "message": reason}}))
+        token = _cancel.set(cancel)
         try:
             result = tool.function(**arguments)
             content = result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, allow_nan=False)
         except Exception as error:
             content = _failure(error)
+        finally:
+            _cancel.reset(token)
         limit = tool.max_result_bytes if tool.max_result_bytes is not None else self.max_result_bytes
         return _message(call, _bounded(content, limit))
 
 
 NO_APPROVER = "this call needs approval, and no one can approve calls in this run"
+_cancel: contextvars.ContextVar = contextvars.ContextVar("cancel", default=None)
+
+
+def cancel_requested() -> bool:
+    """Whether the run executing the current tool was cancelled; a long tool can poll this and stop."""
+    cancel = _cancel.get()
+    return cancel is not None and cancel.is_set()
 
 
 def _bounded(content: str, limit: int | None) -> str:

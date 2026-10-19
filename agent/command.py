@@ -12,14 +12,17 @@ import os
 import signal
 import subprocess
 import threading
+import time
 
+from agent.errors import Cancelled
 from agent.sandbox import Policy, Sandbox
-from agent.tools import Tool
+from agent.tools import Tool, cancel_requested
 
 AVAILABLE = os.name == "posix"  # commands need /bin/sh
 DEFAULT_TIMEOUT = 10
 MAX_TIMEOUT = 120
 OUTPUT_LIMIT = 16_000  # bytes kept per stream
+CANCEL_POLL = 0.1  # seconds between checks of the run's cancel event
 SECRET_WORDS = ("KEY", "SECRET", "TOKEN")
 
 
@@ -34,8 +37,11 @@ def run(command: str, sandbox: Sandbox, policy: Policy, *, timeout: float = DEFA
     """Run `command` with /bin/sh in `policy.workspace` under `sandbox`.
 
     Returns exit_code (None after a timeout, negative when a signal ended it),
-    stdout, stderr and timed_out. An interrupt kills the command, closes the sandbox
-    and propagates.
+    stdout, stderr and timed_out. An interrupt kills the command and propagates;
+    cancelling the run kills it and raises Cancelled. Either way, and after a
+    timeout, the sandbox stops what the command started inside it, as Docker does
+    in its container, and stays open for other agents' commands until its owner
+    closes it.
     """
     if not AVAILABLE:
         raise OSError("run_command needs a POSIX system with /bin/sh")
@@ -48,17 +54,18 @@ def run(command: str, sandbox: Sandbox, policy: Policy, *, timeout: float = DEFA
     process = subprocess.Popen(argv, cwd=policy.workspace, env=command_env(), stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
     stdout, stderr = _Capture(process.stdout), _Capture(process.stderr)
-    expired = False
+    expired = True  # until the wait returns: an interrupt or a cancel stops the command too
     try:
-        process.wait(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        expired = True
-    except BaseException:
-        sandbox.close()  # Docker: killing docker exec leaves the command running; stopping the container does not
-        raise
+        expired = _wait(process, timeout)
     finally:
         _kill_group(process)
         process.wait()
+        if expired:
+            try:
+                sandbox.stop_command(argv)
+            except Exception:
+                pass  # best effort, as the timeout inside a container still bounds the command:
+                      # a hung docker must not hide the interrupt, cancel or timeout that got here
     return {"exit_code": None if expired else process.returncode,
             "stdout": stdout.text(), "stderr": stderr.text(), "timed_out": expired}
 
@@ -136,6 +143,20 @@ class _Capture:
         omitted = self.total - len(self.head) - len(self.tail)
         marker = f"\n[... {omitted} bytes omitted ...]\n".encode() if omitted else b""
         return (self.head + marker + self.tail).decode("utf-8", errors="replace")
+
+
+def _wait(process: subprocess.Popen, timeout: float) -> bool:
+    """Wait for the command; True if it timed out. Raise Cancelled once its run is cancelled."""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            process.wait(timeout=max(0, min(CANCEL_POLL, deadline - time.monotonic())))
+            return False
+        except subprocess.TimeoutExpired:
+            if time.monotonic() >= deadline:
+                return True
+            if cancel_requested():
+                raise Cancelled("the run was cancelled while this command ran; it was killed") from None
 
 
 def _kill_group(process: subprocess.Popen) -> None:

@@ -101,9 +101,12 @@ If the last non-marker message is `user`, `run()` stores the user note
 before the new request, so the model does not take both as one request.
 `resume()` adds nothing.
 
-Only `Ctrl+C` stops a run. Python raises `KeyboardInterrupt` in the main thread
-only, so a run in another thread, such as a web server's worker, cannot be
-cancelled; there is no cancel API.
+Python raises `KeyboardInterrupt` in the main thread only. To stop a run in
+another thread, such as a subagent or a web server's worker, pass `cancel`, a
+`threading.Event`, and set it: the loop checks it before each model request and
+each tool call, stores the batch so far with a `Cancelled` result for each call
+left, and raises `Cancelled`, an `AgentError`. A request in progress, or a
+client's wait before a retry, finishes first; `run_command` stops at once.
 
 For streaming, `Agent.run_stream()` and `resume_stream()` use the same storage
 rules. The whole batch is recorded before the first `tool_result` event. Closing

@@ -41,7 +41,7 @@ from them. With `--sandbox bwrap` (Linux, `sudo apt install bubblewrap`) or
 | --- | --- | --- | --- | --- |
 | Approval | whether a marked call runs | [tools.py](../agent/tools.py), called by the loop | the model receives `Rejected` | Ctrl+C at a prompt stores the batch with that call `Interrupted`; a resumed request asks again if the model repeats it |
 | Address checks | which hosts the web tools reach | [web.py](../agent/web.py) | the model receives `BlockedAddressError` | nothing to keep: a refused request never connected |
-| Sandbox | what a command can touch | [sandbox.py](../agent/sandbox.py) and [command.py](../agent/command.py) | the command fails, as `Read-only file system` in `stderr` | the command and its children are killed, and Docker's container stopped |
+| Sandbox | what a command can touch | [sandbox.py](../agent/sandbox.py) and [command.py](../agent/command.py) | the command fails, as `Read-only file system` in `stderr` | the command and its children are killed, in Docker's container too; the container, which other agents may use, stops when its owner closes it |
 
 ## Approval
 
