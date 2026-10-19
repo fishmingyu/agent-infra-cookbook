@@ -69,7 +69,7 @@ class Trial:
     usage: list[dict | None] = field(default_factory=list)
     compactions: list[dict | None] = field(default_factory=list)  # usage of each summary request
     seconds: float = 0.0
-    messages: list[dict] = field(default_factory=list)  # the run's history, as sent and received
+    messages: list[dict] = field(default_factory=list)  # the run's full conversation
     pending_calls: list[dict] = field(default_factory=list)  # calls left unexecuted by the budget
 
 
@@ -144,14 +144,14 @@ def check_answer(answer: str, expect: Iterable[dict]) -> list[str]:
 def run_trial(agent, task: EvalTask, trial: int, chat_fn: Callable | None = None) -> Trial:
     """Run one fresh attempt at a task and classify its outcome.
 
-    Each trial has its own empty session, so the agent compacts as it would in
-    a conversation, and no trial sees another.
+    Each trial has its own empty session and compacts before requests, but not
+    after the final answer: no later run will use that session.
     """
     params = {"max_turns": task.max_turns, **({"chat_fn": chat_fn} if chat_fn is not None else {})}
     record = Trial(task.id, task.version, trial, "error")
     start = time.monotonic()
     try:
-        result = agent.run(task.prompt, session=JSONSession(), **params)
+        result = agent.run(task.prompt, session=JSONSession(), compact_after_run=False, **params)
     except MaxTurnsExceeded as error:
         record.outcome, record.error, record.turns = "budget_exceeded", str(error), task.max_turns
         record.pending_calls = list(error.pending_calls)

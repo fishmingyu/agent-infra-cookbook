@@ -482,3 +482,17 @@ def test_an_interrupted_streamed_batch_is_recorded_without_tool_result_events():
     [batch] = batches
     assert [m["role"] for m in batch] == ["assistant", "tool"]
     assert json.loads(batch[1]["content"])["error"]["type"] == "Interrupted"
+
+
+@pytest.mark.parametrize("usage", [{"prompt_tokens": 30, "completion_tokens": 10, "cost": 0.25}, None])
+def test_an_interrupted_stream_keeps_known_usage_without_recording_an_unfinished_answer(usage):
+    first_usage = {"cost": 0.1}
+    def interrupted():
+        yield from sse({"content": "5"}, usage=usage)[:-2]  # received usage, waiting for [DONE]
+        raise KeyboardInterrupt
+    respond, _ = scripted(sse(*call_fragments("a", '{"a":2,"b":3}'), finish="tool_calls", usage=first_usage),
+                          interrupted())
+    with pytest.raises(KeyboardInterrupt) as caught:
+        list(stream_agent([{"role": "user", "content": "2+3?"}], "m", ADD, chat_fn=respond))
+    assert caught.value.usage == [first_usage] + ([usage] if usage is not None else [])
+    assert [m["role"] for m in caught.value.messages] == ["user", "assistant", "tool"]

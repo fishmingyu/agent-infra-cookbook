@@ -105,7 +105,7 @@ class _Display:
 
 def _show_interrupted(display: _Display, interrupt: KeyboardInterrupt) -> None:
     """Print the results an interrupted batch recorded without result events."""
-    for message in getattr(interrupt, "messages", None) or []:
+    for message in getattr(interrupt, "interrupted_batch", None) or []:
         if message["role"] == "tool" and message["tool_call_id"] in display.tools:
             number, name = display.tools.pop(message["tool_call_id"])
             print(f"[tool {number}] {name} -> {_brief(message['content'])}")
@@ -263,7 +263,13 @@ def main(argv: list[str] | None = None) -> int:
                     print("Interrupted; nothing was compacted.", file=sys.stderr)
                 else:
                     _show_interrupted(display, interrupt)
-                    print("Interrupted. Completed steps are kept; /resume continues the request.", file=sys.stderr)
+                    last = next((item for item in reversed(session.get_items()) if item["role"] != "compaction"), None)
+                    if last and last["role"] in ("user", "tool"):
+                        print("Interrupted. Completed steps are kept; /resume continues the request.", file=sys.stderr)
+                    elif last:
+                        print("Compaction interrupted. The answer is kept.", file=sys.stderr)
+                    else:
+                        print("Interrupted.", file=sys.stderr)
             if args.session is not None:
                 try:
                     session.save(args.session)

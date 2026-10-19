@@ -90,18 +90,16 @@ or saying it did not run if it was waiting for approval, and each later call one
 saying it did not run. The interrupt then
 propagates, carrying `messages` and `usage` like an `AgentError`. Resuming
 continues from that batch, and the model can tell which effects may have
-happened; Codex and Pi likewise give an unfinished call a result before the next
-request. Any other exception that escapes a batch, from `approve` or from
+happened. Any other exception that escapes a batch, from `approve` or from
 storage, stores no part of it. Stored batches do not guarantee exactly-once
 execution: a call cut short may have done part of its work, and a crash, or a
 second `Ctrl+C` while the interrupted batch is being stored, loses its batch.
 Use idempotent tools where possible.
 
-A request interrupted while waiting for the model, or one that failed, stays
-unanswered. If `run()` then adds a new request, the session first stores the
-user note `[No answer was given to the request above: it was interrupted or
-failed.]`, so the model does not take both as one request; Codex records a
-similar note after an interrupted turn. `resume()` adds nothing.
+If the last non-marker message is `user`, `run()` stores the user note
+`[No answer was given to the request above: it was interrupted or failed.]`
+before the new request, so the model does not take both as one request.
+`resume()` adds nothing.
 
 Only `Ctrl+C` stops a run. Python raises `KeyboardInterrupt` in the main thread
 only, so a run in another thread, such as a web server's worker, cannot be
@@ -120,6 +118,9 @@ A session run checks the context against `compact_at` of the context window
 before each model request and once more after the run. The default is `0.8`;
 `None` disables automatic compaction. `agent.compact(session)` requests a
 summary manually and returns `False` when no useful marker is stored.
+The `Agent` run and resume methods, including their streaming forms, accept
+`compact_after_run=False` to skip the check after the run while keeping checks
+before model requests.
 
 - Before a request, the size is the previous request's reported prompt and
   completion tokens plus an estimate of the messages added since. Before the

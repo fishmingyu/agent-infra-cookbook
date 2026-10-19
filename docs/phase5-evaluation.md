@@ -87,9 +87,10 @@ report = run_eval(agent, load_tasks("evals/arithmetic.json"), trials=3, record="
 print(format_report(report))
 ```
 
-Each trial is `agent.run(prompt, session=JSONSession(), max_turns=...)` with a
-new in-memory session, so trials cannot see each other, and a long trial is
-compacted before a request as a conversation would be. `compact_at` and
+Each trial is `agent.run(prompt, session=JSONSession(), compact_after_run=False,
+max_turns=...)` with a new in-memory session, so trials cannot see each other.
+A long trial is compacted before a request; it skips compaction after the final
+answer because that session will not be used again. `compact_at` and
 `context_window` come from the `Agent`; the example passes `compact_at=None`, so
 it never compacts. `fixture(task, trial)` must return a scripted
 `chat_fn` callable for one trial; [_offline.py](../examples/_offline.py) has the one the
@@ -177,9 +178,8 @@ Running again adds new lines, and the report covers only the current run.
   pages or command output; keep them where that content may be stored.
 - Live results depend on the model, its temperature and the provider;
   three trials make a coarse estimate.
-- Usage covers the agent's requests and its summary requests, including one
-  made after the final answer when the last request reached `compact_at` of the
-  window, although no later turn uses that summary.
+- Usage covers the agent's requests and summary requests made before a model
+  request; no summary is requested after the final answer.
 - A task version is a label. Nothing detects a changed task whose version was
   not changed.
 

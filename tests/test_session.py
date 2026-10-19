@@ -118,6 +118,7 @@ def test_resume_requires_an_unanswered_request(answered):
 
 @pytest.mark.parametrize("params", [
     {"max_turns": 0}, {"n": 2}, {"stream": False}, {"max_retries": -1}, {"max_retries": True},
+    {"compact_after_run": "no"},
 ])
 @pytest.mark.parametrize("streaming", [False, True])
 def test_programming_errors_do_not_append_user_input(params, streaming, open_session, monkeypatch):

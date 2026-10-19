@@ -267,6 +267,37 @@ def test_no_compaction_below_the_threshold_or_when_off(options, usage, monkeypat
     assert all(m["role"] != "compaction" for m in session.get_items())
 
 
+@pytest.mark.parametrize("method", ["run", "resume", "run_stream", "resume_stream"])
+def test_post_run_compaction_can_be_disabled_without_disabling_pre_request_compaction(method, monkeypatch):
+    session = JSONSession()
+    session.add_items(turn("old " * 300, "noted " * 300))
+    summary_usage = {"prompt_tokens": 100, "completion_tokens": 5}
+    final_usage = {"prompt_tokens": 900, "completion_tokens": 10}
+    summaries = []
+    def respond(messages, **options):
+        assert "compact_after_run" not in options
+        if is_summary_request(messages):
+            summaries.append(messages)
+            return reply("Earlier facts. " * 30, usage=summary_usage)
+        return reply("Answer. " * 100, usage=final_usage)
+    agent = Agent(model="m", compact_at=0.5, context_window=1000)
+    streaming = method.endswith("stream")
+    if streaming:
+        monkeypatch.setattr("agent.runtime.chat", respond)
+    options = {"session": session, "chat_fn": as_stream(respond) if streaming else respond,
+               "compact_after_run": False}
+    if method.startswith("resume"):
+        session.add_items([{"role": "user", "content": "next"}])
+        result = getattr(agent, method)(**options)
+    else:
+        result = getattr(agent, method)("next", **options)
+    if streaming:
+        result = list(result)[-1]["result"]
+    assert len(summaries) == 1 and result.compactions == [summary_usage]
+    assert result.compacted and result.usage == [final_usage]
+    assert session.get_items()[-1]["content"] == "Answer. " * 100
+
+
 def test_window_comes_from_the_api_when_not_given(monkeypatch):
     looked_up = []
     monkeypatch.setattr("agent.runtime.context_window", lambda model, **kw: looked_up.append(model) or 1000)
@@ -778,17 +809,52 @@ def test_a_failed_summary_still_counts_its_known_cost():
     assert not result.compacted
 
 
-def test_a_failed_run_still_reports_the_summaries_it_paid_for():
-    from agent import RateLimitError
+@pytest.mark.parametrize("failure", [RateLimitError(429, "slow down"), KeyboardInterrupt()])
+@pytest.mark.parametrize("streaming", [False, True])
+def test_a_failed_run_still_reports_the_summaries_it_paid_for(failure, streaming, monkeypatch):
     session = JSONSession()
     session.add_items([{"role": "user", "content": "old " * 300}, {"role": "assistant", "content": "ok " * 300}])
     def respond(messages, **kwargs):
         if is_summary_request(messages):
             return reply("S.", usage={"prompt_tokens": 400, "completion_tokens": 5})
-        raise RateLimitError(429, "slow down")
-    with pytest.raises(RateLimitError) as caught:
-        Agent(model="m", compact_at=0.5, context_window=1000).run("next", session=session, chat_fn=respond)
+        raise failure
+    agent = Agent(model="m", compact_at=0.5, context_window=1000)
+    with pytest.raises(type(failure)) as caught:
+        if streaming:
+            monkeypatch.setattr("agent.runtime.chat", respond)
+            list(agent.run_stream("next", session=session, chat_fn=as_stream(respond)))
+        else:
+            agent.run("next", session=session, chat_fn=respond)
     assert caught.value.compactions == [{"prompt_tokens": 400, "completion_tokens": 5}]
+
+
+@pytest.mark.parametrize("streaming", [False, True])
+def test_an_interrupted_post_run_summary_keeps_completed_history_and_usage(streaming, monkeypatch):
+    session = JSONSession()
+    session.add_items(turn("old " * 300, "noted " * 300))
+    summary_usage = {"prompt_tokens": 100, "completion_tokens": 5, "cost": 0.25}
+    final_usage = {"prompt_tokens": 900, "completion_tokens": 10, "cost": 0.5}
+    summaries = []
+    def respond(messages, **kwargs):
+        if is_summary_request(messages):
+            summaries.append(messages)
+            if len(summaries) == 1:
+                return reply("Earlier facts. " * 30, usage=summary_usage)
+            raise KeyboardInterrupt
+        return reply("Answer. " * 100, usage=final_usage)
+    agent = Agent(model="m", compact_at=0.5, context_window=1000)
+    with pytest.raises(KeyboardInterrupt) as caught:
+        if streaming:
+            monkeypatch.setattr("agent.runtime.chat", respond)
+            list(agent.run_stream("next", session=session, chat_fn=as_stream(respond)))
+        else:
+            agent.run("next", session=session, chat_fn=respond)
+    assert len(summaries) == 2  # a successful summary before the answer, then an interrupted one after it
+    assert caught.value.usage == [final_usage]
+    assert caught.value.compactions == [summary_usage]
+    stored = session.get_items()
+    assert stored[-1] == {"role": "assistant", "content": "Answer. " * 100}
+    assert caught.value.messages == [item for item in stored if item["role"] != "compaction"]
 
 
 @pytest.mark.parametrize("options, session", [
