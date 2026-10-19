@@ -49,7 +49,7 @@ def estimate_tokens(messages: list[dict]) -> int:
 
 
 def _json_size(value) -> int:
-    return len(json.dumps(value, ensure_ascii=False).encode("utf-8"))
+    return len(json.dumps(value, ensure_ascii=False).encode("utf-8", errors="backslashreplace"))
 
 
 def budgets(window: int | None) -> tuple[int, int]:
@@ -103,8 +103,8 @@ def _fitted(messages: list[dict], tokens: int) -> list[dict]:
     if not results:
         return messages
     # Everything but the results' text, including their own fields and room for the omission marker.
-    fixed = sum(len(json.dumps({**message, "content": ""} if id(message) in results else message,
-                               ensure_ascii=False).encode("utf-8")) for message in messages)
+    fixed = sum(_json_size({**message, "content": ""} if id(message) in results else message)
+                for message in messages)
     each = max(256, (tokens * BYTES_PER_TOKEN - fixed) // len(results) - 48)
     return [{**message, "content": truncate_middle(message["content"], each)} if id(message) in results
             else message for message in messages]

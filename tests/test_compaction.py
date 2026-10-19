@@ -136,11 +136,13 @@ def test_a_single_kept_turn_with_a_huge_request_is_shortened():
 
 
 def test_a_kept_batch_larger_than_the_budget_has_its_results_shortened():
-    history = [{"role": "user", "content": "q"}, *batch("a", "r" * 900), *batch("b", "s" * 3000),
+    latest = batch("b", "s" * 3000)
+    latest[0]["tool_calls"][0]["function"]["arguments"] = '{"text":"\ud800"}'
+    history = [{"role": "user", "content": "q"}, *batch("a", "r" * 900), *latest,
                {"role": "compaction", "summary": "S", "keep": 2}]
     view = model_view(history, window=1000)
     from agent.compaction import estimate_tokens
-    assert view[2:4][0]["tool_calls"] == batch("b", "")[0]["tool_calls"]
+    assert view[2]["tool_calls"] == latest[0]["tool_calls"]
     assert "bytes omitted" in view[3]["content"] and estimate_tokens(view[2:]) <= 250
 
 
@@ -878,6 +880,34 @@ def as_stream(respond):
                    "choices": [{"index": 0, "delta": {}, "finish_reason": choice["finish_reason"]}]}]
         return iter([line for chunk in chunks for line in ("data: " + json.dumps(chunk), "")] + ["data: [DONE]", ""])
     return streamed
+
+
+@pytest.mark.parametrize("streaming", [False, True])
+@pytest.mark.parametrize("source", ["name", "arguments"])
+def test_unencodable_tool_metadata_keeps_context_checks_and_the_run_working(source, streaming):
+    function = {"name": "unknown\ud800", "arguments": "{}"} if source == "name" else {
+        "name": "echo", "arguments": '{"text":"\ud800"}'}
+    tool_call = {"id": "bad-text", "type": "function", "function": function}
+    usage = {"prompt_tokens": 20, "completion_tokens": 10, "cost": 0.01}
+    requests = []
+    session = JSONSession()
+
+    def respond(messages, **options):
+        json.dumps(messages).encode("utf-8")
+        requests.append(messages)
+        if len(requests) == 1:
+            return reply(calls=[tool_call], usage=usage)
+        assert json.loads(messages[-1]["content"])["error"]["type"] == "UnicodeEncodeError"
+        return reply("Recovered.", usage=usage)
+
+    agent = Agent(model="m", context_window=1000, tools=[Tool("echo", "Echo", {}, lambda text: text)])
+    if streaming:
+        result = list(agent.run_stream("Echo the text.", session=session, chat_fn=as_stream(respond)))[-1]["result"]
+    else:
+        result = agent.run("Echo the text.", session=session, chat_fn=respond)
+    assert result.content == "Recovered." and result.turns == len(requests) == 2
+    assert result.usage == [usage, usage] and result.messages == session.get_items()
+    assert result.messages[1]["tool_calls"] == [tool_call]
 
 
 @pytest.mark.parametrize("streaming", [False, True])
