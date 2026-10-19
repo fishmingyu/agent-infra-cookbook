@@ -19,7 +19,15 @@ The extracted `refusal` field is kept separate from answer content. A model
 refusal raises `AgentError` with the refusal text before any tools execute.
 The client retries failed requests with backoff; see [client.py](../../agent/client.py).
 An API error that still reaches the loop propagates. The loop does not
-automatically retry an executed tool batch.
+automatically retry an executed tool batch. A refusal because the request is
+larger than the context window (HTTP 400 or 413 whose message reads like
+OpenRouter's "maximum context length is N tokens", OpenAI's
+`context_length_exceeded` or "exceeds the context window", or Anthropic's
+"prompt is too long", and not like a rate limit) is raised as
+`ContextLimitExceeded`, an `AgentError` whose cause is the API error. Its
+`requested` and `window` hold the token counts the message states, or None.
+Only OpenRouter's wording was observed for this cookbook; the others follow Pi
+and LangChain.
 Tool execution failures become feedback so the model can correct a call.
 `APIError` and `AgentError` raised during the loop carry completed history in
 `messages`, excluding the failed response. Passing this history to `run_agent()`
@@ -43,10 +51,15 @@ summary adds token usage and cost across every turn and any compaction request.
 A total field is shown as `?` if a request omits it; known partial cost is not
 presented as full cost.
 
-Pass `chat_fn` to supply scripted responses. `on_messages` receives each completed
-batch for storage; exceptions from that callback propagate. Session runs also
-set `compacted` and `compaction_usage` on the result; see the
-[compaction reference](sessions.md#compaction-options-and-usage).
+Pass `chat_fn` to supply scripted responses. `on_messages` receives each
+completed batch for storage; exceptions from that callback propagate.
+`prepare(history, usage, models)` is a generator called before every request;
+`models` names the model of each response so far, which a router can vary. It
+may yield events and returns the messages to send. Session runs use it to send a
+compacted view, while the loop's own history, the result and errors keep every
+message. Session runs also set `compacted`, `compactions` and `compaction_usage`
+on the result; see the [compaction
+reference](sessions.md#compaction-options-and-usage).
 
 ## Streaming
 
@@ -86,8 +99,8 @@ usage automatically. This client uses the Chat Completions protocol; native
 Anthropic Messages and Google GenerateContent endpoints require a different protocol.
 
 When a session triggers automatic compaction, the Agent streaming methods yield
-`{"type": "compacting"}` before requesting the summary, then `done` with the
-result. The CLI shows that work and numbers tool calls so repeated calls to the
+`{"type": "compacting"}` before requesting the summary: before a model request,
+which can fall between tool batches, or after the run, before `done`. The CLI shows that work and numbers tool calls so repeated calls to the
 same tool can be matched to their results.
 
 All calls in one response are announced before any tools execute. The tools
@@ -107,7 +120,7 @@ read-only: they can refer to messages and calls still used by the loop.
 | `reasoning`, `content`, `refusal` | `text` | A text fragment; the response may still fail validation |
 | `tool_call` | `call` | A call with validated structure has been announced; execution has not started |
 | `tool_result` | `message` | The complete batch has executed and `on_messages` has returned |
-| `compacting` | None | The session runtime is about to request an automatic summary |
+| `compacting` | None | The session runtime is about to send an automatic summary request, before a request or after the run; it is not emitted when there is nothing to summarize |
 | `done` | `result` | Successful completion; the Agent wrapper has also finished any automatic compaction |
 
 Within each tool response, the ordering is:
@@ -119,6 +132,7 @@ announce all tool_call events
 execute all tools in order
 record the assistant and every result through on_messages
 emit all tool_result events
+prepare the next request: a session may compact here (compacting)
 request the next model response
 ```
 

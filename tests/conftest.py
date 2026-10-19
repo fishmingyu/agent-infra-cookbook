@@ -15,6 +15,12 @@ def no_host_proxy(monkeypatch):
         monkeypatch.delenv(name.lower(), raising=False)
 
 
+@pytest.fixture(autouse=True)
+def no_window_lookup(monkeypatch):
+    """Runs never ask the network for a context window; tests about the lookup replace this."""
+    monkeypatch.setattr("agent.runtime.context_window", lambda *args, **kwargs: None)
+
+
 @pytest.fixture
 def web():
     routes, requests = {}, []

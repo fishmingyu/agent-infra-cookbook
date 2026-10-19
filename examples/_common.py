@@ -33,9 +33,7 @@ def print_agent_result(result) -> None:
         print("reasoning:     ", DIM + result.reasoning + RESET)
     print("content:       ", result.content)
     print("model turns:   ", result.turns)
-    requests = list(result.usage)
-    if result.compacted or result.compaction_usage is not None:
-        requests.append(result.compaction_usage)
+    requests = [*result.usage, *result.compactions]  # model turns, then every summary request
     totals = {}
     for field in ("prompt_tokens", "completion_tokens", "cost"):
         values = [(usage or {}).get(field) for usage in requests]

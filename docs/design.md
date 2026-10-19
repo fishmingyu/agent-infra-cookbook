@@ -42,7 +42,7 @@ arguments, constructors and the file loader.
 | --- | --- | --- |
 | Progress events | Show text fragments, announced calls and completed results | Current iterator; consumers may stop reading |
 | Session history | Keep user messages, completed assistant/tool batches and compaction markers | Memory or disk, depending on the backend |
-| Model context | Select history for the next request and prepend the current system prompt | Rebuilt for each run |
+| Model context | Select history for the next request and prepend the current system prompt | Rebuilt before each request |
 
 These views have different completion rules. A text fragment can appear before
 the response is validated. A `tool_call` event announces a call before execution.
@@ -116,8 +116,8 @@ references; their packages are not dependencies of this cookbook.
   [Pi agent core, db6497c](https://github.com/earendil-works/pi/blob/db6497c3d9c33258947fd8ae22973ac26278abdb/packages/agent/README.md).
 - **Pi: preserve history when reducing context.** Compaction stores a summary
   entry and derives subsequent requests from retained history. Our marker uses
-  a message count and linear history. Branches, entry IDs, checks within a user
-  request and overflow recovery would each need a separate lesson and tests.
+  a message count and linear history. Branches, entry IDs and overflow recovery
+  would each need a separate lesson and tests.
   [Pi compaction, db6497c](https://github.com/earendil-works/pi/blob/db6497c3d9c33258947fd8ae22973ac26278abdb/packages/coding-agent/docs/compaction.md).
 
 ## Criteria for the next phase

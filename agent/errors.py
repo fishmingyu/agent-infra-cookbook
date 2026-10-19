@@ -1,6 +1,6 @@
 """Shared errors for configuration, HTTP, response parsing and the agent loop.
 
-A misused argument raises the usual TypeError instead.
+Invalid arguments raise TypeError or ValueError instead.
 
     APIError
     ├── ConfigError               missing or invalid startup settings
@@ -13,11 +13,13 @@ A misused argument raises the usual TypeError instead.
     └── ExtractionError           response text we could not parse
 
     AgentError                    the model stopped without completing the task
-    └── MaxTurnsExceeded          the model request budget was exhausted
+    ├── MaxTurnsExceeded          the model request budget was exhausted
+    └── ContextLimitExceeded      the request did not fit the model's context window
 """
 
 import http.client
 import json
+import re
 import urllib.error
 from contextlib import contextmanager
 
@@ -25,14 +27,15 @@ from contextlib import contextmanager
 class APIError(Exception):
     """Base class for everything that can go wrong while talking to the API.
 
-    `run_agent()` attaches completed history to `messages` and the usage of
-    every response it received to `usage` on failure.
+    `run_agent()` attaches completed history to `messages` and collected response
+    usage to `usage` on failure.
     `partial` holds response fields recovered before parsing or streaming failed;
     when no answer could be parsed, it may contain only usage.
     """
 
     messages: list[dict] | None = None
     usage: list[dict | None] | None = None
+    compactions: list[dict | None] | None = None  # set by Agent: the session run's summary requests
     partial: dict | None = None
 
 
@@ -78,14 +81,15 @@ class ExtractionError(APIError):
 
 
 class AgentError(Exception):
-    """The response was parsed, but the agent could not complete its task.
+    """The agent could not complete its task.
 
-    `run_agent()` attaches completed history to `messages` and the usage of
-    every response it received to `usage` on failure.
+    `run_agent()` attaches completed history to `messages` and collected response
+    usage to `usage` on failure.
     """
 
     messages: list[dict] | None = None
     usage: list[dict | None] | None = None
+    compactions: list[dict | None] | None = None  # set by Agent: the session run's summary requests
 
 
 class MaxTurnsExceeded(AgentError):
@@ -98,6 +102,37 @@ class MaxTurnsExceeded(AgentError):
         super().__init__(f"agent did not finish within {max_turns} model turns")
         self.messages = messages
         self.pending_calls = pending_calls if pending_calls is not None else []
+
+
+class ContextLimitExceeded(AgentError):
+    """The API refused a request that is larger than the model's context window.
+
+    `requested` and `window` hold the token counts the error message states,
+    or None. The refused request is not retried; the provider's error is the cause.
+    """
+
+    def __init__(self, message: str, *, requested: int | None = None, window: int | None = None):
+        super().__init__(message)
+        self.requested, self.window = requested, window
+
+
+# Context-overflow messages, as Pi and LangChain match them; only OpenRouter's was observed here.
+_OVERFLOW = re.compile(r"maximum context length is \d+ tokens|context[_ ]length[_ ]exceeded"
+                       r"|exceeds the context window|prompt (?:is )?too long", re.IGNORECASE)
+_NOT_OVERFLOW = re.compile(r"rate limit|too many requests", re.IGNORECASE)
+_OPENROUTER_COUNTS = re.compile(r"maximum context length is (\d+) tokens\. However, you requested about (\d+) tokens")
+
+
+def context_limit_error(error: "APIStatusError") -> ContextLimitExceeded | None:
+    """A ContextLimitExceeded for an API error that reports context overflow, else None."""
+    text = f"{error.message}\n{error.body}"
+    if error.status not in (400, 413) or not _OVERFLOW.search(text) or _NOT_OVERFLOW.search(text):
+        return None
+    counts = _OPENROUTER_COUNTS.search(text)
+    window, requested = (int(counts[1]), int(counts[2])) if counts else (None, None)
+    detail = f" (about {requested} tokens for a window of {window})" if counts else ""
+    return ContextLimitExceeded(f"the request does not fit the model's context window{detail}: {error.message}",
+                                requested=requested, window=window)
 
 
 @contextmanager

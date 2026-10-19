@@ -337,3 +337,10 @@ def test_tools_that_need_approval_are_rejected_during_an_evaluation():
     trial = run_trial(agent, task(), 1, scripted(reply(calls=[{"a": 2, "b": 3}]), reply("5")))
     assert ran == []
     assert json.loads(trial.messages[-2]["content"])["error"]["type"] == "Rejected"
+
+
+def test_a_request_that_does_not_fit_is_a_failure_of_the_agent(agent):
+    from agent.errors import status_error
+    overflow = status_error(400, "maximum context length is 8192 tokens. However, you requested about 9000 tokens")
+    trial = run_trial(agent, task(), 1, scripted(overflow))
+    assert trial.outcome == "failed" and trial.error.startswith("ContextLimitExceeded: ")

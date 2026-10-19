@@ -95,26 +95,60 @@ until `save()`; SQLite commits them when added.
 
 ## Compaction trigger
 
-After a completed run, the agent compares the last request's reported prompt
-plus completion tokens with `compact_at` of the context window. The default is
-`0.8`; `None` disables automatic compaction. `agent.compact(session)` requests a
+A session run checks the context against `compact_at` of the context window
+before each model request and once more after the run. The default is `0.8`;
+`None` disables automatic compaction. `agent.compact(session)` requests a
 summary manually and returns `False` when no useful marker is stored.
+
+- Before a request, the size is the previous request's reported prompt and
+  completion tokens plus an estimate of the messages added since. Before the
+  first request, and after a compaction, every message and the tool schemas are
+  estimated. Estimates count UTF-8 bytes / 3 (see below). A
+  `max_tokens` or `max_completion_tokens` given to the run is added, since APIs
+  count the requested output toward the context.
+- After the run, the size is the last request's reported prompt plus completion
+  tokens.
+- The window is that of the model that answered last, so a router that picks a
+  model with a smaller window is checked against that window from its second
+  request on. Before the first answer the configured model's listing is used,
+  which can be larger than the selected model's window. An explicit
+  `context_window` is used throughout.
+- A summary that is requested but not kept, or a compaction that leaves the
+  view still over the threshold, is not attempted again at that window before
+  later model requests in the same run. The check after a successful run is
+  independent and may request another summary. When there is nothing older to
+  summarize yet, no summary is requested and later requests check again. The
+  request is sent, and the API decides; a refusal for size raises
+  `ContextLimitExceeded` (see the
+  [agent loop reference](agent-loop.md#loop)).
 
 An explicit `context_window` bypasses lookup. Otherwise, the client reads
 `GET /models` and caches context lengths per base URL for the process. An
 unusable catalog is cached; a network failure can be retried on a later lookup.
 This lookup reads OpenRouter's public `context_length` field. For endpoints that
 need authentication or different fields, supply `context_window`, or
-`--context-window` in the CLI. Unknown windows or absent token usage skip
-automatic compaction.
+`--context-window` in the CLI. Unknown windows skip automatic compaction.
+Without token usage, pre-request checks use estimates and the post-run check is
+skipped.
 
 ## Compaction format
 
-The split keeps recent whole user turns, targeting 30% of the conversation by
-serialized character count. A user message starts the kept part, so tool calls
-stay with their results. If the latest completed turn is too large, the whole
-answered conversation is summarized. An unfinished turn is retained so it can
-still be resumed. Recent turns are not always kept verbatim.
+Sizes are estimated as UTF-8 bytes of the messages' JSON divided by 3; this is
+an approximation, not model-specific tokenization. The kept part has a budget
+of 20,000 tokens, or a quarter of the context window when that is smaller:
+
+- Walking back from the end, the earliest user message whose remaining turns fit
+  starts the kept part, so whole turns are kept.
+- If no whole turn fits and the conversation is answered, all of it is summarized.
+- If the current turn is unfinished and too large, the cut falls inside it, at
+  the earliest assistant message whose remainder fits, or else at its last batch.
+  The view then repeats the turn's request after the summary. A tool result never
+  starts the kept part, so calls stay with their results.
+
+A repeated request longer than 20,000 tokens (or 15% of the window) keeps its
+first and last halves, as does the request of a single kept turn that is over
+the budget. When the last batch alone is over the budget, its tool results are
+shortened the same way in the view. Stored messages are never changed.
 
 Compaction appends a marker to the full session history:
 
@@ -123,8 +157,10 @@ Compaction appends a marker to the full session history:
 ```
 
 `keep` counts the non-marker messages immediately before this marker that are
-still sent. The model sees one user message holding the summary, those kept
-messages, and everything after the marker. Earlier messages remain stored.
+still sent; they start at a user message, or at an assistant message when the
+cut fell inside a turn. The model sees one user message holding the summary, the
+repeated request in the second case, those kept messages, and everything after
+the marker. Earlier messages remain stored.
 Only the latest marker determines the view; later compaction summarizes the
 previous summary together with newer messages. Markers are saved, loaded and
 validated with the rest of the history.
@@ -133,18 +169,38 @@ No marker is stored if the summary fails, is truncated, carries a `refusal`, or
 would not shorten the serialized model view. A refusal expressed only as ordinary
 text cannot be distinguished from a summary. Automatic API or agent errors during
 compaction leave the conversation unchanged; explicit manual calls propagate them.
-Compaction happens between user turns and does not split a single turn that
-outgrows the context window.
+Automatic compaction before a request can cut the turn in progress, and
+`compact()` can cut an unfinished turn so that it resumes with a smaller context.
 
 ## Compaction options and usage
 
 Automatic summaries inherit connection settings (`base_url`, `api_key`,
 `timeout`, `max_retries`), excluding business output formats, stop sequences, tool
 choices and streaming options. Manual `compact()` accepts explicit summary
-parameters. Streaming runs yield `{"type": "compacting"}` before requesting an
-automatic summary and emit `done` afterward.
+parameters. Streaming runs yield `{"type": "compacting"}` before each automatic
+summary request, whether before a request or after the run, and emit `done` last.
 
-`result.compaction_usage` holds the summary request's usage when available,
-whether or not the summary is kept. `result.usage` holds the run's model requests.
-Example task totals include both. The summary is an additional model request
-and can incur cost even when it is discarded.
+The summary request uses a plain-text transcript that keeps the first and last
+1,000 characters of each tool result and of each call's arguments. By default,
+the summary output cap is at most 8,192 tokens and must fit both the summary
+request and the resulting model context.
+The latter reserves the system prompt, tool definitions, summary prefix, kept
+messages, repeated request and the run's requested output. When the request
+would leave the summary less than 8,192 tokens, a quarter of the window, or that
+remaining budget, whichever is smaller, its oldest summarized messages are left
+out, and a note says how many; an earlier summary and a repeated request stay.
+Those messages remain stored but are no longer described to the model.
+With no room even then, no summary is
+requested. Reasoning models spend part of the cap on reasoning. Pass
+`max_tokens` or `max_completion_tokens` to `compact()` to choose another cap;
+it must be a positive integer and fit both estimates too. The two parameters
+are mutually exclusive; an explicit cap keeps its parameter name in the request.
+
+`result.compactions` lists the usage of every summary request made during and
+after the run, in order, whether or not the summary was kept, including the
+usage a failed summary's error reports; `result.compaction_usage` is the last of
+them, and `result.compacted` says whether any marker was stored. `result.usage`
+holds the run's model requests only. A failed session run's `APIError` or
+`AgentError` carries `compactions` too. Example task totals include both. The
+summary is an additional model request and can incur cost even when it is
+discarded.

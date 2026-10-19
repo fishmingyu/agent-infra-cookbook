@@ -9,9 +9,8 @@ An SSE stream is plain text split into events by blank lines:
 
     data: [DONE]
 
-Each `data:` payload is one chunk carrying a small piece of the answer; we
-join the pieces back together. Reasoning models first stream their thinking
-(`delta.reasoning`, with empty `content`), then the answer itself.
+Chunks may carry answer text, reasoning, refusals or tool calls. The accumulator
+joins their fields into one response.
 """
 
 from itertools import chain

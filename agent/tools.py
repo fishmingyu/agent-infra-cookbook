@@ -3,6 +3,8 @@
 Schemas are sent to the model unchanged. This small registry checks JSON
 object arguments; Python checks call signatures. It does not validate full JSON Schema.
 Tool functions should validate their own values and return JSON-serializable data.
+A result longer than its byte limit keeps its beginning and end, with the middle
+replaced by a marker, before it reaches the conversation.
 """
 
 import importlib
@@ -14,6 +16,9 @@ from typing import Callable, Iterable, Iterator
 from agent.errors import ConfigError
 
 DEFAULT_TOOLS_PATH = Path(__file__).resolve().parent.parent / "config" / "tools.json"
+# Above the limits the built-in tools apply themselves (get_text 64 KB, run_command
+# 2 x 16 KB), so this only bounds tools without a limit of their own.
+DEFAULT_MAX_RESULT_BYTES = 100_000
 
 
 def _invalid_constant(value: str):
@@ -27,6 +32,7 @@ class Tool:
     parameters: dict
     function: Callable
     needs_approval: bool | Callable[[dict], bool] = False  # a function decides per call, from its arguments
+    max_result_bytes: int | None = None  # None uses the registry's limit
 
     def __post_init__(self):
         if not isinstance(self.name, str) or not self.name.strip():
@@ -37,6 +43,9 @@ class Tool:
             raise ValueError(f"tool {self.name} handler is not callable")
         if not isinstance(self.needs_approval, bool) and not callable(self.needs_approval):
             raise ValueError(f"tool {self.name} needs_approval must be a bool or a function")
+        if self.max_result_bytes is not None and (type(self.max_result_bytes) is not int
+                                                  or self.max_result_bytes < 1):
+            raise ValueError(f"tool {self.name} max_result_bytes must be a positive integer or None")
 
     def _requires_approval(self, arguments: dict) -> bool:
         """Whether this call must be approved; a check that fails asks, to be safe."""
@@ -59,7 +68,12 @@ class Tool:
 
 
 class ToolRegistry:
-    def __init__(self, tools: Iterable[Tool] = ()):
+    def __init__(self, tools: Iterable[Tool] = (), *, max_result_bytes: int | None = DEFAULT_MAX_RESULT_BYTES):
+        """`max_result_bytes` bounds each tool message's content (None: no limit);
+        a tool's own `max_result_bytes` replaces it for that tool."""
+        if max_result_bytes is not None and (type(max_result_bytes) is not int or max_result_bytes < 1):
+            raise ValueError("max_result_bytes must be a positive integer or None")
+        self.max_result_bytes = max_result_bytes
         self._tools: dict[str, Tool] = {}
         for tool in tools:
             if tool.name in self._tools:
@@ -86,7 +100,7 @@ class ToolRegistry:
                 if not isinstance(needs_approval, bool):
                     raise ValueError("needs_approval must be true or false")
                 tools.append(Tool(spec.get("name"), spec.get("description"), spec.get("parameters"), function,
-                                  needs_approval))
+                                  needs_approval, spec.get("max_result_bytes")))
             return cls(tools)
         except (OSError, ValueError, TypeError, ImportError, AttributeError, RecursionError) as error:
             raise ConfigError(f"cannot load tools {path}: {error}") from error
@@ -114,8 +128,8 @@ class ToolRegistry:
             if not isinstance(arguments, dict):
                 raise ValueError("tool arguments must be a JSON object")
             tool = self._tools[name]
-        except Exception as error:
-            return _message(call, _failure(error))
+        except Exception as error:  # the name and arguments come from the model: bound them too
+            return _message(call, _bounded(_failure(error), self.max_result_bytes))
         if tool._requires_approval(arguments) and (approve is None or approve(call) is not True):
             return _message(call, json.dumps({"error": {"type": "Rejected", "message": "rejected by user"}}))
         try:
@@ -123,7 +137,34 @@ class ToolRegistry:
             content = result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, allow_nan=False)
         except Exception as error:
             content = _failure(error)
-        return _message(call, content)
+        limit = tool.max_result_bytes if tool.max_result_bytes is not None else self.max_result_bytes
+        return _message(call, _bounded(content, limit))
+
+
+def _bounded(content: str, limit: int | None) -> str:
+    try:
+        if limit is None:
+            content.encode("utf-8")
+            return content
+        return truncate_middle(content, limit)
+    except UnicodeEncodeError as error:
+        content = _failure(error)
+        return content if limit is None else truncate_middle(content, limit)
+
+
+def truncate_middle(text: str, max_bytes: int) -> str:
+    """Keep the first and last `max_bytes` // 2 bytes of UTF-8 `text`, marking what was cut.
+
+    The marker is outside the limit. A character cut in two at either edge is dropped.
+    """
+    data = text.encode("utf-8")
+    if len(data) <= max_bytes:
+        return text
+    half = max_bytes // 2
+    head, tail = data[:half], data[len(data) - (max_bytes - half):]
+    omitted = len(data) - len(head) - len(tail)
+    return (head.decode("utf-8", errors="ignore") + f"\n[... {omitted} bytes omitted ...]\n"
+            + tail.decode("utf-8", errors="ignore"))
 
 
 def _failure(error: Exception) -> str:

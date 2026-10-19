@@ -7,7 +7,8 @@ import re
 import sqlite3
 import sys
 
-from agent import APIError, Agent, AgentError, AgentResult, JSONSession, SQLiteSession, ToolRegistry, load_env
+from agent import (APIError, Agent, AgentError, AgentResult, ContextLimitExceeded, JSONSession, SQLiteSession,
+                   ToolRegistry, load_env)
 from agent import command as shell_command
 from agent.sandbox import DEFAULT_DOCKER_IMAGE, Policy, Sandbox, choose
 
@@ -171,7 +172,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-turns", type=_positive_int, default=10,
                         help="maximum model requests per user input (default: 10)")
     parser.add_argument("--context-window", type=_positive_int,
-                        help="model context size in tokens when the API cannot report it")
+                        help="model context size in tokens: when the API cannot report it, or to fix it "
+                             "for a router, whose own listing is used before its first answer")
     parser.add_argument("--sandbox", choices=["auto", "bwrap", "seatbelt", "docker", "none"], default="auto",
                         help="where run_command runs; none asks before every command (default: auto)")
     parser.add_argument("--workspace", type=Path, default=Path("."),
@@ -244,6 +246,8 @@ def main(argv: list[str] | None = None) -> int:
                         print("(Older history was summarized to stay within the context window.)")
             except (APIError, AgentError, ValueError, sqlite3.Error) as error:
                 print(f"Error: {error}", file=sys.stderr)
+                if isinstance(error, ContextLimitExceeded):
+                    print("Completed steps are kept: use /compact, then /resume to continue.", file=sys.stderr)
             if args.session is not None:
                 try:
                     session.save(args.session)

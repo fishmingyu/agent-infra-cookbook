@@ -236,7 +236,11 @@ def _validate_messages(messages, *, first: bool = True) -> None:
 
 
 def _validate_marker(marker: dict, roles: list[str], *, first: bool, pending: bool) -> None:
-    """A compaction marker sits between whole batches and keeps a suffix that starts at a user message."""
+    """A compaction marker sits between whole batches and keeps a suffix that starts a turn or a batch.
+
+    The suffix starts at a user message, or at an assistant message when the cut
+    fell inside a turn; never at a tool result, which belongs to the call before it.
+    """
     keep = marker.get("keep")
     if not isinstance(marker.get("summary"), str) or not marker["summary"].strip():
         raise ValueError("a compaction marker needs a nonempty summary")
@@ -247,5 +251,7 @@ def _validate_marker(marker: dict, roles: list[str], *, first: bool, pending: bo
     if first:  # the whole conversation is known: check what the marker keeps
         if not roles:
             raise ValueError("session must start with a user message")
-        if keep > len(roles) or (keep and roles[-keep] != "user"):
-            raise ValueError("a compaction marker must keep whole turns that start with a user message")
+        if keep > len(roles) or (keep and roles[-keep] == "tool"):
+            raise ValueError("a compaction marker must keep whole batches, not start at a tool result")
+        if keep and roles[-keep] == "assistant" and "user" not in roles[:-keep]:
+            raise ValueError("a compaction marker inside a turn needs that turn's user request before it")

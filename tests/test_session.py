@@ -116,12 +116,19 @@ def test_resume_requires_an_unanswered_request(answered):
         agent.resume(session, chat_fn=lambda **kw: pytest.fail("unexpected model request"))
 
 
-@pytest.mark.parametrize("params", [{"max_turns": 0}, {"n": 2}, {"stream": False}])
-def test_programming_errors_do_not_append_user_input(params):
-    session = JSONSession()
+@pytest.mark.parametrize("params", [
+    {"max_turns": 0}, {"n": 2}, {"stream": False}, {"max_retries": -1}, {"max_retries": True},
+])
+@pytest.mark.parametrize("streaming", [False, True])
+def test_programming_errors_do_not_append_user_input(params, streaming, open_session, monkeypatch):
+    session = open_session()
+    session.add_items([{"role": "user", "content": "earlier"}, {"role": "assistant", "content": "done"}])
+    before = session.get_items()
+    monkeypatch.setattr("agent.runtime.context_window", lambda *a, **k: pytest.fail("unexpected lookup"))
     with pytest.raises((ValueError, TypeError)):
-        Agent().run("Task", session=session, chat_fn=lambda **kw: pytest.fail("unexpected request"), **params)
-    assert session.get_items() == []
+        run = Agent().run_stream if streaming else Agent().run
+        run("Task", session=session, chat_fn=lambda **kw: pytest.fail("unexpected request"), **params)
+    assert open_session().get_items() == before
 
 
 def test_failure_before_first_response_retains_user_for_resume():

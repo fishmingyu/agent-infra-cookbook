@@ -335,8 +335,8 @@ def test_command_with_arguments_is_refused_without_a_request(monkeypatch, capsys
 
 
 @pytest.mark.parametrize("earlier, output", [
-    ([{"role": "user", "content": "old " * 200}, {"role": "assistant", "content": "done " * 200}],
-     "Context compacted."),
+    ([{"role": "user", "content": "old " * 20_000}, {"role": "assistant", "content": "done " * 200}],
+     "Context compacted."),  # more than the 20,000 tokens kept without a known window
     ([], "Nothing to compact."),
 ])
 def test_compact_command(earlier, output, tmp_path, monkeypatch, capsys):
@@ -424,7 +424,7 @@ def test_automatic_compaction_is_reported(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", StringIO("Hello\n/exit\n"))
     assert main(["--session", str(path), "--context-window", "1000"]) == 0
     assert "(Older history was summarized" in capsys.readouterr().out
-    assert JSONSession.load(path).get_items()[-1]["role"] == "compaction"
+    assert any(m["role"] == "compaction" for m in JSONSession.load(path).get_items())
 
 
 def command_reply(line):
@@ -566,3 +566,14 @@ def test_the_sandbox_is_closed_when_the_cli_is_interrupted(monkeypatch):
     monkeypatch.setattr("builtins.input", interrupt)
     assert main([]) == 130
     assert Isolated.closed == 1
+
+
+def test_a_request_too_large_for_the_window_suggests_compacting(monkeypatch, capsys):
+    from agent.errors import status_error
+    def refuse(**kwargs):
+        raise status_error(400, "maximum context length is 8192 tokens. However, you requested about 9000 tokens")
+    monkeypatch.setattr("agent.loop.chat_stream", refuse)
+    monkeypatch.setattr("sys.stdin", StringIO("Hello\n/exit\n"))
+    assert main([]) == 0
+    err = capsys.readouterr().err
+    assert "does not fit the model's context window" in err and "use /compact, then /resume" in err

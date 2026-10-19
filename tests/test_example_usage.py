@@ -31,7 +31,7 @@ def test_missing_turn_usage_is_not_reported_as_complete(capsys, missing):
 def test_task_summary_includes_paid_compaction_even_when_not_kept(capsys, kept):
     result = AgentResult("done", [], 1, [{"prompt_tokens": 10, "completion_tokens": 4, "cost": 0.01}],
                          compacted=kept,
-                         compaction_usage={"prompt_tokens": 20, "completion_tokens": 6, "cost": 0.02})
+                         compactions=[{"prompt_tokens": 20, "completion_tokens": 6, "cost": 0.02}])
     print_agent_result(result)
     output = capsys.readouterr().out
     assert "30 in, 10 out" in output and "$0.0300000" in output
@@ -39,7 +39,14 @@ def test_task_summary_includes_paid_compaction_even_when_not_kept(capsys, kept):
 
 def test_compacted_task_with_missing_summary_usage_does_not_report_partial_cost(capsys):
     result = AgentResult("done", [], 1, [{"prompt_tokens": 10, "completion_tokens": 4, "cost": 0.01}],
-                         compacted=True)
+                         compacted=True, compactions=[None])  # a summary request that reported no usage
     print_agent_result(result)
     output = capsys.readouterr().out
     assert "? in, ? out" in output and "$0.0100000" not in output
+
+
+def test_task_summary_counts_every_summary_request(capsys):
+    result = AgentResult("done", [], 2, [{"prompt_tokens": 10, "completion_tokens": 4, "cost": 0.01}] * 2,
+                         compacted=True, compactions=[{"prompt_tokens": 20, "completion_tokens": 6, "cost": 0.02}] * 2)
+    print_agent_result(result)
+    assert "60 in, 20 out" in capsys.readouterr().out

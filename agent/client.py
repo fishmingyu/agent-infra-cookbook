@@ -37,7 +37,7 @@ DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 USER_AGENT = "agent-infra-cookbook/0.1.0"
 
-DEFAULT_MAX_RETRIES = 2          # as in the OpenAI and Anthropic SDKs
+DEFAULT_MAX_RETRIES = 2
 INITIAL_RETRY_DELAY = 0.5        # seconds; doubled on every retry
 MAX_RETRY_DELAY = 8.0
 MAX_RETRY_AFTER = 120            # a longer Retry-After is ignored in favour of the backoff
@@ -48,12 +48,7 @@ T = TypeVar("T")
 
 
 class _NoRedirects(urllib.request.HTTPRedirectHandler):
-    """Refuse every redirect instead of following it.
-
-    urllib would resend our headers, Authorization included, to whatever host
-    the redirect names, and it turns the POST into a GET without a body. An API
-    endpoint has no reason to redirect, so a redirect means a wrong base URL.
-    """
+    """Refuse all redirects to avoid forwarding Authorization or changing the request method."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         try:

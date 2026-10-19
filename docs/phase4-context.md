@@ -109,9 +109,11 @@ new execution. Empty or already answered sessions raise `ValueError`.
 
 ## Compact a long conversation
 
-After a completed run, the agent compares the last request's reported prompt
-plus completion tokens with the model's context window. At 80% by default, it
-requests a summary of older turns. Set the window explicitly when needed:
+Before each model request of a session run, and again after the run, the agent
+compares the size of the context with the model's context window. At 80% by
+default, it requests a summary of older turns, so a long tool loop is compacted
+between its batches instead of growing until the API rejects it. Set the window
+explicitly when needed:
 
 ```python
 agent = Agent.from_files(compact_at=0.8, context_window=128_000)
@@ -119,14 +121,17 @@ agent = Agent.from_files(compact_at=0.8, context_window=128_000)
 
 Use `compact_at=None` to disable automatic compaction, or
 `agent.compact(session)` to request a summary now. Without an explicit window,
-the client reads the API's model catalog; an unknown window or missing token
-usage skips automatic compaction.
+the client reads the API's model catalog; an unknown window skips automatic
+compaction. Without token usage, pre-request checks use estimates and the
+post-run check is skipped.
 
-The model receives a summary plus recent whole user turns. The split targets
-the latest 30% of history by serialized character count, keeping calls with their
-results. If the latest completed turn is too large, the entire answered
-conversation is summarized. The session retains the original messages and adds
-a compaction marker, so saving a session preserves its full record.
+The model receives a summary plus the latest whole turns that fit 20,000
+tokens, or a quarter of the window if that is smaller. When the current,
+unfinished turn alone is larger, the cut falls inside it: the model sees the
+summary, that turn's request again, and the turn's latest tool batches. A call
+always stays with its results. An answered conversation with no turn that fits
+is summarized entirely. The session retains the original messages and adds a
+compaction marker, so saving a session preserves its full record.
 
 See the [observation recipe](recipes/observe-and-store.md) for a run that prints
 the stored entry count and the smaller model context after compaction.
@@ -137,9 +142,16 @@ the stored entry count and the smaller model context after compaction.
 - Storage records a tool batch after all its tools finish. Interruption during
   a batch can leave an external effect unrecorded; resuming can repeat it.
   Use idempotent tools where possible.
-- Compaction runs between user turns. It does not prevent a single large turn
-  from exceeding the context window. Failed or unhelpful summaries leave the
-  previous context unchanged.
+- Compaction needs a session to store its marker; a run without one is sent as
+  it is. The size before a request is estimated; the API decides whether it fits.
+  A request it refuses for its size raises
+  `ContextLimitExceeded` and stops the run without a retry; completed batches
+  stay stored. A first message larger than the window has nothing older to
+  summarize. A router's first request is checked against the router's own
+  listing; later ones use the window of the model that answered.
+- Failed or unhelpful summaries leave the previous context unchanged. They are
+  not retried before later model requests at the same window in that run; the
+  independent post-run check may try again.
 
 See the [session reference](reference/sessions.md) for validation, storage
 formats, recovery and compaction rules. Read [session.py](../agent/session.py),
