@@ -52,7 +52,8 @@ Passing `stream=` (even `False`) raises `TypeError`, matching `chat()`.
 Multiple-choice requests are unsupported.
 
 `AgentResult` contains `content` (string), `messages`, `turns`, `usage` (one entry
-per response), and the final response's `model` and `reasoning`. The printed
+per response), and the final response's `model` and `reasoning`; an `Agent` with
+[subagents](../phase5-subagents.md) also fills `subagents`. The printed
 summary adds token usage and cost across every turn and any compaction request.
 A total field is shown as `?` if a request omits it; known partial cost is not
 presented as full cost.
@@ -61,7 +62,9 @@ Pass `chat_fn` to supply scripted responses. `on_messages` receives each
 completed batch for storage; exceptions from that callback propagate.
 `prepare(history, usage, models)` is a generator called before every request;
 `models` names the model of each response so far, which a router can vary. It
-may yield events and returns the messages to send. Session runs use it to send a
+may yield events and returns the messages to send. `inbox()`, also called before
+every request, returns messages to add to the history first, such as subagent
+notifications; they are handed to `on_messages` as a batch. Session runs use it to send a
 compacted view, while the loop's own history, the result and errors keep every
 message. Session runs also set `compacted`, `compactions` and `compaction_usage`
 on the result; see the [compaction

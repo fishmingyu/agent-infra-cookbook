@@ -24,6 +24,7 @@ class AgentResult:
     compacted: bool = False  # the session was compacted during or after this run
     compaction_usage: dict | None = None  # usage of the last summary request, if one was made
     compactions: list[dict | None] = field(default_factory=list)  # usage of every summary request, in order
+    subagents: list[dict] = field(default_factory=list)  # records of subagents reported during this run
 
 
 def check_run_options(max_turns: int = 10, approve=None, max_retries=DEFAULT_MAX_RETRIES, cancel=None,
@@ -54,6 +55,7 @@ def run_agent(
     approve: Callable[[dict], bool] | None = None,
     prepare: Callable | None = None,
     cancel=None,
+    inbox: Callable[[], list[dict]] | None = None,
     **params,
 ) -> AgentResult:
     """Run until a final answer, or raise on limits, API errors or bad protocol.
@@ -80,11 +82,13 @@ def run_agent(
     `cancel`, a threading.Event, stops the run from another thread: it is checked
     before each request and each tool call, and then raises Cancelled after storing
     the batch so far like an interrupt. A tool can poll `cancel_requested()`.
+    `inbox()` is called before each request; the messages it returns, such as
+    subagent notifications, join the history and go to `on_messages` as a batch.
     """
     check_run_options(max_turns, approve, cancel=cancel, **params)
     request = chat if chat_fn is None else chat_fn
     turns = _turns(messages, model, tools, max_turns, request, on_messages, params, stream=False,
-                   approve=approve, prepare=prepare, cancel=cancel)
+                   approve=approve, prepare=prepare, cancel=cancel, inbox=inbox)
     while True:
         try:
             next(turns)  # the events matter only when streaming
@@ -103,6 +107,7 @@ def stream_agent(
     approve: Callable[[dict], bool] | None = None,
     prepare: Callable | None = None,
     cancel=None,
+    inbox: Callable[[], list[dict]] | None = None,
     **params,
 ) -> Iterator[dict]:
     """Run like `run_agent()`, streaming each response, and yield what happens as events.
@@ -121,7 +126,8 @@ def stream_agent(
     check_run_options(max_turns, approve, cancel=cancel, **params)
     request = chat_stream if chat_fn is None else chat_fn
     return _with_done(_turns(messages, model, tools, max_turns, request, on_messages,
-                             params, stream=True, approve=approve, prepare=prepare, cancel=cancel))
+                             params, stream=True, approve=approve, prepare=prepare, cancel=cancel,
+                             inbox=inbox))
 
 
 def _with_done(turns: Generator[dict, None, AgentResult]) -> Iterator[dict]:
@@ -130,7 +136,7 @@ def _with_done(turns: Generator[dict, None, AgentResult]) -> Iterator[dict]:
 
 
 def _turns(messages, model, tools, max_turns, request, on_messages, params, *, stream, approve, prepare,
-           cancel=None):
+           cancel=None, inbox=None):
     """The loop shared by both modes. Yields events and returns the AgentResult."""
     history = deepcopy(messages)
     usage: list[dict | None] = []
@@ -149,6 +155,11 @@ def _turns(messages, model, tools, max_turns, request, on_messages, params, *, s
         for turn in range(1, max_turns + 1):
             if cancel is not None and cancel.is_set():
                 raise Cancelled("the run was cancelled before a model request")
+            arrived = inbox() if inbox is not None else []
+            if arrived:
+                history.extend(arrived)
+                if on_messages is not None:
+                    on_messages(arrived)
             sent = history if prepare is None else (yield from prepare(history, usage, models))
             try:
                 if stream:

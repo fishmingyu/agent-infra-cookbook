@@ -1,0 +1,330 @@
+"""Subagents: children run in background threads; the parent spawns, waits for, cancels and hears from them."""
+
+import json
+import threading
+import time
+
+import pytest
+
+from agent import Agent, JSONSession, Tool
+from agent.subagents import NOTIFICATION, Subagent, Subagents
+from agent.tools import cancel_requested
+
+
+def reply(content=None, calls=None, usage=None):
+    message = {"role": "assistant", "content": content}
+    if calls:
+        message["tool_calls"] = [{"id": f"c{i}-{name}", "type": "function", "function": {
+            "name": name, "arguments": json.dumps(arguments)}} for i, (name, arguments) in enumerate(calls)]
+    return json.dumps({"choices": [{"message": message, "finish_reason": "tool_calls" if calls else "stop"}],
+                       "usage": usage})
+
+
+def scripted(*replies):
+    """A chat_fn answering in turn; it records each request's messages."""
+    requests, replies = [], iter(replies)
+    def respond(messages, **kwargs):
+        requests.append(json.loads(json.dumps(messages)))
+        return next(replies)
+    respond.requests = requests
+    return respond
+
+
+def results(messages):
+    """Each tool's result by tool name, decoded when it is JSON."""
+    shown = {}
+    for message in messages:
+        if message["role"] == "tool":
+            try:
+                content = json.loads(message["content"])
+            except ValueError:
+                content = message["content"]
+            shown[message["tool_call_id"].split("-", 1)[1]] = content
+    return shown
+
+
+def team(child_tools=(), finished=None, **options):
+    """One "general" subagent; `finished` is set when a child stops."""
+    child = Agent(model="child", tools=child_tools)
+    on_finish = (lambda record: finished.set()) if finished is not None else None
+    return Subagents([Subagent("general", "Works on a separate task", child)], on_finish=on_finish, **options)
+
+
+def until_cancelled(started):
+    def long_task():
+        started.set()
+        while not cancel_requested():
+            time.sleep(0.01)
+        return "stopped early"
+    return Tool("long", "Long", {}, long_task)
+
+
+def test_the_parent_spawns_a_child_and_waits_for_its_answer():
+    subagents = team(chat_fn=scripted(reply("42", usage={"prompt_tokens": 7, "completion_tokens": 1})))
+    parent = scripted(reply(calls=[("spawn_agent", {"agent": "general", "task": "What is 6 x 7?"})]),
+                      reply(calls=[("wait_agent", {"id": "agent-1"})]),
+                      reply("The child says 42."))
+    result = Agent(model="parent", subagents=subagents).run("Ask a subagent.", chat_fn=parent)
+    assert result.content == "The child says 42."
+    shown = results(result.messages)
+    assert shown["spawn_agent"] == {"id": "agent-1", "status": "running"}
+    assert shown["wait_agent"] == {"id": "agent-1", "agent": "general", "status": "completed", "answer": "42"}
+    [record] = result.subagents
+    assert record["task"] == "What is 6 x 7?" and record["usage"] == [{"prompt_tokens": 7, "completion_tokens": 1}]
+    assert [m["content"] for m in record["messages"]] == ["What is 6 x 7?", "42"]  # it saw only its task
+    # It may also have been reported before the second request; either way it is counted once.
+
+
+def test_a_child_that_finishes_unasked_is_reported_before_the_next_request():
+    finished = threading.Event()
+    subagents = team(chat_fn=scripted(reply("done")), finished=finished)
+    gate = Tool("wait_here", "Wait", {}, lambda: finished.wait(5) and "ok")  # holds the batch until the child stops
+    parent = scripted(reply(calls=[("spawn_agent", {"agent": "general", "task": "T"}), ("wait_here", {})]),
+                      reply("Noted."))
+    result = Agent(model="parent", tools=[gate], subagents=subagents).run("Go.", chat_fn=parent)
+    notice = parent.requests[1][-1]
+    assert notice["role"] == "user" and notice["content"].startswith(NOTIFICATION)
+    assert json.loads(notice["content"][len(NOTIFICATION):]) == {
+        "id": "agent-1", "agent": "general", "status": "completed", "answer": "done"}
+    assert result.messages[-2] == notice and len(result.subagents) == 1
+
+
+def test_a_child_outlives_the_run_and_reaches_the_next_one(tmp_path):
+    finished = threading.Event()
+    release = threading.Event()
+    slow = Tool("slow", "Slow", {}, lambda: release.wait(5) and "read")
+    subagents = team([slow], finished, chat_fn=scripted(reply(calls=[("slow", {})]), reply("found it")))
+    agent = Agent(model="parent", subagents=subagents)
+    session = JSONSession()
+    first = agent.run("Start it.", session=session, chat_fn=scripted(
+        reply(calls=[("spawn_agent", {"agent": "general", "task": "T"})]), reply("Started.")))
+    assert first.content == "Started." and first.subagents == []  # still running when the run ends
+    release.set()
+    assert finished.wait(5)
+    second = scripted(reply("It found it."))
+    agent.run("Any news?", session=session, chat_fn=second)
+    roles = [(m["role"], (m.get("content") or "")[:20]) for m in session.get_items()][-3:]
+    assert roles == [("user", "Any news?"), ("user", NOTIFICATION[:20]), ("assistant", "It found it.")]
+    assert "No answer was given" not in json.dumps(session.get_items())  # a report is not an unanswered request
+
+
+def test_at_most_max_running_children_run_at_once():
+    release = threading.Event()
+    subagents = team([Tool("hold", "Hold", {}, lambda: release.wait(5) and "ok")], max_running=1,
+                     chat_fn=scripted(reply(calls=[("hold", {})]), reply("a")))
+    subagents.spawn("general", "first")
+    with pytest.raises(ValueError, match="already running"):
+        subagents.spawn("general", "second")
+    release.set()
+    assert subagents.wait("agent-1", timeout=5)["status"] == "completed"
+
+
+def test_a_failed_child_reports_its_error_and_usage():
+    usage = {"prompt_tokens": 3, "completion_tokens": 2}
+    subagents = team(chat_fn=scripted(reply(calls=[("missing", {})], usage=usage)), max_turns=1)
+    subagents.spawn("general", "T")
+    report = subagents.wait("agent-1", timeout=5)
+    assert report["status"] == "failed" and report["error"].startswith("MaxTurnsExceeded")
+    assert subagents.delivered[0]["usage"] == [usage]
+
+
+def test_tool_errors_reach_the_parent_model():
+    subagents = team(chat_fn=scripted())
+    parent = scripted(reply(calls=[("spawn_agent", {"agent": "nobody", "task": "T"}), ("wait_agent", {"id": "x"})]),
+                      reply("ok"))
+    shown = results(Agent(model="parent", subagents=subagents).run("Go.", chat_fn=parent).messages)
+    assert "unknown subagent: nobody" in shown["spawn_agent"]["error"]["message"]
+    assert "unknown subagent id: x" in shown["wait_agent"]["error"]["message"]
+
+
+def test_a_long_child_task_compacts_in_its_own_session():
+    from agent.compaction import SUMMARY_PROMPT
+    page = Tool("read", "Read", {}, lambda: "w" * 1500)
+    summaries = []
+    replies = iter([reply(calls=[("read", {})], usage={"prompt_tokens": 600, "completion_tokens": 10}),
+                    reply(calls=[("read", {})], usage={"prompt_tokens": 900, "completion_tokens": 10}),
+                    reply("done")])
+    def child_chat(messages, **kwargs):
+        if messages[0] == {"role": "system", "content": SUMMARY_PROMPT}:
+            summaries.append(1)
+            return reply("Read pages of w.")
+        return next(replies)
+    child = Agent(model="child", tools=[page], context_window=1000, compact_at=0.5)
+    subagents = Subagents([Subagent("general", "d", child)], chat_fn=child_chat)
+    subagents.spawn("general", "Read twice.")
+    assert subagents.wait("agent-1", timeout=5)["status"] == "completed" and summaries
+
+
+@pytest.mark.parametrize("stop", ["cancel_agent", "cancel_all", "close"])
+def test_each_way_to_stop_a_child_cancels_it_and_reports_it_once(stop):
+    started = threading.Event()
+    subagents = team([until_cancelled(started)], chat_fn=scripted(reply(calls=[("long", {})])))
+    subagents.spawn("general", "T")
+    assert started.wait(5) and subagents.running() == ["agent-1"]
+    if stop == "cancel_agent":  # returns the report itself
+        assert subagents.cancel("agent-1")["status"] == "cancelled"
+        reported = subagents.delivered
+    elif stop == "cancel_all":  # leaves the report for the parent's next request
+        assert subagents.cancel_all() == ["agent-1"]
+        reported = [json.loads(notice["content"][len(NOTIFICATION):]) for notice in subagents.finished()]
+    else:  # returns the records never reported
+        reported = subagents.close()
+    [record] = reported
+    assert record["status"] == "cancelled" and subagents.running() == [] and subagents.close() == []
+    if stop == "cancel_agent":
+        assert results(record["messages"])["long"] == "stopped early"  # the tool saw the cancel and returned
+
+
+def test_a_child_that_cannot_stop_at_once_shows_as_cancelling():
+    release = threading.Event()
+    subagents = team(chat_fn=lambda **kwargs: release.wait(5) and reply("late"))  # stuck in a model request
+    subagents.spawn("general", "T")
+    assert subagents.cancel("agent-1")["status"] == "cancelling"
+    release.set()  # the answer already under way still counts
+    assert subagents.wait("agent-1", timeout=5) == {"id": "agent-1", "agent": "general", "status": "completed",
+                                                   "answer": "late"}
+
+
+def test_a_child_is_told_no_one_can_approve_its_call():
+    ran = []
+    risky = Tool("delete", "Delete", {}, lambda: ran.append(1) or "deleted", needs_approval=True)
+    subagents = team([risky], chat_fn=scripted(reply(calls=[("delete", {})]), reply("could not")))
+    subagents.spawn("general", "Delete it.")
+    assert subagents.wait("agent-1", timeout=5)["answer"] == "could not" and ran == []
+    error = results(subagents.delivered[0]["messages"])["delete"]["error"]
+    assert error == {"type": "Rejected",
+                     "message": "this call needs approval, and no one can approve calls in this run"}
+
+
+@pytest.mark.parametrize("child", ["with_subagents", "with_spawn_tool"])
+def test_children_cannot_have_children(child):
+    other = team(chat_fn=scripted())
+    inner = (Agent(model="m", subagents=other) if child == "with_subagents"
+             else Agent(model="m", tools=other.tools()))  # the tools alone would let it spawn
+    with pytest.raises(ValueError, match="cannot have subagents"):
+        Subagents([Subagent("nested", "d", inner)])
+
+
+@pytest.mark.parametrize("option", ["session", "cancel", "approve", "compact_after_run"])
+def test_options_set_for_each_child_cannot_be_passed(option):
+    with pytest.raises(ValueError, match=f"Subagents sets {option}"):
+        Subagents([Subagent("general", "d", Agent(model="m"))], **{option: None})
+
+
+def test_a_notification_is_bounded_like_a_tool_result():
+    from agent.tools import DEFAULT_MAX_RESULT_BYTES
+    finished = threading.Event()
+    subagents = team(chat_fn=scripted(reply("x" * 300_000)), finished=finished)
+    subagents.spawn("general", "T")
+    assert finished.wait(5)
+    [notice] = subagents.finished()
+    answer = json.loads(notice["content"][len(NOTIFICATION):])["answer"]
+    assert "bytes omitted" in answer and len(answer.encode()) <= DEFAULT_MAX_RESULT_BYTES + 40
+    assert len(subagents.delivered[0]["answer"]) == 300_000  # the caller's record keeps all of it
+
+
+def test_a_notification_survives_lone_surrogates_and_bounds_its_error():
+    from agent.tools import DEFAULT_MAX_RESULT_BYTES
+    finished = threading.Event()
+    subagents = team(chat_fn=scripted(reply("x\ud800y😀")), finished=finished)
+    subagents.spawn("general", "T")
+    assert finished.wait(5)
+    [notice] = subagents.finished()
+    notice["content"].encode("utf-8")  # valid UTF-8, unlike the answer
+    assert json.loads(notice["content"][len(NOTIFICATION):])["answer"] == "x�y\U0001F600"
+    assert subagents.delivered[0]["answer"] == "x\ud800y😀"  # the record keeps the original
+    def fail(**kwargs):
+        raise ValueError('"\\n' * 100_000)  # each character doubles once escaped in JSON
+    failing = team(chat_fn=fail)
+    failing.spawn("general", "T")
+    failing._children["agent-1"].thread.join(5)
+    [notice] = failing.finished()
+    assert len(notice["content"].encode()) <= len(NOTIFICATION) + DEFAULT_MAX_RESULT_BYTES + 200  # JSON-escaped
+
+
+def test_close_leaves_a_child_that_has_not_stopped_unreported():
+    release = threading.Event()
+    subagents = team(chat_fn=lambda **kwargs: release.wait(5) and reply("late", usage={"prompt_tokens": 3}),
+                     max_running=1)
+    subagents.spawn("general", "T")
+    assert subagents.close(wait=0.05) == [] and subagents.delivered == []  # still in its request
+    release.set()
+    [record] = subagents.close(wait=None)  # waits until it stops
+    assert record["usage"] == [{"prompt_tokens": 3}] and subagents.spawn("general", "next")["id"] == "agent-2"
+
+
+def test_a_childs_summary_requests_are_in_its_record():
+    from agent.compaction import SUMMARY_PROMPT
+    page = Tool("read", "Read", {}, lambda: "w" * 1500)
+    replies = iter([reply(calls=[("read", {})], usage={"prompt_tokens": 600, "completion_tokens": 10}),
+                    reply(calls=[("read", {})], usage={"prompt_tokens": 900, "completion_tokens": 10}),
+                    reply("done")])
+    def child_chat(messages, **kwargs):
+        if messages[0] == {"role": "system", "content": SUMMARY_PROMPT}:
+            return reply("Read pages of w.", usage={"prompt_tokens": 50, "cost": 0.25})
+        return next(replies)
+    child = Agent(model="child", tools=[page], context_window=1000, compact_at=0.5)
+    subagents = Subagents([Subagent("general", "d", child)], chat_fn=child_chat)
+    subagents.spawn("general", "Read twice.")
+    subagents.wait("agent-1", timeout=5)
+    assert subagents.delivered[0]["compactions"] and all(u == {"prompt_tokens": 50, "cost": 0.25}
+                                                        for u in subagents.delivered[0]["compactions"])
+
+
+def test_a_child_inherits_context_settings_but_not_the_parents_cancel():
+    from agent.web import _allow_private
+    from agent import private_addresses_allowed
+    seen = {}
+    def probe():
+        seen["private"], seen["cancelled"] = _allow_private.get(), cancel_requested()
+        return "ok"
+    subagents = team([Tool("probe", "Probe", {}, probe)], chat_fn=scripted(reply(calls=[("probe", {})]), reply("d")))
+    parent_cancel = threading.Event()
+    parent_cancel.set()
+    from agent.tools import _cancel
+    with private_addresses_allowed():
+        token = _cancel.set(parent_cancel)  # as while the parent's spawn_agent call runs
+        try:
+            subagents.spawn("general", "T")
+        finally:
+            _cancel.reset(token)
+    assert subagents.wait("agent-1", timeout=5)["status"] == "completed"
+    assert seen == {"private": True, "cancelled": False}
+
+
+@pytest.mark.parametrize("streaming", [False, True])
+def test_an_interrupt_after_the_answer_keeps_the_runs_subagent_records(streaming):
+    from agent.compaction import SUMMARY_PROMPT
+    subagents = team(chat_fn=scripted(reply("42")))
+    parent = Agent(model="parent", subagents=subagents, context_window=1000)
+    script = iter([reply(calls=[("spawn_agent", {"agent": "general", "task": "T"})]),
+                   reply(calls=[("wait_agent", {"id": "agent-1", "timeout": 5})]),
+                   reply("42", usage={"prompt_tokens": 950, "completion_tokens": 10})])
+    answered = []
+    def respond(messages, **kwargs):
+        if messages[0] == {"role": "system", "content": SUMMARY_PROMPT}:
+            if answered:
+                raise KeyboardInterrupt  # Ctrl+C during the summary after the answer
+            return reply("Earlier: old text.")
+        if streaming:
+            raw = json.loads(next(script))
+            answered.extend([1] if "tool_calls" not in raw["choices"][0]["message"] else [])
+            delta = dict(raw["choices"][0]["message"])
+            if "tool_calls" in delta:
+                delta["tool_calls"] = [{"index": i, **c} for i, c in enumerate(delta["tool_calls"])]
+            chunk = {"choices": [{"index": 0, "delta": delta, "finish_reason": raw["choices"][0]["finish_reason"]}],
+                     "usage": raw.get("usage")}
+            return iter([f"data: {json.dumps(chunk)}", "", "data: [DONE]", ""])
+        raw = next(script)
+        answered.extend([1] if "tool_calls" not in json.loads(raw)["choices"][0]["message"] else [])
+        return raw
+    session = JSONSession()
+    session.add_items([{"role": "user", "content": "old " * 300}, {"role": "assistant", "content": "ok"}])
+    with pytest.raises(KeyboardInterrupt) as caught:
+        if streaming:
+            from unittest import mock
+            with mock.patch("agent.runtime.chat", respond):
+                list(parent.run_stream("Ask.", session=session, chat_fn=respond))
+        else:
+            parent.run("Ask.", session=session, chat_fn=respond)
+    assert [record["id"] for record in caught.value.subagents] == ["agent-1"]

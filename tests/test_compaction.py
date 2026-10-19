@@ -1006,3 +1006,14 @@ def test_an_explicit_window_is_never_looked_up(monkeypatch):
     page = Tool("read", "Read", {}, lambda name: f"{name}: " + "w" * 900)
     agent = Agent(model="openrouter/auto", tools=[page], compact_at=0.8, context_window=1000)
     assert agent.run("read six pages", session=JSONSession(), chat_fn=respond).content == "done"
+
+
+def test_a_subagent_report_inside_a_turn_does_not_replace_its_request():
+    from agent.subagents import NOTIFICATION
+    request = {"role": "user", "content": "Read a and b, then compare them with the subagent's answer."}
+    notice = {"role": "user", "content": NOTIFICATION + '{"id": "agent-1", "status": "completed", "answer": "x"}'}
+    view = [request, *batch("a", "A" * 1500), notice, *batch("b", "B" * 300)]
+    cut = split_point(view, window=1000)
+    assert view[cut]["role"] == "assistant"  # inside the turn, not at the report
+    shown = model_view([*view, {"role": "compaction", "summary": "S", "keep": len(view) - cut}], window=1000)
+    assert shown[1] == request  # the request is repeated after the summary, as without a report

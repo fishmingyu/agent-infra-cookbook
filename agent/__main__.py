@@ -11,6 +11,7 @@ from agent import (APIError, Agent, AgentError, AgentResult, ContextLimitExceede
                    ToolRegistry, load_env)
 from agent import command as shell_command
 from agent.sandbox import DEFAULT_DOCKER_IMAGE, Policy, Sandbox, choose
+from agent.subagents import Subagent, Subagents
 
 try:
     import readline  # input() gains line editing and history once readline is loaded
@@ -18,7 +19,7 @@ except ImportError:  # unavailable on Windows
     readline = None
 
 
-COMMANDS = ("/help", "/resume", "/compact", "/exit")
+COMMANDS = ("/help", "/resume", "/compact", "/cancel", "/exit")
 
 
 def _command(line: str) -> str | None:
@@ -111,6 +112,12 @@ def _show_interrupted(display: _Display, interrupt: KeyboardInterrupt) -> None:
             print(f"[tool {number}] {name} -> {_brief(message['content'])}")
 
 
+def _announce(record: dict) -> None:
+    """Called from a subagent's thread when it stops, possibly while the prompt waits for input."""
+    print(f"\n(Subagent {record['id']} {record['status']}; the agent receives its result with its next "
+          "request.)", file=sys.stderr, flush=True)
+
+
 def _sandbox_status(sandbox: Sandbox, policy: Policy) -> str:
     if not sandbox.isolated:
         return f"Commands run without a sandbox in {policy.workspace}; each one needs approval."
@@ -161,13 +168,15 @@ def main(argv: list[str] | None = None) -> int:
                 "  /help    Show startup options and chat commands.\n"
                 "  /resume  Continue an unfinished request after a handled failure.\n"
                 "  /compact Summarize older history now; it is also done near the context limit.\n"
+                "  /cancel  Stop every running subagent (with --subagents); the agent hears it next.\n"
                 "  /exit    Exit the chat.\n\n"
                 "Tool calls that need approval ask 'Approve tool N? [y/N]'; only y or yes runs them.\n\n"
                 "Start a line with a space to send it as a message even if it looks like a command;\n"
                 "slash paths such as /etc/hosts are sent as messages.\n"
                 "Ctrl+D or Ctrl+C at the prompt exits. Ctrl+C during a request stops it and returns\n"
                 "to the prompt: completed steps are kept, a tool call it cut short is recorded as\n"
-                "interrupted, and /resume continues the request."),
+                "interrupted, and /resume continues the request. Subagents keep running; /cancel\n"
+                "stops them, and exiting does too."),
     )
     parser.add_argument("--model", help="override OPENROUTER_MODEL")
     parser.add_argument("--tools", type=Path, help="replace the default tool registration file")
@@ -197,13 +206,16 @@ def main(argv: list[str] | None = None) -> int:
                              "without approval; repeatable; bwrap and seatbelt only")
     parser.add_argument("--deny-read", action="append", default=[], type=Path, metavar="PATH",
                         help="keep commands from reading or writing PATH, such as ~/.ssh; repeatable")
+    parser.add_argument("--subagents", action="store_true",
+                        help="let the agent start background copies of itself with spawn_agent, and wait for or "
+                             "cancel them; they cannot ask for approval")
     parser.add_argument("--docker-image", default=DEFAULT_DOCKER_IMAGE,
                         help=f"image for --sandbox docker (default: {DEFAULT_DOCKER_IMAGE})")
     args = parser.parse_args(argv)
     if args.session_id != "default" and args.session_db is None:
         parser.error("--session-id requires --session-db")
 
-    session = sandbox = None
+    session = sandbox = subagents = None
     try:
         load_env()
         agent = Agent.from_files(model=args.model, tools_path=args.tools,
@@ -217,6 +229,13 @@ def main(argv: list[str] | None = None) -> int:
             print(_sandbox_status(sandbox, policy))
         else:
             print("run_command is not available on Windows.")
+        if args.subagents:
+            child = Agent(model=agent.model, tools=agent.tools, system_prompt=agent.system_prompt,
+                          context_window=args.context_window)
+            subagents = Subagents([Subagent("general", "a copy of you with the same tools, for a separate task",
+                                            child)], max_turns=args.max_turns, on_finish=_announce)
+            agent = Agent(model=agent.model, tools=agent.tools, system_prompt=agent.system_prompt,
+                          context_window=args.context_window, subagents=subagents)
         session = _open_session(args)
         print("Enter a message. Type /help for commands.")
         while True:
@@ -234,6 +253,13 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             if command == "/exit":
                 return 0
+            if command == "/cancel":
+                if subagents is None:
+                    print("No subagents: start with --subagents to use them.", file=sys.stderr)
+                else:
+                    stopped = subagents.cancel_all()
+                    print(f"Cancelled {', '.join(stopped)}." if stopped else "No subagent is running.")
+                continue
             if command is not None and command not in ("/resume", "/compact"):
                 if command.split()[0] in COMMANDS:
                     print(f"{command.split()[0]} takes no arguments.", file=sys.stderr)
@@ -270,6 +296,10 @@ def main(argv: list[str] | None = None) -> int:
                         print("Compaction interrupted. The answer is kept.", file=sys.stderr)
                     else:
                         print("Interrupted.", file=sys.stderr)
+                running = subagents.running() if subagents is not None else []
+                if running:
+                    print(f"{len(running)} subagent{'s' if len(running) > 1 else ''} still running "
+                          f"({', '.join(running)}); /cancel stops them.", file=sys.stderr)
             if args.session is not None:
                 try:
                     session.save(args.session)
@@ -282,6 +312,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Error: {error}", file=sys.stderr)
         return 1
     finally:
+        if subagents is not None:
+            subagents.on_finish = None  # no next request will receive what they report now
+            subagents.close()  # before the sandbox, which their commands use
         if isinstance(session, SQLiteSession):
             session.close()
         if sandbox is not None:

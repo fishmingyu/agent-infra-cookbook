@@ -1,0 +1,188 @@
+# Phase 5: Subagents
+
+A parent agent starts child agents that work in background threads while it
+keeps going, then waits for them or hears from them when they stop.
+
+## Run it
+
+After the [setup](../README.md#quickstart), run the offline example:
+
+```bash
+uv run python -m examples.10_subagents
+```
+
+Scripted replies stand in for the models. The parent starts two word counters
+in one batch and waits for the first; the second stops earlier, so its result
+arrives as a notification before the parent's next request:
+
+```text
+(agent-2 completed: Text B has 3 words.)
+(agent-1 completed: Text A has 4 words.)
+notification: [Subagent finished] {"id": "agent-2", "agent": "counter", "status": "completed", "answer": "Text B has 3 words."}
+agent-1: 'Count the words in text A: the quick brown fox' -> 'Text A has 4 words.', 1 request(s)
+agent-2: 'Count the words in text B: jumps over dogs' -> 'Text B has 3 words.', 1 request(s)
+```
+
+The task summary at the end counts the parent's three requests and the
+children's two.
+
+## Set up subagents
+
+```python
+from agent import Agent
+from agent.subagents import Subagent, Subagents
+
+researcher = Agent.from_files(system_prompt="Read the pages you need; report facts with their URLs.")
+subagents = Subagents([Subagent("researcher", "reads web pages and reports facts", researcher)])
+agent = Agent(subagents=subagents)
+try:
+    print(agent.run("Compare the licenses of httpx and requests.").content)
+finally:
+    subagents.close()
+```
+
+A `Subagent` names an `Agent` and tells the parent model when to use it. Each
+child gets its own model, tools and system prompt from that `Agent`.
+`Subagents(...)` takes `max_running` (default 4), `max_turns` for each child
+(default 10), `on_finish(record)`, called from the child's thread when it
+stops, and run options for the children, such as `chat_fn` or `base_url`; it
+sets each child's session, cancel event and approval itself, and rejects them
+as options. These options are shared by every child, so an offline evaluation's
+fixture scripts the parent only.
+`close(wait=5)` cancels the children still running, waits up to `wait` seconds
+for each, or until each stops when `None`, and returns the records of children
+that stopped without being reported; a child still running stays unreported, so
+its record can be collected later. Call it when the parent is done. One
+`Subagents` serves one parent agent: a report goes to whichever asks first.
+
+## What the parent model gets
+
+`Agent(subagents=...)` adds three tools:
+
+| Tool | Arguments | Returns |
+| --- | --- | --- |
+| `spawn_agent` | `agent`, `task` | `{"id": "agent-1", "status": "running"}` at once |
+| `wait_agent` | `id`, `timeout` (default 60, at most 600 seconds) | the child's status, with its `answer` or `error` once it has stopped |
+| `cancel_agent` | `id` | the child's status after up to a second |
+
+A status is `running`, `cancelling` (asked to stop, not stopped yet), `completed`,
+`failed` or `cancelled`. An unknown name or
+id, or a spawn while `max_running` children run, returns a tool error the
+model can read.
+
+A child that stops without being waited for is reported before the parent's
+next model request, as Claude Code reports a finished background agent: a user
+message `[Subagent finished] {"id": ..., "agent": ..., "status": ..., "answer": ...}`
+joins the history and the session like any batch. Its answer and error are
+bounded as a tool result is, to 100,000 bytes once escaped in JSON, and a lone
+surrogate, which UTF-8 cannot hold, is replaced with U+FFFD; the record keeps
+the originals. The notification is built before the child counts as reported,
+so a failure there loses nothing. Each child is reported once,
+by `wait_agent` or by a notification. If the parent's run has already ended,
+the next run's first request carries it, after the new request. A notification
+is not a request: a new request after one is not taken as unanswered, and
+compaction keeps it inside the turn it arrived in, repeating that turn's
+request after the summary as usual.
+
+## What a child sees and may do
+
+- Only its task, after its own system prompt; the parent writes everything it
+  needs into the task. Its thread starts with a copy of the context variables of
+  the call that spawned it, such as `private_addresses_allowed()`, and its own
+  cancel event. Its history is kept in an in-memory session of its own,
+  so a long task is compacted before a request as a conversation would be, and
+  ends up in its record.
+- No approval: no one can answer a prompt from a background thread, so a call
+  marked `needs_approval` returns `Rejected` with "this call needs approval, and
+  no one can approve calls in this run", as in an evaluation. A sandboxed
+  `run_command` runs without approval.
+- No subagents of its own: `Subagents` rejects an `Agent` that has them, or
+  whose tools include `spawn_agent`.
+- The same tool objects as any other agent that lists them, from another
+  thread: a tool shared with the parent must be safe to call concurrently. The
+  sandboxes start their Docker container or domain proxy under a lock.
+
+## Stopping a child
+
+`cancel_agent`, `cancel_all()` and `close()` set a child's `cancel` event. The
+child's loop checks it before each model request and each tool call, as
+[sessions](reference/sessions.md#recording-and-recovery) describes; a
+`run_command` in progress is killed at once, but a model request in progress
+finishes first, which can take up to the client's timeout, 120 seconds by
+default; until the child stops, its status reads `cancelling`, and an answer
+that request brings still counts, as `completed`. The CLI's exit waits five
+seconds for each child and then leaves it: its thread ends with the process.
+`cancel_all()` leaves the children to be reported as usual, so the parent learns
+they were cancelled; `running()` lists those still running.
+
+Ctrl+C reaches only the main thread: it stops the parent's current request, and
+running children carry on. Codex and Claude Code do the same: an interrupt
+aborts the current turn, and children are stopped separately, with Codex's
+`interrupt_agent` or `close_agent` and Claude Code's `Ctrl+X Ctrl+K` or `/tasks`.
+An interrupted `run_command` stops only its own processes, in Docker's container
+too; the sandbox, which children may be using, stays open until its owner closes
+it.
+
+## Usage and records
+
+`result.subagents` lists the records of the children reported during the run:
+the report fields, plus `task`, `turns`, `usage`, `compactions`, the usage of
+the child's own summary requests, and `messages`. A run that fails, even after
+its answer, carries them in its error's `subagents`. The examples' task summary
+adds the children's requests and summaries to the parent's.
+
+An evaluation trial closes its agent's subagents when it ends and waits until
+each has stopped, so none runs into the next trial and every child's final
+usage is known. A model request in progress ends by its timeout, but a tool
+that never checks `cancel_requested()` keeps the trial waiting until it returns.
+`Trial.subagents` keeps every child the trial started; the report counts them
+(`subagents N`) and includes their requests and summaries in the token and cost
+totals, while `requests` and `summaries` count the parent's.
+
+## CLI
+
+`python -m agent --subagents` lets the agent start copies of itself, with the
+same model, tools and system prompt, as the subagent `general`. When one stops,
+the CLI prints `(Subagent agent-1 completed; the agent receives its result with
+its next request.)`. After Ctrl+C it names the children still running, such as
+`1 subagent still running (agent-1); /cancel stops them.`; `/cancel` stops them
+all without leaving the chat, and exiting cancels them too.
+
+## Boundaries
+
+- Children are threads in one process. A request in progress cannot be stopped,
+  and work that needs the CPU does not run in parallel.
+- `Subagents.delivered` keeps every reported child's record, history included,
+  for as long as the `Subagents` lives.
+- Nothing about a running child is saved: when the process exits, it is gone.
+  Its notification, once delivered, is stored in the parent's session; its own
+  history is not.
+- When the CLI waits at its prompt, a finished child's result reaches the agent
+  with the next message; nothing starts a turn on its own.
+- A child cannot be sent further messages, the parent cannot hand the
+  conversation over, and a child never sees the parent's history.
+
+## Design notes
+
+These projects were read on 2026-10-19 at the commits shown:
+
+- Codex, 36e5861: [`spawn_agent`, `wait_agent` and `close_agent`](https://github.com/openai/codex/blob/36e5861fd9cf/codex-rs/core/src/tools/handlers/multi_agents_spec.rs)
+  run child conversations as tasks in the same process, at most six at a time
+  and one level deep by default; a child takes the parent's approval policy and
+  sandbox, and may fork the parent's history. An interrupt
+  [aborts only the session's own turn](https://github.com/openai/codex/blob/36e5861fd9cf/codex-rs/core/src/session/mod.rs).
+- Claude Code: Esc stops the current turn, and
+  [`Ctrl+X Ctrl+K` stops all background subagents](https://code.claude.com/docs/en/interactive-mode)
+  (read 2026-10-19).
+- OpenAI Agents SDK, 64cd5df: [`Agent.as_tool()`](https://github.com/openai/openai-agents-python/blob/64cd5dfc5a15/src/agents/agent.py)
+  runs a child on generated input and returns its final output, adding its
+  usage to the parent's; a handoff instead passes the conversation on.
+- Claude Agent SDK, c01a994: [`AgentDefinition`](https://github.com/anthropics/claude-agent-sdk-python/blob/c01a99416a02/src/claude_agent_sdk/types.py)
+  describes a subagent; Claude Code stores each child's transcript apart and
+  reports a background child with a task notification.
+- Pi, 73f8de8: its [subagent extension](https://github.com/badlogic/pi-mono/blob/73f8de80bc87/packages/coding-agent/examples/extensions/subagent/index.ts)
+  runs each child as a separate process without a session and reports each
+  child's usage.
+
+Read [subagents.py](../agent/subagents.py) for the implementation and
+[10_subagents.py](../examples/10_subagents.py) for the example.

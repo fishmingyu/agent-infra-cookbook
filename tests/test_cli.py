@@ -653,3 +653,65 @@ def test_a_request_too_large_for_the_window_suggests_compacting(monkeypatch, cap
     assert main([]) == 0
     err = capsys.readouterr().err
     assert "does not fit the model's context window" in err and "use /compact, then /resume" in err
+
+
+def calling(name, arguments):
+    """A chat() reply with one tool call."""
+    return json.dumps({"choices": [{"message": {"role": "assistant", "content": None, "tool_calls": [
+        {"id": name, "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)}}]},
+        "finish_reason": "tool_calls"}]})
+
+
+def test_subagents_flag_lets_the_agent_delegate_and_reports_when_a_child_stops(monkeypatch, capsys):
+    parent = iter([calling("spawn_agent", {"agent": "general", "task": "What is 6 x 7?"}),
+                   calling("wait_agent", {"id": "agent-1", "timeout": 5}),
+                   '{"choices":[{"message":{"role":"assistant","content":"The child says 42."},'
+                   '"finish_reason":"stop"}]}'])
+    monkeypatch.setattr("agent.loop.chat_stream", streamed(lambda **kwargs: next(parent)))
+    monkeypatch.setattr("agent.loop.chat", lambda **kwargs: (  # the child runs without streaming
+        '{"choices":[{"message":{"role":"assistant","content":"42"},"finish_reason":"stop"}]}'))
+    monkeypatch.setattr("sys.stdin", StringIO("Delegate it.\n/exit\n"))
+    assert main(["--subagents"]) == 0
+    out, err = capsys.readouterr()
+    waited = '{"id": "agent-1", "agent": "general", "status": "completed", "answer": "42"}'
+    assert f"[tool 2] wait_agent -> {waited}" in out
+    assert "Agent> The child says 42." in out and "(Subagent agent-1 completed;" in err
+
+
+def subagent_cli(monkeypatch, parent_replies):
+    """--subagents with scripted parent replies; the child answers with an add call after 0.3 s."""
+    replies = iter([calling("spawn_agent", {"agent": "general", "task": "Add 2 and 3."}), *parent_replies])
+    def parent(**kwargs):
+        reply = next(replies)
+        if isinstance(reply, BaseException):
+            raise reply
+        return reply
+    def child(**kwargs):
+        time.sleep(0.3)  # still running when the parent's turn ends
+        return calling("add", {"a": 2, "b": 3})
+    monkeypatch.setattr("agent.loop.chat_stream", streamed(parent))
+    monkeypatch.setattr("agent.loop.chat", child)
+
+
+def test_cancel_command_stops_running_subagents(monkeypatch, capsys):
+    subagent_cli(monkeypatch, ['{"choices":[{"message":{"role":"assistant","content":"Started."},'
+                               '"finish_reason":"stop"}]}'])
+    monkeypatch.setattr("sys.stdin", StringIO("Start one.\n/cancel\n/cancel\n/exit\n"))
+    assert main(["--subagents"]) == 0
+    out, err = capsys.readouterr()
+    assert "You> Cancelled agent-1.\nYou> No subagent is running." in out and "(Subagent agent-1 cancelled;" in err
+
+
+def test_ctrl_c_says_which_subagents_still_run(monkeypatch, capsys):
+    subagent_cli(monkeypatch, [KeyboardInterrupt()])
+    monkeypatch.setattr("sys.stdin", StringIO("Start one.\n/exit\n"))
+    assert main(["--subagents"]) == 0
+    err = capsys.readouterr().err
+    assert "1 subagent still running (agent-1); /cancel stops them." in err
+    assert "cancelled; the agent receives" not in err  # exiting cancels it, and no next request comes
+
+
+def test_cancel_without_subagents_says_how_to_get_them(monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdin", StringIO("/cancel\n/exit\n"))
+    assert main([]) == 0
+    assert "start with --subagents" in capsys.readouterr().err

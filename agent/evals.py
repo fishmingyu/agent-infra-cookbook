@@ -68,6 +68,7 @@ class Trial:
     turns: int | None = None
     usage: list[dict | None] = field(default_factory=list)
     compactions: list[dict | None] = field(default_factory=list)  # usage of each summary request
+    subagents: list[dict] = field(default_factory=list)  # records of the subagents the trial started
     seconds: float = 0.0
     messages: list[dict] = field(default_factory=list)  # the run's full conversation
     pending_calls: list[dict] = field(default_factory=list)  # calls left unexecuted by the budget
@@ -145,33 +146,40 @@ def run_trial(agent, task: EvalTask, trial: int, chat_fn: Callable | None = None
     """Run one fresh attempt at a task and classify its outcome.
 
     Each trial has its own empty session and compacts before requests, but not
-    after the final answer: no later run will use that session.
+    after the final answer: no later run will use that session. Subagents still
+    running when the trial ends are cancelled, and the trial waits until they stop,
+    so none runs into the next trial and every child's usage counts.
     """
     params = {"max_turns": task.max_turns, **({"chat_fn": chat_fn} if chat_fn is not None else {})}
     record = Trial(task.id, task.version, trial, "error")
     start = time.monotonic()
     try:
-        result = agent.run(task.prompt, session=JSONSession(), compact_after_run=False, **params)
-    except MaxTurnsExceeded as error:
-        record.outcome, record.error, record.turns = "budget_exceeded", str(error), task.max_turns
-        record.pending_calls = list(error.pending_calls)
-        _keep_usage(record, error)
-    except (APIError, AgentError) as error:
-        record.outcome = "failed" if isinstance(error, AgentError) else "error"
-        record.error = f"{type(error).__name__}: {error}"
-        _keep_usage(record, error)
-    else:
-        record.answer, record.turns, record.usage = result.content, result.turns, list(result.usage)
-        record.compactions, record.messages = list(result.compactions), list(result.messages)
-        record.failed_checks = check_answer(result.content, task.expect)
-        record.outcome = "failed" if record.failed_checks else "passed"
+        try:
+            result = agent.run(task.prompt, session=JSONSession(), compact_after_run=False, **params)
+        except MaxTurnsExceeded as error:
+            record.outcome, record.error, record.turns = "budget_exceeded", str(error), task.max_turns
+            record.pending_calls = list(error.pending_calls)
+            _keep_usage(record, error)
+        except (APIError, AgentError) as error:
+            record.outcome = "failed" if isinstance(error, AgentError) else "error"
+            record.error = f"{type(error).__name__}: {error}"
+            _keep_usage(record, error)
+        else:
+            record.answer, record.turns, record.usage = result.content, result.turns, list(result.usage)
+            record.compactions, record.messages = list(result.compactions), list(result.messages)
+            record.subagents = list(result.subagents)
+            record.failed_checks = check_answer(result.content, task.expect)
+            record.outcome = "failed" if record.failed_checks else "passed"
+    finally:
+        if getattr(agent, "subagents", None) is not None:
+            record.subagents.extend(agent.subagents.close(wait=None))  # until every child has stopped
     record.seconds = time.monotonic() - start
     return record
 
 
 def _keep_usage(record: Trial, error: APIError | AgentError) -> None:
     record.usage, record.messages = list(error.usage or []), list(error.messages or [])
-    record.compactions = list(error.compactions or [])
+    record.compactions, record.subagents = list(error.compactions or []), list(error.subagents or [])
 
 
 def run_eval(agent, tasks: Iterable[EvalTask], *, trials: int = 1,
@@ -233,14 +241,18 @@ def pass_hat_k(n: int, c: int, k: int) -> float | None:
 
 
 def usage_totals(trials: Iterable[Trial]) -> dict:
-    """Model and summary requests received, and token and cost totals over both.
+    """Model and summary requests received, subagents started, and token and cost totals over
+    the requests of the agents and their subagents.
 
     A total is None if any request omits it.
     """
     trials = list(trials)
+    children = [child for trial in trials for child in trial.subagents]
     entries = [entry for trial in trials for entry in (*trial.usage, *trial.compactions)]
+    entries += [entry for child in children for entry in (*child["usage"], *child["compactions"])]
     totals: dict = {"requests": sum(len(trial.usage) for trial in trials),
-                    "summaries": sum(len(trial.compactions) for trial in trials)}
+                    "summaries": sum(len(trial.compactions) for trial in trials),
+                    "subagents": len(children)}
     for name in ("prompt_tokens", "completion_tokens", "cost"):
         values = [(entry or {}).get(name) for entry in entries]
         totals[name] = sum(values) if all(type(value) in (int, float) for value in values) else None
@@ -282,6 +294,7 @@ def format_report(report: EvalReport) -> str:
             f"  {task_rates(task)}",
             f"  requests {totals['requests']}"
             + (f"  summaries {totals['summaries']}" if totals["summaries"] else "")
+            + (f"  subagents {totals['subagents']}" if totals["subagents"] else "")
             + f"  prompt tokens {number(totals['prompt_tokens'])}  "
             f"completion tokens {number(totals['completion_tokens'])}  cost {number(totals['cost'], '${:.6f}')}",
         ]

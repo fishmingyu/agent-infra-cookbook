@@ -37,6 +37,7 @@ class APIError(Exception):
     messages: list[dict] | None = None
     usage: list[dict | None] | None = None
     compactions: list[dict | None] | None = None  # set by Agent: the session run's summary requests
+    subagents: list[dict] | None = None  # set by Agent: records of subagents reported during the run
     partial: dict | None = None
 
 
@@ -91,6 +92,7 @@ class AgentError(Exception):
     messages: list[dict] | None = None
     usage: list[dict | None] | None = None
     compactions: list[dict | None] | None = None  # set by Agent: the session run's summary requests
+    subagents: list[dict] | None = None  # set by Agent: records of subagents reported during the run
 
 
 class MaxTurnsExceeded(AgentError):
