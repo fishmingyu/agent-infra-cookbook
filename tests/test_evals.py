@@ -399,3 +399,10 @@ def test_trials_do_not_summarize_after_the_final_answer():
     trial = run_trial(agent, task(prompt="Background. " * 100 + "Compute 2 + 3.", max_turns=1), 1, respond)
     assert trial.outcome == "passed" and trial.compactions == []
     assert usage_totals([trial]) == {"requests": 1, "summaries": 0, **usage}
+
+
+def test_a_record_holding_a_lone_surrogate_is_written_as_an_escape(agent, tmp_path):
+    path = tmp_path / "trials.jsonl"
+    run_eval(agent, [task(expect=[{"type": "contains", "value": "x"}])],
+             fixture=lambda t, n: scripted(reply("x\ud800")), record=path)  # text UTF-8 cannot hold
+    assert json.loads(path.read_text(encoding="utf-8"))["answer"] == "x\ud800"

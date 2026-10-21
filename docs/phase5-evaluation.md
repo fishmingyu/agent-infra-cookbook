@@ -146,7 +146,8 @@ their tokens and cost are part of the totals. Each record lists their usage in
 `record=path` appends one JSON line per finished trial, before the next starts,
 so an interrupted evaluation keeps the trials it completed. Besides the outcome,
 answer, failed checks, error, turns, usage, summary usage and duration, each
-line holds the trial's conversation, as τ-bench and Inspect AI keep theirs:
+line holds the trial's conversation, as τ-bench and Inspect AI keep theirs. Text
+UTF-8 cannot hold, such as a lone surrogate, is written as a `\uXXXX` escape:
 
 - `messages` is the history the run produced: the system prompt, if the agent
   has one, the user input, then every completed batch. A failed run keeps its completed batches, like a session.

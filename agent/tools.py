@@ -131,7 +131,8 @@ class ToolRegistry:
         except Exception as error:  # the name and arguments come from the model: bound them too
             return _message(call, _bounded(_failure(error), self.max_result_bytes))
         if tool._requires_approval(arguments) and (approve is None or approve(call) is not True):
-            return _message(call, json.dumps({"error": {"type": "Rejected", "message": "rejected by user"}}))
+            reason = NO_APPROVER if approve is None else "rejected by user"
+            return _message(call, json.dumps({"error": {"type": "Rejected", "message": reason}}))
         try:
             result = tool.function(**arguments)
             content = result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, allow_nan=False)
@@ -139,6 +140,9 @@ class ToolRegistry:
             content = _failure(error)
         limit = tool.max_result_bytes if tool.max_result_bytes is not None else self.max_result_bytes
         return _message(call, _bounded(content, limit))
+
+
+NO_APPROVER = "this call needs approval, and no one can approve calls in this run"
 
 
 def _bounded(content: str, limit: int | None) -> str:

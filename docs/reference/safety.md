@@ -17,10 +17,12 @@ agent.run("Remove notes.txt", approve=lambda call: input("Run it? ") == "y")
 
 `needs_approval` is a bool, or a function of the parsed arguments that
 decides each call, as in the OpenAI Agents SDK. In `tools.json` it is
-`"needs_approval": true`. Without a callback, or when it returns anything
-but `True`, the tool does not run and the model receives
+`"needs_approval": true`. When the callback returns anything but `True`, the
+tool does not run and the model receives
 `{"error": {"type": "Rejected", "message": "rejected by user"}}`, the wording
-Codex uses, so that it can try another way. Invalid arguments are reported
+Codex uses, so that it can try another way. Without a callback, as in an
+evaluation or a subagent, no one was asked, and the message says so: "this call
+needs approval, and no one can approve calls in this run". Invalid arguments are reported
 without asking.
 
 `run_agent()`, `stream_agent()` and the `Agent` run methods accept `approve`.

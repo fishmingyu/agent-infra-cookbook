@@ -204,11 +204,20 @@ def run_eval(agent, tasks: Iterable[EvalTask], *, trials: int = 1,
                 trial = run_trial(agent, task, number, chat_fn)
                 summary.trials.append(trial)
                 if file is not None:
-                    line = json.dumps({"source": source, **asdict(trial)}, ensure_ascii=False, allow_nan=False)
-                    file.write((line + "\n").encode("utf-8"))
+                    file.write((_record_line({"source": source, **asdict(trial)}) + "\n").encode("utf-8"))
                     file.flush()
             summaries.append(summary)
     return EvalReport(source, trials, summaries)
+
+
+def _record_line(data: dict) -> str:
+    """One JSON line; text UTF-8 cannot hold, such as a lone surrogate, is escaped as \\uXXXX instead."""
+    line = json.dumps(data, ensure_ascii=False, allow_nan=False)
+    try:
+        line.encode("utf-8")
+    except UnicodeEncodeError:
+        line = json.dumps(data, allow_nan=False)
+    return line
 
 
 def pass_at_k(n: int, c: int, k: int) -> float | None:
