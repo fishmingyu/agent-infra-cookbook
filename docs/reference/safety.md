@@ -17,17 +17,21 @@ agent.run("Remove notes.txt", approve=lambda call: input("Run it? ") == "y")
 
 `needs_approval` is a bool, or a function of the parsed arguments that
 decides each call, as in the OpenAI Agents SDK. In `tools.json` it is
-`"needs_approval": true`. Without a callback, or when it returns anything
-but `True`, the tool does not run and the model receives
+`"needs_approval": true`. When the callback returns anything but `True`, the
+tool does not run and the model receives
 `{"error": {"type": "Rejected", "message": "rejected by user"}}`, the wording
-Codex uses, so that it can try another way. Invalid arguments are reported
+Codex uses, so that it can try another way. Without a callback, as in an
+evaluation or a subagent, no one was asked, and the message says so: "this call
+needs approval, and no one can approve calls in this run". Invalid arguments are reported
 without asking.
 
 `run_agent()`, `stream_agent()` and the `Agent` run methods accept `approve`.
 All calls of a response are announced first; each is then approved just
 before it runs, and a rejection is stored with the other results of its
-batch. An exception from `approve`, such as Ctrl+C at a prompt, propagates
-and the batch is not stored, so a resumed request asks again.
+batch. An exception from `approve` propagates. For Ctrl+C at a prompt the
+batch is first stored with that call and the later ones `Interrupted`; any other
+exception stores no part of it. A resumed request asks again if the model
+repeats the call.
 
 The OpenAI Agents SDK instead interrupts the run and resumes it from saved
 state once someone decides; a synchronous callback keeps the loop simple.

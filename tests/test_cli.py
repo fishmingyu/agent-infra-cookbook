@@ -13,7 +13,7 @@ import time
 
 import pytest
 
-from agent import JSONSession, SQLiteSession
+from agent import Agent, JSONSession, SQLiteSession
 from agent.__main__ import main
 from agent.sandbox import Sandbox
 from examples._offline import session_chat
@@ -143,22 +143,64 @@ def test_resume_without_unfinished_history_does_not_request_the_model(monkeypatc
     assert "no unfinished request" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("during_request", [False, True])
-def test_ctrl_c_exits_without_a_traceback_or_replacing_the_previous_snapshot(
-        during_request, tmp_path, monkeypatch, capsys):
+def test_ctrl_c_at_the_prompt_exits_without_a_traceback_or_replacing_the_snapshot(tmp_path, monkeypatch, capsys):
     path = tmp_path / "conversation.json"
     JSONSession().save(path)
     original = path.read_bytes()
     def interrupt(*args, **kwargs):
         raise KeyboardInterrupt
-    if during_request:
-        monkeypatch.setattr("sys.stdin", StringIO("Hello\n"))
-        monkeypatch.setattr("agent.loop.chat_stream", streamed(interrupt))
-    else:
-        monkeypatch.setattr("builtins.input", interrupt)
+    monkeypatch.setattr("builtins.input", interrupt)
     assert main(["--session", str(path)]) == 130
     assert "Interrupted." in capsys.readouterr().err
     assert path.read_bytes() == original
+
+
+def test_ctrl_c_during_a_request_returns_to_the_prompt_and_saves(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "conversation.json"
+    JSONSession().save(path)
+    def interrupt(*args, **kwargs):
+        raise KeyboardInterrupt
+    monkeypatch.setattr("sys.stdin", StringIO("Hello\n/exit\n"))
+    monkeypatch.setattr("agent.loop.chat_stream", streamed(interrupt))
+    assert main(["--session", str(path)]) == 0
+    assert "Interrupted. Completed steps are kept; /resume continues the request." in capsys.readouterr().err
+    assert JSONSession.load(path).get_items() == [{"role": "user", "content": "Hello"}]
+
+
+def test_ctrl_c_during_a_tool_records_the_call_as_interrupted(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "sessions.db"
+    def add(a, b):
+        raise KeyboardInterrupt
+    monkeypatch.setattr("agent.builtin_tools.add", add)
+    monkeypatch.setattr("agent.loop.chat_stream", streamed(session_chat()))
+    monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n/exit\n"))
+    assert main(["--session-db", str(path)]) == 0
+    with SQLiteSession(path) as session:
+        last = session.get_items()[-1]
+    assert last["role"] == "tool" and json.loads(last["content"])["error"]["type"] == "Interrupted"
+    assert '[tool 1] add -> {"error": {"type": "Interrupted"' in capsys.readouterr().out  # shown without an event
+
+
+def test_interrupted_results_do_not_match_a_previous_call_with_the_same_id(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "conversation.json"
+    effects = []
+    def add(a, b):
+        effects.append((a, b))
+        if len(effects) == 2:
+            raise KeyboardInterrupt
+        return a + b
+    repeated = deepcopy(TOOL_CALL)
+    repeated["tool_calls"][0]["function"]["arguments"] = '{"a":5,"b":3}'
+    replies = iter([chunks(TOOL_CALL, finish="tool_calls"), chunks({"content": "5"}),
+                    chunks(repeated, finish="tool_calls")])
+    monkeypatch.setattr("agent.builtin_tools.add", add)
+    monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: iter(next(replies)))
+    monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\nAdd 3.\n/exit\n"))
+    assert main(["--session", str(path)]) == 0
+    output = capsys.readouterr().out
+    assert output.count("[tool 1] add -> 5") == 1
+    assert '[tool 1] add -> {"error": {"type": "Interrupted"' in output
+    assert json.loads(JSONSession.load(path).get_items()[-1]["content"])["error"]["type"] == "Interrupted"
 
 
 @pytest.mark.parametrize("case", ["invalid_snapshot", "missing_parent"])
@@ -205,7 +247,7 @@ def test_ctrl_c_keeps_completed_database_steps_for_resume(tmp_path, monkeypatch,
     monkeypatch.setattr("agent.builtin_tools.add", add)
     monkeypatch.setattr("agent.loop.chat_stream", streamed(interrupt_after_tool))
     monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n"))
-    assert main(["--session-db", str(path)]) == 130
+    assert main(["--session-db", str(path)]) == 0  # back at the prompt, then the input ends
     with SQLiteSession(path) as session:
         assert session.get_items()[-1]["role"] == "tool"
     monkeypatch.setattr("agent.loop.chat_stream", streamed(session_chat()))
@@ -352,6 +394,40 @@ def test_compact_command(earlier, output, tmp_path, monkeypatch, capsys):
     assert output in capsys.readouterr().out
     roles = [m["role"] for m in JSONSession.load(path).get_items()]
     assert roles == (["user", "assistant", "compaction"] if earlier else [])
+
+
+def test_ctrl_c_during_compact_leaves_the_history_unchanged(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "conversation.json"
+    session = JSONSession()
+    session.add_items([{"role": "user", "content": "old " * 20_000}, {"role": "assistant", "content": "done"}])
+    session.save(path)
+    def interrupt(**kwargs):
+        raise KeyboardInterrupt
+    monkeypatch.setattr("agent.runtime.chat", interrupt)
+    monkeypatch.setattr("sys.stdin", StringIO("/compact\n/exit\n"))
+    assert main(["--session", str(path)]) == 0
+    assert "Interrupted; nothing was compacted." in capsys.readouterr().err
+    assert [m["role"] for m in JSONSession.load(path).get_items()] == ["user", "assistant"]
+
+
+def test_interrupted_post_run_compaction_keeps_the_answer_without_suggesting_resume(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "conversation.json"
+    session = JSONSession()
+    session.add_items([{"role": "user", "content": "old " * 300}, {"role": "assistant", "content": "done " * 100}])
+    session.save(path)
+    agent = Agent(model="test", context_window=2000)
+    monkeypatch.setattr(Agent, "from_files", lambda **kwargs: agent)
+    def interrupt(**kwargs):
+        raise KeyboardInterrupt
+    monkeypatch.setattr("agent.runtime.chat", interrupt)
+    monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: iter(
+        chunks({"content": "ok"}, usage={"prompt_tokens": 1800, "completion_tokens": 1})))
+    monkeypatch.setattr("sys.stdin", StringIO("Hello\n/exit\n"))
+    assert main(["--session", str(path)]) == 0
+    output = capsys.readouterr()
+    assert "Compacting older history..." in output.out
+    assert output.err == "Compaction interrupted. The answer is kept.\n"
+    assert JSONSession.load(path).get_items()[-1] == {"role": "assistant", "content": "ok"}
 
 
 def chunks(*deltas, finish="stop", usage=None):

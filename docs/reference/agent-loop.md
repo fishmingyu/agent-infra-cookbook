@@ -13,8 +13,10 @@ and `tool_calls` finish reasons are accepted when calls are present.
 
 A final answer requires `stop`, no calls and nonempty text content. Text parts
 are joined as in [Phase 1](../phase1-model.md). A truncated or otherwise unfinished
-response raises `AgentError` before executing tools. Malformed response structure
-raises `ExtractionError`.
+response raises `AgentError` before executing tools. So does an HTTP 400 that
+reports the output limit in place of `finish_reason` "length", as OpenAI does
+through OpenRouter ("max_tokens or model output limit was reached"); its cause
+is the API error. Malformed response structure raises `ExtractionError`.
 The extracted `refusal` field is kept separate from answer content. A model
 refusal raises `AgentError` with the refusal text before any tools execute.
 The client retries failed requests with backoff; see [client.py](../../agent/client.py).
@@ -31,7 +33,9 @@ and LangChain.
 Tool execution failures become feedback so the model can correct a call.
 `APIError` and `AgentError` raised during the loop carry completed history in
 `messages`, excluding the failed response. Passing this history to `run_agent()`
-preserves the results of tools already executed. They also carry `usage`, shaped
+preserves the results of tools already executed. A `KeyboardInterrupt` carries
+the same two fields; during tool calls, it first records the interrupted batch,
+as [sessions](sessions.md#recording-and-recovery) describes. They also carry `usage`, shaped
 like `AgentResult.usage`: one entry per response received, including a response
 that then failed its checks (a refusal, a truncated answer, or calls on the last
 permitted turn), plus usage retained in an error's `partial` response.
@@ -107,7 +111,8 @@ All calls in one response are announced before any tools execute. The tools
 then run sequentially, and their complete batch is recorded through
 `on_messages` before the first `tool_result` event. Closing the iterator during
 those result events leaves the whole batch recorded; a storage failure raises
-before any result event is emitted. JSON sessions record batches in memory
+before any result event is emitted; an interrupted batch is recorded without
+result events. JSON sessions record batches in memory
 until an explicit `save()`; SQLite sessions commit each batch when added.
 
 ## Event contract

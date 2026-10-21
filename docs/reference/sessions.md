@@ -82,15 +82,34 @@ unexecuted calls are not stored. Invalid run arguments leave the session unchang
 saved or executed by `resume()`. Resuming makes a new model request with recorded
 tool results. The model can request another execution of a tool.
 
-A batch is stored only after all its tools return. If interruption occurs during
-a later tool, an earlier tool's external effect may have happened without being
-recorded. Resuming can repeat that effect. Stored batches do not guarantee
-exactly-once execution; use idempotent tools where possible.
+A batch is stored once all its tools return, or when `Ctrl+C`
+(`KeyboardInterrupt`) arrives while they run, at an approval prompt included.
+An interrupted batch keeps the results of the calls that finished; the call that
+was running gets an `Interrupted` error saying it may have partially executed,
+or saying it did not run if it was waiting for approval, and each later call one
+saying it did not run. The interrupt then
+propagates, carrying `messages` and `usage` like an `AgentError`. Resuming
+continues from that batch, and the model can tell which effects may have
+happened. Any other exception that escapes a batch, from `approve` or from
+storage, stores no part of it. Stored batches do not guarantee exactly-once
+execution: a call cut short may have done part of its work, and a crash, or a
+second `Ctrl+C` while the interrupted batch is being stored, loses its batch.
+Use idempotent tools where possible.
+
+If the last non-marker message is `user`, `run()` stores the user note
+`[No answer was given to the request above: it was interrupted or failed.]`
+before the new request, so the model does not take both as one request.
+`resume()` adds nothing.
+
+Only `Ctrl+C` stops a run. Python raises `KeyboardInterrupt` in the main thread
+only, so a run in another thread, such as a web server's worker, cannot be
+cancelled; there is no cancel API.
 
 For streaming, `Agent.run_stream()` and `resume_stream()` use the same storage
 rules. The whole batch is recorded before the first `tool_result` event. Closing
 the iterator during those result events leaves the batch recorded; a storage
-failure raises before any result event is emitted. JSON batches stay in memory
+failure raises before any result event is emitted. An interrupted batch is
+recorded without `tool_result` events. JSON batches stay in memory
 until `save()`; SQLite commits them when added.
 
 ## Compaction trigger
@@ -99,6 +118,9 @@ A session run checks the context against `compact_at` of the context window
 before each model request and once more after the run. The default is `0.8`;
 `None` disables automatic compaction. `agent.compact(session)` requests a
 summary manually and returns `False` when no useful marker is stored.
+The `Agent` run and resume methods, including their streaming forms, accept
+`compact_after_run=False` to skip the check after the run while keeping checks
+before model requests.
 
 - Before a request, the size is the previous request's reported prompt and
   completion tokens plus an estimate of the messages added since. Before the

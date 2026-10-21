@@ -135,6 +135,18 @@ def context_limit_error(error: "APIStatusError") -> ContextLimitExceeded | None:
                                 requested=requested, window=window)
 
 
+# OpenAI's refusal of a response that reached max_tokens or the model's output limit, relayed
+# by OpenRouter as HTTP 400 (observed with openai/gpt-3.5-turbo on 2026-10-16).
+_OUTPUT_LIMIT = re.compile(r"max_tokens or model output limit was reached", re.IGNORECASE)
+
+
+def output_limit_error(error: "APIStatusError") -> AgentError | None:
+    """An AgentError for an API error that reports the output limit, as finish_reason "length" would."""
+    if error.status != 400 or not _OUTPUT_LIMIT.search(f"{error.message}\n{error.body}"):
+        return None
+    return AgentError(f"model did not finish normally: length (refused with HTTP 400: {error.message})")
+
+
 @contextmanager
 def translate_errors(*, max_error_bytes: int | None = None):
     """Map shared urllib / HTTP failures to the APIError hierarchy.

@@ -118,6 +118,7 @@ def test_resume_requires_an_unanswered_request(answered):
 
 @pytest.mark.parametrize("params", [
     {"max_turns": 0}, {"n": 2}, {"stream": False}, {"max_retries": -1}, {"max_retries": True},
+    {"compact_after_run": "no"},
 ])
 @pytest.mark.parametrize("streaming", [False, True])
 def test_programming_errors_do_not_append_user_input(params, streaming, open_session, monkeypatch):
@@ -249,6 +250,32 @@ def test_completed_batches_survive_an_interrupted_request(arithmetic, open_sessi
     assert effects == [(2, 3)]
 
 
+def test_an_interrupted_batch_keeps_finished_calls_and_marks_the_rest(open_session):
+    effects = []
+    def add(a, b):
+        if effects:
+            raise KeyboardInterrupt  # Ctrl+C while the second call runs
+        effects.append((a, b))
+        return a + b
+    agent = Agent(model="test", tools=[Tool("add", "Add", {}, add)])
+    calls = [call("one", 2, 3), call("two", 5, 3), call("three", 8, 1)]
+    with pytest.raises(KeyboardInterrupt) as caught:
+        agent.run("Add them up.", session=open_session(), chat_fn=lambda **kw: reply(calls=calls))
+    stored = open_session().get_items()
+    assert [m["role"] for m in stored] == ["user", "assistant", "tool", "tool", "tool"]
+    assert json.loads(stored[2]["content"]) == 5  # the finished call keeps its result
+    errors = [json.loads(m["content"])["error"] for m in stored[3:]]
+    assert [error["type"] for error in errors] == ["Interrupted", "Interrupted"]
+    assert "may have partially executed" in errors[0]["message"] and "did not run" in errors[1]["message"]
+    assert caught.value.messages[-4:] == stored[-4:]
+    sent = []
+    def answer(messages, **kwargs):
+        sent.append(messages)
+        return reply("Stopped as asked.")
+    assert agent.resume(open_session(), chat_fn=answer).content == "Stopped as asked."
+    assert sent[0][-4:] == stored[-4:] and effects == [(2, 3)]  # nothing ran twice
+
+
 def test_non_json_batch_is_rejected_whole_and_input_remains_resumable(open_session):
     session = open_session()
     with pytest.raises(ValueError):
@@ -343,3 +370,32 @@ def test_sqlite_pop_item_rejects_non_json_numbers(tmp_path):
         session._connection.commit()
         with pytest.raises(ValueError):
             session.pop_item()
+
+
+@pytest.mark.parametrize("streaming", [False, True])
+@pytest.mark.parametrize("interrupted", [True, False])
+def test_a_new_request_after_an_unanswered_one_says_so(open_session, interrupted, streaming):
+    from agent.runtime import UNANSWERED
+    agent, session = Agent(model="test"), open_session()
+    def interrupt(**kwargs):
+        raise KeyboardInterrupt  # Ctrl+C while waiting for the model
+    if interrupted:
+        with pytest.raises(KeyboardInterrupt):
+            agent.run("First task.", session=session, chat_fn=interrupt)
+    else:
+        agent.run("First task.", session=session, chat_fn=lambda **kw: reply("Done."))
+    sent = []
+    def answer(messages, **kwargs):
+        sent.append(messages)
+        if streaming:
+            chunk = {"choices": [{"index": 0, "delta": {"content": "Second done."}, "finish_reason": "stop"}]}
+            return iter([f"data: {json.dumps(chunk)}", "", "data: [DONE]", ""])
+        return reply("Second done.")
+    if streaming:
+        list(agent.run_stream("Second task.", session=session, chat_fn=answer))
+    else:
+        agent.run("Second task.", session=session, chat_fn=answer)
+    users = [m["content"] for m in sent[0] if m["role"] == "user"]
+    expected = ["First task.", UNANSWERED, "Second task."] if interrupted else ["First task.", "Second task."]
+    assert users == expected
+    assert [m["content"] for m in open_session().get_items() if m["role"] == "user"] == expected  # stored too

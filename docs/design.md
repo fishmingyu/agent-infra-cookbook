@@ -64,8 +64,10 @@ change during the same offline task.
    and the response finish state, before any handler runs. Each handler validates
    its argument values. Calls on the last allowed model turn are left unexecuted.
 2. **Record whole batches.** Store the assistant message with all its tool results
-   before requesting the next response. This gives recovery a complete boundary;
-   it does not guarantee exactly-once external effects.
+   before requesting the next response. When Ctrl+C stops a batch, store it with
+   the results that finished and an `Interrupted` result for every other call, so
+   each call keeps a result. This gives recovery a complete boundary; it does not
+   guarantee exactly-once external effects.
 3. **Preserve replay data.** Keep the full assistant message, including opaque
    reasoning fields. Normalized display text is insufficient for replay.
 4. **Keep execution modes consistent.** Synchronous and streaming runs share one

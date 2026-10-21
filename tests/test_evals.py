@@ -203,9 +203,10 @@ def test_usage_totals_show_unknown_when_any_request_omits_a_field(agent):
     full = run_trial(agent, task(), 1, scripted(reply("5", usage={"prompt_tokens": 2, "completion_tokens": 1,
                                                                   "cost": 0.5})))
     partial = run_trial(agent, task(), 2, scripted(reply("5", usage={"prompt_tokens": 2})))
-    assert usage_totals([full]) == {"requests": 1, "prompt_tokens": 2, "completion_tokens": 1, "cost": 0.5}
-    assert usage_totals([full, partial]) == {"requests": 2, "prompt_tokens": 4, "completion_tokens": None,
-                                             "cost": None}
+    assert usage_totals([full]) == {"requests": 1, "summaries": 0, "prompt_tokens": 2, "completion_tokens": 1,
+                                    "cost": 0.5}
+    assert usage_totals([full, partial]) == {"requests": 2, "summaries": 0, "prompt_tokens": 4,
+                                             "completion_tokens": None, "cost": None}
 
 
 @pytest.mark.parametrize("failure", ["choice", "top", "invalid_message"])
@@ -223,7 +224,7 @@ def test_failed_generation_keeps_known_usage_in_report_and_record(agent, tmp_pat
     report = run_eval(agent, [task()], fixture=lambda task, trial: scripted(response), record=path)
     trial = report.tasks[0].trials[0]
     assert trial.outcome == "error"
-    assert usage_totals([trial]) == {"requests": 1, **usage}
+    assert usage_totals([trial]) == {"requests": 1, "summaries": 0, **usage}
     assert json.loads(path.read_text(encoding="utf-8"))["usage"] == [usage]
     assert "requests 1  prompt tokens 30  completion tokens 10  cost $0.250000" in format_report(report)
 
@@ -344,3 +345,64 @@ def test_a_request_that_does_not_fit_is_a_failure_of_the_agent(agent):
     overflow = status_error(400, "maximum context length is 8192 tokens. However, you requested about 9000 tokens")
     trial = run_trial(agent, task(), 1, scripted(overflow))
     assert trial.outcome == "failed" and trial.error.startswith("ContextLimitExceeded: ")
+
+
+def compacting_fixture(final):
+    """A long request, one add call that crosses half of a 1000-token window, then `final`."""
+    from agent.compaction import SUMMARY_PROMPT
+
+    def fixture(task, number):
+        crossing = {"prompt_tokens": 600, "completion_tokens": 10, "cost": 1}
+        replies = iter([reply(calls=[{"a": 2, "b": 3}], usage=crossing), final])
+
+        def respond(messages, **kwargs):
+            if messages[0] == {"role": "system", "content": SUMMARY_PROMPT}:
+                return reply("Asked for 2 + 3; add returned 5.",
+                             usage={"prompt_tokens": 50, "completion_tokens": 20, "cost": 0.5})
+            return next(replies)
+        return respond
+    return fixture
+
+
+def test_each_trial_compacts_in_its_own_session(tmp_path):
+    agent = Agent(model="m", tools=ADD, compact_at=0.5, context_window=1000)
+    long = task(prompt="Compute 2 + 3. " + "Background. " * 150)
+    path = tmp_path / "trials.jsonl"
+    final = reply("5", usage={"prompt_tokens": 900, "completion_tokens": 1, "cost": 1})
+    report = run_eval(agent, [long], trials=2, fixture=compacting_fixture(final), record=path)
+    summary = {"prompt_tokens": 50, "completion_tokens": 20, "cost": 0.5}
+    for trial in report.tasks[0].trials:
+        assert trial.outcome == "passed" and trial.compactions == [summary]
+        assert [m["role"] for m in trial.messages] == ["user", "assistant", "tool", "assistant"]  # no other trial's
+    assert usage_totals(report.tasks[0].trials) == {"requests": 4, "summaries": 2, "prompt_tokens": 3100,
+                                                    "completion_tokens": 62, "cost": 5.0}
+    assert "requests 4  summaries 2  prompt tokens 3100" in format_report(report)
+    assert [json.loads(line)["compactions"] for line in path.read_text().splitlines()] == [[summary], [summary]]
+
+
+def test_a_trial_that_fails_after_compacting_keeps_the_summary_usage():
+    agent = Agent(model="m", tools=ADD, compact_at=0.5, context_window=1000)
+    long = task(prompt="Compute 2 + 3. " + "Background. " * 150, max_turns=2)
+    trial = run_trial(agent, long, 1, compacting_fixture(reply(calls=[{"a": 5, "b": 0}]))(long, 1))
+    assert trial.outcome == "budget_exceeded"
+    assert trial.compactions == [{"prompt_tokens": 50, "completion_tokens": 20, "cost": 0.5}]
+
+
+def test_trials_do_not_summarize_after_the_final_answer():
+    from agent.compaction import SUMMARY_PROMPT
+    agent = Agent(model="m", compact_at=0.5, context_window=1000)
+    usage = {"prompt_tokens": 600, "completion_tokens": 1, "cost": 1}
+    def respond(messages, **options):
+        assert "compact_after_run" not in options
+        assert messages[0] != {"role": "system", "content": SUMMARY_PROMPT}
+        return reply("5", usage=usage)
+    trial = run_trial(agent, task(prompt="Background. " * 100 + "Compute 2 + 3.", max_turns=1), 1, respond)
+    assert trial.outcome == "passed" and trial.compactions == []
+    assert usage_totals([trial]) == {"requests": 1, "summaries": 0, **usage}
+
+
+def test_a_record_holding_a_lone_surrogate_is_written_as_an_escape(agent, tmp_path):
+    path = tmp_path / "trials.jsonl"
+    run_eval(agent, [task(expect=[{"type": "contains", "value": "x"}])],
+             fixture=lambda t, n: scripted(reply("x\ud800")), record=path)  # text UTF-8 cannot hold
+    assert json.loads(path.read_text(encoding="utf-8"))["answer"] == "x\ud800"

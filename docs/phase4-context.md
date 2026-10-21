@@ -90,7 +90,7 @@ from agent import APIError, AgentError
 
 try:
     result = agent.run("Add 3 to the previous result.", session=session)
-except (APIError, AgentError):
+except (APIError, AgentError, KeyboardInterrupt):
     session.save("interrupted.json")
     raise
 ```
@@ -139,9 +139,12 @@ the stored entry count and the smaller model context after compaction.
 ## Boundaries
 
 - Each session supports one synchronous caller.
-- Storage records a tool batch after all its tools finish. Interruption during
-  a batch can leave an external effect unrecorded; resuming can repeat it.
-  Use idempotent tools where possible.
+- Storage records a tool batch after all its tools finish, or, on Ctrl+C, with
+  the finished results and an `Interrupted` result for each other call. A call
+  cut short may have partly run; any other failure during a batch leaves its
+  effects unrecorded, and resuming can repeat them. Use idempotent tools where
+  possible.
+- Only Ctrl+C stops a run, and only in the main thread; there is no cancel API.
 - Compaction needs a session to store its marker; a run without one is sent as
   it is. The size before a request is estimated; the API decides whether it fits.
   A request it refuses for its size raises

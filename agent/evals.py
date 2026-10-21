@@ -13,6 +13,7 @@ import time
 from typing import Callable, Iterable
 
 from agent.errors import APIError, AgentError, MaxTurnsExceeded
+from agent.session import JSONSession
 
 CHECKS = ("equals", "contains", "regex")
 OUTCOMES = ("passed", "failed", "budget_exceeded", "error")
@@ -66,8 +67,9 @@ class Trial:
     error: str | None = None
     turns: int | None = None
     usage: list[dict | None] = field(default_factory=list)
+    compactions: list[dict | None] = field(default_factory=list)  # usage of each summary request
     seconds: float = 0.0
-    messages: list[dict] = field(default_factory=list)  # the run's history, as sent and received
+    messages: list[dict] = field(default_factory=list)  # the run's full conversation
     pending_calls: list[dict] = field(default_factory=list)  # calls left unexecuted by the budget
 
 
@@ -140,27 +142,36 @@ def check_answer(answer: str, expect: Iterable[dict]) -> list[str]:
 
 
 def run_trial(agent, task: EvalTask, trial: int, chat_fn: Callable | None = None) -> Trial:
-    """Run one fresh attempt at a task and classify its outcome."""
+    """Run one fresh attempt at a task and classify its outcome.
+
+    Each trial has its own empty session and compacts before requests, but not
+    after the final answer: no later run will use that session.
+    """
     params = {"max_turns": task.max_turns, **({"chat_fn": chat_fn} if chat_fn is not None else {})}
     record = Trial(task.id, task.version, trial, "error")
     start = time.monotonic()
     try:
-        result = agent.run(task.prompt, **params)
+        result = agent.run(task.prompt, session=JSONSession(), compact_after_run=False, **params)
     except MaxTurnsExceeded as error:
         record.outcome, record.error, record.turns = "budget_exceeded", str(error), task.max_turns
-        record.usage, record.messages = list(error.usage or []), list(error.messages or [])
         record.pending_calls = list(error.pending_calls)
+        _keep_usage(record, error)
     except (APIError, AgentError) as error:
         record.outcome = "failed" if isinstance(error, AgentError) else "error"
         record.error = f"{type(error).__name__}: {error}"
-        record.usage, record.messages = list(error.usage or []), list(error.messages or [])
+        _keep_usage(record, error)
     else:
         record.answer, record.turns, record.usage = result.content, result.turns, list(result.usage)
-        record.messages = list(result.messages)
+        record.compactions, record.messages = list(result.compactions), list(result.messages)
         record.failed_checks = check_answer(result.content, task.expect)
         record.outcome = "failed" if record.failed_checks else "passed"
     record.seconds = time.monotonic() - start
     return record
+
+
+def _keep_usage(record: Trial, error: APIError | AgentError) -> None:
+    record.usage, record.messages = list(error.usage or []), list(error.messages or [])
+    record.compactions = list(error.compactions or [])
 
 
 def run_eval(agent, tasks: Iterable[EvalTask], *, trials: int = 1,
@@ -193,11 +204,20 @@ def run_eval(agent, tasks: Iterable[EvalTask], *, trials: int = 1,
                 trial = run_trial(agent, task, number, chat_fn)
                 summary.trials.append(trial)
                 if file is not None:
-                    line = json.dumps({"source": source, **asdict(trial)}, ensure_ascii=False, allow_nan=False)
-                    file.write((line + "\n").encode("utf-8"))
+                    file.write((_record_line({"source": source, **asdict(trial)}) + "\n").encode("utf-8"))
                     file.flush()
             summaries.append(summary)
     return EvalReport(source, trials, summaries)
+
+
+def _record_line(data: dict) -> str:
+    """One JSON line; text UTF-8 cannot hold, such as a lone surrogate, is escaped as \\uXXXX instead."""
+    line = json.dumps(data, ensure_ascii=False, allow_nan=False)
+    try:
+        line.encode("utf-8")
+    except UnicodeEncodeError:
+        line = json.dumps(data, allow_nan=False)
+    return line
 
 
 def pass_at_k(n: int, c: int, k: int) -> float | None:
@@ -213,9 +233,14 @@ def pass_hat_k(n: int, c: int, k: int) -> float | None:
 
 
 def usage_totals(trials: Iterable[Trial]) -> dict:
-    """Requests received, and token and cost totals; a total is None if any request omits it."""
-    entries = [entry for trial in trials for entry in trial.usage]
-    totals: dict = {"requests": len(entries)}
+    """Model and summary requests received, and token and cost totals over both.
+
+    A total is None if any request omits it.
+    """
+    trials = list(trials)
+    entries = [entry for trial in trials for entry in (*trial.usage, *trial.compactions)]
+    totals: dict = {"requests": sum(len(trial.usage) for trial in trials),
+                    "summaries": sum(len(trial.compactions) for trial in trials)}
     for name in ("prompt_tokens", "completion_tokens", "cost"):
         values = [(entry or {}).get(name) for entry in entries]
         totals[name] = sum(values) if all(type(value) in (int, float) for value in values) else None
@@ -255,7 +280,9 @@ def format_report(report: EvalReport) -> str:
             f"{task.task} v{task.version}  max_turns {task.max_turns}",
             "  " + "  ".join(f"{outcome} {task.count(outcome)}" for outcome in OUTCOMES),
             f"  {task_rates(task)}",
-            f"  requests {totals['requests']}  prompt tokens {number(totals['prompt_tokens'])}  "
+            f"  requests {totals['requests']}"
+            + (f"  summaries {totals['summaries']}" if totals["summaries"] else "")
+            + f"  prompt tokens {number(totals['prompt_tokens'])}  "
             f"completion tokens {number(totals['completion_tokens'])}  cost {number(totals['cost'], '${:.6f}')}",
         ]
         for trial in task.trials:

@@ -7,6 +7,8 @@ import pytest
 from agent import Agent, ConfigError, JSONSession, Tool, ToolRegistry, run_agent, stream_agent
 
 REJECTED = {"error": {"type": "Rejected", "message": "rejected by user"}}
+NO_APPROVER = {"error": {"type": "Rejected",
+                         "message": "this call needs approval, and no one can approve calls in this run"}}
 
 
 def call(arguments='{"path": "a"}', call_id="c1"):
@@ -55,7 +57,8 @@ def test_an_approved_call_runs():
 @pytest.mark.parametrize("approve", [None, lambda c: False, lambda c: "yes", lambda c: 1])
 def test_a_call_without_a_clear_yes_is_rejected_and_not_run(approve):
     tools, ran = registry()
-    assert json.loads(tools.execute(call(), approve)["content"]) == REJECTED
+    expected = NO_APPROVER if approve is None else REJECTED  # without a callback, no one was asked
+    assert json.loads(tools.execute(call(), approve)["content"]) == expected
     assert ran == []
 
 
@@ -82,7 +85,7 @@ def test_a_failing_approval_check_asks_to_be_safe():
     def broken(arguments):
         raise KeyError("path")
     tools, ran = registry(needs_approval=broken)
-    assert json.loads(tools.execute(call())["content"]) == REJECTED
+    assert json.loads(tools.execute(call())["content"]) == NO_APPROVER
     assert ran == []
 
 
@@ -156,3 +159,16 @@ def test_approve_must_be_a_function_and_is_checked_before_storing():
         with pytest.raises(TypeError, match="approve"):
             start()
     assert session.get_items() == []
+
+
+def test_ctrl_c_at_the_approval_prompt_records_that_the_call_did_not_run():
+    tools, ran = registry()
+    def interrupt(c):
+        raise KeyboardInterrupt
+    batches = []
+    with pytest.raises(KeyboardInterrupt):
+        run_agent([{"role": "user", "content": "Delete a."}], "m", tools, chat_fn=scripted(),
+                  on_messages=batches.append, approve=interrupt)
+    error = json.loads(batches[0][1]["content"])["error"]
+    assert error["type"] == "Interrupted" and "approval prompt; it did not run" in error["message"]
+    assert ran == []

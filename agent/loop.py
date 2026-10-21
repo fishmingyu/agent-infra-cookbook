@@ -2,11 +2,12 @@
 
 from copy import deepcopy
 from dataclasses import dataclass, field
+import json
 from typing import Callable, Generator, Iterable, Iterator
 
 from agent.client import DEFAULT_MAX_RETRIES, _check_retry_options, chat, chat_stream
 from agent.errors import (APIError, APIStatusError, AgentError, ExtractionError, MaxTurnsExceeded,
-                          context_limit_error)
+                          context_limit_error, output_limit_error)
 from agent.extract import check_tool_calls, extract_response
 from agent.stream import StreamAccumulator, iter_sse_data
 from agent.tools import ToolRegistry
@@ -63,6 +64,9 @@ def run_agent(
     and must treat the supplied history as read-only.
     `on_messages` receives each completed batch as soon as it exists: an assistant
     message with all its tool results, or the final answer. Its exceptions propagate.
+    A KeyboardInterrupt during tool calls first hands over the batch so far, with an
+    `Interrupted` result for each call left; it carries `messages`, `usage` and
+    that `interrupted_batch` too.
     `approve(call)` decides whether a tool marked `needs_approval` runs; see
     `ToolRegistry.execute()`.
     `prepare(history, usage, models)` is a generator called before every request:
@@ -124,6 +128,13 @@ def _turns(messages, model, tools, max_turns, request, on_messages, params, *, s
     models: list[str | None] = []  # the model of each response, which a router can vary
     definitions = tools.definitions()
     options = {**params, **({"tools": definitions} if definitions else {})}
+    asking: list[dict] = []  # the call whose approval is being asked, so an interrupt there did not run it
+
+    def ask(call: dict) -> bool:
+        asking.append(call)
+        answer = approve(call)
+        asking.clear()
+        return answer
 
     try:
         for turn in range(1, max_turns + 1):
@@ -133,13 +144,14 @@ def _turns(messages, model, tools, max_turns, request, on_messages, params, *, s
                     result = yield from _streamed_response(request(messages=sent, model=model, **options))
                 else:
                     result = extract_response(request(messages=sent, model=model, **options), include_message=True)
-            except APIError as error:
-                partial = error.partial
+            except (APIError, KeyboardInterrupt) as error:
+                partial = getattr(error, "partial", None)
                 if isinstance(partial, dict) and partial.get("usage") is not None:
                     usage.append(partial["usage"])
-                overflow = context_limit_error(error) if isinstance(error, APIStatusError) else None
-                if overflow is not None:
-                    raise overflow from error
+                if isinstance(error, APIStatusError):
+                    refused = context_limit_error(error) or output_limit_error(error)
+                    if refused is not None:
+                        raise refused from error
                 raise
             usage.append(result["usage"])  # a response that fails the checks below was still billed
             models.append(result["model"])
@@ -162,7 +174,19 @@ def _turns(messages, model, tools, max_turns, request, on_messages, params, *, s
             for call in calls:
                 yield {"type": "tool_call", "call": call}
             # No yield between executing tools and recording their complete batch.
-            batch = [message, *(tools.execute(call, approve) for call in calls)]
+            results = []
+            try:
+                for call in calls:
+                    results.append(tools.execute(call, ask if approve is not None else None))
+            except KeyboardInterrupt as error:
+                # Record what ran, so a resumed request neither repeats nor forgets it.
+                batch = [message, *results, *_interrupted(calls[len(results):], started=not asking)]
+                history.extend(batch)
+                if on_messages is not None:
+                    on_messages(batch)
+                error.interrupted_batch = batch
+                raise
+            batch = [message, *results]
             history.extend(batch)
             if on_messages is not None:
                 on_messages(batch)
@@ -174,10 +198,23 @@ def _turns(messages, model, tools, max_turns, request, on_messages, params, *, s
                 answer, history, turn, usage,
                 model=result["model"], reasoning=result["reasoning"],
             )
-    except (APIError, AgentError) as error:
+    except (APIError, AgentError, KeyboardInterrupt) as error:
         error.messages = history
         error.usage = usage
         raise
+
+
+INTERRUPTED = "the user interrupted the run on purpose while this call was running; it may have partially executed"
+AT_APPROVAL = "the user interrupted the run on purpose at this call's approval prompt; it did not run"
+NOT_STARTED = "the user interrupted the run on purpose before this call started; it did not run"
+
+
+def _interrupted(calls: list[dict], *, started: bool) -> list[dict]:
+    """Tool messages for the calls an interrupt left without a result: the first may have started."""
+    first = INTERRUPTED if started else AT_APPROVAL
+    return [{"role": "tool", "tool_call_id": call["id"], "content": json.dumps(
+        {"error": {"type": "Interrupted", "message": first if index == 0 else NOT_STARTED}})}
+        for index, call in enumerate(calls)]
 
 
 def _streamed_response(lines: Iterable[str]) -> Generator[dict, None, dict]:
@@ -192,7 +229,7 @@ def _streamed_response(lines: Iterable[str]) -> Generator[dict, None, dict]:
         check_tool_calls(result["tool_calls"])
         result["message"] = accumulator.message()
         return result
-    except APIError as error:
-        if error.partial is None:
+    except (APIError, KeyboardInterrupt) as error:
+        if getattr(error, "partial", None) is None:
             error.partial = accumulator.result()
         raise

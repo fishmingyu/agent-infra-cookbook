@@ -87,8 +87,12 @@ report = run_eval(agent, load_tasks("evals/arithmetic.json"), trials=3, record="
 print(format_report(report))
 ```
 
-Each trial is a fresh `agent.run(prompt, max_turns=...)` without a session, so
-trials cannot see each other. `fixture(task, trial)` must return a scripted
+Each trial is `agent.run(prompt, session=JSONSession(), compact_after_run=False,
+max_turns=...)` with a new in-memory session, so trials cannot see each other.
+A long trial is compacted before a request; it skips compaction after the final
+answer because that session will not be used again. `compact_at` and
+`context_window` come from the `Agent`; the example passes `compact_at=None`, so
+it never compacts. `fixture(task, trial)` must return a scripted
 `chat_fn` callable for one trial; [_offline.py](../examples/_offline.py) has the one the
 example uses.
 
@@ -132,12 +136,18 @@ usable response nor partial usage, like the lost connection, adds nothing. Token
 and cost totals follow the rule of the other examples: a total is `?` if any
 request omits the field.
 
+When a trial compacts, `summaries` follows `requests` and counts the summary
+requests that [sessions](reference/sessions.md#compaction-trigger) describes;
+their tokens and cost are part of the totals. Each record lists their usage in
+`compactions`.
+
 ## Records
 
 `record=path` appends one JSON line per finished trial, before the next starts,
 so an interrupted evaluation keeps the trials it completed. Besides the outcome,
-answer, failed checks, error, turns, usage and duration, each line holds the
-trial's conversation, as τ-bench and Inspect AI keep theirs:
+answer, failed checks, error, turns, usage, summary usage and duration, each
+line holds the trial's conversation, as τ-bench and Inspect AI keep theirs. Text
+UTF-8 cannot hold, such as a lone surrogate, is written as a `\uXXXX` escape:
 
 - `messages` is the history the run produced: the system prompt, if the agent
   has one, the user input, then every completed batch. A failed run keeps its completed batches, like a session.
@@ -169,8 +179,8 @@ Running again adds new lines, and the report covers only the current run.
   pages or command output; keep them where that content may be stored.
 - Live results depend on the model, its temperature and the provider;
   three trials make a coarse estimate.
-- Usage covers the agent's requests. A trial runs without a session, so there
-  is no compaction request.
+- Usage covers the agent's requests and summary requests made before a model
+  request; no summary is requested after the final answer.
 - A task version is a label. Nothing detects a changed task whose version was
   not changed.
 
