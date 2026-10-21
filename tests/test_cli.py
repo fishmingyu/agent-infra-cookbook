@@ -715,3 +715,24 @@ def test_cancel_without_subagents_says_how_to_get_them(monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", StringIO("/cancel\n/exit\n"))
     assert main([]) == 0
     assert "start with --subagents" in capsys.readouterr().err
+
+
+def test_mcp_servers_offer_their_tools_and_each_call_asks(tmp_path, monkeypatch, capsys):
+    server = Path(__file__).resolve().parent.parent / "examples" / "mcp_server.py"
+    config = tmp_path / "mcp.json"
+    config.write_text(json.dumps({"mcpServers": {"example": {"command": sys.executable, "args": [str(server)]}}}))
+    replies = iter([calling("mcp__example__word_count", {"text": "one two three"}),
+                    '{"choices":[{"message":{"role":"assistant","content":"Three."},"finish_reason":"stop"}]}'])
+    monkeypatch.setattr("agent.loop.chat_stream", streamed(lambda **kwargs: next(replies)))
+    monkeypatch.setattr("sys.stdin", StringIO("Count them.\ny\n/exit\n"))
+    assert main(["--mcp", str(config)]) == 0
+    out = capsys.readouterr().out
+    assert "MCP server example: 2 tools; each call needs approval" in out
+    assert "Approve tool 1? [y/N] " in out and "[tool 1] mcp__example__word_count -> 3" in out
+
+
+def test_a_bad_mcp_file_stops_the_cli_before_any_request(tmp_path, capsys):
+    config = tmp_path / "mcp.json"
+    config.write_text(json.dumps({"mcpServers": {"remote": {"type": "http", "url": "https://example.com/mcp"}}}))
+    assert main(["--mcp", str(config)]) == 1
+    assert "only stdio servers are supported" in capsys.readouterr().err

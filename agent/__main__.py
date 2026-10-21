@@ -10,6 +10,7 @@ import sys
 from agent import (APIError, Agent, AgentError, AgentResult, ContextLimitExceeded, JSONSession, SQLiteSession,
                    ToolRegistry, load_env)
 from agent import command as shell_command
+from agent.mcp import McpError, McpServers
 from agent.sandbox import DEFAULT_DOCKER_IMAGE, Policy, Sandbox, choose
 from agent.subagents import Subagent, Subagents
 
@@ -206,6 +207,9 @@ def main(argv: list[str] | None = None) -> int:
                              "without approval; repeatable; bwrap and seatbelt only")
     parser.add_argument("--deny-read", action="append", default=[], type=Path, metavar="PATH",
                         help="keep commands from reading or writing PATH, such as ~/.ssh; repeatable")
+    parser.add_argument("--mcp", type=Path, metavar="FILE",
+                        help="start the stdio MCP servers listed in FILE ({\"mcpServers\": {...}}, as in "
+                             ".mcp.json) and offer their tools; each call needs approval unless a server is trusted")
     parser.add_argument("--subagents", action="store_true",
                         help="let the agent start background copies of itself with spawn_agent, and wait for or "
                              "cancel them; they cannot ask for approval")
@@ -215,7 +219,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.session_id != "default" and args.session_db is None:
         parser.error("--session-id requires --session-db")
 
-    session = sandbox = subagents = None
+    session = sandbox = subagents = mcp = None
     try:
         load_env()
         agent = Agent.from_files(model=args.model, tools_path=args.tools,
@@ -229,6 +233,12 @@ def main(argv: list[str] | None = None) -> int:
             print(_sandbox_status(sandbox, policy))
         else:
             print("run_command is not available on Windows.")
+        if args.mcp is not None:
+            mcp = McpServers.from_file(args.mcp).start()
+            agent.tools = ToolRegistry([*agent.tools, *mcp.tools()])
+            for server in mcp.servers:
+                print(f"MCP server {server.name}: {len(server.tools())} tools"
+                      + ("" if server.trusted else "; each call needs approval"))
         if args.subagents:
             child = Agent(model=agent.model, tools=agent.tools, system_prompt=agent.system_prompt,
                           context_window=args.context_window)
@@ -308,13 +318,15 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         print("\nInterrupted.", file=sys.stderr)
         return 130
-    except (APIError, OSError, ValueError, sqlite3.Error) as error:
+    except (APIError, McpError, OSError, ValueError, sqlite3.Error) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
     finally:
         if subagents is not None:
             subagents.on_finish = None  # no next request will receive what they report now
-            subagents.close()  # before the sandbox, which their commands use
+            subagents.close()  # before the sandbox and the MCP servers, which they use
+        if mcp is not None:
+            mcp.close()
         if isinstance(session, SQLiteSession):
             session.close()
         if sandbox is not None:

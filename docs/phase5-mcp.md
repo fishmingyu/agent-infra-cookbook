@@ -1,0 +1,162 @@
+# Phase 5: MCP client
+
+Start Model Context Protocol servers over stdio and offer their tools to the
+agent like any other tool, with explicit timeouts and shutdown.
+
+## Run it
+
+After the [setup](../README.md#quickstart), run the offline example:
+
+```bash
+uv run python -m examples.11_mcp
+```
+
+It starts [mcp_server.py](../examples/mcp_server.py), a server of fifty lines
+with two tools, and lets scripted replies call both:
+
+```text
+server: example 1.0, protocol 2025-11-25
+tool: mcp__example__word_count
+tool: mcp__example__shout  (asks first)
+asked to approve: ['mcp__example__shout']
+```
+
+`word_count` is marked read-only and the server is trusted, so it runs without
+asking; `shout` asks first.
+
+## Connect servers
+
+From code, one server:
+
+```python
+from agent import Agent
+from agent.mcp import McpServer
+
+server = McpServer("files", "npx", ["-y", "@modelcontextprotocol/server-filesystem", "/workspace"])
+server.start()
+try:
+    agent = Agent(tools=server.tools())
+    print(agent.run("List the files.").content)
+finally:
+    server.close()
+```
+
+Or several, from a file in the format of Claude Code's `.mcp.json`:
+
+```json
+{"mcpServers": {
+  "files": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "/workspace"],
+            "env": {"LOG_LEVEL": "warn"}, "call_timeout": 120, "disabled_tools": ["write_file"]}
+}}
+```
+
+```python
+from agent.mcp import McpServers
+
+with McpServers.from_file("mcp.json") as servers:
+    agent = Agent(tools=servers.tools())
+```
+
+A server entry takes `command`, `args`, `env` (added to this process's
+environment), `cwd`, `startup_timeout` and `call_timeout` in seconds,
+`trusted`, `enabled_tools` and `disabled_tools`. `"type": "stdio"` is accepted;
+any other type, or an unknown field, is rejected rather than ignored.
+`McpServers.start()` starts the servers in order; if one fails, those already
+started are closed and the error is raised.
+
+`python -m agent --mcp mcp.json` does the same for the CLI and lists each
+server's tools at startup; the servers are closed when the CLI exits.
+
+## What a server goes through
+
+1. **Start**: the command runs in a new process group with piped standard
+   streams. Its stderr is kept, last 4,000 bytes, for error messages.
+2. **Handshake**: `initialize` with protocol version 2025-11-25, then
+   `notifications/initialized`. The server may answer with 2025-11-25,
+   2025-06-18, 2025-03-26 or 2024-11-05; any other version stops the start.
+3. **Tools**: `tools/list`, following `nextCursor` across pages. The handshake
+   and the listing share `startup_timeout`, 30 seconds by default, as in Codex.
+4. **Calls**: `tools/call`, one JSON-RPC message per line. A reader thread
+   matches each response to its request by id, and writes happen under a
+   lock, so the parent agent and its [subagents](phase5-subagents.md) can call
+   one server at the same time.
+5. **Close**: stdin is closed; after two seconds the process group gets SIGTERM,
+   then after two more SIGKILL, as the official Python SDK does.
+
+A request the server sends to the client, such as `roots/list` or
+`sampling/createMessage`, is answered with "method not supported". Lines on
+stdout that are not JSON are skipped.
+
+## Tools in the registry
+
+| MCP | Registry |
+| --- | --- |
+| tool `get.user` on server `crm` | `mcp__crm__get_user`: characters outside `[A-Za-z0-9_-]` become `_`, as in Codex and Claude Code |
+| a name over 64 characters, or one already taken | cut, with an 8-character hash of the original, as in the OpenAI Agents SDK |
+| `inputSchema` | `parameters`, made an object with `properties` |
+| `description` | the same, followed by `(MCP server crm)` |
+| text blocks | joined with newlines |
+| images and audio | `[image image/png: not shown to the model]` |
+| embedded text resources, resource links | their text, `[resource link URI]` |
+| `structuredContent` without blocks | its JSON, as Pi does |
+| `isError: true` | a tool error `McpToolError` with the text, which the model reads |
+
+Results are bounded like any tool result, to 100,000 bytes by default.
+
+## Approval
+
+Every call to an MCP tool needs approval, as the specification asks: "there
+SHOULD always be a human in the loop with the ability to deny tool
+invocations". Its annotations decide only for a server marked `"trusted":
+true`: a tool with `readOnlyHint` and without `destructiveHint` then runs
+unasked, as Codex decides in its automatic mode. Annotations from an unknown
+server prove nothing, so they are ignored. Without an `approve` callback, as in
+an evaluation or a subagent, those calls are rejected.
+
+## Timeouts and stopping
+
+| Event | What happens |
+| --- | --- |
+| no answer within `call_timeout`, 60 s by default | `notifications/cancelled` with reason "timed out"; the call fails with `McpError` |
+| the run's `cancel` event is set | `notifications/cancelled`; the call fails with `Cancelled` within a tenth of a second |
+| Ctrl+C while waiting | `notifications/cancelled`; the interrupt propagates as [sessions](reference/sessions.md#recording-and-recovery) describes |
+| the server exits | waiting calls fail with `McpError` naming the end of its stderr; later calls fail as "not running" |
+
+A late answer to a cancelled request is ignored. A server that exits is not
+restarted, as Claude Code does not restart stdio servers.
+
+## Boundaries
+
+- Only stdio servers, and only the `initialize` protocol of 2024-11-05 to
+  2025-11-25. Servers that speak only 2026-07-28, which drops the handshake for
+  per-request metadata and `server/discover`, are not reached.
+- Tools only: no resources, prompts, sampling, roots or elicitation; the last
+  three are deprecated in 2026-07-28 anyway.
+- The tool list is read once at start; `notifications/tools/list_changed` is
+  ignored.
+- The server inherits this process's environment, API keys included; it runs
+  outside any [sandbox](phase5-safety.md), with the user's permissions.
+- No `${VAR}` expansion in the file.
+
+## Design notes
+
+These projects and documents were read on 2026-10-20 at the commits shown:
+
+- MCP specification, 1155ca4: [stdio transport](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/1155ca4/docs/specification/2026-07-28/basic/transports/stdio.mdx),
+  [tools](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/1155ca4/docs/specification/2026-07-28/server/tools.mdx)
+  and the [2025-11-25 lifecycle](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/1155ca4/docs/specification/2025-11-25/basic/lifecycle.mdx).
+- Codex, 0910087: a 30 s startup and 300 s call timeout, `mcp__<server>__<tool>`
+  names, approval unless a tool is read-only, in
+  [codex-mcp](https://github.com/openai/codex/tree/0910087/codex-rs/codex-mcp/src).
+- OpenAI Agents SDK, 64cd5df: [mcp/util.py](https://github.com/openai/openai-agents-python/blob/64cd5df/src/agents/mcp/util.py)
+  names prefixed tools within 64 characters with a hash, and turns text and
+  image blocks into tool output.
+- Pi, 73f8de8: a standalone client without the official SDK,
+  [packages/mcp](https://github.com/badlogic/pi-mono/tree/73f8de8/packages/mcp),
+  speaking the `initialize` versions only.
+- Claude Code: [MCP](https://code.claude.com/docs/en/mcp) for the `.mcp.json`
+  format, timeouts, output limits and shutdown signals.
+
+Read [mcp.py](../agent/mcp.py) for the client and
+[11_mcp.py](../examples/11_mcp.py) for the example. The
+[roadmap](../ROADMAP.md) lists what comes next.

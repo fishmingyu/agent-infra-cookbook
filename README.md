@@ -84,11 +84,12 @@ tools; omit `--offline` to run them live.
 | [5. Sandbox & safety](docs/phase5-safety.md) | Tool approval, address checks and sandboxed commands | `08_safety` |
 | [5. Evaluation](docs/phase5-evaluation.md) | Versioned tasks, repeated trials, pass rates and usage | `09_eval` |
 | [5. Subagents](docs/phase5-subagents.md) | Background child agents the parent starts, waits for and cancels | `10_subagents` |
+| [5. MCP client](docs/phase5-mcp.md) | Tools from MCP servers over stdio, with timeouts and shutdown | `11_mcp` |
 
 Run an example with `uv run python -m examples.<name>`. Examples `03`–`06`
 and `09` support `--offline`; the web example uses a local HTTP server.
 `08_safety` is always offline and runs its commands in a temporary directory;
-`10_subagents` is always offline.
+`10_subagents` and `11_mcp` are always offline; `11_mcp` starts a local MCP server.
 
 Read the [design](docs/design.md) for module ownership, extension points and
 lessons from DSH and Pi. The [observation recipe](docs/recipes/observe-and-store.md)
