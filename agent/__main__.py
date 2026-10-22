@@ -208,8 +208,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--deny-read", action="append", default=[], type=Path, metavar="PATH",
                         help="keep commands from reading or writing PATH, such as ~/.ssh; repeatable")
     parser.add_argument("--mcp", type=Path, metavar="FILE",
-                        help="start the stdio MCP servers listed in FILE ({\"mcpServers\": {...}}, as in "
-                             ".mcp.json) and offer their tools; each call needs approval unless a server is trusted")
+                        help="start or connect to the stdio and HTTP MCP servers listed in FILE "
+                             "({\"mcpServers\": {...}}, as in .mcp.json) and offer their tools; each call needs "
+                             "approval unless a server is trusted")
     parser.add_argument("--subagents", action="store_true",
                         help="let the agent start background copies of itself with spawn_agent, and wait for or "
                              "cancel them; they cannot ask for approval")

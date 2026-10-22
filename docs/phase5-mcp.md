@@ -1,7 +1,8 @@
 # Phase 5: MCP client
 
-Start Model Context Protocol servers over stdio and offer their tools to the
-agent like any other tool, with explicit timeouts and shutdown.
+Start Model Context Protocol servers over stdio, or reach them over Streamable
+HTTP, and offer their tools to the agent like any other tool, with explicit
+timeouts and shutdown.
 
 ## Run it
 
@@ -46,7 +47,9 @@ Or several, from a file in the format of Claude Code's `.mcp.json`:
 ```json
 {"mcpServers": {
   "files": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "/workspace"],
-            "env": {"LOG_LEVEL": "warn"}, "call_timeout": 120, "disabled_tools": ["write_file"]}
+            "env": {"LOG_LEVEL": "warn"}, "call_timeout": 120, "disabled_tools": ["write_file"]},
+  "docs": {"type": "http", "url": "https://mcp.example.com/mcp",
+           "headers": {"X-Team": "infra"}, "bearer_token_env_var": "DOCS_MCP_TOKEN"}
 }}
 ```
 
@@ -57,10 +60,15 @@ with McpServers.from_file("mcp.json") as servers:
     agent = Agent(tools=servers.tools())
 ```
 
-A server entry takes `command`, `args`, `env` (added to this process's
-environment), `cwd`, `startup_timeout` and `call_timeout` in seconds,
-`trusted`, `enabled_tools` and `disabled_tools`. `"type": "stdio"` is accepted;
-any other type, or an unknown field, is rejected rather than ignored.
+A stdio entry, `"type": "stdio"` or no type, takes `command`, `args`, `env`
+(added to this process's environment) and `cwd`; an HTTP entry, `"type":
+"http"` as in Claude Code, takes `url`, `headers` and `bearer_token_env_var`,
+which Codex also uses, naming the variable that holds the token so it need not
+be written in the file. Both take `startup_timeout` and `call_timeout` in
+seconds, `trusted`, `enabled_tools` and `disabled_tools`. `"type": "sse"`, the
+deprecated HTTP+SSE transport, another type, or an unknown field is rejected
+rather than ignored. From code, `McpServer("docs", url=...)` reaches an HTTP
+server.
 `McpServers.start()` starts the servers in order; if one fails, those already
 started are closed and the error is raised.
 
@@ -86,6 +94,23 @@ server's tools at startup; the servers are closed when the CLI exits.
 A request the server sends to the client, such as `roots/list` or
 `sampling/createMessage`, is answered with "method not supported". Lines on
 stdout that are not JSON are skipped.
+
+An HTTP server goes through the same handshake, listing and calls, following
+the 2025-11-25 Streamable HTTP transport:
+
+- Every message is a POST to `url`, accepting `application/json` and
+  `text/event-stream`. Each request is posted from its own thread while the
+  caller waits, so timeouts and cancels work as over stdio.
+- An answer is one JSON object or an SSE stream, which may carry notifications
+  and requests from the server before the response. A stream that ends before
+  the response, after events with ids, is resumed with a GET carrying
+  `Last-Event-ID`, after the server's `retry` delay.
+- The `MCP-Session-Id` the server assigns at `initialize` goes with every later
+  request, as does `MCP-Protocol-Version`. An HTTP 404 to a request with a
+  session id means the session ended: the client starts a new one and retries
+  the request once, as the spec requires.
+- Redirects are not followed, so headers and the token reach only `url`.
+  Closing sends DELETE with the session id; a server may refuse it with 405.
 
 ## Tools in the registry
 
@@ -121,15 +146,21 @@ an evaluation or a subagent, those calls are rejected.
 | the run's `cancel` event is set | `notifications/cancelled`; the call fails with `Cancelled` within a tenth of a second |
 | Ctrl+C while waiting | `notifications/cancelled`; the interrupt propagates as [sessions](reference/sessions.md#recording-and-recovery) describes |
 | the server exits | waiting calls fail with `McpError` naming the end of its stderr; later calls fail as "not running" |
+| an HTTP error or a lost connection | the call fails with `McpError` naming the status and the start of the body |
 
 A late answer to a cancelled request is ignored. A server that exits is not
 restarted, as Claude Code does not restart stdio servers.
 
 ## Boundaries
 
-- Only stdio servers, and only the `initialize` protocol of 2024-11-05 to
-  2025-11-25. Servers that speak only 2026-07-28, which drops the handshake for
-  per-request metadata and `server/discover`, are not reached.
+- Only the `initialize` protocol of 2024-11-05 to 2025-11-25. Servers that speak
+  only 2026-07-28, which drops the handshake for per-request metadata and
+  `server/discover`, are not reached.
+- HTTP without OAuth: authorization is a fixed header or a bearer token from the
+  environment. The client does not open a GET stream for messages the server
+  sends outside a request, and does not speak the deprecated HTTP+SSE transport.
+  The address checks of the web tools do not apply: the URL comes from your
+  configuration, not from the model.
 - Tools only: no resources, prompts, sampling, roots or elicitation; the last
   three are deprecated in 2026-07-28 anyway.
 - The tool list is read once at start; `notifications/tools/list_changed` is
@@ -143,6 +174,7 @@ restarted, as Claude Code does not restart stdio servers.
 These projects and documents were read on 2026-10-20 at the commits shown:
 
 - MCP specification, 1155ca4: [stdio transport](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/1155ca4/docs/specification/2026-07-28/basic/transports/stdio.mdx),
+  [Streamable HTTP in 2025-11-25](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/1155ca4/docs/specification/2025-11-25/basic/transports.mdx),
   [tools](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/1155ca4/docs/specification/2026-07-28/server/tools.mdx)
   and the [2025-11-25 lifecycle](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/1155ca4/docs/specification/2025-11-25/basic/lifecycle.mdx).
 - Codex, 0910087: a 30 s startup and 300 s call timeout, `mcp__<server>__<tool>`

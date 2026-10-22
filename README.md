@@ -84,7 +84,7 @@ tools; omit `--offline` to run them live.
 | [5. Sandbox & safety](docs/phase5-safety.md) | Tool approval, address checks and sandboxed commands | `08_safety` |
 | [5. Evaluation](docs/phase5-evaluation.md) | Versioned tasks, repeated trials, pass rates and usage | `09_eval` |
 | [5. Subagents](docs/phase5-subagents.md) | Background child agents the parent starts, waits for and cancels | `10_subagents` |
-| [5. MCP client](docs/phase5-mcp.md) | Tools from MCP servers over stdio, with timeouts and shutdown | `11_mcp` |
+| [5. MCP client](docs/phase5-mcp.md) | Tools from MCP servers over stdio or Streamable HTTP, with timeouts and shutdown | `11_mcp` |
 
 Run an example with `uv run python -m examples.<name>`. Examples `03`–`06`
 and `09` support `--offline`; the web example uses a local HTTP server.

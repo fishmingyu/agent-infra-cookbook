@@ -37,9 +37,9 @@ Work in this order, following the [design criteria](docs/design.md#criteria-for-
 - [x] [Context control](docs/phase4-context.md#compact-a-long-conversation): checks before model requests and window-aware compaction budgets
 - [x] [Cancellation](docs/reference/sessions.md#recording-and-recovery): Ctrl+C stops a request; an interrupted batch keeps finished results and marks the other calls `Interrupted`
 - [x] [Subagents](docs/phase5-subagents.md): background children with separate history, bounded execution and results reported to the parent
-- [x] [MCP client](docs/phase5-mcp.md): stdio servers' tools in the registry, with explicit startup and call timeouts, cancellation and shutdown
+- [x] [MCP client](docs/phase5-mcp.md): stdio and Streamable HTTP servers' tools in the registry, with explicit startup and call timeouts, cancellation and shutdown
 
 Next, extending what Phase 5 started:
 
-- [ ] MCP: Streamable HTTP transport, protocol 2026-07-28 with `server/discover`, `tools/list_changed`, restarting a crashed server, resources and prompts
+- [ ] MCP: OAuth for HTTP servers, protocol 2026-07-28 with `server/discover`, `tools/list_changed`, restarting a crashed server, resources and prompts
 - [ ] Subagents: asking the person for a child's approvals from the main thread

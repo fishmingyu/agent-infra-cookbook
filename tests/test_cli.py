@@ -733,6 +733,6 @@ def test_mcp_servers_offer_their_tools_and_each_call_asks(tmp_path, monkeypatch,
 
 def test_a_bad_mcp_file_stops_the_cli_before_any_request(tmp_path, capsys):
     config = tmp_path / "mcp.json"
-    config.write_text(json.dumps({"mcpServers": {"remote": {"type": "http", "url": "https://example.com/mcp"}}}))
+    config.write_text(json.dumps({"mcpServers": {"remote": {"type": "sse", "url": "https://example.com/sse"}}}))
     assert main(["--mcp", str(config)]) == 1
-    assert "only stdio servers are supported" in capsys.readouterr().err
+    assert "type 'sse' is not supported" in capsys.readouterr().err  # rejected before connecting
