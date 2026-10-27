@@ -6,7 +6,7 @@ import json
 from typing import Callable, Generator, Iterable, Iterator
 
 from agent.client import DEFAULT_MAX_RETRIES, _check_retry_options, chat, chat_stream
-from agent.errors import (APIError, APIStatusError, AgentError, ExtractionError, MaxTurnsExceeded,
+from agent.errors import (APIError, APIStatusError, AgentError, Cancelled, ExtractionError, MaxTurnsExceeded,
                           context_limit_error, output_limit_error)
 from agent.extract import check_tool_calls, extract_response
 from agent.stream import StreamAccumulator, iter_sse_data
@@ -24,14 +24,18 @@ class AgentResult:
     compacted: bool = False  # the session was compacted during or after this run
     compaction_usage: dict | None = None  # usage of the last summary request, if one was made
     compactions: list[dict | None] = field(default_factory=list)  # usage of every summary request, in order
+    subagents: list[dict] = field(default_factory=list)  # records of subagents reported during this run
 
 
-def check_run_options(max_turns: int = 10, approve=None, max_retries=DEFAULT_MAX_RETRIES, **params) -> None:
+def check_run_options(max_turns: int = 10, approve=None, max_retries=DEFAULT_MAX_RETRIES, cancel=None,
+                      **params) -> None:
     """Reject invalid loop options before any request or session write."""
     if isinstance(max_turns, bool) or not isinstance(max_turns, int) or max_turns < 1:
         raise ValueError("max_turns must be a positive integer")
     if approve is not None and not callable(approve):
         raise TypeError("approve must be a function or None")
+    if cancel is not None and not callable(getattr(cancel, "is_set", None)):
+        raise TypeError("cancel must be a threading.Event or None")
     _check_retry_options(max_retries)
     if "stream" in params:
         raise TypeError("do not pass stream=; use run_agent() or stream_agent()")
@@ -50,6 +54,8 @@ def run_agent(
     on_messages: Callable[[list[dict]], None] | None = None,
     approve: Callable[[dict], bool] | None = None,
     prepare: Callable | None = None,
+    cancel=None,
+    inbox: Callable[[], list[dict]] | None = None,
     **params,
 ) -> AgentResult:
     """Run until a final answer, or raise on limits, API errors or bad protocol.
@@ -73,11 +79,16 @@ def run_agent(
     `models` names the model of each response so far. It may yield events and
     returns the messages to send, such as a compacted view of `history`. The run's
     own history, result and errors always keep every message.
+    `cancel`, a threading.Event, stops the run from another thread: it is checked
+    before each request and each tool call, and then raises Cancelled after storing
+    the batch so far like an interrupt. A tool can poll `cancel_requested()`.
+    `inbox()` is called before each request; the messages it returns, such as
+    subagent notifications, join the history and go to `on_messages` as a batch.
     """
-    check_run_options(max_turns, approve, **params)
+    check_run_options(max_turns, approve, cancel=cancel, **params)
     request = chat if chat_fn is None else chat_fn
     turns = _turns(messages, model, tools, max_turns, request, on_messages, params, stream=False,
-                   approve=approve, prepare=prepare)
+                   approve=approve, prepare=prepare, cancel=cancel, inbox=inbox)
     while True:
         try:
             next(turns)  # the events matter only when streaming
@@ -95,6 +106,8 @@ def stream_agent(
     on_messages: Callable[[list[dict]], None] | None = None,
     approve: Callable[[dict], bool] | None = None,
     prepare: Callable | None = None,
+    cancel=None,
+    inbox: Callable[[], list[dict]] | None = None,
     **params,
 ) -> Iterator[dict]:
     """Run like `run_agent()`, streaming each response, and yield what happens as events.
@@ -110,10 +123,11 @@ def stream_agent(
     All calls in a response are announced before any tools run. The whole batch
     is executed and handed to `on_messages` before any tool result is yielded.
     """
-    check_run_options(max_turns, approve, **params)
+    check_run_options(max_turns, approve, cancel=cancel, **params)
     request = chat_stream if chat_fn is None else chat_fn
     return _with_done(_turns(messages, model, tools, max_turns, request, on_messages,
-                             params, stream=True, approve=approve, prepare=prepare))
+                             params, stream=True, approve=approve, prepare=prepare, cancel=cancel,
+                             inbox=inbox))
 
 
 def _with_done(turns: Generator[dict, None, AgentResult]) -> Iterator[dict]:
@@ -121,7 +135,8 @@ def _with_done(turns: Generator[dict, None, AgentResult]) -> Iterator[dict]:
     yield {"type": "done", "result": result}
 
 
-def _turns(messages, model, tools, max_turns, request, on_messages, params, *, stream, approve, prepare):
+def _turns(messages, model, tools, max_turns, request, on_messages, params, *, stream, approve, prepare,
+           cancel=None, inbox=None):
     """The loop shared by both modes. Yields events and returns the AgentResult."""
     history = deepcopy(messages)
     usage: list[dict | None] = []
@@ -138,6 +153,13 @@ def _turns(messages, model, tools, max_turns, request, on_messages, params, *, s
 
     try:
         for turn in range(1, max_turns + 1):
+            if cancel is not None and cancel.is_set():
+                raise Cancelled("the run was cancelled before a model request")
+            arrived = inbox() if inbox is not None else []
+            if arrived:
+                history.extend(arrived)
+                if on_messages is not None:
+                    on_messages(arrived)
             sent = history if prepare is None else (yield from prepare(history, usage, models))
             try:
                 if stream:
@@ -177,10 +199,17 @@ def _turns(messages, model, tools, max_turns, request, on_messages, params, *, s
             results = []
             try:
                 for call in calls:
-                    results.append(tools.execute(call, ask if approve is not None else None))
-            except KeyboardInterrupt as error:
+                    if cancel is not None and cancel.is_set():
+                        raise Cancelled("the run was cancelled during a tool batch")
+                    results.append(tools.execute(call, ask if approve is not None else None, cancel))
+            except (KeyboardInterrupt, Cancelled) as error:
                 # Record what ran, so a resumed request neither repeats nor forgets it.
-                batch = [message, *results, *_interrupted(calls[len(results):], started=not asking)]
+                left = calls[len(results):]
+                if isinstance(error, Cancelled):
+                    unfinished = _unfinished(left, "Cancelled", CANCELLED, CANCELLED)
+                else:
+                    unfinished = _unfinished(left, "Interrupted", AT_APPROVAL if asking else INTERRUPTED, NOT_STARTED)
+                batch = [message, *results, *unfinished]
                 history.extend(batch)
                 if on_messages is not None:
                     on_messages(batch)
@@ -209,11 +238,13 @@ AT_APPROVAL = "the user interrupted the run on purpose at this call's approval p
 NOT_STARTED = "the user interrupted the run on purpose before this call started; it did not run"
 
 
-def _interrupted(calls: list[dict], *, started: bool) -> list[dict]:
-    """Tool messages for the calls an interrupt left without a result: the first may have started."""
-    first = INTERRUPTED if started else AT_APPROVAL
+CANCELLED = "the run was cancelled before this call started; it did not run"  # checked between calls
+
+
+def _unfinished(calls: list[dict], kind: str, first: str, rest: str) -> list[dict]:
+    """Tool messages for the calls a stop left without a result: `first` for the one it caught."""
     return [{"role": "tool", "tool_call_id": call["id"], "content": json.dumps(
-        {"error": {"type": "Interrupted", "message": first if index == 0 else NOT_STARTED}})}
+        {"error": {"type": kind, "message": first if index == 0 else rest}})}
         for index, call in enumerate(calls)]
 
 

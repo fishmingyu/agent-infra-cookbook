@@ -6,11 +6,12 @@ from pathlib import Path
 from typing import Iterable, Iterator
 
 from agent.client import DEFAULT_MODEL, chat, context_window
-from agent.compaction import (CompactionPlan, compaction_marker, estimate_tokens, model_view,
+from agent.compaction import (CompactionPlan, compaction_marker, estimate_tokens, is_request, model_view,
                               plan_compaction, summary_output_limit)
 from agent.errors import APIError, AgentError, ConfigError
 from agent.loop import AgentResult, check_run_options, run_agent, stream_agent
 from agent.session import Session
+from agent.subagents import Subagents
 from agent.tools import DEFAULT_TOOLS_PATH, Tool, ToolRegistry
 
 DEFAULT_SYSTEM_PROMPT_PATH = Path(__file__).resolve().parent.parent / "config" / "system.md"
@@ -25,19 +26,27 @@ class Agent:
         system_prompt: str = "",
         compact_at: float | None = 0.8,
         context_window: int | None = None,
+        subagents: Subagents | None = None,
     ):
         """`compact_at` is the share of the context window at which a session is
         compacted before model requests and after a run (None turns it off).
-        `context_window` overrides the size the API reports for the model."""
+        `context_window` overrides the size the API reports for the model.
+        `subagents` adds spawn_agent, wait_agent and cancel_agent to the tools and
+        reports finished children before each model request; see agent/subagents.py."""
         if not isinstance(system_prompt, str):
             raise TypeError("system_prompt must be a string")
         if compact_at is not None and (type(compact_at) not in (int, float) or not 0 < compact_at <= 1):
             raise ValueError("compact_at must be a number in (0, 1] or None")
         if context_window is not None and (type(context_window) is not int or context_window < 1):
             raise ValueError("context_window must be a positive integer or None")
+        if subagents is not None and not isinstance(subagents, Subagents):
+            raise TypeError("subagents must be a Subagents or None")
         self.compact_at = compact_at
         self.context_window = context_window
+        self.subagents = subagents
         self.tools = tools if isinstance(tools, ToolRegistry) else ToolRegistry(tools)
+        if subagents is not None:
+            self.tools = ToolRegistry([*self.tools, *subagents.tools()], max_result_bytes=self.tools.max_result_bytes)
         self.system_prompt = system_prompt
         self.model = model if model is not None else os.environ.get("OPENROUTER_MODEL", DEFAULT_MODEL)
 
@@ -132,15 +141,18 @@ class Agent:
         window = self._run_window(session, params, windows)
         prepare = (self._preparer(session, params, compactions, windows, streaming=True)
                    if session is not None else None)
+        reported = len(self.subagents.delivered) if self.subagents is not None else 0
         events = stream_agent(self._messages(conversation, window), self.model, self.tools, on_messages=record,
-                              prepare=prepare, **params)
-        with _reporting_errors(compactions):
+                              prepare=prepare, inbox=self._inbox(), **params)
+        with _reporting_errors(compactions), self._reporting_subagents(reported) as subagents:
             for event in events:
-                if event["type"] == "done" and session is not None:
-                    if compact_after_run:
-                        yield from self._compact_if_needed(session, event["result"], params, compactions, windows,
-                                                           streaming=True)
-                    _report(event["result"], compactions)
+                if event["type"] == "done":
+                    if session is not None:
+                        if compact_after_run:
+                            yield from self._compact_if_needed(session, event["result"], params, compactions,
+                                                               windows, streaming=True)
+                        _report(event["result"], compactions)
+                    event["result"].subagents = subagents()
                 yield event
 
     def compact(self, session: Session, **params) -> bool:
@@ -308,8 +320,26 @@ class Agent:
         windows = {} if windows is None else windows
         window = self._run_window(session, params, windows)
         prepare = self._preparer(session, params, compactions, windows) if session is not None else None
-        return run_agent(self._messages(conversation, window), self.model, self.tools, on_messages=record,
-                         prepare=prepare, **params)
+        reported = len(self.subagents.delivered) if self.subagents is not None else 0
+        with self._reporting_subagents(reported) as subagents:
+            result = run_agent(self._messages(conversation, window), self.model, self.tools, on_messages=record,
+                               prepare=prepare, inbox=self._inbox(), **params)
+        result.subagents = subagents()
+        return result
+
+    def _inbox(self):
+        return self.subagents.finished if self.subagents is not None else None
+
+    @contextmanager
+    def _reporting_subagents(self, reported: int):
+        """Yield a function returning the records of subagents reported since `reported`; errors carry them too."""
+        def since() -> list[dict]:
+            return self.subagents.delivered[reported:] if self.subagents is not None else []
+        try:
+            yield since
+        except (APIError, AgentError, KeyboardInterrupt) as error:
+            error.subagents = since()
+            raise
 
     def _messages(self, conversation: list[dict], window: int | None = None) -> list[dict]:
         """The current system prompt, then what the model should see of the conversation."""
@@ -322,7 +352,8 @@ UNANSWERED = "[No answer was given to the request above: it was interrupted or f
 
 def _new_request(session: Session, user: dict) -> list[dict]:
     """Prepend an unanswered-request note when the last non-marker message is `user`."""
-    stored = [item for item in session.get_items() if item["role"] != "compaction"]
+    stored = [item for item in session.get_items()  # a subagent's report is not a request
+              if item["role"] != "compaction" and (item["role"] != "user" or is_request(item))]
     if stored and stored[-1]["role"] == "user":
         return [{"role": "user", "content": UNANSWERED}, user]
     return [user]
@@ -344,8 +375,8 @@ def _reporting_errors(compactions: list[tuple[bool, dict | None]], result: Agent
     try:
         yield
     except (APIError, AgentError, KeyboardInterrupt) as error:
-        if result is not None:
-            error.messages, error.usage = result.messages, result.usage
+        if result is not None:  # the run finished; what followed it failed
+            error.messages, error.usage, error.subagents = result.messages, result.usage, result.subagents
         error.compactions = [usage for _, usage in compactions]
         raise
 

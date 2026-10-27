@@ -4,6 +4,8 @@ from itertools import combinations
 import json
 from pathlib import Path
 import runpy
+import threading
+import time
 
 import pytest
 
@@ -203,9 +205,9 @@ def test_usage_totals_show_unknown_when_any_request_omits_a_field(agent):
     full = run_trial(agent, task(), 1, scripted(reply("5", usage={"prompt_tokens": 2, "completion_tokens": 1,
                                                                   "cost": 0.5})))
     partial = run_trial(agent, task(), 2, scripted(reply("5", usage={"prompt_tokens": 2})))
-    assert usage_totals([full]) == {"requests": 1, "summaries": 0, "prompt_tokens": 2, "completion_tokens": 1,
-                                    "cost": 0.5}
-    assert usage_totals([full, partial]) == {"requests": 2, "summaries": 0, "prompt_tokens": 4,
+    assert usage_totals([full]) == {"requests": 1, "summaries": 0, "subagents": 0, "prompt_tokens": 2,
+                                    "completion_tokens": 1, "cost": 0.5}
+    assert usage_totals([full, partial]) == {"requests": 2, "summaries": 0, "subagents": 0, "prompt_tokens": 4,
                                              "completion_tokens": None, "cost": None}
 
 
@@ -224,7 +226,7 @@ def test_failed_generation_keeps_known_usage_in_report_and_record(agent, tmp_pat
     report = run_eval(agent, [task()], fixture=lambda task, trial: scripted(response), record=path)
     trial = report.tasks[0].trials[0]
     assert trial.outcome == "error"
-    assert usage_totals([trial]) == {"requests": 1, "summaries": 0, **usage}
+    assert usage_totals([trial]) == {"requests": 1, "summaries": 0, "subagents": 0, **usage}
     assert json.loads(path.read_text(encoding="utf-8"))["usage"] == [usage]
     assert "requests 1  prompt tokens 30  completion tokens 10  cost $0.250000" in format_report(report)
 
@@ -374,8 +376,8 @@ def test_each_trial_compacts_in_its_own_session(tmp_path):
     for trial in report.tasks[0].trials:
         assert trial.outcome == "passed" and trial.compactions == [summary]
         assert [m["role"] for m in trial.messages] == ["user", "assistant", "tool", "assistant"]  # no other trial's
-    assert usage_totals(report.tasks[0].trials) == {"requests": 4, "summaries": 2, "prompt_tokens": 3100,
-                                                    "completion_tokens": 62, "cost": 5.0}
+    assert usage_totals(report.tasks[0].trials) == {"requests": 4, "summaries": 2, "subagents": 0,
+                                                    "prompt_tokens": 3100, "completion_tokens": 62, "cost": 5.0}
     assert "requests 4  summaries 2  prompt tokens 3100" in format_report(report)
     assert [json.loads(line)["compactions"] for line in path.read_text().splitlines()] == [[summary], [summary]]
 
@@ -398,7 +400,81 @@ def test_trials_do_not_summarize_after_the_final_answer():
         return reply("5", usage=usage)
     trial = run_trial(agent, task(prompt="Background. " * 100 + "Compute 2 + 3.", max_turns=1), 1, respond)
     assert trial.outcome == "passed" and trial.compactions == []
-    assert usage_totals([trial]) == {"requests": 1, "summaries": 0, **usage}
+    assert usage_totals([trial]) == {"requests": 1, "summaries": 0, "subagents": 0, **usage}
+
+
+def test_a_trials_subagents_are_cancelled_at_its_end_and_their_usage_counts(tmp_path):
+    from agent import Tool
+    from agent.subagents import Subagent, Subagents
+    from agent.tools import cancel_requested
+    started = threading.Event()
+    def long_task():
+        started.set()
+        while not cancel_requested():
+            time.sleep(0.01)
+        return "stopped"
+    child_usage = {"prompt_tokens": 5, "completion_tokens": 1, "cost": 0.5}
+    child_reply = json.dumps({"choices": [{"message": {"role": "assistant", "content": None, "tool_calls": [
+        {"id": "l", "type": "function", "function": {"name": "long", "arguments": "{}"}}]},
+        "finish_reason": "tool_calls"}], "usage": child_usage})
+    child = Agent(model="child", tools=[Tool("long", "Long", {}, long_task)])
+    subagents = Subagents([Subagent("general", "d", child)], chat_fn=lambda **kw: child_reply)
+    parent = Agent(model="parent", tools=ADD, subagents=subagents)
+    spawn = json.dumps({"choices": [{"message": {"role": "assistant", "content": None, "tool_calls": [
+        {"id": "s", "type": "function", "function": {"name": "spawn_agent",
+                                                    "arguments": '{"agent": "general", "task": "T"}'}}]},
+        "finish_reason": "tool_calls"}], "usage": {"prompt_tokens": 1, "completion_tokens": 1, "cost": 1}})
+    def respond(messages, **kwargs):
+        if len(messages) == 1:
+            return spawn
+        assert started.wait(5)  # answer while the child still runs
+        return reply("5", usage={"prompt_tokens": 1, "completion_tokens": 1, "cost": 1})
+    path = tmp_path / "trials.jsonl"
+    report = run_eval(parent, [task()], fixture=lambda t, n: respond, record=path)
+    trial = report.tasks[0].trials[0]
+    assert trial.outcome == "passed" and [child["status"] for child in trial.subagents] == ["cancelled"]
+    assert usage_totals([trial]) == {"requests": 2, "summaries": 0, "subagents": 1, "prompt_tokens": 7,
+                                     "completion_tokens": 3, "cost": 2.5}
+    assert "subagents 1" in format_report(report)
+    assert json.loads(path.read_text())["subagents"][0]["status"] == "cancelled"
+
+
+def test_the_next_trial_starts_only_after_the_last_ones_subagents_stop(tmp_path):
+    from agent.subagents import Subagent, Subagents
+    from agent.compaction import SUMMARY_PROMPT
+    in_request = threading.Event()
+    def child_chat(messages, **kwargs):
+        if messages[0] == {"role": "system", "content": SUMMARY_PROMPT}:
+            return reply("S.", usage={"prompt_tokens": 1, "completion_tokens": 1, "cost": 0.25})
+        in_request.set()
+        time.sleep(0.3)  # still answering when its trial ends
+        return reply("x\ud800", usage={"prompt_tokens": 2, "completion_tokens": 1, "cost": 0.5})
+    child = Agent(model="child")
+    subagents = Subagents([Subagent("general", "d", child)], max_running=1, chat_fn=child_chat)
+    parent = Agent(model="parent", tools=ADD, subagents=subagents)
+    spawn = json.dumps({"choices": [{"message": {"role": "assistant", "content": None, "tool_calls": [
+        {"id": "s", "type": "function", "function": {"name": "spawn_agent",
+                                                    "arguments": '{"agent": "general", "task": "T"}'}}]},
+        "finish_reason": "tool_calls"}], "usage": {"prompt_tokens": 1, "completion_tokens": 1, "cost": 1}})
+    def respond(messages, **kwargs):
+        if len(messages) == 1:
+            return spawn
+        assert in_request.wait(5)
+        return reply("5", usage={"prompt_tokens": 1, "completion_tokens": 1, "cost": 1})
+    path = tmp_path / "trials.jsonl"
+    report = run_eval(parent, [task()], trials=2, fixture=lambda t, n: respond, record=path)
+    for trial in report.tasks[0].trials:  # the second spawn found its slot free
+        assert trial.outcome == "passed" and [child["usage"] for child in trial.subagents] == [
+            [{"prompt_tokens": 2, "completion_tokens": 1, "cost": 0.5}]]
+    lines = [json.loads(line) for line in path.read_text().splitlines()]  # a lone surrogate is escaped
+    assert [line["subagents"][0]["answer"] for line in lines] == ["x\ud800", "x\ud800"]
+
+
+def test_a_childs_summary_requests_count_in_the_totals():
+    trial = run_trial(Agent(model="m"), task(), 1, scripted(reply("5", usage={"prompt_tokens": 1, "cost": 1})))
+    trial.subagents = [{"usage": [{"prompt_tokens": 2, "cost": 1}],
+                        "compactions": [{"prompt_tokens": 3, "cost": 0.25}]}]
+    assert usage_totals([trial])["cost"] == 2.25 and usage_totals([trial])["prompt_tokens"] == 6
 
 
 def test_a_record_holding_a_lone_surrogate_is_written_as_an_escape(agent, tmp_path):

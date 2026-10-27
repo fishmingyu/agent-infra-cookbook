@@ -90,8 +90,9 @@ The checks are in [test_loop.py](../tests/test_loop.py),
 | Build another interface | Consume `Agent.run_stream()` or `stream_agent()` | Render progress; let the runtime record session messages |
 | Supply scripted model responses | Pass `chat_fn` | Return raw Chat Completions JSON or SSE lines, matching the chosen mode |
 | Require a person's approval | `needs_approval` on a `Tool`, and `approve=` on a run | Return `True` only for an explicit yes; anything else rejects the call |
-| Add a sandbox backend | Subclass `Sandbox` and implement `wrap()` | Confine writes and network as the `Policy` says; set `isolated` only if it does, and `filters_domains` only if it routes `Policy.domains` through the proxy |
+| Add a sandbox backend | Subclass `Sandbox` and implement `wrap()`, and `stop_command()` if killing the host process group does not stop a command | Confine writes and network as the `Policy` says; set `isolated` only if it does, and `filters_domains` only if it routes `Policy.domains` through the proxy |
 | Evaluate an agent | A task file, `load_tasks()` and `run_eval()`, with `fixture=` for scripted trials | Name the source in the report; a fixture run tests the harness, not a model |
+| Delegate to other agents | `Subagent` entries in `Subagents`, passed as `Agent(subagents=...)` | Give each child what it needs in its task; make shared tools safe to call from several threads; `close()` when done |
 | Change startup settings | Pass constructor arguments or `Agent.from_files()` overrides | Explicit values replace defaults; file loading is opt-in |
 
 The current transport speaks Chat Completions. Supporting another native protocol

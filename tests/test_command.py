@@ -47,13 +47,13 @@ def test_background_processes_do_not_outlive_the_command(policy):
     assert not marker.exists()
 
 
-def test_an_interrupt_kills_the_command_and_closes_the_sandbox(policy, monkeypatch):
+def test_an_interrupt_kills_the_command_but_keeps_the_sandbox(policy, monkeypatch):
     marker = policy.workspace / "late"
     closed = []
 
     class Recorder(Sandbox):
         def close(self):
-            closed.append(True)  # Docker stops its container: killing docker exec leaves the command running
+            closed.append(True)
 
     def wait(self, timeout=None):
         if timeout is not None:
@@ -64,7 +64,7 @@ def test_an_interrupt_kills_the_command_and_closes_the_sandbox(policy, monkeypat
     monkeypatch.setattr(subprocess.Popen, "wait", wait)
     with pytest.raises(KeyboardInterrupt):
         run(f"sleep 1; touch {marker}", Recorder(), policy)
-    assert closed == [True]
+    assert closed == []  # other agents may still use it; its owner closes it
     time.sleep(1.5)
     assert not marker.exists()
 
@@ -143,3 +143,95 @@ def test_commands_need_a_posix_system(policy, monkeypatch):
         command_tool(Sandbox(), policy)
     with pytest.raises(OSError, match="POSIX"):
         run("ls", Sandbox(), policy)
+
+
+def test_cancelling_the_run_kills_the_command_but_keeps_the_sandbox(policy):
+    import threading
+    marker = policy.workspace / "late"
+    closed, cancel = [], threading.Event()
+
+    class Recorder(Sandbox):
+        def close(self):
+            closed.append(True)
+
+    tools = ToolRegistry([command_tool(Recorder(), policy)])
+    call = {"id": "c", "type": "function", "function": {
+        "name": "run_command", "arguments": json.dumps({"command": f"sleep 1; touch {marker}"})}}
+    threading.Timer(0.2, cancel.set).start()
+    started = time.monotonic()
+    error = json.loads(tools.execute(call, lambda c: True, cancel)["content"])["error"]  # no sandbox: approve
+    assert error["type"] == "Cancelled" and time.monotonic() - started < 0.8
+    assert closed == []  # other agents may still be running commands in it
+    time.sleep(1.5)
+    assert not marker.exists()
+
+
+def test_threads_share_one_domain_proxy(policy, monkeypatch):
+    import threading
+    from agent import sandbox as sandboxes
+    started = []
+
+    class Proxy:
+        def __init__(self, domains):
+            self.domains, self.allow_private = domains, False
+            started.append(self)
+            time.sleep(0.05)  # widen the window in which a second thread could start another
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(sandboxes, "DomainProxy", Proxy)
+    box, wanted = Sandbox(), Policy(policy.workspace, domains=("example.com",))
+    threads = [threading.Thread(target=box._proxy_for, args=(wanted,)) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len(started) == 1
+
+
+@pytest.mark.parametrize("ending", ["finished", "timed_out", "interrupted", "cancelled"])
+def test_the_sandbox_stops_a_command_cut_short_inside_it(policy, monkeypatch, ending):
+    import threading
+    stopped = []
+
+    class Recorder(Sandbox):
+        def stop_command(self, wrapped):
+            stopped.append(wrapped)  # Docker kills it in the container; killing docker exec would not
+
+    command, cancel = ("true", None) if ending == "finished" else ("sleep 5", threading.Event())
+    if ending == "interrupted":
+        real_wait = subprocess.Popen.wait
+        def wait(self, timeout=None):
+            if timeout is not None:
+                raise KeyboardInterrupt
+            return real_wait(self)
+        monkeypatch.setattr(subprocess.Popen, "wait", wait)
+    if ending == "cancelled":
+        threading.Timer(0.2, cancel.set).start()
+    tools = ToolRegistry([command_tool(Recorder(), policy)])
+    call = {"id": "c", "type": "function", "function": {"name": "run_command", "arguments": json.dumps(
+        {"command": command, "timeout": 0.3 if ending == "timed_out" else 10})}}
+    if ending == "interrupted":
+        with pytest.raises(KeyboardInterrupt):
+            tools.execute(call, lambda c: True, cancel)
+    else:
+        tools.execute(call, lambda c: True, cancel)
+    assert stopped == ([] if ending == "finished" else [["/bin/sh", "-c", command]])
+
+
+def test_a_failing_stop_does_not_hide_the_interrupt(policy, monkeypatch):
+    class Broken(Sandbox):
+        def stop_command(self, wrapped):
+            raise subprocess.TimeoutExpired(["docker", "exec"], 30)  # a hung docker daemon
+
+    real_wait = subprocess.Popen.wait
+    def wait(self, timeout=None):
+        if timeout is not None:
+            raise KeyboardInterrupt
+        return real_wait(self)
+    monkeypatch.setattr(subprocess.Popen, "wait", wait)
+    tools = ToolRegistry([command_tool(Broken(), policy)])
+    call = {"id": "c", "type": "function", "function": {"name": "run_command", "arguments": '{"command": "sleep 5"}'}}
+    with pytest.raises(KeyboardInterrupt):
+        tools.execute(call, lambda c: True)

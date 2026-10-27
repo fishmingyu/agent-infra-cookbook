@@ -35,7 +35,9 @@ Tool execution failures become feedback so the model can correct a call.
 `messages`, excluding the failed response. Passing this history to `run_agent()`
 preserves the results of tools already executed. A `KeyboardInterrupt` carries
 the same two fields; during tool calls, it first records the interrupted batch,
-as [sessions](sessions.md#recording-and-recovery) describes. They also carry `usage`, shaped
+as [sessions](sessions.md#recording-and-recovery) describes. `cancel`, a
+`threading.Event`, stops a run from another thread the same way and raises
+`Cancelled`. They also carry `usage`, shaped
 like `AgentResult.usage`: one entry per response received, including a response
 that then failed its checks (a refusal, a truncated answer, or calls on the last
 permitted turn), plus usage retained in an error's `partial` response.
@@ -50,7 +52,8 @@ Passing `stream=` (even `False`) raises `TypeError`, matching `chat()`.
 Multiple-choice requests are unsupported.
 
 `AgentResult` contains `content` (string), `messages`, `turns`, `usage` (one entry
-per response), and the final response's `model` and `reasoning`. The printed
+per response), and the final response's `model` and `reasoning`; an `Agent` with
+[subagents](../phase5-subagents.md) also fills `subagents`. The printed
 summary adds token usage and cost across every turn and any compaction request.
 A total field is shown as `?` if a request omits it; known partial cost is not
 presented as full cost.
@@ -59,7 +62,9 @@ Pass `chat_fn` to supply scripted responses. `on_messages` receives each
 completed batch for storage; exceptions from that callback propagate.
 `prepare(history, usage, models)` is a generator called before every request;
 `models` names the model of each response so far, which a router can vary. It
-may yield events and returns the messages to send. Session runs use it to send a
+may yield events and returns the messages to send. `inbox()`, also called before
+every request, returns messages to add to the history first, such as subagent
+notifications; they are handed to `on_messages` as a batch. Session runs use it to send a
 compacted view, while the loop's own history, the result and errors keep every
 message. Session runs also set `compacted`, `compactions` and `compaction_usage`
 on the result; see the [compaction

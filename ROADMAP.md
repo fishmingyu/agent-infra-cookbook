@@ -36,5 +36,5 @@ Work in this order, following the [design criteria](docs/design.md#criteria-for-
 - [x] [Sandbox & safety](docs/phase5-safety.md): execution boundaries and URL policies at the tool layer
 - [x] [Context control](docs/phase4-context.md#compact-a-long-conversation): checks before model requests and window-aware compaction budgets
 - [x] [Cancellation](docs/reference/sessions.md#recording-and-recovery): Ctrl+C stops a request; an interrupted batch keeps finished results and marks the other calls `Interrupted`
-- [ ] Subagents: separate child history, bounded execution and explicit results returned to the parent
+- [x] [Subagents](docs/phase5-subagents.md): background children with separate history, bounded execution and results reported to the parent
 - [ ] MCP client: adapt external tools to the registry with explicit connection and timeout ownership

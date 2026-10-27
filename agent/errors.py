@@ -14,7 +14,8 @@ Invalid arguments raise TypeError or ValueError instead.
 
     AgentError                    the model stopped without completing the task
     ├── MaxTurnsExceeded          the model request budget was exhausted
-    └── ContextLimitExceeded      the request did not fit the model's context window
+    ├── ContextLimitExceeded      the request did not fit the model's context window
+    └── Cancelled                 the run's `cancel` event was set
 """
 
 import http.client
@@ -36,6 +37,7 @@ class APIError(Exception):
     messages: list[dict] | None = None
     usage: list[dict | None] | None = None
     compactions: list[dict | None] | None = None  # set by Agent: the session run's summary requests
+    subagents: list[dict] | None = None  # set by Agent: records of subagents reported during the run
     partial: dict | None = None
 
 
@@ -90,6 +92,7 @@ class AgentError(Exception):
     messages: list[dict] | None = None
     usage: list[dict | None] | None = None
     compactions: list[dict | None] | None = None  # set by Agent: the session run's summary requests
+    subagents: list[dict] | None = None  # set by Agent: records of subagents reported during the run
 
 
 class MaxTurnsExceeded(AgentError):
@@ -102,6 +105,10 @@ class MaxTurnsExceeded(AgentError):
         super().__init__(f"agent did not finish within {max_turns} model turns")
         self.messages = messages
         self.pending_calls = pending_calls if pending_calls is not None else []
+
+
+class Cancelled(AgentError):
+    """The run's `cancel` event was set, as another thread does to stop it; see `run_agent()`."""
 
 
 class ContextLimitExceeded(AgentError):

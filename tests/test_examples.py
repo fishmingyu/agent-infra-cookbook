@@ -138,3 +138,33 @@ def test_observe_example_prints_what_its_recipe_shows(capsys):
     recipe = (Path(__file__).resolve().parent.parent / "docs" / "recipes" / "observe-and-store.md").read_text()
     shown = re.search(r"```text\n(.*?)\n```", recipe, re.S).group(1)
     assert capsys.readouterr().out.rstrip("\n") == shown
+
+
+SUBAGENTS_OUTPUT = """\
+(agent-2 completed: Text B has 3 words.)
+(agent-1 completed: Text A has 4 words.)
+notification: [Subagent finished] {"id": "agent-2", "agent": "counter", "status": "completed", "answer": "Text B has 3 words."}
+agent-1: 'Count the words in text A: the quick brown fox' -> 'Text A has 4 words.', 1 request(s)
+agent-2: 'Count the words in text B: jumps over dogs' -> 'Text B has 3 words.', 1 request(s)
+---- conversation ----
+{"role": "assistant", "content": null, "tool_calls": [{"id": "spawn_agent-0", "type": "function", "function": {"name": "spawn_agent", "arguments": "{\\"agent\\": \\"counter\\", \\"task\\": \\"Count the words in text A: the quick brown fox\\"}"}}, {"id": "spawn_agent-1", "type": "function", "function": {"name": "spawn_agent", "arguments": "{\\"agent\\": \\"counter\\", \\"task\\": \\"Count the words in text B: jumps over dogs\\"}"}}]}
+{"role": "tool", "tool_call_id": "spawn_agent-0", "content": "{\\"id\\": \\"agent-1\\", \\"status\\": \\"running\\"}"}
+{"role": "tool", "tool_call_id": "spawn_agent-1", "content": "{\\"id\\": \\"agent-2\\", \\"status\\": \\"running\\"}"}
+{"role": "assistant", "content": null, "tool_calls": [{"id": "wait_agent-0", "type": "function", "function": {"name": "wait_agent", "arguments": "{\\"id\\": \\"agent-1\\", \\"timeout\\": 10}"}}]}
+{"role": "tool", "tool_call_id": "wait_agent-0", "content": "{\\"id\\": \\"agent-1\\", \\"agent\\": \\"counter\\", \\"status\\": \\"completed\\", \\"answer\\": \\"Text A has 4 words.\\"}"}
+{"role": "assistant", "content": "Text A has 4 words and text B has 3, so 7 in all."}
+---- final answer ----
+content:        Text A has 4 words and text B has 3, so 7 in all.
+model turns:    3
+---- task summary ----
+model:          offline
+finish_reason:  stop
+tokens:         250 in, 50 out
+cost:           $0.0005000
+"""
+
+
+def test_subagents_example_waits_for_one_child_and_hears_from_the_other(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["examples.10_subagents"])
+    runpy.run_module("examples.10_subagents", run_name="__main__")
+    assert capsys.readouterr().out == SUBAGENTS_OUTPUT

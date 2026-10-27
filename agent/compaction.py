@@ -19,6 +19,7 @@ import json
 from typing import Callable
 
 from agent.extract import content_text, extract_response
+from agent.subagents import NOTIFICATION
 from agent.tools import truncate_middle
 
 SUMMARY_PROMPT = """You are compacting a conversation so that it can continue within a limited context window.
@@ -60,6 +61,13 @@ def budgets(window: int | None) -> tuple[int, int]:
             max(1, min(REQUEST_TOKENS, int(window * REQUEST_SHARE))))
 
 
+def is_request(item: dict) -> bool:
+    """A user message that asks for something, not a notice the runtime adds within a turn,
+    such as a subagent's report: a turn starts at a request."""
+    content = item.get("content")
+    return item["role"] == "user" and not (isinstance(content, str) and content.startswith(NOTIFICATION))
+
+
 def model_view(items: list[dict], window: int | None = None) -> list[dict]:
     """The messages a model should see for stored `items`: everything, or the latest compaction's view."""
     return _view(items, window)[0]
@@ -76,12 +84,12 @@ def _view(items: list[dict], window: int | None) -> tuple[list[dict], int]:
     start = len(before) - marker["keep"]
     kept = before[start:]
     head = [{"role": "user", "content": f"{SUMMARY_PREFIX}\n\n{marker['summary']}"}]
-    if kept and kept[0]["role"] != "user":  # the cut fell inside a turn: repeat its request
-        request = next((item for item in reversed(before[:start]) if item["role"] == "user"), None)
+    if kept and not is_request(kept[0]):  # the cut fell inside a turn: repeat its request
+        request = next((item for item in reversed(before[:start]) if is_request(item)), None)
         if request is not None:  # stored sessions always have one; see session._validate_marker
             head.append(_shortened(request, request_tokens))
         kept = _fitted(kept, keep_tokens)
-    elif kept and all(item["role"] != "user" for item in kept[1:]) and estimate_tokens(kept) > keep_tokens:
+    elif kept and not any(is_request(item) for item in kept[1:]) and estimate_tokens(kept) > keep_tokens:
         kept = [_shortened(kept[0], request_tokens), *kept[1:]]  # a single kept turn over the budget
     return [*head, *kept, *items[last + 1:]], len(head)
 
@@ -125,7 +133,7 @@ def split_point(view: list[dict], synthetic: int = 0, window: int | None = None)
     tail = [0] * (len(view) + 1)
     for index in range(len(view) - 1, -1, -1):
         tail[index] = tail[index + 1] + estimate_tokens([view[index]])
-    users = [i for i in range(synthetic, len(view)) if view[i]["role"] == "user"]
+    users = [i for i in range(synthetic, len(view)) if is_request(view[i])]
     fitting = [i for i in users if tail[i] <= keep_tokens]
     answered = view[-1]["role"] == "assistant" and not view[-1].get("tool_calls")
     if fitting:

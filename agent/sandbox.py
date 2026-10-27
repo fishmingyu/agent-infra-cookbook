@@ -24,6 +24,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -72,6 +74,7 @@ class Sandbox:
     isolated = False         # True when the backend confines writes and network access
     filters_domains = False  # True when it can limit the network to Policy.domains
     _proxy = None
+    _proxy_lock = threading.Lock()  # subagents can start commands from several threads
 
     def available(self) -> bool:
         return True
@@ -79,6 +82,10 @@ class Sandbox:
     def wrap(self, argv: list[str], policy: Policy, *, timeout: float) -> list[str]:
         """The argv that runs `argv` here; `timeout` is for backends that enforce it themselves."""
         return list(argv)
+
+    def stop_command(self, wrapped: list[str]) -> None:
+        """Stop what `wrapped` started where killing its host process group does not reach,
+        as in a container, leaving the sandbox's other commands running. Nothing to do here."""
 
     def close(self) -> None:
         """Release what the backend holds, such as a container or a domain proxy."""
@@ -89,10 +96,11 @@ class Sandbox:
     def _proxy_for(self, policy: Policy) -> DomainProxy:
         """The proxy for the policy's domains: started on first use, replaced when they change."""
         wanted = (policy.domains, _allow_private.get())
-        if self._proxy is None or (self._proxy.domains, self._proxy.allow_private) != wanted:
-            Sandbox.close(self)
-            self._proxy = DomainProxy(policy.domains)
-        return self._proxy
+        with self._proxy_lock:
+            if self._proxy is None or (self._proxy.domains, self._proxy.allow_private) != wanted:
+                Sandbox.close(self)
+                self._proxy = DomainProxy(policy.domains)
+            return self._proxy
 
 
 # Unix sockets live here: session buses, docker.sock, and on WSL the interop that starts
@@ -328,6 +336,7 @@ class Seatbelt(Sandbox):
 
 
 DEFAULT_DOCKER_IMAGE = "python:3.12-slim"
+COMMAND_MARKER = "AGENT_INFRA_COOKBOOK_COMMAND"  # an environment variable naming each command in a container
 DOCKER_LABEL = "agent-infra-cookbook"
 
 
@@ -351,25 +360,39 @@ class Docker(Sandbox):
         self.binary = binary
         self._container = None
         self._policy = None
+        self._lock = threading.RLock()  # subagents can start commands from several threads
 
     def available(self) -> bool:
         return shutil.which(self.binary) is not None and _succeeds([self.binary, "version"])
 
     def wrap(self, argv: list[str], policy: Policy, *, timeout: float) -> list[str]:
-        if self._container is None or policy != self._policy or not self._running():
-            self.close()
-            self._container = self._start(policy)
-            self._policy = policy
+        with self._lock:
+            if self._container is None or policy != self._policy or not self._running():
+                self.close()
+                self._container = self._start(policy)
+                self._policy = policy
         # A second after the host gives up, so the host always reports the timeout;
-        # whole seconds, since busybox timeout takes no fractions.
-        return [self.binary, "exec", "-w", str(policy.workspace), self._container,
-                "timeout", "-s", "KILL", str(math.ceil(timeout) + 1), *argv]
+        # whole seconds, since busybox timeout takes no fractions. The marker, inherited
+        # by everything the command starts, lets stop_command() find it in the container.
+        return [self.binary, "exec", "-e", f"{COMMAND_MARKER}={uuid.uuid4().hex}", "-w", str(policy.workspace),
+                self._container, "timeout", "-s", "KILL", str(math.ceil(timeout) + 1), *argv]
+
+    def stop_command(self, wrapped: list[str]) -> None:
+        """Kill the processes in the container that carry this command's marker: killing docker exec
+        does not stop them, and stopping the container would stop other agents' commands too."""
+        marker = next((value for value in wrapped if value.startswith(f"{COMMAND_MARKER}=")), None)
+        container = self._container
+        if marker is None or container is None:
+            return
+        subprocess.run([self.binary, "exec", container, "/bin/sh", "-c", stop_script(marker)],
+                       capture_output=True, timeout=30)
 
     def close(self) -> None:
         super().close()
-        if self._container is not None:
-            subprocess.run([self.binary, "stop", "-t", "0", self._container], capture_output=True, timeout=60)
-            self._container = None
+        with self._lock:
+            if self._container is not None:
+                subprocess.run([self.binary, "stop", "-t", "0", self._container], capture_output=True, timeout=60)
+                self._container = None
 
     def _running(self) -> bool:
         result = subprocess.run([self.binary, "inspect", "-f", "{{.State.Running}}", self._container],
@@ -397,6 +420,14 @@ class Docker(Sandbox):
         if result.returncode != 0:
             raise OSError(f"cannot start a {self.image} container: {result.stderr.strip()}")
         return result.stdout.strip()
+
+
+def stop_script(marker: str) -> str:
+    """A /bin/sh script that kills every process whose environment holds `marker`, read from /proc."""
+    return ('for f in /proc/[0-9]*/environ; do '
+            f'if tr "\\0" "\\n" < "$f" 2>/dev/null | grep -qx "{marker}"; then '
+            'p=${f#/proc/}; kill -KILL "${p%/environ}"; fi; '
+            'done 2>/dev/null; true')
 
 
 def choose(name: str = "auto", *, docker_image: str = DEFAULT_DOCKER_IMAGE) -> Sandbox:

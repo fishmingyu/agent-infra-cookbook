@@ -7,7 +7,7 @@ import time
 import pytest
 
 from agent.command import run
-from agent.sandbox import DEFAULT_DOCKER_IMAGE, DOCKER_LABEL, Docker, Policy, choose
+from agent.sandbox import COMMAND_MARKER, DEFAULT_DOCKER_IMAGE, DOCKER_LABEL, Docker, Policy, choose
 
 
 def contains(args, part):
@@ -44,8 +44,20 @@ def test_the_container_is_started_once_and_reused(tmp_path, docker):
     second = sandbox.wrap(["/bin/sh", "-c", "pwd"], policy, timeout=2.5)
     assert [call[1] for call in docker.calls] == ["run", "inspect"]
     # A second later than the host's own timeout, which therefore always reports it; whole seconds for busybox.
-    assert first == ["docker", "exec", "-w", ws, "c1", "timeout", "-s", "KILL", "11", "/bin/sh", "-c", "ls"]
+    assert first[:3] + first[4:] == ["docker", "exec", "-e", "-w", ws, "c1", "timeout", "-s", "KILL", "11",
+                                     "/bin/sh", "-c", "ls"]
     assert second[-4:] == ["4", "/bin/sh", "-c", "pwd"]
+    markers = [first[3], second[3]]  # one per command, inherited by what it starts
+    assert all(marker.startswith(f"{COMMAND_MARKER}=") for marker in markers) and markers[0] != markers[1]
+
+
+def test_stopping_a_command_kills_only_the_processes_with_its_marker(tmp_path, docker):
+    sandbox, policy = Docker(), Policy(tmp_path)
+    wrapped = sandbox.wrap(["/bin/sh", "-c", "sleep 60"], policy, timeout=60)
+    sandbox.stop_command(wrapped)
+    stop = docker.calls[-1]
+    assert stop[:5] == ["docker", "exec", "c1", "/bin/sh", "-c"] and wrapped[3] in stop[5]
+    assert [call[1] for call in docker.calls].count("stop") == 0  # the container keeps running
 
 
 def test_run_arguments_follow_a_read_only_offline_policy(tmp_path, docker):
@@ -145,8 +157,8 @@ def test_docker_confines_writes_and_network_and_cleans_up(tmp_path):
 
 
 @pytest.mark.skipif(not _image_present(), reason=f"docker with {DEFAULT_DOCKER_IMAGE} is not available")
-def test_an_interrupt_stops_the_command_in_the_container(tmp_path, monkeypatch):
-    sandbox = Docker()
+def test_an_interrupt_stops_the_command_but_not_the_container(tmp_path, monkeypatch):
+    sandbox, marker = Docker(), tmp_path / "late"
     real_wait = subprocess.Popen.wait
     interrupts = []
 
@@ -158,14 +170,34 @@ def test_an_interrupt_stops_the_command_in_the_container(tmp_path, monkeypatch):
         return real_wait(self) if timeout is None else real_wait(self, timeout)
 
     try:
-        run("true", sandbox, Policy(tmp_path))  # start the container before patching
+        policy = Policy(tmp_path, writable=True)
+        run("true", sandbox, policy)  # start the container before patching
         container = sandbox._container
         monkeypatch.setattr(subprocess.Popen, "wait", wait)
         with pytest.raises(KeyboardInterrupt):
-            run("sleep 60", sandbox, Policy(tmp_path))
+            run(f"sleep 3; touch {marker}", sandbox, policy)
         monkeypatch.undo()
+        time.sleep(3)
+        assert not marker.exists()  # stopped in the container, not left to its timeout
         running = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", container],
                                  capture_output=True, text=True).stdout.strip()
-        assert running != "true"  # stopped (or already removed), so the command is gone
+        assert running == "true"  # other agents may still use it
     finally:
         sandbox.close()
+
+
+@pytest.mark.skipif(not os.path.isdir("/proc/self"), reason="needs /proc, as inside a Linux container")
+def test_the_stop_script_kills_only_processes_with_the_marker():
+    from agent.sandbox import stop_script
+    env = {**os.environ, COMMAND_MARKER: "marked-1"}
+    marked = subprocess.Popen(["/bin/sh", "-c", "sleep 30 & wait"], env=env)
+    other = subprocess.Popen(["sleep", "30"], env={**os.environ, COMMAND_MARKER: "marked-2"})
+    try:
+        time.sleep(0.3)
+        subprocess.run(["/bin/sh", "-c", stop_script(f"{COMMAND_MARKER}=marked-1")], timeout=10)
+        assert marked.wait(5) is not None  # it and its child carry the marker
+        assert other.poll() is None
+    finally:
+        for process in (marked, other):
+            process.kill()
+            process.wait()

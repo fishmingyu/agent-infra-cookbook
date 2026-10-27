@@ -139,14 +139,16 @@ request omits the field.
 When a trial compacts, `summaries` follows `requests` and counts the summary
 requests that [sessions](reference/sessions.md#compaction-trigger) describes;
 their tokens and cost are part of the totals. Each record lists their usage in
-`compactions`.
+`compactions`. An agent with [subagents](phase5-subagents.md#usage-and-records)
+adds `subagents N`, and its children's requests and summaries to the totals.
 
 ## Records
 
 `record=path` appends one JSON line per finished trial, before the next starts,
 so an interrupted evaluation keeps the trials it completed. Besides the outcome,
-answer, failed checks, error, turns, usage, summary usage and duration, each
-line holds the trial's conversation, as τ-bench and Inspect AI keep theirs. Text
+answer, failed checks, error, turns, usage, summary usage, the records of its
+subagents, with their own usage and summary usage, and duration, each line
+holds the trial's conversation, as τ-bench and Inspect AI keep theirs. Text
 UTF-8 cannot hold, such as a lone surrogate, is written as a `\uXXXX` escape:
 
 - `messages` is the history the run produced: the system prompt, if the agent
@@ -171,7 +173,8 @@ Running again adds new lines, and the report covers only the current run.
 
 - Checks read the final answer only. They do not check which tools ran, what
   a tool changed, or whether the answer was reached for the right reason.
-- Trials run one at a time. There is no retry of errors and no concurrency.
+- Trials run one at a time, with no retry of errors; only a trial's own
+  subagents run alongside it.
 - No one approves calls during an evaluation: a tool marked `needs_approval`,
   such as `run_command` without an isolating sandbox, is rejected and the
   model receives `Rejected`.
@@ -179,8 +182,9 @@ Running again adds new lines, and the report covers only the current run.
   pages or command output; keep them where that content may be stored.
 - Live results depend on the model, its temperature and the provider;
   three trials make a coarse estimate.
-- Usage covers the agent's requests and summary requests made before a model
-  request; no summary is requested after the final answer.
+- Usage covers the agent's requests, summary requests made before a model
+  request, and the requests of its [subagents](phase5-subagents.md#usage-and-records);
+  no summary is requested after the final answer.
 - A task version is a label. Nothing detects a changed task whose version was
   not changed.
 
