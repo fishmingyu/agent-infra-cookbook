@@ -213,7 +213,7 @@ def main(argv: list[str] | None = None) -> int:
                              "approval unless a server is trusted")
     parser.add_argument("--subagents", action="store_true",
                         help="let the agent start background copies of itself with spawn_agent, and wait for or "
-                             "cancel them; they cannot ask for approval")
+                             "cancel them; they cannot ask for approval, so they get no tool that always needs it")
     parser.add_argument("--docker-image", default=DEFAULT_DOCKER_IMAGE,
                         help=f"image for --sandbox docker (default: {DEFAULT_DOCKER_IMAGE})")
     args = parser.parse_args(argv)
@@ -241,7 +241,9 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"MCP server {server.name}: {len(server.tools())} tools"
                       + ("" if server.trusted else "; each call needs approval"))
         if args.subagents:
-            child = Agent(model=agent.model, tools=agent.tools, system_prompt=agent.system_prompt,
+            # a child cannot ask for approval, so a tool that always needs it would only be rejected
+            usable = ToolRegistry([tool for tool in agent.tools if tool.needs_approval is not True])
+            child = Agent(model=agent.model, tools=usable, system_prompt=agent.system_prompt,
                           context_window=args.context_window)
             subagents = Subagents([Subagent("general", "a copy of you with the same tools, for a separate task",
                                             child)], max_turns=args.max_turns, on_finish=_announce)

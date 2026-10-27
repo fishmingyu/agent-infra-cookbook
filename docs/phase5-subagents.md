@@ -142,7 +142,9 @@ totals, while `requests` and `summaries` count the parent's.
 ## CLI
 
 `python -m agent --subagents` lets the agent start copies of itself, with the
-same model, tools and system prompt, as the subagent `general`. When one stops,
+same model, tools and system prompt, as the subagent `general`; tools that
+always need approval, such as an untrusted [MCP server](phase5-mcp.md)'s, are
+left out, since a child's calls to them would only be rejected. When one stops,
 the CLI prints `(Subagent agent-1 completed; the agent receives its result with
 its next request.)`. After Ctrl+C it names the children still running, such as
 `1 subagent still running (agent-1); /cancel stops them.`; `/cancel` stops them

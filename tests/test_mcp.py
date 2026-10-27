@@ -166,6 +166,28 @@ def test_invalid_server_entries_are_rejected(tmp_path, spec, error):
         McpServers.from_file(path)
 
 
+def test_variables_in_a_file_are_expanded_from_the_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("FAKE_DIR", "/opt/fake")
+    monkeypatch.setenv("FAKE_EMPTY", "")
+    monkeypatch.setenv("FAKE_TOKEN", "secret-2")
+    monkeypatch.delenv("FAKE_UNSET", raising=False)
+    path = tmp_path / "mcp.json"
+    path.write_text(json.dumps({"mcpServers": {
+        "local": {"command": "${FAKE_DIR}/bin/server", "args": ["--level=${FAKE_UNSET:-info}"],
+                  "env": {"A": "${FAKE_EMPTY:-fallback}", "B": "${FAKE_EMPTY}", "C": "$FAKE_DIR"},
+                  "cwd": "${FAKE_DIR}"},
+        "web": {"type": "http", "url": "https://${FAKE_UNSET:-mcp.example.com}/mcp",
+                "headers": {"Authorization": "Bearer ${FAKE_TOKEN}"}}}}))
+    local, web = McpServers.from_file(path).servers
+    assert local.command == "/opt/fake/bin/server" and local.args == ["--level=info"]
+    assert local.env == {"A": "fallback", "B": "", "C": "$FAKE_DIR"}  # only the braced form is expanded
+    assert local.cwd == "/opt/fake"
+    assert web.url == "https://mcp.example.com/mcp" and web.headers == {"Authorization": "Bearer secret-2"}
+    path.write_text(json.dumps({"mcpServers": {"local": {"command": "x", "args": ["${FAKE_UNSET}"]}}}))
+    with pytest.raises(ConfigError, match="FAKE_UNSET is not set and has no default"):
+        McpServers.from_file(path)
+
+
 def test_closing_ends_the_servers_process_group(started):
     server = started()
     server.close()
@@ -267,6 +289,10 @@ class FakeHttp:
                     return self._json(fake.result(message["id"], f"in session {session}"))
                 if tool == "slow":
                     return self._events([("slow-1", None)], then=lambda: time.sleep(3) or [])
+                if tool == "gateway":
+                    return self._send(502, b"<html><body><h1>502 Bad Gateway</h1></body></html>", kind="text/html")
+                if tool == "refuse":
+                    return self._send(403, b"this token cannot call refuse", kind="text/plain")
 
             def _send(self, status, body, session=None, kind="application/json"):
                 self.send_response(status)
@@ -389,6 +415,15 @@ def test_a_bearer_token_comes_from_the_environment(http, monkeypatch):
     monkeypatch.delenv("FAKE_MCP_TOKEN")
     with pytest.raises(McpError, match="FAKE_MCP_TOKEN is not set"):
         server.call("echo", {})
+
+
+def test_an_http_error_quotes_a_text_body_but_not_a_web_page(http):
+    fake, server = http()
+    with pytest.raises(McpError) as error:
+        server.call("gateway", {})
+    assert str(error.value) == "MCP server web answered HTTP 502"
+    with pytest.raises(McpError, match="HTTP 403: this token cannot call refuse"):
+        server.call("refuse", {})
 
 
 def test_http_servers_are_read_from_a_claude_style_file(tmp_path):

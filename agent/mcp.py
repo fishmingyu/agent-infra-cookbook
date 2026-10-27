@@ -40,9 +40,12 @@ POLL = 0.1  # seconds between checks of the run's cancel event
 NAME_LIMIT = 64  # tool names the chat APIs accept: [A-Za-z0-9_-]{1,64}
 STDERR_KEPT = 4000  # bytes of the server's stderr kept for error messages
 HTTP_ERROR_KEPT = 500  # characters of an HTTP error body kept for error messages
+QUOTED_ERROR_TYPES = ("application/json", "text/plain")  # an HTML error page is not quoted
 COMMON_FIELDS = {"type", "startup_timeout", "call_timeout", "trusted", "enabled_tools", "disabled_tools"}
 SERVER_FIELDS = {"stdio": COMMON_FIELDS | {"command", "args", "env", "cwd"},
                  "http": COMMON_FIELDS | {"url", "headers", "bearer_token_env_var"}}
+EXPANDED_FIELDS = {"command", "args", "env", "url", "headers", "cwd"}  # Claude Code's fields, and cwd
+VARIABLE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(:-[^}]*)?\}")
 
 
 class McpError(Exception):
@@ -425,7 +428,9 @@ class McpServer:
             response = _opener.open(request, timeout=timeout)
         except urllib.error.HTTPError as error:
             with error:
-                text = error.read(HTTP_ERROR_KEPT).decode("utf-8", errors="replace").strip()
+                kind = error.headers.get_content_type() if error.headers is not None else ""
+                text = (error.read(HTTP_ERROR_KEPT).decode("utf-8", errors="replace").strip()
+                        if kind in QUOTED_ERROR_TYPES else "")
             if error.code == 404 and "MCP-Session-Id" in headers:
                 raise _Expired() from None
             if verb == "DELETE" and error.code == 405:
@@ -528,6 +533,26 @@ def result_text(result: dict) -> str:
     return "\n".join(parts)
 
 
+def expand(value, server: str):
+    """`${VAR}` and `${VAR:-default}` replaced from this process's environment in a string, the
+    strings of a list or the values of an object, as Claude Code expands .mcp.json. As in a shell,
+    the default also replaces an empty value; a variable without one must be set."""
+    if isinstance(value, list):
+        return [expand(item, server) for item in value]
+    if isinstance(value, dict):
+        return {key: expand(item, server) for key, item in value.items()}
+    if not isinstance(value, str):
+        return value
+    def replace(match):
+        found = os.environ.get(match[1])
+        if match[2] is not None and not found:
+            return match[2][2:]
+        if found is None:
+            raise ValueError(f"MCP server {server}: the variable {match[1]} is not set and has no default")
+        return found
+    return VARIABLE.sub(replace, value)
+
+
 class McpServers:
     """Several servers started and closed together; a `with` block closes them."""
 
@@ -540,7 +565,7 @@ class McpServers:
     @classmethod
     def from_file(cls, path: str | Path) -> "McpServers":
         """Read `{"mcpServers": {name: {command, args, env, ...} or {"type": "http", url, headers, ...}}}`,
-        the format of Claude Code's .mcp.json."""
+        the format of Claude Code's .mcp.json, expanding `${VAR}` in command, args, env, cwd, url and headers."""
         try:
             data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
             if not isinstance(data, dict) or not isinstance(data.get("mcpServers"), dict):
@@ -556,7 +581,8 @@ class McpServers:
                 unknown = set(spec) - SERVER_FIELDS[kind]
                 if unknown:
                     raise ValueError(f"MCP server {name} has unknown fields: {', '.join(sorted(unknown))}")
-                spec = {key: value for key, value in spec.items() if key != "type"}
+                spec = {key: expand(value, name) if key in EXPANDED_FIELDS else value
+                        for key, value in spec.items() if key != "type"}
                 servers.append(McpServer(name, **spec))
             return cls(servers)
         except (OSError, ValueError, TypeError) as error:

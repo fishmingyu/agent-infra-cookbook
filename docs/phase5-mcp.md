@@ -69,6 +69,12 @@ seconds, `trusted`, `enabled_tools` and `disabled_tools`. `"type": "sse"`, the
 deprecated HTTP+SSE transport, another type, or an unknown field is rejected
 rather than ignored. From code, `McpServer("docs", url=...)` reaches an HTTP
 server.
+As in Claude Code, `${VAR}` and `${VAR:-default}` in `command`, `args`, `env`,
+`url` and `headers`, and here in `cwd` too, are replaced from this process's
+environment, so a header
+can read `"Authorization": "Bearer ${DOCS_TOKEN}"`. The default also replaces an
+empty value, as in a shell; a variable without a default must be set, or the
+file is rejected.
 `McpServers.start()` starts the servers in order; if one fails, those already
 started are closed and the error is raised.
 
@@ -136,7 +142,13 @@ invocations". Its annotations decide only for a server marked `"trusted":
 true`: a tool with `readOnlyHint` and without `destructiveHint` then runs
 unasked, as Codex decides in its automatic mode. Annotations from an unknown
 server prove nothing, so they are ignored. Without an `approve` callback, as in
-an evaluation or a subagent, those calls are rejected.
+an evaluation or a subagent, those calls are rejected; the CLI gives its
+subagents no tool that always needs approval.
+
+Approval covers calls, not what the model reads. A server's tool names,
+descriptions and schemas reach the model as the server wrote them, and so do its
+results: like annotations, they can say anything, including instructions to
+call other tools. Connect servers you would trust to run code on your machine.
 
 ## Timeouts and stopping
 
@@ -146,7 +158,7 @@ an evaluation or a subagent, those calls are rejected.
 | the run's `cancel` event is set | `notifications/cancelled`; the call fails with `Cancelled` within a tenth of a second |
 | Ctrl+C while waiting | `notifications/cancelled`; the interrupt propagates as [sessions](reference/sessions.md#recording-and-recovery) describes |
 | the server exits | waiting calls fail with `McpError` naming the end of its stderr; later calls fail as "not running" |
-| an HTTP error or a lost connection | the call fails with `McpError` naming the status and the start of the body |
+| an HTTP error or a lost connection | the call fails with `McpError` naming the status, and the start of the body if it is JSON or plain text |
 
 A late answer to a cancelled request is ignored. A server that exits is not
 restarted, as Claude Code does not restart stdio servers.
@@ -167,7 +179,6 @@ restarted, as Claude Code does not restart stdio servers.
   ignored.
 - The server inherits this process's environment, API keys included; it runs
   outside any [sandbox](phase5-safety.md), with the user's permissions.
-- No `${VAR}` expansion in the file.
 
 ## Design notes
 
