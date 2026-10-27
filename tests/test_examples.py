@@ -168,3 +168,30 @@ def test_subagents_example_waits_for_one_child_and_hears_from_the_other(monkeypa
     monkeypatch.setattr("sys.argv", ["examples.10_subagents"])
     runpy.run_module("examples.10_subagents", run_name="__main__")
     assert capsys.readouterr().out == SUBAGENTS_OUTPUT
+
+
+MCP_OUTPUT = """\
+server: example 1.0, protocol 2025-11-25
+tool: mcp__example__word_count
+tool: mcp__example__shout  (asks first)
+asked to approve: ['mcp__example__shout']
+---- conversation ----
+{"role": "assistant", "content": null, "tool_calls": [{"id": "mcp__example__word_count", "type": "function", "function": {"name": "mcp__example__word_count", "arguments": "{\\"text\\": \\"the quick brown fox\\"}"}}, {"id": "mcp__example__shout", "type": "function", "function": {"name": "mcp__example__shout", "arguments": "{\\"text\\": \\"done\\"}"}}]}
+{"role": "tool", "tool_call_id": "mcp__example__word_count", "content": "4"}
+{"role": "tool", "tool_call_id": "mcp__example__shout", "content": "DONE"}
+{"role": "assistant", "content": "The text has 4 words, and the server shouted DONE."}
+---- final answer ----
+content:        The text has 4 words, and the server shouted DONE.
+model turns:    2
+---- task summary ----
+model:          offline
+finish_reason:  stop
+tokens:         ? in, ? out
+cost:           ?
+"""
+
+
+def test_mcp_example_calls_a_real_server_and_asks_for_the_tool_that_is_not_read_only(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["examples.11_mcp"])
+    runpy.run_module("examples.11_mcp", run_name="__main__")
+    assert capsys.readouterr().out == MCP_OUTPUT

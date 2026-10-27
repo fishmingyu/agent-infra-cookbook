@@ -1,0 +1,477 @@
+"""MCP client: a real subprocess speaking stdio and a local Streamable HTTP server, their tools in the
+registry, timeouts, cancels and shutdown."""
+
+import json
+from pathlib import Path
+import sys
+import threading
+import time
+
+import pytest
+
+from agent import Agent, Cancelled, ConfigError, ToolRegistry
+from agent.mcp import McpError, McpServer, McpServers, McpToolError, tool_name
+
+FAKE = str(Path(__file__).with_name("mcp_fake_server.py"))
+
+
+@pytest.fixture
+def started():
+    servers = []
+    def start(**options):
+        env = {key: str(value) for key, value in options.pop("env", {}).items()}
+        server = McpServer("fake", sys.executable, [FAKE], env=env, **options)
+        servers.append(server)
+        server.start()
+        return server
+    yield start
+    for server in servers:
+        server.close()
+
+
+def logged(path):
+    return [json.loads(line) for line in Path(path).read_text().splitlines()] if Path(path).exists() else []
+
+
+def by_name(server):
+    return {tool.name: tool for tool in server.tools()}
+
+
+def test_the_handshake_and_a_paginated_tool_list(started, tmp_path):
+    log = tmp_path / "log.jsonl"
+    server = started(env={"FAKE_LOG": log, "FAKE_PAGE": 2})
+    assert server.protocol_version == "2025-11-25" and server.server_info == {"name": "fake", "version": "1"}
+    methods = [message.get("method") for message in logged(log)]
+    assert methods[:2] == ["initialize", "notifications/initialized"]
+    assert methods.count("tools/list") == 5  # nine tools in pages of two
+    assert len(server.tools()) == 9
+
+
+def test_tools_get_prefixed_names_that_chat_apis_accept(started):
+    names = list(by_name(started()))
+    assert "mcp__fake__echo" in names and "mcp__fake__get_user" in names
+    long = [name for name in names if name.startswith("mcp__fake__xxx")]
+    assert len(long) == 1 and len(long[0]) == 64  # cut, with a hash of the original name
+    assert all(len(name) <= 64 and name.replace("_", "").replace("-", "").isalnum() for name in names)
+    used = {"mcp__a__b"}
+    assert tool_name("a", "b", used) != "mcp__a__b"  # a name already taken gets a hash too
+
+
+def test_a_call_returns_text_and_errors_reach_the_model(started):
+    tools = ToolRegistry(started().tools())
+    def call(name, arguments="{}"):
+        return tools.execute({"id": "c", "type": "function", "function": {"name": f"mcp__fake__{name}",
+                                                                          "arguments": arguments}},
+                             lambda c: True)["content"]
+    assert call("echo", '{"text": "hi"}') == "hi"
+    assert json.loads(call("fail"))["error"] == {"type": "McpToolError", "message": "the tool failed on purpose"}
+    assert call("picture") == "a red square\n[image image/png: not shown to the model]"
+    assert call("data") == '{"rows": 2}'  # structured content when there are no blocks
+
+
+def test_an_agent_calls_an_mcp_tool(started):
+    replies = iter([json.dumps({"choices": [{"message": {"role": "assistant", "content": None, "tool_calls": [
+        {"id": "e", "type": "function", "function": {"name": "mcp__fake__echo", "arguments": '{"text": "pong"}'}}]},
+        "finish_reason": "tool_calls"}]}),
+        json.dumps({"choices": [{"message": {"role": "assistant", "content": "It said pong."},
+                                 "finish_reason": "stop"}]})])
+    agent = Agent(model="m", tools=started(trusted=True).tools())  # echo is read-only, so it runs unasked
+    result = agent.run("Ping it.", chat_fn=lambda **kwargs: next(replies))
+    assert result.content == "It said pong." and result.messages[-2]["content"] == "pong"
+
+
+def test_a_slow_call_times_out_and_is_cancelled_on_the_server(started, tmp_path):
+    log = tmp_path / "log.jsonl"
+    server = started(env={"FAKE_LOG": log}, call_timeout=0.3)
+    begun = time.monotonic()
+    with pytest.raises(McpError, match="did not answer tools/call within 0.3 s"):
+        server.call("slow", {"seconds": 5})
+    assert time.monotonic() - begun < 2
+    time.sleep(0.2)
+    [cancel] = [message for message in logged(log) if message.get("method") == "notifications/cancelled"]
+    assert cancel["params"]["reason"] == "timed out"
+    assert server.call("echo", {"text": "still here"}) == "still here"  # the late answer is ignored
+
+
+def test_the_runs_cancel_event_stops_a_call(started, tmp_path):
+    log = tmp_path / "log.jsonl"
+    tools = ToolRegistry(started(env={"FAKE_LOG": log}).tools())
+    cancel = threading.Event()
+    threading.Timer(0.2, cancel.set).start()
+    begun = time.monotonic()
+    message = tools.execute({"id": "c", "type": "function", "function": {
+        "name": "mcp__fake__slow", "arguments": '{"seconds": 5}'}}, lambda c: True, cancel)
+    assert json.loads(message["content"])["error"]["type"] == "Cancelled" and time.monotonic() - begun < 1
+    time.sleep(0.2)
+    assert any(m.get("method") == "notifications/cancelled" for m in logged(log))
+
+
+def test_a_crashed_server_fails_its_call_and_the_next(started):
+    server = started()
+    with pytest.raises(McpError, match="exited; its stderr ends: fake server starting"):
+        server.call("crash", {})
+    time.sleep(0.1)
+    with pytest.raises(McpError, match="not running"):
+        server.call("echo", {"text": "hi"})
+
+
+def test_requests_from_the_server_are_answered_as_unsupported(started):
+    answer = started().call("ask", {})
+    assert '"code": -32601' in answer and "roots/list is not supported" in answer
+
+
+@pytest.mark.parametrize("env, error", [
+    ({"FAKE_VERSION": "2099-01-01"}, "speaks protocol '2099-01-01'"),
+    ({"FAKE_SILENT": "1"}, "did not answer initialize within 0.5 s"),
+])
+def test_a_server_that_cannot_start_is_closed(env, error):
+    server = McpServer("fake", sys.executable, [FAKE], env=env, startup_timeout=0.5)
+    with pytest.raises(McpError, match=error):
+        server.start()
+    assert server._process.poll() is not None
+
+
+def test_calls_need_approval_unless_a_trusted_server_marks_them_read_only(started):
+    assert all(tool.needs_approval is True for tool in started().tools())
+    trusted = by_name(started(trusted=True))
+    assert trusted["mcp__fake__echo"].needs_approval is False and trusted["mcp__fake__slow"].needs_approval is True
+
+
+def test_tools_can_be_chosen_per_server(started):
+    assert set(by_name(started(enabled_tools=["echo", "slow"], disabled_tools=["slow"]))) == {"mcp__fake__echo"}
+
+
+def test_servers_are_read_from_a_claude_style_file(tmp_path):
+    path = tmp_path / "mcp.json"
+    path.write_text(json.dumps({"mcpServers": {"fake": {"type": "stdio", "command": sys.executable, "args": [FAKE],
+                                                        "call_timeout": 5}}}))
+    with McpServers.from_file(path) as servers:
+        assert "mcp__fake__echo" in {tool.name for tool in servers.tools()}
+        process = servers.servers[0]._process
+    assert process.poll() is not None  # closed at the end of the with block
+
+
+@pytest.mark.parametrize("spec, error", [
+    ({"type": "sse", "url": "https://example.com/sse"}, "HTTP\\+SSE transport is deprecated"),
+    ({"type": "http", "url": "https://example.com/mcp", "command": "x"}, "unknown fields: command"),
+    ({"type": "http", "url": "ftp://example.com/mcp"}, "http or https URL"),
+    ({"command": "x", "headers": {"A": "b"}}, "unknown fields: headers"),
+    ({"command": "x", "timeout": 600000}, "unknown fields: timeout"),
+    ({"type": "http", "url": "https://example.com/mcp", "env_vars": ["A"]}, "unknown fields: env_vars"),
+    ({"command": "x", "env_vars": "A"}, "env_vars must list variable names"),
+    ({"args": []}, "command"),
+])
+def test_invalid_server_entries_are_rejected(tmp_path, spec, error):
+    path = tmp_path / "mcp.json"
+    path.write_text(json.dumps({"mcpServers": {"bad": spec}}))
+    with pytest.raises(ConfigError, match=error):
+        McpServers.from_file(path)
+
+
+def test_a_stdio_server_inherits_only_safe_variables_and_those_named(started, monkeypatch):
+    monkeypatch.setenv("FAKE_API_KEY", "secret-3")
+    monkeypatch.setenv("FAKE_PASSED", "yes")
+    monkeypatch.delenv("FAKE_MISSING", raising=False)
+    server = started(env_vars=["FAKE_PASSED", "FAKE_MISSING"], env={"FAKE_SET": "1"})
+    names = json.loads(server.call("environ", {}))
+    assert {"PATH", "HOME", "FAKE_PASSED", "FAKE_SET"} <= set(names)
+    assert "FAKE_API_KEY" not in names and "FAKE_MISSING" not in names
+
+
+def test_variables_in_a_file_are_expanded_from_the_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("FAKE_DIR", "/opt/fake")
+    monkeypatch.setenv("FAKE_EMPTY", "")
+    monkeypatch.setenv("FAKE_TOKEN", "secret-2")
+    monkeypatch.delenv("FAKE_UNSET", raising=False)
+    path = tmp_path / "mcp.json"
+    path.write_text(json.dumps({"mcpServers": {
+        "local": {"command": "${FAKE_DIR}/bin/server", "args": ["--level=${FAKE_UNSET:-info}"],
+                  "env": {"A": "${FAKE_EMPTY:-fallback}", "B": "${FAKE_EMPTY}", "C": "$FAKE_DIR"},
+                  "cwd": "${FAKE_DIR}"},
+        "web": {"type": "http", "url": "https://${FAKE_UNSET:-mcp.example.com}/mcp",
+                "headers": {"Authorization": "Bearer ${FAKE_TOKEN}"}}}}))
+    local, web = McpServers.from_file(path).servers
+    assert local.command == "/opt/fake/bin/server" and local.args == ["--level=info"]
+    assert local.env == {"A": "fallback", "B": "", "C": "$FAKE_DIR"}  # only the braced form is expanded
+    assert local.cwd == "/opt/fake"
+    assert web.url == "https://mcp.example.com/mcp" and web.headers == {"Authorization": "Bearer secret-2"}
+    path.write_text(json.dumps({"mcpServers": {"local": {"command": "x", "args": ["${FAKE_UNSET}"]}}}))
+    with pytest.raises(ConfigError, match="FAKE_UNSET is not set and has no default"):
+        McpServers.from_file(path)
+
+
+def test_closing_ends_the_servers_process_group(started):
+    server = started()
+    server.close()
+    assert server._process.poll() is not None
+    with pytest.raises(McpError, match="not running"):
+        server.call("echo", {"text": "hi"})
+
+
+def test_threads_share_a_server(started):
+    server = started()
+    answers = {}
+    def ask(word):
+        answers[word] = server.call("echo", {"text": word})
+    threads = [threading.Thread(target=ask, args=(str(i),)) for i in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert answers == {str(i): str(i) for i in range(8)}
+
+
+# ---- Streamable HTTP ----
+
+def lowered(headers):
+    return {name.lower(): value for name, value in headers.items()}  # header names ignore case
+
+
+class FakeHttp:
+    """A Streamable HTTP MCP server on localhost that records what it receives.
+
+    Tools: echo answers with JSON; stream answers on an SSE stream after a notification;
+    ask sends the client a request first; drop ends its stream after a primed event
+    and answers on the resumed one; slow never answers; expire ends the session once.
+    With `broken` set, notifications get 200 and a body that is not JSON instead of 202.
+    """
+
+    def __init__(self, broken=False):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        self.received, self.sessions, self.expired, self.broken = [], 0, set(), broken
+        self.answered = threading.Event()
+        fake = self
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, *args):
+                pass
+
+            def do_DELETE(self):
+                fake.received.append(("DELETE", lowered(self.headers), None))
+                self._send(200, b"")
+
+            def do_GET(self):
+                fake.received.append(("GET", lowered(self.headers), None))
+                if self.headers.get("Last-Event-ID") == "drop-1":
+                    return self._events([("drop-2", fake.result(fake.dropped, "resumed"))])
+                self._send(405, b"")
+
+            def do_POST(self):
+                message = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                fake.received.append(("POST", lowered(self.headers), message))
+                session = self.headers.get("MCP-Session-Id")
+                if session in fake.expired:
+                    return self._send(404, b"")
+                if message.get("method") != "initialize" and not self.headers.get("MCP-Protocol-Version"):
+                    return self._send(400, b"missing MCP-Protocol-Version")
+                if "id" not in message or "method" not in message:  # a notification or our response
+                    if fake.broken and "method" in message:
+                        return self._send(200, b"{not json")
+                    if message.get("id") == "server-1":
+                        fake.answered.set()
+                    return self._send(202, b"")
+                method, params = message["method"], message.get("params") or {}
+                if method == "initialize":
+                    fake.sessions += 1
+                    body = {"jsonrpc": "2.0", "id": message["id"], "result": {
+                        "protocolVersion": "2025-11-25", "capabilities": {"tools": {}},
+                        "serverInfo": {"name": "fake-http", "version": "1"}}}
+                    return self._send(200, json.dumps(body).encode(), session=f"s{fake.sessions}")
+                if method == "tools/list":
+                    tools = [{"name": name, "inputSchema": {"type": "object"}}
+                             for name in ("echo", "stream", "ask", "drop", "slow", "expire")]
+                    return self._json({"jsonrpc": "2.0", "id": message["id"], "result": {"tools": tools}})
+                tool = params.get("name")
+                if tool == "echo":
+                    return self._json(fake.result(message["id"], json.dumps(params.get("arguments"))))
+                if tool == "stream":
+                    note = {"jsonrpc": "2.0", "method": "notifications/progress",
+                            "params": {"progressToken": 1, "progress": 1}}
+                    return self._events([("1", None), (None, note), ("2", fake.result(message["id"], "streamed"))])
+                if tool == "ask":
+                    ask = {"jsonrpc": "2.0", "id": "server-1", "method": "sampling/createMessage", "params": {}}
+                    return self._events([(None, ask)], then=lambda: fake.answered.wait(5) and
+                                        [(None, fake.result(message["id"], "asked"))])
+                if tool == "drop":
+                    fake.dropped = message["id"]
+                    return self._events([("drop-1", None)], retry=50)  # then the connection closes
+                if tool == "expire" and session not in fake.expired and fake.sessions == 1:
+                    fake.expired.add(session)
+                    return self._send(404, b"")
+                if tool == "expire":
+                    return self._json(fake.result(message["id"], f"in session {session}"))
+                if tool == "slow":
+                    return self._events([("slow-1", None)], then=lambda: time.sleep(3) or [])
+                if tool == "gateway":
+                    return self._send(502, b"<html><body><h1>502 Bad Gateway</h1></body></html>", kind="text/html")
+                if tool == "refuse":
+                    return self._send(403, b"this token cannot call refuse", kind="text/plain")
+
+            def _send(self, status, body, session=None, kind="application/json"):
+                self.send_response(status)
+                if session:
+                    self.send_header("MCP-Session-Id", session)
+                self.send_header("Content-Type", kind)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def _json(self, body):
+                self._send(200, json.dumps(body).encode())
+
+            def _events(self, events, then=None, retry=None):
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                def write(batch):
+                    for event, body in batch:
+                        lines = ([f"id: {event}"] if event else []) + ([f"retry: {retry}"] if retry else [])
+                        lines.append(f"data: {json.dumps(body) if body is not None else ''}")
+                        self.wfile.write(("\n".join(lines) + "\n\n").encode())
+                        self.wfile.flush()
+                write(events)
+                if then is not None:
+                    write(then() or [])
+                self.close_connection = True
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_port}/mcp"
+        threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+
+    @staticmethod
+    def result(id, text):
+        return {"jsonrpc": "2.0", "id": id, "result": {"content": [{"type": "text", "text": text}]}}
+
+    def posted(self, method=None):
+        return [(headers, message) for verb, headers, message in self.received
+                if verb == "POST" and (method is None or message.get("method") == method)]
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+@pytest.fixture
+def http():
+    fakes = []
+    def start(**options):
+        fake = FakeHttp()
+        server = McpServer("web", url=fake.url, **options)
+        fakes.append((fake, server))
+        server.start()
+        return fake, server
+    yield start
+    for fake, server in fakes:
+        server.close()
+        fake.close()
+
+
+def test_an_http_server_shakes_hands_keeps_the_session_and_ends_it(http):
+    fake, server = http()
+    assert server.protocol_version == "2025-11-25" and server.server_info["name"] == "fake-http"
+    assert server.call("echo", {"x": 1}) == '{"x": 1}'
+    first, *later = fake.posted()
+    assert "mcp-session-id" not in first[0] and first[1]["method"] == "initialize"
+    for headers, message in later:  # the session and the negotiated version on every later request
+        assert headers["mcp-session-id"] == "s1" and headers["mcp-protocol-version"] == "2025-11-25"
+        assert "application/json" in headers["accept"] and "text/event-stream" in headers["accept"]
+    methods = [message.get("method") for _, message in later]
+    assert methods == ["notifications/initialized", "tools/list", "tools/call"]
+    server.close()
+    assert fake.received[-1][0] == "DELETE" and fake.received[-1][1]["mcp-session-id"] == "s1"
+
+
+def test_an_http_answer_may_be_a_stream_with_messages_before_the_response(http):
+    fake, server = http()
+    assert server.call("stream", {}) == "streamed"
+    assert server.call("ask", {}) == "asked"  # after the client answered the server's own request
+    [(_, reply)] = [(h, m) for h, m in fake.posted() if m.get("id") == "server-1"]
+    assert reply["error"]["code"] == -32601
+
+
+def test_a_dropped_stream_is_resumed_with_the_last_event_id(http):
+    fake, server = http()
+    assert server.call("drop", {}) == "resumed"
+    [(verb, headers, _)] = [entry for entry in fake.received if entry[0] == "GET"]
+    assert headers["last-event-id"] == "drop-1"
+
+
+def test_an_ended_session_is_started_again_and_the_call_retried(http):
+    fake, server = http()
+    assert server.call("expire", {}) == "in session s2"
+    assert [message["method"] for _, message in fake.posted("initialize")] == ["initialize", "initialize"]
+
+
+def test_an_http_call_times_out_or_is_cancelled_with_a_notification(http):
+    from agent.tools import _cancel
+    fake, server = http(call_timeout=0.3)
+    with pytest.raises(McpError, match="did not answer tools/call"):
+        server.call("slow", {})
+    cancel = threading.Event()
+    threading.Timer(0.2, cancel.set).start()
+    token = _cancel.set(cancel)  # as while the tool runs in a cancelled run
+    try:
+        with pytest.raises(Cancelled):
+            server.call("slow", {})
+    finally:
+        _cancel.reset(token)
+    reasons = [message["params"]["reason"] for _, message in fake.posted("notifications/cancelled")]
+    assert reasons == ["timed out", "the run was cancelled"]
+
+
+def test_an_unreadable_answer_to_a_notification_fails_as_an_mcp_error(http):
+    fake = FakeHttp(broken=True)
+    try:
+        with pytest.raises(McpError, match="unreadable answer"):  # to notifications/initialized
+            McpServer("web", url=fake.url).start()
+    finally:
+        fake.close()
+    fake, server = http(call_timeout=0.3)
+    fake.broken = True
+    with pytest.raises(McpError, match="did not answer tools/call within 0.3 s"):  # its cancel is not
+        server.call("slow", {})                                                      # what fails
+
+
+def test_ctrl_c_is_not_replaced_by_an_unreadable_answer_to_its_cancel(http, monkeypatch):
+    fake, server = http(call_timeout=10)
+    fake.broken = True
+    def interrupt():
+        raise KeyboardInterrupt  # Ctrl+C while the call waits
+    monkeypatch.setattr("agent.mcp.cancel_requested", interrupt)
+    call = {"id": "c1", "type": "function", "function": {"name": "mcp__web__slow", "arguments": "{}"}}
+    with pytest.raises(KeyboardInterrupt):  # as a tool error, the run would go on
+        ToolRegistry(server.tools()).execute(call, approve=lambda call: True)
+    assert fake.posted("notifications/cancelled")
+
+
+def test_a_bearer_token_comes_from_the_environment(http, monkeypatch):
+    monkeypatch.setenv("FAKE_MCP_TOKEN", "secret-1")
+    fake, server = http(bearer_token_env_var="FAKE_MCP_TOKEN", headers={"X-Team": "a"})
+    headers, _ = fake.posted("initialize")[0]
+    assert headers["authorization"] == "Bearer secret-1" and headers["x-team"] == "a"
+    monkeypatch.delenv("FAKE_MCP_TOKEN")
+    with pytest.raises(McpError, match="FAKE_MCP_TOKEN is not set"):
+        server.call("echo", {})
+
+
+def test_an_http_error_quotes_a_text_body_but_not_a_web_page(http):
+    fake, server = http()
+    with pytest.raises(McpError) as error:
+        server.call("gateway", {})
+    assert str(error.value) == "MCP server web answered HTTP 502"
+    with pytest.raises(McpError, match="HTTP 403: this token cannot call refuse"):
+        server.call("refuse", {})
+
+
+def test_http_servers_are_read_from_a_claude_style_file(tmp_path):
+    fake = FakeHttp()
+    try:
+        path = tmp_path / "mcp.json"
+        path.write_text(json.dumps({"mcpServers": {"web": {"type": "http", "url": fake.url, "trusted": True}}}))
+        with McpServers.from_file(path) as servers:
+            assert "mcp__web__echo" in {tool.name for tool in servers.tools()}
+    finally:
+        fake.close()

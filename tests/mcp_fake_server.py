@@ -1,0 +1,102 @@
+"""An MCP server for the tests, run as a subprocess; environment variables choose its behaviour.
+
+FAKE_LOG      append every message received, as a JSON line
+FAKE_PAGE     list the tools in pages of this size
+FAKE_VERSION  the protocol version to answer initialize with
+FAKE_SILENT   never answer initialize
+"""
+
+import json
+import os
+import sys
+import threading
+import time
+
+TOOLS = [
+    {"name": "echo", "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}}},
+     "annotations": {"readOnlyHint": True}},
+    {"name": "slow", "inputSchema": {"type": "object", "properties": {"seconds": {"type": "number"}}}},
+    {"name": "fail", "inputSchema": {"type": "object"}},
+    {"name": "crash", "inputSchema": {"type": "object"}},
+    {"name": "ask", "inputSchema": {"type": "object"}},
+    {"name": "picture", "inputSchema": {"type": "object"}},
+    {"name": "data", "inputSchema": {"type": "object"}},
+    {"name": "get.user", "description": "A name with a dot", "inputSchema": {"type": "object"}},
+    {"name": "x" * 80, "inputSchema": {"type": "object"}},
+]
+write_lock = threading.Lock()
+asked: dict = {}
+
+
+def send(message: dict) -> None:
+    with write_lock:
+        sys.stdout.write(json.dumps(message) + "\n")
+        sys.stdout.flush()
+
+
+def result(id, value):
+    send({"jsonrpc": "2.0", "id": id, "result": value})
+
+
+def text(value: str, error: bool = False) -> dict:
+    return {"content": [{"type": "text", "text": value}], **({"isError": True} if error else {})}
+
+
+def call(id, name: str, arguments: dict) -> None:
+    if name == "echo":
+        result(id, text(arguments.get("text", "")))
+    elif name == "slow":
+        time.sleep(arguments.get("seconds", 5))
+        result(id, text("finally"))
+    elif name == "fail":
+        result(id, text("the tool failed on purpose", error=True))
+    elif name == "crash":
+        os._exit(3)
+    elif name == "ask":  # a request to the client, which this client does not support
+        asked["event"] = threading.Event()
+        send({"jsonrpc": "2.0", "id": "server-1", "method": "roots/list"})
+        asked["event"].wait(5)
+        result(id, text(f"the client answered {json.dumps(asked.get('reply'))}"))
+    elif name == "picture":
+        result(id, {"content": [{"type": "text", "text": "a red square"},
+                                {"type": "image", "data": "AAAA", "mimeType": "image/png"}]})
+    elif name == "data":
+        result(id, {"content": [], "structuredContent": {"rows": 2}})
+    elif name == "environ":  # not listed: the names of the variables this server was given
+        result(id, text(json.dumps(sorted(os.environ))))
+    else:
+        result(id, text(f"called {name}"))
+
+
+def handle(message: dict) -> None:
+    method, id = message.get("method"), message.get("id")
+    if method is None and id == "server-1":  # the client's reply to our request
+        asked["reply"] = message
+        asked["event"].set()
+    elif method == "initialize":
+        if os.environ.get("FAKE_SILENT"):
+            return
+        result(id, {"protocolVersion": os.environ.get("FAKE_VERSION", message["params"]["protocolVersion"]),
+                    "capabilities": {"tools": {}}, "serverInfo": {"name": "fake", "version": "1"}})
+    elif method == "tools/list":
+        size = int(os.environ.get("FAKE_PAGE", len(TOOLS)))
+        start = int((message.get("params") or {}).get("cursor") or 0)
+        page = {"tools": TOOLS[start:start + size]}
+        if start + size < len(TOOLS):
+            page["nextCursor"] = str(start + size)
+        result(id, page)
+    elif method == "tools/call":
+        threading.Thread(target=call, args=(id, message["params"]["name"],
+                                            message["params"].get("arguments") or {}), daemon=True).start()
+    elif id is not None:
+        send({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": f"unknown method {method}"}})
+
+
+print("this line is not JSON", flush=True)  # the client must skip it
+print("fake server starting", file=sys.stderr, flush=True)
+for line in sys.stdin:
+    message = json.loads(line)
+    if os.environ.get("FAKE_LOG"):
+        with open(os.environ["FAKE_LOG"], "a", encoding="utf-8") as log:
+            log.write(json.dumps(message) + "\n")
+    handle(message)
