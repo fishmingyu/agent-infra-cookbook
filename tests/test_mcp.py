@@ -233,11 +233,12 @@ class FakeHttp:
     Tools: echo answers with JSON; stream answers on an SSE stream after a notification;
     ask sends the client a request first; drop ends its stream after a primed event
     and answers on the resumed one; slow never answers; expire ends the session once.
+    With `broken` set, notifications get 200 and a body that is not JSON instead of 202.
     """
 
-    def __init__(self):
+    def __init__(self, broken=False):
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-        self.received, self.sessions, self.expired = [], 0, set()
+        self.received, self.sessions, self.expired, self.broken = [], 0, set(), broken
         self.answered = threading.Event()
         fake = self
 
@@ -266,6 +267,8 @@ class FakeHttp:
                 if message.get("method") != "initialize" and not self.headers.get("MCP-Protocol-Version"):
                     return self._send(400, b"missing MCP-Protocol-Version")
                 if "id" not in message or "method" not in message:  # a notification or our response
+                    if fake.broken and "method" in message:
+                        return self._send(200, b"{not json")
                     if message.get("id") == "server-1":
                         fake.answered.set()
                     return self._send(202, b"")
@@ -417,6 +420,31 @@ def test_an_http_call_times_out_or_is_cancelled_with_a_notification(http):
         _cancel.reset(token)
     reasons = [message["params"]["reason"] for _, message in fake.posted("notifications/cancelled")]
     assert reasons == ["timed out", "the run was cancelled"]
+
+
+def test_an_unreadable_answer_to_a_notification_fails_as_an_mcp_error(http):
+    fake = FakeHttp(broken=True)
+    try:
+        with pytest.raises(McpError, match="unreadable answer"):  # to notifications/initialized
+            McpServer("web", url=fake.url).start()
+    finally:
+        fake.close()
+    fake, server = http(call_timeout=0.3)
+    fake.broken = True
+    with pytest.raises(McpError, match="did not answer tools/call within 0.3 s"):  # its cancel is not
+        server.call("slow", {})                                                      # what fails
+
+
+def test_ctrl_c_is_not_replaced_by_an_unreadable_answer_to_its_cancel(http, monkeypatch):
+    fake, server = http(call_timeout=10)
+    fake.broken = True
+    def interrupt():
+        raise KeyboardInterrupt  # Ctrl+C while the call waits
+    monkeypatch.setattr("agent.mcp.cancel_requested", interrupt)
+    call = {"id": "c1", "type": "function", "function": {"name": "mcp__web__slow", "arguments": "{}"}}
+    with pytest.raises(KeyboardInterrupt):  # as a tool error, the run would go on
+        ToolRegistry(server.tools()).execute(call, approve=lambda call: True)
+    assert fake.posted("notifications/cancelled")
 
 
 def test_a_bearer_token_comes_from_the_environment(http, monkeypatch):

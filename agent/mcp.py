@@ -33,15 +33,15 @@ from agent.tools import Tool, cancel_requested
 PROTOCOL_VERSION = "2025-11-25"
 SUPPORTED_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")  # all speak initialize
 CLIENT_INFO = {"name": "agent-infra-cookbook", "version": "0.1"}
-STARTUP_TIMEOUT = 30  # seconds for initialize and listing the tools, as in Codex
+STARTUP_TIMEOUT = 30  # seconds for initialize and listing the tools
 CALL_TIMEOUT = 60  # seconds for one tool call
-CLOSE_WAIT = 2  # seconds to wait after closing stdin, and again after SIGTERM, as the Python SDK does
+CLOSE_WAIT = 2  # seconds to wait after closing stdin, and again after SIGTERM
 POLL = 0.1  # seconds between checks of the run's cancel event
 NAME_LIMIT = 64  # tool names the chat APIs accept: [A-Za-z0-9_-]{1,64}
 STDERR_KEPT = 4000  # bytes of the server's stderr kept for error messages
 HTTP_ERROR_KEPT = 500  # characters of an HTTP error body kept for error messages
 QUOTED_ERROR_TYPES = ("application/json", "text/plain")  # an HTML error page is not quoted
-# the variables a stdio server inherits, as Codex chooses them; Windows: the official Python SDK's list
+# the variables a stdio server inherits, besides those its env_vars names
 INHERITED_ENV_VARS = (("APPDATA", "HOMEDRIVE", "HOMEPATH", "LOCALAPPDATA", "PATH", "PATHEXT",
                        "PROCESSOR_ARCHITECTURE", "SYSTEMDRIVE", "SYSTEMROOT", "TEMP", "USERNAME", "USERPROFILE")
                       if os.name == "nt" else
@@ -50,7 +50,7 @@ INHERITED_ENV_VARS = (("APPDATA", "HOMEDRIVE", "HOMEPATH", "LOCALAPPDATA", "PATH
 COMMON_FIELDS = {"type", "startup_timeout", "call_timeout", "trusted", "enabled_tools", "disabled_tools"}
 SERVER_FIELDS = {"stdio": COMMON_FIELDS | {"command", "args", "env", "env_vars", "cwd"},
                  "http": COMMON_FIELDS | {"url", "headers", "bearer_token_env_var"}}
-EXPANDED_FIELDS = {"command", "args", "env", "url", "headers", "cwd"}  # Claude Code's fields, and cwd
+EXPANDED_FIELDS = {"command", "args", "env", "url", "headers", "cwd"}
 VARIABLE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(:-[^}]*)?\}")
 
 
@@ -443,8 +443,11 @@ class McpServer:
         except urllib.error.HTTPError as error:
             with error:
                 kind = error.headers.get_content_type() if error.headers is not None else ""
-                text = (error.read(HTTP_ERROR_KEPT).decode("utf-8", errors="replace").strip()
-                        if kind in QUOTED_ERROR_TYPES else "")
+                try:
+                    text = (error.read(HTTP_ERROR_KEPT).decode("utf-8", errors="replace").strip()
+                            if kind in QUOTED_ERROR_TYPES else "")
+                except OSError:
+                    text = ""
             if error.code == 404 and "MCP-Session-Id" in headers:
                 raise _Expired() from None
             if verb == "DELETE" and error.code == 405:
@@ -453,21 +456,24 @@ class McpServer:
                 from None
         except (urllib.error.URLError, OSError) as error:
             raise McpError(f"cannot reach MCP server {self.name}: {getattr(error, 'reason', error)}") from error
-        with response:
-            if message is not None and message.get("method") == "initialize":
-                self._session_id = response.headers.get("MCP-Session-Id") or None
-            if response.status == 202 or verb == "DELETE":
-                return None
-            if response.headers.get_content_type() == "text/event-stream":
-                last, wait = last_event, None
-                for event, data, retry in _sse_events(response):
-                    last, wait = event if event is not None else last, retry if retry is not None else wait
-                    if data.strip():
-                        self._dispatch_all(json.loads(data))
-                return (last, wait) if last is not None else None
-            data = response.read()
-        if data.strip():
-            self._dispatch_all(json.loads(data))
+        try:  # a body cut off or not JSON fails as McpError, so it cannot replace a timeout, a cancel or Ctrl+C
+            with response:
+                if message is not None and message.get("method") == "initialize":
+                    self._session_id = response.headers.get("MCP-Session-Id") or None
+                if response.status == 202 or verb == "DELETE":
+                    return None
+                if response.headers.get_content_type() == "text/event-stream":
+                    last, wait = last_event, None
+                    for event, data, retry in _sse_events(response):
+                        last, wait = event if event is not None else last, retry if retry is not None else wait
+                        if data.strip():
+                            self._dispatch_all(json.loads(data))
+                    return (last, wait) if last is not None else None
+                data = response.read()
+            if data.strip():
+                self._dispatch_all(json.loads(data))
+        except (OSError, ValueError) as error:
+            raise McpError(f"MCP server {self.name} sent an unreadable answer: {error}") from error
         return None
 
     def _dispatch_all(self, answer) -> None:
@@ -526,7 +532,7 @@ def tool_name(server: str, tool: str, used: set[str]) -> str:
 
 def result_text(result: dict) -> str:
     """A tool result as text: text blocks as they are, other blocks as short placeholders, and
-    `structuredContent` as JSON when there are no blocks, as Pi does."""
+    `structuredContent` as JSON when there are no blocks."""
     parts = []
     for block in result.get("content") or []:
         if not isinstance(block, dict):
@@ -549,7 +555,7 @@ def result_text(result: dict) -> str:
 
 def expand(value, server: str):
     """`${VAR}` and `${VAR:-default}` replaced from this process's environment in a string, the
-    strings of a list or the values of an object, as Claude Code expands .mcp.json. As in a shell,
+    strings of a list or the values of an object. As in a shell,
     the default also replaces an empty value; a variable without one must be set."""
     if isinstance(value, list):
         return [expand(item, server) for item in value]
@@ -579,7 +585,7 @@ class McpServers:
     @classmethod
     def from_file(cls, path: str | Path) -> "McpServers":
         """Read `{"mcpServers": {name: {command, args, env, ...} or {"type": "http", url, headers, ...}}}`,
-        the format of Claude Code's .mcp.json, expanding `${VAR}` in command, args, env, cwd, url and headers."""
+        the .mcp.json format, expanding `${VAR}` in command, args, env, cwd, url and headers."""
         try:
             data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
             if not isinstance(data, dict) or not isinstance(data.get("mcpServers"), dict):

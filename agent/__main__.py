@@ -26,7 +26,7 @@ COMMANDS = ("/help", "/resume", "/compact", "/cancel", "/exit")
 def _command(line: str) -> str | None:
     """The local command a line asks for, or None when it is a message for the model.
 
-    As in Codex: a line starting with a space, or a slash word that is not a
+    A line starting with a space, or a slash word that is not a
     single word (such as a path like /etc/hosts), is a message. A single slash
     word that is no known command is most likely a typo, so it is refused
     instead of being sent: "Unknown command".

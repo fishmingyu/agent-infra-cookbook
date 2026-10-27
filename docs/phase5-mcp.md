@@ -42,7 +42,7 @@ finally:
     server.close()
 ```
 
-Or several, from a file in the format of Claude Code's `.mcp.json`:
+Or several, from a file in the `.mcp.json` format:
 
 ```json
 {"mcpServers": {
@@ -63,26 +63,22 @@ with McpServers.from_file("mcp.json") as servers:
 
 A stdio entry, `"type": "stdio"` or no type, takes `command`, `args`, `env`,
 `env_vars` and `cwd`. Its server does not inherit this process's environment,
-which may hold API keys: as in Codex, it gets only `HOME`, `LOGNAME`, `PATH`,
-`SHELL`, `USER`, `LANG`, `LC_ALL`, `TERM`, `TMPDIR`, `TZ` and macOS's
-`__CF_USER_TEXT_ENCODING` (on Windows, the official Python SDK's list, such as
-`PATH` and `SYSTEMROOT`), then the variables `env_vars` names, then `env`, which
-sets values. An HTTP entry, `"type":
-"http"` as in Claude Code, takes `url`, `headers` and `bearer_token_env_var`,
-which Codex also uses, naming the variable that holds the token so it need not
+which may hold API keys: it gets only `HOME`, `LOGNAME`, `PATH`, `SHELL`,
+`USER`, `LANG`, `LC_ALL`, `TERM`, `TMPDIR`, `TZ` and macOS's
+`__CF_USER_TEXT_ENCODING` (on Windows, a similar list, such as `PATH` and
+`SYSTEMROOT`), then the variables `env_vars` names, then `env`, which sets
+values. An HTTP entry, `"type": "http"`, takes `url`, `headers` and
+`bearer_token_env_var`, naming the variable that holds the token so it need not
 be written in the file. Both take `startup_timeout` and `call_timeout` in
 seconds, `trusted`, `enabled_tools` and `disabled_tools`. `"type": "sse"`, the
 deprecated HTTP+SSE transport, another type, or an unknown field is rejected
 rather than ignored. From code, `McpServer("docs", url=...)` reaches an HTTP
-server.
-As in Claude Code, `${VAR}` and `${VAR:-default}` in `command`, `args`, `env`,
-`url` and `headers`, and here in `cwd` too, are replaced from this process's
-environment, so a header
-can read `"Authorization": "Bearer ${DOCS_TOKEN}"`. The default also replaces an
-empty value, as in a shell; a variable without a default must be set, or the
-file is rejected.
-`McpServers.start()` starts the servers in order; if one fails, those already
-started are closed and the error is raised.
+server. `${VAR}` and `${VAR:-default}` in `command`, `args`, `env`, `cwd`, `url`
+and `headers` are replaced from this process's environment, so a header can read
+`"Authorization": "Bearer ${DOCS_TOKEN}"`. The default also replaces an empty
+value, as in a shell; a variable without a default must be set, or the file is
+rejected. `McpServers.start()` starts the servers in order; if one fails, those
+already started are closed and the error is raised.
 
 `python -m agent --mcp mcp.json` does the same for the CLI and lists each
 server's tools at startup; the servers are closed when the CLI exits.
@@ -95,13 +91,13 @@ server's tools at startup; the servers are closed when the CLI exits.
    `notifications/initialized`. The server may answer with 2025-11-25,
    2025-06-18, 2025-03-26 or 2024-11-05; any other version stops the start.
 3. **Tools**: `tools/list`, following `nextCursor` across pages. The handshake
-   and the listing share `startup_timeout`, 30 seconds by default, as in Codex.
+   and the listing share `startup_timeout`, 30 seconds by default.
 4. **Calls**: `tools/call`, one JSON-RPC message per line. A reader thread
    matches each response to its request by id, and writes happen under a
    lock, so the parent agent and its [subagents](phase5-subagents.md) can call
    one server at the same time.
 5. **Close**: stdin is closed; after two seconds the process group gets SIGTERM,
-   then after two more SIGKILL, as the official Python SDK does.
+   then after two more SIGKILL.
 
 A request the server sends to the client, such as `roots/list` or
 `sampling/createMessage`, is answered with "method not supported". Lines on
@@ -128,14 +124,14 @@ the 2025-11-25 Streamable HTTP transport:
 
 | MCP | Registry |
 | --- | --- |
-| tool `get.user` on server `crm` | `mcp__crm__get_user`: characters outside `[A-Za-z0-9_-]` become `_`, as in Codex and Claude Code |
-| a name over 64 characters, or one already taken | cut, with an 8-character hash of the original, as in the OpenAI Agents SDK |
+| tool `get.user` on server `crm` | `mcp__crm__get_user`: characters outside `[A-Za-z0-9_-]` become `_` |
+| a name over 64 characters, or one already taken | cut, with an 8-character hash of the original |
 | `inputSchema` | `parameters`, made an object with `properties` |
 | `description` | the same, followed by `(MCP server crm)` |
 | text blocks | joined with newlines |
 | images and audio | `[image image/png: not shown to the model]` |
 | embedded text resources, resource links | their text, `[resource link URI]` |
-| `structuredContent` without blocks | its JSON, as Pi does |
+| `structuredContent` without blocks | its JSON |
 | `isError: true` | a tool error `McpToolError` with the text, which the model reads |
 
 Results are bounded like any tool result, to 100,000 bytes by default.
@@ -146,7 +142,7 @@ Every call to an MCP tool needs approval, as the specification asks: "there
 SHOULD always be a human in the loop with the ability to deny tool
 invocations". Its annotations decide only for a server marked `"trusted":
 true`: a tool with `readOnlyHint` and without `destructiveHint` then runs
-unasked, as Codex decides in its automatic mode. Annotations from an unknown
+unasked. Annotations from an unknown
 server prove nothing, so they are ignored. Without an `approve` callback, as in
 an evaluation or a subagent, those calls are rejected; the CLI gives its
 subagents no tool that always needs approval.
@@ -167,7 +163,7 @@ call other tools. Connect servers you would trust to run code on your machine.
 | an HTTP error or a lost connection | the call fails with `McpError` naming the status, and the start of the body if it is JSON or plain text |
 
 A late answer to a cancelled request is ignored. A server that exits is not
-restarted, as Claude Code does not restart stdio servers.
+restarted.
 
 ## Boundaries
 

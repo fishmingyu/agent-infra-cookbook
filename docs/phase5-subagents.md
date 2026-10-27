@@ -71,7 +71,7 @@ id, or a spawn while `max_running` children run, returns a tool error the
 model can read.
 
 A child that stops without being waited for is reported before the parent's
-next model request, as Claude Code reports a finished background agent: a user
+next model request: a user
 message `[Subagent finished] {"id": ..., "agent": ..., "status": ..., "answer": ...}`
 joins the history and the session like any batch. Its answer and error are
 bounded as a tool result is, to 100,000 bytes once escaped in JSON, and a lone
@@ -116,9 +116,7 @@ seconds for each child and then leaves it: its thread ends with the process.
 they were cancelled; `running()` lists those still running.
 
 Ctrl+C reaches only the main thread: it stops the parent's current request, and
-running children carry on. Codex and Claude Code do the same: an interrupt
-aborts the current turn, and children are stopped separately, with Codex's
-`interrupt_agent` or `close_agent` and Claude Code's `Ctrl+X Ctrl+K` or `/tasks`.
+running children carry on until `cancel_agent` or the CLI's `/cancel` stops them.
 An interrupted `run_command` stops only its own processes, in Docker's container
 too; the sandbox, which children may be using, stays open until its owner closes
 it.
