@@ -96,7 +96,11 @@ lessons from DSH and Pi. The [observation recipe](docs/recipes/observe-and-store
 uses `07_observe` to show progress events, stored history and model context;
 it is always offline.
 
-**Planned:** subagents and MCP. See the [roadmap](ROADMAP.md).
+The [architecture explainer](https://claude.ai/artifact/VVjFeFPnk477E7ZxpCTN6D)
+shows the layers, the agent loop and each Phase 5 part on one page.
+
+**Next:** approvals for subagents from the main thread, and more of MCP. See the
+[roadmap](ROADMAP.md).
 
 ## Tests
 
