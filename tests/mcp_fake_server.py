@@ -62,6 +62,8 @@ def call(id, name: str, arguments: dict) -> None:
                                 {"type": "image", "data": "AAAA", "mimeType": "image/png"}]})
     elif name == "data":
         result(id, {"content": [], "structuredContent": {"rows": 2}})
+    elif name == "environ":  # not listed: the names of the variables this server was given
+        result(id, text(json.dumps(sorted(os.environ))))
     else:
         result(id, text(f"called {name}"))
 

@@ -157,6 +157,8 @@ def test_servers_are_read_from_a_claude_style_file(tmp_path):
     ({"type": "http", "url": "ftp://example.com/mcp"}, "http or https URL"),
     ({"command": "x", "headers": {"A": "b"}}, "unknown fields: headers"),
     ({"command": "x", "timeout": 600000}, "unknown fields: timeout"),
+    ({"type": "http", "url": "https://example.com/mcp", "env_vars": ["A"]}, "unknown fields: env_vars"),
+    ({"command": "x", "env_vars": "A"}, "env_vars must list variable names"),
     ({"args": []}, "command"),
 ])
 def test_invalid_server_entries_are_rejected(tmp_path, spec, error):
@@ -164,6 +166,16 @@ def test_invalid_server_entries_are_rejected(tmp_path, spec, error):
     path.write_text(json.dumps({"mcpServers": {"bad": spec}}))
     with pytest.raises(ConfigError, match=error):
         McpServers.from_file(path)
+
+
+def test_a_stdio_server_inherits_only_safe_variables_and_those_named(started, monkeypatch):
+    monkeypatch.setenv("FAKE_API_KEY", "secret-3")
+    monkeypatch.setenv("FAKE_PASSED", "yes")
+    monkeypatch.delenv("FAKE_MISSING", raising=False)
+    server = started(env_vars=["FAKE_PASSED", "FAKE_MISSING"], env={"FAKE_SET": "1"})
+    names = json.loads(server.call("environ", {}))
+    assert {"PATH", "HOME", "FAKE_PASSED", "FAKE_SET"} <= set(names)
+    assert "FAKE_API_KEY" not in names and "FAKE_MISSING" not in names
 
 
 def test_variables_in_a_file_are_expanded_from_the_environment(tmp_path, monkeypatch):

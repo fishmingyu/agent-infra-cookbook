@@ -41,8 +41,14 @@ NAME_LIMIT = 64  # tool names the chat APIs accept: [A-Za-z0-9_-]{1,64}
 STDERR_KEPT = 4000  # bytes of the server's stderr kept for error messages
 HTTP_ERROR_KEPT = 500  # characters of an HTTP error body kept for error messages
 QUOTED_ERROR_TYPES = ("application/json", "text/plain")  # an HTML error page is not quoted
+# the variables a stdio server inherits, as Codex chooses them; Windows: the official Python SDK's list
+INHERITED_ENV_VARS = (("APPDATA", "HOMEDRIVE", "HOMEPATH", "LOCALAPPDATA", "PATH", "PATHEXT",
+                       "PROCESSOR_ARCHITECTURE", "SYSTEMDRIVE", "SYSTEMROOT", "TEMP", "USERNAME", "USERPROFILE")
+                      if os.name == "nt" else
+                      ("HOME", "LOGNAME", "PATH", "SHELL", "USER", "__CF_USER_TEXT_ENCODING", "LANG", "LC_ALL",
+                       "TERM", "TMPDIR", "TZ"))
 COMMON_FIELDS = {"type", "startup_timeout", "call_timeout", "trusted", "enabled_tools", "disabled_tools"}
-SERVER_FIELDS = {"stdio": COMMON_FIELDS | {"command", "args", "env", "cwd"},
+SERVER_FIELDS = {"stdio": COMMON_FIELDS | {"command", "args", "env", "env_vars", "cwd"},
                  "http": COMMON_FIELDS | {"url", "headers", "bearer_token_env_var"}}
 EXPANDED_FIELDS = {"command", "args", "env", "url", "headers", "cwd"}  # Claude Code's fields, and cwd
 VARIABLE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(:-[^}]*)?\}")
@@ -70,6 +76,9 @@ class McpServer:
     """One MCP server, started from `command` over stdio or reached at `url` over Streamable HTTP.
     Call `start()` before `tools()` and `close()` when done.
 
+    A stdio server inherits only a few variables of this process's environment,
+    such as PATH and HOME, and those named in `env_vars`; `env` adds more. So
+    API keys reach a server only when the configuration says so.
     An HTTP server gets `headers` with every request, and `Authorization: Bearer`
     with the value of the environment variable `bearer_token_env_var`, read when
     each request is sent, so the token need not be written in a file.
@@ -80,7 +89,8 @@ class McpServer:
 
     def __init__(self, name: str, command: str | None = None, args: list[str] = (), *, url: str | None = None,
                  headers: dict | None = None, bearer_token_env_var: str | None = None,
-                 env: dict | None = None, cwd: str | None = None, startup_timeout: float = STARTUP_TIMEOUT,
+                 env: dict | None = None, env_vars: list[str] = (), cwd: str | None = None,
+                 startup_timeout: float = STARTUP_TIMEOUT,
                  call_timeout: float = CALL_TIMEOUT, trusted: bool = False,
                  enabled_tools: list[str] | None = None, disabled_tools: list[str] = ()):
         if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", name):
@@ -91,8 +101,8 @@ class McpServer:
             parts = urllib.parse.urlsplit(url) if isinstance(url, str) else None
             if parts is None or parts.scheme not in ("http", "https") or not parts.netloc:
                 raise ValueError(f"MCP server {name} url must be an http or https URL: {url!r}")
-            if args or env is not None or cwd is not None:
-                raise ValueError(f"MCP server {name}: args, env and cwd are for stdio servers")
+            if args or env is not None or env_vars or cwd is not None:
+                raise ValueError(f"MCP server {name}: args, env, env_vars and cwd are for stdio servers")
             if headers is not None and not all(isinstance(k, str) and isinstance(v, str) for k, v in headers.items()):
                 raise ValueError(f"MCP server {name} headers must map strings to strings")
             if bearer_token_env_var is not None and (not isinstance(bearer_token_env_var, str)
@@ -107,6 +117,8 @@ class McpServer:
             raise ValueError(f"MCP server {name} args must be strings")
         if env is not None and not all(isinstance(k, str) and isinstance(v, str) for k, v in env.items()):
             raise ValueError(f"MCP server {name} env must map strings to strings")
+        if not isinstance(env_vars, (list, tuple)) or not all(isinstance(var, str) and var for var in env_vars):
+            raise ValueError(f"MCP server {name} env_vars must list variable names")
         for label, value in (("startup_timeout", startup_timeout), ("call_timeout", call_timeout)):
             if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
                 raise ValueError(f"MCP server {name} {label} must be a positive number of seconds")
@@ -116,6 +128,7 @@ class McpServer:
             if not isinstance(names, (list, tuple)) or not all(isinstance(tool, str) for tool in names):
                 raise ValueError(f"MCP server {name} {label} must list tool names")
         self.name, self.command, self.args, self.env, self.cwd = name, command, list(args), env, cwd
+        self.env_vars = list(env_vars)
         self.url, self.headers, self.bearer_token_env_var = url, dict(headers or {}), bearer_token_env_var
         self.startup_timeout, self.call_timeout, self.trusted = startup_timeout, call_timeout, trusted
         self.enabled_tools = None if enabled_tools is None else set(enabled_tools)
@@ -137,7 +150,8 @@ class McpServer:
         """Start the process or open the connection, perform the handshake and list the tools,
         within `startup_timeout`."""
         if self.url is None:
-            environ = {**os.environ, **(self.env or {})}
+            inherited = {var: os.environ[var] for var in (*INHERITED_ENV_VARS, *self.env_vars) if var in os.environ}
+            environ = {**inherited, **(self.env or {})}
             try:
                 self._process = subprocess.Popen([self.command, *self.args], cwd=self.cwd, env=environ,
                                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE,

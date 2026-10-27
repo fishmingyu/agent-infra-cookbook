@@ -47,7 +47,8 @@ Or several, from a file in the format of Claude Code's `.mcp.json`:
 ```json
 {"mcpServers": {
   "files": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "/workspace"],
-            "env": {"LOG_LEVEL": "warn"}, "call_timeout": 120, "disabled_tools": ["write_file"]},
+            "env": {"LOG_LEVEL": "warn"}, "env_vars": ["NPM_CONFIG_REGISTRY"],
+            "call_timeout": 120, "disabled_tools": ["write_file"]},
   "docs": {"type": "http", "url": "https://mcp.example.com/mcp",
            "headers": {"X-Team": "infra"}, "bearer_token_env_var": "DOCS_MCP_TOKEN"}
 }}
@@ -60,8 +61,13 @@ with McpServers.from_file("mcp.json") as servers:
     agent = Agent(tools=servers.tools())
 ```
 
-A stdio entry, `"type": "stdio"` or no type, takes `command`, `args`, `env`
-(added to this process's environment) and `cwd`; an HTTP entry, `"type":
+A stdio entry, `"type": "stdio"` or no type, takes `command`, `args`, `env`,
+`env_vars` and `cwd`. Its server does not inherit this process's environment,
+which may hold API keys: as in Codex, it gets only `HOME`, `LOGNAME`, `PATH`,
+`SHELL`, `USER`, `LANG`, `LC_ALL`, `TERM`, `TMPDIR`, `TZ` and macOS's
+`__CF_USER_TEXT_ENCODING` (on Windows, the official Python SDK's list, such as
+`PATH` and `SYSTEMROOT`), then the variables `env_vars` names, then `env`, which
+sets values. An HTTP entry, `"type":
 "http"` as in Claude Code, takes `url`, `headers` and `bearer_token_env_var`,
 which Codex also uses, naming the variable that holds the token so it need not
 be written in the file. Both take `startup_timeout` and `call_timeout` in
@@ -177,8 +183,8 @@ restarted, as Claude Code does not restart stdio servers.
   three are deprecated in 2026-07-28 anyway.
 - The tool list is read once at start; `notifications/tools/list_changed` is
   ignored.
-- The server inherits this process's environment, API keys included; it runs
-  outside any [sandbox](phase5-safety.md), with the user's permissions.
+- A stdio server runs outside any [sandbox](phase5-safety.md), with the user's
+  permissions; only its environment is limited.
 
 ## Design notes
 
@@ -199,6 +205,16 @@ These projects and documents were read on 2026-10-20 at the commits shown:
   speaking the `initialize` versions only.
 - Claude Code: [MCP](https://code.claude.com/docs/en/mcp) for the `.mcp.json`
   format, timeouts, output limits and shutdown signals.
+
+A stdio server's environment follows these, read on 2026-10-27:
+
+- Official Python SDK, a525a3d: [client/stdio.py](https://github.com/modelcontextprotocol/python-sdk/blob/a525a3d/src/mcp/client/stdio.py)
+  passes only `HOME`, `LOGNAME`, `PATH`, `SHELL`, `TERM` and `USER`, with `env`
+  over them; the TypeScript SDK, b415e60, the same list, and the OpenAI Agents
+  SDK through the Python SDK.
+- Codex, ce7adb6: [rmcp-client/src/utils.rs](https://github.com/openai/codex/blob/ce7adb6/codex-rs/rmcp-client/src/utils.rs)
+  passes a slightly longer list, the variables `env_vars` names, then `env`.
+- Pi, 6c384aa, passes the whole environment unless `inheritEnv` is false.
 
 Read [mcp.py](../agent/mcp.py) for the client and
 [11_mcp.py](../examples/11_mcp.py) for the example. The
