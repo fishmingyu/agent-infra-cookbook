@@ -3,8 +3,7 @@
 The parent model gets three tools. `spawn_agent` starts a child on a task and
 returns its id at once; `wait_agent` waits for a child and returns its answer;
 `cancel_agent` stops one. A child that finishes without being waited for is
-reported to the parent before its next model request, like a Claude Code task
-notification. A child sees only its task, keeps its history in an in-memory
+reported to the parent before its next model request, as a notification. A child sees only its task, keeps its history in an in-memory
 session of its own, so a long task is compacted as a conversation would be, runs
 without approval, so calls that need it are rejected, and cannot start children
 of its own. See docs/phase5-subagents.md.
@@ -165,6 +164,11 @@ class Subagents:
         """The ids of the children still running."""
         with self._lock:
             return [child.id for child in self._children.values() if child.status == "running"]
+
+    def unreported(self) -> list[str]:
+        """The ids of the children not yet reported to the parent, running or stopped."""
+        with self._lock:
+            return [child.id for child in self._children.values() if not child.reported]
 
     def cancel_all(self, wait: float | None = 1) -> list[str]:
         """Cancel every running child and wait up to `wait` seconds for each, or until it stops when

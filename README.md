@@ -65,8 +65,12 @@ The CLI streams the answer, tool calls and any reasoning returned by the model.
 It can also run shell commands: in bubblewrap, Seatbelt or Docker, read-only and
 offline unless you pass `--write`, `--network` or `--allow-domain pypi.org`, or
 without a sandbox after you approve each one.
-Use `--session conversation.json` to save a conversation, or
-`--session-db sessions.db` for storage after each completed step.
+Each start creates a new conversation in `sessions.db` in the current directory,
+stores each completed step and prints the conversation's ID. Use `--session-id ID`
+to reopen one, `--session-db PATH` to choose another database, or
+`--session conversation.json` to load and save a JSON snapshot instead. In the
+chat, `/session` lists the conversations and `/session ID` switches to one; on
+exit the CLI prints the command that returns to the current one.
 Run `uv run python -m agent --help` for all options.
 
 Set `OPENROUTER_MODEL` to select a model and `OPENROUTER_BASE_URL` to change the

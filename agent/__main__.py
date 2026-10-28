@@ -4,8 +4,10 @@ import argparse
 import json
 from pathlib import Path
 import re
+import shlex
 import sqlite3
 import sys
+from uuid import uuid4
 
 from agent import (APIError, Agent, AgentError, AgentResult, ContextLimitExceeded, JSONSession, SQLiteSession,
                    ToolRegistry, load_env)
@@ -20,7 +22,8 @@ except ImportError:  # unavailable on Windows
     readline = None
 
 
-COMMANDS = ("/help", "/resume", "/compact", "/cancel", "/exit")
+COMMANDS = ("/help", "/resume", "/compact", "/cancel", "/session", "/exit")
+LISTED_SESSIONS = 10  # conversations /session lists
 
 
 def _command(line: str) -> str | None:
@@ -149,6 +152,58 @@ def _positive_int(value: str) -> int:
     return number
 
 
+def _reopen_command(args) -> str:
+    """The command that returns to this database conversation, printed when the CLI exits."""
+    command = f"python -m agent --session-id {shlex.quote(args.session_id)}"
+    if args.session_db != Path("sessions.db"):
+        command += f" --session-db {shlex.quote(str(args.session_db))}"
+    return command
+
+
+def _session_command(args, session, words: list[str], subagents: Subagents | None):
+    """/session lists the database's conversations; /session ID, or the start of one, switches to it,
+    and /session new starts one. Returns the session the chat continues with."""
+    if not isinstance(session, SQLiteSession):
+        print("/session needs a database; this chat is stored in --session FILE.", file=sys.stderr)
+        return session
+    conversations = session.conversations()
+    if not words:
+        print(f"Session: {session.session_id} ({args.session_db})")
+        others = [entry for entry in conversations if entry[0] != session.session_id]
+        for id, count, first in others[:LISTED_SESSIONS]:
+            print(f"  {id[:12]}  {count} messages  {_brief(first.get('content') or '', 60)}")
+        if len(others) > LISTED_SESSIONS:
+            print(f"  ... and {len(others) - LISTED_SESSIONS} older")
+        return session
+    if len(words) > 1:
+        print("/session takes one ID, or new.", file=sys.stderr)
+        return session
+    waiting = subagents.unreported() if subagents is not None else []
+    if waiting:  # their results belong to this conversation
+        print(f"Subagent{'s' if len(waiting) > 1 else ''} {', '.join(waiting)} report to this conversation "
+              "with its next request; wait for them, or /cancel them and send a message, before switching.",
+              file=sys.stderr)
+        return session
+    if words[0] == "new":
+        target = uuid4().hex
+    else:
+        ids = [entry[0] for entry in conversations]
+        matches = [words[0]] if words[0] in ids else [id for id in ids if id.startswith(words[0])]
+        if len(matches) != 1:
+            print(f"No conversation in {args.session_db} starts with {words[0]}." if not matches else
+                  f"{words[0]} starts {len(matches)} conversations; type more of the ID.", file=sys.stderr)
+            return session
+        target = matches[0]
+    if target == session.session_id:
+        print("This is the current conversation.")
+        return session
+    switched = SQLiteSession(args.session_db, target)  # a stored conversation that fails validation raises here
+    session.close()
+    args.session_id = target
+    print(f"Session: {target} ({len(switched.get_items())} messages)")
+    return switched
+
+
 def _open_session(args):
     for path in (args.session, args.session_db):
         if path is not None and not path.parent.is_dir():
@@ -170,6 +225,8 @@ def main(argv: list[str] | None = None) -> int:
                 "  /resume  Continue an unfinished request after a handled failure.\n"
                 "  /compact Summarize older history now; it is also done near the context limit.\n"
                 "  /cancel  Stop every running subagent (with --subagents); the agent hears it next.\n"
+                "  /session List the conversations in the database; /session ID switches to one\n"
+                "           (the start of its ID is enough), /session new starts one.\n"
                 "  /exit    Exit the chat.\n\n"
                 "Tool calls that need approval ask 'Approve tool N? [y/N]'; only y or yes runs them.\n\n"
                 "Start a line with a space to send it as a message even if it looks like a command;\n"
@@ -186,9 +243,9 @@ def main(argv: list[str] | None = None) -> int:
     storage.add_argument("--session", type=Path,
                          help="load a JSON snapshot and save it after each request")
     storage.add_argument("--session-db", type=Path,
-                         help="store each completed step in this SQLite database")
-    parser.add_argument("--session-id", default="default",
-                        help="conversation to use within --session-db (default: default)")
+                         help="store each completed step in this SQLite database (default: sessions.db)")
+    parser.add_argument("--session-id",
+                        help="conversation to reopen in the database (default: a new ID each start)")
     parser.add_argument("--max-turns", type=_positive_int, default=10,
                         help="maximum model requests per user input (default: 10)")
     parser.add_argument("--context-window", type=_positive_int,
@@ -217,10 +274,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--docker-image", default=DEFAULT_DOCKER_IMAGE,
                         help=f"image for --sandbox docker (default: {DEFAULT_DOCKER_IMAGE})")
     args = parser.parse_args(argv)
-    if args.session_id != "default" and args.session_db is None:
-        parser.error("--session-id requires --session-db")
+    if args.session is not None and args.session_id is not None:
+        parser.error("--session-id cannot be used with --session")
+    if args.session is None:
+        if args.session_db is None:
+            args.session_db = Path("sessions.db")
+        if args.session_id is None:
+            args.session_id = uuid4().hex
 
     session = sandbox = subagents = mcp = None
+    saved = False
     try:
         load_env()
         agent = Agent.from_files(model=args.model, tools_path=args.tools,
@@ -250,6 +313,8 @@ def main(argv: list[str] | None = None) -> int:
             agent = Agent(model=agent.model, tools=agent.tools, system_prompt=agent.system_prompt,
                           context_window=args.context_window, subagents=subagents)
         session = _open_session(args)
+        if isinstance(session, SQLiteSession):
+            print(f"Session: {session.session_id} ({args.session_db})")
         print("Enter a message. Type /help for commands.")
         while True:
             try:
@@ -272,6 +337,12 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     stopped = subagents.cancel_all()
                     print(f"Cancelled {', '.join(stopped)}." if stopped else "No subagent is running.")
+                continue
+            if command is not None and command.split()[0] == "/session":
+                try:
+                    session = _session_command(args, session, command.split()[1:], subagents)
+                except (ValueError, sqlite3.Error) as error:
+                    print(f"Error: {error}", file=sys.stderr)
                 continue
             if command is not None and command not in ("/resume", "/compact"):
                 if command.split()[0] in COMMANDS:
@@ -331,9 +402,15 @@ def main(argv: list[str] | None = None) -> int:
         if mcp is not None:
             mcp.close()
         if isinstance(session, SQLiteSession):
+            try:
+                saved = bool(session.get_items())
+            except sqlite3.Error:
+                pass
             session.close()
         if sandbox is not None:
             sandbox.close()
+        if saved:  # last, so it stays on screen
+            print(f"To return to this conversation, run: {_reopen_command(args)}")
 
 
 if __name__ == "__main__":
