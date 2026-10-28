@@ -36,23 +36,24 @@ def streamed(respond):
 
 
 @pytest.fixture(autouse=True)
-def no_isolating_sandbox(monkeypatch):
-    """Keep "auto" on the none backend so that output does not depend on the machine."""
+def isolated_cli(tmp_path, monkeypatch):
+    """Keep session files in a temporary directory and "auto" on the none backend."""
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("agent.sandbox.Bubblewrap.available", lambda self: False)
     monkeypatch.setattr("agent.sandbox.Seatbelt.available", lambda self: False)
 
 
-NO_SANDBOX = f"Commands run without a sandbox in {Path.cwd().resolve()}; each one needs approval.\n"
-
-
 def test_module_help_needs_no_api_key():
     result = subprocess.run([sys.executable, "-m", "agent", "--help"],
+                            cwd=Path(__file__).resolve().parent.parent,
                             capture_output=True, text=True, timeout=10)
     assert result.returncode == 0
     assert "--session" in result.stdout and "--session-db" in result.stdout
     assert "usage: python -m agent" in result.stdout
     assert "Interactive commands:" in result.stdout
     assert "--sandbox" in result.stdout and "Approve tool N" in result.stdout
+    help_text = " ".join(result.stdout.split())
+    assert "default: sessions.db" in help_text and "a new ID each start" in help_text
 
 
 @pytest.mark.parametrize("command", ["/help", "/unknown"])
@@ -112,6 +113,7 @@ def test_session_file_is_loaded_on_the_next_start(tmp_path, monkeypatch, capsys)
     assert "Agent> 8" in capsys.readouterr().out
     assert [m["content"] for m in JSONSession.load(path).get_items() if m["role"] == "user"] == [
         "Compute 2 + 3.", "Add 3 to the previous result."]
+    assert not (tmp_path / "sessions.db").exists()
 
 
 def test_failed_request_is_saved_and_explicitly_resumed_without_replaying_tools(tmp_path, monkeypatch, capsys):
@@ -174,8 +176,8 @@ def test_ctrl_c_during_a_tool_records_the_call_as_interrupted(tmp_path, monkeypa
     monkeypatch.setattr("agent.builtin_tools.add", add)
     monkeypatch.setattr("agent.loop.chat_stream", streamed(session_chat()))
     monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n/exit\n"))
-    assert main(["--session-db", str(path)]) == 0
-    with SQLiteSession(path) as session:
+    assert main(["--session-db", str(path), "--session-id", "interrupted"]) == 0
+    with SQLiteSession(path, "interrupted") as session:
         last = session.get_items()[-1]
     assert last["role"] == "tool" and json.loads(last["content"])["error"]["type"] == "Interrupted"
     assert '[tool 1] add -> {"error": {"type": "Interrupted"' in capsys.readouterr().out  # shown without an event
@@ -218,15 +220,103 @@ def test_invalid_session_setup_fails_before_input_or_model_requests(case, tmp_pa
     assert "Error:" in capsys.readouterr().err
 
 
-def test_database_session_continues_on_the_next_start(tmp_path, monkeypatch, capsys):
-    path = tmp_path / "sessions.db"
+@pytest.mark.parametrize("argv, filename", [([], "sessions.db"), (["--session-db", "other.db"], "other.db")])
+def test_each_start_gets_a_new_database_conversation(argv, filename, tmp_path, monkeypatch, capsys):
+    requests, ids = [], []
+    def chat(messages, **kwargs):
+        requests.append([m["content"] for m in messages if m["role"] == "user"])
+        return '{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}'
+    monkeypatch.setattr("agent.loop.chat_stream", streamed(chat))
+    for prompt in ("First task", "Second task"):
+        monkeypatch.setattr("sys.stdin", StringIO(f"{prompt}\n/exit\n"))
+        assert main(argv) == 0
+        output = capsys.readouterr().out
+        id = output.split("Session: ", 1)[1].split(" ", 1)[0]
+        assert f"Session: {id} ({filename})\n" in output
+        db = "" if filename == "sessions.db" else f" --session-db {filename}"
+        assert output.endswith(f"To return to this conversation, run: python -m agent --session-id {id}{db}\n")
+        ids.append(id)
+        with SQLiteSession(tmp_path / filename, id) as session:
+            assert [m["content"] for m in session.get_items()] == [prompt, "ok"]
+    assert ids[0] != ids[1]
+    assert requests == [["First task"], ["Second task"]]
+
+
+
+def echo_chat(requests):
+    def chat(messages, **kwargs):
+        requests.append([m["content"] for m in messages if m["role"] == "user"])
+        return '{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}'
+    return streamed(chat)
+
+
+def test_session_lists_and_switches_conversations_in_the_chat(tmp_path, monkeypatch, capsys):
+    requests = []
+    monkeypatch.setattr("agent.loop.chat_stream", echo_chat(requests))
+    for id, prompt in (("aaaa1111", "Plan the trip"), ("bbbb2222", "Fix the bug")):
+        monkeypatch.setattr("sys.stdin", StringIO(f"{prompt}\n/exit\n"))
+        assert main(["--session-id", id]) == 0
+    capsys.readouterr()
+    monkeypatch.setattr("sys.stdin", StringIO("/session\n/session aaaa\nAnd the hotel\n/session new\nHi\n/exit\n"))
+    assert main(["--session-id", "cccc3333"]) == 0
+    output = capsys.readouterr().out
+    assert "Session: cccc3333 (sessions.db)\n  bbbb2222  2 messages  Fix the bug\n  aaaa1111  2 messages  Plan the trip\n" \
+        in output
+    assert "Session: aaaa1111 (2 messages)\n" in output
+    new = output.split("Session: ")[-1].split(" ", 1)[0]
+    assert new not in ("aaaa1111", "bbbb2222", "cccc3333") and "(0 messages)" in output
+    assert requests[-2:] == [["Plan the trip", "And the hotel"], ["Hi"]]
+    assert output.endswith(f"To return to this conversation, run: python -m agent --session-id {new}\n")
+
+
+@pytest.mark.parametrize("line, error", [
+    ("/session dddd", "No conversation in sessions.db starts with dddd."),
+    ("/session a", "a starts 2 conversations; type more of the ID."),
+    ("/session aaaa1111 bbbb", "/session takes one ID, or new."),
+])
+def test_session_refuses_an_unclear_id(line, error, monkeypatch, capsys):
+    monkeypatch.setattr("agent.loop.chat_stream", echo_chat([]))
+    for id in ("aaaa1111", "abab2222"):
+        monkeypatch.setattr("sys.stdin", StringIO("Hello\n/exit\n"))
+        assert main(["--session-id", id]) == 0
+    monkeypatch.setattr("sys.stdin", StringIO(f"{line}\n/exit\n"))
+    assert main(["--session-id", "cccc3333"]) == 0
+    assert error in capsys.readouterr().err
+
+
+def test_session_needs_a_database(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdin", StringIO("/session\n/exit\n"))
+    assert main(["--session", str(tmp_path / "chat.json")]) == 0
+    assert "/session needs a database" in capsys.readouterr().err
+
+
+def test_session_does_not_switch_while_a_subagent_has_not_reported(monkeypatch, capsys):
+    from agent.__main__ import _session_command
+    from types import SimpleNamespace
+    args = SimpleNamespace(session_db=Path("sessions.db"), session_id="aaaa1111")
+    with SQLiteSession(args.session_db, "aaaa1111") as session:
+        waiting = SimpleNamespace(unreported=lambda: ["agent-1"])
+        assert _session_command(args, session, ["new"], waiting) is session
+    assert "agent-1 report to this conversation" in capsys.readouterr().err
+
+
+def test_an_empty_conversation_prints_no_way_back(monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdin", StringIO("/exit\n"))
+    assert main([]) == 0
+    assert "To return" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("argv, filename", [([], "sessions.db"), (["--session-db", "other.db"], "other.db")])
+def test_database_session_continues_on_the_next_start(argv, filename, tmp_path, monkeypatch, capsys):
+    path = tmp_path / filename
+    argv = [*argv, "--session-id", "project-a"]
     monkeypatch.setattr("agent.loop.chat_stream", streamed(session_chat()))
     monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n/exit\n"))
-    assert main(["--session-db", str(path)]) == 0
+    assert main(argv) == 0
     monkeypatch.setattr("sys.stdin", StringIO("Add 3 to the previous result.\n/exit\n"))
-    assert main(["--session-db", str(path)]) == 0
+    assert main(argv) == 0
     assert "Agent> 8" in capsys.readouterr().out
-    with SQLiteSession(path) as session:
+    with SQLiteSession(path, "project-a") as session:
         assert [m["content"] for m in session.get_items() if m["role"] == "user"] == [
             "Compute 2 + 3.", "Add 3 to the previous result."]
     with SQLiteSession(path, "other") as other:
@@ -247,12 +337,13 @@ def test_ctrl_c_keeps_completed_database_steps_for_resume(tmp_path, monkeypatch,
     monkeypatch.setattr("agent.builtin_tools.add", add)
     monkeypatch.setattr("agent.loop.chat_stream", streamed(interrupt_after_tool))
     monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n"))
-    assert main(["--session-db", str(path)]) == 0  # back at the prompt, then the input ends
-    with SQLiteSession(path) as session:
+    argv = ["--session-db", str(path), "--session-id", "interrupted"]
+    assert main(argv) == 0  # back at the prompt, then the input ends
+    with SQLiteSession(path, "interrupted") as session:
         assert session.get_items()[-1]["role"] == "tool"
     monkeypatch.setattr("agent.loop.chat_stream", streamed(session_chat()))
     monkeypatch.setattr("sys.stdin", StringIO("/resume\n/exit\n"))
-    assert main(["--session-db", str(path)]) == 0
+    assert main(argv) == 0
     assert "Agent> 5" in capsys.readouterr().out
     assert calls == [(2, 3)]
 
@@ -269,7 +360,11 @@ def test_non_json_response_is_reported_and_the_chat_continues(tmp_path, monkeypa
     assert [m["content"] for m in JSONSession.load(path).get_items()] == ["Hello", "ok"]
 
 
-@pytest.mark.parametrize("argv", [["--session", "a.json", "--session-db", "a.db"], ["--session-id", "other"]])
+@pytest.mark.parametrize("argv", [
+    ["--session", "a.json", "--session-db", "a.db"],
+    ["--session", "a.json", "--session-id", "other"],
+    ["--session", "a.json", "--session-id", "default"],
+])
 def test_conflicting_storage_options_are_rejected(argv, capsys):
     with pytest.raises(SystemExit) as caught:
         main(argv)
@@ -449,14 +544,14 @@ def test_reasoning_tool_calls_and_answers_are_shown_as_they_arrive(terminal, mon
     monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: iter(next(replies)))
     monkeypatch.setattr(sys.stdout, "isatty", lambda: terminal)
     monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n/exit\n"))
-    assert main([]) == 0
+    assert main(["--session-id", "t"]) == 0
     thinking = "\033[2mNeed the sum.\033[0m" if terminal else "Need the sum."
     done = "\033[2mDone.\033[0m" if terminal else "Done."
-    assert capsys.readouterr().out == (NO_SANDBOX + "Enter a message. Type /help for commands.\n"
-                                       f"You> Thinking> {thinking}\n"
-                                       '[tool 1] add({"a":2,"b":3})\n[tool 1] add -> 5\n'
-                                       f"Thinking> {done}\nAgent> It is 5.\n"
-                                       "You> ")
+    chat = capsys.readouterr().out.split("Enter a message. Type /help for commands.\n", 1)[1]
+    assert chat == (f"You> Thinking> {thinking}\n"
+                    '[tool 1] add({"a":2,"b":3})\n[tool 1] add -> 5\n'
+                    f"Thinking> {done}\nAgent> It is 5.\n"
+                    "You> To return to this conversation, run: python -m agent --session-id t\n")
 
 
 def test_tool_results_are_labelled_for_their_calls(monkeypatch, capsys):
@@ -476,9 +571,10 @@ def test_a_stream_that_fails_midway_ends_its_line_before_the_error(monkeypatch, 
     lines = chunks({"content": "It is"})[:2] + [f"data: {json.dumps(error)}", ""]
     monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: iter(lines))
     monkeypatch.setattr("sys.stdin", StringIO("Hello\n/exit\n"))
-    assert main([]) == 0
+    assert main(["--session-id", "t"]) == 0
     output = capsys.readouterr()
-    assert output.out.endswith("You> Agent> It is\nYou> ")
+    assert output.out.endswith("You> Agent> It is\nYou> "
+                               "To return to this conversation, run: python -m agent --session-id t\n")
     assert "Error: HTTP 502: upstream died" in output.err
 
 

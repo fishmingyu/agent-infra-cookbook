@@ -160,17 +160,18 @@ def test_each_way_to_stop_a_child_cancels_it_and_reports_it_once(stop):
     started = threading.Event()
     subagents = team([until_cancelled(started)], chat_fn=scripted(reply(calls=[("long", {})])))
     subagents.spawn("general", "T")
-    assert started.wait(5) and subagents.running() == ["agent-1"]
+    assert started.wait(5) and subagents.running() == ["agent-1"] == subagents.unreported()
     if stop == "cancel_agent":  # returns the report itself
         assert subagents.cancel("agent-1")["status"] == "cancelled"
         reported = subagents.delivered
     elif stop == "cancel_all":  # leaves the report for the parent's next request
-        assert subagents.cancel_all() == ["agent-1"]
+        assert subagents.cancel_all() == ["agent-1"] == subagents.unreported()  # stopped, not yet reported
         reported = [json.loads(notice["content"][len(NOTIFICATION):]) for notice in subagents.finished()]
     else:  # returns the records never reported
         reported = subagents.close()
     [record] = reported
-    assert record["status"] == "cancelled" and subagents.running() == [] and subagents.close() == []
+    assert record["status"] == "cancelled" and subagents.running() == [] == subagents.unreported()
+    assert subagents.close() == []
     if stop == "cancel_agent":
         assert results(record["messages"])["long"] == "stopped early"  # the tool saw the cancel and returned
 

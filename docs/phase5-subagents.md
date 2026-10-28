@@ -113,7 +113,8 @@ default; until the child stops, its status reads `cancelling`, and an answer
 that request brings still counts, as `completed`. The CLI's exit waits five
 seconds for each child and then leaves it: its thread ends with the process.
 `cancel_all()` leaves the children to be reported as usual, so the parent learns
-they were cancelled; `running()` lists those still running.
+they were cancelled; `running()` lists those still running, and `unreported()`
+those not yet reported, running or stopped.
 
 Ctrl+C reaches only the main thread: it stops the parent's current request, and
 running children carry on until `cancel_agent` or the CLI's `/cancel` stops them.

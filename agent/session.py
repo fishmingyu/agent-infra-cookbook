@@ -147,6 +147,15 @@ class SQLiteSession(Session):
             self._connection.execute("DELETE FROM messages WHERE id = ?", (row[0],))
         return json.loads(row[1], parse_constant=_invalid_number)
 
+    def conversations(self) -> list[tuple[str, int, dict]]:
+        """Every conversation in this database as (session_id, message count, first message),
+        the most recently written first."""
+        rows = self._connection.execute(
+            "SELECT counts.session_id, counts.n, messages.message FROM (SELECT session_id, COUNT(*) AS n, "
+            "MIN(id) AS first, MAX(id) AS last FROM messages GROUP BY session_id) AS counts "
+            "JOIN messages ON messages.id = counts.first ORDER BY counts.last DESC")
+        return [(id, count, json.loads(text, parse_constant=_invalid_number)) for id, count, text in rows]
+
     def _is_empty(self) -> bool:
         return self._connection.execute(
             "SELECT 1 FROM messages WHERE session_id = ? LIMIT 1", (self.session_id,)).fetchone() is None

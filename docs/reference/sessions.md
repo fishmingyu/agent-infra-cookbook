@@ -53,13 +53,30 @@ or request options. Supply these through `Agent` when reopening a session.
 `SQLiteSession(path, session_id="default")` uses a
 `messages(id, session_id, message)` table, with one JSON message per row in
 conversation order. Opening creates the table if needed and validates the
-selected conversation like `JSONSession.load()`.
+selected conversation like `JSONSession.load()`. `conversations()` lists every
+conversation in the file as `(session_id, message count, first message)`, the
+most recently written first.
 
 `add_items()` serializes and validates the batch before inserting all its rows
 in one transaction. The user input is committed before the first model request;
 each completed assistant/tool batch is committed before the next request.
 There is no `save()`. Use a context manager or call `close()` to release the
 connection. The implementation uses `sqlite3` with its default rollback journal.
+
+The CLI creates a new conversation with a generated ID in `sessions.db` in the
+current directory on each start, and prints its ID and database path. Pass
+`--session-id ID` to reopen a conversation or `--session-db PATH` to use another
+database. `--session FILE` selects a JSON snapshot instead and cannot be combined
+with `--session-id`. A conversation stored by an earlier version without
+`--session-id` is called `default`.
+
+In the chat, `/session` lists the database's other conversations, newest first,
+with their message counts and first messages; `/session ID` switches to one, and
+the start of an ID is enough when only one conversation has it; `/session new`
+starts an empty one. A subagent that has not reported yet holds the chat in its
+conversation until it does. On exit, a conversation with messages prints the
+command that returns to it, such as
+`To return to this conversation, run: python -m agent --session-id 3f2a...`.
 
 ## Recording and recovery
 
