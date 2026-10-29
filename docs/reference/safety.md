@@ -264,8 +264,8 @@ to the temporary directories and, when writable, the workspace except its
 protected paths, and the network only when allowed. Paths are passed as `-D`
 parameters rather than written into the profile. On macOS, `mktemp -d` and
 pytest create directories inside the temporary directory, so its write rule
-excludes protected paths and a read-only workspace. CI runs the real profile
-on macOS, as it runs bubblewrap and Docker on Linux.
+excludes protected paths and a read-only workspace. CI runs only on Linux, so
+the real profile is tested only when the suite runs on a Mac.
 
 ## Protected paths
 
