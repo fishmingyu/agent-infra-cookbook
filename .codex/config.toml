@@ -1,0 +1,6 @@
+# Project settings for Codex, read once this project is trusted. Instructions live in AGENTS.md.
+
+# The same servers as .mcp.json; tests/test_agent_config.py keeps the two in step.
+[mcp_servers.example]
+command = "python3"
+args = ["examples/mcp_server.py"]
