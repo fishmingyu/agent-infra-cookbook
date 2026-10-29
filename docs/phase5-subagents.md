@@ -13,12 +13,12 @@ uv run python -m examples.10_subagents
 
 Scripted replies stand in for the models. The parent starts two word counters
 in one batch and waits for the first; the second stops earlier, so its result
-arrives as a notification before the parent's next request:
+arrives as a notice before the parent's next request:
 
 ```text
 (agent-2 completed: Text B has 3 words.)
 (agent-1 completed: Text A has 4 words.)
-notification: [Subagent finished] {"id": "agent-2", "agent": "counter", "status": "completed", "answer": "Text B has 3 words."}
+notice: [Subagent finished] {"id": "agent-2", "agent": "counter", "status": "completed", "answer": "Text B has 3 words."}
 agent-1: 'Count the words in text A: the quick brown fox' -> 'Text A has 4 words.', 1 request(s)
 agent-2: 'Count the words in text B: jumps over dogs' -> 'Text B has 3 words.', 1 request(s)
 ```
@@ -30,11 +30,11 @@ children's two.
 
 ```python
 from agent import Agent
-from agent.subagents import Subagent, Subagents
+from agent.ext.subagents import Subagent, Subagents
 
 researcher = Agent.from_files(system_prompt="Read the pages you need; report facts with their URLs.")
 subagents = Subagents([Subagent("researcher", "reads web pages and reports facts", researcher)])
-agent = Agent(subagents=subagents)
+agent = Agent(tools=subagents.tools(), inbox=subagents.finished)
 try:
     print(agent.run("Compare the licenses of httpx and requests.").content)
 finally:
@@ -42,13 +42,16 @@ finally:
 ```
 
 A `Subagent` names an `Agent` and tells the parent model when to use it. Each
-child gets its own model, tools and system prompt from that `Agent`.
+child gets its own model, client, tools and system prompt from that `Agent`.
+The parent is connected at two points, and the runtime knows nothing else about
+subagents: `subagents.tools()` join the parent's tools, and `subagents.finished`
+is its `inbox`, which the loop reads before each request.
 `Subagents(...)` takes `max_running` (default 4), `max_turns` for each child
 (default 10), `on_finish(record)`, called from the child's thread when it
-stops, and run options for the children, such as `chat_fn` or `base_url`; it
-sets each child's session, cancel event and approval itself, and rejects them
-as options. These options are shared by every child, so an offline evaluation's
-fixture scripts the parent only.
+stops, and run options for the children, such as a `client` or `temperature`;
+it sets each child's session, cancel event and approval itself, and rejects them
+as options. These options are shared by every child; an offline evaluation's
+fixture scripts the parent's runs only.
 `close(wait=5)` cancels the children still running, waits up to `wait` seconds
 for each, or until each stops when `None`, and returns the records of children
 that stopped without being reported; a child still running stays unreported, so
@@ -57,7 +60,7 @@ its record can be collected later. Call it when the parent is done. One
 
 ## What the parent model gets
 
-`Agent(subagents=...)` adds three tools:
+`subagents.tools()` are three tools:
 
 | Tool | Arguments | Returns |
 | --- | --- | --- |
@@ -71,18 +74,19 @@ id, or a spawn while `max_running` children run, returns a tool error the
 model can read.
 
 A child that stops without being waited for is reported before the parent's
-next model request: a user
-message `[Subagent finished] {"id": ..., "agent": ..., "status": ..., "answer": ...}`
-joins the history and the session like any batch. Its answer and error are
+next model request: a notice,
+`{"role": "notice", "content": "[Subagent finished] {\"id\": ..., \"status\": ..., \"answer\": ...}"}`,
+joins the history and the session like any batch, and reaches the model as a
+user message. Its answer and error are
 bounded as a tool result is, to 100,000 bytes once escaped in JSON, and a lone
 surrogate, which UTF-8 cannot hold, is replaced with U+FFFD; the record keeps
-the originals. The notification is built before the child counts as reported,
+the originals. The notice is built before the child counts as reported,
 so a failure there loses nothing. Each child is reported once,
-by `wait_agent` or by a notification. If the parent's run has already ended,
-the next run's first request carries it, after the new request. A notification
-is not a request: a new request after one is not taken as unanswered, and
-compaction keeps it inside the turn it arrived in, repeating that turn's
-request after the summary as usual.
+by `wait_agent` or by a notice. If the parent's run has already ended,
+the next run's first request carries it, after the new request. A notice is
+not a request, and its role says so: a new request after one is not taken as
+unanswered, and compaction keeps it inside the turn it arrived in, repeating
+that turn's request after the summary as usual.
 
 ## What a child sees and may do
 
@@ -96,8 +100,8 @@ request after the summary as usual.
   marked `needs_approval` returns `Rejected` with "this call needs approval, and
   no one can approve calls in this run", as in an evaluation. A sandboxed
   `run_command` runs without approval.
-- No subagents of its own: `Subagents` rejects an `Agent` that has them, or
-  whose tools include `spawn_agent`.
+- No subagents of its own: `Subagents` rejects an `Agent` whose tools include
+  `spawn_agent`.
 - The same tool objects as any other agent that lists them, from another
   thread: a tool shared with the parent must be safe to call concurrently. The
   sandboxes start their Docker container or domain proxy under a lock.
@@ -124,14 +128,15 @@ it.
 
 ## Usage and records
 
-`result.subagents` lists the records of the children reported during the run:
-the report fields, plus `task`, `turns`, `usage`, `compactions`, the usage of
-the child's own summary requests, and `messages`. A run that fails, even after
-its answer, carries them in its error's `subagents`. The examples' task summary
-adds the children's requests and summaries to the parent's.
+`subagents.delivered` lists the records of the children reported to the parent,
+in order: the report fields, plus `task`, `turns`, `usage`, `compactions`, the
+usage of the child's own summary requests, and `messages`. A record joins it when
+the parent hears of the child, so a run that fails, even after its answer, loses
+none. The examples' task summary adds the children's requests and summaries to
+the parent's.
 
-An evaluation trial closes its agent's subagents when it ends and waits until
-each has stopped, so none runs into the next trial and every child's final
+An evaluation trial given the agent's subagents, `run_eval(..., subagents=...)`,
+closes them when it ends and waits until each has stopped, so none runs into the next trial and every child's final
 usage is known. A model request in progress ends by its timeout, but a tool
 that never checks `cancel_requested()` keeps the trial waiting until it returns.
 `Trial.subagents` keeps every child the trial started; the report counts them
@@ -156,7 +161,7 @@ all without leaving the chat, and exiting cancels them too.
 - `Subagents.delivered` keeps every reported child's record, history included,
   for as long as the `Subagents` lives.
 - Nothing about a running child is saved: when the process exits, it is gone.
-  Its notification, once delivered, is stored in the parent's session; its own
+  Its notice, once delivered, is stored in the parent's session; its own
   history is not.
 - When the CLI waits at its prompt, a finished child's result reaches the agent
   with the next message; nothing starts a turn on its own.
@@ -185,5 +190,5 @@ These projects were read on 2026-10-19 at the commits shown:
   runs each child as a separate process without a session and reports each
   child's usage.
 
-Read [subagents.py](../agent/subagents.py) for the implementation and
+Read [subagents.py](../agent/ext/subagents.py) for the implementation and
 [10_subagents.py](../examples/10_subagents.py) for the example.

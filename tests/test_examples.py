@@ -6,8 +6,9 @@ import runpy
 import pytest
 
 from agent import APIConnectionError, Agent, JSONSession, SQLiteSession, Tool
-from agent.sandbox import Bubblewrap, Seatbelt
-from agent.tools import DEFAULT_TOOLS_PATH
+from agent.tools.shell.sandbox import Bubblewrap, Seatbelt
+from agent.tools.registry import DEFAULT_TOOLS_PATH
+from agent.model.client import ScriptedClient
 from examples._offline import arithmetic_chat, session_chat
 
 
@@ -17,7 +18,7 @@ def test_offline_arithmetic_uses_real_results_for_dependent_calls():
         calls.append((a, b))
         return a + b + 1
     agent = Agent(tools=[Tool("add", "Adjusted addition", {}, adjusted_add)], system_prompt="")
-    result = agent.run("Compute the sums", chat_fn=arithmetic_chat())
+    result = agent.run("Compute the sums", client=ScriptedClient(arithmetic_chat()))
     assert calls == [(2, 3), (4, 5), (6, 10)]
     assert result.content == "(2 + 3) + (4 + 5) = 17."
 
@@ -25,7 +26,7 @@ def test_offline_arithmetic_uses_real_results_for_dependent_calls():
 def test_offline_arithmetic_does_not_hide_missing_tools():
     agent = Agent(tools=[], system_prompt="")
     with pytest.raises(RuntimeError, match="tool failed"):
-        agent.run("Compute the sums", chat_fn=arithmetic_chat())
+        agent.run("Compute the sums", client=ScriptedClient(arithmetic_chat()))
 
 
 @pytest.mark.parametrize("module", ["examples.04_agent_loop", "examples.05_web_tools", "examples.06_session"])
@@ -55,11 +56,11 @@ def test_offline_session_uses_real_results_and_does_not_replay_after_failure():
         return a + b + 1
     agent = Agent(tools=[Tool("add", "Adjusted addition", {}, adjusted_add)])
     session = JSONSession()
-    assert agent.run("Compute 2 + 3.", session=session, chat_fn=session_chat()).content == "6"
+    assert agent.run("Compute 2 + 3.", session=session, client=ScriptedClient(session_chat())).content == "6"
     respond = session_chat(fail_after_tool=True)
     with pytest.raises(APIConnectionError):
-        agent.run("Add 3 to the previous result.", session=session, chat_fn=respond)
-    assert agent.resume(session, chat_fn=respond).content == "10"
+        agent.run("Add 3 to the previous result.", session=session, client=ScriptedClient(respond))
+    assert agent.resume(session, client=ScriptedClient(respond)).content == "10"
     assert calls == [(2, 3), (6, 3)]
 
 
@@ -70,7 +71,7 @@ def test_live_session_example_saves_first_failure_without_retry(tmp_path, monkey
     def fail(**kwargs):
         attempts.append(1)
         raise failure
-    monkeypatch.setattr("agent.loop.chat", fail)
+    monkeypatch.setattr("agent.model.client.chat", fail)
     monkeypatch.setattr("sys.argv", ["examples.06_session", "--session", str(path)])
     with pytest.raises(APIConnectionError) as caught:
         runpy.run_module("examples.06_session", run_name="__main__")
@@ -143,7 +144,7 @@ def test_observe_example_prints_what_its_recipe_shows(capsys):
 SUBAGENTS_OUTPUT = """\
 (agent-2 completed: Text B has 3 words.)
 (agent-1 completed: Text A has 4 words.)
-notification: [Subagent finished] {"id": "agent-2", "agent": "counter", "status": "completed", "answer": "Text B has 3 words."}
+notice: [Subagent finished] {"id": "agent-2", "agent": "counter", "status": "completed", "answer": "Text B has 3 words."}
 agent-1: 'Count the words in text A: the quick brown fox' -> 'Text A has 4 words.', 1 request(s)
 agent-2: 'Count the words in text B: jumps over dogs' -> 'Text B has 3 words.', 1 request(s)
 ---- conversation ----

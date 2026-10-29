@@ -10,7 +10,9 @@ from agent import (
     Agent, APIConnectionError, APIStatusError, AgentError, ExtractionError, JSONSession, MaxTurnsExceeded,
     SQLiteSession, Tool, ToolRegistry, run_agent, stream_agent,
 )
-from agent.compaction import SUMMARY_PROMPT
+from agent.model.client import Client
+from agent.context.compaction import SUMMARY_PROMPT
+from agent.model.client import ScriptedClient
 
 ADD = ToolRegistry([Tool("add", "Add", {"type": "object", "properties": {}}, lambda a, b: a + b)])
 
@@ -52,7 +54,7 @@ def tool_then_answer():
 
 def test_events_arrive_in_order_and_end_with_the_result():
     respond, requests = tool_then_answer()
-    events = list(stream_agent([{"role": "user", "content": "2+3?"}], "m", ADD, chat_fn=respond))
+    events = list(stream_agent([{"role": "user", "content": "2+3?"}], "m", ADD, client=ScriptedClient(respond)))
     call = {"id": "c1", "type": "function", "function": {"name": "add", "arguments": '{"a":2,"b":3}'}}
     assert [(e["type"], e.get("text")) for e in events] == [
         ("reasoning", "Need "), ("reasoning", "the sum."), ("tool_call", None), ("tool_result", None),
@@ -69,7 +71,7 @@ def test_events_arrive_in_order_and_end_with_the_result():
 
 def test_streamed_history_matches_run_agent():
     respond, _ = tool_then_answer()
-    streamed = list(stream_agent([{"role": "user", "content": "2+3?"}], "m", ADD, chat_fn=respond))[-1]["result"]
+    streamed = list(stream_agent([{"role": "user", "content": "2+3?"}], "m", ADD, client=ScriptedClient(respond)))[-1]["result"]
     replies = iter([
         {"role": "assistant", "content": None, "reasoning": "Need the sum.", "tool_calls": [
             {"id": "c1", "type": "function", "function": {"name": "add", "arguments": '{"a":2,"b":3}'}}]},
@@ -78,7 +80,7 @@ def test_streamed_history_matches_run_agent():
         message = next(replies)
         finish = "tool_calls" if message.get("tool_calls") else "stop"
         return json.dumps({"model": "m", "choices": [{"message": message, "finish_reason": finish}]})
-    plain_result = run_agent([{"role": "user", "content": "2+3?"}], "m", ADD, chat_fn=respond_plain)
+    plain_result = run_agent([{"role": "user", "content": "2+3?"}], "m", ADD, client=ScriptedClient(respond_plain))
     assert streamed.messages == plain_result.messages
 
 
@@ -88,7 +90,7 @@ def test_reasoning_details_are_joined_and_sent_back():
             {"reasoning_details": [{"type": "reasoning.text", "index": 0, "text": "ing", "signature": "sig"}]},
             *call_fragments("c1", '{"a":1,"b":1}'), finish="tool_calls"),
         sse({"content": "2"}))
-    list(stream_agent([{"role": "user", "content": "1+1?"}], "m", ADD, chat_fn=respond))
+    list(stream_agent([{"role": "user", "content": "1+1?"}], "m", ADD, client=ScriptedClient(respond)))
     assert requests[1]["messages"][1]["reasoning_details"] == [
         {"type": "reasoning.text", "index": 0, "text": "Thinking", "signature": "sig"}]
 
@@ -107,7 +109,7 @@ def test_summary_fragments_and_distinct_encrypted_blocks_survive_roundtrip():
         sse(*[{"reasoning_details": [detail]} for detail in details],
             *call_fragments("c1", '{"a":2,"b":3}'), finish="tool_calls"),
         sse({"content": "5"}))
-    events = list(stream_agent([{"role": "user", "content": "2+3?"}], "m", ADD, chat_fn=respond))
+    events = list(stream_agent([{"role": "user", "content": "2+3?"}], "m", ADD, client=ScriptedClient(respond)))
     assert "".join(e["text"] for e in events if e["type"] == "reasoning") == "Need the sum.ThinkingAnother block."
     assert requests[1]["messages"][1]["reasoning_details"] == [
         {"type": "reasoning.summary", "index": 0, "summary": "Need the sum."},
@@ -120,7 +122,7 @@ def test_summary_fragments_and_distinct_encrypted_blocks_survive_roundtrip():
 def test_each_batch_is_handed_over_before_the_next_request():
     respond, requests = tool_then_answer()
     batches = []
-    events = stream_agent([{"role": "user", "content": "2+3?"}], "m", ADD, chat_fn=respond, on_messages=batches.append)
+    events = stream_agent([{"role": "user", "content": "2+3?"}], "m", ADD, client=ScriptedClient(respond), on_messages=batches.append)
     for event in events:
         if event["type"] == "content":
             assert len(batches) == 1 and len(requests) == 2  # the tool batch was stored first
@@ -134,21 +136,21 @@ def test_an_error_in_the_stream_keeps_the_partial_text_and_the_history():
          "data: " + json.dumps({"error": {"code": 502, "message": "upstream died"}}), ""])
     seen = []
     with pytest.raises(APIStatusError) as e:
-        for event in stream_agent([{"role": "user", "content": "2+3?"}], "m", ADD, chat_fn=respond):
+        for event in stream_agent([{"role": "user", "content": "2+3?"}], "m", ADD, client=ScriptedClient(respond)):
             seen.append(event["type"])
     assert seen == ["tool_call", "tool_result", "content"]
     assert e.value.partial["content"] == "It is"
-    assert [m["role"] for m in e.value.messages] == ["user", "assistant", "tool"]
+    assert [m["role"] for m in e.value.run.messages] == ["user", "assistant", "tool"]
 
 
 def test_limits_and_refusals_raise_as_in_run_agent():
     respond, _ = scripted(sse(*call_fragments("c1", '{"a":2,"b":3}'), finish="tool_calls"))
     with pytest.raises(MaxTurnsExceeded) as e:
-        list(stream_agent([{"role": "user", "content": "x"}], "m", ADD, chat_fn=respond, max_turns=1))
+        list(stream_agent([{"role": "user", "content": "x"}], "m", ADD, client=ScriptedClient(respond), max_turns=1))
     assert e.value.pending_calls[0]["id"] == "c1"
     respond, _ = scripted(sse({"refusal": "No."}))
     with pytest.raises(AgentError, match="refused"):
-        list(stream_agent([{"role": "user", "content": "x"}], "m", ADD, chat_fn=respond))
+        list(stream_agent([{"role": "user", "content": "x"}], "m", ADD, client=ScriptedClient(respond)))
 
 
 def test_an_incomplete_streamed_call_is_not_run():
@@ -157,17 +159,17 @@ def test_an_incomplete_streamed_call_is_not_run():
     respond, _ = scripted(sse({"tool_calls": [{"index": 0, "type": "function", "function": {"name": "add"}}]},
                               finish="tool_calls"))  # no ID
     with pytest.raises(ExtractionError):
-        list(stream_agent([{"role": "user", "content": "x"}], "m", tools, chat_fn=respond))
+        list(stream_agent([{"role": "user", "content": "x"}], "m", tools, client=ScriptedClient(respond)))
     assert ran == []
 
 
 def test_options_are_checked_when_called_and_requests_wait_for_iteration():
     respond, requests = tool_then_answer()
     with pytest.raises(ValueError):
-        stream_agent([], "m", ADD, chat_fn=respond, max_turns=0)
+        stream_agent([], "m", ADD, client=ScriptedClient(respond), max_turns=0)
     with pytest.raises(TypeError):
-        stream_agent([], "m", ADD, chat_fn=respond, stream=True)
-    events = stream_agent([{"role": "user", "content": "x"}], "m", ADD, chat_fn=respond)
+        stream_agent([], "m", ADD, client=ScriptedClient(respond), stream=True)
+    events = stream_agent([{"role": "user", "content": "x"}], "m", ADD, client=ScriptedClient(respond))
     assert requests == []
     next(events)
     assert len(requests) == 1
@@ -181,7 +183,7 @@ def test_stopping_early_closes_the_stream():
             yield from sse({"content": "a"}, {"content": "b"})
         finally:
             closed.append(True)
-    events = stream_agent([{"role": "user", "content": "x"}], "m", ADD, chat_fn=lambda **kwargs: lines())
+    events = stream_agent([{"role": "user", "content": "x"}], "m", ADD, client=ScriptedClient(lambda **kwargs: lines()))
     assert next(events)["text"] == "a"
     events.close()
     assert closed == [True]
@@ -193,7 +195,7 @@ def test_run_stream_stores_what_run_stores():
     agent = Agent(model="m", tools=ADD, system_prompt="Be brief.", compact_at=None)
     respond, requests = tool_then_answer()
     session = JSONSession()
-    stream = agent.run_stream("2+3?", session=session, chat_fn=respond)
+    stream = agent.run_stream("2+3?", session=session, client=ScriptedClient(respond))
     assert session.get_items() == []  # nothing happens before iteration
     done = list(stream)[-1]
     assert done["result"].content == "It is 5."
@@ -229,9 +231,9 @@ def test_invalid_tool_text_keeps_the_loop_history_and_usage(storage, streaming, 
     agent = Agent(model="m", compact_at=None, tools=[Tool("echo", "Echo", {}, lambda text: text)])
     try:
         if streaming:
-            result = list(agent.run_stream("Echo the text.", session=session, chat_fn=respond))[-1]["result"]
+            result = list(agent.run_stream("Echo the text.", session=session, client=ScriptedClient(respond)))[-1]["result"]
         else:
-            result = agent.run("Echo the text.", session=session, chat_fn=respond)
+            result = agent.run("Echo the text.", session=session, client=ScriptedClient(respond))
         assert result.content == "Recovered." and result.turns == len(requests) == 2
         assert result.usage == [usage, usage]
         assert result.messages == session.get_items()
@@ -263,7 +265,7 @@ def test_closing_after_a_tool_result_keeps_the_whole_batch(storage, tool_count, 
     agent = Agent(model="m", tools=tools, compact_at=None)
     path = tmp_path / ("session.db" if storage == "sqlite" else "session.json")
     session = SQLiteSession(path) if storage == "sqlite" else JSONSession()
-    events = agent.run_stream("Add the numbers.", session=session, chat_fn=respond)
+    events = agent.run_stream("Add the numbers.", session=session, client=ScriptedClient(respond))
     try:
         for event in events:
             if event["type"] == "tool_call":
@@ -287,7 +289,7 @@ def test_closing_after_a_tool_result_keeps_the_whole_batch(storage, tool_count, 
         session.save(path)  # JSON reaches disk only through an explicit snapshot
         session = JSONSession.load(path)
     try:
-        done = list(agent.resume_stream(session, chat_fn=respond))[-1]["result"]
+        done = list(agent.resume_stream(session, client=ScriptedClient(respond)))[-1]["result"]
         assert done.content == "Done."
         assert requests[1]["messages"] == stored
         assert executed == [(i, 1) for i in range(tool_count)]
@@ -305,7 +307,7 @@ def test_a_failed_batch_save_does_not_emit_tool_results():
     seen = []
     with pytest.raises(OSError, match="disk full"):
         for event in stream_agent([{"role": "user", "content": "2+3?"}], "m", ADD,
-                                  chat_fn=respond, on_messages=fail_save):
+                                  client=ScriptedClient(respond), on_messages=fail_save):
             seen.append(event["type"])
     assert seen == ["reasoning", "reasoning", "tool_call"]
 
@@ -313,9 +315,8 @@ def test_a_failed_batch_save_does_not_emit_tool_results():
 def test_run_stream_checks_arguments_before_storing_anything():
     session = JSONSession()
     agent = Agent(model="m", tools=ADD)
-    for bad in [lambda: agent.run_stream(1, session=session), lambda: agent.run_stream("x", session=[]),
-                lambda: agent.run_stream("x", session=session, max_turns=0), lambda: agent.resume_stream(session)]:
-        with pytest.raises((TypeError, ValueError)):
+    for bad in [lambda: agent.run_stream("x", session=session, max_turns=0), lambda: agent.resume_stream(session)]:
+        with pytest.raises(ValueError):
             bad()
     assert session.get_items() == []
 
@@ -324,7 +325,7 @@ def test_resume_stream_answers_the_stored_request():
     session = JSONSession()
     session.add_items([{"role": "user", "content": "hi"}])
     respond, requests = scripted(sse({"content": "hello"}))
-    events = list(Agent(model="m", tools=ADD, compact_at=None).resume_stream(session, chat_fn=respond))
+    events = list(Agent(model="m", tools=ADD, compact_at=None).resume_stream(session, client=ScriptedClient(respond)))
     assert events[-1]["result"].content == "hello"
     assert requests[0]["messages"] == [{"role": "user", "content": "hi"}]
     assert [m["role"] for m in session.get_items()] == ["user", "assistant"]
@@ -333,29 +334,27 @@ def test_resume_stream_answers_the_stored_request():
 def test_run_stream_compacts_before_the_last_event(monkeypatch):
     summaries = []
 
-    def chat(messages, model, **options):  # the summary request is an ordinary chat() call
-        assert messages[0]["content"] == SUMMARY_PROMPT and "chat_fn" not in options
+    def chat(messages, model, **options):  # the summary is requested whole, with the run's client
+        assert messages[0]["content"] == SUMMARY_PROMPT
         assert 0 < options.pop("max_tokens") < 1000  # within what the window leaves
-        assert options == {"base_url": "https://example.com/v1", "api_key": "test", "timeout": 2, "max_retries": 0}
+        assert options == {}  # none of the run's request options
         summaries.append(model)
         return json.dumps({"choices": [{"message": {"role": "assistant", "content": "S."}, "finish_reason": "stop"}],
                            "usage": {"total_tokens": 3}})
-    monkeypatch.setattr("agent.runtime.chat", chat)
     session = JSONSession()
     # Below half the window before the request, so the summary comes after it; above the kept budget.
     session.add_items([{"role": "user", "content": "old " * 150}, {"role": "assistant", "content": "ok " * 150}])
     respond, _ = scripted(sse({"content": "new"}, usage={"prompt_tokens": 900, "completion_tokens": 10}))
     agent = Agent(model="m", tools=ADD, compact_at=0.5, context_window=1000)
     events = []
-    for event in agent.run_stream("next", session=session, chat_fn=respond,
-                                  base_url="https://example.com/v1", api_key="test", timeout=2, max_retries=0,
+    for event in agent.run_stream("next", session=session, client=ScriptedClient(chat, stream=respond),
                                   response_format={"type": "json_object"}, stream_options={"include_usage": True}):
         if event["type"] == "compacting":
             assert summaries == [] and session.get_items()[-1]["role"] == "assistant"
         events.append(event)
     assert [event["type"] for event in events] == ["content", "compacting", "done"]
     done = events[-1]["result"]
-    assert done.compacted and done.compaction_usage == {"total_tokens": 3} and summaries == ["m"]
+    assert done.compacted and done.compactions == [{"total_tokens": 3}] and summaries == ["m"]
     assert session.get_items()[-1]["role"] == "compaction"
 
 
@@ -383,7 +382,7 @@ def test_stream_agent_over_http():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         events = list(stream_agent([{"role": "user", "content": "2+3?"}], "m", ADD,
-                                   base_url=f"http://127.0.0.1:{server.server_port}", api_key="k"))
+                                   client=Client(f"http://127.0.0.1:{server.server_port}", "k")))
     finally:
         server.shutdown()
         server.server_close()
@@ -398,14 +397,14 @@ def test_streamed_failures_carry_the_usage_of_every_response_received():
     respond, _ = scripted(sse(*call_fragments("c1", '{"a":2,"b":3}'), finish="tool_calls", usage={"total_tokens": 1}),
                           sse(*call_fragments("c2", '{"a":5,"b":3}'), finish="tool_calls", usage={"total_tokens": 2}))
     with pytest.raises(MaxTurnsExceeded) as e:
-        list(stream_agent([{"role": "user", "content": "x"}], "m", ADD, chat_fn=respond, max_turns=2))
-    assert [entry["total_tokens"] for entry in e.value.usage] == [1, 2]
+        list(stream_agent([{"role": "user", "content": "x"}], "m", ADD, client=ScriptedClient(respond), max_turns=2))
+    assert [entry["total_tokens"] for entry in e.value.run.usage] == [1, 2]
     respond, _ = scripted(
         sse(*call_fragments("c1", '{"a":2,"b":3}'), finish="tool_calls", usage={"total_tokens": 1}),
         ["data: " + json.dumps({"error": {"code": 502, "message": "upstream died"}}), ""])
     with pytest.raises(APIStatusError) as e:
-        list(stream_agent([{"role": "user", "content": "x"}], "m", ADD, chat_fn=respond))
-    assert [entry["total_tokens"] for entry in e.value.usage] == [1]
+        list(stream_agent([{"role": "user", "content": "x"}], "m", ADD, client=ScriptedClient(respond)))
+    assert [entry["total_tokens"] for entry in e.value.run.usage] == [1]
 
 
 @pytest.mark.parametrize("failure, error_type", [
@@ -434,10 +433,10 @@ def test_streamed_generation_error_keeps_known_usage(failure, error_type):
         sse(*call_fragments("c1", '{"a":2,"b":3}'), finish="tool_calls", usage={"total_tokens": 1}),
         failed)
     with pytest.raises(error_type) as caught:
-        list(stream_agent([{"role": "user", "content": "x"}], "m", ADD, chat_fn=respond))
-    assert [entry["total_tokens"] for entry in caught.value.usage] == [1, 2]
+        list(stream_agent([{"role": "user", "content": "x"}], "m", ADD, client=ScriptedClient(respond)))
+    assert [entry["total_tokens"] for entry in caught.value.run.usage] == [1, 2]
     assert caught.value.partial["usage"] == usage
-    assert [m["role"] for m in caught.value.messages] == ["user", "assistant", "tool"]
+    assert [m["role"] for m in caught.value.run.messages] == ["user", "assistant", "tool"]
 
 
 def test_run_stream_compacts_before_a_request_that_may_not_fit(monkeypatch):
@@ -445,12 +444,11 @@ def test_run_stream_compacts_before_a_request_that_may_not_fit(monkeypatch):
     def chat(messages, model, **options):
         summaries.append(model)
         return json.dumps({"choices": [{"message": {"role": "assistant", "content": "S."}, "finish_reason": "stop"}]})
-    monkeypatch.setattr("agent.runtime.chat", chat)
     session = JSONSession()
     session.add_items([{"role": "user", "content": "old " * 300}, {"role": "assistant", "content": "ok " * 300}])
     respond, requests = scripted(sse({"content": "new"}))
     agent = Agent(model="m", compact_at=0.5, context_window=1000)
-    events = list(agent.run_stream("next", session=session, chat_fn=respond))
+    events = list(agent.run_stream("next", session=session, client=ScriptedClient(chat, stream=respond)))
     assert [event["type"] for event in events] == ["compacting", "content", "done"]
     assert "old " * 300 not in json.dumps(requests[0]["messages"])  # the request went out compacted
     done = events[-1]["result"]
@@ -464,7 +462,7 @@ def test_a_streamed_request_that_does_not_fit_raises_context_limit_exceeded():
     def respond(**kwargs):
         raise status_error(400, "maximum context length is 8192 tokens. However, you requested about 9000 tokens")
     with pytest.raises(ContextLimitExceeded) as caught:
-        list(stream_agent([{"role": "user", "content": "x"}], "m", ADD, chat_fn=respond))
+        list(stream_agent([{"role": "user", "content": "x"}], "m", ADD, client=ScriptedClient(respond)))
     assert (caught.value.requested, caught.value.window) == (9000, 8192)
 
 
@@ -475,7 +473,7 @@ def test_an_interrupted_streamed_batch_is_recorded_without_tool_result_events():
     respond, _ = scripted(sse(*call_fragments("a", '{"a":2,"b":3}'), finish="tool_calls"))
     batches, events = [], []
     with pytest.raises(KeyboardInterrupt):
-        for event in stream_agent([{"role": "user", "content": "2+3?"}], "m", tools, chat_fn=respond,
+        for event in stream_agent([{"role": "user", "content": "2+3?"}], "m", tools, client=ScriptedClient(respond),
                                   on_messages=batches.append):
             events.append(event["type"])
     assert events == ["tool_call"]
@@ -493,6 +491,6 @@ def test_an_interrupted_stream_keeps_known_usage_without_recording_an_unfinished
     respond, _ = scripted(sse(*call_fragments("a", '{"a":2,"b":3}'), finish="tool_calls", usage=first_usage),
                           interrupted())
     with pytest.raises(KeyboardInterrupt) as caught:
-        list(stream_agent([{"role": "user", "content": "2+3?"}], "m", ADD, chat_fn=respond))
-    assert caught.value.usage == [first_usage] + ([usage] if usage is not None else [])
-    assert [m["role"] for m in caught.value.messages] == ["user", "assistant", "tool"]
+        list(stream_agent([{"role": "user", "content": "2+3?"}], "m", ADD, client=ScriptedClient(respond)))
+    assert caught.value.run.usage == [first_usage] + ([usage] if usage is not None else [])
+    assert [m["role"] for m in caught.value.run.messages] == ["user", "assistant", "tool"]

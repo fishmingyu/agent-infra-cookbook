@@ -8,9 +8,9 @@ from contextlib import closing
 
 import pytest
 
-from agent.client import chat, chat_stream
+from agent.model.client import chat, chat_stream
 from agent.errors import APIConnectionError, APIStatusError, InternalServerError, RateLimitError
-from agent.stream import iter_sse_data
+from agent.model.stream import iter_sse_data
 
 MESSAGES = [{"role": "user", "content": "hi"}]
 OK = b'{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}'
@@ -56,8 +56,8 @@ def serve(*replies):
 @pytest.fixture
 def sleeps(monkeypatch):
     waited = []
-    monkeypatch.setattr("agent.client._sleep", waited.append)
-    monkeypatch.setattr("agent.client.random", lambda: 0.0)  # no jitter: exact delays
+    monkeypatch.setattr("agent.model.client._sleep", waited.append)
+    monkeypatch.setattr("agent.model.client.random", lambda: 0.0)  # no jitter: exact delays
     return waited
 
 
@@ -124,8 +124,8 @@ def test_x_should_retry_overrides_the_status(status, header, retried, sleeps):
 
 def test_jitter_shortens_the_wait_by_up_to_a_quarter(monkeypatch):
     waited = []
-    monkeypatch.setattr("agent.client._sleep", waited.append)
-    monkeypatch.setattr("agent.client.random", lambda: 1.0)
+    monkeypatch.setattr("agent.model.client._sleep", waited.append)
+    monkeypatch.setattr("agent.model.client.random", lambda: 1.0)
     base_url, _ = serve(http("503 Busy"), http("200 OK", OK))
     call(base_url)
     assert waited == [0.375]

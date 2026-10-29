@@ -18,7 +18,7 @@
       ],
       "additionalProperties": false
     },
-    "handler": "agent.builtin_tools:add"
+    "handler": "agent.tools.builtin:add"
   },
   {
     "name": "multiply",
@@ -39,7 +39,7 @@
       ],
       "additionalProperties": false
     },
-    "handler": "agent.builtin_tools:multiply"
+    "handler": "agent.tools.builtin:multiply"
   },
   {
     "name": "get_json",
@@ -56,7 +56,7 @@
       ],
       "additionalProperties": false
     },
-    "handler": "agent.builtin_tools:read_json"
+    "handler": "agent.tools.builtin:read_json"
   },
   {
     "name": "get_text",
@@ -73,6 +73,6 @@
       ],
       "additionalProperties": false
     },
-    "handler": "agent.builtin_tools:read_text"
+    "handler": "agent.tools.builtin:read_text"
   }
 ]

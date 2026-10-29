@@ -1,7 +1,11 @@
-"""Minimal chat call to an OpenRouter-style (OpenAI-compatible) API over raw HTTP.
+"""Chat calls to an OpenRouter-style (OpenAI-compatible) API over raw HTTP.
+
+`chat()` and `chat_stream()` send one request; `Client` holds their connection
+settings for a run, and `ScriptedClient` answers the same calls offline. Both
+are a `ModelClient`, the protocol the loop sends its requests through.
 
 Only the standard library is used. The response body is returned as raw text;
-pulling fields out of it is the job of `agent.extract`. Every failure while
+pulling fields out of it is the job of `agent.model.extract`. Every failure while
 talking to the API is raised as one of the errors in `agent.errors`; passing
 `stream=` yourself is a programming mistake and raises TypeError.
 
@@ -11,7 +15,6 @@ Anthropic SDKs do. Each retry is logged as a warning on the "agent" logger.
 
 from datetime import datetime, timezone
 import email.utils
-import http.client
 import json
 import logging
 import math
@@ -21,21 +24,14 @@ import re
 import time
 import urllib.parse
 import urllib.request
-from typing import Callable, Iterable, Iterator, TypeVar
+from typing import Callable, Iterable, Iterator, Protocol, TypeVar
 
-from agent.errors import (
-    APIConnectionError,
-    APIStatusError,
-    ConfigError,
-    ExtractionError,
-    status_error,
-    translate_errors,
-)
-from agent.extract import check_error, parse
+from agent.errors import APIConnectionError, APIStatusError, ConfigError, ExtractionError
+from agent.http import USER_AGENT, opener, translate_errors
+from agent.model.extract import check_error, parse
 
 DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
-USER_AGENT = "agent-infra-cookbook/0.1.0"
 
 DEFAULT_MAX_RETRIES = 2
 INITIAL_RETRY_DELAY = 0.5        # seconds; doubled on every retry
@@ -45,25 +41,6 @@ MAX_RETRY_AFTER = 120            # a longer Retry-After is ignored in favour of 
 log = logging.getLogger("agent")
 _sleep = time.sleep  # replaced in tests
 T = TypeVar("T")
-
-
-class _NoRedirects(urllib.request.HTTPRedirectHandler):
-    """Refuse all redirects to avoid forwarding Authorization or changing the request method."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        try:
-            body = fp.read().decode("utf-8", errors="replace")
-        except (OSError, http.client.HTTPException):
-            body = ""
-        finally:
-            fp.close()
-        raise status_error(code, body, f"API request was redirected to {newurl}; check the base URL. "
-                                        "Redirects are not followed, so the API key is never sent elsewhere.")
-
-    http_error_308 = urllib.request.HTTPRedirectHandler.http_error_302  # Python 3.10 lacks a 308 handler
-
-
-_opener = urllib.request.build_opener(_NoRedirects)
 
 
 def _api_key(api_key: str | None) -> str:
@@ -163,7 +140,7 @@ def chat(
     req = _build_request(messages, model, False, base_url, api_key, params)
 
     def attempt() -> str:
-        with translate_errors(), _opener.open(req, timeout=timeout) as resp:
+        with translate_errors(), opener.open(req, timeout=timeout) as resp:
             return _decode(resp.read())
 
     return _with_retries(attempt, max_retries)
@@ -184,7 +161,7 @@ def context_window(model: str, *, base_url: str | None = None, timeout: float = 
     if base not in _context_windows:
         req = urllib.request.Request(f"{base}/models", headers={"User-Agent": USER_AGENT})
         try:
-            with translate_errors(), _opener.open(req, timeout=timeout) as resp:
+            with translate_errors(), opener.open(req, timeout=timeout) as resp:
                 data = parse(_decode(resp.read()))
         except (APIStatusError, ExtractionError):
             data = {}
@@ -235,7 +212,7 @@ def chat_stream(
 def _stream_lines(req: urllib.request.Request, timeout: float, max_retries: int) -> Iterator[str]:
     def attempt():
         with translate_errors():
-            return _opener.open(req, timeout=timeout)
+            return opener.open(req, timeout=timeout)
 
     # Only opening the stream is retried: once lines have been handed out, sending
     # the request again would repeat text the caller has already shown.
@@ -312,3 +289,66 @@ def _backoff(error: APIConnectionError | APIStatusError, retries: int) -> float:
         return after
     delay = min(INITIAL_RETRY_DELAY * 2 ** retries, MAX_RETRY_DELAY)
     return delay * (1 - 0.25 * random())  # jitter, so that many clients do not retry in step
+
+
+class ModelClient(Protocol):
+    """Where a run's requests go: raw Chat Completions text in, as `chat()` and `chat_stream()` return it.
+
+    `Client` sends them over HTTP and `ScriptedClient` answers them offline; the
+    loop, compaction and subagents work with either.
+    """
+
+    def chat(self, messages: list[dict], model: str, **params) -> str: ...
+
+    def chat_stream(self, messages: list[dict], model: str, **params) -> Iterator[str]: ...
+
+    def context_window(self, model: str) -> int | None: ...
+
+
+class Client:
+    """Connection settings for an OpenAI-compatible API, and the requests sent with them.
+
+    Unset `base_url` and `api_key` are read from the environment when a request
+    is sent. A run, its compaction and its subagents all request through a client,
+    so their own options are only about the run and the request body.
+    """
+
+    def __init__(self, base_url: str | None = None, api_key: str | None = None, *, timeout: float = 120,
+                 max_retries: int = DEFAULT_MAX_RETRIES):
+        _check_retry_options(max_retries)
+        self.base_url, self.api_key, self.timeout, self.max_retries = base_url, api_key, timeout, max_retries
+
+    def chat(self, messages: list[dict], model: str, **params) -> str:
+        return chat(messages=messages, model=model, base_url=self.base_url, api_key=self.api_key,
+                    timeout=self.timeout, max_retries=self.max_retries, **params)
+
+    def chat_stream(self, messages: list[dict], model: str, **params) -> Iterator[str]:
+        return chat_stream(messages=messages, model=model, base_url=self.base_url, api_key=self.api_key,
+                           timeout=self.timeout, max_retries=self.max_retries, **params)
+
+    def context_window(self, model: str) -> int | None:
+        return context_window(model, base_url=self.base_url)
+
+
+class ScriptedClient:
+    """A client answered by functions instead of the network, for offline runs and tests.
+
+    `respond(messages=..., model=..., **params)` returns what the API would send: a
+    JSON body for `chat()`, and SSE lines for `chat_stream()` unless `stream`
+    answers those. `windows` maps model ids to the context windows to report, or
+    is a function of the model id.
+    """
+
+    def __init__(self, respond: Callable, *, stream: Callable | None = None,
+                 windows: dict[str, int] | Callable[[str], int | None] | None = None):
+        self._chat, self._stream = respond, stream if stream is not None else respond
+        self._windows = windows if callable(windows) else dict(windows or {}).get
+
+    def chat(self, messages: list[dict], model: str, **params) -> str:
+        return self._chat(messages=messages, model=model, **params)
+
+    def chat_stream(self, messages: list[dict], model: str, **params) -> Iterator[str]:
+        return self._stream(messages=messages, model=model, **params)
+
+    def context_window(self, model: str) -> int | None:
+        return self._windows(model)

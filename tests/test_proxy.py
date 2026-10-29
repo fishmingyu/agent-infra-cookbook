@@ -7,7 +7,7 @@ import threading
 
 import pytest
 
-from agent.proxy import DomainProxy, domain_allowed, normalize_domain, proxy_env
+from agent.tools.shell.proxy import DomainProxy, domain_allowed, normalize_domain, proxy_env
 
 
 @pytest.mark.parametrize("pattern, expected", [

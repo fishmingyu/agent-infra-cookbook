@@ -1,5 +1,16 @@
-from agent.client import DEFAULT_MODEL, chat, chat_stream
-from agent.command import command_tool
+"""An agent runtime built from the standard library, in layers that only call down.
+
+    cli                     python -m agent
+    ext/                    subagents, evaluation
+    runtime                 Agent: the loop, a session and context control
+    loop                    request, run tool calls, feed results back
+    model/  tools/  context/
+                            talk to the model; what it can do; what it sees
+    errors  messages  http  the vocabulary every layer shares
+
+See docs/design.md.
+"""
+
 from agent.env import load_env
 from agent.errors import (
     APIConnectionError,
@@ -16,14 +27,15 @@ from agent.errors import (
     MaxTurnsExceeded,
     RateLimitError,
 )
-from agent.extract import extract_response
-from agent.loop import AgentResult, run_agent, stream_agent
-from agent.runtime import Agent
-from agent.sandbox import Policy, Sandbox, choose
-from agent.session import JSONSession, Session, SQLiteSession
-from agent.stream import StreamAccumulator, iter_sse_data
+from agent.model import (DEFAULT_MODEL, Client, ScriptedClient, StreamAccumulator, chat, chat_stream,
+                         extract_response, iter_sse_data)
 from agent.tools import Tool, ToolRegistry
-from agent.web import BlockedAddressError, get_json, get_text, private_addresses_allowed
+from agent.tools.shell.command import command_tool
+from agent.tools.shell.sandbox import Policy, Sandbox, choose
+from agent.tools.web import BlockedAddressError, get_json, get_text, private_addresses_allowed
+from agent.context import JSONSession, Session, SQLiteSession
+from agent.loop import Run, run_agent, stream_agent
+from agent.runtime import Agent, AgentResult
 
 __all__ = [
     "APIConnectionError",
@@ -36,6 +48,7 @@ __all__ = [
     "AuthenticationError",
     "BlockedAddressError",
     "Cancelled",
+    "Client",
     "ConfigError",
     "ContextLimitExceeded",
     "DEFAULT_MODEL",
@@ -45,8 +58,10 @@ __all__ = [
     "MaxTurnsExceeded",
     "Policy",
     "RateLimitError",
+    "Run",
     "SQLiteSession",
     "Sandbox",
+    "ScriptedClient",
     "Session",
     "StreamAccumulator",
     "Tool",

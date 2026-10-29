@@ -11,11 +11,11 @@ restrictions, as Codex and Anthropic's sandbox-runtime do:
 Inside bwrap and Seatbelt the whole file system stays readable, as in Codex;
 Docker sees only the image and the workspace. Writes and the network follow a
 Policy. Under bwrap a seccomp filter refuses Unix sockets, as in Codex and
-sandbox-runtime (see agent/seccomp.py); Docker applies its default filter.
+sandbox-runtime (see agent/tools/shell/seccomp.py); Docker applies its default filter.
 
 The network is off, on, or limited to Policy.domains. With domains, bwrap and
 Seatbelt keep the command off the network except for a proxy on the host that
-checks each request's host (see agent/proxy.py), as sandbox-runtime does.
+checks each request's host (see agent/tools/shell/proxy.py), as sandbox-runtime does.
 """
 
 import math
@@ -29,9 +29,9 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-from agent import seccomp
-from agent.proxy import DomainProxy, normalize_domain, proxy_env
-from agent.web import _allow_private
+from agent.tools.shell import seccomp
+from agent.tools.shell.proxy import DomainProxy, normalize_domain, proxy_env
+from agent.tools.web import private_allowed
 
 
 @dataclass(frozen=True)
@@ -95,7 +95,7 @@ class Sandbox:
 
     def _proxy_for(self, policy: Policy) -> DomainProxy:
         """The proxy for the policy's domains: started on first use, replaced when they change."""
-        wanted = (policy.domains, _allow_private.get())
+        wanted = (policy.domains, private_allowed())
         with self._proxy_lock:
             if self._proxy is None or (self._proxy.domains, self._proxy.allow_private) != wanted:
                 Sandbox.close(self)

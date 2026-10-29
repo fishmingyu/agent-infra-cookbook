@@ -3,8 +3,8 @@
 import json
 from contextlib import closing
 
-from agent import Agent, JSONSession
-from agent.compaction import model_view
+from agent import Agent, JSONSession, ScriptedClient
+from agent.context.compaction import model_view
 from examples._offline import arithmetic_stream
 
 
@@ -13,7 +13,7 @@ def main():
     agent = Agent.from_files(compact_at=None, context_window=800)
     session = JSONSession()
     events = agent.run_stream(
-        "Compute (2 + 3) + (4 + 5).", session=session, chat_fn=arithmetic_stream(),
+        "Compute (2 + 3) + (4 + 5).", session=session, client=ScriptedClient(arithmetic_stream()),
     )
     with closing(events):
         for event in events:
@@ -30,7 +30,7 @@ def main():
             "finish_reason": "stop",
         }]})
 
-    print(f"compacted: {agent.compact(session, chat_fn=summarize)}")
+    print(f"compacted: {agent.compact(session, client=ScriptedClient(summarize))}")
     print(f"stored entries after compaction: {len(session.get_items())}")
     print(f"model context messages after compaction: {len(model_view(session.get_items()))}")
 

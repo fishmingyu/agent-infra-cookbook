@@ -82,16 +82,16 @@ def test_string_results_are_plain_text():
 def test_file_registration_is_independent_of_loop(tmp_path):
     path = tmp_path / "tools.json"
     path.write_text(json.dumps([{"name": "add", "description": "Add", "parameters": {},
-                                "handler": "agent.builtin_tools:add"}]))
+                                "handler": "agent.tools.builtin:add"}]))
     assert ToolRegistry.from_file(path).execute(call())["content"] == "5"
 
 
 @pytest.mark.parametrize("specs", [
     {}, [None], [{"handler": "invalid"}],
     [{"name": "add", "description": "Add", "parameters": {}, "handler": "missing_module:add"}],
-    [{"name": "add", "description": "Add", "parameters": {}, "handler": "agent.builtin_tools:missing"}],
-    [{"name": "add", "description": "Add", "parameters": {}, "handler": "agent.builtin_tools:math"}],
-    [{"name": "add", "description": "Add", "parameters": [], "handler": "agent.builtin_tools:add"}],
+    [{"name": "add", "description": "Add", "parameters": {}, "handler": "agent.tools.builtin:missing"}],
+    [{"name": "add", "description": "Add", "parameters": {}, "handler": "agent.tools.builtin:math"}],
+    [{"name": "add", "description": "Add", "parameters": [], "handler": "agent.tools.builtin:add"}],
 ])
 def test_bad_registration_fails_at_load(tmp_path, specs):
     path = tmp_path / "tools.json"
@@ -159,7 +159,7 @@ def test_a_tool_limit_replaces_the_registry_limit():
 
 
 def test_the_default_limit_leaves_builtin_results_alone():
-    from agent.tools import DEFAULT_MAX_RESULT_BYTES
+    from agent.tools.registry import DEFAULT_MAX_RESULT_BYTES
     assert DEFAULT_MAX_RESULT_BYTES > 64_000 + 100  # get_text's limit plus its truncation note
     assert ToolRegistry().max_result_bytes == DEFAULT_MAX_RESULT_BYTES
 
@@ -175,7 +175,7 @@ def test_invalid_result_limits(value):
 def test_registration_files_can_set_a_result_limit(tmp_path):
     path = tmp_path / "tools.json"
     path.write_text(json.dumps([{"name": "add", "description": "Add", "parameters": {},
-                                 "handler": "agent.builtin_tools:add", "max_result_bytes": 4096}]))
+                                 "handler": "agent.tools.builtin:add", "max_result_bytes": 4096}]))
     assert ToolRegistry.from_file(path)._tools["add"].max_result_bytes == 4096
 
 

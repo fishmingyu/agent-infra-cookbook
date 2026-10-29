@@ -18,27 +18,19 @@ Invalid arguments raise TypeError or ValueError instead.
     └── Cancelled                 the run's `cancel` event was set
 """
 
-import http.client
 import json
-import re
-import urllib.error
-from contextlib import contextmanager
 
 
 class APIError(Exception):
     """Base class for everything that can go wrong while talking to the API.
 
-    `run_agent()` attaches completed history to `messages` and collected response
-    usage to `usage` on failure.
     `partial` holds response fields recovered before parsing or streaming failed;
-    when no answer could be parsed, it may contain only usage.
+    when no answer could be parsed, it may contain only usage. An error that stops
+    a run carries that run, with its history and usage so far, as `run`.
     """
 
-    messages: list[dict] | None = None
-    usage: list[dict | None] | None = None
-    compactions: list[dict | None] | None = None  # set by Agent: the session run's summary requests
-    subagents: list[dict] | None = None  # set by Agent: records of subagents reported during the run
     partial: dict | None = None
+    run = None
 
 
 class ConfigError(APIError):
@@ -83,27 +75,16 @@ class ExtractionError(APIError):
 
 
 class AgentError(Exception):
-    """The agent could not complete its task.
+    """The agent could not complete its task; `run` is the run it stopped, as for APIError."""
 
-    `run_agent()` attaches completed history to `messages` and collected response
-    usage to `usage` on failure.
-    """
-
-    messages: list[dict] | None = None
-    usage: list[dict | None] | None = None
-    compactions: list[dict | None] | None = None  # set by Agent: the session run's summary requests
-    subagents: list[dict] | None = None  # set by Agent: records of subagents reported during the run
+    run = None
 
 
 class MaxTurnsExceeded(AgentError):
-    """The model did not finish within the configured number of requests.
+    """The model did not finish within the configured number of requests; `pending_calls` were not run."""
 
-    `messages` is completed history; `pending_calls` holds unexecuted calls.
-    """
-
-    def __init__(self, messages: list[dict], max_turns: int, *, pending_calls: list[dict] | None = None):
+    def __init__(self, max_turns: int, *, pending_calls: list[dict] | None = None):
         super().__init__(f"agent did not finish within {max_turns} model turns")
-        self.messages = messages
         self.pending_calls = pending_calls if pending_calls is not None else []
 
 
@@ -121,65 +102,6 @@ class ContextLimitExceeded(AgentError):
     def __init__(self, message: str, *, requested: int | None = None, window: int | None = None):
         super().__init__(message)
         self.requested, self.window = requested, window
-
-
-# Context-overflow messages, as Pi and LangChain match them; only OpenRouter's was observed here.
-_OVERFLOW = re.compile(r"maximum context length is \d+ tokens|context[_ ]length[_ ]exceeded"
-                       r"|exceeds the context window|prompt (?:is )?too long", re.IGNORECASE)
-_NOT_OVERFLOW = re.compile(r"rate limit|too many requests", re.IGNORECASE)
-_OPENROUTER_COUNTS = re.compile(r"maximum context length is (\d+) tokens\. However, you requested about (\d+) tokens")
-
-
-def context_limit_error(error: "APIStatusError") -> ContextLimitExceeded | None:
-    """A ContextLimitExceeded for an API error that reports context overflow, else None."""
-    text = f"{error.message}\n{error.body}"
-    if error.status not in (400, 413) or not _OVERFLOW.search(text) or _NOT_OVERFLOW.search(text):
-        return None
-    counts = _OPENROUTER_COUNTS.search(text)
-    window, requested = (int(counts[1]), int(counts[2])) if counts else (None, None)
-    detail = f" (about {requested} tokens for a window of {window})" if counts else ""
-    return ContextLimitExceeded(f"the request does not fit the model's context window{detail}: {error.message}",
-                                requested=requested, window=window)
-
-
-# OpenAI's refusal of a response that reached max_tokens or the model's output limit, relayed
-# by OpenRouter as HTTP 400 (observed with openai/gpt-3.5-turbo on 2026-10-16).
-_OUTPUT_LIMIT = re.compile(r"max_tokens or model output limit was reached", re.IGNORECASE)
-
-
-def output_limit_error(error: "APIStatusError") -> AgentError | None:
-    """An AgentError for an API error that reports the output limit, as finish_reason "length" would."""
-    if error.status != 400 or not _OUTPUT_LIMIT.search(f"{error.message}\n{error.body}"):
-        return None
-    return AgentError(f"model did not finish normally: length (refused with HTTP 400: {error.message})")
-
-
-@contextmanager
-def translate_errors(*, max_error_bytes: int | None = None):
-    """Map shared urllib / HTTP failures to the APIError hierarchy.
-
-    HTTPError is a URLError, and URLError and TimeoutError are OSErrors,
-    so the more specific exceptions must be handled first.
-    """
-    try:
-        yield
-    except urllib.error.HTTPError as e:
-        try:
-            raw = e.read() if max_error_bytes is None else e.read(max_error_bytes)
-            body = raw.decode("utf-8", errors="replace")
-        except (OSError, http.client.HTTPException):
-            body = ""  # the error body itself could not be read; the status code is still useful
-        finally:
-            e.close()  # the exception we raise still refers to `e`; do not let it hold the connection
-        raise status_error(e.code, body, headers=e.headers) from None
-    except urllib.error.URLError as e:
-        if isinstance(e.reason, TimeoutError):
-            raise APITimeoutError(f"connect timed out: {e.reason}") from e
-        raise APIConnectionError(f"cannot connect: {e.reason}") from e
-    except TimeoutError as e:
-        raise APITimeoutError(f"read timed out: {e}") from e
-    except (OSError, http.client.HTTPException) as e:
-        raise APIConnectionError(f"connection failed: {e!r}") from e
 
 
 def _message_from(body: str) -> str:

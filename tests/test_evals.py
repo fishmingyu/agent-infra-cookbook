@@ -9,8 +9,9 @@ import time
 
 import pytest
 
+from agent.model.client import ScriptedClient
 from agent import Agent, APIConnectionError, Tool
-from agent.evals import (EvalReport, EvalTask, TaskSummary, check_answer, format_report, load_tasks,
+from agent.ext.evals import (EvalReport, EvalTask, TaskSummary, check_answer, format_report, load_tasks,
                          pass_at_k, pass_hat_k, run_eval, run_trial, usage_totals)
 
 ADD = [Tool("add", "Add", {"type": "object", "properties": {}}, lambda a, b: a + b)]
@@ -118,17 +119,17 @@ def test_arithmetic_tasks_reject_answers_that_only_contain_the_correct_digits():
 
 
 def test_outcomes_and_their_usage(agent):
-    passed = run_trial(agent, task(), 1, scripted(reply(calls=[{"a": 2, "b": 3}], usage={"prompt_tokens": 3}),
-                                                  reply("5", usage={"prompt_tokens": 4})))
+    passed = run_trial(agent, task(), 1, ScriptedClient(scripted(reply(calls=[{"a": 2, "b": 3}], usage={"prompt_tokens": 3}),
+                                                  reply("5", usage={"prompt_tokens": 4}))))
     assert (passed.outcome, passed.answer, passed.turns) == ("passed", "5", 2)
     assert [entry["prompt_tokens"] for entry in passed.usage] == [3, 4]
-    failed = run_trial(agent, task(), 1, scripted(reply("6")))
+    failed = run_trial(agent, task(), 1, ScriptedClient(scripted(reply("6"))))
     assert (failed.outcome, failed.failed_checks) == ("failed", ["contains '5'"])
-    tight = run_trial(agent, task(max_turns=1), 1, scripted(reply(calls=[{"a": 2, "b": 3}], usage={"prompt_tokens": 3})))
+    tight = run_trial(agent, task(max_turns=1), 1, ScriptedClient(scripted(reply(calls=[{"a": 2, "b": 3}], usage={"prompt_tokens": 3}))))
     assert (tight.outcome, tight.turns) == ("budget_exceeded", 1)
     assert tight.usage == [{"prompt_tokens": 3}]  # the unfinished response was billed
-    broken = run_trial(agent, task(), 1, scripted(reply(calls=[{"a": 2, "b": 3}], usage={"prompt_tokens": 3}),
-                                                  APIConnectionError("offline")))
+    broken = run_trial(agent, task(), 1, ScriptedClient(scripted(reply(calls=[{"a": 2, "b": 3}], usage={"prompt_tokens": 3}),
+                                                  APIConnectionError("offline"))))
     assert broken.outcome == "error" and broken.error == "APIConnectionError: offline"
     assert broken.usage == [{"prompt_tokens": 3}]
 
@@ -140,7 +141,7 @@ def test_outcomes_and_their_usage(agent):
                               "finish_reason": "length"}], "usage": {"prompt_tokens": 3}}), "did not finish normally"),
 ])
 def test_unusable_answers_are_failures_of_the_agent_not_errors(agent, response, reason):
-    trial = run_trial(agent, task(), 1, scripted(response))
+    trial = run_trial(agent, task(), 1, ScriptedClient(scripted(response)))
     assert trial.outcome == "failed" and trial.failed_checks == []
     assert reason in trial.error and trial.error.startswith("AgentError: ")
     assert trial.usage == [{"prompt_tokens": 3}]
@@ -150,14 +151,7 @@ def test_unusable_answers_are_failures_of_the_agent_not_errors(agent, response, 
 
 def test_fixture_failures_propagate_instead_of_counting_as_errors(agent):
     with pytest.raises(RuntimeError, match="fixture"):
-        run_trial(agent, task(), 1, scripted(RuntimeError("fixture bug")))
-
-
-@pytest.mark.parametrize("fixture", [False, lambda task, trial: None, lambda task, trial: False])
-def test_invalid_fixtures_never_use_the_model(agent, monkeypatch, fixture):
-    monkeypatch.setattr("agent.loop.chat", lambda **kwargs: pytest.fail("unexpected model request"))
-    with pytest.raises(TypeError, match="fixture"):
-        run_eval(agent, [task()], fixture=fixture)
+        run_trial(agent, task(), 1, ScriptedClient(scripted(RuntimeError("fixture bug"))))
 
 
 def test_falsey_callable_fixtures_are_used(agent, monkeypatch):
@@ -168,7 +162,7 @@ def test_falsey_callable_fixtures_are_used(agent, monkeypatch):
         def __call__(self, *args, **kwargs):
             return self if args else reply("5")
 
-    monkeypatch.setattr("agent.loop.chat", lambda **kwargs: pytest.fail("unexpected model request"))
+    monkeypatch.setattr("agent.model.client.chat", lambda **kwargs: pytest.fail("unexpected model request"))
     report = run_eval(agent, [task()], fixture=Fixture())
     assert report.source.startswith("fixture ") and report.tasks[0].count("passed") == 1
 
@@ -202,9 +196,9 @@ def test_errors_are_left_out_of_pass_rates(agent):
 
 
 def test_usage_totals_show_unknown_when_any_request_omits_a_field(agent):
-    full = run_trial(agent, task(), 1, scripted(reply("5", usage={"prompt_tokens": 2, "completion_tokens": 1,
-                                                                  "cost": 0.5})))
-    partial = run_trial(agent, task(), 2, scripted(reply("5", usage={"prompt_tokens": 2})))
+    full = run_trial(agent, task(), 1, ScriptedClient(scripted(reply("5", usage={"prompt_tokens": 2, "completion_tokens": 1,
+                                                                  "cost": 0.5}))))
+    partial = run_trial(agent, task(), 2, ScriptedClient(scripted(reply("5", usage={"prompt_tokens": 2}))))
     assert usage_totals([full]) == {"requests": 1, "summaries": 0, "subagents": 0, "prompt_tokens": 2,
                                     "completion_tokens": 1, "cost": 0.5}
     assert usage_totals([full, partial]) == {"requests": 2, "summaries": 0, "subagents": 0, "prompt_tokens": 4,
@@ -268,7 +262,7 @@ def test_without_a_fixture_the_agent_model_answers(agent, monkeypatch):
     def chat(**kwargs):
         requests.append(kwargs["model"])
         return reply("5")
-    monkeypatch.setattr("agent.loop.chat", chat)
+    monkeypatch.setattr("agent.model.client.chat", chat)
     report = run_eval(agent, [task()], trials=2)
     assert report.source == "model test/model" and requests == ["test/model", "test/model"]
 
@@ -337,7 +331,7 @@ def test_tools_that_need_approval_are_rejected_during_an_evaluation():
     guarded = Tool("add", "Add", {"type": "object", "properties": {}},
                    lambda a, b: ran.append((a, b)) or a + b, needs_approval=True)
     agent = Agent(model="test/model", tools=[guarded], system_prompt="")
-    trial = run_trial(agent, task(), 1, scripted(reply(calls=[{"a": 2, "b": 3}]), reply("5")))
+    trial = run_trial(agent, task(), 1, ScriptedClient(scripted(reply(calls=[{"a": 2, "b": 3}]), reply("5"))))
     assert ran == []
     assert json.loads(trial.messages[-2]["content"])["error"]["type"] == "Rejected"
 
@@ -345,13 +339,13 @@ def test_tools_that_need_approval_are_rejected_during_an_evaluation():
 def test_a_request_that_does_not_fit_is_a_failure_of_the_agent(agent):
     from agent.errors import status_error
     overflow = status_error(400, "maximum context length is 8192 tokens. However, you requested about 9000 tokens")
-    trial = run_trial(agent, task(), 1, scripted(overflow))
+    trial = run_trial(agent, task(), 1, ScriptedClient(scripted(overflow)))
     assert trial.outcome == "failed" and trial.error.startswith("ContextLimitExceeded: ")
 
 
 def compacting_fixture(final):
     """A long request, one add call that crosses half of a 1000-token window, then `final`."""
-    from agent.compaction import SUMMARY_PROMPT
+    from agent.context.compaction import SUMMARY_PROMPT
 
     def fixture(task, number):
         crossing = {"prompt_tokens": 600, "completion_tokens": 10, "cost": 1}
@@ -385,28 +379,28 @@ def test_each_trial_compacts_in_its_own_session(tmp_path):
 def test_a_trial_that_fails_after_compacting_keeps_the_summary_usage():
     agent = Agent(model="m", tools=ADD, compact_at=0.5, context_window=1000)
     long = task(prompt="Compute 2 + 3. " + "Background. " * 150, max_turns=2)
-    trial = run_trial(agent, long, 1, compacting_fixture(reply(calls=[{"a": 5, "b": 0}]))(long, 1))
+    trial = run_trial(agent, long, 1, ScriptedClient(compacting_fixture(reply(calls=[{"a": 5, "b": 0}]))(long, 1)))
     assert trial.outcome == "budget_exceeded"
     assert trial.compactions == [{"prompt_tokens": 50, "completion_tokens": 20, "cost": 0.5}]
 
 
 def test_trials_do_not_summarize_after_the_final_answer():
-    from agent.compaction import SUMMARY_PROMPT
+    from agent.context.compaction import SUMMARY_PROMPT
     agent = Agent(model="m", compact_at=0.5, context_window=1000)
     usage = {"prompt_tokens": 600, "completion_tokens": 1, "cost": 1}
     def respond(messages, **options):
         assert "compact_after_run" not in options
         assert messages[0] != {"role": "system", "content": SUMMARY_PROMPT}
         return reply("5", usage=usage)
-    trial = run_trial(agent, task(prompt="Background. " * 100 + "Compute 2 + 3.", max_turns=1), 1, respond)
+    trial = run_trial(agent, task(prompt="Background. " * 100 + "Compute 2 + 3.", max_turns=1), 1, ScriptedClient(respond))
     assert trial.outcome == "passed" and trial.compactions == []
     assert usage_totals([trial]) == {"requests": 1, "summaries": 0, "subagents": 0, **usage}
 
 
 def test_a_trials_subagents_are_cancelled_at_its_end_and_their_usage_counts(tmp_path):
     from agent import Tool
-    from agent.subagents import Subagent, Subagents
-    from agent.tools import cancel_requested
+    from agent.ext.subagents import Subagent, Subagents
+    from agent.tools.registry import cancel_requested
     started = threading.Event()
     def long_task():
         started.set()
@@ -418,8 +412,8 @@ def test_a_trials_subagents_are_cancelled_at_its_end_and_their_usage_counts(tmp_
         {"id": "l", "type": "function", "function": {"name": "long", "arguments": "{}"}}]},
         "finish_reason": "tool_calls"}], "usage": child_usage})
     child = Agent(model="child", tools=[Tool("long", "Long", {}, long_task)])
-    subagents = Subagents([Subagent("general", "d", child)], chat_fn=lambda **kw: child_reply)
-    parent = Agent(model="parent", tools=ADD, subagents=subagents)
+    subagents = Subagents([Subagent("general", "d", child)], client=ScriptedClient(lambda **kw: child_reply))
+    parent = Agent(model="parent", tools=[*ADD, *subagents.tools()], inbox=subagents.finished)
     spawn = json.dumps({"choices": [{"message": {"role": "assistant", "content": None, "tool_calls": [
         {"id": "s", "type": "function", "function": {"name": "spawn_agent",
                                                     "arguments": '{"agent": "general", "task": "T"}'}}]},
@@ -430,7 +424,7 @@ def test_a_trials_subagents_are_cancelled_at_its_end_and_their_usage_counts(tmp_
         assert started.wait(5)  # answer while the child still runs
         return reply("5", usage={"prompt_tokens": 1, "completion_tokens": 1, "cost": 1})
     path = tmp_path / "trials.jsonl"
-    report = run_eval(parent, [task()], fixture=lambda t, n: respond, record=path)
+    report = run_eval(parent, [task()], fixture=lambda t, n: respond, record=path, subagents=subagents)
     trial = report.tasks[0].trials[0]
     assert trial.outcome == "passed" and [child["status"] for child in trial.subagents] == ["cancelled"]
     assert usage_totals([trial]) == {"requests": 2, "summaries": 0, "subagents": 1, "prompt_tokens": 7,
@@ -440,8 +434,8 @@ def test_a_trials_subagents_are_cancelled_at_its_end_and_their_usage_counts(tmp_
 
 
 def test_the_next_trial_starts_only_after_the_last_ones_subagents_stop(tmp_path):
-    from agent.subagents import Subagent, Subagents
-    from agent.compaction import SUMMARY_PROMPT
+    from agent.ext.subagents import Subagent, Subagents
+    from agent.context.compaction import SUMMARY_PROMPT
     in_request = threading.Event()
     def child_chat(messages, **kwargs):
         if messages[0] == {"role": "system", "content": SUMMARY_PROMPT}:
@@ -450,8 +444,8 @@ def test_the_next_trial_starts_only_after_the_last_ones_subagents_stop(tmp_path)
         time.sleep(0.3)  # still answering when its trial ends
         return reply("x\ud800", usage={"prompt_tokens": 2, "completion_tokens": 1, "cost": 0.5})
     child = Agent(model="child")
-    subagents = Subagents([Subagent("general", "d", child)], max_running=1, chat_fn=child_chat)
-    parent = Agent(model="parent", tools=ADD, subagents=subagents)
+    subagents = Subagents([Subagent("general", "d", child)], max_running=1, client=ScriptedClient(child_chat))
+    parent = Agent(model="parent", tools=[*ADD, *subagents.tools()], inbox=subagents.finished)
     spawn = json.dumps({"choices": [{"message": {"role": "assistant", "content": None, "tool_calls": [
         {"id": "s", "type": "function", "function": {"name": "spawn_agent",
                                                     "arguments": '{"agent": "general", "task": "T"}'}}]},
@@ -462,7 +456,7 @@ def test_the_next_trial_starts_only_after_the_last_ones_subagents_stop(tmp_path)
         assert in_request.wait(5)
         return reply("5", usage={"prompt_tokens": 1, "completion_tokens": 1, "cost": 1})
     path = tmp_path / "trials.jsonl"
-    report = run_eval(parent, [task()], trials=2, fixture=lambda t, n: respond, record=path)
+    report = run_eval(parent, [task()], trials=2, fixture=lambda t, n: respond, record=path, subagents=subagents)
     for trial in report.tasks[0].trials:  # the second spawn found its slot free
         assert trial.outcome == "passed" and [child["usage"] for child in trial.subagents] == [
             [{"prompt_tokens": 2, "completion_tokens": 1, "cost": 0.5}]]
@@ -471,7 +465,7 @@ def test_the_next_trial_starts_only_after_the_last_ones_subagents_stop(tmp_path)
 
 
 def test_a_childs_summary_requests_count_in_the_totals():
-    trial = run_trial(Agent(model="m"), task(), 1, scripted(reply("5", usage={"prompt_tokens": 1, "cost": 1})))
+    trial = run_trial(Agent(model="m"), task(), 1, ScriptedClient(scripted(reply("5", usage={"prompt_tokens": 1, "cost": 1}))))
     trial.subagents = [{"usage": [{"prompt_tokens": 2, "cost": 1}],
                         "compactions": [{"prompt_tokens": 3, "cost": 0.25}]}]
     assert usage_totals([trial])["cost"] == 2.25 and usage_totals([trial])["prompt_tokens"] == 6

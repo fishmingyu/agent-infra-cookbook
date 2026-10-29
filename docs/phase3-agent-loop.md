@@ -54,10 +54,14 @@ The next request receives both the assistant's calls and their tool results.
 The model can therefore use returned values in later calls. Keeping the full
 assistant message also preserves metadata needed when replaying the conversation.
 
-The complete implementation in [loop.py](../agent/loop.py) adds finish-reason and
-refusal checks, completed history on failure, and callbacks for storing each
-batch. `run_agent()` and `stream_agent()` share that implementation. Use those
-functions or the `Agent` wrapper for live requests.
+`Loop.run()` in [loop.py](../agent/loop.py) has the same shape, with each step
+handed to the layer that owns it: `respond()` in [model/](../agent/model/) sends
+the request and reads the response, the tool registry runs the calls, and hooks
+let the runtime store each batch and choose what the model is sent. The loop
+itself adds the stop rules, and records everything on a `Run`, which an error
+that stops the run carries as `error.run`. `run_agent()` and `stream_agent()`
+share that implementation. Use those functions or the `Agent` wrapper for live
+requests.
 
 ## Configure an agent
 
@@ -96,8 +100,8 @@ with closing(agent.run_stream("Compute 2 + 3.")) as events:
 ```
 
 Text arrives in pieces. A tool call executes only after its complete response
-has been assembled and validated. The final `done` event carries an `AgentResult`,
-just as `run()` returns one. Close the iterator if you stop early.
+has been assembled and validated. The final `done` event carries the run's
+result, an `AgentResult`, just as `run()` returns one. Close the iterator if you stop early.
 
 The [observation recipe](recipes/observe-and-store.md) shows exactly when events
 arrive relative to session writes, using an offline run.

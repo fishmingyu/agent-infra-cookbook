@@ -31,9 +31,9 @@ From code, one server:
 
 ```python
 from agent import Agent
-from agent.mcp import McpServer
+from agent.tools.mcp import StdioServer
 
-server = McpServer("files", "npx", ["-y", "@modelcontextprotocol/server-filesystem", "/workspace"])
+server = StdioServer("files", "npx", ["-y", "@modelcontextprotocol/server-filesystem", "/workspace"])
 server.start()
 try:
     agent = Agent(tools=server.tools())
@@ -55,7 +55,7 @@ Or several, from a file in the `.mcp.json` format:
 ```
 
 ```python
-from agent.mcp import McpServers
+from agent.tools.mcp import McpServers
 
 with McpServers.from_file("mcp.json") as servers:
     agent = Agent(tools=servers.tools())
@@ -72,7 +72,7 @@ values. An HTTP entry, `"type": "http"`, takes `url`, `headers` and
 be written in the file. Both take `startup_timeout` and `call_timeout` in
 seconds, `trusted`, `enabled_tools` and `disabled_tools`. `"type": "sse"`, the
 deprecated HTTP+SSE transport, another type, or an unknown field is rejected
-rather than ignored. From code, `McpServer("docs", url=...)` reaches an HTTP
+rather than ignored. From code, `HttpServer("docs", url)` reaches an HTTP
 server. `${VAR}` and `${VAR:-default}` in `command`, `args`, `env`, `cwd`, `url`
 and `headers` are replaced from this process's environment, so a header can read
 `"Authorization": "Bearer ${DOCS_TOKEN}"`. The default also replaces an empty
@@ -212,6 +212,6 @@ A stdio server's environment follows these, read on 2026-10-27:
   passes a slightly longer list, the variables `env_vars` names, then `env`.
 - Pi, 6c384aa, passes the whole environment unless `inheritEnv` is false.
 
-Read [mcp.py](../agent/mcp.py) for the client and
+Read [tools/mcp/](../agent/tools/mcp/)) for the client and
 [11_mcp.py](../examples/11_mcp.py) for the example. The
 [roadmap](../ROADMAP.md) lists what comes next.

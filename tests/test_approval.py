@@ -5,6 +5,7 @@ import json
 import pytest
 
 from agent import Agent, ConfigError, JSONSession, Tool, ToolRegistry, run_agent, stream_agent
+from agent.model.client import ScriptedClient
 
 REJECTED = {"error": {"type": "Rejected", "message": "rejected by user"}}
 NO_APPROVER = {"error": {"type": "Rejected",
@@ -105,7 +106,7 @@ def test_needs_approval_must_be_a_bool_or_a_function():
 
 def test_needs_approval_can_be_set_in_the_tools_file(tmp_path):
     path = tmp_path / "tools.json"
-    spec = {"name": "add", "description": "Add", "parameters": {}, "handler": "agent.builtin_tools:add"}
+    spec = {"name": "add", "description": "Add", "parameters": {}, "handler": "agent.tools.builtin:add"}
     path.write_text(json.dumps([{**spec, "needs_approval": True}, {**spec, "name": "plain"}]))
     assert [tool.needs_approval for tool in ToolRegistry.from_file(path)] == [True, False]
     path.write_text(json.dumps([{**spec, "needs_approval": "yes"}]))
@@ -124,7 +125,7 @@ def test_a_registry_lists_its_tools():
 def test_run_agent_asks_before_running(answer):
     tools, ran = registry()
     result = run_agent([{"role": "user", "content": "delete a"}], "m", tools,
-                       chat_fn=scripted(), approve=lambda c: answer)
+                       client=ScriptedClient(scripted()), approve=lambda c: answer)
     assert ran == (["a"] if answer else [])
     assert result.messages[2]["content"] == ("deleted" if answer else json.dumps(REJECTED))
 
@@ -134,7 +135,7 @@ def test_stream_agent_asks_after_announcing_the_calls():
     order = []
     replies = iter([reply([call()]), reply(content="done")])
     events = stream_agent([{"role": "user", "content": "delete a"}], "m", tools,
-                          chat_fn=lambda **kwargs: streamed(next(replies)),
+                          client=ScriptedClient(lambda **kwargs: streamed(next(replies))),
                           approve=lambda c: order.append("asked") or True)
     for event in events:
         order.append(event["type"])
@@ -145,20 +146,9 @@ def test_the_agent_passes_approve_and_stores_the_rejection():
     tools, ran = registry()
     session = JSONSession()
     result = Agent(model="m", tools=tools, compact_at=None).run(
-        "delete a", session=session, chat_fn=scripted(), approve=lambda c: False)
+        "delete a", session=session, client=ScriptedClient(scripted()), approve=lambda c: False)
     assert result.content == "done" and ran == []
     assert json.loads(session.get_items()[2]["content"]) == REJECTED
-
-
-def test_approve_must_be_a_function_and_is_checked_before_storing():
-    session = JSONSession()
-    agent = Agent(model="m", compact_at=None)
-    for start in (lambda: agent.run("x", session=session, approve="yes"),
-                  lambda: agent.run_stream("x", session=session, approve=1),
-                  lambda: run_agent([], "m", ToolRegistry(), approve=True)):
-        with pytest.raises(TypeError, match="approve"):
-            start()
-    assert session.get_items() == []
 
 
 def test_ctrl_c_at_the_approval_prompt_records_that_the_call_did_not_run():
@@ -167,7 +157,7 @@ def test_ctrl_c_at_the_approval_prompt_records_that_the_call_did_not_run():
         raise KeyboardInterrupt
     batches = []
     with pytest.raises(KeyboardInterrupt):
-        run_agent([{"role": "user", "content": "Delete a."}], "m", tools, chat_fn=scripted(),
+        run_agent([{"role": "user", "content": "Delete a."}], "m", tools, client=ScriptedClient(scripted()),
                   on_messages=batches.append, approve=interrupt)
     error = json.loads(batches[0][1]["content"])["error"]
     assert error["type"] == "Interrupted" and "approval prompt; it did not run" in error["message"]

@@ -39,12 +39,12 @@ Registrations live in [config/tools.json](../config/tools.json). Its `add` entry
     "required": ["a", "b"],
     "additionalProperties": false
   },
-  "handler": "agent.builtin_tools:add"
+  "handler": "agent.tools.builtin:add"
 }
 ```
 
 `ToolRegistry.from_file()` loads the default registration list. The handler path
-uses `module:function`, so this entry imports `add` from `agent.builtin_tools`.
+uses `module:function`, so this entry imports `add` from `agent.tools.builtin`.
 The default list also registers `multiply`, plus `get_json` and `get_text` for HTTP access.
 
 ## Request and execute
@@ -102,9 +102,9 @@ registration list.
   (see [Phase 5](phase5-safety.md#address-checks)). Fetched pages can contain
   prompt injection; see the [HTTP and safety reference](reference/tools.md#http-tools).
 
-Read [tools.py](../agent/tools.py) for registration and execution,
-[builtin_tools.py](../agent/builtin_tools.py) for the handlers, and
-[web.py](../agent/web.py) for HTTP access. The [tools reference](reference/tools.md)
+Read [tools/registry.py](../agent/tools/registry.py) for registration and execution,
+[tools/builtin.py](../agent/tools/builtin.py) for the handlers, and
+[web.py](../agent/tools/web.py) for HTTP access. The [tools reference](reference/tools.md)
 contains result formats, HTTP limits and error behavior.
 
 Next: [Phase 3: Agent Loop](phase3-agent-loop.md).

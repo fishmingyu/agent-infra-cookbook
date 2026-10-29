@@ -3,10 +3,11 @@
 The parent model gets three tools. `spawn_agent` starts a child on a task and
 returns its id at once; `wait_agent` waits for a child and returns its answer;
 `cancel_agent` stops one. A child that finishes without being waited for is
-reported to the parent before its next model request, as a notification. A child sees only its task, keeps its history in an in-memory
-session of its own, so a long task is compacted as a conversation would be, runs
-without approval, so calls that need it are rejected, and cannot start children
-of its own. See docs/phase5-subagents.md.
+reported to the parent before its next model request, as a notice. A child sees
+only its task, keeps its history in an in-memory session of its own, so a long
+task is compacted as a conversation would be, runs without approval, so calls
+that need it are rejected, and cannot start children of its own. See
+docs/phase5-subagents.md.
 """
 
 import contextvars
@@ -18,8 +19,9 @@ import threading
 from typing import Callable
 
 from agent.errors import APIError, AgentError, Cancelled
-from agent.session import JSONSession
-from agent.tools import DEFAULT_MAX_RESULT_BYTES, Tool, truncate_middle
+from agent.messages import notice, truncate_middle
+from agent.context.session import JSONSession
+from agent.tools.registry import DEFAULT_MAX_RESULT_BYTES, Tool
 
 NOTIFICATION = "[Subagent finished] "  # starts each notification the parent receives
 MAX_WAIT = 600  # seconds wait_agent may block
@@ -67,9 +69,14 @@ class _Child:
 
 
 class Subagents:
-    """Starts, tracks and reports the children of one parent agent; pass it as `Agent(subagents=...)`.
+    """Starts, tracks and reports the children of one parent agent.
 
-    `params` go to every child's `run()`, such as `chat_fn` or `base_url`; the
+    Connect it to the parent at two points: its `tools()` join the parent's
+    tools, and `finished` is the parent's `inbox`:
+
+        Agent(tools=[*tools, *subagents.tools()], inbox=subagents.finished)
+
+    `params` go to every child's `run()`, such as a `client` or `temperature`; the
     session, cancel event, `max_turns` and approval are set here.
     `on_finish(record)` is called from the child's thread when it stops. One
     instance serves one parent agent: a report goes to whichever asks first.
@@ -79,21 +86,17 @@ class Subagents:
                  on_finish: Callable[[dict], None] | None = None, **params):
         self._specs = {}
         for spec in subagents:
-            if not isinstance(spec, Subagent):
-                raise TypeError("subagents must be Subagent entries")
-            if not spec.name or not isinstance(spec.name, str) or spec.name in self._specs:
+            if not spec.name or spec.name in self._specs:
                 raise ValueError(f"subagent names must be distinct nonempty strings: {spec.name!r}")
             names = {tool.name for tool in getattr(spec.agent, "tools", ())}
-            if getattr(spec.agent, "subagents", None) is not None or "spawn_agent" in names:
+            if "spawn_agent" in names:
                 raise ValueError(f"subagent {spec.name} cannot have subagents of its own")
             self._specs[spec.name] = spec
         if not self._specs:
             raise ValueError("subagents needs at least one Subagent")
         for name, value in (("max_running", max_running), ("max_turns", max_turns)):
-            if type(value) is not int or value < 1:
+            if value < 1:
                 raise ValueError(f"{name} must be a positive integer")
-        if on_finish is not None and not callable(on_finish):
-            raise TypeError("on_finish must be a function or None")
         if set(params) & set(OWN_OPTIONS):
             raise ValueError(f"Subagents sets {', '.join(sorted(set(params) & set(OWN_OPTIONS)))} for each child")
         self.max_running, self.max_turns, self.on_finish, self.params = max_running, max_turns, on_finish, params
@@ -221,16 +224,16 @@ class Subagents:
                             max_turns=self.max_turns, cancel=child.cancel, **self.params)
             status, answer, turns = "completed", ran.content, ran.turns
         except Cancelled as stopped:
-            status, error, ran = "cancelled", str(stopped), stopped
+            status, error, ran = "cancelled", str(stopped), stopped.run
         except (APIError, AgentError) as failure:
-            error, ran = f"{type(failure).__name__}: {failure}", failure
+            error, ran = f"{type(failure).__name__}: {failure}", failure.run
         except Exception as failure:  # a bad configuration or a bug: report it rather than lose it
             error = f"{type(failure).__name__}: {failure}"
         with self._lock:
             child.status, child.answer, child.error, child.turns = status, answer, error, turns
-            child.usage = list(getattr(ran, "usage", None) or [])
-            child.compactions = list(getattr(ran, "compactions", None) or [])
-            child.messages = list(getattr(ran, "messages", None) or [])
+            if ran is not None:
+                child.usage, child.compactions = list(ran.usage), list(ran.compactions)
+                child.messages = list(ran.messages)
             record = child.record()
         if self.on_finish is not None:
             try:
@@ -247,7 +250,7 @@ def _notice(child: _Child) -> dict:
     for key in ("answer", "error"):
         if report.get(key) is not None:
             report[key] = _fitted(_valid(report[key]))
-    return {"role": "user", "content": NOTIFICATION + json.dumps(report, ensure_ascii=False)}
+    return notice(NOTIFICATION + json.dumps(report, ensure_ascii=False))
 
 
 def _valid(text: str) -> str:

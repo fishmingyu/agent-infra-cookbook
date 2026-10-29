@@ -15,8 +15,8 @@ import threading
 import time
 
 from agent.errors import Cancelled
-from agent.sandbox import Policy, Sandbox
-from agent.tools import Tool, cancel_requested
+from agent.tools.shell.sandbox import Policy, Sandbox
+from agent.tools.registry import Tool, cancel_requested
 
 AVAILABLE = os.name == "posix"  # commands need /bin/sh
 DEFAULT_TIMEOUT = 10

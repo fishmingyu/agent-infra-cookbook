@@ -4,7 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from agent.web import private_addresses_allowed
+from agent.tools.web import private_addresses_allowed
 
 
 @pytest.fixture(autouse=True)
@@ -18,7 +18,7 @@ def no_host_proxy(monkeypatch):
 @pytest.fixture(autouse=True)
 def no_window_lookup(monkeypatch):
     """Runs never ask the network for a context window; tests about the lookup replace this."""
-    monkeypatch.setattr("agent.runtime.context_window", lambda *args, **kwargs: None)
+    monkeypatch.setattr("agent.model.client.context_window", lambda *args, **kwargs: None)
 
 
 @pytest.fixture

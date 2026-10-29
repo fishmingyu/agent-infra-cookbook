@@ -8,8 +8,8 @@ import threading
 
 import pytest
 
-from agent.client import chat, chat_stream
-from agent.stream import iter_sse_data
+from agent.model.client import chat, chat_stream
+from agent.model.stream import iter_sse_data
 from agent.errors import (
     APIConnectionError,
     APIStatusError,
@@ -27,7 +27,7 @@ MESSAGES = [{"role": "user", "content": "hi"}]
 @pytest.fixture(autouse=True)
 def single_attempt(monkeypatch):
     """These tests check what one attempt reports; retries are covered in test_retries.py."""
-    monkeypatch.setattr("agent.client._with_retries", lambda attempt, max_retries: attempt())
+    monkeypatch.setattr("agent.model.client._with_retries", lambda attempt, max_retries: attempt())
 
 
 @pytest.fixture
@@ -300,3 +300,10 @@ def test_base_url_must_be_http_or_https(base_url):
         chat(MESSAGES, "m", base_url=base_url, api_key="k")
     with pytest.raises(ConfigError):
         chat_stream(MESSAGES, "m", base_url=base_url, api_key="k")  # on the call, before iterating
+
+
+@pytest.mark.parametrize("max_retries", [-1, True, 1.5])
+def test_a_client_rejects_an_invalid_retry_count(max_retries):
+    from agent.model.client import Client
+    with pytest.raises(ValueError, match="max_retries"):
+        Client(max_retries=max_retries)

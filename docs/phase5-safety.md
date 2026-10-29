@@ -39,9 +39,9 @@ from them. With `--sandbox bwrap` (Linux, `sudo apt install bubblewrap`) or
 
 | Layer | Decides | Owner | When it says no | After an interruption |
 | --- | --- | --- | --- | --- |
-| Approval | whether a marked call runs | [tools.py](../agent/tools.py), called by the loop | the model receives `Rejected` | Ctrl+C at a prompt stores the batch with that call `Interrupted`; a resumed request asks again if the model repeats it |
-| Address checks | which hosts the web tools reach | [web.py](../agent/web.py) | the model receives `BlockedAddressError` | nothing to keep: a refused request never connected |
-| Sandbox | what a command can touch | [sandbox.py](../agent/sandbox.py) and [command.py](../agent/command.py) | the command fails, as `Read-only file system` in `stderr` | the command and its children are killed, in Docker's container too; the container, which other agents may use, stops when its owner closes it |
+| Approval | whether a marked call runs | [tools/registry.py](../agent/tools/registry.py), called by the loop | the model receives `Rejected` | Ctrl+C at a prompt stores the batch with that call `Interrupted`; a resumed request asks again if the model repeats it |
+| Address checks | which hosts the web tools reach | [web.py](../agent/tools/web.py) | the model receives `BlockedAddressError` | nothing to keep: a refused request never connected |
+| Sandbox | what a command can touch | [sandbox.py](../agent/tools/shell/sandbox.py) and [command.py](../agent/tools/shell/command.py) | the command fails, as `Read-only file system` in `stderr` | the command and its children are killed, in Docker's container too; the container, which other agents may use, stops when its owner closes it |
 
 ## Approval
 
@@ -136,10 +136,10 @@ The CLI offers `run_command` too: `--sandbox`, `--workspace`, `--write`,
 - Fetched pages and command output can carry prompt injection. Nothing here
   detects it; the layers above only limit what a misled model can do.
 
-Read [tools.py](../agent/tools.py) for approval, [web.py](../agent/web.py) for
-address checks, [command.py](../agent/command.py) and
-[sandbox.py](../agent/sandbox.py) for commands, and
-[proxy.py](../agent/proxy.py) for the domain allowlist. CI runs the real
+Read [tools/registry.py](../agent/tools/registry.py) for approval, [web.py](../agent/tools/web.py) for
+address checks, [command.py](../agent/tools/shell/command.py) and
+[sandbox.py](../agent/tools/shell/sandbox.py) for commands, and
+[proxy.py](../agent/tools/shell/proxy.py) for the domain allowlist. CI runs the real
 bubblewrap and Docker sandboxes on Linux and Seatbelt on macOS. The
 [safety reference](reference/safety.md) has the exact rules, each sandbox's
 mounts and flags, the CLI options and the comparison with other SDKs.

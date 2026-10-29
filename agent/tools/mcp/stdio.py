@@ -1,0 +1,119 @@
+"""An MCP server this process starts, talking one JSON-RPC message per line over its stdin and stdout."""
+
+import json
+import os
+import signal
+import subprocess
+import threading
+
+from agent.tools.mcp.server import CLOSE_WAIT, McpError, McpServer
+
+STDERR_KEPT = 4000  # bytes of the server's stderr kept for error messages
+# the variables a server inherits, besides those its env_vars names
+INHERITED_ENV_VARS = (("APPDATA", "HOMEDRIVE", "HOMEPATH", "LOCALAPPDATA", "PATH", "PATHEXT",
+                       "PROCESSOR_ARCHITECTURE", "SYSTEMDRIVE", "SYSTEMROOT", "TEMP", "USERNAME", "USERPROFILE")
+                      if os.name == "nt" else
+                      ("HOME", "LOGNAME", "PATH", "SHELL", "USER", "__CF_USER_TEXT_ENCODING", "LANG", "LC_ALL",
+                       "TERM", "TMPDIR", "TZ"))
+
+
+class StdioServer(McpServer):
+    """A server started from `command` and `args`, in a process group of its own.
+
+    It inherits only a few variables of this process's environment, such as PATH
+    and HOME, and those named in `env_vars`; `env` adds more. So API keys reach a
+    server only when the configuration says so. See `McpServer` for the options.
+    """
+
+    def __init__(self, name: str, command: str, args: list[str] = (), *, env: dict | None = None,
+                 env_vars: list[str] = (), cwd: str | None = None, **options):
+        super().__init__(name, **options)
+        if not isinstance(command, str) or not command:
+            raise ValueError(f"MCP server {name} needs a command")
+        if not all(isinstance(arg, str) for arg in args):
+            raise ValueError(f"MCP server {name} args must be strings")
+        if env is not None and not all(isinstance(k, str) and isinstance(v, str) for k, v in env.items()):
+            raise ValueError(f"MCP server {name} env must map strings to strings")
+        if not isinstance(env_vars, (list, tuple)) or not all(isinstance(var, str) and var for var in env_vars):
+            raise ValueError(f"MCP server {name} env_vars must list variable names")
+        self.command, self.args, self.env, self.env_vars, self.cwd = command, list(args), env, list(env_vars), cwd
+        self._process: subprocess.Popen | None = None
+        self._stderr = b""
+        self._threads: list[threading.Thread] = []
+
+    def close(self) -> None:
+        """Close stdin, wait, then end the server's process group with SIGTERM and SIGKILL."""
+        process = self._process
+        if process is None:
+            return
+        try:
+            process.stdin.close()
+        except OSError:
+            pass
+        for sig in (None, signal.SIGTERM, signal.SIGKILL):
+            if sig is not None:
+                try:
+                    os.killpg(process.pid, sig)
+                except (ProcessLookupError, PermissionError):
+                    pass
+            try:
+                process.wait(CLOSE_WAIT)
+                break
+            except subprocess.TimeoutExpired:
+                continue
+        try:
+            os.killpg(process.pid, signal.SIGKILL)  # anything the server started in its group
+        except (ProcessLookupError, PermissionError):
+            pass
+        for thread in self._threads:
+            thread.join(CLOSE_WAIT)  # each closes its pipe at end of file
+        self._fail_pending(f"MCP server {self.name} was closed")
+
+    def _open(self) -> None:
+        inherited = {var: os.environ[var] for var in (*INHERITED_ENV_VARS, *self.env_vars) if var in os.environ}
+        try:
+            self._process = subprocess.Popen([self.command, *self.args], cwd=self.cwd,
+                                             env={**inherited, **(self.env or {})},
+                                             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                             stderr=subprocess.PIPE, start_new_session=True)
+        except OSError as error:
+            raise McpError(f"cannot start MCP server {self.name}: {error}") from error
+        self._threads = [threading.Thread(target=self._read, name=f"mcp-{self.name}", daemon=True),
+                         threading.Thread(target=self._drain_stderr, name=f"mcp-{self.name}-stderr", daemon=True)]
+        for thread in self._threads:
+            thread.start()
+
+    def _running(self) -> bool:
+        return self._process is not None and self._process.poll() is None
+
+    def _send(self, message: dict, timeout: float | None = None) -> None:
+        line = json.dumps(message, ensure_ascii=False, separators=(",", ":")) + "\n"
+        with self._lock:
+            try:
+                self._process.stdin.write(line.encode("utf-8", errors="replace"))
+                self._process.stdin.flush()
+            except (OSError, ValueError) as error:
+                raise McpError(f"cannot write to MCP server {self.name}: {error}{self._log_tail()}") from error
+
+    def _log_tail(self) -> str:
+        tail = self._stderr.decode("utf-8", errors="replace").strip()
+        return f"; its stderr ends: {tail[-500:]}" if tail else ""
+
+    def _read(self) -> None:
+        """Hand each message on stdout to `_dispatch`; when it closes, fail what still waits."""
+        with self._process.stdout as stdout:
+            for line in stdout:
+                try:
+                    message = json.loads(line)
+                except ValueError:
+                    continue  # the spec forbids anything but MCP messages on stdout; skip it
+                if isinstance(message, dict):
+                    self._dispatch(message)
+        self._threads[1].join(CLOSE_WAIT)  # read the end of its log before reporting the exit
+        self._fail_pending(f"MCP server {self.name} exited{self._log_tail()}")
+
+    def _drain_stderr(self) -> None:
+        """Keep the end of the server's log; a full pipe would block the server."""
+        with self._process.stderr as stderr:
+            for chunk in iter(lambda: stderr.read1(4096), b""):
+                self._stderr = (self._stderr + chunk)[-STDERR_KEPT:]

@@ -8,7 +8,7 @@ import argparse
 from pathlib import Path
 
 from agent import Agent, load_env
-from agent.evals import format_report, load_tasks, run_eval
+from agent.ext.evals import format_report, load_tasks, run_eval
 from examples._offline import eval_fixture
 
 TASKS = Path(__file__).resolve().parent.parent / "evals" / "arithmetic.json"

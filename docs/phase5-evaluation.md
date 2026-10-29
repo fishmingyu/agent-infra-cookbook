@@ -80,7 +80,7 @@ pass, as they do for sessions.
 
 ```python
 from agent import Agent
-from agent.evals import format_report, load_tasks, run_eval
+from agent.ext.evals import format_report, load_tasks, run_eval
 
 agent = Agent.from_files(compact_at=None)
 report = run_eval(agent, load_tasks("evals/arithmetic.json"), trials=3, record="results.jsonl")
@@ -92,9 +92,11 @@ max_turns=...)` with a new in-memory session, so trials cannot see each other.
 A long trial is compacted before a request; it skips compaction after the final
 answer because that session will not be used again. `compact_at` and
 `context_window` come from the `Agent`; the example passes `compact_at=None`, so
-it never compacts. `fixture(task, trial)` must return a scripted
-`chat_fn` callable for one trial; [_offline.py](../examples/_offline.py) has the one the
-example uses.
+it never compacts. `fixture(task, trial)` returns the scripted replies for one
+trial, a function that a `ScriptedClient` calls in place of the API;
+[_offline.py](../examples/_offline.py) has the one the example uses. An agent
+with subagents passes them as `run_eval(..., subagents=...)`, so each trial
+closes its children and counts their usage.
 
 ## Outcomes
 
@@ -129,9 +131,9 @@ estimate (`-`); the means over tasks say how many tasks they cover.
 
 `requests` counts every response received, including one that was billed and
 then rejected: the second response of each `add-nested-tight` trial still asked
-for tools on its last permitted turn. For this, `APIError` and `AgentError`
-carry `usage` alongside `messages`; see the
-[agent loop reference](reference/agent-loop.md#loop). A request with neither a
+for tools on its last permitted turn. For this, an `APIError` or `AgentError`
+carries its run, usage and history included, as `error.run`; see the
+[agent loop reference](reference/agent-loop.md#the-run-and-the-error-that-stops-it). A request with neither a
 usable response nor partial usage, like the lost connection, adds nothing. Token
 and cost totals follow the rule of the other examples: a total is `?` if any
 request omits the field.
@@ -201,8 +203,8 @@ These projects were read on 2026-10-14 at the commits shown:
   [Chen et al. 2021](https://arxiv.org/abs/2107.03374).
 - [OpenAI Agents SDK, 24ebf1c](https://github.com/openai/openai-agents-python/blob/24ebf1cb0f4b/src/agents/exceptions.py)
   attaches run data, including usage, to its own exceptions; this cookbook
-  attaches `usage` to both API and agent errors.
+  attaches the whole run, as `error.run`, to both API and agent errors.
 
-Read [evals.py](../agent/evals.py) for the runner and
+Read [evals.py](../agent/ext/evals.py) for the runner and
 [09_eval.py](../examples/09_eval.py) for the example. Further extensions are
 listed in the [roadmap](../ROADMAP.md).

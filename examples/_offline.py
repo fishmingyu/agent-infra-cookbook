@@ -206,7 +206,7 @@ def web_chat(api_url, page_url):
 def subagent_chats():
     """Scripted replies for a parent that starts two word counters, and for the counters.
 
-    Returns the parent's chat_fn, the children's chat_fn and an on_finish hook.
+    Returns the parent's replies, the children's replies and an on_finish hook.
     The counter for text B answers once the parent waits for A, and A only after
     B has stopped, so B's result reaches the parent as a notification afterwards.
     """

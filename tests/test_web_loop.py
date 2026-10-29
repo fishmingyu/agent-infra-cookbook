@@ -1,6 +1,7 @@
 import json
 
 from agent import Tool, ToolRegistry, get_json, get_text, run_agent
+from agent.model.client import ScriptedClient
 
 
 def test_api_and_page_feedback_reaches_next_model_request(web):
@@ -27,7 +28,7 @@ def test_api_and_page_feedback_reaches_next_model_request(web):
             finish = "stop"
         return json.dumps({"choices": [{"message": message, "finish_reason": finish}]})
 
-    result = run_agent([], "test", tools, max_turns=2, chat_fn=respond)
+    result = run_agent([], "test", tools, max_turns=2, client=ScriptedClient(respond))
     assert result.content == "Phase 2 tools"
     assert result.turns == 2
     assert [path for path, _ in requests] == ["/api", "/page"]

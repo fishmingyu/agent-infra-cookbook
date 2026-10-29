@@ -10,7 +10,8 @@ import time
 import pytest
 
 from agent import Agent, Cancelled, ConfigError, ToolRegistry
-from agent.mcp import McpError, McpServer, McpServers, McpToolError, tool_name
+from agent.tools.mcp import HttpServer, McpError, McpServers, StdioServer, tool_name
+from agent.model.client import ScriptedClient
 
 FAKE = str(Path(__file__).with_name("mcp_fake_server.py"))
 
@@ -20,7 +21,7 @@ def started():
     servers = []
     def start(**options):
         env = {key: str(value) for key, value in options.pop("env", {}).items()}
-        server = McpServer("fake", sys.executable, [FAKE], env=env, **options)
+        server = StdioServer("fake", sys.executable, [FAKE], env=env, **options)
         servers.append(server)
         server.start()
         return server
@@ -76,7 +77,7 @@ def test_an_agent_calls_an_mcp_tool(started):
         json.dumps({"choices": [{"message": {"role": "assistant", "content": "It said pong."},
                                  "finish_reason": "stop"}]})])
     agent = Agent(model="m", tools=started(trusted=True).tools())  # echo is read-only, so it runs unasked
-    result = agent.run("Ping it.", chat_fn=lambda **kwargs: next(replies))
+    result = agent.run("Ping it.", client=ScriptedClient(lambda **kwargs: next(replies)))
     assert result.content == "It said pong." and result.messages[-2]["content"] == "pong"
 
 
@@ -125,7 +126,7 @@ def test_requests_from_the_server_are_answered_as_unsupported(started):
     ({"FAKE_SILENT": "1"}, "did not answer initialize within 0.5 s"),
 ])
 def test_a_server_that_cannot_start_is_closed(env, error):
-    server = McpServer("fake", sys.executable, [FAKE], env=env, startup_timeout=0.5)
+    server = StdioServer("fake", sys.executable, [FAKE], env=env, startup_timeout=0.5)
     with pytest.raises(McpError, match=error):
         server.start()
     assert server._process.poll() is not None
@@ -359,7 +360,7 @@ def http():
     fakes = []
     def start(**options):
         fake = FakeHttp()
-        server = McpServer("web", url=fake.url, **options)
+        server = HttpServer("web", fake.url, **options)
         fakes.append((fake, server))
         server.start()
         return fake, server
@@ -406,7 +407,7 @@ def test_an_ended_session_is_started_again_and_the_call_retried(http):
 
 
 def test_an_http_call_times_out_or_is_cancelled_with_a_notification(http):
-    from agent.tools import _cancel
+    from agent.tools.registry import _cancel
     fake, server = http(call_timeout=0.3)
     with pytest.raises(McpError, match="did not answer tools/call"):
         server.call("slow", {})
@@ -426,7 +427,7 @@ def test_an_unreadable_answer_to_a_notification_fails_as_an_mcp_error(http):
     fake = FakeHttp(broken=True)
     try:
         with pytest.raises(McpError, match="unreadable answer"):  # to notifications/initialized
-            McpServer("web", url=fake.url).start()
+            HttpServer("web", fake.url).start()
     finally:
         fake.close()
     fake, server = http(call_timeout=0.3)
@@ -440,7 +441,7 @@ def test_ctrl_c_is_not_replaced_by_an_unreadable_answer_to_its_cancel(http, monk
     fake.broken = True
     def interrupt():
         raise KeyboardInterrupt  # Ctrl+C while the call waits
-    monkeypatch.setattr("agent.mcp.cancel_requested", interrupt)
+    monkeypatch.setattr("agent.tools.mcp.server.cancel_requested", interrupt)
     call = {"id": "c1", "type": "function", "function": {"name": "mcp__web__slow", "arguments": "{}"}}
     with pytest.raises(KeyboardInterrupt):  # as a tool error, the run would go on
         ToolRegistry(server.tools()).execute(call, approve=lambda call: True)

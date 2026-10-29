@@ -8,10 +8,10 @@ import time
 
 import pytest
 
-from agent import command
-from agent.command import command_tool, run
-from agent.sandbox import Policy, Sandbox
-from agent.tools import ToolRegistry
+from agent.tools.shell import command
+from agent.tools.shell.command import command_tool, run
+from agent.tools.shell.sandbox import Policy, Sandbox
+from agent.tools.registry import ToolRegistry
 
 pytestmark = pytest.mark.skipif(not command.AVAILABLE, reason="needs /bin/sh")
 
@@ -138,7 +138,7 @@ def test_isolated_commands_need_approval_only_with_network(tmp_path, network, ne
 
 
 def test_commands_need_a_posix_system(policy, monkeypatch):
-    monkeypatch.setattr("agent.command.AVAILABLE", False)
+    monkeypatch.setattr("agent.tools.shell.command.AVAILABLE", False)
     with pytest.raises(OSError, match="POSIX"):
         command_tool(Sandbox(), policy)
     with pytest.raises(OSError, match="POSIX"):
@@ -168,7 +168,7 @@ def test_cancelling_the_run_kills_the_command_but_keeps_the_sandbox(policy):
 
 def test_threads_share_one_domain_proxy(policy, monkeypatch):
     import threading
-    from agent import sandbox as sandboxes
+    from agent.tools.shell import sandbox as sandboxes
     started = []
 
     class Proxy:

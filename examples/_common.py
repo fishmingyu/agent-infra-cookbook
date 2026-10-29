@@ -22,8 +22,8 @@ def print_summary(r: dict) -> None:
     print("cost:          ", "?" if cost is None else f"${cost:.7f}")
 
 
-def print_agent_result(result) -> None:
-    """Show feedback messages, then summarize usage across the whole task."""
+def print_agent_result(result, subagents: list[dict] = ()) -> None:
+    """Show feedback messages, then summarize usage across the whole task and the `subagents` it reported."""
     print("---- conversation ----")
     for message in result.messages:
         if message["role"] in ("assistant", "tool"):
@@ -34,7 +34,7 @@ def print_agent_result(result) -> None:
     print("content:       ", result.content)
     print("model turns:   ", result.turns)
     # Model turns, every summary request, then the requests of the subagents reported during the run.
-    children = [usage for child in result.subagents for usage in (*child["usage"], *child["compactions"])]
+    children = [usage for child in subagents for usage in (*child["usage"], *child["compactions"])]
     requests = [*result.usage, *result.compactions, *children]
     totals = {}
     for field in ("prompt_tokens", "completion_tokens", "cost"):

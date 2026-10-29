@@ -18,9 +18,8 @@ from dataclasses import dataclass
 import json
 from typing import Callable
 
-from agent.extract import content_text, extract_response
-from agent.subagents import NOTIFICATION
-from agent.tools import truncate_middle
+from agent.model.extract import content_text, extract_response
+from agent.messages import is_request, model_messages, truncate_middle
 
 SUMMARY_PROMPT = """You are compacting a conversation so that it can continue within a limited context window.
 Write a handoff summary for the assistant that will continue it. Include:
@@ -61,16 +60,9 @@ def budgets(window: int | None) -> tuple[int, int]:
             max(1, min(REQUEST_TOKENS, int(window * REQUEST_SHARE))))
 
 
-def is_request(item: dict) -> bool:
-    """A user message that asks for something, not a notice the runtime adds within a turn,
-    such as a subagent's report: a turn starts at a request."""
-    content = item.get("content")
-    return item["role"] == "user" and not (isinstance(content, str) and content.startswith(NOTIFICATION))
-
-
 def model_view(items: list[dict], window: int | None = None) -> list[dict]:
     """The messages a model should see for stored `items`: everything, or the latest compaction's view."""
-    return _view(items, window)[0]
+    return model_messages(_view(items, window)[0])
 
 
 def _view(items: list[dict], window: int | None) -> tuple[list[dict], int]:

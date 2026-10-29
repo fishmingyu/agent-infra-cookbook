@@ -6,6 +6,7 @@ import sqlite3
 import pytest
 
 from agent import Agent, JSONSession, MaxTurnsExceeded, RateLimitError, SQLiteSession, Tool
+from agent.model.client import ScriptedClient
 
 
 def call(call_id, a, b):
@@ -41,9 +42,9 @@ def test_two_requests_share_history_without_duplicate_input(arithmetic, open_ses
     def respond(messages, **kwargs):
         requests.append(json.loads(json.dumps(messages)))
         return next(replies)
-    assert agent.run("Compute 2 + 3.", session=session, chat_fn=respond).content == "5"
+    assert agent.run("Compute 2 + 3.", session=session, client=ScriptedClient(respond)).content == "5"
     first = session.get_items()
-    assert agent.run("Add 3 to the previous result.", session=session, chat_fn=respond).content == "8"
+    assert agent.run("Add 3 to the previous result.", session=session, client=ScriptedClient(respond)).content == "8"
     assert requests[2] == [{"role": "system", "content": "Use tools."},
                            *first, {"role": "user", "content": "Add 3 to the previous result."}]
     assert open_session().get_items() == requests[-1][1:] + [{"role": "assistant", "content": "8"}]
@@ -55,8 +56,8 @@ def test_sessions_are_independent_and_returned_data_is_owned(arithmetic):
     first, second = JSONSession(), JSONSession()
     parts = [{"type": "text", "text": "5"}]
     details = [{"type": "reasoning.encrypted", "data": "opaque"}]
-    result = agent.run("First", session=first, chat_fn=lambda **kw: reply(parts, reasoning_details=details))
-    agent.run("Second", session=second, chat_fn=lambda **kw: reply("8"))
+    result = agent.run("First", session=first, client=ScriptedClient(lambda **kw: reply(parts, reasoning_details=details)))
+    agent.run("Second", session=second, client=ScriptedClient(lambda **kw: reply("8")))
     snapshot = first.get_items()
     result.messages[-1]["content"][0]["text"] = "changed"
     snapshot[-1]["reasoning_details"][0]["data"] = "changed"
@@ -82,7 +83,7 @@ def test_failure_can_resume_without_replaying_completed_tools(arithmetic, failur
         return reply(calls=pending)
     error_type = RateLimitError if failure_kind == "api" else MaxTurnsExceeded
     with pytest.raises(error_type) as caught:
-        agent.run("Compute 2 + 3.", session=session, chat_fn=respond, max_turns=2)
+        agent.run("Compute 2 + 3.", session=session, client=ScriptedClient(respond), max_turns=2)
     error = caught.value
     if failure_kind == "api":
         assert error is failure
@@ -91,10 +92,10 @@ def test_failure_can_resume_without_replaying_completed_tools(arithmetic, failur
         )
     else:
         assert error.pending_calls == pending
-    assert session.get_items() == error.messages[1:]
+    assert session.get_items() == error.run.messages[1:]
     assert session.get_items()[-1] == {"role": "tool", "tool_call_id": "done", "content": "5"}
     retained = session.get_items()
-    error.messages[-2]["tool_calls"][0]["function"]["arguments"] = "changed"
+    error.run.messages[-2]["tool_calls"][0]["function"]["arguments"] = "changed"
     assert session.get_items() == retained
     path = tmp_path / "session.json"
     session.save(path)
@@ -103,7 +104,7 @@ def test_failure_can_resume_without_replaying_completed_tools(arithmetic, failur
         assert [m["role"] for m in messages] == ["system", "user", "assistant", "tool"]
         assert json.loads(messages[-2]["tool_calls"][0]["function"]["arguments"]) == {"a": 2, "b": 3}
         return reply("5")
-    assert agent.resume(session, chat_fn=finish).content == "5"
+    assert agent.resume(session, client=ScriptedClient(finish)).content == "5"
     assert effects == [(2, 3)]
 
 
@@ -111,24 +112,23 @@ def test_failure_can_resume_without_replaying_completed_tools(arithmetic, failur
 def test_resume_requires_an_unanswered_request(answered):
     agent, session = Agent(), JSONSession()
     if answered:
-        agent.run("Task", session=session, chat_fn=lambda **kw: reply("done"))
+        agent.run("Task", session=session, client=ScriptedClient(lambda **kw: reply("done")))
     with pytest.raises(ValueError, match="unfinished request"):
-        agent.resume(session, chat_fn=lambda **kw: pytest.fail("unexpected model request"))
+        agent.resume(session, client=ScriptedClient(lambda **kw: pytest.fail("unexpected model request")))
 
 
 @pytest.mark.parametrize("params", [
-    {"max_turns": 0}, {"n": 2}, {"stream": False}, {"max_retries": -1}, {"max_retries": True},
-    {"compact_after_run": "no"},
+    {"max_turns": 0}, {"n": 2}, {"stream": False},
 ])
 @pytest.mark.parametrize("streaming", [False, True])
 def test_programming_errors_do_not_append_user_input(params, streaming, open_session, monkeypatch):
     session = open_session()
     session.add_items([{"role": "user", "content": "earlier"}, {"role": "assistant", "content": "done"}])
     before = session.get_items()
-    monkeypatch.setattr("agent.runtime.context_window", lambda *a, **k: pytest.fail("unexpected lookup"))
+    monkeypatch.setattr("agent.model.client.context_window", lambda *a, **k: pytest.fail("unexpected lookup"))
     with pytest.raises((ValueError, TypeError)):
         run = Agent().run_stream if streaming else Agent().run
-        run("Task", session=session, chat_fn=lambda **kw: pytest.fail("unexpected request"), **params)
+        run("Task", session=session, client=ScriptedClient(lambda **kw: pytest.fail("unexpected request")), **params)
     assert open_session().get_items() == before
 
 
@@ -138,12 +138,12 @@ def test_failure_before_first_response_retains_user_for_resume():
     def fail(**kwargs):
         raise failure
     with pytest.raises(RateLimitError):
-        Agent(system_prompt="Old instructions").run("Task", session=session, chat_fn=fail)
+        Agent(system_prompt="Old instructions").run("Task", session=session, client=ScriptedClient(fail))
     def finish(messages, **kwargs):
         assert messages == [{"role": "system", "content": "New instructions"},
                             {"role": "user", "content": "Task"}]
         return reply("done")
-    Agent(system_prompt="New instructions").resume(session, chat_fn=finish)
+    Agent(system_prompt="New instructions").resume(session, client=ScriptedClient(finish))
 
 
 def test_save_load_preserves_unicode_parts_and_opaque_metadata(arithmetic, tmp_path):
@@ -152,14 +152,14 @@ def test_save_load_preserves_unicode_parts_and_opaque_metadata(arithmetic, tmp_p
     replies = iter([reply(calls=[call("sum", 2, 3)],
                           reasoning_details=[{"type": "reasoning.encrypted", "data": "opaque"}]),
                     reply([{"type": "text", "text": "\u7ed3\u679c\uff1a5"}])])
-    agent.run("\u8ba1\u7b97 2 + 3", session=session, chat_fn=lambda **kw: next(replies))
+    agent.run("\u8ba1\u7b97 2 + 3", session=session, client=ScriptedClient(lambda **kw: next(replies)))
     path = tmp_path / "session.json"
     session.save(path)
     restored = JSONSession.load(path)
     assert restored.get_items() == session.get_items()
     assert "\u8ba1\u7b97" in path.read_text(encoding="utf-8")
     assert json.loads(path.read_text()) == {"version": 1, "messages": session.get_items()}
-    agent.run("Another task", session=restored, chat_fn=lambda **kw: reply("done"))
+    agent.run("Another task", session=restored, client=ScriptedClient(lambda **kw: reply("done")))
     assert len(restored.get_items()) == len(session.get_items()) + 2
 
 
@@ -206,11 +206,11 @@ def test_failed_replacement_keeps_old_snapshot_and_removes_temporary_file(tmp_pa
     path = tmp_path / "session.json"
     session = JSONSession()
     session.save(path)
-    Agent().run("Task", session=session, chat_fn=lambda **kw: reply("done"))
+    Agent().run("Task", session=session, client=ScriptedClient(lambda **kw: reply("done")))
     def fail_replace(source, destination):
         assert JSONSession.load(source).get_items() == session.get_items()
         raise OSError("replacement failed")
-    monkeypatch.setattr("agent.session.os.replace", fail_replace)
+    monkeypatch.setattr("agent.context.session.os.replace", fail_replace)
     with pytest.raises(OSError, match="replacement failed"):
         session.save(path)
     assert JSONSession.load(path).get_items() == []
@@ -243,10 +243,10 @@ def test_completed_batches_survive_an_interrupted_request(arithmetic, open_sessi
             raise interruption("stopped")
         return reply(calls=[call("sum", 2, 3)])
     with pytest.raises(interruption):
-        agent.run("Compute 2 + 3.", session=session, chat_fn=interrupt_after_tools)
+        agent.run("Compute 2 + 3.", session=session, client=ScriptedClient(interrupt_after_tools))
     session = open_session()
     assert [m["role"] for m in session.get_items()] == ["user", "assistant", "tool"]
-    assert agent.resume(session, chat_fn=lambda **kw: reply("5")).content == "5"
+    assert agent.resume(session, client=ScriptedClient(lambda **kw: reply("5"))).content == "5"
     assert effects == [(2, 3)]
 
 
@@ -260,26 +260,26 @@ def test_an_interrupted_batch_keeps_finished_calls_and_marks_the_rest(open_sessi
     agent = Agent(model="test", tools=[Tool("add", "Add", {}, add)])
     calls = [call("one", 2, 3), call("two", 5, 3), call("three", 8, 1)]
     with pytest.raises(KeyboardInterrupt) as caught:
-        agent.run("Add them up.", session=open_session(), chat_fn=lambda **kw: reply(calls=calls))
+        agent.run("Add them up.", session=open_session(), client=ScriptedClient(lambda **kw: reply(calls=calls)))
     stored = open_session().get_items()
     assert [m["role"] for m in stored] == ["user", "assistant", "tool", "tool", "tool"]
     assert json.loads(stored[2]["content"]) == 5  # the finished call keeps its result
     errors = [json.loads(m["content"])["error"] for m in stored[3:]]
     assert [error["type"] for error in errors] == ["Interrupted", "Interrupted"]
     assert "may have partially executed" in errors[0]["message"] and "did not run" in errors[1]["message"]
-    assert caught.value.messages[-4:] == stored[-4:]
+    assert caught.value.run.messages[-4:] == stored[-4:]
     sent = []
     def answer(messages, **kwargs):
         sent.append(messages)
         return reply("Stopped as asked.")
-    assert agent.resume(open_session(), chat_fn=answer).content == "Stopped as asked."
+    assert agent.resume(open_session(), client=ScriptedClient(answer)).content == "Stopped as asked."
     assert sent[0][-4:] == stored[-4:] and effects == [(2, 3)]  # nothing ran twice
 
 
 def test_non_json_batch_is_rejected_whole_and_input_remains_resumable(open_session):
     session = open_session()
     with pytest.raises(ValueError):
-        Agent().run("Task", session=session, chat_fn=lambda **kw: reply("done", score=float("nan")))
+        Agent().run("Task", session=session, client=ScriptedClient(lambda **kw: reply("done", score=float("nan"))))
     assert open_session().get_items() == [{"role": "user", "content": "Task"}]
     with pytest.raises(ValueError):
         session.add_items([{"role": "assistant", "content": "ok"}, {"role": "assistant", "score": float("nan")}])
@@ -299,8 +299,8 @@ def test_pop_item_and_clear(open_session):
 def test_sqlite_conversations_are_isolated_by_session_id(tmp_path):
     path = tmp_path / "sessions.db"
     with SQLiteSession(path, "a") as first, SQLiteSession(path, "b") as second:
-        Agent().run("First", session=first, chat_fn=lambda **kw: reply("1"))
-        Agent().run("Second", session=second, chat_fn=lambda **kw: reply("2"))
+        Agent().run("First", session=first, client=ScriptedClient(lambda **kw: reply("1")))
+        Agent().run("Second", session=second, client=ScriptedClient(lambda **kw: reply("2")))
         second.clear()
         assert [m["content"] for m in first.get_items()] == ["First", "1"]
         assert second.get_items() == []
@@ -381,9 +381,9 @@ def test_a_new_request_after_an_unanswered_one_says_so(open_session, interrupted
         raise KeyboardInterrupt  # Ctrl+C while waiting for the model
     if interrupted:
         with pytest.raises(KeyboardInterrupt):
-            agent.run("First task.", session=session, chat_fn=interrupt)
+            agent.run("First task.", session=session, client=ScriptedClient(interrupt))
     else:
-        agent.run("First task.", session=session, chat_fn=lambda **kw: reply("Done."))
+        agent.run("First task.", session=session, client=ScriptedClient(lambda **kw: reply("Done.")))
     sent = []
     def answer(messages, **kwargs):
         sent.append(messages)
@@ -392,9 +392,9 @@ def test_a_new_request_after_an_unanswered_one_says_so(open_session, interrupted
             return iter([f"data: {json.dumps(chunk)}", "", "data: [DONE]", ""])
         return reply("Second done.")
     if streaming:
-        list(agent.run_stream("Second task.", session=session, chat_fn=answer))
+        list(agent.run_stream("Second task.", session=session, client=ScriptedClient(answer)))
     else:
-        agent.run("Second task.", session=session, chat_fn=answer)
+        agent.run("Second task.", session=session, client=ScriptedClient(answer))
     users = [m["content"] for m in sent[0] if m["role"] == "user"]
     expected = ["First task.", UNANSWERED, "Second task."] if interrupted else ["First task.", "Second task."]
     assert users == expected

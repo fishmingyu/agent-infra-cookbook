@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-from agent.client import chat, chat_stream
+from agent.model.client import chat, chat_stream
 from agent.env import load_env
 from agent.errors import ConfigError
 

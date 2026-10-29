@@ -15,8 +15,9 @@ from pathlib import Path
 from typing import Callable, Iterable, Iterator
 
 from agent.errors import ConfigError
+from agent.messages import truncate_middle
 
-DEFAULT_TOOLS_PATH = Path(__file__).resolve().parent.parent / "config" / "tools.json"
+DEFAULT_TOOLS_PATH = Path(__file__).resolve().parents[2] / "config" / "tools.json"
 # Above the limits the built-in tools apply themselves (get_text 64 KB, run_command
 # 2 x 16 KB), so this only bounds tools without a limit of their own.
 DEFAULT_MAX_RESULT_BYTES = 100_000
@@ -166,21 +167,6 @@ def _bounded(content: str, limit: int | None) -> str:
     except UnicodeEncodeError as error:
         content = _failure(error)
         return content if limit is None else truncate_middle(content, limit)
-
-
-def truncate_middle(text: str, max_bytes: int) -> str:
-    """Keep the first and last `max_bytes` // 2 bytes of UTF-8 `text`, marking what was cut.
-
-    The marker is outside the limit. A character cut in two at either edge is dropped.
-    """
-    data = text.encode("utf-8")
-    if len(data) <= max_bytes:
-        return text
-    half = max_bytes // 2
-    head, tail = data[:half], data[len(data) - (max_bytes - half):]
-    omitted = len(data) - len(head) - len(tail)
-    return (head.decode("utf-8", errors="ignore") + f"\n[... {omitted} bytes omitted ...]\n"
-            + tail.decode("utf-8", errors="ignore"))
 
 
 def _failure(error: Exception) -> str:
