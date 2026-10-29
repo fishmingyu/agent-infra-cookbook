@@ -13,14 +13,17 @@ upward or reaches into another module's private names.
 ```mermaid
 flowchart TD
     CLI[cli: python -m agent] --> Ext[ext: subagents, evaluation]
+    CLI --> MCP[mcp: stdio and HTTP servers]
     Ext --> Runtime[runtime: Agent]
     Runtime --> Loop[loop]
     Runtime --> Context[context: session, compaction]
     Loop --> Model[model: client, parsing, streaming]
-    Loop --> Tools[tools: registry, web, shell, MCP]
+    Loop --> Tools[tools: registry, web, shell]
+    MCP --> Tools
     Context --> Model
     Model --> Vocabulary[errors, messages, http]
     Tools --> Vocabulary
+    MCP --> Vocabulary
     Context --> Vocabulary
 ```
 
@@ -33,7 +36,8 @@ tools and its `inbox`.
 | --- | --- | --- |
 | Vocabulary | Error types; conversation entries (`notice`, `compaction`) and how they become chat messages; the shared HTTP opener and error map | [errors.py](../agent/errors.py), [messages.py](../agent/messages.py), [http.py](../agent/http.py) |
 | Model | HTTP requests and retries, response extraction, SSE accumulation, and `respond()`, which turns one request into one `Response` | [model/](../agent/model/) |
-| Tools | Schemas, approval, argument decoding and bounded results; the web tools and their address checks; `run_command` and its sandboxes; MCP servers | [tools/](../agent/tools/) |
+| Tools | Schemas, approval, argument decoding and bounded results; the web tools and their address checks; `run_command` and its sandboxes | [tools/](../agent/tools/) |
+| MCP | The protocol client: the handshake, requests matched by id, timeouts and cancellation; the stdio and Streamable HTTP transports; `.mcp.json`; a server's tools as registry tools | [mcp/](../agent/mcp/) |
 | Context | Validated conversation storage, and the view the model is sent, with summaries of older turns | [context/](../agent/context/) |
 | Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events | [loop.py](../agent/loop.py) |
 | Runtime | What stays the same between runs, and per run the loop, its session and context control | [runtime.py](../agent/runtime.py) |
@@ -56,7 +60,7 @@ crossings are where trust changes or an invariant must hold:
 | Model into a tool | Tool name, JSON arguments, approval; each handler checks its own values | [tools/registry.py](../agent/tools/registry.py) |
 | A tool into the world | Public addresses, sandbox policy, the domain proxy | [tools/web.py](../agent/tools/web.py), [tools/shell/](../agent/tools/shell/) |
 | History into storage | Whole batches, every call with its result, markers between batches | [context/session.py](../agent/context/session.py) |
-| Other processes and servers | Timeouts, retries, cancellation, unreadable answers | [model/client.py](../agent/model/client.py), [tools/mcp/](../agent/tools/mcp/) |
+| Other processes and servers | Timeouts, retries, cancellation, unreadable answers | [model/client.py](../agent/model/client.py), [mcp/](../agent/mcp/) |
 | Files and options | tools.json, .mcp.json, task files, CLI options | the loaders that read them |
 
 Arguments from Python code inside these boundaries are not type-checked again;

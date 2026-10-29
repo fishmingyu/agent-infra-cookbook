@@ -10,7 +10,7 @@ from pathlib import Path
 import sys
 
 from agent import Agent, ScriptedClient
-from agent.tools.mcp import StdioServer
+from agent.mcp import StdioServer
 from examples._common import print_agent_result
 
 SERVER = Path(__file__).with_name("mcp_server.py")

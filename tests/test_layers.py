@@ -12,11 +12,12 @@ LAYERS = {
     "vocabulary": set(),                                   # errors, messages, http, env
     "model": {"vocabulary"},
     "tools": {"vocabulary"},
+    "mcp": {"vocabulary", "tools"},                        # a server's tools become registry tools
     "context": {"vocabulary", "model"},                    # a summary is a model response
     "loop": {"vocabulary", "model", "tools"},
     "runtime": {"vocabulary", "model", "tools", "context", "loop"},
     "ext": {"vocabulary", "model", "tools", "context", "loop", "runtime"},
-    "cli": {"vocabulary", "model", "tools", "context", "loop", "runtime", "ext", "package"},
+    "cli": {"vocabulary", "model", "tools", "mcp", "context", "loop", "runtime", "ext", "package"},
     "package": {"vocabulary", "model", "tools", "context", "loop", "runtime"},
 }
 

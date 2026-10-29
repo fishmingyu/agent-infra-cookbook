@@ -31,7 +31,7 @@ From code, one server:
 
 ```python
 from agent import Agent
-from agent.tools.mcp import StdioServer
+from agent.mcp import StdioServer
 
 server = StdioServer("files", "npx", ["-y", "@modelcontextprotocol/server-filesystem", "/workspace"])
 server.start()
@@ -55,7 +55,7 @@ Or several, from a file in the `.mcp.json` format:
 ```
 
 ```python
-from agent.tools.mcp import McpServers
+from agent.mcp import McpServers
 
 with McpServers.from_file("mcp.json") as servers:
     agent = Agent(tools=servers.tools())
@@ -212,6 +212,6 @@ A stdio server's environment follows these, read on 2026-10-27:
   passes a slightly longer list, the variables `env_vars` names, then `env`.
 - Pi, 6c384aa, passes the whole environment unless `inheritEnv` is false.
 
-Read [tools/mcp/](../agent/tools/mcp/)) for the client and
+Read [mcp/](../agent/mcp/) for the client and
 [11_mcp.py](../examples/11_mcp.py) for the example. The
 [roadmap](../ROADMAP.md) lists what comes next.

@@ -10,7 +10,7 @@ import time
 import pytest
 
 from agent import Agent, Cancelled, ConfigError, ToolRegistry
-from agent.tools.mcp import HttpServer, McpError, McpServers, StdioServer, tool_name
+from agent.mcp import HttpServer, McpError, McpServers, StdioServer, tool_name
 from agent.model.client import ScriptedClient
 
 FAKE = str(Path(__file__).with_name("mcp_fake_server.py"))
@@ -441,7 +441,7 @@ def test_ctrl_c_is_not_replaced_by_an_unreadable_answer_to_its_cancel(http, monk
     fake.broken = True
     def interrupt():
         raise KeyboardInterrupt  # Ctrl+C while the call waits
-    monkeypatch.setattr("agent.tools.mcp.server.cancel_requested", interrupt)
+    monkeypatch.setattr("agent.mcp.server.cancel_requested", interrupt)
     call = {"id": "c1", "type": "function", "function": {"name": "mcp__web__slow", "arguments": "{}"}}
     with pytest.raises(KeyboardInterrupt):  # as a tool error, the run would go on
         ToolRegistry(server.tools()).execute(call, approve=lambda call: True)

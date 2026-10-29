@@ -4,8 +4,8 @@
     ext/                    subagents, evaluation
     runtime                 Agent: the loop, a session and context control
     loop                    request, run tool calls, feed results back
-    model/  tools/  context/
-                            talk to the model; what it can do; what it sees
+    model/  tools/  mcp/  context/
+                            talk to the model; what it can do; MCP servers; what it sees
     errors  messages  http  the vocabulary every layer shares
 
 See docs/design.md.

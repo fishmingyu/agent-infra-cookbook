@@ -9,7 +9,7 @@ import urllib.parse
 import urllib.request
 
 from agent.http import opener  # follows no redirects, so a token is never sent to another host
-from agent.tools.mcp.server import CALL_TIMEOUT, CLOSE_WAIT, POLL, McpError, McpServer, Pending
+from agent.mcp.server import CALL_TIMEOUT, CLOSE_WAIT, POLL, McpError, McpServer, Pending
 
 HTTP_ERROR_KEPT = 500  # characters of an HTTP error body kept for error messages
 QUOTED_ERROR_TYPES = ("application/json", "text/plain")  # an HTML error page is not quoted

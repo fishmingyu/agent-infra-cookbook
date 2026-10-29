@@ -29,7 +29,8 @@ The `verify` skill runs everything a pull request needs.
 agent/
   errors.py  messages.py  http.py   the vocabulary every layer shares
   model/      talk to the model: HTTP client, response parsing, streaming
-  tools/      what the model can do: registry, web, shell/ with its sandboxes, mcp/
+  tools/      what the model can do: registry, web, shell/ with its sandboxes
+  mcp/        MCP servers over stdio or HTTP, whose tools join the registry
   context/    what the model sees: session storage, compaction
   loop.py     one run: request, run the tool calls, feed the results back
   runtime.py  Agent: the loop, with a session and context control
