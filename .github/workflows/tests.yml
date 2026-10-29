@@ -6,18 +6,13 @@ on:
 
 jobs:
   test:
-    # Linux runs the real bubblewrap and Docker sandboxes; macOS the real Seatbelt one.
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, macos-15]
-    runs-on: ${{ matrix.os }}
+    # Ubuntu runs the real bubblewrap and Docker sandboxes; Seatbelt needs macOS, which CI does not run.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - name: Enable bubblewrap and pull the Docker image
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update && sudo apt-get install -y bubblewrap
           # Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor.

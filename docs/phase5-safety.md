@@ -140,7 +140,8 @@ Read [tools/registry.py](../agent/tools/registry.py) for approval, [web.py](../a
 address checks, [command.py](../agent/tools/shell/command.py) and
 [sandbox.py](../agent/tools/shell/sandbox.py) for commands, and
 [proxy.py](../agent/tools/shell/proxy.py) for the domain allowlist. CI runs the real
-bubblewrap and Docker sandboxes on Linux and Seatbelt on macOS. The
+bubblewrap and Docker sandboxes on Linux; the Seatbelt tests run only when the
+suite runs on a Mac. The
 [safety reference](reference/safety.md) has the exact rules, each sandbox's
 mounts and flags, the CLI options and the comparison with other SDKs.
 Next: [Phase 5: Evaluation](phase5-evaluation.md); further extensions are listed
