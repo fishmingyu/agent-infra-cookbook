@@ -15,7 +15,7 @@ from agent import (APIError, Agent, AgentError, AgentResult, ContextLimitExceede
 from agent.ext.subagents import Subagent, Subagents
 from agent.runtime import load_system_prompt
 from agent.tools import DEFAULT_TOOLS_PATH
-from agent.tools.mcp import McpError, McpServers
+from agent.mcp import McpError, McpServers
 from agent.tools.shell import command as shell_command
 from agent.tools.shell.sandbox import DEFAULT_DOCKER_IMAGE, Policy, Sandbox, choose
 

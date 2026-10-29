@@ -6,7 +6,7 @@ import signal
 import subprocess
 import threading
 
-from agent.tools.mcp.server import CLOSE_WAIT, McpError, McpServer
+from agent.mcp.server import CLOSE_WAIT, McpError, McpServer
 
 STDERR_KEPT = 4000  # bytes of the server's stderr kept for error messages
 # the variables a server inherits, besides those its env_vars names

@@ -1,7 +1,7 @@
 """A minimal MCP server over stdio, for the offline example: two tools, standard library only.
 
 It answers `initialize`, `tools/list` and `tools/call`, one JSON-RPC message per
-line, and exits when its standard input closes. Run it through agent.tools.mcp, as
+line, and exits when its standard input closes. Run it through agent.mcp, as
 examples/11_mcp.py does, rather than by hand.
 """
 

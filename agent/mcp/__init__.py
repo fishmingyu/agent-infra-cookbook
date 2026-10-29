@@ -1,4 +1,7 @@
-"""MCP client: the tools of MCP servers, reached over stdio or Streamable HTTP, in the agent's registry.
+"""MCP client: connections to MCP servers, reached over stdio or Streamable HTTP.
+
+A server offers tools, which `tools()` turns into registry tools; MCP's
+resources and prompts, which would go into the model's context, are not read yet.
 
     server   the protocol, whatever carries it: handshake, tools, requests matched by id
     stdio    a server this process starts, over its stdin and stdout
@@ -14,9 +17,9 @@ from pathlib import Path
 import re
 
 from agent.errors import ConfigError
-from agent.tools.mcp.http import HttpServer
-from agent.tools.mcp.server import McpError, McpServer, McpToolError, result_text, tool_name
-from agent.tools.mcp.stdio import StdioServer
+from agent.mcp.http import HttpServer
+from agent.mcp.server import McpError, McpServer, McpToolError, result_text, tool_name
+from agent.mcp.stdio import StdioServer
 from agent.tools.registry import Tool
 
 COMMON_FIELDS = {"type", "startup_timeout", "call_timeout", "trusted", "enabled_tools", "disabled_tools"}

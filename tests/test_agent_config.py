@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from agent.tools.mcp import McpServers
+from agent.mcp import McpServers
 
 ROOT = Path(__file__).resolve().parent.parent
 HOOK = ROOT / ".agents" / "hooks" / "no_attribution.py"
