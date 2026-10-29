@@ -9,7 +9,7 @@ import json
 import tempfile
 from pathlib import Path
 
-from agent import Agent, Policy, ToolRegistry, choose, command_tool
+from agent import Agent, Policy, ScriptedClient, ToolRegistry, choose, command_tool
 from examples._offline import safety_chat
 
 parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as directory:
         tools = ToolRegistry([*ToolRegistry.from_file(), command_tool(sandbox, Policy(workspace, writable=True))])
         agent = Agent.from_files(tools=tools, compact_at=None)
         result = agent.run("Make a note, delete it, then read the cloud metadata.",
-                           approve=approve, chat_fn=safety_chat())
+                           approve=approve, client=ScriptedClient(safety_chat()))
     finally:
         sandbox.close()
     print(f"Sandbox: {sandbox.name}" + ("" if sandbox.isolated else "; every command needs approval"))

@@ -3,7 +3,7 @@ import json
 import pytest
 
 from agent.errors import APIConnectionError, ExtractionError, InternalServerError
-from agent.stream import StreamAccumulator, iter_sse_data
+from agent.model.stream import StreamAccumulator, iter_sse_data
 
 TEXT_STREAM = r''': OPENROUTER PROCESSING
 
@@ -184,7 +184,7 @@ def test_no_partial_result_is_built_while_there_is_no_error(monkeypatch):
     ],
 )
 def test_split_lines(chunks, lines):
-    from agent.client import _split_lines
+    from agent.model.client import _split_lines
 
     assert list(_split_lines(chunks)) == lines
 

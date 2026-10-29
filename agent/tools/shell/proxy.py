@@ -33,7 +33,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from agent.web import BlockedAddressError, _allow_private, checked_connection
+from agent.tools.web import BlockedAddressError, checked_connection, private_allowed
 
 HEAD_LIMIT = 64 * 1024     # bytes of request line and headers
 HANDSHAKE_TIMEOUT = 10     # seconds to receive the request head
@@ -82,7 +82,7 @@ class DomainProxy:
 
     def __init__(self, domains: tuple[str, ...]):
         self.domains = tuple(normalize_domain(domain) for domain in domains)
-        self.allow_private = _allow_private.get()
+        self.allow_private = private_allowed()
         self.parents = urllib.request.getproxies_environment()  # the host's own proxies, if any
         for scheme in ("http", "https"):
             if scheme in self.parents and _parent_url(self.parents[scheme]).scheme != "http":

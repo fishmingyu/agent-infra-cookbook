@@ -19,6 +19,8 @@ import sqlite3
 from tempfile import NamedTemporaryFile
 from typing import Callable
 
+from agent.messages import check_tool_calls
+
 
 class Session(ABC):
     """Full conversation history, without system messages, for one synchronous caller."""
@@ -206,8 +208,9 @@ def _validate_messages(messages, *, first: bool = True) -> None:
     pending: set[str] = set()
     roles: list[str] = []  # roles of the non-marker messages so far
     for index, message in enumerate(messages):
-        if not isinstance(message, dict) or message.get("role") not in ("user", "assistant", "tool", "compaction"):
-            raise ValueError("session messages require user, assistant, tool or compaction roles")
+        if not isinstance(message, dict) or message.get("role") not in ("user", "assistant", "tool", "notice",
+                                                                         "compaction"):
+            raise ValueError("session messages require user, assistant, tool, notice or compaction roles")
         role = message["role"]
         if role == "compaction":
             _validate_marker(message, roles, first=first, pending=bool(pending))
@@ -216,6 +219,8 @@ def _validate_messages(messages, *, first: bool = True) -> None:
         content = message.get("content")
         if not isinstance(content, (str, list)) and not (role == "assistant" and content is None):
             raise ValueError("message content must be text or a list of parts; only assistants may omit it")
+        if role == "notice" and not isinstance(content, str):
+            raise ValueError("a notice must be text")
         if first and index == 0 and role != "user":
             raise ValueError("session must start with a user message")
         if pending and role != "tool":
@@ -229,17 +234,8 @@ def _validate_messages(messages, *, first: bool = True) -> None:
         if calls is not None:
             if role != "assistant" or not isinstance(calls, list):
                 raise ValueError("only assistant messages can contain a tool_calls list")
-            for call in calls:
-                if not isinstance(call, dict):
-                    raise ValueError("tool call must be an object")
-                call_id, function = call.get("id"), call.get("function")
-                if not isinstance(call_id, str) or not call_id or call_id in pending:
-                    raise ValueError("tool calls require distinct nonempty IDs")
-                if (call.get("type") != "function" or not isinstance(function, dict)
-                        or not isinstance(function.get("name"), str) or not function["name"]
-                        or not isinstance(function.get("arguments"), str)):
-                    raise ValueError("invalid function tool call")
-                pending.add(call_id)
+            check_tool_calls(calls)  # pending is empty here: an assistant message cannot interrupt a batch
+            pending.update(call["id"] for call in calls)
     if pending:
         raise ValueError("session ends with unfinished tool calls")
 

@@ -105,7 +105,7 @@ An interrupted batch keeps the results of the calls that finished; the call that
 was running gets an `Interrupted` error saying it may have partially executed,
 or saying it did not run if it was waiting for approval, and each later call one
 saying it did not run. The interrupt then
-propagates, carrying `messages` and `usage` like an `AgentError`. Resuming
+propagates, carrying the run as `run` like an `AgentError`. Resuming
 continues from that batch, and the model can tell which effects may have
 happened. Any other exception that escapes a batch, from `approve` or from
 storage, stores no part of it. Stored batches do not guarantee exactly-once
@@ -240,9 +240,9 @@ are mutually exclusive; an explicit cap keeps its parameter name in the request.
 
 `result.compactions` lists the usage of every summary request made during and
 after the run, in order, whether or not the summary was kept, including the
-usage a failed summary's error reports; `result.compaction_usage` is the last of
-them, and `result.compacted` says whether any marker was stored. `result.usage`
-holds the run's model requests only. A failed session run's `APIError` or
-`AgentError` carries `compactions` too. Example task totals include both. The
+usage a failed summary's error reports, and `result.compacted` says whether any
+marker was stored. `result.usage` holds the run's model requests only. A failed
+session run's `APIError` or `AgentError` carries the same record as `error.run`,
+`compactions` included. Example task totals include both. The
 summary is an additional model request and can incur cost even when it is
 discarded.

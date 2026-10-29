@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from agent.command import command_tool, run
-from agent.sandbox import (BRIDGE, BRIDGE_PORT, PROTECTED, SECCOMP, Bubblewrap, Docker, Policy, Sandbox, Seatbelt,
+from agent.tools.shell.command import command_tool, run
+from agent.tools.shell.sandbox import (BRIDGE, BRIDGE_PORT, PROTECTED, SECCOMP, Bubblewrap, Docker, Policy, Sandbox, Seatbelt,
                            _helper_mounts, _resolv_conf, choose, seatbelt_profile)
 
 PYTHON = shlex.quote(sys.executable)  # the interpreter path may contain spaces
@@ -87,9 +87,9 @@ def test_a_domain_allowlist_runs_without_approval_and_names_the_domains(tmp_path
 # ---- bubblewrap ----
 
 def test_bwrap_mounts_a_read_only_workspace_and_cuts_the_network(tmp_path, monkeypatch):
-    monkeypatch.setattr("agent.sandbox._hidden_dirs", lambda: ["/run"])
-    monkeypatch.setattr("agent.sandbox._resolv_conf", lambda: [])
-    monkeypatch.setattr("agent.sandbox._helper_mounts", lambda *mounted: ["--ro-bind", "/py", "/py"])
+    monkeypatch.setattr("agent.tools.shell.sandbox._hidden_dirs", lambda: ["/run"])
+    monkeypatch.setattr("agent.tools.shell.sandbox._resolv_conf", lambda: [])
+    monkeypatch.setattr("agent.tools.shell.sandbox._helper_mounts", lambda *mounted: ["--ro-bind", "/py", "/py"])
     ws = str(tmp_path)
     assert Bubblewrap().wrap(["/bin/sh", "-c", "ls"], Policy(tmp_path), timeout=10) == [
         "bwrap", "--new-session", "--die-with-parent", "--ro-bind", "/", "/", "--dev", "/dev",
@@ -101,8 +101,8 @@ def test_bwrap_mounts_a_read_only_workspace_and_cuts_the_network(tmp_path, monke
 
 def test_bwrap_keeps_protected_paths_read_only_in_a_writable_workspace(tmp_path, monkeypatch):
     stub = "/run/systemd/resolve/stub-resolv.conf"
-    monkeypatch.setattr("agent.sandbox._hidden_dirs", lambda: ["/run", "/mnt/wslg"])
-    monkeypatch.setattr("agent.sandbox._resolv_conf", lambda: ["--ro-bind", stub, stub])
+    monkeypatch.setattr("agent.tools.shell.sandbox._hidden_dirs", lambda: ["/run", "/mnt/wslg"])
+    monkeypatch.setattr("agent.tools.shell.sandbox._resolv_conf", lambda: ["--ro-bind", stub, stub])
     (tmp_path / ".git").mkdir()
     (tmp_path / ".claude" / "commands").mkdir(parents=True)
     (tmp_path / ".mcp.json").write_text("{}")
@@ -119,8 +119,8 @@ def test_bwrap_keeps_protected_paths_read_only_in_a_writable_workspace(tmp_path,
 
 
 def test_bwrap_covers_hidden_paths_after_the_workspace(tmp_path, monkeypatch):
-    monkeypatch.setattr("agent.sandbox._hidden_dirs", lambda: [])
-    monkeypatch.setattr("agent.sandbox._resolv_conf", lambda: [])
+    monkeypatch.setattr("agent.tools.shell.sandbox._hidden_dirs", lambda: [])
+    monkeypatch.setattr("agent.tools.shell.sandbox._resolv_conf", lambda: [])
     (tmp_path / "secrets").mkdir()
     (tmp_path / ".env").write_text("TOKEN=x\n")
     ws, secrets, env = str(tmp_path), str(tmp_path / "secrets"), str(tmp_path / ".env")
@@ -132,8 +132,8 @@ def test_bwrap_covers_hidden_paths_after_the_workspace(tmp_path, monkeypatch):
 
 
 def test_bwrap_with_domains_bridges_to_the_proxy_without_a_network(tmp_path, monkeypatch):
-    monkeypatch.setattr("agent.sandbox._hidden_dirs", lambda: ["/run"])
-    monkeypatch.setattr("agent.sandbox._resolv_conf", lambda: [])
+    monkeypatch.setattr("agent.tools.shell.sandbox._hidden_dirs", lambda: ["/run"])
+    monkeypatch.setattr("agent.tools.shell.sandbox._resolv_conf", lambda: [])
     sandbox = Bubblewrap()
     try:
         args = sandbox.wrap(["/bin/sh", "-c", "ls"], Policy(tmp_path, domains=("pypi.org",)), timeout=10)
@@ -157,17 +157,17 @@ def test_bwrap_with_domains_bridges_to_the_proxy_without_a_network(tmp_path, mon
 
 
 def test_helpers_and_python_are_mounted_read_only_unless_they_hold_a_mount(monkeypatch):
-    monkeypatch.setattr("agent.sandbox.HELPERS", Path("/work/agent"))
-    monkeypatch.setattr("agent.sandbox.sys.prefix", "/work/.venv")
-    monkeypatch.setattr("agent.sandbox.sys.base_prefix", "/opt/python")
-    monkeypatch.setattr("agent.sandbox.sys.executable", "/opt/python/bin/python3")
-    monkeypatch.setattr("agent.sandbox.os.path.realpath", lambda path: str(path))
+    monkeypatch.setattr("agent.tools.shell.sandbox.HELPERS", Path("/work/agent"))
+    monkeypatch.setattr("agent.tools.shell.sandbox.sys.prefix", "/work/.venv")
+    monkeypatch.setattr("agent.tools.shell.sandbox.sys.base_prefix", "/opt/python")
+    monkeypatch.setattr("agent.tools.shell.sandbox.sys.executable", "/opt/python/bin/python3")
+    monkeypatch.setattr("agent.tools.shell.sandbox.os.path.realpath", lambda path: str(path))
     assert _helper_mounts(Path("/work")) == ["--ro-bind", "/opt/python", "/opt/python",
                                              "--ro-bind", "/opt/python/bin", "/opt/python/bin",
                                              "--ro-bind", "/work/.venv", "/work/.venv",
                                              "--ro-bind", "/work/agent", "/work/agent"]
     # Python installed at the root of the workspace's file system would cover the workspace.
-    monkeypatch.setattr("agent.sandbox.sys.base_prefix", "/")
+    monkeypatch.setattr("agent.tools.shell.sandbox.sys.base_prefix", "/")
     assert "/" not in _helper_mounts(Path("/work"))
 
 
@@ -176,10 +176,10 @@ def test_resolv_conf_stays_readable_when_it_points_into_a_hidden_directory(tmp_p
     target = hidden / "systemd" / "stub-resolv.conf"  # as on Ubuntu with systemd-resolved
     target.parent.mkdir(parents=True)
     target.write_text("nameserver 127.0.0.53\n")
-    monkeypatch.setattr("agent.sandbox.os.path.realpath", lambda path: str(target))
-    monkeypatch.setattr("agent.sandbox.HIDDEN_DIRS", (hidden,))
+    monkeypatch.setattr("agent.tools.shell.sandbox.os.path.realpath", lambda path: str(target))
+    monkeypatch.setattr("agent.tools.shell.sandbox.HIDDEN_DIRS", (hidden,))
     assert _resolv_conf() == ["--ro-bind", str(target), str(target)]
-    monkeypatch.setattr("agent.sandbox.HIDDEN_DIRS", (tmp_path / "elsewhere",))
+    monkeypatch.setattr("agent.tools.shell.sandbox.HIDDEN_DIRS", (tmp_path / "elsewhere",))
     assert _resolv_conf() == []
 
 
@@ -445,7 +445,7 @@ def test_a_writable_workspace_cannot_rewrite_the_sandbox_helpers(tmp_path, monke
     helpers.mkdir()
     for name in ("seccomp.py", "bridge.py"):
         shutil.copy(SECCOMP.with_name(name), helpers / name)
-    monkeypatch.setattr("agent.sandbox.HELPERS", helpers)
+    monkeypatch.setattr("agent.tools.shell.sandbox.HELPERS", helpers)
     sandbox, policy = sandboxes(Bubblewrap), Policy(tmp_path, writable=True, domains=domains)
     result = run("echo 'raise SystemExit' >> agent/seccomp.py", sandbox, policy)
     assert "Read-only file system" in result["stderr"]

@@ -6,8 +6,8 @@ import time
 
 import pytest
 
-from agent.command import run
-from agent.sandbox import COMMAND_MARKER, DEFAULT_DOCKER_IMAGE, DOCKER_LABEL, Docker, Policy, choose
+from agent.tools.shell.command import run
+from agent.tools.shell.sandbox import COMMAND_MARKER, DEFAULT_DOCKER_IMAGE, DOCKER_LABEL, Docker, Policy, choose
 
 
 def contains(args, part):
@@ -34,7 +34,7 @@ class FakeDocker:
 @pytest.fixture
 def docker(monkeypatch):
     fake = FakeDocker()
-    monkeypatch.setattr("agent.sandbox.subprocess.run", fake)
+    monkeypatch.setattr("agent.tools.shell.sandbox.subprocess.run", fake)
     return fake
 
 
@@ -111,7 +111,7 @@ def test_close_stops_the_container_once(tmp_path, docker):
 
 
 def test_a_container_that_cannot_start_is_reported(tmp_path, monkeypatch):
-    monkeypatch.setattr("agent.sandbox.subprocess.run",
+    monkeypatch.setattr("agent.tools.shell.sandbox.subprocess.run",
                         lambda args, **kwargs: subprocess.CompletedProcess(args, 125, "", "Unable to find image\n"))
     with pytest.raises(OSError, match="cannot start a nope:1 container: Unable to find image"):
         Docker("nope:1").wrap(["true"], Policy(tmp_path), timeout=1)
@@ -188,7 +188,7 @@ def test_an_interrupt_stops_the_command_but_not_the_container(tmp_path, monkeypa
 
 @pytest.mark.skipif(not os.path.isdir("/proc/self"), reason="needs /proc, as inside a Linux container")
 def test_the_stop_script_kills_only_processes_with_the_marker():
-    from agent.sandbox import stop_script
+    from agent.tools.shell.sandbox import stop_script
     env = {**os.environ, COMMAND_MARKER: "marked-1"}
     marked = subprocess.Popen(["/bin/sh", "-c", "sleep 30 & wait"], env=env)
     other = subprocess.Popen(["sleep", "30"], env={**os.environ, COMMAND_MARKER: "marked-2"})

@@ -4,8 +4,8 @@ import struct
 
 import pytest
 
-from agent import seccomp
-from agent.seccomp import (AF_UNIX, CLONE_NEWNS, CLONE_NEWUSER, ENOSYS, EPERM, RET_ALLOW, RET_ERRNO,
+from agent.tools.shell import seccomp
+from agent.tools.shell.seccomp import (AF_UNIX, CLONE_NEWNS, CLONE_NEWUSER, ENOSYS, EPERM, RET_ALLOW, RET_ERRNO,
                            RET_KILL_PROCESS)
 
 AF_INET = 2
@@ -91,13 +91,13 @@ def test_unsupported_machines_have_no_filter(machine):
 
 
 def test_bwrap_is_unavailable_where_there_is_no_filter(monkeypatch):
-    from agent.sandbox import Bubblewrap
-    monkeypatch.setattr("agent.seccomp.platform.machine", lambda: "riscv64")
+    from agent.tools.shell.sandbox import Bubblewrap
+    monkeypatch.setattr("agent.tools.shell.seccomp.platform.machine", lambda: "riscv64")
     assert Bubblewrap().available() is False
 
 
 def test_the_launcher_refuses_to_run_a_command_without_its_filter(monkeypatch, capsys):
-    monkeypatch.setattr("agent.seccomp.platform.machine", lambda: "riscv64")
-    monkeypatch.setattr("agent.seccomp.os.execvp", lambda *args: pytest.fail("ran without the filter"))
+    monkeypatch.setattr("agent.tools.shell.seccomp.platform.machine", lambda: "riscv64")
+    monkeypatch.setattr("agent.tools.shell.seccomp.os.execvp", lambda *args: pytest.fail("ran without the filter"))
     with pytest.raises(SystemExit, match="cannot install the seccomp filter: no seccomp filter for riscv64"):
         seccomp.main(["--", "true"])

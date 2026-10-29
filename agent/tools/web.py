@@ -24,8 +24,8 @@ import zlib
 from contextlib import contextmanager
 from html.parser import HTMLParser
 
-from agent.client import USER_AGENT
-from agent.errors import APIConnectionError, ExtractionError, translate_errors
+from agent.errors import APIConnectionError, ExtractionError
+from agent.http import USER_AGENT, translate_errors
 
 
 def _inflate(raw: bytes, encoding: str, max_bytes: int) -> tuple[bytes, bool]:
@@ -74,6 +74,11 @@ def private_addresses_allowed():
         yield
     finally:
         _allow_private.reset(token)
+
+
+def private_allowed() -> bool:
+    """Whether the current context is inside `private_addresses_allowed()`."""
+    return _allow_private.get()
 
 
 def blocked_reason(address: str, *, allow_private: bool = False) -> str | None:

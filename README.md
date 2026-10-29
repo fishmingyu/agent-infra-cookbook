@@ -95,8 +95,24 @@ and `09` support `--offline`; the web example uses a local HTTP server.
 `08_safety` is always offline and runs its commands in a temporary directory;
 `10_subagents` and `11_mcp` are always offline; `11_mcp` starts a local MCP server.
 
-Read the [design](docs/design.md) for module ownership, extension points and
-lessons from DSH and Pi. The [observation recipe](docs/recipes/observe-and-store.md)
+## How the code is organized
+
+```text
+agent/
+  errors.py  messages.py  http.py   the vocabulary every layer shares
+  model/      talk to the model: HTTP client, response parsing, streaming
+  tools/      what the model can do: registry, web, shell/ with its sandboxes, mcp/
+  context/    what the model sees: session storage, compaction
+  loop.py     one run: request, run the tool calls, feed the results back
+  runtime.py  Agent: the loop, with a session and context control
+  ext/        built on the runtime: subagents, evaluation
+  cli.py      python -m agent
+```
+
+Each layer imports only from the layers listed before it;
+[test_layers.py](tests/test_layers.py) checks this. Read the
+[design](docs/design.md) for what each layer owns, where values are checked,
+extension points and lessons from DSH and Pi. The [observation recipe](docs/recipes/observe-and-store.md)
 uses `07_observe` to show progress events, stored history and model context;
 it is always offline.
 

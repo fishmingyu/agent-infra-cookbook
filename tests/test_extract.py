@@ -3,7 +3,7 @@ import json
 import pytest
 
 from agent.errors import APIStatusError, ExtractionError, InternalServerError
-from agent.extract import extract_response
+from agent.model.extract import extract_response
 
 PLAIN = r'''{"id":"gen-1","model":"openai/gpt-4o-mini","choices":[{"finish_reason":"stop","native_finish_reason":"stop","index":0,"message":{"role":"assistant","content":"Hello!\nHe said \"hi\" \u4f60\u597d \ud83d\ude00 C:\\tmp"}}],"usage":{"prompt_tokens":12,"completion_tokens":7,"total_tokens":19,"cost":0.00012}}'''
 

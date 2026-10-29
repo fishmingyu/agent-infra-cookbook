@@ -4,8 +4,12 @@ For the walkthrough, start with [Phase 3: Agent Loop](../phase3-agent-loop.md).
 
 ## Loop
 
-`run_agent(messages, model, tools, *, max_turns=10, **params)` uses non-streaming
-`chat()` requests. Input messages are copied. On each turn it extracts choice 0
+`run_agent(messages, model, tools, *, client=None, max_turns=10, **params)` sends
+non-streaming `chat()` requests through `client`, a `Client` reading the
+environment by default; `params` join the request body. Input messages are
+copied. Both entry points drive one `Loop` (see [loop.py](../../agent/loop.py)),
+and `respond()` in [model/response.py](../../agent/model/response.py) turns each
+request into a `Response`. On each turn it extracts choice 0
 with `extract_response`, preserves the full assistant message (including opaque
 reasoning metadata), validates all calls, executes tools sequentially and
 appends one result per call ID. Actual tool calls drive execution: both `stop`
@@ -19,7 +23,7 @@ through OpenRouter ("max_tokens or model output limit was reached"); its cause
 is the API error. Malformed response structure raises `ExtractionError`.
 The extracted `refusal` field is kept separate from answer content. A model
 refusal raises `AgentError` with the refusal text before any tools execute.
-The client retries failed requests with backoff; see [client.py](../../agent/client.py).
+The client retries failed requests with backoff; see [client.py](../../agent/model/client.py).
 An API error that still reaches the loop propagates. The loop does not
 automatically retry an executed tool batch. A refusal because the request is
 larger than the context window (HTTP 400 or 413 whose message reads like
@@ -31,44 +35,61 @@ OpenRouter's "maximum context length is N tokens", OpenAI's
 Only OpenRouter's wording was observed for this cookbook; the others follow Pi
 and LangChain.
 Tool execution failures become feedback so the model can correct a call.
-`APIError` and `AgentError` raised during the loop carry completed history in
-`messages`, excluding the failed response. Passing this history to `run_agent()`
-preserves the results of tools already executed. A `KeyboardInterrupt` carries
-the same two fields; during tool calls, it first records the interrupted batch,
-as [sessions](sessions.md#recording-and-recovery) describes. `cancel`, a
-`threading.Event`, stops a run from another thread the same way and raises
-`Cancelled`. They also carry `usage`, shaped
-like `AgentResult.usage`: one entry per response received, including a response
-that then failed its checks (a refusal, a truncated answer, or calls on the last
-permitted turn), plus usage retained in an error's `partial` response.
-A request with neither a usable response nor partial usage, such as a connection
-or HTTP error or an unparsable body, adds no entry.
+
+### The run, and the error that stops it
+
+A run's record is a `Run`: `messages`, `usage`, `models`, `content` and
+`reasoning`, with `turns` and `model` derived from `models`. The loop fills it in
+as the run goes, and returns it when the model answers. An `APIError`,
+`AgentError` or `KeyboardInterrupt` that stops the run carries the same object as
+`error.run`; the exception itself says only why the run stopped.
+
+- `error.run.messages` is the completed history, excluding the failed response.
+  Passing it to `run_agent()` preserves the results of tools already executed.
+  During tool calls, an interrupt first records the interrupted batch, as
+  [sessions](sessions.md#recording-and-recovery) describes. `cancel`, a
+  `threading.Event`, stops a run from another thread the same way and raises
+  `Cancelled`.
+- `error.run.usage` has one entry per response received, including a response
+  that then failed its checks (a refusal, a truncated answer, or calls on the
+  last permitted turn), plus usage retained in an error's `partial` response. A
+  request with neither a usable response nor partial usage, such as a connection
+  or HTTP error or an unparsable body, adds no entry.
 
 `max_turns` counts model requests, not tool executions. `MaxTurnsExceeded`
 subclasses `AgentError`. Tools requested on the last permitted turn are not
 executed, and that assistant message is excluded from the exception's history.
 The exception retains those calls in `pending_calls` for diagnostics.
-Passing `stream=` (even `False`) raises `TypeError`, matching `chat()`.
-Multiple-choice requests are unsupported.
+`max_turns` below 1 raises `ValueError`, since the loop would make no request.
+Multiple-choice requests (`n` other than 1) are unsupported.
 
-`AgentResult` contains `content` (string), `messages`, `turns`, `usage` (one entry
-per response), and the final response's `model` and `reasoning`; an `Agent` with
-[subagents](../phase5-subagents.md) also fills `subagents`. The printed
-summary adds token usage and cost across every turn and any compaction request.
-A total field is shown as `?` if a request omits it; known partial cost is not
-presented as full cost.
+`Agent` runs return an `AgentResult`, a `Run` that also records the session's
+summary requests in `compactions` (the usage of each, in order) and whether one
+was stored in `compacted`. The printed summary adds token usage and cost across
+every turn and any compaction request. A total field is shown as `?` if a
+request omits it; known partial cost is not presented as full cost.
 
-Pass `chat_fn` to supply scripted responses. `on_messages` receives each
-completed batch for storage; exceptions from that callback propagate.
-`prepare(history, usage, models)` is a generator called before every request;
-`models` names the model of each response so far, which a router can vary. It
-may yield events and returns the messages to send. `inbox()`, also called before
-every request, returns messages to add to the history first, such as subagent
-notifications; they are handed to `on_messages` as a batch. Session runs use it to send a
-compacted view, while the loop's own history, the result and errors keep every
-message. Session runs also set `compacted`, `compactions` and `compaction_usage`
-on the result; see the [compaction
-reference](sessions.md#compaction-options-and-usage).
+### Clients and hooks
+
+Pass `client=ScriptedClient(respond)` to supply scripted responses: `respond`
+returns the JSON body a `chat()` request would, and SSE lines when the run
+streams; `stream=` gives streamed requests their own function. Any object with
+`chat()`, `chat_stream()` and `context_window()`, a `ModelClient`, can stand in.
+
+A runtime plugs into the loop through three hooks:
+
+- `on_messages(batch)` receives each completed batch for storage; exceptions from
+  that callback propagate.
+- `prepare(run)` is a generator called before every request: it may yield events
+  and returns the messages to send. `run.models` names the model of each response
+  so far, which a router can vary. Session runs use it to send a compacted view,
+  while the run's own history, the result and errors keep every message; see the
+  [compaction reference](sessions.md#compaction-options-and-usage).
+- `inbox()`, also called before every request, returns entries to add to the
+  history first, such as subagent notices; they are handed to `on_messages` as a
+  batch. A notice, `{"role": "notice", ...}` from `messages.notice()`, is stored
+  under its own role and sent as a user message, so compaction does not take it
+  for a request.
 
 ## Streaming
 

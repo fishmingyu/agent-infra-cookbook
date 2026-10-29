@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from agent import APIError, Agent, AgentError, JSONSession, SQLiteSession, load_env
+from agent import APIError, Agent, AgentError, JSONSession, SQLiteSession, ScriptedClient, load_env
 from examples._common import print_agent_result
 from examples._offline import session_chat
 
@@ -30,14 +30,14 @@ def persist(session, path):
 
 def demonstrate(agent, path, backend, offline):
     session = open_session(path, backend, fresh=True)
-    options = {"chat_fn": session_chat()} if offline else {}
+    options = {"client": ScriptedClient(session_chat())} if offline else {}
     try:
         first = agent.run("Compute 2 + 3.", session=session, max_turns=5, **options)
         print_agent_result(first)
         persist(session, path)
 
         session = open_session(path, backend)
-        options = {"chat_fn": session_chat(fail_after_tool=True)} if offline else {}
+        options = {"client": ScriptedClient(session_chat(fail_after_tool=True))} if offline else {}
         second = agent.run("Add 3 to the previous result.", session=session, max_turns=5, **options)
     except (APIError, AgentError) as error:
         persist(session, path)

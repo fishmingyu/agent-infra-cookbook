@@ -7,8 +7,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from agent import Agent, JSONSession, RateLimitError, SQLiteSession, Tool
-from agent.client import context_window
-from agent.compaction import SUMMARY_PROMPT, estimate_tokens, model_view, plan_compaction, split_point, transcript
+from agent.model.client import context_window
+from agent.context.compaction import SUMMARY_PROMPT, estimate_tokens, model_view, plan_compaction, split_point, transcript
+from agent.model.client import ScriptedClient
 
 
 def reply(content=None, calls=None, usage=None, finish=None):
@@ -97,7 +98,7 @@ def test_split_edges(view, expected):
 
 
 def test_without_a_window_the_budget_is_twenty_thousand_tokens():
-    from agent.compaction import budgets, estimate_tokens
+    from agent.context.compaction import budgets, estimate_tokens
     assert budgets(None) == (20_000, 20_000) and budgets(1_000_000) == (20_000, 20_000)
     assert budgets(40_000) == (10_000, 6_000)
     small = turn("x" * 30_000, "1") + [{"role": "user", "content": "next"}]
@@ -107,7 +108,7 @@ def test_without_a_window_the_budget_is_twenty_thousand_tokens():
 
 
 def test_estimates_count_bytes_so_other_scripts_are_not_underestimated():
-    from agent.compaction import estimate_tokens
+    from agent.context.compaction import estimate_tokens
     assert estimate_tokens([{"role": "user", "content": "汉" * 300}]) > 300  # Claude uses about one token each
 
 
@@ -141,7 +142,7 @@ def test_a_kept_batch_larger_than_the_budget_has_its_results_shortened():
     history = [{"role": "user", "content": "q"}, *batch("a", "r" * 900), *latest,
                {"role": "compaction", "summary": "S", "keep": 2}]
     view = model_view(history, window=1000)
-    from agent.compaction import estimate_tokens
+    from agent.context.compaction import estimate_tokens
     assert view[2]["tool_calls"] == latest[0]["tool_calls"]
     assert "bytes omitted" in view[3]["content"] and estimate_tokens(view[2:]) <= 250
 
@@ -165,7 +166,7 @@ def test_transcript_shows_text_and_tool_calls():
 
 
 def test_transcript_keeps_both_ends_of_long_tool_text():
-    from agent.compaction import TRANSCRIPT_TOOL_CHARS
+    from agent.context.compaction import TRANSCRIPT_TOOL_CHARS
     long = "H" * 1500 + "M" * 3000 + "T" * 1500
     text = transcript([{"role": "user", "content": "U" * 5000},
                        {"role": "assistant", "content": None, "tool_calls": [
@@ -185,7 +186,7 @@ def test_transcript_keeps_both_ends_of_long_tool_text():
     (1000, 1000, None), (1000, 1200, None),                             # no room: no request
 ])
 def test_summary_length_cap(window, request_tokens, expected):
-    from agent.compaction import summary_max_tokens
+    from agent.context.compaction import summary_max_tokens
     assert summary_max_tokens(window, request_tokens) == expected
 
 
@@ -198,7 +199,7 @@ def test_a_summary_request_too_large_for_the_window_leaves_out_the_oldest_messag
         sent.append(messages[1]["content"])
         assert len(json.dumps(messages).encode()) // 3 + options["max_tokens"] <= 500  # it fits the window
         return reply("Short.")
-    assert Agent(model="m", context_window=500).compact(session, chat_fn=respond)
+    assert Agent(model="m", context_window=500).compact(session, client=ScriptedClient(respond))
     assert "earlier messages left out" in sent[0] and "old old" not in sent[0]
     assert len(session.get_items()) == 5  # the stored history still holds every message
 
@@ -213,7 +214,7 @@ def test_fitting_a_long_summary_renders_each_message_once(count, monkeypatch):
         visits.append(len(messages))
         return transcript(messages)
 
-    monkeypatch.setattr("agent.compaction.transcript", render)
+    monkeypatch.setattr("agent.context.compaction.transcript", render)
     plan = plan_compaction(history, 1000, max_tokens=250)
     assert plan is not None and plan.omitted > count // 2
     assert sum(visits) <= count + 1
@@ -240,12 +241,12 @@ def test_compacts_after_a_run_near_the_window_and_keeps_full_history(session):
     agent = Agent(model="m", system_prompt="Be brief.", compact_at=0.5, context_window=1000)
     respond, requests = scripted(["one " * 100, "two " * 100, "three"],
                                  usage={"prompt_tokens": 400, "completion_tokens": 200})
-    first = agent.run("first " * 100, session=session, chat_fn=respond)
+    first = agent.run("first " * 100, session=session, client=ScriptedClient(respond))
     assert first.compacted  # 600 tokens >= 50% of 1000
     stored = session.get_items()
     assert stored[-1]["role"] == "compaction" and stored[-1]["summary"] == "Short summary."
     assert [m["content"] for m in stored if m["role"] == "user"] == ["first " * 100]  # nothing deleted
-    agent.run("second", session=session, chat_fn=respond)
+    agent.run("second", session=session, client=ScriptedClient(respond))
     sent = [r for r in requests if not is_summary_request(r)][-1]  # the second turn's request
     assert sent[0] == {"role": "system", "content": "Be brief."}
     assert sent[1]["role"] == "user" and "Short summary." in sent[1]["content"]
@@ -259,10 +260,9 @@ def test_compacts_after_a_run_near_the_window_and_keeps_full_history(session):
     ({"compact_at": 0.5, "context_window": 1000}, None),                                              # no usage
 ])
 def test_no_compaction_below_the_threshold_or_when_off(options, usage, monkeypatch):
-    monkeypatch.setattr("agent.runtime.context_window", lambda *a, **k: pytest.fail("no lookup needed"))
     session = JSONSession()
     respond, requests = scripted(["answer"], usage=usage)
-    result = Agent(model="m", **options).run("task " * 50, session=session, chat_fn=respond)
+    result = Agent(model="m", **options).run("task " * 50, session=session, client=ScriptedClient(respond, windows=lambda *a, **k: pytest.fail("no lookup needed")))
     assert not result.compacted and len(requests) == 1
     assert all(m["role"] != "compaction" for m in session.get_items())
 
@@ -282,9 +282,7 @@ def test_post_run_compaction_can_be_disabled_without_disabling_pre_request_compa
         return reply("Answer. " * 100, usage=final_usage)
     agent = Agent(model="m", compact_at=0.5, context_window=1000)
     streaming = method.endswith("stream")
-    if streaming:
-        monkeypatch.setattr("agent.runtime.chat", respond)
-    options = {"session": session, "chat_fn": as_stream(respond) if streaming else respond,
+    options = {"session": session, "client": ScriptedClient(respond, stream=as_stream(respond)),
                "compact_after_run": False}
     if method.startswith("resume"):
         session.add_items([{"role": "user", "content": "next"}])
@@ -300,18 +298,16 @@ def test_post_run_compaction_can_be_disabled_without_disabling_pre_request_compa
 
 def test_window_comes_from_the_api_when_not_given(monkeypatch):
     looked_up = []
-    monkeypatch.setattr("agent.runtime.context_window", lambda model, **kw: looked_up.append(model) or 1000)
     respond, _ = scripted(["answer " * 50], usage={"prompt_tokens": 900, "completion_tokens": 50})
-    assert Agent(model="m").run("task " * 400, session=JSONSession(), chat_fn=respond).compacted
+    assert Agent(model="m").run("task " * 400, session=JSONSession(), client=ScriptedClient(respond, windows=lambda model, **kw: looked_up.append(model) or 1000)).compacted
     assert looked_up == ["m"]  # once per model in a run: before the first request, reused after it
 
 
 def test_window_is_that_of_the_model_that_answered(monkeypatch):
     looked_up = []
-    monkeypatch.setattr("agent.runtime.context_window", lambda model, **kw: looked_up.append(model) or 1000)
     routed = json.dumps({"model": "x/routed", "usage": {"prompt_tokens": 10},
                          "choices": [{"message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}]})
-    Agent(model="openrouter/auto").run("task", session=JSONSession(), chat_fn=lambda **kw: routed)
+    Agent(model="openrouter/auto").run("task", session=JSONSession(), client=ScriptedClient(lambda **kw: routed, windows=lambda model, **kw: looked_up.append(model) or 1000))
     # Before the request only the configured name is known; afterwards, the model that answered,
     # since a router's own listing says little about the model it picked.
     assert looked_up == ["openrouter/auto", "x/routed"]
@@ -324,39 +320,38 @@ def test_the_summary_request_is_accounted_for(summary_finish, stored):
         if is_summary_request(messages):
             return reply("Short.", usage=summary_usage, finish=summary_finish)
         return reply("answer", usage={"prompt_tokens": 900, "completion_tokens": 50})
-    result = Agent(model="m", context_window=1000).run("task " * 400, session=JSONSession(), chat_fn=respond)
+    result = Agent(model="m", context_window=1000).run("task " * 400, session=JSONSession(), client=ScriptedClient(respond))
     assert result.compacted is stored
-    assert result.compaction_usage == summary_usage  # paid for even when the summary is not kept
+    assert result.compactions[-1] == summary_usage  # paid for even when the summary is not kept
     assert result.usage == [{"prompt_tokens": 900, "completion_tokens": 50}]
 
 
 def test_auto_summary_does_not_inherit_task_parameters():
-    transport = {"base_url": "https://example.com/v1", "api_key": "test", "timeout": 2, "max_retries": 0}
     business = {"response_format": {"type": "json_object"}, "stop": ["END"], "max_tokens": 7,
                 "tool_choice": "required", "temperature": 0.9}
 
     def respond(messages, **options):
         if is_summary_request(messages):
             assert 0 < options.pop("max_tokens") < 1000  # its own cap, within what the window leaves
-            assert options == {"model": "m", **transport}
+            assert options == {"model": "m"}
             return reply("Short.")
-        assert options == {"model": "m", **transport, **business}
+        assert options == {"model": "m", **business}
         return reply("answer", usage={"prompt_tokens": 900, "completion_tokens": 50})
 
     result = Agent(model="m", context_window=1000).run(
-        "task " * 400, session=JSONSession(), chat_fn=respond, **transport, **business)
+        "task " * 400, session=JSONSession(), client=ScriptedClient(respond), **business)
     assert result.compacted
 
 
 def test_no_compaction_usage_without_a_summary_request():
     respond, _ = scripted(["answer"], usage={"prompt_tokens": 10})
-    assert Agent(model="m", context_window=1000).run("task", session=JSONSession(), chat_fn=respond).compaction_usage is None
+    assert Agent(model="m", context_window=1000).run("task", session=JSONSession(), client=ScriptedClient(respond)).compactions == []
 
 
 def test_failed_summary_keeps_history_and_the_answer():
     session = JSONSession()
     respond, _ = scripted(["answer"], usage={"prompt_tokens": 900}, fail_summary=True)
-    result = Agent(model="m", context_window=1000).run("task " * 50, session=session, chat_fn=respond)
+    result = Agent(model="m", context_window=1000).run("task " * 50, session=session, client=ScriptedClient(respond))
     assert result.content == "answer" and not result.compacted
     assert [m["role"] for m in session.get_items()] == ["user", "assistant"]
 
@@ -366,13 +361,13 @@ def test_a_summary_that_does_not_shrink_the_view_is_not_stored():
     session.add_items([{"role": "user", "content": "hi"}])
     session.add_items([{"role": "assistant", "content": "hello"}])
     respond, _ = scripted([], summary="a much longer summary than the short exchange it replaces " * 5)
-    assert not Agent(model="m").compact(session, chat_fn=respond)
+    assert not Agent(model="m").compact(session, client=ScriptedClient(respond))
     assert [m["role"] for m in session.get_items()] == ["user", "assistant"]
 
 
 def test_a_summary_cut_off_at_the_output_limit_is_not_stored(answered):
     before = answered.get_items()
-    assert not Agent(model="m").compact(answered, chat_fn=lambda **kw: reply("Half a summ", finish="length"))
+    assert not Agent(model="m").compact(answered, client=ScriptedClient(lambda **kw: reply("Half a summ", finish="length")))
     assert answered.get_items() == before
 
 
@@ -380,7 +375,7 @@ def test_a_refusal_is_not_stored_as_the_summary(answered):
     before = answered.get_items()
     refusal = json.dumps({"choices": [{"finish_reason": "stop", "message": {
         "role": "assistant", "content": "I can't help with that.", "refusal": "I can't help with that."}}]})
-    assert not Agent(model="m").compact(answered, chat_fn=lambda **kw: refusal)
+    assert not Agent(model="m").compact(answered, client=ScriptedClient(lambda **kw: refusal))
     assert answered.get_items() == before
 
 
@@ -389,25 +384,25 @@ def test_manual_compaction_keeps_an_unfinished_request_resumable(answered):
     session.add_items([{"role": "user", "content": "pending request"}])
     agent = Agent(model="m", context_window=1000)
     respond, requests = scripted(["resumed"])
-    assert agent.compact(session, chat_fn=respond)
-    assert agent.resume(session, chat_fn=respond).content == "resumed"
+    assert agent.compact(session, client=ScriptedClient(respond))
+    assert agent.resume(session, client=ScriptedClient(respond)).content == "resumed"
     assert requests[-1][-1] == {"role": "user", "content": "pending request"}
 
 
 def test_compacted_answered_session_has_nothing_to_resume(answered):
     session = answered
     respond, _ = scripted([])
-    assert Agent(model="m", context_window=1000).compact(session, chat_fn=respond)
+    assert Agent(model="m", context_window=1000).compact(session, client=ScriptedClient(respond))
     with pytest.raises(ValueError, match="unfinished request"):
-        Agent(model="m").resume(session, chat_fn=respond)  # the summary is not an unanswered request
+        Agent(model="m").resume(session, client=ScriptedClient(respond))  # the summary is not an unanswered request
 
 
 def test_tools_still_work_after_compaction(answered):
     session = answered
     agent = Agent(model="m", tools=[Tool("add", "Add", {}, lambda a, b: a + b)], context_window=1000)
     replies = iter([reply("Short summary."), reply(calls=[call("t", 2, 3)]), reply("5")])
-    agent.compact(session, chat_fn=lambda **kw: next(replies))
-    assert agent.run("add 2 and 3", session=session, chat_fn=lambda **kw: next(replies)).content == "5"
+    agent.compact(session, client=ScriptedClient(lambda **kw: next(replies)))
+    assert agent.run("add 2 and 3", session=session, client=ScriptedClient(lambda **kw: next(replies))).content == "5"
 
 
 def test_an_unfinished_long_turn_is_cut_inside_and_resumes_with_its_request():
@@ -417,12 +412,12 @@ def test_an_unfinished_long_turn_is_cut_inside_and_resumes_with_its_request():
     session.add_items(batch("b", "B" * 300))
     agent = Agent(model="m", tools=[Tool("add", "Add", {}, lambda a, b: a + b)], context_window=1000)
     respond, requests = scripted(["done"], summary="Read a: it is all A.")
-    assert agent.compact(session, chat_fn=respond)
+    assert agent.compact(session, client=ScriptedClient(respond))
     marker = session.get_items()[-1]
     assert marker["role"] == "compaction" and marker["keep"] == 2  # the batch for b, from its assistant message
     summary_request = next(r for r in requests if is_summary_request(r))
     assert "read a, b and c" in summary_request[1]["content"] and "A" * 1500 in summary_request[1]["content"]
-    assert agent.resume(session, chat_fn=respond).content == "done"
+    assert agent.resume(session, client=ScriptedClient(respond)).content == "done"
     sent = requests[-1]
     assert "Read a: it is all A." in sent[0]["content"]
     assert sent[1] == {"role": "user", "content": "read a, b and c"}
@@ -440,9 +435,9 @@ def test_manual_compaction_caps_the_summary_unless_told_otherwise():
         session.add_items([{"role": "user", "content": "old " * 20_000}])  # more than 20,000 tokens
         session.add_items([{"role": "assistant", "content": "done " * 200}])
         return session
-    Agent(model="m").compact(long_session(), chat_fn=respond)
-    Agent(model="m", context_window=100_000).compact(long_session(), chat_fn=respond)
-    Agent(model="m").compact(long_session(), chat_fn=respond, max_tokens=300)
+    Agent(model="m").compact(long_session(), client=ScriptedClient(respond))
+    Agent(model="m", context_window=100_000).compact(long_session(), client=ScriptedClient(respond))
+    Agent(model="m").compact(long_session(), client=ScriptedClient(respond), max_tokens=300)
     assert seen == [8192, 8192, 300]  # a 100,000-token window leaves room for the full cap
 
 
@@ -453,7 +448,7 @@ def test_manual_summary_uses_the_explicit_cap_without_adding_another(key, answer
         sent.append(options)
         assert estimate_tokens(messages) + options[key] <= 1000
         return reply("S.")
-    assert Agent(model="m", context_window=1000).compact(answered, chat_fn=respond, **{key: 50})
+    assert Agent(model="m", context_window=1000).compact(answered, client=ScriptedClient(respond), **{key: 50})
     assert sent == [{"model": "m", key: 50}]
 
 
@@ -461,7 +456,7 @@ def test_manual_summary_uses_the_explicit_cap_without_adding_another(key, answer
 def test_an_explicit_summary_cap_must_fit_the_planned_request(key, answered):
     agent = Agent(model="m", context_window=1000)
     before = answered.get_items()
-    assert not agent.compact(answered, **{key: 900}, chat_fn=lambda **kw: pytest.fail("cap cannot fit"))
+    assert not agent.compact(answered, **{key: 900}, client=ScriptedClient(lambda **kw: pytest.fail("cap cannot fit")))
     assert answered.get_items() == before
 
 
@@ -473,19 +468,18 @@ def test_invalid_summary_caps_are_rejected_without_a_request(options, answered):
     before = answered.get_items()
     with pytest.raises(ValueError):
         Agent(model="m", context_window=1000).compact(
-            answered, **options, chat_fn=lambda **kw: pytest.fail("invalid cap"))
+            answered, **options, client=ScriptedClient(lambda **kw: pytest.fail("invalid cap")))
     assert answered.get_items() == before
 
 
 def test_manual_compaction_uses_the_window_the_api_lists(monkeypatch):
-    monkeypatch.setattr("agent.runtime.context_window", lambda model, **kw: 1000)
     session = JSONSession()
     session.add_items([{"role": "user", "content": "old " * 300}, {"role": "assistant", "content": "ok " * 300}])
     seen = []
     def respond(messages, **options):
         seen.append(options["max_tokens"])
         return reply("Short.")
-    assert Agent(model="m").compact(session, chat_fn=respond)  # 20,000 kept tokens would leave nothing to do
+    assert Agent(model="m").compact(session, client=ScriptedClient(respond, windows=lambda model, **kw: 1000))  # 20,000 kept tokens would leave nothing to do
     assert seen and seen[0] < 1000  # and the summary's cap fits what the window leaves
 
 
@@ -498,7 +492,7 @@ def test_manual_summary_reserves_the_configured_system_and_tools(answered):
         seen.append(options["max_tokens"])
         return reply("汉" * options["max_tokens"])
 
-    assert agent.compact(answered, chat_fn=summarize)
+    assert agent.compact(answered, client=ScriptedClient(summarize))
     view = [{"role": "system", "content": agent.system_prompt}, *model_view(answered.get_items(), 1000)]
     assert seen and estimate_tokens(view) + estimate_tokens(agent.tools.definitions()) <= 1000
 
@@ -508,7 +502,7 @@ def test_manual_summary_reserves_the_configured_system_and_tools(answered):
 def test_markers_survive_saving_and_loading(answered, tmp_path):
     session = answered
     respond, _ = scripted([])
-    assert Agent(model="m", context_window=1000).compact(session, chat_fn=respond)
+    assert Agent(model="m", context_window=1000).compact(session, client=ScriptedClient(respond))
     session.save(tmp_path / "s.json")
     restored = JSONSession.load(tmp_path / "s.json")
     assert restored.get_items() == session.get_items()
@@ -623,7 +617,7 @@ def test_a_growing_turn_is_compacted_between_batches_and_continues():
         sent.append(json.loads(json.dumps(messages)))
         return next(replies)
     result = reading_agent(compact_at=0.8, context_window=1000).run(
-        "read a, b and c", session=session, chat_fn=respond)
+        "read a, b and c", session=session, client=ScriptedClient(respond))
     assert result.content == "done"
     before, after = sent[2], sent[3]  # 700 reported + c's page added crosses 800 before the fourth request
     assert any("w" * 900 in (m.get("content") or "") for m in before)
@@ -647,13 +641,12 @@ def test_a_compaction_that_cannot_reach_the_threshold_is_not_repeated():
             return reply("Read pages.")
         return next(replies)
     # A threshold of 100 tokens lies below the 250 the view keeps, so one compaction is all that helps.
-    result = reading_agent(compact_at=0.1, context_window=1000).run("read", session=session, chat_fn=respond)
+    result = reading_agent(compact_at=0.1, context_window=1000).run("read", session=session, client=ScriptedClient(respond))
     assert result.content == "done" and summaries == [1] and result.compacted
 
 
 def test_failed_windows_are_remembered_when_the_router_returns_to_a_model(monkeypatch):
     windows = {"m": 1000, "x/a": 1000, "x/b": 1200}
-    monkeypatch.setattr("agent.runtime.context_window", lambda model, **kw: windows[model])
     session = JSONSession()
     session.add_items(turn("old " * 160, "ok " * 160))
     routed = iter(["x/b", "x/a", "x/a"])
@@ -669,7 +662,7 @@ def test_failed_windows_are_remembered_when_the_router_returns_to_a_model(monkey
         raw["model"] = model or "x/a"
         return json.dumps(raw)
 
-    result = reading_agent(compact_at=0.1).run("next", session=session, chat_fn=respond)
+    result = reading_agent(compact_at=0.1).run("next", session=session, client=ScriptedClient(respond, windows=lambda model, **kw: windows[model]))
     assert result.content == "done" and summaries == [1, 1]  # 1000 and 1200; not 1000 again
     assert result.compactions == [{"cost": 0.25}, {"cost": 0.25}] and not result.compacted
 
@@ -692,16 +685,16 @@ def test_nothing_to_compact_yet_does_not_stop_later_compaction():
                              "function": {"name": "read", "arguments": json.dumps({"n": number})}}], usage=usage)
     # The first request is already over half the window, but there is nothing older to summarize yet.
     agent = Agent(model="m", tools=[page], compact_at=0.5, context_window=1000)
-    assert agent.run("q" * 1600, session=JSONSession(), chat_fn=respond).content == "done"
+    assert agent.run("q" * 1600, session=JSONSession(), client=ScriptedClient(respond)).content == "done"
     assert len(summaries) == 2  # after the first batch, when there is something to summarize, and after the run
 
 
 def test_no_compacting_event_without_a_summary_request():
     events = list(Agent(model="m", compact_at=0.5, context_window=1000).run_stream(
         "q" * 2000, session=JSONSession(),  # over the threshold, with nothing older to summarize
-        chat_fn=lambda **kw: iter(["data: " + json.dumps({"choices": [{"index": 0, "delta": {"content": "ok"},
+        client=ScriptedClient(lambda **kw: iter(["data: " + json.dumps({"choices": [{"index": 0, "delta": {"content": "ok"},
                                                                          "finish_reason": "stop"}]}), "",
-                                   "data: [DONE]", ""])))
+                                   "data: [DONE]", ""]))))
     assert [event["type"] for event in events] == ["content", "done"]
 
 
@@ -717,7 +710,7 @@ def test_the_requested_output_counts_toward_the_check():
     session = JSONSession()
     session.add_items([{"role": "user", "content": "old " * 200}, {"role": "assistant", "content": "ok " * 200}])
     result = Agent(model="m", compact_at=0.8, context_window=1000).run(
-        "next", session=session, chat_fn=respond, max_tokens=700)  # the input alone is far below 80%
+        "next", session=session, client=ScriptedClient(respond), max_tokens=700)  # the input alone is far below 80%
     assert result.content == "ok" and result.compacted
 
 
@@ -753,14 +746,13 @@ def test_summary_reserves_the_full_business_request(streaming, output_key, monke
         return reply("done")
 
     monkeypatch.setattr("agent.runtime.plan_compaction", plan)
-    monkeypatch.setattr("agent.compaction.plan_compaction", plan)
-    monkeypatch.setattr("agent.runtime.chat", summarize)
+    monkeypatch.setattr("agent.context.compaction.plan_compaction", plan)
     if streaming:
-        events = list(agent.resume_stream(session, chat_fn=respond, **{output_key: 500}))
+        events = list(agent.resume_stream(session, client=ScriptedClient(respond), **{output_key: 500}))
         assert [event["type"] for event in events] == ["compacting", "content", "done"]
         result = events[-1]["result"]
     else:
-        result = agent.resume(session, chat_fn=respond, **{output_key: 500})
+        result = agent.resume(session, client=ScriptedClient(respond), **{output_key: 500})
     assert result.content == "done" and result.compacted
     assert len(summaries) == len(plans) == 1  # the actual request reuses the preflight plan
     assert session.get_items()[:len(original)] == original
@@ -781,16 +773,16 @@ def test_no_summary_when_fixed_context_leaves_no_room(method):
         raise status_error(400, "maximum context length is 1000 tokens. However, you requested about 3000 tokens")
 
     if method == "compact":
-        assert not agent.compact(session, chat_fn=respond)
+        assert not agent.compact(session, client=ScriptedClient(respond))
         assert session.get_items() == original
     else:
         with pytest.raises(ContextLimitExceeded) as caught:
             if method == "run":
-                agent.run("next", session=session, chat_fn=respond)
+                agent.run("next", session=session, client=ScriptedClient(respond))
             else:
-                for event in agent.run_stream("next", session=session, chat_fn=respond):
+                for event in agent.run_stream("next", session=session, client=ScriptedClient(respond)):
                     events.append(event)
-        assert caught.value.compactions == [] and events == []
+        assert caught.value.run.compactions == [] and events == []
         assert session.get_items() == [*original, {"role": "user", "content": "next"}]
 
 
@@ -804,7 +796,7 @@ def test_a_failed_summary_still_counts_its_known_cost():
         return reply("ok", usage={"prompt_tokens": 10, "completion_tokens": 1})
     session = JSONSession()
     session.add_items([{"role": "user", "content": "old " * 300}, {"role": "assistant", "content": "ok " * 300}])
-    result = Agent(model="m", compact_at=0.5, context_window=1000).run("next", session=session, chat_fn=respond)
+    result = Agent(model="m", compact_at=0.5, context_window=1000).run("next", session=session, client=ScriptedClient(respond))
     assert result.compactions == [{"prompt_tokens": 100, "completion_tokens": 50, "cost": 0.25}]
     assert not result.compacted
 
@@ -821,11 +813,10 @@ def test_a_failed_run_still_reports_the_summaries_it_paid_for(failure, streaming
     agent = Agent(model="m", compact_at=0.5, context_window=1000)
     with pytest.raises(type(failure)) as caught:
         if streaming:
-            monkeypatch.setattr("agent.runtime.chat", respond)
-            list(agent.run_stream("next", session=session, chat_fn=as_stream(respond)))
+            list(agent.run_stream("next", session=session, client=ScriptedClient(respond, stream=as_stream(respond))))
         else:
-            agent.run("next", session=session, chat_fn=respond)
-    assert caught.value.compactions == [{"prompt_tokens": 400, "completion_tokens": 5}]
+            agent.run("next", session=session, client=ScriptedClient(respond))
+    assert caught.value.run.compactions == [{"prompt_tokens": 400, "completion_tokens": 5}]
 
 
 @pytest.mark.parametrize("streaming", [False, True])
@@ -845,16 +836,15 @@ def test_an_interrupted_post_run_summary_keeps_completed_history_and_usage(strea
     agent = Agent(model="m", compact_at=0.5, context_window=1000)
     with pytest.raises(KeyboardInterrupt) as caught:
         if streaming:
-            monkeypatch.setattr("agent.runtime.chat", respond)
-            list(agent.run_stream("next", session=session, chat_fn=as_stream(respond)))
+            list(agent.run_stream("next", session=session, client=ScriptedClient(respond, stream=as_stream(respond))))
         else:
-            agent.run("next", session=session, chat_fn=respond)
+            agent.run("next", session=session, client=ScriptedClient(respond))
     assert len(summaries) == 2  # a successful summary before the answer, then an interrupted one after it
-    assert caught.value.usage == [final_usage]
-    assert caught.value.compactions == [summary_usage]
+    assert caught.value.run.usage == [final_usage]
+    assert caught.value.run.compactions == [summary_usage]
     stored = session.get_items()
     assert stored[-1] == {"role": "assistant", "content": "Answer. " * 100}
-    assert caught.value.messages == [item for item in stored if item["role"] != "compaction"]
+    assert caught.value.run.messages == [item for item in stored if item["role"] != "compaction"]
 
 
 @pytest.mark.parametrize("options, session", [
@@ -862,8 +852,7 @@ def test_an_interrupted_post_run_summary_keeps_completed_history_and_usage(strea
     ({"compact_at": None}, JSONSession()),        # automatic compaction is off
 ])
 def test_no_window_lookup_without_automatic_compaction(options, session, monkeypatch):
-    monkeypatch.setattr("agent.runtime.context_window", lambda *a, **k: pytest.fail("no lookup needed"))
-    Agent(model="m", **options).run("task", session=session, chat_fn=lambda **kw: reply("ok"))
+    Agent(model="m", **options).run("task", session=session, client=ScriptedClient(lambda **kw: reply("ok"), windows=lambda *a, **k: pytest.fail("no lookup needed")))
 
 
 def test_an_unknown_window_sends_the_request_unchanged():
@@ -872,7 +861,7 @@ def test_an_unknown_window_sends_the_request_unchanged():
     def respond(messages, **kwargs):
         assert not is_summary_request(messages)
         return reply("ok")
-    assert not Agent(model="m").run("next", session=session, chat_fn=respond).compacted
+    assert not Agent(model="m").run("next", session=session, client=ScriptedClient(respond)).compacted
 
 
 # ---- a provider with a real limit ----
@@ -906,7 +895,7 @@ def limited_provider(window_tokens, pages):
 def test_a_tool_loop_that_would_overflow_is_compacted_in_time():
     respond, refused, summaries = limited_provider(1000, pages=6)
     session = JSONSession()
-    result = reading_agent(compact_at=0.8, context_window=1000).run("read six pages", session=session, chat_fn=respond)
+    result = reading_agent(compact_at=0.8, context_window=1000).run("read six pages", session=session, client=ScriptedClient(respond))
     assert result.content == "done" and refused == []
     assert summaries and result.compacted and len(result.compactions) == len(summaries)
     assert [m["role"] for m in session.get_items()].count("tool") == 6  # every page is still stored
@@ -917,7 +906,7 @@ def test_without_compaction_the_refused_request_stops_the_run():
     respond, refused, _ = limited_provider(1000, pages=6)
     session = JSONSession()
     with pytest.raises(ContextLimitExceeded) as caught:
-        reading_agent(compact_at=None, context_window=1000).run("read six pages", session=session, chat_fn=respond)
+        reading_agent(compact_at=None, context_window=1000).run("read six pages", session=session, client=ScriptedClient(respond))
     assert len(refused) == 1 and caught.value.requested == refused[0] and caught.value.window == 1000
     stored = session.get_items()
     assert stored[-1]["role"] == "tool"  # the completed batches stay stored, ready to compact and resume
@@ -968,9 +957,9 @@ def test_unencodable_tool_metadata_keeps_context_checks_and_the_run_working(sour
 
     agent = Agent(model="m", context_window=1000, tools=[Tool("echo", "Echo", {}, lambda text: text)])
     if streaming:
-        result = list(agent.run_stream("Echo the text.", session=session, chat_fn=as_stream(respond)))[-1]["result"]
+        result = list(agent.run_stream("Echo the text.", session=session, client=ScriptedClient(as_stream(respond))))[-1]["result"]
     else:
-        result = agent.run("Echo the text.", session=session, chat_fn=respond)
+        result = agent.run("Echo the text.", session=session, client=ScriptedClient(respond))
     assert result.content == "Recovered." and result.turns == len(requests) == 2
     assert result.usage == [usage, usage] and result.messages == session.get_items()
     assert result.messages[1]["tool_calls"] == [tool_call]
@@ -983,15 +972,14 @@ def test_checks_use_the_window_of_the_model_that_answered(follow_the_answer, str
     windows = {"openrouter/auto": 2_000_000, "x/small": 1000}
     if not follow_the_answer:  # as before: the router's own listing for every request
         windows["x/small"] = 2_000_000
-    monkeypatch.setattr("agent.runtime.context_window", lambda model, **kw: windows.get(model))
     respond, refused, summaries = routed_provider(1000, pages=6)
     page = Tool("read", "Read", {}, lambda name: f"{name}: " + "w" * 900)
     agent = Agent(model="openrouter/auto", tools=[page], compact_at=0.8)
     if streaming:
-        monkeypatch.setattr("agent.runtime.chat", respond)  # a streamed run summarizes without streaming
-        run = lambda: list(agent.run_stream("read six pages", session=JSONSession(), chat_fn=as_stream(respond)))[-1]["result"]
+        # a streamed run summarizes without streaming
+        run = lambda: list(agent.run_stream("read six pages", session=JSONSession(), client=ScriptedClient(respond, stream=as_stream(respond), windows=lambda model, **kw: windows.get(model))))[-1]["result"]
     else:
-        run = lambda: agent.run("read six pages", session=JSONSession(), chat_fn=respond)
+        run = lambda: agent.run("read six pages", session=JSONSession(), client=ScriptedClient(respond, windows=lambda model, **kw: windows.get(model)))
     if follow_the_answer:
         assert run().content == "done"
         assert summaries and refused == []
@@ -1001,19 +989,28 @@ def test_checks_use_the_window_of_the_model_that_answered(follow_the_answer, str
 
 
 def test_an_explicit_window_is_never_looked_up(monkeypatch):
-    monkeypatch.setattr("agent.runtime.context_window", lambda *a, **k: pytest.fail("explicit window ignored"))
     respond, refused, _ = routed_provider(1000, pages=6)
     page = Tool("read", "Read", {}, lambda name: f"{name}: " + "w" * 900)
     agent = Agent(model="openrouter/auto", tools=[page], compact_at=0.8, context_window=1000)
-    assert agent.run("read six pages", session=JSONSession(), chat_fn=respond).content == "done"
+    assert agent.run("read six pages", session=JSONSession(), client=ScriptedClient(respond, windows=lambda *a, **k: pytest.fail("explicit window ignored"))).content == "done"
 
 
 def test_a_subagent_report_inside_a_turn_does_not_replace_its_request():
-    from agent.subagents import NOTIFICATION
     request = {"role": "user", "content": "Read a and b, then compare them with the subagent's answer."}
-    notice = {"role": "user", "content": NOTIFICATION + '{"id": "agent-1", "status": "completed", "answer": "x"}'}
+    notice = {"role": "notice", "content": '[Subagent finished] {"id": "agent-1", "status": "completed", "answer": "x"}'}
     view = [request, *batch("a", "A" * 1500), notice, *batch("b", "B" * 300)]
     cut = split_point(view, window=1000)
     assert view[cut]["role"] == "assistant"  # inside the turn, not at the report
     shown = model_view([*view, {"role": "compaction", "summary": "S", "keep": len(view) - cut}], window=1000)
     assert shown[1] == request  # the request is repeated after the summary, as without a report
+
+
+def test_a_notice_is_stored_by_its_role_and_sent_as_a_user_message():
+    from agent.messages import notice
+    session = JSONSession()
+    session.add_items([{"role": "user", "content": "Go."}])
+    session.add_items([notice("[Subagent finished] {}")])
+    assert session.get_items()[-1] == {"role": "notice", "content": "[Subagent finished] {}"}
+    assert model_view(session.get_items())[-1] == {"role": "user", "content": "[Subagent finished] {}"}
+    with pytest.raises(ValueError, match="notice must be text"):
+        session.add_items([{"role": "notice", "content": [{"type": "text", "text": "x"}]}])

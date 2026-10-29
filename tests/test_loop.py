@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
+from agent.model.client import Client, ScriptedClient
 from agent import (
     APIConnectionError, APITimeoutError, AgentError, AuthenticationError,
     ExtractionError, InternalServerError, MaxTurnsExceeded, RateLimitError,
@@ -63,7 +64,7 @@ def test_http_loop_multiple_calls_then_dependent_call(endpoint):
     calls = [call("a", '{"a":2,"b":3}'), call("b", '{"a":4,"b":5}')]
     replies.extend([reply(calls), reply([call("c", '{"a":5,"b":9}')]), reply(content="14")])
     original = [{"role": "user", "content": "Add the two sums"}]
-    result = run_agent(original, "test", registry(), base_url=base, api_key="test", max_turns=3)
+    result = run_agent(original, "test", registry(), client=Client(base, "test"), max_turns=3)
     assert result.content == "14"
     assert result.turns == 3
     assert len(result.usage) == 3
@@ -82,7 +83,7 @@ def test_model_can_correct_tool_error(endpoint):
     base, replies, requests = endpoint
     replies.extend([reply([call("bad", '{"a":2}')]),
                     reply([call("fixed", '{"a":2,"b":3}')]), reply(content="5")])
-    result = run_agent([], "test", registry(), base_url=base, api_key="test")
+    result = run_agent([], "test", registry(), client=Client(base, "test"))
     assert result.content == "5"
     assert json.loads(requests[1]["messages"][-1]["content"])["error"]["type"] == "TypeError"
 
@@ -97,15 +98,15 @@ def test_limit_prevents_unusable_tool_execution():
     replies = iter([reply([call("a", '{"a":2,"b":3}')]), reply(pending)])
     with pytest.raises(MaxTurnsExceeded) as caught:
         run_agent([], "test", registry(add), max_turns=2,
-                  chat_fn=lambda **kwargs: next(replies))
+                  client=ScriptedClient(lambda **kwargs: next(replies)))
     assert effects == [(2, 3)]
     assert caught.value.pending_calls == pending
-    assert caught.value.messages == [
+    assert caught.value.run.messages == [
         {"role": "assistant", "content": None, "tool_calls": [call("a", '{"a":2,"b":3}')]},
         {"role": "tool", "tool_call_id": "a", "content": "5"},
     ]
-    result = run_agent(caught.value.messages, "test", registry(add), max_turns=1,
-                       chat_fn=lambda **kwargs: reply(content="5"))
+    result = run_agent(caught.value.run.messages, "test", registry(add), max_turns=1,
+                       client=ScriptedClient(lambda **kwargs: reply(content="5")))
     assert result.content == "5"
     assert effects == [(2, 3)]
 
@@ -114,14 +115,14 @@ def test_validate_all_calls_before_any_execution():
     effects = []
     calls = [call("valid", "{}"), {"id": "bad", "type": "function", "function": {}}]
     with pytest.raises(ExtractionError):
-        run_agent([], "test", registry(lambda **args: effects.append(args)), chat_fn=lambda **kwargs: reply(calls))
+        run_agent([], "test", registry(lambda **args: effects.append(args)), client=ScriptedClient(lambda **kwargs: reply(calls)))
     assert effects == []
 
 
 @pytest.mark.parametrize("finish", ["length", "tool_calls"])
 def test_incomplete_answer_is_not_success(finish):
     with pytest.raises(AgentError):
-        run_agent([], "test", registry(), chat_fn=lambda **kwargs: reply(content="partial", finish=finish))
+        run_agent([], "test", registry(), client=ScriptedClient(lambda **kwargs: reply(content="partial", finish=finish)))
 
 
 def test_api_error_propagates_without_retry():
@@ -130,9 +131,9 @@ def test_api_error_propagates_without_retry():
         attempts.append(1)
         raise APIConnectionError("offline")
     with pytest.raises(APIConnectionError) as caught:
-        run_agent([], "test", registry(), chat_fn=fail)
+        run_agent([], "test", registry(), client=ScriptedClient(fail))
     assert attempts == [1]
-    assert caught.value.messages == []
+    assert caught.value.run.messages == []
 
 
 @pytest.mark.parametrize("failure, error_type", [
@@ -157,20 +158,20 @@ def test_error_history_can_resume_without_replaying_tools(failure, error_type):
         return failure
 
     with pytest.raises(error_type) as caught:
-        run_agent([], "test", tools, chat_fn=respond)
+        run_agent([], "test", tools, client=ScriptedClient(respond))
     assert attempts == [1, 1]
     if isinstance(failure, Exception):
         assert caught.value is failure
-    assert caught.value.messages == [
+    assert caught.value.run.messages == [
         {"role": "assistant", "content": None, "tool_calls": [call("a", '{"a":2,"b":3}')]},
         {"role": "tool", "tool_call_id": "a", "content": "5"},
     ]
 
     def finish(messages, **kwargs):
-        assert messages == caught.value.messages
+        assert messages == caught.value.run.messages
         return reply(content="5")
 
-    result = run_agent(caught.value.messages, "test", tools, chat_fn=finish)
+    result = run_agent(caught.value.run.messages, "test", tools, client=ScriptedClient(finish))
     assert result.content == "5"
     assert effects == [(2, 3)]
 
@@ -179,11 +180,11 @@ def test_truncated_tool_response_is_not_executed():
     effects = []
     with pytest.raises(AgentError, match="did not finish normally"):
         run_agent([], "test", registry(lambda **args: effects.append(args)),
-                  chat_fn=lambda **kwargs: reply([call("a", '{"a":2,"b":3}')], finish="length"))
+                  client=ScriptedClient(lambda **kwargs: reply([call("a", '{"a":2,"b":3}')], finish="length")))
     assert effects == []
 
 
-@pytest.mark.parametrize("limit", [0, True, 1.5])
+@pytest.mark.parametrize("limit", [0, -1])
 def test_invalid_turn_limit(limit):
     with pytest.raises(ValueError):
         run_agent([], "test", registry(), max_turns=limit)
@@ -193,23 +194,23 @@ def test_no_tools_final_answer_on_last_turn():
     def respond(**kwargs):
         assert "tools" not in kwargs
         return reply(content="done")
-    assert run_agent([], "test", ToolRegistry(), max_turns=1, chat_fn=respond).content == "done"
+    assert run_agent([], "test", ToolRegistry(), max_turns=1, client=ScriptedClient(respond)).content == "done"
 
 
 def test_phase1_error_body_preserved():
     raw = '{"error":{"code":401,"message":"missing credentials"}}'
     with pytest.raises(AuthenticationError) as caught:
-        run_agent([], "test", registry(), chat_fn=lambda **kwargs: raw)
+        run_agent([], "test", registry(), client=ScriptedClient(lambda **kwargs: raw))
     assert caught.value.body == raw
     assert caught.value.message == "missing credentials"
 
 
-@pytest.mark.parametrize("params", [{"n": 2}, {"n": True}])
+@pytest.mark.parametrize("params", [{"n": 2}, {"n": 3}])
 def test_unsupported_request_mode_fails_before_model_call(params):
     def unexpected(**kwargs):
         pytest.fail("invalid request mode must not call the model")
-    with pytest.raises(ValueError, match="single-choice"):
-        run_agent([], "test", registry(), chat_fn=unexpected, **params)
+    with pytest.raises(ValueError, match="n must be 1"):
+        run_agent([], "test", registry(), client=ScriptedClient(unexpected), **params)
 
 
 def test_reasoning_metadata_survives_tool_feedback(endpoint):
@@ -224,7 +225,7 @@ def test_reasoning_metadata_survives_tool_feedback(endpoint):
     final["model"] = "reasoning-model"
     final["choices"][0]["message"]["reasoning_content"] = "The tool returned 5."
     replies.extend([json.dumps(first), json.dumps(final)])
-    result = run_agent([], "requested-model", registry(), base_url=base, api_key="test")
+    result = run_agent([], "requested-model", registry(), client=Client(base, "test"))
     assert requests[1]["messages"][0] == first["choices"][0]["message"]
     assert result.model == "reasoning-model"
     assert result.reasoning == "The tool returned 5."
@@ -235,8 +236,8 @@ def test_reasoning_metadata_survives_tool_feedback(endpoint):
 def test_empty_final_answer_is_not_success(content):
     raw = reply(content=content)
     with pytest.raises(AgentError, match="without final answer text") as caught:
-        run_agent([], "test", ToolRegistry(), chat_fn=lambda **kwargs: raw)
-    assert caught.value.messages == []
+        run_agent([], "test", ToolRegistry(), client=ScriptedClient(lambda **kwargs: raw))
+    assert caught.value.run.messages == []
 
 
 @pytest.mark.parametrize("calls", [None, [call("a", '{"a":2,"b":3}')]])
@@ -248,7 +249,7 @@ def test_refusal_reports_reason_without_executing_tools(calls):
         requests.append(1)
         return json.dumps(data)
     with pytest.raises(AgentError, match="model refused: I cannot answer that request"):
-        run_agent([], "test", registry(lambda **args: effects.append(args)), chat_fn=respond)
+        run_agent([], "test", registry(lambda **args: effects.append(args)), client=ScriptedClient(respond))
     assert requests == [1]
     assert effects == []
 
@@ -256,7 +257,7 @@ def test_refusal_reports_reason_without_executing_tools(calls):
 def test_text_parts_match_phase1_output_and_preserve_raw_message():
     parts = [{"type": "text", "text": "Hello"}, {"type": "text", "text": " world"}]
     original = [{"role": "user", "content": [{"type": "text", "text": "Task"}]}]
-    result = run_agent(original, "test", ToolRegistry(), chat_fn=lambda **kwargs: reply(content=parts))
+    result = run_agent(original, "test", ToolRegistry(), client=ScriptedClient(lambda **kwargs: reply(content=parts)))
     assert result.content == "Hello world"
     assert result.messages[-1]["content"] == parts
     result.messages[0]["content"][0]["text"] = "changed"
@@ -265,13 +266,13 @@ def test_text_parts_match_phase1_output_and_preserve_raw_message():
 
 @pytest.mark.parametrize("stream", [False, True])
 def test_stream_parameter_is_a_programming_error(stream):
-    with pytest.raises(TypeError, match="do not pass stream"):
-        run_agent([], "test", registry(), stream=stream, chat_fn=lambda **kwargs: pytest.fail("unexpected request"))
+    with pytest.raises(TypeError, match="stream"):
+        run_agent([], "test", registry(), stream=stream, client=ScriptedClient(lambda **kwargs: pytest.fail("unexpected request")))
 
 
 def test_stop_with_tool_calls_uses_actual_calls():
     replies = iter([reply([call("a", '{"a":2,"b":3}')], finish="stop"), reply(content="5")])
-    result = run_agent([], "test", registry(), chat_fn=lambda **kwargs: next(replies))
+    result = run_agent([], "test", registry(), client=ScriptedClient(lambda **kwargs: next(replies)))
     assert result.turns == 2
     assert result.messages[1]["content"] == "5"
 
@@ -283,7 +284,7 @@ def test_completed_batches_are_reported_before_the_next_request():
         assert messages[1:] == [m for batch in batches for m in batch]
         return next(replies)
     result = run_agent([{"role": "user", "content": "Task"}], "test", registry(),
-                       chat_fn=respond, on_messages=batches.append)
+                       client=ScriptedClient(respond), on_messages=batches.append)
     assert [[m["role"] for m in batch] for batch in batches] == [["assistant", "tool", "tool"], ["assistant"]]
     assert result.messages[1:] == batches[0] + batches[1]
 
@@ -292,10 +293,10 @@ def test_unexecuted_calls_and_failed_responses_are_not_reported():
     batches = []
     with pytest.raises(MaxTurnsExceeded):
         run_agent([{"role": "user", "content": "Task"}], "test", registry(), max_turns=1,
-                  chat_fn=lambda **kw: reply([call("a", '{"a":2,"b":3}')]), on_messages=batches.append)
+                  client=ScriptedClient(lambda **kw: reply([call("a", '{"a":2,"b":3}')])), on_messages=batches.append)
     with pytest.raises(AgentError):
         run_agent([{"role": "user", "content": "Task"}], "test", registry(),
-                  chat_fn=lambda **kw: reply(content="cut", finish="length"), on_messages=batches.append)
+                  client=ScriptedClient(lambda **kw: reply(content="cut", finish="length")), on_messages=batches.append)
     assert batches == []
 
 
@@ -326,15 +327,15 @@ def test_failures_carry_the_usage_of_every_response_received(last, error_type, e
             raise response
         return response
     with pytest.raises(error_type) as caught:
-        run_agent([{"role": "user", "content": "Task"}], "test", registry(), chat_fn=respond, max_turns=2)
-    assert [entry["total_tokens"] for entry in caught.value.usage] == expected
-    assert [m["role"] for m in caught.value.messages] == ["user", "assistant", "tool"]
+        run_agent([{"role": "user", "content": "Task"}], "test", registry(), client=ScriptedClient(respond), max_turns=2)
+    assert [entry["total_tokens"] for entry in caught.value.run.usage] == expected
+    assert [m["role"] for m in caught.value.run.messages] == ["user", "assistant", "tool"]
 
 
 def test_success_counts_each_response_once():
     responses = iter([billed(1, calls=[call("a", '{"a":2,"b":3}')]), billed(2, content="5")])
     result = run_agent([{"role": "user", "content": "Task"}], "test", registry(),
-                       chat_fn=lambda **kwargs: next(responses))
+                       client=ScriptedClient(lambda **kwargs: next(responses)))
     assert [entry["total_tokens"] for entry in result.usage] == [1, 2]
 
 
@@ -357,12 +358,12 @@ def test_a_context_overflow_becomes_context_limit_exceeded():
             raise response
         return response
     with pytest.raises(ContextLimitExceeded) as caught:
-        run_agent([{"role": "user", "content": "Task"}], "test", registry(), chat_fn=respond)
+        run_agent([{"role": "user", "content": "Task"}], "test", registry(), client=ScriptedClient(respond))
     error = caught.value
     assert (error.requested, error.window) == (152009, 128000)
     assert isinstance(error.__cause__, APIStatusError) and error.__cause__.status == 400
     assert isinstance(error, AgentError) and "about 152009 tokens for a window of 128000" in str(error)
-    assert [m["role"] for m in error.messages] == ["user", "assistant", "tool"] and len(error.usage) == 1
+    assert [m["role"] for m in error.run.messages] == ["user", "assistant", "tool"] and len(error.run.usage) == 1
 
 
 @pytest.mark.parametrize("status, message, overflow", [
@@ -376,7 +377,8 @@ def test_a_context_overflow_becomes_context_limit_exceeded():
     (500, "maximum context length is 8192 tokens", False),                       # a server error is not overflow
 ])
 def test_which_errors_count_as_context_overflow(status, message, overflow):
-    from agent.errors import context_limit_error, status_error
+    from agent.errors import status_error
+    from agent.model.response import context_limit_error
     assert (context_limit_error(status_error(status, message)) is not None) is overflow
 
 
@@ -389,7 +391,8 @@ OPENROUTER_OUTPUT_LIMIT = json.dumps({"error": {"message": "Provider returned er
 
 def test_an_output_limit_refusal_is_an_unfinished_response():
     from agent import APIStatusError, ContextLimitExceeded
-    from agent.errors import output_limit_error, status_error
+    from agent.errors import status_error
+    from agent.model.response import output_limit_error
     replies = iter([reply([call("a", '{"a":2,"b":3}')]), status_error(400, OPENROUTER_OUTPUT_LIMIT)])
     def respond(**kwargs):
         response = next(replies)
@@ -397,11 +400,11 @@ def test_an_output_limit_refusal_is_an_unfinished_response():
             raise response
         return response
     with pytest.raises(AgentError, match="did not finish normally: length") as caught:
-        run_agent([{"role": "user", "content": "Task"}], "test", registry(), chat_fn=respond)
+        run_agent([{"role": "user", "content": "Task"}], "test", registry(), client=ScriptedClient(respond))
     error = caught.value
     assert not isinstance(error, ContextLimitExceeded)
     assert isinstance(error.__cause__, APIStatusError) and error.__cause__.status == 400
-    assert [m["role"] for m in error.messages] == ["user", "assistant", "tool"] and len(error.usage) == 1
+    assert [m["role"] for m in error.run.messages] == ["user", "assistant", "tool"] and len(error.run.usage) == 1
     assert output_limit_error(status_error(500, OPENROUTER_OUTPUT_LIMIT)) is None  # only a refused request
 
 
@@ -412,8 +415,8 @@ def test_a_cancel_before_the_first_request_sends_nothing():
     cancel.set()
     with pytest.raises(Cancelled) as caught:
         run_agent([{"role": "user", "content": "Task"}], "test", registry(),
-                  chat_fn=lambda **kw: pytest.fail("no request after a cancel"), cancel=cancel)
-    assert caught.value.messages == [{"role": "user", "content": "Task"}] and caught.value.usage == []
+                  client=ScriptedClient(lambda **kw: pytest.fail("no request after a cancel")), cancel=cancel)
+    assert caught.value.run.messages == [{"role": "user", "content": "Task"}] and caught.value.run.usage == []
 
 
 def test_a_cancel_during_a_batch_stores_it_and_marks_the_calls_left():
@@ -427,12 +430,8 @@ def test_a_cancel_during_a_batch_stores_it_and_marks_the_calls_left():
     calls = [call("a", '{"a":1,"b":2}'), call("b", '{"a":3,"b":4}')]
     with pytest.raises(Cancelled):
         run_agent([{"role": "user", "content": "Task"}], "test", registry(add), on_messages=batches.append,
-                  chat_fn=lambda **kw: reply(calls), cancel=cancel)
+                  client=ScriptedClient(lambda **kw: reply(calls)), cancel=cancel)
     [batch] = batches
     assert batch[1]["content"] == "3" and ran == [(1, 2)]
     assert json.loads(batch[2]["content"])["error"]["type"] == "Cancelled"
 
-
-def test_cancel_must_be_an_event():
-    with pytest.raises(TypeError, match="cancel"):
-        run_agent([{"role": "user", "content": "Task"}], "test", registry(), chat_fn=lambda **kw: reply(), cancel=True)

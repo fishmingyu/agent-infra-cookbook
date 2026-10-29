@@ -12,8 +12,9 @@ import re
 import time
 from typing import Callable, Iterable
 
+from agent.model.client import ScriptedClient
 from agent.errors import APIError, AgentError, MaxTurnsExceeded
-from agent.session import JSONSession
+from agent.context.session import JSONSession
 
 CHECKS = ("equals", "contains", "regex")
 OUTCOMES = ("passed", "failed", "budget_exceeded", "error")
@@ -142,17 +143,19 @@ def check_answer(answer: str, expect: Iterable[dict]) -> list[str]:
     return failed
 
 
-def run_trial(agent, task: EvalTask, trial: int, chat_fn: Callable | None = None) -> Trial:
+def run_trial(agent, task: EvalTask, trial: int, client=None, subagents=None) -> Trial:
     """Run one fresh attempt at a task and classify its outcome.
 
     Each trial has its own empty session and compacts before requests, but not
-    after the final answer: no later run will use that session. Subagents still
-    running when the trial ends are cancelled, and the trial waits until they stop,
-    so none runs into the next trial and every child's usage counts.
+    after the final answer: no later run will use that session. With the agent's
+    `subagents`, those still running when the trial ends are cancelled, and the
+    trial waits until they stop, so none runs into the next trial and every
+    child's usage counts.
     """
-    params = {"max_turns": task.max_turns, **({"chat_fn": chat_fn} if chat_fn is not None else {})}
+    params = {"max_turns": task.max_turns, **({"client": client} if client is not None else {})}
     record = Trial(task.id, task.version, trial, "error")
     start = time.monotonic()
+    reported = len(subagents.delivered) if subagents is not None else 0
     try:
         try:
             result = agent.run(task.prompt, session=JSONSession(), compact_after_run=False, **params)
@@ -167,34 +170,36 @@ def run_trial(agent, task: EvalTask, trial: int, chat_fn: Callable | None = None
         else:
             record.answer, record.turns, record.usage = result.content, result.turns, list(result.usage)
             record.compactions, record.messages = list(result.compactions), list(result.messages)
-            record.subagents = list(result.subagents)
             record.failed_checks = check_answer(result.content, task.expect)
             record.outcome = "failed" if record.failed_checks else "passed"
     finally:
-        if getattr(agent, "subagents", None) is not None:
-            record.subagents.extend(agent.subagents.close(wait=None))  # until every child has stopped
+        if subagents is not None:
+            subagents.close(wait=None)  # until every child has stopped
+            record.subagents = subagents.delivered[reported:]
     record.seconds = time.monotonic() - start
     return record
 
 
 def _keep_usage(record: Trial, error: APIError | AgentError) -> None:
-    record.usage, record.messages = list(error.usage or []), list(error.messages or [])
-    record.compactions, record.subagents = list(error.compactions or []), list(error.subagents or [])
+    if error.run is not None:
+        run = error.run
+        record.usage, record.messages = list(run.usage), list(run.messages)
+        record.compactions = list(run.compactions)
 
 
 def run_eval(agent, tasks: Iterable[EvalTask], *, trials: int = 1,
              fixture: Callable[[EvalTask, int], Callable] | None = None,
-             record: str | Path | None = None) -> EvalReport:
+             record: str | Path | None = None, subagents=None) -> EvalReport:
     """Run every task `trials` times and summarize the outcomes.
 
-    `fixture(task, trial)` returns a scripted `chat_fn` for one trial; without it
+    `fixture(task, trial)` returns the scripted replies for one trial, a function
+    a `ScriptedClient` calls; without it
     the agent's model answers. `record` appends one JSON line per finished trial,
-    so an interrupted run keeps the trials it completed.
+    so an interrupted run keeps the trials it completed. `subagents` are the
+    agent's, if it has any, whose children each trial cleans up and counts.
     """
     if type(trials) is not int or trials < 1:
         raise ValueError("trials must be a positive integer")
-    if fixture is not None and not callable(fixture):
-        raise TypeError("fixture must be callable or None")
     source = f"fixture {getattr(fixture, '__name__', 'fixture')}" if fixture is not None else f"model {agent.model}"
     summaries = []
     # Open the record first, so a bad path fails before any request is made.
@@ -206,10 +211,8 @@ def run_eval(agent, tasks: Iterable[EvalTask], *, trials: int = 1,
         for task in tasks:
             summary = TaskSummary(task.id, task.version, task.max_turns, [])
             for number in range(1, trials + 1):
-                chat_fn = fixture(task, number) if fixture is not None else None
-                if fixture is not None and not callable(chat_fn):
-                    raise TypeError("fixture must return a callable chat_fn")
-                trial = run_trial(agent, task, number, chat_fn)
+                client = ScriptedClient(fixture(task, number)) if fixture is not None else None
+                trial = run_trial(agent, task, number, client, subagents)
                 summary.trials.append(trial)
                 if file is not None:
                     file.write((_record_line({"source": source, **asdict(trial)}) + "\n").encode("utf-8"))

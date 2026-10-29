@@ -13,9 +13,9 @@ import time
 
 import pytest
 
-from agent import Agent, JSONSession, SQLiteSession
-from agent.__main__ import main
-from agent.sandbox import Sandbox
+from agent import JSONSession, SQLiteSession
+from agent.cli import main
+from agent.tools.shell.sandbox import Sandbox
 from examples._offline import session_chat
 
 
@@ -39,8 +39,8 @@ def streamed(respond):
 def isolated_cli(tmp_path, monkeypatch):
     """Keep session files in a temporary directory and "auto" on the none backend."""
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("agent.sandbox.Bubblewrap.available", lambda self: False)
-    monkeypatch.setattr("agent.sandbox.Seatbelt.available", lambda self: False)
+    monkeypatch.setattr("agent.tools.shell.sandbox.Bubblewrap.available", lambda self: False)
+    monkeypatch.setattr("agent.tools.shell.sandbox.Seatbelt.available", lambda self: False)
 
 
 def test_module_help_needs_no_api_key():
@@ -67,7 +67,7 @@ def test_local_commands_do_not_call_the_model_or_change_the_session(
     original = path.read_bytes()
     def unexpected(*args, **kwargs):
         pytest.fail("local commands must not call the model or save the session")
-    monkeypatch.setattr("agent.loop.chat_stream", streamed(unexpected))
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(unexpected))
     monkeypatch.setattr(JSONSession, "save", unexpected)
     monkeypatch.setattr("sys.stdin", StringIO(f"{command}\n/exit\n"))
     assert main(["--session", str(path)]) == 0
@@ -88,7 +88,7 @@ def test_interactive_messages_use_tools_history_and_startup_options(tmp_path, mo
     def chat(**kwargs):
         requests.append(deepcopy(kwargs))
         return respond(**kwargs)
-    monkeypatch.setattr("agent.loop.chat_stream", streamed(chat))
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(chat))
     monkeypatch.setattr("sys.stdin", StringIO("\nCompute 2 + 3.\nAdd 3 to the previous result.\n/exit\n"))
     assert main(["--model", "test/model", "--system-prompt", str(system), "--max-turns", "2"]) == 0
     output = capsys.readouterr()
@@ -104,7 +104,7 @@ def test_interactive_messages_use_tools_history_and_startup_options(tmp_path, mo
 
 def test_session_file_is_loaded_on_the_next_start(tmp_path, monkeypatch, capsys):
     path = tmp_path / "conversation.json"
-    monkeypatch.setattr("agent.loop.chat_stream", streamed(session_chat()))
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(session_chat()))
     monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n/exit\n"))
     assert main(["--session", str(path)]) == 0
     assert JSONSession.load(path).get_items()[-1]["content"] == "5"
@@ -122,8 +122,8 @@ def test_failed_request_is_saved_and_explicitly_resumed_without_replaying_tools(
     def add(a, b):
         calls.append((a, b))
         return a + b
-    monkeypatch.setattr("agent.builtin_tools.add", add)
-    monkeypatch.setattr("agent.loop.chat_stream", streamed(session_chat(fail_after_tool=True)))
+    monkeypatch.setattr("agent.tools.builtin.add", add)
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(session_chat(fail_after_tool=True)))
     monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n"))
     assert main(["--session", str(path)]) == 0
     assert "simulated failure" in capsys.readouterr().err
@@ -139,7 +139,7 @@ def test_failed_request_is_saved_and_explicitly_resumed_without_replaying_tools(
 def test_resume_without_unfinished_history_does_not_request_the_model(monkeypatch, capsys):
     def unexpected(**kwargs):
         pytest.fail("empty session must not reach the model")
-    monkeypatch.setattr("agent.loop.chat_stream", streamed(unexpected))
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(unexpected))
     monkeypatch.setattr("sys.stdin", StringIO("/resume\n/exit\n"))
     assert main([]) == 0
     assert "no unfinished request" in capsys.readouterr().err
@@ -163,7 +163,7 @@ def test_ctrl_c_during_a_request_returns_to_the_prompt_and_saves(tmp_path, monke
     def interrupt(*args, **kwargs):
         raise KeyboardInterrupt
     monkeypatch.setattr("sys.stdin", StringIO("Hello\n/exit\n"))
-    monkeypatch.setattr("agent.loop.chat_stream", streamed(interrupt))
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(interrupt))
     assert main(["--session", str(path)]) == 0
     assert "Interrupted. Completed steps are kept; /resume continues the request." in capsys.readouterr().err
     assert JSONSession.load(path).get_items() == [{"role": "user", "content": "Hello"}]
@@ -173,8 +173,8 @@ def test_ctrl_c_during_a_tool_records_the_call_as_interrupted(tmp_path, monkeypa
     path = tmp_path / "sessions.db"
     def add(a, b):
         raise KeyboardInterrupt
-    monkeypatch.setattr("agent.builtin_tools.add", add)
-    monkeypatch.setattr("agent.loop.chat_stream", streamed(session_chat()))
+    monkeypatch.setattr("agent.tools.builtin.add", add)
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(session_chat()))
     monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n/exit\n"))
     assert main(["--session-db", str(path), "--session-id", "interrupted"]) == 0
     with SQLiteSession(path, "interrupted") as session:
@@ -195,8 +195,8 @@ def test_interrupted_results_do_not_match_a_previous_call_with_the_same_id(tmp_p
     repeated["tool_calls"][0]["function"]["arguments"] = '{"a":5,"b":3}'
     replies = iter([chunks(TOOL_CALL, finish="tool_calls"), chunks({"content": "5"}),
                     chunks(repeated, finish="tool_calls")])
-    monkeypatch.setattr("agent.builtin_tools.add", add)
-    monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: iter(next(replies)))
+    monkeypatch.setattr("agent.tools.builtin.add", add)
+    monkeypatch.setattr("agent.model.client.chat_stream", lambda **kwargs: iter(next(replies)))
     monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\nAdd 3.\n/exit\n"))
     assert main(["--session", str(path)]) == 0
     output = capsys.readouterr().out
@@ -215,7 +215,7 @@ def test_invalid_session_setup_fails_before_input_or_model_requests(case, tmp_pa
     def unexpected(*args, **kwargs):
         pytest.fail("invalid setup must fail before reading input or calling the model")
     monkeypatch.setattr("builtins.input", unexpected)
-    monkeypatch.setattr("agent.loop.chat_stream", streamed(unexpected))
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(unexpected))
     assert main(["--session", str(path)]) == 1
     assert "Error:" in capsys.readouterr().err
 
@@ -226,7 +226,7 @@ def test_each_start_gets_a_new_database_conversation(argv, filename, tmp_path, m
     def chat(messages, **kwargs):
         requests.append([m["content"] for m in messages if m["role"] == "user"])
         return '{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}'
-    monkeypatch.setattr("agent.loop.chat_stream", streamed(chat))
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(chat))
     for prompt in ("First task", "Second task"):
         monkeypatch.setattr("sys.stdin", StringIO(f"{prompt}\n/exit\n"))
         assert main(argv) == 0
@@ -252,7 +252,7 @@ def echo_chat(requests):
 
 def test_session_lists_and_switches_conversations_in_the_chat(tmp_path, monkeypatch, capsys):
     requests = []
-    monkeypatch.setattr("agent.loop.chat_stream", echo_chat(requests))
+    monkeypatch.setattr("agent.model.client.chat_stream", echo_chat(requests))
     for id, prompt in (("aaaa1111", "Plan the trip"), ("bbbb2222", "Fix the bug")):
         monkeypatch.setattr("sys.stdin", StringIO(f"{prompt}\n/exit\n"))
         assert main(["--session-id", id]) == 0
@@ -275,7 +275,7 @@ def test_session_lists_and_switches_conversations_in_the_chat(tmp_path, monkeypa
     ("/session aaaa1111 bbbb", "/session takes one ID, or new."),
 ])
 def test_session_refuses_an_unclear_id(line, error, monkeypatch, capsys):
-    monkeypatch.setattr("agent.loop.chat_stream", echo_chat([]))
+    monkeypatch.setattr("agent.model.client.chat_stream", echo_chat([]))
     for id in ("aaaa1111", "abab2222"):
         monkeypatch.setattr("sys.stdin", StringIO("Hello\n/exit\n"))
         assert main(["--session-id", id]) == 0
@@ -291,7 +291,7 @@ def test_session_needs_a_database(tmp_path, monkeypatch, capsys):
 
 
 def test_session_does_not_switch_while_a_subagent_has_not_reported(monkeypatch, capsys):
-    from agent.__main__ import _session_command
+    from agent.cli import _session_command
     from types import SimpleNamespace
     args = SimpleNamespace(session_db=Path("sessions.db"), session_id="aaaa1111")
     with SQLiteSession(args.session_db, "aaaa1111") as session:
@@ -310,7 +310,7 @@ def test_an_empty_conversation_prints_no_way_back(monkeypatch, capsys):
 def test_database_session_continues_on_the_next_start(argv, filename, tmp_path, monkeypatch, capsys):
     path = tmp_path / filename
     argv = [*argv, "--session-id", "project-a"]
-    monkeypatch.setattr("agent.loop.chat_stream", streamed(session_chat()))
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(session_chat()))
     monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n/exit\n"))
     assert main(argv) == 0
     monkeypatch.setattr("sys.stdin", StringIO("Add 3 to the previous result.\n/exit\n"))
@@ -334,14 +334,14 @@ def test_ctrl_c_keeps_completed_database_steps_for_resume(tmp_path, monkeypatch,
         if messages[-1]["role"] == "tool":
             raise KeyboardInterrupt
         return respond(messages=messages, **kwargs)
-    monkeypatch.setattr("agent.builtin_tools.add", add)
-    monkeypatch.setattr("agent.loop.chat_stream", streamed(interrupt_after_tool))
+    monkeypatch.setattr("agent.tools.builtin.add", add)
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(interrupt_after_tool))
     monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n"))
     argv = ["--session-db", str(path), "--session-id", "interrupted"]
     assert main(argv) == 0  # back at the prompt, then the input ends
     with SQLiteSession(path, "interrupted") as session:
         assert session.get_items()[-1]["role"] == "tool"
-    monkeypatch.setattr("agent.loop.chat_stream", streamed(session_chat()))
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(session_chat()))
     monkeypatch.setattr("sys.stdin", StringIO("/resume\n/exit\n"))
     assert main(argv) == 0
     assert "Agent> 5" in capsys.readouterr().out
@@ -352,7 +352,7 @@ def test_non_json_response_is_reported_and_the_chat_continues(tmp_path, monkeypa
     path = tmp_path / "conversation.json"
     replies = iter(['{"choices":[{"message":',
                     '{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}'])
-    monkeypatch.setattr("agent.loop.chat_stream", streamed(lambda **kwargs: next(replies)))
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(lambda **kwargs: next(replies)))
     monkeypatch.setattr("sys.stdin", StringIO("Hello\n/resume\n/exit\n"))
     assert main(["--session", str(path)]) == 0
     output = capsys.readouterr()
@@ -389,7 +389,7 @@ def test_failed_snapshot_save_is_reported_and_retried_after_the_next_request(tmp
             raise OSError("disk full")
         save(self, destination)
     monkeypatch.setattr(JSONSession, "save", flaky_save)
-    monkeypatch.setattr("agent.loop.chat_stream", streamed(session_chat()))
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(session_chat()))
     monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\nAdd 3 to the previous result.\n/exit\n"))
     assert main(["--session", str(path)]) == 0
     output = capsys.readouterr()
@@ -457,7 +457,7 @@ def test_slash_lines_that_are_not_commands_are_sent(line, sent, monkeypatch, cap
     def chat(messages, **kwargs):
         requests.append(messages[-1]["content"])
         return '{"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}'
-    monkeypatch.setattr("agent.loop.chat_stream", streamed(chat))
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(chat))
     monkeypatch.setattr("sys.stdin", StringIO(f"{line}\n/exit\n"))
     assert main([]) == 0
     assert requests == [sent]
@@ -465,7 +465,7 @@ def test_slash_lines_that_are_not_commands_are_sent(line, sent, monkeypatch, cap
 
 
 def test_command_with_arguments_is_refused_without_a_request(monkeypatch, capsys):
-    monkeypatch.setattr("agent.loop.chat_stream", streamed(lambda **kwargs: pytest.fail("must not reach the model")))
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(lambda **kwargs: pytest.fail("must not reach the model")))
     monkeypatch.setattr("sys.stdin", StringIO("/help me\n/exit\n"))
     assert main([]) == 0
     assert "/help takes no arguments" in capsys.readouterr().err
@@ -483,7 +483,7 @@ def test_compact_command(earlier, output, tmp_path, monkeypatch, capsys):
         session.add_items([message])
     session.save(path)
     summary = '{"choices":[{"message":{"role":"assistant","content":"Short summary."},"finish_reason":"stop"}]}'
-    monkeypatch.setattr("agent.runtime.chat", lambda **kwargs: summary)
+    monkeypatch.setattr("agent.model.client.chat", lambda **kwargs: summary)
     monkeypatch.setattr("sys.stdin", StringIO("/compact\n/exit\n"))
     assert main(["--session", str(path)]) == 0
     assert output in capsys.readouterr().out
@@ -498,7 +498,7 @@ def test_ctrl_c_during_compact_leaves_the_history_unchanged(tmp_path, monkeypatc
     session.save(path)
     def interrupt(**kwargs):
         raise KeyboardInterrupt
-    monkeypatch.setattr("agent.runtime.chat", interrupt)
+    monkeypatch.setattr("agent.model.client.chat", interrupt)
     monkeypatch.setattr("sys.stdin", StringIO("/compact\n/exit\n"))
     assert main(["--session", str(path)]) == 0
     assert "Interrupted; nothing was compacted." in capsys.readouterr().err
@@ -510,15 +510,13 @@ def test_interrupted_post_run_compaction_keeps_the_answer_without_suggesting_res
     session = JSONSession()
     session.add_items([{"role": "user", "content": "old " * 300}, {"role": "assistant", "content": "done " * 100}])
     session.save(path)
-    agent = Agent(model="test", context_window=2000)
-    monkeypatch.setattr(Agent, "from_files", lambda **kwargs: agent)
     def interrupt(**kwargs):
         raise KeyboardInterrupt
-    monkeypatch.setattr("agent.runtime.chat", interrupt)
-    monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: iter(
+    monkeypatch.setattr("agent.model.client.chat", interrupt)
+    monkeypatch.setattr("agent.model.client.chat_stream", lambda **kwargs: iter(
         chunks({"content": "ok"}, usage={"prompt_tokens": 1800, "completion_tokens": 1})))
     monkeypatch.setattr("sys.stdin", StringIO("Hello\n/exit\n"))
-    assert main(["--session", str(path)]) == 0
+    assert main(["--session", str(path), "--context-window", "2000"]) == 0
     output = capsys.readouterr()
     assert "Compacting older history..." in output.out
     assert output.err == "Compaction interrupted. The answer is kept.\n"
@@ -541,7 +539,7 @@ TOOL_CALL = {"tool_calls": [{"index": 0, "id": "c1", "type": "function",
 def test_reasoning_tool_calls_and_answers_are_shown_as_they_arrive(terminal, monkeypatch, capsys):
     replies = iter([chunks({"reasoning": "Need "}, {"reasoning": "the sum."}, TOOL_CALL, finish="tool_calls"),
                     chunks({"reasoning": "Done."}, {"content": "It is "}, {"content": "5."})])
-    monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: iter(next(replies)))
+    monkeypatch.setattr("agent.model.client.chat_stream", lambda **kwargs: iter(next(replies)))
     monkeypatch.setattr(sys.stdout, "isatty", lambda: terminal)
     monkeypatch.setattr("sys.stdin", StringIO("Compute 2 + 3.\n/exit\n"))
     assert main(["--session-id", "t"]) == 0
@@ -558,7 +556,7 @@ def test_tool_results_are_labelled_for_their_calls(monkeypatch, capsys):
     calls = [TOOL_CALL["tool_calls"][0], {"index": 1, "id": "c2", "type": "function", "function": {
         "name": "add", "arguments": '{"a":4,"b":5}'}}]
     replies = iter([chunks({"tool_calls": calls}, finish="tool_calls"), chunks({"content": "Done."})])
-    monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: iter(next(replies)))
+    monkeypatch.setattr("agent.model.client.chat_stream", lambda **kwargs: iter(next(replies)))
     monkeypatch.setattr("sys.stdin", StringIO("Run both tools.\n/exit\n"))
     assert main([]) == 0
     assert ('[tool 1] add({"a":2,"b":3})\n'
@@ -569,7 +567,7 @@ def test_tool_results_are_labelled_for_their_calls(monkeypatch, capsys):
 def test_a_stream_that_fails_midway_ends_its_line_before_the_error(monkeypatch, capsys):
     error = {"error": {"code": 502, "message": "upstream died"}}
     lines = chunks({"content": "It is"})[:2] + [f"data: {json.dumps(error)}", ""]
-    monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: iter(lines))
+    monkeypatch.setattr("agent.model.client.chat_stream", lambda **kwargs: iter(lines))
     monkeypatch.setattr("sys.stdin", StringIO("Hello\n/exit\n"))
     assert main(["--session-id", "t"]) == 0
     output = capsys.readouterr()
@@ -587,11 +585,11 @@ def test_automatic_compaction_is_reported(tmp_path, monkeypatch, capsys):
     def summarize(**kwargs):
         assert "Compacting older history..." in capsys.readouterr().out
         return summary
-    monkeypatch.setattr("agent.runtime.chat", summarize)
+    monkeypatch.setattr("agent.model.client.chat", summarize)
     def unexpected_lookup(*args, **kwargs):
         pytest.fail("explicit window was ignored")
-    monkeypatch.setattr("agent.runtime.context_window", unexpected_lookup)
-    monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: iter(
+    monkeypatch.setattr("agent.model.client.context_window", unexpected_lookup)
+    monkeypatch.setattr("agent.model.client.chat_stream", lambda **kwargs: iter(
         chunks({"content": "ok"}, usage={"prompt_tokens": 900, "completion_tokens": 1})))
     monkeypatch.setattr("sys.stdin", StringIO("Hello\n/exit\n"))
     assert main(["--session", str(path), "--context-window", "1000"]) == 0
@@ -608,7 +606,7 @@ def command_reply(line):
 @pytest.mark.parametrize("answer, runs", [("y", True), ("YES", True), ("n", False), ("", False), (None, False)])
 def test_commands_without_a_sandbox_ask_first(answer, runs, tmp_path, monkeypatch, capsys):
     replies = command_reply("echo hi > made")
-    monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: iter(next(replies)))
+    monkeypatch.setattr("agent.model.client.chat_stream", lambda **kwargs: iter(next(replies)))
     answered = "" if answer is None else f"{answer}\n/exit\n"  # None: input ends at the prompt
     monkeypatch.setattr("sys.stdin", StringIO("Make a file.\n" + answered))
     assert main(["--sandbox", "none", "--workspace", str(tmp_path), "--write"]) == 0
@@ -626,7 +624,7 @@ def test_a_resumed_request_asks_before_running_commands(tmp_path, monkeypatch, c
     session.add_items([{"role": "user", "content": "Make a file."}])  # left unanswered
     session.save(path)
     replies = command_reply("echo hi > made")
-    monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: iter(next(replies)))
+    monkeypatch.setattr("agent.model.client.chat_stream", lambda **kwargs: iter(next(replies)))
     monkeypatch.setattr("sys.stdin", StringIO("/resume\nn\n/exit\n"))
     assert main(["--sandbox", "none", "--workspace", str(tmp_path), "--session", str(path)]) == 0
     out = capsys.readouterr().out
@@ -646,9 +644,9 @@ class Isolated(Sandbox):
 def test_an_isolated_sandbox_runs_commands_without_asking(tmp_path, monkeypatch, capsys):
     Isolated.closed = 0
     chosen = []
-    monkeypatch.setattr("agent.__main__.choose", lambda name, **kwargs: chosen.append((name, kwargs)) or Isolated())
+    monkeypatch.setattr("agent.cli.choose", lambda name, **kwargs: chosen.append((name, kwargs)) or Isolated())
     replies = command_reply("echo hi")
-    monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: iter(next(replies)))
+    monkeypatch.setattr("agent.model.client.chat_stream", lambda **kwargs: iter(next(replies)))
     monkeypatch.setattr("sys.stdin", StringIO("Say hi.\n/exit\n"))
     assert main(["--workspace", str(tmp_path), "--sandbox", "docker", "--docker-image", "alpine:3"]) == 0
     assert chosen == [("docker", {"docker_image": "alpine:3"})]
@@ -659,9 +657,9 @@ def test_an_isolated_sandbox_runs_commands_without_asking(tmp_path, monkeypatch,
 
 
 def test_network_access_makes_every_command_ask(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr("agent.__main__.choose", lambda name, **kwargs: Isolated())
+    monkeypatch.setattr("agent.cli.choose", lambda name, **kwargs: Isolated())
     replies = command_reply("echo hi")
-    monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: iter(next(replies)))
+    monkeypatch.setattr("agent.model.client.chat_stream", lambda **kwargs: iter(next(replies)))
     monkeypatch.setattr("sys.stdin", StringIO("Say hi.\nn\n/exit\n"))
     assert main(["--workspace", str(tmp_path), "--network", "--write"]) == 0
     out = capsys.readouterr().out
@@ -674,10 +672,10 @@ class Filtering(Isolated):
 
 
 def test_allowed_domains_run_commands_without_asking(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr("agent.__main__.choose", lambda name, **kwargs: Filtering())
+    monkeypatch.setattr("agent.cli.choose", lambda name, **kwargs: Filtering())
     requests = []
     replies = command_reply("echo hi")
-    monkeypatch.setattr("agent.loop.chat_stream", lambda **kwargs: requests.append(kwargs) or iter(next(replies)))
+    monkeypatch.setattr("agent.model.client.chat_stream", lambda **kwargs: requests.append(kwargs) or iter(next(replies)))
     monkeypatch.setattr("sys.stdin", StringIO("Say hi.\n/exit\n"))
     assert main(["--workspace", str(tmp_path), "--allow-domain", "PyPI.org", "--allow-domain", "*.github.com"]) == 0
     out = capsys.readouterr().out
@@ -688,7 +686,7 @@ def test_allowed_domains_run_commands_without_asking(tmp_path, monkeypatch, caps
 
 
 def test_hidden_paths_are_announced(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr("agent.__main__.choose", lambda name, **kwargs: Isolated())
+    monkeypatch.setattr("agent.cli.choose", lambda name, **kwargs: Isolated())
     monkeypatch.setattr("sys.stdin", StringIO("/exit\n"))
     monkeypatch.setenv("HOME", str(tmp_path))
     assert main(["--workspace", str(tmp_path / ".."), "--deny-read", "~/.ssh"]) == 0
@@ -718,9 +716,9 @@ def test_a_sandbox_that_cannot_be_used_stops_the_cli(argv, message, monkeypatch,
 
 
 def test_commands_are_not_offered_on_windows(monkeypatch, capsys):
-    monkeypatch.setattr("agent.command.AVAILABLE", False)
+    monkeypatch.setattr("agent.tools.shell.command.AVAILABLE", False)
     requests = []
-    monkeypatch.setattr("agent.loop.chat_stream",
+    monkeypatch.setattr("agent.model.client.chat_stream",
                         lambda **kwargs: requests.append(kwargs) or iter(chunks({"content": "ok"})))
     monkeypatch.setattr("sys.stdin", StringIO("Hi\n/exit\n"))
     assert main([]) == 0
@@ -730,7 +728,7 @@ def test_commands_are_not_offered_on_windows(monkeypatch, capsys):
 
 def test_the_sandbox_is_closed_when_the_cli_is_interrupted(monkeypatch):
     Isolated.closed = 0
-    monkeypatch.setattr("agent.__main__.choose", lambda name, **kwargs: Isolated())
+    monkeypatch.setattr("agent.cli.choose", lambda name, **kwargs: Isolated())
 
     def interrupt(*args):
         raise KeyboardInterrupt
@@ -744,7 +742,7 @@ def test_a_request_too_large_for_the_window_suggests_compacting(monkeypatch, cap
     from agent.errors import status_error
     def refuse(**kwargs):
         raise status_error(400, "maximum context length is 8192 tokens. However, you requested about 9000 tokens")
-    monkeypatch.setattr("agent.loop.chat_stream", refuse)
+    monkeypatch.setattr("agent.model.client.chat_stream", refuse)
     monkeypatch.setattr("sys.stdin", StringIO("Hello\n/exit\n"))
     assert main([]) == 0
     err = capsys.readouterr().err
@@ -763,8 +761,8 @@ def test_subagents_flag_lets_the_agent_delegate_and_reports_when_a_child_stops(m
                    calling("wait_agent", {"id": "agent-1", "timeout": 5}),
                    '{"choices":[{"message":{"role":"assistant","content":"The child says 42."},'
                    '"finish_reason":"stop"}]}'])
-    monkeypatch.setattr("agent.loop.chat_stream", streamed(lambda **kwargs: next(parent)))
-    monkeypatch.setattr("agent.loop.chat", lambda **kwargs: (  # the child runs without streaming
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(lambda **kwargs: next(parent)))
+    monkeypatch.setattr("agent.model.client.chat", lambda **kwargs: (  # the child runs without streaming
         '{"choices":[{"message":{"role":"assistant","content":"42"},"finish_reason":"stop"}]}'))
     monkeypatch.setattr("sys.stdin", StringIO("Delegate it.\n/exit\n"))
     assert main(["--subagents"]) == 0
@@ -785,8 +783,8 @@ def subagent_cli(monkeypatch, parent_replies):
     def child(**kwargs):
         time.sleep(0.3)  # still running when the parent's turn ends
         return calling("add", {"a": 2, "b": 3})
-    monkeypatch.setattr("agent.loop.chat_stream", streamed(parent))
-    monkeypatch.setattr("agent.loop.chat", child)
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(parent))
+    monkeypatch.setattr("agent.model.client.chat", child)
 
 
 def test_cancel_command_stops_running_subagents(monkeypatch, capsys):
@@ -819,7 +817,7 @@ def test_mcp_servers_offer_their_tools_and_each_call_asks(tmp_path, monkeypatch,
     config.write_text(json.dumps({"mcpServers": {"example": {"command": sys.executable, "args": [str(server)]}}}))
     replies = iter([calling("mcp__example__word_count", {"text": "one two three"}),
                     '{"choices":[{"message":{"role":"assistant","content":"Three."},"finish_reason":"stop"}]}'])
-    monkeypatch.setattr("agent.loop.chat_stream", streamed(lambda **kwargs: next(replies)))
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(lambda **kwargs: next(replies)))
     monkeypatch.setattr("sys.stdin", StringIO("Count them.\ny\n/exit\n"))
     assert main(["--mcp", str(config)]) == 0
     out = capsys.readouterr().out
@@ -839,8 +837,8 @@ def test_subagents_get_no_tool_that_always_needs_approval(tmp_path, monkeypatch,
     def child(**kwargs):
         offered.extend(tool["function"]["name"] for tool in kwargs.get("tools", []))
         return '{"choices":[{"message":{"role":"assistant","content":"HI"},"finish_reason":"stop"}]}'
-    monkeypatch.setattr("agent.loop.chat_stream", streamed(lambda **kwargs: next(parent)))
-    monkeypatch.setattr("agent.loop.chat", child)
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(lambda **kwargs: next(parent)))
+    monkeypatch.setattr("agent.model.client.chat", child)
     monkeypatch.setattr("sys.stdin", StringIO("Delegate it.\n/exit\n"))
     assert main(["--mcp", str(config), "--subagents"]) == 0
     # word_count is read-only on a trusted server; shout always asks, so the child never sees it

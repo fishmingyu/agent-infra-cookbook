@@ -88,6 +88,6 @@ releases its HTTP connection, including when you stop reading early.
   API failures raise `APIError` subclasses; malformed responses raise
   `ExtractionError`. Missing usage fields are displayed as `?` in summaries.
 
-Read [client.py](../agent/client.py) for requests and retries,
-[extract.py](../agent/extract.py) for parsing, and [stream.py](../agent/stream.py)
+Read [client.py](../agent/model/client.py) for requests and retries,
+[extract.py](../agent/model/extract.py) for parsing, and [stream.py](../agent/model/stream.py)
 for SSE assembly. The next step is [Phase 2: Tools](phase2-tools.md).

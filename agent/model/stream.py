@@ -17,7 +17,7 @@ from itertools import chain
 from typing import Iterable, Iterator
 
 from agent.errors import APIConnectionError, ExtractionError
-from agent.extract import as_object, content_text, first_choice, parse, raise_error, reasoning_text, refusal_text
+from agent.model.extract import as_object, content_text, first_choice, parse, raise_error, reasoning_text, refusal_text
 
 
 def iter_sse_data(lines: Iterable[str]) -> Iterator[str]:

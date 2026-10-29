@@ -154,7 +154,7 @@ every host. Only bwrap and Seatbelt support it; `command_tool()` refuses
 domains with `none`, which cannot confine anything, and with Docker.
 
 The command gets no network of its own. Instead a proxy on the host,
-[proxy.py](../../agent/proxy.py), started on the first command and stopped by
+[proxy.py](../../agent/tools/shell/proxy.py), started on the first command and stopped by
 `sandbox.close()`, reads the host from each request before connecting:
 `CONNECT host:port` for HTTPS and other tunnels, `GET http://host/...` for
 plain HTTP, which it forwards with `Connection: close` so that every request
@@ -169,7 +169,7 @@ How the command reaches the proxy differs:
 
 | Sandbox | Route to the proxy |
 |---|---|
-| bwrap | The network namespace has only a loopback interface. The proxy also listens on a Unix socket in a private temporary directory, mounted read-only into the sandbox; [bridge.py](../../agent/bridge.py) starts first in the sandbox, before the seccomp filter, listens on `127.0.0.1:3128` and copies each connection to that socket, as sandbox-runtime does with socat. |
+| bwrap | The network namespace has only a loopback interface. The proxy also listens on a Unix socket in a private temporary directory, mounted read-only into the sandbox; [bridge.py](../../agent/tools/shell/bridge.py) starts first in the sandbox, before the seccomp filter, listens on `127.0.0.1:3128` and copies each connection to that socket, as sandbox-runtime does with socat. |
 | Seatbelt | The proxy listens on a free port on `127.0.0.1`, and the profile allows `network-outbound` to `localhost` on that port only. |
 
 Allowing a domain trusts it with everything a command can read. A command
@@ -209,7 +209,7 @@ and some sockets lead out of any sandbox: a session bus can start commands on
 the host (`systemd-run --user`), `docker.sock` can start containers, and WSL's
 interop starts Windows programs such as `cmd.exe`. As in Codex and
 sandbox-runtime, the command therefore starts under a seccomp filter,
-[seccomp.py](../../agent/seccomp.py), that makes `socket(AF_UNIX, ...)` fail
+[seccomp.py](../../agent/tools/shell/seccomp.py), that makes `socket(AF_UNIX, ...)` fail
 with `EPERM`, wherever the socket is:
 
 | System call | Under the filter |

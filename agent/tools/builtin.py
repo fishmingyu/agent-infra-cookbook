@@ -2,7 +2,7 @@
 
 import math
 
-from agent.web import get_json, get_text
+from agent.tools.web import get_json, get_text
 
 
 def _finite(*values) -> None:

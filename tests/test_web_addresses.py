@@ -1,4 +1,4 @@
-"""The web tools reach only public addresses; see agent/web.py."""
+"""The web tools reach only public addresses; see agent/tools/web.py."""
 
 import json
 import os
@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from agent import APIConnectionError, Tool, ToolRegistry, get_text
-from agent.web import BlockedAddressError, blocked_reason
+from agent.tools.web import BlockedAddressError, blocked_reason
 
 PRIVATE = "not a public address"
 METADATA = "a link-local or cloud metadata address"
@@ -65,8 +65,8 @@ def resolve(monkeypatch):
     def create_connection(*args, **kwargs):
         pytest.fail("a refused address must not be connected to")
 
-    monkeypatch.setattr("agent.web.socket.getaddrinfo", getaddrinfo)
-    monkeypatch.setattr("agent.web.socket.create_connection", create_connection)
+    monkeypatch.setattr("agent.tools.web.socket.getaddrinfo", getaddrinfo)
+    monkeypatch.setattr("agent.tools.web.socket.create_connection", create_connection)
     return answers
 
 

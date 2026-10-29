@@ -7,6 +7,7 @@ import pytest
 
 from agent import DEFAULT_MODEL, Agent, ConfigError, Tool, ToolRegistry
 from agent.runtime import DEFAULT_SYSTEM_PROMPT_PATH
+from agent.model.client import ScriptedClient
 
 
 @pytest.fixture
@@ -14,7 +15,7 @@ def files(tmp_path):
     tools = tmp_path / "tools.json"
     prompt = tmp_path / "system.md"
     tools.write_text(json.dumps([{"name": "sum", "description": "Add", "parameters": {},
-                                 "handler": "agent.builtin_tools:add"}]))
+                                 "handler": "agent.tools.builtin:add"}]))
     prompt.write_text("Custom system instructions.\n")
     return tools, prompt
 
@@ -52,8 +53,8 @@ def test_loaded_files_reach_loop_and_are_read_only_at_startup(files, tmp_path, m
         return reply("5")
     tools.unlink()
     prompt.unlink()
-    assert agent.run("Add 2 and 3.", chat_fn=respond).content == "5"
-    assert agent.run("Another task", chat_fn=lambda **kwargs: reply()).content == "done"
+    assert agent.run("Add 2 and 3.", client=ScriptedClient(respond)).content == "5"
+    assert agent.run("Another task", client=ScriptedClient(lambda **kwargs: reply())).content == "done"
 
 
 def test_complete_override_reads_no_files(tmp_path):
@@ -71,7 +72,7 @@ def test_empty_direct_configuration_needs_no_files(monkeypatch):
         assert messages == [{"role": "user", "content": "Task"}]
         assert "tools" not in kwargs
         return reply()
-    assert agent.run("Task", chat_fn=respond).content == "done"
+    assert agent.run("Task", client=ScriptedClient(respond)).content == "done"
 
 
 def test_partial_overrides_skip_only_the_replaced_file(files, tmp_path):

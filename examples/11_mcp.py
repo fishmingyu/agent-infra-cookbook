@@ -9,8 +9,8 @@ import json
 from pathlib import Path
 import sys
 
-from agent import Agent
-from agent.mcp import McpServer
+from agent import Agent, ScriptedClient
+from agent.tools.mcp import StdioServer
 from examples._common import print_agent_result
 
 SERVER = Path(__file__).with_name("mcp_server.py")
@@ -33,7 +33,7 @@ def scripted(**kwargs):
     return json.dumps({"model": "offline", "choices": [{"message": message, "finish_reason": "tool_calls"}]})
 
 
-server = McpServer("example", sys.executable, [str(SERVER)], trusted=True)
+server = StdioServer("example", sys.executable, [str(SERVER)], trusted=True)
 server.start()
 try:
     print(f"server: {server.server_info['name']} {server.server_info['version']}, protocol {server.protocol_version}")
@@ -41,7 +41,7 @@ try:
         print(f"tool: {tool.name}" + ("  (asks first)" if tool.needs_approval else ""))
     agent = Agent(tools=server.tools(), compact_at=None)
     result = agent.run("Count the words of 'the quick brown fox', then shout done.",
-                       approve=approve, chat_fn=scripted)
+                       approve=approve, client=ScriptedClient(scripted))
 finally:
     server.close()
 print("asked to approve:", asked)
