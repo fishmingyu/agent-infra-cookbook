@@ -39,7 +39,6 @@ class McpServers:
         if len(set(names)) != len(names):
             raise ValueError("MCP server names must be distinct")
         self.servers = list(servers)
-        self._offered: set[str] = set()  # every tool name these servers have offered, to replace on update()
 
     @classmethod
     def from_file(cls, path: str | Path) -> "McpServers":
@@ -81,24 +80,30 @@ class McpServers:
         return self
 
     def tools(self) -> list[Tool]:
-        tools = [tool for server in self.servers for tool in server.tools()]
-        self._offered |= {tool.name for tool in tools}
-        return tools
+        return [tool for server in self.servers for tool in server.tools()]
 
     def update(self, tools: ToolRegistry) -> ToolRegistry:
-        """`tools` with these servers' current tools in place of those they offered before, after listing
-        again the servers that announced a change. For a hook's `before_request`; see docs/phase5-mcp.md."""
+        """`tools` with these servers' tools as they are now, after listing again the servers that announced
+        a change. For a hook's `before_request`; see docs/phase5-mcp.md.
+
+        A registry that holds every tool a server offered at its start gets all its current tools, new ones
+        included; one that holds some, as a hook that offers fewer leaves it, keeps only those that remain.
+        """
+        held = {tool.name for tool in tools}
+        kept = [tool for tool in tools if not any(tool.name in server.offered for server in self.servers)]
         for server in self.servers:
+            if not held & server.offered:
+                continue  # none of its tools were offered here
+            every = server.started_with <= held
             server.refresh()
-        offered = set(self._offered)
-        current = self.tools()
-        return ToolRegistry([*(tool for tool in tools if tool.name not in offered), *current],
-                            max_result_bytes=tools.max_result_bytes)
+            kept += [tool for tool in server.tools() if every or tool.name in held]
+        return ToolRegistry(kept, max_result_bytes=tools.max_result_bytes)
 
     def resource_tools(self) -> list[Tool]:
         """list_mcp_resources and read_mcp_resource, when a server offers resources; none otherwise.
 
-        Reading a resource has no effects, so neither tool needs approval.
+        They need approval as an untrusted server's tools do: the server decides what reading does,
+        and the model chooses what to send it. A trusted server's resources are read without asking.
         """
         servers = {server.name: server for server in self.servers if "resources" in server.capabilities}
         if not servers:
@@ -120,14 +125,19 @@ class McpServers:
                 raise ValueError("uri must be a nonempty string")
             return chosen(server).read_resource(uri)
 
+        def asks(arguments: dict) -> bool:
+            named = arguments.get("server")
+            chosen = [servers[named]] if named in servers else [] if named is not None else list(servers.values())
+            return not chosen or not all(server.trusted for server in chosen)
+
         names = {"type": "string", "enum": list(servers)}
         return [Tool("list_mcp_resources", "List the resources MCP servers offer: files, records or documents "
                      "you can read with read_mcp_resource.",
                      {"type": "object", "properties": {"server": names}, "additionalProperties": False},
-                     list_resources),
+                     list_resources, asks),
                 Tool("read_mcp_resource", "Read one resource of an MCP server by its uri.",
                      {"type": "object", "properties": {"server": names, "uri": {"type": "string"}},
-                      "required": ["server", "uri"], "additionalProperties": False}, read_resource)]
+                      "required": ["server", "uri"], "additionalProperties": False}, read_resource, asks)]
 
     def prompts(self) -> list[tuple[str, dict]]:
         """Each server's prompts, as (server name, prompt) pairs."""

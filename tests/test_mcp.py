@@ -130,6 +130,34 @@ def test_a_server_that_keeps_crashing_is_given_up(started):
         server.call("echo", {"text": "hi"})
 
 
+def test_a_restart_that_fails_after_its_handshake_neither_hangs_nor_ends_the_server(started, tmp_path):
+    server = started(env={"FAKE_STARTS": tmp_path / "starts"})
+    with pytest.raises(McpError, match="exited"):
+        server.call("crash", {})
+    time.sleep(0.1)
+    with pytest.raises(McpError):  # the second process exits after initialize, while it is listed
+        server.call("echo", {"text": "hi"})
+    time.sleep(0.3)
+    assert server.call("echo", {"text": "again"}) == "again" and server.restarts == 2
+
+
+def test_requests_wait_until_a_restart_has_shaken_hands(started, tmp_path):
+    log = tmp_path / "log"
+    server = started(env={"FAKE_LOG": log})
+    with pytest.raises(McpError, match="exited"):
+        server.call("crash", {})
+    time.sleep(0.1)
+    log.write_text("")
+    threads = [threading.Thread(target=server.call, args=("echo", {"text": str(n)})) for n in range(3)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(5)
+    methods = [message.get("method") for message in logged(log)]
+    assert methods[:4] == ["server/discover", "initialize", "notifications/initialized", "tools/list"]
+    assert methods.count("tools/call") == 3 and methods.count("initialize") == 1 and server.restarts == 1
+
+
 def test_a_closed_server_is_not_started_again(started):
     server = started()
     server.close()
@@ -145,6 +173,15 @@ def test_a_new_tool_list_is_fetched_on_refresh(started):
         time.sleep(0.01)
     assert server.refresh() and not server.changed and "mcp__fake__added" in by_name(server)
     assert not server.refresh()  # nothing new since
+
+
+def test_update_keeps_a_registry_that_offers_fewer_tools_narrow(started):
+    server = started()
+    narrow = ToolRegistry([tool for tool in server.tools() if tool.name == "mcp__fake__echo"])  # from the server
+    servers = McpServers([server])
+    server.call("grow", {})
+    time.sleep(0.2)
+    assert [tool.name for tool in servers.update(narrow)] == ["mcp__fake__echo"]
 
 
 def test_update_puts_the_servers_current_tools_in_a_registry(started):
@@ -168,17 +205,23 @@ def test_resources_are_listed_and_read(started):
 
 
 def test_the_model_reads_resources_through_two_tools(started):
-    servers = McpServers([started()])
+    servers = McpServers([started(trusted=True)])
     tools = ToolRegistry(servers.resource_tools())
     def call(name, arguments):
         message = tools.execute({"id": "1", "type": "function", "function": {
-            "name": name, "arguments": json.dumps(arguments)}})
+            "name": name, "arguments": json.dumps(arguments)}}, lambda call: True)  # asked only when unknown
         return message["content"]
     listed = json.loads(call("list_mcp_resources", {}))
     assert listed[0] == {"server": "fake", "uri": "note://readme", "name": "readme", "mimeType": "text/plain"}
     assert call("read_mcp_resource", {"server": "fake", "uri": "note://readme"}) == "Read me first."
     assert "no MCP server other offers resources" in call("read_mcp_resource", {"server": "other", "uri": "x"})
-    assert not any(tool.needs_approval for tool in tools)
+
+
+def test_an_untrusted_servers_resources_are_read_only_after_approval(started):
+    tools = ToolRegistry(McpServers([started()]).resource_tools())
+    message = tools.execute({"id": "1", "type": "function", "function": {
+        "name": "read_mcp_resource", "arguments": json.dumps({"server": "fake", "uri": "note://readme"})}})
+    assert json.loads(message["content"])["error"]["type"] == "Rejected"
 
 
 def test_a_server_without_resources_or_prompts_offers_none(started):

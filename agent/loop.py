@@ -13,7 +13,7 @@ from typing import Callable, Generator, Iterable, Iterator
 from agent.errors import APIError, AgentError, Cancelled, ExtractionError, MaxTurnsExceeded
 from agent.messages import model_messages, notice
 from agent.model.client import Client, ModelClient
-from agent.model.output import parse_output, response_format
+from agent.model.output import check_schema, parse_output, response_format
 from agent.model.response import Response, respond
 from agent.tools.registry import ToolRegistry
 
@@ -110,7 +110,8 @@ class Loop:
     def __init__(self, model: str, tools: ToolRegistry, *, stream: bool, client: ModelClient | None = None,
                  max_turns: int = 10,
                  approve: Callable[[dict], bool] | None = None, cancel=None, hooks: Iterable[Hook] = (),
-                 context=None, output_schema: dict | None = None, prepare: Callable | None = None, inbox: Callable[[], list[dict]] | None = None,
+                 context=None, output_schema: dict | None = None, prepare: Callable | None = None,
+                 inbox: Callable[[], list[dict]] | None = None,
                  on_messages: Callable[[list[dict]], None] | None = None, **params):
         if max_turns < 1:
             raise ValueError("max_turns must be a positive integer")  # no request would be made, nor an answer
@@ -121,8 +122,9 @@ class Loop:
         self.max_turns, self.approve, self.cancel = max_turns, approve, cancel
         self.hooks, self.context, self.output_schema = list(hooks), context, output_schema
         self.prepare, self.inbox, self.on_messages = prepare, inbox, on_messages
-        if output_schema is not None and "response_format" not in params:
-            params["response_format"] = response_format(output_schema)
+        if output_schema is not None:
+            check_schema(output_schema)  # a reference the check cannot follow would let any answer pass
+            params.setdefault("response_format", response_format(output_schema))
         self.params = params
         self._stage: str | None = None  # "check" or "approval": an interrupt there means the call did not run
 
@@ -142,7 +144,9 @@ class Loop:
                         try:
                             run.output = parse_output(response.content, self.output_schema)
                         except ValueError as error:  # the model answered, but not as asked: say what is wrong
-                            self._commit(run, [response.message, notice(f"{OUTPUT_CHECK}{error}. {ANSWER_AGAIN}")])
+                            sent_back = notice(f"{OUTPUT_CHECK}{error}. {ANSWER_AGAIN}")
+                            self._commit(run, [response.message, sent_back])
+                            yield {"type": "output_rejected", "message": sent_back}  # the text so far was not it
                             if turn == self.max_turns:
                                 raise MaxTurnsExceeded(self.max_turns) from error
                             continue
