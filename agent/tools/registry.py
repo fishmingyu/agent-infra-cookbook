@@ -130,7 +130,8 @@ class ToolRegistry:
         `check(name, arguments)` sees each call that names a known tool with object
         arguments; a reason it returns refuses the call before approval. A tool that
         needs approval runs only when `approve(call)` returns True; otherwise, and
-        without `approve`, the model is told the call was rejected. Exceptions from
+        without `approve`, the model is told the call was rejected, with the reason
+        when `approve` returns one as a string. Exceptions from
         `check` and `approve`, such as KeyboardInterrupt at a prompt, propagate.
         While the tool runs, `cancel_requested()` reports whether `cancel` is set,
         and `run_context()` returns `context`.
@@ -149,9 +150,11 @@ class ToolRegistry:
         if refusal is not None:
             return _message(call, _bounded(json.dumps({"error": {"type": "Refused", "message": refusal}},
                                                       ensure_ascii=False), self.max_result_bytes))
-        if tool._requires_approval(arguments) and (approve is None or approve(call) is not True):
-            reason = NO_APPROVER if approve is None else "rejected by user"
-            return _message(call, json.dumps({"error": {"type": "Rejected", "message": reason}}))
+        if tool._requires_approval(arguments):
+            answer = approve(call) if approve is not None else NO_APPROVER
+            if answer is not True:
+                reason = answer if isinstance(answer, str) and answer else "rejected by user"
+                return _message(call, json.dumps({"error": {"type": "Rejected", "message": reason}}))
         tokens = _cancel.set(cancel), _context.set(context)
         try:
             result = tool.function(**arguments)

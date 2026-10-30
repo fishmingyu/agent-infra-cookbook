@@ -47,6 +47,22 @@ def test_an_answer_that_does_not_match_says_where(text, problem):
     assert problem in str(error.value)
 
 
+@pytest.mark.parametrize("ref", ["#/$defs/persn", "#/components/person", "https://example.com/person.json"])
+def test_a_reference_the_check_cannot_follow_stops_the_run_before_it_starts(ref):
+    schema = {"type": "object", "properties": {"manager": {"$ref": ref}}, "$defs": {"person": {"type": "object"}}}
+    client = scripted('{"manager": 1}')
+    with pytest.raises(ValueError, match="does not lead to an entry of \\$defs or definitions"):
+        run_agent([{"role": "user", "content": "Who?"}], "m", ToolRegistry(), client=client, output_schema=schema)
+    assert client.requests == []
+
+
+def test_definitions_are_followed_as_well_as_defs():
+    schema = {"type": "object", "properties": {"manager": {"$ref": "#/definitions/person"}},
+              "definitions": {"person": {"type": "object", "required": ["name"]}}}
+    with pytest.raises(ValueError, match=r"\$.manager is missing name"):
+        parse_output('{"manager": {}}', schema)
+
+
 def test_true_is_not_one():
     assert parse_output("1", {"const": 1}) == 1 and parse_output("1.0", {"enum": [1]}) == 1.0
     with pytest.raises(ValueError):
@@ -92,7 +108,12 @@ def test_an_answer_that_does_not_match_is_sent_back_with_what_is_wrong(stream):
     client = scripted("Ada, 36.", '{"name": "Ada", "age": 36}')
     entry = stream_agent if stream else run_agent
     run = entry([{"role": "user", "content": "Who?"}], "m", ToolRegistry(), client=client, output_schema=CONTACT)
-    run = list(run)[-1]["result"] if stream else run
+    events = list(run) if stream else []
+    run = events[-1]["result"] if stream else run
+    if stream:  # the rejected text, then a mark, then the answer
+        kinds = [event["type"] for event in events]
+        assert kinds == ["content", "output_rejected", "content", "done"]
+        assert events[1]["message"] == run.messages[2]
     assert run.output == {"name": "Ada", "age": 36}
     assert [m["role"] for m in run.messages] == ["user", "assistant", "notice", "assistant"]
     assert run.messages[2]["content"].startswith("[Output check] the answer is not JSON")

@@ -894,3 +894,16 @@ def test_prompt_without_mcp_servers_says_how_to_get_them(monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", StringIO("/prompt\n/exit\n"))
     assert main([]) == 0
     assert "No MCP servers: start with --mcp FILE" in capsys.readouterr().err
+
+
+def test_ctrl_c_at_a_subagents_prompt_while_the_chat_waits_rejects_it_and_the_chat_goes_on(monkeypatch, capsys):
+    asked = []
+    def interrupted(self):
+        asked.append(True)
+        if len(asked) == 1:
+            raise KeyboardInterrupt  # as at "Approve agent-1's call?"
+        return 0
+    monkeypatch.setattr("agent.ext.subagents.Subagents.ask_pending", interrupted)
+    monkeypatch.setattr("sys.stdin", StringIO("/exit\n"))
+    assert main(["--subagents"]) == 0
+    assert "Rejected." in capsys.readouterr().err and len(asked) == 2

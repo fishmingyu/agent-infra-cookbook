@@ -166,19 +166,24 @@ subagents = Subagents([...], approve=approve, on_ask=lambda id, call: print(f"({
 
 `on_ask(id, call)` runs in the child's thread as the question is queued, so an
 interface can say that one waits. Questions are asked in the order the children
-asked them. Only `True` approves. A child waits at most 300 seconds
-(`APPROVAL_WAIT`), after which the call counts as rejected; a child cancelled
-while it waits stops with `Cancelled`. Ctrl+C at a child's prompt rejects that
-call and reaches the parent's run as usual.
+asked them. Only `True` approves; a string is the reason the model gets for the
+rejection. A question no one has begun to ask within 300 seconds
+(`APPROVAL_WAIT`) is withdrawn, and the call is rejected with "no one answered
+within 300 s"; once it is being asked, the child waits for the person. A child
+cancelled while it waits stops with `Cancelled` at once, and an answer given
+after that is ignored. Ctrl+C at a child's prompt rejects that call and
+propagates from where the question was asked: while the parent runs, it
+interrupts the run as usual; at the CLI's prompt, the chat goes on.
 
 ## CLI
 
 `python -m agent --subagents` lets the agent start copies of itself, with the
 same model, tools and system prompt, as the subagent `general`. A child's call
 that needs approval, such as one to an untrusted [MCP server](phase5-mcp.md), is
-announced as `(Subagent agent-1 asks to run mcp__example__shout; it is asked
-while the agent waits for it, or press Enter.)` and asked in the chat as
-`Approve agent-1's call? [y/N]`. When one stops,
+announced as `(Subagent agent-1 asks to run mcp__example__shout; you are asked
+when the agent waits for it or before its next request.)`, or, when the chat
+waits for your next line, `...; press Enter to answer.)`, and asked in the chat
+as `Approve agent-1's call? [y/N]`. When one stops,
 the CLI prints `(Subagent agent-1 completed; the agent receives its result with
 its next request.)`. After Ctrl+C it names the children still running, such as
 `1 subagent still running (agent-1); /cancel stops them.`; `/cancel` stops them

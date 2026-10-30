@@ -29,7 +29,7 @@ from agent.tools.registry import DEFAULT_MAX_RESULT_BYTES, Tool, run_context
 NOTIFICATION = "[Subagent finished] "  # starts each notification the parent receives
 MAX_WAIT = 600  # seconds wait_agent may block
 CLOSE_WAIT = 5  # seconds close() waits for each cancelled child
-APPROVAL_WAIT = 300  # seconds a child waits for an answer before its call counts as rejected
+APPROVAL_WAIT = 300  # seconds a child's question waits to be asked before its call counts as rejected
 POLL = 0.05  # seconds between checks while a child waits for an answer, or the parent for a child
 OWN_OPTIONS = ("session", "compact_after_run", "cancel")  # set for each child here; approve is its own option
 
@@ -298,9 +298,13 @@ class Subagents:
                 pass  # a display callback must not lose the child's result
 
 
-    def _asker(self, child: _Child) -> Callable[[dict], bool]:
-        """The child's `approve`: queue the call for the parent's thread and wait for its answer."""
-        def ask(call: dict) -> bool:
+    def _asker(self, child: _Child) -> Callable[[dict], bool | str]:
+        """The child's `approve`: queue the call for the parent's thread and wait for its answer.
+
+        A question no one has begun to ask within APPROVAL_WAIT is withdrawn and the call rejected;
+        once it is being asked, the child waits for the person. Either way, cancelling the child stops it.
+        """
+        def ask(call: dict) -> bool | str:
             question = _Question(child.id, call)
             with self._lock:
                 self._questions.append(question)
@@ -311,14 +315,16 @@ class Subagents:
                     pass  # a display callback must not lose the question
             deadline = time.monotonic() + APPROVAL_WAIT
             while not question.answered.wait(POLL):
-                stop = "cancelled" if child.cancel.is_set() else "unanswered" if time.monotonic() >= deadline else None
-                if stop is not None:
+                cancelled = child.cancel.is_set()
+                if cancelled or time.monotonic() >= deadline:
                     with self._lock:
-                        if question in self._questions:  # not being asked yet: withdraw it
+                        queued = question in self._questions
+                        if queued:  # not being asked yet: withdraw it
                             self._questions.remove(question)
-                            if stop == "cancelled":
-                                raise Cancelled(f"{child.id} was cancelled while it waited for approval")
-                            return False
+                    if cancelled:  # an answer the person still gives is ignored
+                        raise Cancelled(f"{child.id} was cancelled while it waited for approval")
+                    if queued:
+                        return f"no one answered within {APPROVAL_WAIT} s, so it did not run"
             return question.answer
         return ask
 

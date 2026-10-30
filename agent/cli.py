@@ -129,10 +129,11 @@ def _announce(record: dict) -> None:
           "request.)", file=sys.stderr, flush=True)
 
 
-def _announce_question(id: str, call: dict) -> None:
+def _announce_question(setup: "_Setup", id: str, call: dict) -> None:
     """Called from a subagent's thread when one of its calls waits for approval."""
-    print(f"\n(Subagent {id} asks to run {call['function']['name']}; it is asked while the agent waits for it, "
-          "or press Enter.)", file=sys.stderr, flush=True)
+    when = ("press Enter to answer" if setup.idle else
+            "you are asked when the agent waits for it or before its next request")
+    print(f"\n(Subagent {id} asks to run {call['function']['name']}; {when}.)", file=sys.stderr, flush=True)
 
 
 def _approve_for_child(id: str, call: dict) -> bool:
@@ -167,7 +168,12 @@ def _brief(content, limit: int = 80) -> str:
     return text if len(text) <= limit else text[:limit - 3] + "..."
 
 
-def _count(number: int, noun: str) -> str:
+def _count(listing, noun: str) -> str:
+    """How many `listing()` gives, as "2 tools"; a server that cannot list them still starts."""
+    try:
+        number = len(listing())
+    except McpError:
+        return f"{noun}s unavailable"
     return f"{number} {noun}{'' if number == 1 else 's'}"
 
 
@@ -357,6 +363,7 @@ class _Setup:
     mcp: McpServers | None = None
     subagents: Subagents | None = None
     session: Session | None = None
+    idle: bool = False  # the chat waits for the next line, so only Enter asks a subagent's question
 
     def close(self) -> bool:
         """Close everything; return whether a database conversation was stored, to print its command."""
@@ -396,9 +403,8 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
         tools += [*setup.mcp.tools(), *setup.mcp.resource_tools()]
         hooks.append(_McpTools(setup.mcp))
         for server in setup.mcp.servers:
-            counts = ", ".join(_count(len(found), kind)
-                               for found, kind in ((server.tools(), "tool"), (server.resources(), "resource"),
-                                                   (server.prompts(), "prompt")))
+            counts = ", ".join(_count(found, kind) for found, kind in (
+                (server.tools, "tool"), (server.resources, "resource"), (server.prompts, "prompt")))
             print(f"MCP server {server.name}: {counts}" + ("" if server.trusted else "; each tool call needs approval"))
     if args.memory is not None:
         memory = Memory(args.memory, needs_approval=True)
@@ -411,7 +417,8 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
         child = Agent(tools=tools, **settings)
         setup.subagents = Subagents([Subagent("general", "a copy of you with the same tools, for a separate task",
                                               child)], max_turns=args.max_turns, on_finish=_announce,
-                                    approve=_approve_for_child, on_ask=_announce_question)
+                                    approve=_approve_for_child,
+                                    on_ask=lambda id, call: _announce_question(setup, id, call))
         return Agent(tools=[*tools, *setup.subagents.tools()], inbox=setup.subagents.finished, **settings)
     return Agent(tools=tools, **settings)
 
@@ -432,13 +439,20 @@ def _chat(parser: argparse.ArgumentParser, args: argparse.Namespace, agent: Agen
     """Read lines until /exit or the end of input: local commands here, the rest go to the model."""
     print("Enter a message. Type /help for commands.")
     while True:
-        try:
-            if setup.subagents is not None:
+        if setup.subagents is not None:
+            try:
                 setup.subagents.ask_pending()  # the questions children asked while the chat waited
+            except KeyboardInterrupt:  # at a child's prompt: that call is rejected, the chat goes on
+                print("\nRejected.", file=sys.stderr)
+                continue
+        try:
+            setup.idle = True
             line = input("You> ")
         except EOFError:
             print()
             return
+        finally:
+            setup.idle = False
         if not line.strip():
             continue
         command = _command(line)
@@ -486,9 +500,11 @@ def _mcp_prompt(setup: _Setup, command: str) -> str | None:
         words = shlex.split(command)[1:]
         if not words:
             listed = setup.mcp.prompts()
-            for server, prompt in listed:
+            for server, prompt in listed:  # as the server wrote it, which may be malformed
+                arguments = prompt.get("arguments") if isinstance(prompt.get("arguments"), list) else []
                 names = ", ".join(argument["name"] + ("" if argument.get("required") else "?")
-                                  for argument in prompt.get("arguments") or [] if isinstance(argument, dict))
+                                  for argument in arguments
+                                  if isinstance(argument, dict) and isinstance(argument.get("name"), str))
                 print(f"  {server}:{prompt['name']}({names})  {prompt.get('description') or ''}".rstrip())
             if not listed:
                 print("The MCP servers offer no prompts.")

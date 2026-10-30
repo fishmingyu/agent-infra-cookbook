@@ -5,6 +5,7 @@ FAKE_PAGE     list the tools in pages of this size
 FAKE_VERSION  the protocol version to answer initialize with
 FAKE_SILENT   never answer initialize
 FAKE_PLAIN    offer tools only, no resources or prompts
+FAKE_STARTS   count each start in this file; the second exits right after answering initialize
 FAKE_MODERN   speak 2026-07-28: answer server/discover, not initialize, and require _meta;
               "unsupported" answers discover with a version this client does not speak
 """
@@ -31,6 +32,12 @@ RESOURCES = [{"uri": "note://readme", "name": "readme", "mimeType": "text/plain"
              {"uri": "note://logo", "name": "logo", "mimeType": "image/png"}]
 PROMPTS = [{"name": "review", "description": "Review a file", "arguments": [{"name": "path", "required": True}]}]
 write_lock = threading.Lock()
+STARTS = 0
+if os.environ.get("FAKE_STARTS"):
+    with open(os.environ["FAKE_STARTS"], "a+", encoding="utf-8") as counter:
+        counter.write("start\n")
+    with open(os.environ["FAKE_STARTS"], encoding="utf-8") as counter:
+        STARTS = len(counter.readlines())
 asked: dict = {}
 MODERN = os.environ.get("FAKE_MODERN")
 VERSION_KEY = "io.modelcontextprotocol/protocolVersion"
@@ -123,6 +130,9 @@ def handle(message: dict) -> None:
             capabilities |= {"resources": {}, "prompts": {}}
         result(id, {"protocolVersion": os.environ.get("FAKE_VERSION", message["params"]["protocolVersion"]),
                     "capabilities": capabilities, "serverInfo": {"name": "fake", "version": "1"}})
+        if STARTS == 2:  # a restart that fails after its handshake
+            time.sleep(0.2)
+            os._exit(4)
     elif method == "tools/list":
         size = int(os.environ.get("FAKE_PAGE", len(TOOLS)))
         start = int((message.get("params") or {}).get("cursor") or 0)

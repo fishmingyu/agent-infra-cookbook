@@ -111,6 +111,8 @@ class McpServer:
         self.protocol_version: str | None = None
         self.modern = False  # the server speaks 2026-07-28, so every request carries the metadata
         self.changed = False  # the server announced a new tool list that refresh() has not fetched yet
+        self.offered: set[str] = set()  # every registry name tools() has given, to replace on an update
+        self.started_with: set[str] = set()  # the names it offered when it started
         self._ids = itertools.count(1)
         self._pending: dict[int, Pending] = {}
         self._lock = threading.Lock()  # guards the pending table, and a stdio server's stdin
@@ -119,15 +121,19 @@ class McpServer:
     def start(self) -> None:
         """Connect, learn the server's protocol and list the tools, within `startup_timeout`."""
         self._open()
-        deadline = time.monotonic() + self.startup_timeout
         try:
-            self._handshake(deadline)
-            self._listed = self._list_tools(deadline)
-            if self.modern:
-                self._listen()
+            self._connect(time.monotonic() + self.startup_timeout)
         except BaseException:
             self.close()
             raise
+        self.started_with = {tool.name for tool in self.tools()}
+
+    def _connect(self, deadline: float) -> None:
+        """Learn the server's protocol and list its tools, once the connection is open."""
+        self._handshake(deadline)
+        self._listed = self._list_tools(deadline)
+        if self.modern:
+            self._listen()
 
     def tools(self) -> list[Tool]:
         """The server's tools as registry tools, named mcp__<server>__<tool>."""
@@ -135,7 +141,9 @@ class McpServer:
                   if (self.enabled_tools is None or tool["name"] in self.enabled_tools)
                   and tool["name"] not in self.disabled_tools]
         names: set[str] = set()
-        return [self._adapt(tool, names) for tool in listed]
+        tools = [self._adapt(tool, names) for tool in listed]
+        self.offered |= {tool.name for tool in tools}
+        return tools
 
     def refresh(self) -> bool:
         """List the tools again if the server announced a change; on failure keep the old list.
@@ -150,6 +158,9 @@ class McpServer:
         except McpError:
             self.changed = True  # try again next time
             return False
+        except BaseException:  # Ctrl+C or a cancelled run: the change is still to be fetched
+            self.changed = True
+            raise
         return True
 
     def resources(self) -> list[dict]:
