@@ -229,7 +229,7 @@ def test_children_cannot_have_children(child):
         Subagents([Subagent("nested", "d", inner)])
 
 
-@pytest.mark.parametrize("option", ["session", "cancel", "approve", "compact_after_run"])
+@pytest.mark.parametrize("option", ["session", "cancel", "compact_after_run"])
 def test_options_set_for_each_child_cannot_be_passed(option):
     with pytest.raises(ValueError, match=f"Subagents sets {option}"):
         Subagents([Subagent("general", "d", Agent(model="m"))], **{option: None})
@@ -350,3 +350,71 @@ def test_an_interrupt_after_the_answer_keeps_the_runs_subagent_records(streaming
         else:
             parent.run("Ask.", session=session, client=ScriptedClient(respond))
     assert [record["id"] for record in subagents.delivered] == ["agent-1"]
+
+
+def asks(ran):
+    return Tool("delete", "Delete a file", {}, lambda: ran.append("deleted") or "deleted", needs_approval=True)
+
+
+@pytest.mark.parametrize("answer", [True, False])
+def test_a_childs_call_is_approved_from_the_parents_thread_while_it_waits(answer):
+    ran, asked, told = [], [], []
+    def approve(id, call):
+        asked.append((id, call["function"]["name"], threading.current_thread() is threading.main_thread()))
+        return answer
+    subagents = team([asks(ran)], client=ScriptedClient(scripted(reply(calls=[("delete", {})]), reply("done"))),
+                     approve=approve, on_ask=lambda id, call: told.append(id))
+    parent = scripted(reply(calls=[("spawn_agent", {"agent": "general", "task": "Delete it."})]),
+                      reply(calls=[("wait_agent", {"id": "agent-1", "timeout": 5})]), reply("ok"))
+    Agent(model="parent", tools=subagents.tools(), inbox=subagents.finished).run("Go.", client=ScriptedClient(parent))
+    assert asked == [("agent-1", "delete", True)] and told == ["agent-1"]
+    child = results(subagents.delivered[0]["messages"])
+    assert (ran, child["delete"]) == ((["deleted"], "deleted") if answer else
+                                      ([], {"error": {"type": "Rejected", "message": "rejected by user"}}))
+
+
+def test_a_childs_question_is_asked_before_the_parents_next_request():
+    asked, waiting = [], threading.Event()
+    subagents = team([asks([])], client=ScriptedClient(scripted(reply(calls=[("delete", {})]), reply("done"))),
+                     approve=lambda id, call: asked.append(id) or True, on_ask=lambda id, call: waiting.set())
+    subagents.spawn("general", "Delete it.")
+    assert waiting.wait(5) and asked == []
+    subagents.finished()  # the parent's inbox, before its next request
+    assert asked == ["agent-1"]
+    assert subagents.wait("agent-1", timeout=5)["status"] == "completed"
+
+
+def test_an_unanswered_question_counts_as_rejected(monkeypatch):
+    monkeypatch.setattr("agent.ext.subagents.APPROVAL_WAIT", 0.2)
+    subagents = team([asks([])], client=ScriptedClient(scripted(reply(calls=[("delete", {})]), reply("done"))),
+                     approve=lambda id, call: True)
+    subagents.spawn("general", "Delete it.")
+    deadline = time.monotonic() + 5
+    while subagents.running() and time.monotonic() < deadline:  # no one asks in the meantime
+        time.sleep(0.01)
+    assert subagents.ask_pending() == 0
+    assert results(subagents.close()[0]["messages"])["delete"]["error"]["type"] == "Rejected"
+
+
+def test_a_child_cancelled_while_it_waits_stops():
+    waiting = threading.Event()
+    subagents = team([asks([])], client=ScriptedClient(scripted(reply(calls=[("delete", {})]))),
+                     approve=lambda id, call: True, on_ask=lambda id, call: waiting.set())
+    subagents.spawn("general", "Delete it.")
+    assert waiting.wait(5)
+    assert subagents.cancel("agent-1")["status"] == "cancelled"
+    assert subagents.ask_pending() == 0
+
+
+def test_ctrl_c_at_a_childs_prompt_rejects_its_call_and_reaches_the_parent():
+    waiting = threading.Event()
+    def interrupt(id, call):
+        raise KeyboardInterrupt
+    subagents = team([asks([])], client=ScriptedClient(scripted(reply(calls=[("delete", {})]), reply("done"))),
+                     approve=interrupt, on_ask=lambda id, call: waiting.set())
+    subagents.spawn("general", "Delete it.")
+    assert waiting.wait(5)
+    with pytest.raises(KeyboardInterrupt):
+        subagents.ask_pending()
+    assert subagents.wait("agent-1", timeout=5)["status"] == "completed"
+    assert results(subagents.delivered[0]["messages"])["delete"]["error"]["type"] == "Rejected"

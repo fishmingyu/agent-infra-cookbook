@@ -129,6 +129,24 @@ def _announce(record: dict) -> None:
           "request.)", file=sys.stderr, flush=True)
 
 
+def _announce_question(id: str, call: dict) -> None:
+    """Called from a subagent's thread when one of its calls waits for approval."""
+    print(f"\n(Subagent {id} asks to run {call['function']['name']}; it is asked while the agent waits for it, "
+          "or press Enter.)", file=sys.stderr, flush=True)
+
+
+def _approve_for_child(id: str, call: dict) -> bool:
+    """Ask, in the main thread, whether a subagent's call may run; only y or yes approves."""
+    function = call["function"]
+    print(f"\n[{id}] {function['name']}({function['arguments']})")
+    try:
+        answer = input(f"Approve {id}'s call? [y/N] ")
+    except EOFError:
+        print()
+        return False
+    return answer.strip().lower() in ("y", "yes")
+
+
 def _sandbox_status(sandbox: Sandbox, policy: Policy) -> str:
     if not sandbox.isolated:
         return f"Commands run without a sandbox in {policy.workspace}; each one needs approval."
@@ -305,7 +323,8 @@ def _parser() -> argparse.ArgumentParser:
                              "after you approve each, drops them with forget, and sees them in every request")
     parser.add_argument("--subagents", action="store_true",
                         help="let the agent start background copies of itself with spawn_agent, and wait for or "
-                             "cancel them; they cannot ask for approval, so they get no tool that always needs it")
+                             "cancel them; their calls that need approval are asked here, while the agent waits "
+                             "for them, before its next request, or when you press Enter")
     parser.add_argument("--docker-image", default=DEFAULT_DOCKER_IMAGE,
                         help=f"image for --sandbox docker (default: {DEFAULT_DOCKER_IMAGE})")
     return parser
@@ -377,10 +396,10 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
         settings["hooks"] = [memory.hook()]
         print(f"Memory {args.memory}: {len(memory.facts())} saved; each save needs approval")
     if args.subagents:
-        # a child cannot ask for approval, so a tool that always needs it would only be rejected
-        child = Agent(tools=[tool for tool in tools if tool.needs_approval is not True], **settings)
+        child = Agent(tools=tools, **settings)
         setup.subagents = Subagents([Subagent("general", "a copy of you with the same tools, for a separate task",
-                                              child)], max_turns=args.max_turns, on_finish=_announce)
+                                              child)], max_turns=args.max_turns, on_finish=_announce,
+                                    approve=_approve_for_child, on_ask=_announce_question)
         return Agent(tools=[*tools, *setup.subagents.tools()], inbox=setup.subagents.finished, **settings)
     return Agent(tools=tools, **settings)
 
@@ -392,6 +411,8 @@ def _chat(parser: argparse.ArgumentParser, args: argparse.Namespace, agent: Agen
     print("Enter a message. Type /help for commands.")
     while True:
         try:
+            if setup.subagents is not None:
+                setup.subagents.ask_pending()  # the questions children asked while the chat waited
             line = input("You> ")
         except EOFError:
             print()

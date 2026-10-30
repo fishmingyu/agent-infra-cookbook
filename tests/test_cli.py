@@ -825,7 +825,7 @@ def test_mcp_servers_offer_their_tools_and_each_call_asks(tmp_path, monkeypatch,
     assert "Approve tool 1? [y/N] " in out and "[tool 1] mcp__example__word_count -> 3" in out
 
 
-def test_subagents_get_no_tool_that_always_needs_approval(tmp_path, monkeypatch, capsys):
+def test_a_subagents_call_that_needs_approval_is_asked_here_while_the_agent_waits(tmp_path, monkeypatch, capsys):
     server = Path(__file__).resolve().parent.parent / "examples" / "mcp_server.py"
     config = tmp_path / "mcp.json"
     config.write_text(json.dumps({"mcpServers": {"example": {"command": sys.executable, "args": [str(server)],
@@ -833,16 +833,17 @@ def test_subagents_get_no_tool_that_always_needs_approval(tmp_path, monkeypatch,
     parent = iter([calling("spawn_agent", {"agent": "general", "task": "Shout hi."}),
                    calling("wait_agent", {"id": "agent-1", "timeout": 5}),
                    '{"choices":[{"message":{"role":"assistant","content":"Done."},"finish_reason":"stop"}]}'])
-    offered = []
-    def child(**kwargs):
-        offered.extend(tool["function"]["name"] for tool in kwargs.get("tools", []))
-        return '{"choices":[{"message":{"role":"assistant","content":"HI"},"finish_reason":"stop"}]}'
+    child = iter([calling("mcp__example__shout", {"text": "hi"}),
+                  '{"choices":[{"message":{"role":"assistant","content":"HI"},"finish_reason":"stop"}]}'])
     monkeypatch.setattr("agent.model.client.chat_stream", streamed(lambda **kwargs: next(parent)))
-    monkeypatch.setattr("agent.model.client.chat", child)
-    monkeypatch.setattr("sys.stdin", StringIO("Delegate it.\n/exit\n"))
+    monkeypatch.setattr("agent.model.client.chat", lambda **kwargs: next(child))
+    monkeypatch.setattr("sys.stdin", StringIO("Delegate it.\ny\n/exit\n"))
     assert main(["--mcp", str(config), "--subagents"]) == 0
-    # word_count is read-only on a trusted server; shout always asks, so the child never sees it
-    assert "mcp__example__word_count" in offered and "mcp__example__shout" not in offered
+    out, err = capsys.readouterr()
+    # shout always asks; the child's call waits until wait_agent asks it here
+    assert '[agent-1] mcp__example__shout({"text": "hi"})' in out and "Approve agent-1's call? [y/N] " in out
+    assert "(Subagent agent-1 asks to run mcp__example__shout;" in err
+    assert '"status": "completed", "answer": "HI"' in out
 
 
 def test_a_bad_mcp_file_stops_the_cli_before_any_request(tmp_path, capsys):

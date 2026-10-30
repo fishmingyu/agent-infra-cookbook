@@ -48,9 +48,10 @@ subagents: `subagents.tools()` join the parent's tools, and `subagents.finished`
 is its `inbox`, which the loop reads before each request.
 `Subagents(...)` takes `max_running` (default 4), `max_turns` for each child
 (default 10), `on_finish(record)`, called from the child's thread when it
-stops, and run options for the children, such as a `client` or `temperature`;
-it sets each child's session, cancel event and approval itself, and rejects them
-as options. These options are shared by every child; an offline evaluation's
+stops, `approve(id, call)` and `on_ask(id, call)` for the children's approvals
+(below), and run options for the children, such as a `client` or `temperature`;
+it sets each child's session and cancel event itself, and rejects them as
+options. These options are shared by every child; an offline evaluation's
 fixture scripts the parent's runs only.
 `close(wait=5)` cancels the children still running, waits up to `wait` seconds
 for each, or until each stops when `None`, and returns the records of children
@@ -97,10 +98,10 @@ that turn's request after the summary as usual.
   cancel event. Its history is kept in an in-memory session of its own,
   so a long task is compacted before a request as a conversation would be, and
   ends up in its record.
-- No approval: no one can answer a prompt from a background thread, so a call
-  marked `needs_approval` returns `Rejected` with "this call needs approval, and
-  no one can approve calls in this run", as in an evaluation. A sandboxed
-  `run_command` runs without approval.
+- Approval through the parent's thread, when `Subagents(approve=...)` is given;
+  see below. Without it a call marked `needs_approval` returns `Rejected` with
+  "this call needs approval, and no one can approve calls in this run", as in an
+  evaluation. A sandboxed `run_command` runs without approval either way.
 - No subagents of its own: `Subagents` rejects an `Agent` whose tools include
   `spawn_agent`.
 - The same tool objects as any other agent that lists them, from another
@@ -144,12 +145,40 @@ that never checks `cancel_requested()` keeps the trial waiting until it returns.
 (`subagents N`) and includes their requests and summaries in the token and cost
 totals, while `requests` and `summaries` count the parent's.
 
+## Approve a child's calls
+
+Only one thread can ask the person, the one the parent runs in, and a child's
+call arrives in the child's. So a child's call that needs approval waits, and
+the parent's thread asks `approve(id, call)` about it when it can:
+
+- while it waits for a child in `wait_agent`, the time a child's question most
+  often arrives;
+- before each of the parent's requests, when `finished()` reads the inbox;
+- whenever the application calls `subagents.ask_pending()`, as the CLI does
+  before it waits for the next line.
+
+```python
+def approve(id, call):
+    return input(f"Let {id} run {call['function']['name']}? [y/N] ") == "y"
+
+subagents = Subagents([...], approve=approve, on_ask=lambda id, call: print(f"({id} is waiting)"))
+```
+
+`on_ask(id, call)` runs in the child's thread as the question is queued, so an
+interface can say that one waits. Questions are asked in the order the children
+asked them. Only `True` approves. A child waits at most 300 seconds
+(`APPROVAL_WAIT`), after which the call counts as rejected; a child cancelled
+while it waits stops with `Cancelled`. Ctrl+C at a child's prompt rejects that
+call and reaches the parent's run as usual.
+
 ## CLI
 
 `python -m agent --subagents` lets the agent start copies of itself, with the
-same model, tools and system prompt, as the subagent `general`; tools that
-always need approval, such as an untrusted [MCP server](phase5-mcp.md)'s, are
-left out, since a child's calls to them would only be rejected. When one stops,
+same model, tools and system prompt, as the subagent `general`. A child's call
+that needs approval, such as one to an untrusted [MCP server](phase5-mcp.md), is
+announced as `(Subagent agent-1 asks to run mcp__example__shout; it is asked
+while the agent waits for it, or press Enter.)` and asked in the chat as
+`Approve agent-1's call? [y/N]`. When one stops,
 the CLI prints `(Subagent agent-1 completed; the agent receives its result with
 its next request.)`. After Ctrl+C it names the children still running, such as
 `1 subagent still running (agent-1); /cancel stops them.`; `/cancel` stops them
@@ -165,7 +194,8 @@ all without leaving the chat, and exiting cancels them too.
   Its notice, once delivered, is stored in the parent's session; its own
   history is not.
 - When the CLI waits at its prompt, a finished child's result reaches the agent
-  with the next message; nothing starts a turn on its own.
+  with the next message, and a child's question is asked after the next line;
+  nothing starts a turn on its own.
 - A child cannot be sent further messages, the parent cannot hand the
   conversation over, and a child never sees the parent's history.
 
