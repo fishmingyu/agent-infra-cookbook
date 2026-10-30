@@ -100,6 +100,10 @@ class Loop:
         prepare(run)     a generator called before each request: it may yield events
                          and returns the messages to send, such as a compacted view;
                          hooks change what it returns
+        recheck(run, request, sent)
+                         a generator called after the hooks: it returns new messages
+                         to build the request from again, such as a view compacted
+                         for what the hooks added, or None to send it as it is
         on_messages(b)   each completed batch, as soon as it exists; its errors propagate
 
     Requests go through `client`: by default a `Client` that reads the environment,
@@ -111,6 +115,7 @@ class Loop:
                  max_turns: int = 10,
                  approve: Callable[[dict], bool] | None = None, cancel=None, hooks: Iterable[Hook] = (),
                  context=None, output_schema: dict | None = None, prepare: Callable | None = None,
+                 recheck: Callable | None = None,
                  inbox: Callable[[], list[dict]] | None = None,
                  on_messages: Callable[[list[dict]], None] | None = None, **params):
         if max_turns < 1:
@@ -121,7 +126,7 @@ class Loop:
         self.client = client if client is not None else Client()
         self.max_turns, self.approve, self.cancel = max_turns, approve, cancel
         self.hooks, self.context, self.output_schema = list(hooks), context, output_schema
-        self.prepare, self.inbox, self.on_messages = prepare, inbox, on_messages
+        self.prepare, self.recheck, self.inbox, self.on_messages = prepare, recheck, inbox, on_messages
         if output_schema is not None:
             check_schema(output_schema)  # a reference the check cannot follow would let any answer pass
             params.setdefault("response_format", response_format(output_schema))
@@ -137,6 +142,10 @@ class Loop:
                     self._commit(run, self.inbox())
                 sent = model_messages(run.messages) if self.prepare is None else (yield from self.prepare(run))
                 request = self._request(run, sent)
+                if self.recheck is not None:
+                    smaller = yield from self.recheck(run, request, sent)
+                    if smaller is not None:  # compacted for what the hooks added: build it again
+                        request = self._request(run, smaller)
                 response = yield from self._respond(run, request)
                 calls = response.tool_calls
                 if not calls:

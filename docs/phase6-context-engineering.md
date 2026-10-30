@@ -90,13 +90,11 @@ What a hook may change, and what for:
 
 Hooks run in the order given, each on what the one before returned. Session runs
 compact before the hooks run: compaction decides what the history becomes, and
-the hooks decide what one request makes of it. The size check that decides
-compaction uses the tokens the last request reported, which include what the
-hooks added to it, plus estimates of what joined the history since; before the
-first answer it estimates, with the agent's whole tool list. A hook that sends
-much more than it did the request before, such as a long reminder that appears
-suddenly, can make a request larger than the check expects, and the API then
-refuses it with `ContextLimitExceeded`.
+the hooks decide what one request makes of it. After the hooks, the runtime
+estimates what they added, or took away, against the view it checked: when a
+long reminder takes the request past `compact_at`, it summarizes older history
+to make room and runs the hooks again on the smaller view. What a hook adds is
+then kept free when the summary's budget is planned.
 
 ## Guard and rewrite tool calls
 
@@ -253,8 +251,9 @@ apart from what the person and the model said.
   not checked again. An exception from `before_request` stops the run before
   that request, as an exception from `on_messages` does; tool hooks fail closed,
   as above.
-- Hooks see the request a session run sends, after compaction. The size check
-  that decides compaction runs before them.
+- Hooks see the request a session run sends, after compaction; a request they
+  enlarge past `compact_at` is checked again, and compacted, before it is sent.
+  What they add is estimated, as messages joined since the last answer are.
 - `context` is passed per run and kept nowhere; a session does not remember it.
 
 See the [loop reference](reference/agent-loop.md#hooks) for the exact contract.

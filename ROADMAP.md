@@ -63,5 +63,3 @@ Each phase doc's Boundaries section says what it leaves out. The larger ones:
   its request again.
 - MCP results that ask for input (`input_required`: sampling, elicitation)
   fail the call; the client offers no capabilities.
-- The size check before a request counts what hooks add only through the
-  tokens the last request reported.

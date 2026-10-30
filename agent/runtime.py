@@ -135,6 +135,7 @@ class Agent:
         loop = Loop(self.model, self.tools, stream=stream, client=client,
                     on_messages=session.add_items if session is not None else None,
                     prepare=control.prepare if control is not None else None,
+                    recheck=control.recheck if control is not None else None,
                     inbox=self.inbox, hooks=options.pop("hooks", self.hooks), **options)
         return self._steps(loop, user, session, control, compact_after_run)
 
@@ -197,19 +198,47 @@ class _ContextControl:
         answered = next((model for model in reversed(run.models) if model), None)
         window = self.window(answered) if compact_at is not None else self.agent.context_window
         view = self.agent._messages(self.session.get_items(), window)
-        if (compact_at is not None and window and window not in self.gave_up
-                and self._size(view, run.usage) + self.output >= compact_at * window):
-            plan = self._plan(window)
-            if plan is not None:
-                yield {"type": "compacting"}
-                compacted, requested = self._try(run, window, plan)
-                if compacted:
-                    view = self.agent._messages(self.session.get_items(), window)
-                    if estimate_tokens(view) + self.definitions + self.output >= compact_at * window:
-                        self.gave_up.add(window)
-                elif requested:  # an unkept summary is not paid for again at this window
-                    self.gave_up.add(window)
+        self.checked = None  # the window and the size this request was checked at, for recheck()
+        if compact_at is not None and window:
+            size = self._size(view, run.usage) + self.output
+            if window not in self.gave_up and size >= compact_at * window:
+                compacted = yield from self._compact(run, window)
+                if compacted is not None:
+                    view, size = compacted, estimate_tokens(compacted) + self.definitions + self.output
+            self.checked = window, size
         self.sent, self.responses = view, len(run.usage)
+        return view
+
+    def recheck(self, run: AgentResult, request, sent: list[dict]) -> Generator[dict, None, list[dict] | None]:
+        """The loop's `recheck`, after the hooks changed the request: compact when what they added would
+        take it past `compact_at`, and return the view to build the request from again; None to keep it."""
+        if self.checked is None or self.checked[0] in self.gave_up:
+            return None
+        window, size = self.checked
+        added = (estimate_tokens(request.chat_messages()) - estimate_tokens(sent)
+                 + estimate_tokens(request.tools.definitions()) - self.definitions)
+        if added <= 0 or size + added < self.agent.compact_at * window:
+            return None
+        view = yield from self._compact(run, window, added)
+        if view is not None:
+            self.sent = view
+        return view
+
+    def _compact(self, run: AgentResult, window: int, extra: int = 0) -> Generator[dict, None, list[dict] | None]:
+        """Summarize the older history to fit `extra` more tokens besides; the new view, or None if none was
+        stored. A window where it did not help is not tried again during the run."""
+        plan = self._plan(window, extra=extra)
+        if plan is None:
+            return None
+        yield {"type": "compacting"}
+        compacted, requested = self._try(run, window, plan)
+        if not compacted:
+            if requested:  # an unkept summary is not paid for again at this window
+                self.gave_up.add(window)
+            return None
+        view = self.agent._messages(self.session.get_items(), window)
+        if estimate_tokens(view) + self.definitions + self.output + extra >= self.agent.compact_at * window:
+            self.gave_up.add(window)
         return view
 
     def after_run(self, run: AgentResult) -> Iterator[dict]:
@@ -262,8 +291,8 @@ class _ContextControl:
         run.compacted = run.compacted or compacted
         return compacted, True
 
-    def _plan(self, window: int | None, *, max_tokens: int | None = None) -> CompactionPlan | None:
-        reserve = estimate_tokens(self.agent._messages([], window)) + self.definitions + self.output
+    def _plan(self, window: int | None, *, max_tokens: int | None = None, extra: int = 0) -> CompactionPlan | None:
+        reserve = estimate_tokens(self.agent._messages([], window)) + self.definitions + self.output + extra
         return plan_compaction(self.session.get_items(), window, max_tokens=max_tokens, reserve_tokens=reserve)
 
     def _size(self, view: list[dict], usage: list) -> int:

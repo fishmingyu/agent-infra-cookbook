@@ -1,12 +1,13 @@
 """Compaction reduces model context while the session keeps every message."""
 
+from dataclasses import replace
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from agent import Agent, JSONSession, RateLimitError, SQLiteSession, Tool
+from agent import Agent, Hook, JSONSession, RateLimitError, SQLiteSession, Tool
 from agent.model.client import context_window
 from agent.context.compaction import SUMMARY_PROMPT, estimate_tokens, model_view, plan_compaction, split_point, transcript
 from agent.model.client import ScriptedClient
@@ -1014,3 +1015,26 @@ def test_a_notice_is_stored_by_its_role_and_sent_as_a_user_message():
     assert model_view(session.get_items())[-1] == {"role": "user", "content": "[Subagent finished] {}"}
     with pytest.raises(ValueError, match="notice must be text"):
         session.add_items([{"role": "notice", "content": [{"type": "text", "text": "x"}]}])
+
+
+# ---- what hooks add ----
+
+class Remind(Hook):
+    """Add a reminder of `size` bytes at the end of every request."""
+
+    def __init__(self, size):
+        self.size = size
+
+    def before_request(self, request):
+        return replace(request, messages=[*request.messages, {"role": "user", "content": "r" * self.size}])
+
+
+@pytest.mark.parametrize("size, compacts", [(2000, True), (40, False)])  # 2000 bytes: past half the window
+def test_a_request_that_hooks_take_past_the_threshold_is_compacted_first(answered, size, compacts):
+    agent = Agent(model="m", compact_at=0.5, context_window=2000, hooks=[Remind(size)])
+    respond, requests = scripted(["fine"])
+    result = agent.run("next", session=answered, client=ScriptedClient(respond), compact_after_run=False)
+    assert result.compacted is compacts and any(is_summary_request(r) for r in requests) is compacts
+    sent = [r for r in requests if not is_summary_request(r)][-1]
+    assert sent[-1]["content"] == "r" * size  # the reminder still ends the request
+    assert ("old " * 200 in json.dumps(sent)) is not compacts  # the long turn was summarized away
