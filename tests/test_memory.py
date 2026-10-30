@@ -70,6 +70,7 @@ def test_a_scope_keeps_each_persons_facts_apart():
     ([("remember", {"text": "  "})], "text must be a nonempty string"),
     ([("remember", {"text": "x" * 501})], "a fact is at most 500 characters"),
     ([("forget", {"id": 9})], "no fact has id 9"),
+    ([("remember", {"text": "one"}), ("forget", {"id": True})], "id must be an integer"),
     ([("remember", {"text": "one"}), ("remember", {"text": "two"})], "the memory is full at 1"),
 ])
 def test_what_the_model_cannot_save_comes_back_as_feedback(calls, error):
@@ -94,3 +95,22 @@ def test_saves_can_need_approval():
         "Read the page.", approve=lambda call: False)
     [result] = [m["content"] for m in run.messages if m["role"] == "tool"]
     assert memory.facts() == [] and json.loads(result)["error"]["type"] == "Rejected"
+
+
+def test_a_save_that_fails_changes_nothing_and_leaves_no_file_behind(tmp_path, monkeypatch):
+    memory = Memory(tmp_path / "memory.json")
+    def broken(*args, **kwargs):
+        raise OSError("disk full")
+    monkeypatch.setattr("agent.ext.memory.os.replace", broken)
+    run = agent(memory, scripted(reply(calls=[("remember", {"text": "A"})]), reply("ok"))).run("Remember A.")
+    assert "disk full" in [m["content"] for m in run.messages if m["role"] == "tool"][0]
+    assert memory.facts() == [] and list(tmp_path.iterdir()) == []
+
+
+def test_what_another_process_saved_is_kept(tmp_path):
+    path = tmp_path / "memory.json"
+    one, two = Memory(path), Memory(path)
+    agent(one, scripted(reply(calls=[("remember", {"text": "from one"})]), reply("ok"))).run("Go.")
+    agent(two, scripted(reply(calls=[("remember", {"text": "from two"})]), reply("ok"))).run("Go.")
+    assert [fact["text"] for fact in Memory(path).facts()] == ["from one", "from two"]
+    assert [fact["text"] for fact in one.facts()] == ["from one", "from two"]
