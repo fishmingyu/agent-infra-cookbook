@@ -393,7 +393,8 @@ def test_an_unanswered_question_counts_as_rejected(monkeypatch):
     while subagents.running() and time.monotonic() < deadline:  # no one asks in the meantime
         time.sleep(0.01)
     assert subagents.ask_pending() == 0
-    assert results(subagents.close()[0]["messages"])["delete"]["error"]["type"] == "Rejected"
+    rejected = results(subagents.close()[0]["messages"])["delete"]["error"]
+    assert rejected == {"type": "Rejected", "message": "no one answered within 0.2 s, so it did not run"}
 
 
 def test_a_child_cancelled_while_it_waits_stops():
@@ -418,3 +419,31 @@ def test_ctrl_c_at_a_childs_prompt_rejects_its_call_and_reaches_the_parent():
         subagents.ask_pending()
     assert subagents.wait("agent-1", timeout=5)["status"] == "completed"
     assert results(subagents.delivered[0]["messages"])["delete"]["error"]["type"] == "Rejected"
+
+
+def test_wait_asks_the_childs_question_itself():
+    asked, waiting = [], threading.Event()
+    subagents = team([asks([])], client=ScriptedClient(scripted(reply(calls=[("delete", {})]), reply("done"))),
+                     approve=lambda id, call: asked.append(id) or True, on_ask=lambda id, call: waiting.set())
+    subagents.spawn("general", "Delete it.")
+    assert waiting.wait(5) and asked == []
+    assert subagents.wait("agent-1", timeout=5)["status"] == "completed"  # no inbox read in between
+    assert asked == ["agent-1"]
+
+
+def test_a_child_cancelled_while_it_is_being_asked_stops_at_once():
+    asking, release = threading.Event(), threading.Event()
+    def slow_person(id, call):
+        asking.set()
+        release.wait(5)
+        return True
+    subagents = team([asks([])], client=ScriptedClient(scripted(reply(calls=[("delete", {})]))),
+                     approve=slow_person)
+    subagents.spawn("general", "Delete it.")
+    asker = threading.Thread(target=subagents.wait, args=("agent-1", 5))
+    asker.start()
+    assert asking.wait(5)
+    started = time.monotonic()
+    assert subagents.cancel("agent-1")["status"] == "cancelled" and time.monotonic() - started < 1
+    release.set()
+    asker.join(5)

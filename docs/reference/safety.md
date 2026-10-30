@@ -20,9 +20,12 @@ decides each call, as in the OpenAI Agents SDK. In `tools.json` it is
 `"needs_approval": true`. When the callback returns anything but `True`, the
 tool does not run and the model receives
 `{"error": {"type": "Rejected", "message": "rejected by user"}}`, the wording
-Codex uses, so that it can try another way. Without a callback, as in an
-evaluation or a subagent, no one was asked, and the message says so: "this call
-needs approval, and no one can approve calls in this run". Invalid arguments are reported
+Codex uses, so that it can try another way; a callback that returns a string
+gives that as the reason instead. Without a callback, as in an evaluation, no
+one was asked, and the message says so: "this call needs approval, and no one
+can approve calls in this run". A [subagent](../phase5-subagents.md#approve-a-childs-calls)'s
+calls are asked from the parent's thread when `Subagents` has `approve`, and get
+that message when it has none. Invalid arguments are reported
 without asking.
 
 `run_agent()`, `stream_agent()` and the `Agent` run methods accept `approve`.

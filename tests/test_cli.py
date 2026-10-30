@@ -870,3 +870,16 @@ def test_memory_flag_keeps_facts_between_starts(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", StringIO("Who am I?\n/exit\n"))
     assert main(["--memory", str(memory)]) == 0
     assert ": 1 saved" in capsys.readouterr().out and seen[0].endswith("[1] The user's name is Ada.")
+
+
+def test_ctrl_c_at_a_subagents_prompt_while_the_chat_waits_rejects_it_and_the_chat_goes_on(monkeypatch, capsys):
+    asked = []
+    def interrupted(self):
+        asked.append(True)
+        if len(asked) == 1:
+            raise KeyboardInterrupt  # as at "Approve agent-1's call?"
+        return 0
+    monkeypatch.setattr("agent.ext.subagents.Subagents.ask_pending", interrupted)
+    monkeypatch.setattr("sys.stdin", StringIO("/exit\n"))
+    assert main(["--subagents"]) == 0
+    assert "Rejected." in capsys.readouterr().err and len(asked) == 2
