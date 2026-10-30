@@ -219,10 +219,12 @@ again as a new process would, and not in Bo's. `scope(context)` names a run's
 scope from its context; without it every run shares one.
 
 The facts are kept in a JSON file, written to a new file and renamed over the
-old one after every change, so a crash never leaves half a file; without a path
-they last as long as the process. The model's arguments are checked where they
+old one after every change, so a crash never leaves half a file, and a write
+that fails changes nothing; without a path they last as long as the process.
+Every read and change starts from the file, so two agents can share one; two
+saves at the same moment can still lose one of them. The model's arguments are checked where they
 arrive: a fact is a nonempty text of at most 500 characters, a scope holds at
-most `max_facts` (50), and `forget` needs an id that exists. Each refusal is
+most `max_facts` (50), and `forget` needs an integer id that exists. Each refusal is
 feedback the model can act on.
 
 A saved fact reaches every later request, so text the model read in a web page

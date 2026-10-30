@@ -30,7 +30,9 @@ class Memory:
     acts for; without it every run shares one. `needs_approval` makes each save ask
     first, since a saved fact reaches every later request: text the model read in a
     web page or a file could otherwise plant one. Tools and the hook may run in
-    several threads, as subagents do; a lock keeps the file whole.
+    several threads, as subagents do; a lock keeps the file whole. Each read and
+    change starts from the file, so what another process saved is kept, though
+    two saves at the same moment can still lose one.
     """
 
     def __init__(self, path: str | Path | None = None, *, scope: Callable[[object], str] | None = None,
@@ -40,9 +42,8 @@ class Memory:
         self.path, self.scope, self.max_facts = (Path(path) if path is not None else None), scope, max_facts
         self.needs_approval = needs_approval
         self._lock = threading.Lock()
-        self._scopes: dict[str, list[dict]] = {}
-        if self.path is not None and self.path.exists():
-            self._scopes = _load(self.path)
+        self._scopes: dict[str, list[dict]] = {}  # without a path, the facts themselves
+        self._read()  # an unreadable file stops the start
 
     def scope_of(self, context=None) -> str:
         """The scope for a run's `context`, by default that of the run whose tool is executing."""
@@ -52,7 +53,7 @@ class Memory:
     def facts(self, scope: str = "default") -> list[dict]:
         """The facts of one scope, oldest first: `{"id": ..., "text": ...}`."""
         with self._lock:
-            return [dict(fact) for fact in self._scopes.get(scope, ())]
+            return [dict(fact) for fact in self._read().get(scope, ())]
 
     def remember(self, text: str) -> dict:
         """Save a fact in the current run's scope and return it with its id."""
@@ -62,24 +63,26 @@ class Memory:
             raise ValueError(f"a fact is at most {MAX_FACT_CHARS} characters; save a shorter one")
         scope = self.scope_of()
         with self._lock:
-            facts = self._scopes.setdefault(scope, [])
+            scopes = self._read()
+            facts = scopes.get(scope, [])
             if len(facts) >= self.max_facts:
                 raise ValueError(f"the memory is full at {self.max_facts}; forget a fact first")
             fact = {"id": max((f["id"] for f in facts), default=0) + 1, "text": text.strip()}
-            facts.append(fact)
-            self._save()
+            self._write({**scopes, scope: [*facts, fact]})
         return fact
 
     def forget(self, id: int) -> dict:
         """Drop a fact of the current run's scope by its id."""
+        if type(id) is not int:  # from the model: true or 1.0 would match fact 1
+            raise ValueError("id must be an integer")
         scope = self.scope_of()
         with self._lock:
-            facts = self._scopes.get(scope, [])
+            scopes = self._read()
+            facts = scopes.get(scope, [])
             kept = [fact for fact in facts if fact["id"] != id]
             if len(kept) == len(facts):
                 raise ValueError(f"no fact has id {id}")
-            self._scopes[scope] = kept
-            self._save()
+            self._write({**scopes, scope: kept})
         return {"forgot": id}
 
     def tools(self) -> list[Tool]:
@@ -98,15 +101,33 @@ class Memory:
         """A hook that lists the facts of the run's scope after each request's system prompt."""
         return _ShowFacts(self)
 
-    def _save(self) -> None:
+    def _read(self) -> dict[str, list[dict]]:
+        """The scopes as the file holds them now, or as this process keeps them without a path."""
         if self.path is None:
+            return {scope: [dict(fact) for fact in facts] for scope, facts in self._scopes.items()}
+        return _load(self.path) if self.path.exists() else {}
+
+    def _write(self, scopes: dict[str, list[dict]]) -> None:
+        """Keep `scopes`: written to a new file renamed over the old one, so a crash never leaves half a
+        file; a write that fails changes nothing."""
+        if self.path is None:
+            self._scopes = scopes
             return
-        # Write a new file and rename it over the old one, so a crash never leaves half a file.
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=self.path.parent, delete=False,
-                                         prefix=self.path.name, suffix=".tmp") as file:
-            json.dump({"version": 1, "scopes": self._scopes}, file, ensure_ascii=False, indent=1)
-        os.replace(file.name, self.path)
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=self.path.parent, delete=False,
+                                             prefix=self.path.name, suffix=".tmp") as file:
+                temporary = file.name
+                json.dump({"version": 1, "scopes": scopes}, file, ensure_ascii=False, indent=1)
+            os.replace(temporary, self.path)
+        except BaseException:
+            if temporary is not None:
+                try:
+                    os.unlink(temporary)
+                except OSError:
+                    pass
+            raise
 
 
 class _ShowFacts(Hook):
