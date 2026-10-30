@@ -184,7 +184,10 @@ toward `max_turns`; when none matched by the last turn, the run raises
 `MaxTurnsExceeded`, and a session can be resumed from the notice. The check
 covers the keywords structured outputs use: `type`, `enum`, `const`,
 `properties`, `required`, `additionalProperties`, `items`, `anyOf` and `$ref`
-into `$defs`. Others, such as `minimum` or `pattern`, are not checked.
+into `$defs` or `definitions`. Others, such as `minimum` or `pattern`, are not
+checked; a `$ref` the check cannot follow stops the run before it starts. A
+streaming run yields `{"type": "output_rejected", ...}` after an answer that did
+not match, before the next one streams.
 
 ## Transient and persistent
 
