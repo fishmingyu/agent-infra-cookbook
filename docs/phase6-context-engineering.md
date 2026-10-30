@@ -1,0 +1,180 @@
+# Phase 6: Context engineering
+
+An agent fails most often because the model did not get what it needed: the
+right instructions, the right tools, the right facts. Context engineering is
+deciding what each request sends, what each tool may see and do, and what is
+kept between requests and conversations.
+
+Phases 3 and 4 already fix most of it once per agent: a system prompt, a tool
+registry, the conversation and its summaries. This phase makes it depend on the
+run. A `Hook` changes one request, or refuses or rewrites one tool call, without
+changing what the run records; a run's `context` tells the hooks and the tools
+who and what the run is for.
+
+## Run it
+
+After the [setup](../README.md#quickstart), run the offline example:
+
+```bash
+uv run python -m examples.12_context
+```
+
+One agent serves a viewer and an editor. Scripted replies print what each
+request offered:
+
+```text
+Ada, viewer:
+  request: tools ['read_file'], system 'You manage files. You help Ada, whose role is viewer.', last '(Attached: notes.txt)'
+  ...
+  answer: API_KEY=[key masked]
+  stored: ['user', 'assistant', 'tool', 'assistant']
+Bo, editor:
+  request: tools ['read_file', 'write_file'], system 'You manage files. You help Bo, whose role is editor.', last '(Attached: plan.md, todo.md)'
+  ...
+  answer: API_KEY=[key masked] | {"error": {"type": "Refused", "message": "only files under drafts/ may be written"}} | wrote drafts/plan.md for Bo
+  stored: ['user', 'assistant', 'tool', 'tool', 'tool', 'assistant']
+```
+
+The viewer was never offered `write_file`. The editor's write to `config.env`
+was refused before it ran, and the key never reached the model. The reminder of
+attached files ended each request but is not in the stored history.
+
+## What a request is made of
+
+Before each model request the loop builds a `Request`:
+
+| Field | Holds | By default |
+| --- | --- | --- |
+| `system` | the system prompt | the agent's `system_prompt` |
+| `messages` | what the model sees of the conversation, as chat messages | the session's view, compacted when needed |
+| `tools` | the tools offered, a `ToolRegistry` | the agent's tools |
+| `model` | the model to ask | the agent's model |
+| `params` | fields for the request body, such as `temperature` or `response_format` | the run's parameters |
+| `run` | what the run has done so far: its history, usage and models | |
+| `context` | what the caller passed as `run(..., context=...)` | None |
+| `system_message` | the system message as the caller gave it, sent while `system` is unchanged | |
+
+Each hook's `before_request(request)` returns the request to send, usually with
+`dataclasses.replace`. The change lasts for that request only: the next one starts
+again from the history, so whatever a hook adds is added again or not at all.
+
+```python
+from dataclasses import replace
+from agent import Agent, Hook
+
+class ForThePerson(Hook):
+    def before_request(self, request):
+        person = request.context
+        tools = request.tools if person["role"] == "editor" else request.tools.only(["read_file"])
+        return replace(request, system=f"{request.system} You help {person['name']}.", tools=tools)
+
+agent = Agent.from_files(tools=TOOLS, hooks=[ForThePerson()])  # read_file and write_file, as in 12_context
+agent.run("Tidy the drafts.", context={"name": "Ada", "role": "viewer"})
+```
+
+What a hook may change, and what for:
+
+- **The system prompt**, from the person, the stage of the conversation or the
+  environment the agent runs in.
+- **The messages**: add a reminder at the end, where the model attends to it
+  most, such as the files attached or the rules of a jurisdiction. Build a new
+  list; the messages you are given may be the run's history.
+- **The tools**: `request.tools.only(names)` offers fewer, so the model is not
+  tempted by tools it may not use and the request is smaller. A call to a tool
+  the request did not offer is answered as an unknown tool and never runs.
+  `only()` raises `ValueError` for a name it does not know, since a misspelt name
+  would quietly offer one tool fewer.
+- **The model**, such as a larger one once the conversation is long. The run
+  records the model that answered each request, as before.
+- **The parameters**, such as `response_format` or `max_tokens` for this request.
+
+Hooks run in the order given, each on what the one before returned. Session runs
+compact before the hooks run: compaction decides what the history becomes, and
+the hooks decide what one request makes of it. The size check that decides
+compaction uses the tokens the last request reported, which include what the
+hooks added to it, plus estimates of what joined the history since; before the
+first answer it estimates, with the agent's whole tool list. A hook that sends
+much more than it did the request before, such as a long reminder that appears
+suddenly, can make a request larger than the check expects, and the API then
+refuses it with `ContextLimitExceeded`.
+
+## Guard and rewrite tool calls
+
+`before_tool(name, arguments, request)` sees each call that would run, with its
+arguments decoded, before approval is asked. It returns None to let the call go
+on, or a reason to refuse it; the model then gets
+`{"error": {"type": "Refused", "message": reason}}` and the tool does not run.
+Calls to unknown tools and calls whose arguments are not a JSON object never
+reach it: they fail as before. The arguments are the model's, not yet checked
+against the tool's schema, so a guard checks the types it relies on.
+
+`after_tool(call, message, request)` returns the tool message to record, such as
+one with secrets masked. It sees every result, failures included, and what it
+returns is what the history keeps and the model reads.
+
+```python
+import re
+
+class Guard(Hook):
+    def before_tool(self, name, arguments, request):
+        path = arguments.get("path")
+        if name == "write_file" and not (isinstance(path, str) and path.startswith("drafts/")):
+            return "only files under drafts/ may be written"
+        return None
+
+    def after_tool(self, call, message, request):
+        return {**message, "content": re.sub(r"sk-[\w-]+", "[key masked]", message["content"])}
+```
+
+A tool hook that raises refuses the call, or replaces its result with the error:
+a guard that fails lets no call through and a mask that fails no secret, and the
+batch is still recorded whole. A hook refuses; it cannot approve. A call marked
+`needs_approval` that a hook lets through still asks `approve`. Use [sandboxes](phase5-safety.md) to contain what
+a command may do; a hook that inspects arguments is a policy, not a boundary.
+
+## Pass the run's context
+
+`run(prompt, context=...)` hands one object to every hook, as `request.context`,
+and to every tool while it runs, through `run_context()`:
+
+```python
+from agent import run_context
+
+def write_file(path: str, text: str) -> str:
+    person = run_context()
+    ...
+```
+
+It is how a run says who it acts for, which permissions apply, or which
+connection to use, without putting any of it in the conversation. The context is
+not stored: a resumed session needs it passed again. A subagent's child runs
+with the context of the run that spawned it, unless `Subagents(..., context=...)`
+gives its children another.
+
+## Transient and persistent
+
+| Changes | Last for | Made by |
+| --- | --- | --- |
+| The request's prompt, messages, tools, model, parameters | one request | `before_request` |
+| A tool call refused, a tool result rewritten | the history, as the result of that call | `before_tool`, `after_tool` |
+| Notices from outside the conversation | the history | `Agent(inbox=...)` |
+| Summaries of older turns | the history, as a marker | compaction |
+
+Hooks never add entries to the history themselves. An entry the runtime adds
+gets its own role, as `notice` and `compaction` do, so it can always be told
+apart from what the person and the model said.
+
+## Boundaries
+
+- Hooks are Python code inside the runtime's boundaries: their return values are
+  not checked again. An exception from `before_request` stops the run before
+  that request, as an exception from `on_messages` does; tool hooks fail closed,
+  as above.
+- Hooks see the request a session run sends, after compaction. The size check
+  that decides compaction runs before them.
+- `context` is passed per run and kept nowhere; a session does not remember it.
+
+See the [loop reference](reference/agent-loop.md#hooks) for the exact contract.
+Read [loop.py](../agent/loop.py) for `Request` and `Hook`, and
+[registry.py](../agent/tools/registry.py) for `only()`, the tool check and
+`run_context()`. The [roadmap](../ROADMAP.md) lists what comes next.

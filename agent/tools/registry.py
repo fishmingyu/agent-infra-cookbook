@@ -113,15 +113,27 @@ class ToolRegistry:
     def __iter__(self) -> Iterator[Tool]:
         return iter(self._tools.values())
 
-    def execute(self, call: dict, approve: Callable[[dict], bool] | None = None, cancel=None) -> dict:
+    def only(self, names: Iterable[str]) -> "ToolRegistry":
+        """A registry of the named tools, with the same result limit; an unknown name raises ValueError."""
+        names = list(names)
+        unknown = [name for name in names if name not in self._tools]
+        if unknown:  # a misspelt name would quietly offer one tool fewer
+            raise ValueError(f"unknown tools: {', '.join(unknown)}")
+        return ToolRegistry([self._tools[name] for name in names], max_result_bytes=self.max_result_bytes)
+
+    def execute(self, call: dict, approve: Callable[[dict], bool] | None = None, cancel=None, *,
+                check: Callable[[str, dict], str | None] | None = None, context=None) -> dict:
         """Return a tool message; execution errors become feedback to the model.
 
         The caller validates call IDs and structure before executing any tools.
         Multiple calls are executed sequentially, in the order the model sent them.
-        A tool that needs approval runs only when `approve(call)` returns True;
-        otherwise, and without `approve`, the model is told the call was rejected.
-        Exceptions from `approve`, such as KeyboardInterrupt at a prompt, propagate.
-        While the tool runs, `cancel_requested()` reports whether `cancel` is set.
+        `check(name, arguments)` sees each call that names a known tool with object
+        arguments; a reason it returns refuses the call before approval. A tool that
+        needs approval runs only when `approve(call)` returns True; otherwise, and
+        without `approve`, the model is told the call was rejected. Exceptions from
+        `check` and `approve`, such as KeyboardInterrupt at a prompt, propagate.
+        While the tool runs, `cancel_requested()` reports whether `cancel` is set,
+        and `run_context()` returns `context`.
         """
         try:
             name = call["function"]["name"]
@@ -133,29 +145,40 @@ class ToolRegistry:
             tool = self._tools[name]
         except Exception as error:  # the name and arguments come from the model: bound them too
             return _message(call, _bounded(_failure(error), self.max_result_bytes))
+        refusal = check(name, arguments) if check is not None else None
+        if refusal is not None:
+            return _message(call, _bounded(json.dumps({"error": {"type": "Refused", "message": refusal}},
+                                                      ensure_ascii=False), self.max_result_bytes))
         if tool._requires_approval(arguments) and (approve is None or approve(call) is not True):
             reason = NO_APPROVER if approve is None else "rejected by user"
             return _message(call, json.dumps({"error": {"type": "Rejected", "message": reason}}))
-        token = _cancel.set(cancel)
+        tokens = _cancel.set(cancel), _context.set(context)
         try:
             result = tool.function(**arguments)
             content = result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, allow_nan=False)
         except Exception as error:
             content = _failure(error)
         finally:
-            _cancel.reset(token)
+            _cancel.reset(tokens[0])
+            _context.reset(tokens[1])
         limit = tool.max_result_bytes if tool.max_result_bytes is not None else self.max_result_bytes
         return _message(call, _bounded(content, limit))
 
 
 NO_APPROVER = "this call needs approval, and no one can approve calls in this run"
 _cancel: contextvars.ContextVar = contextvars.ContextVar("cancel", default=None)
+_context: contextvars.ContextVar = contextvars.ContextVar("context", default=None)
 
 
 def cancel_requested() -> bool:
     """Whether the run executing the current tool was cancelled; a long tool can poll this and stop."""
     cancel = _cancel.get()
     return cancel is not None and cancel.is_set()
+
+
+def run_context():
+    """The `context` of the run executing the current tool, such as the user it acts for; None outside one."""
+    return _context.get()
 
 
 def _bounded(content: str, limit: int | None) -> str:

@@ -196,3 +196,15 @@ def test_mcp_example_calls_a_real_server_and_asks_for_the_tool_that_is_not_read_
     monkeypatch.setattr("sys.argv", ["examples.11_mcp"])
     runpy.run_module("examples.11_mcp", run_name="__main__")
     assert capsys.readouterr().out == MCP_OUTPUT
+
+
+def test_context_example_shapes_requests_per_person_and_stores_none_of_it(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["examples.12_context"])
+    runpy.run_module("examples.12_context", run_name="__main__")
+    out = capsys.readouterr().out
+    assert "tools ['read_file'], system 'You manage files. You help Ada, whose role is viewer.'" in out
+    assert "tools ['read_file', 'write_file']" in out and "last '(Attached: plan.md, todo.md)'" in out
+    assert "only files under drafts/ may be written" in out and "wrote drafts/plan.md for Bo" in out
+    assert "sk-live" not in out.split("files:")[0]  # masked before the model saw it
+    assert "stored: ['user', 'assistant', 'tool', 'assistant']" in out  # no reminder stored
+    assert "'config.env': 'API_KEY=sk-live-1234'" in out  # the refused write did not run
