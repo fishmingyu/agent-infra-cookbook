@@ -1,0 +1,45 @@
+name: live eval
+
+# Runs the evaluation tasks against a real model, by hand only: each run is paid for with the
+# OPENROUTER_API_KEY repository secret. Pull requests never get the secret, and nothing here runs on them.
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: OpenRouter model id (empty uses the default)
+        required: false
+      trials:
+        description: Runs per task
+        required: false
+        default: "3"
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Run the tasks
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_MODEL: ${{ inputs.model }}
+          TRIALS: ${{ inputs.trials }}
+        run: |
+          if [ -z "$OPENROUTER_API_KEY" ]; then
+            echo "::error::Set the OPENROUTER_API_KEY repository secret to run live evaluations."
+            exit 1
+          fi
+          [ -n "$OPENROUTER_MODEL" ] || unset OPENROUTER_MODEL
+          uv run python -m examples.09_eval --trials "$TRIALS" --record eval.jsonl | tee report.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-eval
+          path: |
+            report.txt
+            eval.jsonl
+          if-no-files-found: ignore
