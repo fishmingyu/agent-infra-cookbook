@@ -208,3 +208,12 @@ def test_context_example_shapes_requests_per_person_and_stores_none_of_it(monkey
     assert "sk-live" not in out.split("files:")[0]  # masked before the model saw it
     assert "stored: ['user', 'assistant', 'tool', 'assistant']" in out  # no reminder stored
     assert "'config.env': 'API_KEY=sk-live-1234'" in out  # the refused write did not run
+
+
+def test_output_example_sends_back_answers_until_one_matches(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["examples.13_output"])
+    runpy.run_module("examples.13_output", run_name="__main__")
+    out = capsys.readouterr().out
+    assert out.count("notice: [Output check]") == 2 and "$ is missing role" in out
+    assert "output: {'name': 'Ada Lovelace', 'email': 'ada@example.com', 'role': 'editor'}" in out
+    assert "model turns: 3" in out

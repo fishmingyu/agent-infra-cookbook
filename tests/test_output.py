@@ -1,0 +1,117 @@
+"""Structured output: a final answer must be JSON matching a schema, and one that is not is sent back."""
+
+import json
+
+import pytest
+
+from agent import Agent, JSONSession, MaxTurnsExceeded, ToolRegistry, run_agent, stream_agent
+from agent.model.client import ScriptedClient
+from agent.model.output import parse_output, response_format
+
+CONTACT = {"type": "object", "properties": {
+    "name": {"type": "string"},
+    "age": {"type": "integer"},
+    "role": {"enum": ["viewer", "editor"]},
+    "emails": {"type": "array", "items": {"type": "string"}},
+    "manager": {"anyOf": [{"$ref": "#/$defs/person"}, {"type": "null"}]},
+}, "required": ["name", "age"], "additionalProperties": False,
+    "$defs": {"person": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}}}
+
+
+@pytest.mark.parametrize("text, value", [
+    ('{"name": "Ada", "age": 36}', {"name": "Ada", "age": 36}),
+    ('```json\n{"name": "Ada", "age": 36.0, "role": "editor"}\n```', {"name": "Ada", "age": 36.0, "role": "editor"}),
+    ('{"name": "Ada", "age": 36, "emails": ["a@b"], "manager": {"name": "Bo"}}',
+     {"name": "Ada", "age": 36, "emails": ["a@b"], "manager": {"name": "Bo"}}),
+    ('{"name": "Ada", "age": 36, "manager": null}', {"name": "Ada", "age": 36, "manager": None}),
+])
+def test_an_answer_that_matches_is_decoded(text, value):
+    assert parse_output(text, CONTACT) == value
+
+
+@pytest.mark.parametrize("text, problem", [
+    ("Ada is 36.", "the answer is not JSON"),
+    ('{"name": "Ada"}', "$ is missing age"),
+    ('{"name": "Ada", "age": "36"}', "$.age should be integer, not string"),
+    ('{"name": "Ada", "age": 36.5}', "$.age should be integer, not number"),
+    ('{"name": "Ada", "age": true}', "$.age should be integer, not boolean"),
+    ('{"name": "Ada", "age": 36, "role": "admin"}', '$.role should be one of ["viewer", "editor"]'),
+    ('{"name": "Ada", "age": 36, "city": "Paris"}', "$ has an unexpected property city"),
+    ('{"name": "Ada", "age": 36, "emails": ["a@b", 7]}', "$.emails[1] should be string, not number"),
+    ('{"name": "Ada", "age": 36, "manager": {"title": "CTO"}}', "$.manager matches none of the allowed forms"),
+    ('[1, 2]', "$ should be object, not array"),
+])
+def test_an_answer_that_does_not_match_says_where(text, problem):
+    with pytest.raises(ValueError, match="^the answer") as error:
+        parse_output(text, CONTACT)
+    assert problem in str(error.value)
+
+
+def test_true_is_not_one():
+    assert parse_output("1", {"const": 1}) == 1 and parse_output("1.0", {"enum": [1]}) == 1.0
+    with pytest.raises(ValueError):
+        parse_output("true", {"enum": [1]})
+
+
+def reply(content):
+    return json.dumps({"choices": [{"message": {"role": "assistant", "content": content}, "finish_reason": "stop"}]})
+
+
+def scripted(*answers):
+    requests, answers = [], iter(answers)
+    def respond(messages, model, **params):
+        requests.append({"messages": json.loads(json.dumps(messages)), **params})
+        return reply(next(answers))
+    def stream(**kwargs):
+        body = json.loads(respond(**kwargs))["choices"][0]
+        yield "data: " + json.dumps({"choices": [{"index": 0, "delta": body["message"], "finish_reason": "stop"}]})
+        yield ""
+        yield "data: [DONE]"
+        yield ""
+    client = ScriptedClient(respond, stream=stream)
+    client.requests = requests
+    return client
+
+
+def test_a_run_with_an_output_schema_asks_for_it_and_decodes_the_answer():
+    client = scripted('{"name": "Ada", "age": 36}')
+    run = run_agent([{"role": "user", "content": "Who?"}], "m", ToolRegistry(), client=client, output_schema=CONTACT)
+    assert run.output == {"name": "Ada", "age": 36} and run.content == '{"name": "Ada", "age": 36}'
+    assert client.requests[0]["response_format"] == response_format(CONTACT)
+
+
+def test_a_response_format_of_ones_own_is_kept():
+    client = scripted('{"name": "Ada", "age": 36}')
+    run_agent([{"role": "user", "content": "Who?"}], "m", ToolRegistry(), client=client, output_schema=CONTACT,
+              response_format={"type": "json_object"})
+    assert client.requests[0]["response_format"] == {"type": "json_object"}
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_an_answer_that_does_not_match_is_sent_back_with_what_is_wrong(stream):
+    client = scripted("Ada, 36.", '{"name": "Ada", "age": 36}')
+    entry = stream_agent if stream else run_agent
+    run = entry([{"role": "user", "content": "Who?"}], "m", ToolRegistry(), client=client, output_schema=CONTACT)
+    run = list(run)[-1]["result"] if stream else run
+    assert run.output == {"name": "Ada", "age": 36}
+    assert [m["role"] for m in run.messages] == ["user", "assistant", "notice", "assistant"]
+    assert run.messages[2]["content"].startswith("[Output check] the answer is not JSON")
+    assert run.messages[2]["content"].endswith("Answer again with only the JSON.")
+    assert client.requests[1]["messages"][-1] == {"role": "user", "content": run.messages[2]["content"]}
+
+
+def test_an_answer_that_never_matches_stops_at_max_turns_and_can_be_resumed():
+    session = JSONSession()
+    agent = Agent(model="m", compact_at=None)
+    with pytest.raises(MaxTurnsExceeded) as stopped:
+        agent.run("Who?", session=session, client=scripted("Ada.", "Still Ada."), output_schema=CONTACT, max_turns=2)
+    assert stopped.value.run.output is None
+    assert [m["role"] for m in session.get_items()] == ["user", "assistant", "notice", "assistant", "notice"]
+    result = agent.resume(session, client=scripted('{"name": "Ada", "age": 36}'), output_schema=CONTACT)
+    assert result.output == {"name": "Ada", "age": 36}
+
+
+def test_a_run_without_an_output_schema_has_no_output():
+    client = scripted('{"a": 1}')
+    run = run_agent([{"role": "user", "content": "Hi"}], "m", ToolRegistry(), client=client)
+    assert run.output is None and "response_format" not in client.requests[0]
