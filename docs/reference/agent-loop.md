@@ -101,11 +101,14 @@ final answer, which passes the checks above first, must then decode as JSON,
 from inside one fenced code block if it is wrapped in one, and match the schema;
 `parse_output()` in [output.py](../../agent/model/output.py) checks `type`,
 `enum`, `const`, `properties`, `required`, `additionalProperties`, `items`,
-`anyOf` and `$ref` into `$defs`, and ignores other keywords. Integers may be
-written as `36.0`; `true` is not `1`. A matching answer finishes the run with
+`anyOf` and `$ref` into `$defs` or `definitions`, and ignores other keywords. A
+`$ref` it cannot follow raises `ValueError` when the run starts, since it would
+accept any answer. Integers may be written as `36.0`; `true` is not `1`. A matching answer finishes the run with
 the decoded value in `output`. One that does not is recorded, followed by a
 `notice` starting `[Output check] ` with the first difference, and the loop
-requests again. If that was the last permitted turn, `MaxTurnsExceeded` is
+requests again. A streaming run then yields
+`{"type": "output_rejected", "message": <the notice>}`, so a display can mark
+the text it showed as not the answer before the next one streams. If that was the last permitted turn, `MaxTurnsExceeded` is
 raised after both are recorded, so a session resumes from the notice.
 
 ### Hooks

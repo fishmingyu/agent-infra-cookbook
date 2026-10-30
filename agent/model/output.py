@@ -4,7 +4,7 @@
 checks the one that came back, since not every model or provider keeps to the
 request. The check covers the keywords structured outputs use: type, enum,
 const, properties, required, additionalProperties, items, anyOf, and $ref into
-$defs. Other keywords, such as minimum or pattern, are not checked.
+$defs or definitions. Other keywords, such as minimum or pattern, are not checked.
 """
 
 import json
@@ -16,6 +16,21 @@ FENCE = re.compile(r"\A```[\w-]*\n(.*)\n```\Z", re.DOTALL)  # an answer wrapped 
 def response_format(schema: dict, name: str = "answer") -> dict:
     """The `response_format` request field that asks for JSON matching `schema`."""
     return {"type": "json_schema", "json_schema": {"name": name, "schema": schema}}
+
+
+def check_schema(schema: dict) -> None:
+    """ValueError when a `$ref` in `schema` leads nowhere the check can follow: it would accept any answer."""
+    def walk(node):
+        if isinstance(node, list):
+            for item in node:
+                walk(item)
+        elif isinstance(node, dict):
+            if "$ref" in node and _target(node["$ref"], schema) is None:
+                raise ValueError(f"output schema: $ref {node['$ref']!r} does not lead to an entry of $defs "
+                                 "or definitions")
+            for child in node.values():
+                walk(child)
+    walk(schema)
 
 
 def parse_output(text: str, schema: dict):
@@ -34,8 +49,8 @@ def parse_output(text: str, schema: dict):
 
 def _mismatch(value, schema: dict, root: dict, path: str) -> str | None:
     """Where `value` first differs from `schema`, or None."""
-    if isinstance(schema.get("$ref"), str) and schema["$ref"].startswith("#/$defs/"):
-        schema = root.get("$defs", {}).get(schema["$ref"][len("#/$defs/"):], {})
+    if "$ref" in schema:
+        schema = _target(schema["$ref"], root) or {}
     if "anyOf" in schema and all(_mismatch(value, option, root, path) for option in schema["anyOf"]):
         return f"{path} matches none of the allowed forms"
     kinds = schema.get("type")
@@ -69,6 +84,15 @@ def _mismatch(value, schema: dict, root: dict, path: str) -> str | None:
     return None
 
 
+def _target(ref, root: dict) -> dict | None:
+    """The schema a local `$ref` such as #/$defs/person names, or None."""
+    for prefix in ("#/$defs/", "#/definitions/"):
+        if isinstance(ref, str) and ref.startswith(prefix):
+            target = (root.get(prefix[2:-1]) or {}).get(ref[len(prefix):])
+            return target if isinstance(target, dict) else None
+    return None
+
+
 def _is(value, kind: str) -> bool:
     if kind == "integer":
         return type(value) is int or type(value) is float and value.is_integer()
@@ -78,7 +102,8 @@ def _is(value, kind: str) -> bool:
 
 
 def _kind(value) -> str:
-    return {dict: "object", list: "array", str: "string", bool: "boolean", type(None): "null"}.get(type(value), "number")
+    kinds = {dict: "object", list: "array", str: "string", bool: "boolean", type(None): "null"}
+    return kinds.get(type(value), "number")
 
 
 def _same(value, option) -> bool:

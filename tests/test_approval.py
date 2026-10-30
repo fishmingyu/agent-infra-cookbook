@@ -55,12 +55,18 @@ def test_an_approved_call_runs():
     assert ran == ["a"] and asked == [call()]
 
 
-@pytest.mark.parametrize("approve", [None, lambda c: False, lambda c: "yes", lambda c: 1])
+@pytest.mark.parametrize("approve", [None, lambda c: False, lambda c: 1, lambda c: ""])
 def test_a_call_without_a_clear_yes_is_rejected_and_not_run(approve):
     tools, ran = registry()
     expected = NO_APPROVER if approve is None else REJECTED  # without a callback, no one was asked
     assert json.loads(tools.execute(call(), approve)["content"]) == expected
     assert ran == []
+
+
+def test_a_string_is_the_reason_for_the_rejection():
+    tools, ran = registry()
+    content = json.loads(tools.execute(call(), lambda c: "the user is away")["content"])
+    assert content == {"error": {"type": "Rejected", "message": "the user is away"}} and ran == []
 
 
 def test_tools_without_needs_approval_are_not_asked_about():
