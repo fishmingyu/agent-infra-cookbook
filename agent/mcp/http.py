@@ -9,6 +9,7 @@ import base64
 import json
 import os
 import re
+import socket
 import threading
 import time
 import urllib.error
@@ -41,6 +42,8 @@ class HttpServer(McpServer):
     `x-mcp-header` marks break the spec's rules is left out, with the reason in
     `rejected`. See `McpServer` for the options.
     """
+
+    discover_wait = None  # an older HTTP server refuses server/discover at once; a slow new one may need long
 
     def __init__(self, name: str, url: str, *, headers: dict | None = None, bearer_token_env_var: str | None = None,
                  **options):
@@ -95,14 +98,15 @@ class HttpServer(McpServer):
         tools = super()._list_tools(deadline)
         if not self.modern:
             return tools
-        kept, self._mirrored, self.rejected = [], {}, {}
+        kept, mirrored, rejected = [], {}, {}
         for tool in tools:
             try:
-                self._mirrored[tool["name"]] = _mirrored(tool.get("inputSchema"))
+                mirrored[tool["name"]] = _mirrored(tool.get("inputSchema"))
             except ValueError as problem:
-                self.rejected[tool["name"]] = str(problem)
+                rejected[tool["name"]] = str(problem)
                 continue
             kept.append(tool)
+        self._mirrored, self.rejected = mirrored, rejected  # whole, for calls sent while it listed
         return kept
 
     def _listen(self) -> None:
@@ -113,10 +117,14 @@ class HttpServer(McpServer):
         if not self.modern:
             return super()._cancel(id, reason)
         response = self._streams.pop(id, None)
-        if response is not None:
+        # Shut the socket down rather than closing the response: the reader thread holds the response's
+        # buffer while it waits for data, and close() would wait with it. A request whose answer has not
+        # begun has no stream yet; its connection ends with its timeout.
+        connection = getattr(getattr(getattr(response, "fp", None), "raw", None), "_sock", None)
+        if connection is not None:
             try:
-                response.close()
-            except Exception:
+                connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
                 pass  # the stream is gone either way
 
     def _post(self, message: dict, pending: Pending, timeout: float) -> None:
@@ -298,7 +306,7 @@ def _header_text(value) -> str:
 
 def _header_value(text: str) -> str:
     """A header value as 2026-07-28 writes it: printable ASCII as it is, anything else as =?base64?...?=."""
-    plain = (all(char == "\t" or " " <= char <= "~" for char in text) and text == text.strip()
+    plain = (all(" " <= char <= "~" for char in text) and text == text.strip()
              and not (text.startswith("=?base64?") and text.endswith("?=")))
     return text if plain else f"=?base64?{base64.b64encode(text.encode('utf-8')).decode('ascii')}?="
 

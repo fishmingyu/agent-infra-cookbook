@@ -6,6 +6,8 @@ FAKE_VERSION  the protocol version to answer initialize with
 FAKE_SILENT   never answer initialize
 FAKE_PLAIN    offer tools only, no resources or prompts
 FAKE_STARTS   count each start in this file; the second exits right after answering initialize
+FAKE_STRICT   exit when the first request is not initialize, as some older servers do
+FAKE_DEAF     never answer server/discover;  FAKE_EMPTY: answer it with an empty result
 FAKE_MODERN   speak 2026-07-28: answer server/discover, not initialize, and require _meta;
               "unsupported" answers discover with a version this client does not speak
 """
@@ -101,6 +103,13 @@ def call(id, name: str, arguments: dict) -> None:
 
 def handle(message: dict) -> None:
     method, id = message.get("method"), message.get("id")
+    if os.environ.get("FAKE_STRICT") and not asked.get("first") and method != "initialize":
+        os._exit(5)
+    asked["first"] = True
+    if method == "server/discover" and os.environ.get("FAKE_DEAF"):
+        return
+    if method == "server/discover" and os.environ.get("FAKE_EMPTY"):
+        return result(id, {})
     if MODERN and id is not None and method is not None:
         meta = (message.get("params") or {}).get("_meta") or {}
         if method == "initialize":

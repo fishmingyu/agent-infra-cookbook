@@ -30,7 +30,7 @@ PROTOCOL_VERSION = "2025-11-25"
 SUPPORTED_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")  # all speak initialize
 META = "io.modelcontextprotocol/"  # the prefix of the _meta keys 2026-07-28 defines
 UNSUPPORTED_VERSION = -32022  # a 2026-07-28 server's answer to a version it does not speak
-DISCOVER_WAIT = 5  # seconds to wait for server/discover before trying initialize
+DISCOVER_WAIT = 5  # seconds a stdio server has to answer server/discover before initialize is tried
 CLIENT_INFO = {"name": "agent-infra-cookbook", "version": "0.1"}
 STARTUP_TIMEOUT = 30  # seconds for initialize and listing the tools
 CALL_TIMEOUT = 60  # seconds for one tool call
@@ -101,6 +101,7 @@ class McpServer:
         self.capabilities: dict = {}  # what the server said it offers: tools, resources, prompts
         self.protocol_version: str | None = None
         self.modern = False  # the server speaks 2026-07-28, so every request carries the metadata
+        self.legacy = False  # it did not answer server/discover: a restart goes straight to initialize
         self.changed = False  # the server announced a new tool list that refresh() has not fetched yet
         self.offered: set[str] = set()  # every registry name tools() has given, to replace on an update
         self.started_with: set[str] = set()  # the names it offered when it started
@@ -212,17 +213,31 @@ class McpServer:
 
     # ---- requests and responses ----
 
+    discover_wait: float | None = DISCOVER_WAIT  # None: all of startup_timeout
+
     def _handshake(self, deadline: float) -> None:
-        """Ask `server/discover`; a server that does not answer it speaks an `initialize` version."""
+        """Ask `server/discover`; a server that does not answer it with a discover result speaks an
+        `initialize` version, which later connections, such as a restart, go to straight away."""
         self.modern = False
-        try:
-            result = self._request("server/discover", {}, timeout=min(DISCOVER_WAIT, deadline - time.monotonic()))
-        except McpError as error:
-            if error.code == UNSUPPORTED_VERSION:  # a 2026-07-28 server, without a version we speak
-                raise McpError(f"MCP server {self.name} does not speak protocol {MODERN_VERSION}: {error}") from None
-            self._initialize(max(deadline - time.monotonic(), POLL))
-            return
-        versions = result.get("supportedVersions") if isinstance(result.get("supportedVersions"), list) else []
+        if not self.legacy:
+            left = deadline - time.monotonic()
+            try:
+                result = self._request("server/discover", {}, timeout=min(self.discover_wait or left, left))
+            except McpError as error:
+                if error.code == UNSUPPORTED_VERSION:  # a 2026-07-28 server, without a version we speak
+                    raise McpError(f"MCP server {self.name} does not speak protocol {MODERN_VERSION}: "
+                                   f"{error}") from None
+                result = {}
+            versions = result.get("supportedVersions")
+            if isinstance(versions, list):
+                return self._discovered(result, versions)
+            self.legacy = True
+        if not self._running():  # a server that ended on server/discover: start it once more for initialize
+            self._reopen()
+        self._initialize(max(deadline - time.monotonic(), POLL))
+
+    def _discovered(self, result: dict, versions: list) -> None:
+        """Take a discover result: the server speaks 2026-07-28, or none of the versions this client does."""
         if MODERN_VERSION not in versions:
             raise McpError(f"MCP server {self.name} speaks protocols {versions}; this client supports "
                            f"{', '.join((MODERN_VERSION, *SUPPORTED_VERSIONS))}")
@@ -231,6 +246,10 @@ class McpServer:
         self.modern, self.protocol_version = True, MODERN_VERSION
         self.capabilities = capabilities if isinstance(capabilities, dict) else {}
         self.server_info = meta.get(META + "serverInfo") if isinstance(meta.get(META + "serverInfo"), dict) else {}
+
+    def _reopen(self) -> None:
+        """Open the connection again, after the server ended it on `server/discover`."""
+        raise McpError(f"MCP server {self.name} is not running{self._log_tail()}")
 
     def _meta(self) -> dict:
         """What every 2026-07-28 request carries in `params._meta`: no client capabilities are offered."""

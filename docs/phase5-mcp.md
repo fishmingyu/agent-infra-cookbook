@@ -97,10 +97,14 @@ server's tools at startup; the servers are closed when the CLI exits.
    version and the client's details in `params._meta`, and its results say
    `"resultType": "complete"`. A 2026-07-28 server that speaks no version this
    client does (error -32022) stops the start. Any other answer to
-   `server/discover`, or none within five seconds, means an older server:
+   `server/discover` that is not a discover result, or none within five seconds
+   over stdio or within `startup_timeout` over HTTP, means an older server:
    `initialize` with protocol version 2025-11-25, then
    `notifications/initialized`. It may answer with 2025-11-25, 2025-06-18,
-   2025-03-26 or 2024-11-05; any other version stops the start.
+   2025-03-26 or 2024-11-05; any other version stops the start. An older stdio
+   server that exits on a first request other than `initialize`, as some do, is
+   started once more for it, which does not count as a restart. The client
+   remembers an older server, so a restart sends `initialize` at once.
 3. **Tools**: `tools/list`, following `nextCursor` across pages. Learning the
    protocol and the listing share `startup_timeout`, 30 seconds by default. A
    2026-07-28 server that can announce new tool lists is then sent
@@ -159,8 +163,9 @@ the spec's rules is left out, with the reason in `server.rejected`: a mark must
 name a header, be unique ignoring case, sit on a string, integer or boolean, and
 be reached from the root through `properties` only. An HTTP error whose JSON body
 answers the request, such as the 400 of -32022, counts as that answer. There
-are no sessions, and a call is cancelled by closing its response stream rather
-than with `notifications/cancelled`. An older server follows the 2025-11-25
+are no sessions, and a call is cancelled by shutting down the connection of its
+response stream rather than with `notifications/cancelled`; a call whose answer
+has not begun is abandoned, and its connection ends with its timeout. An older server follows the 2025-11-25
 Streamable HTTP transport:
 
 - Every message is a POST to `url`, accepting `application/json` and
@@ -237,7 +242,7 @@ call other tools. Connect servers you would trust to run code on your machine.
 | Event | What happens |
 | --- | --- |
 | no answer within `call_timeout`, 60 s by default | `notifications/cancelled` with reason "timed out"; the call fails with `McpError` |
-| the run's `cancel` event is set | `notifications/cancelled`; the call fails with `Cancelled` within a tenth of a second |
+| the run's `cancel` event is set | `notifications/cancelled`, or for a 2026-07-28 HTTP server its stream shut down; the call fails with `Cancelled` within a tenth of a second |
 | Ctrl+C while waiting | `notifications/cancelled`; the interrupt propagates as [sessions](reference/sessions.md#recording-and-recovery) describes |
 | the server exits | waiting calls fail with `McpError` naming the end of its stderr; the next request starts it again, up to `max_restarts` times, after which calls fail as "not running" |
 | an HTTP error or a lost connection | the call fails with `McpError` naming the status, and the start of the body if it is JSON or plain text |

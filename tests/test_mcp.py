@@ -154,7 +154,8 @@ def test_requests_wait_until_a_restart_has_shaken_hands(started, tmp_path):
     for thread in threads:
         thread.join(5)
     methods = [message.get("method") for message in logged(log)]
-    assert methods[:4] == ["server/discover", "initialize", "notifications/initialized", "tools/list"]
+    # known to be older since the first start: no server/discover again
+    assert methods[:3] == ["initialize", "notifications/initialized", "tools/list"]
     assert methods.count("tools/call") == 3 and methods.count("initialize") == 1 and server.restarts == 1
 
 
@@ -695,6 +696,13 @@ class FakeModernHttp:
                                                  "io.modelcontextprotocol/serverInfo": {"name": "modern-http"}}})
                 if method == "tools/list":
                     return self._result(id, {"tools": FakeModernHttp.TOOLS, "ttlMs": 0, "cacheScope": "public"})
+                if method == "tools/call" and params["name"] == "silent":  # a stream that sends nothing
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream")
+                    self.end_headers()
+                    self.wfile.flush()
+                    time.sleep(3)
+                    return
                 if method == "tools/call" and params["name"] == "slow":
                     self.send_response(200)
                     self.send_header("Content-Type", "text/event-stream")
@@ -819,3 +827,44 @@ def test_a_2026_http_call_is_cancelled_by_closing_its_stream(modern_http):
 def test_a_2026_http_server_without_a_version_this_client_speaks_is_not_reached(modern_http):
     with pytest.raises(McpError, match="does not speak protocol 2026-07-28: .*Unsupported protocol version"):
         modern_http(versions=("2027-01-01",))
+
+
+
+def test_an_older_server_that_exits_on_discover_starts_with_initialize(started, tmp_path):
+    log = tmp_path / "log"
+    server = started(env={"FAKE_STRICT": 1, "FAKE_LOG": log})
+    assert server.legacy and not server.modern and server.restarts == 0  # not counted as a restart
+    assert server.call("echo", {"text": "hi"}) == "hi"
+    methods = [message.get("method") for message in logged(log)]
+    assert methods[:3] == ["server/discover", "initialize", "notifications/initialized"]  # two processes
+
+
+@pytest.mark.parametrize("env", [{"FAKE_DEAF": 1}, {"FAKE_EMPTY": 1}])
+def test_a_discover_that_gets_no_discover_result_falls_back_to_initialize(started, monkeypatch, env):
+    monkeypatch.setattr(StdioServer, "discover_wait", 0.3)
+    server = started(env=env)
+    assert server.legacy and server.protocol_version == "2025-11-25" and server.call("echo", {"text": "x"}) == "x"
+
+
+def test_header_values_are_plain_only_when_printable_ascii():
+    from agent.mcp.http import _header_value
+    assert _header_value("us-west1") == "us-west1"
+    assert _header_value("=?base64?literal?=") == "=?base64?PT9iYXNlNjQ/bGl0ZXJhbD89?="  # the spec's example
+    assert _header_value("a\tb") == "=?base64?YQli?="  # a tab is a control character
+    assert _header_value("line1\nline2") == "=?base64?bGluZTEKbGluZTI=?="
+
+
+def test_a_header_name_marked_twice_ignoring_case_is_refused():
+    from agent.mcp.http import _mirrored
+    schema = {"type": "object", "properties": {"a": {"type": "string", "x-mcp-header": "Region"},
+                                                "b": {"type": "string", "x-mcp-header": "region"}}}
+    with pytest.raises(ValueError, match="is used twice"):
+        _mirrored(schema)
+
+
+def test_a_2026_http_cancel_does_not_wait_for_a_silent_stream(modern_http):
+    fake, server = modern_http(call_timeout=0.3)
+    started = time.monotonic()
+    with pytest.raises(McpError, match="did not answer tools/call"):
+        server.call("silent", {})
+    assert time.monotonic() - started < 1.5
