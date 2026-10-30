@@ -194,34 +194,43 @@ authorization spec:
    server as its `resource`. It then reads the authorization server's own
    metadata (RFC 8414, or OpenID Connect discovery), which must be for the
    issuer it was asked for and must support PKCE with `S256`.
-2. **Get a client id.** It uses `oauth.client_id` when set. Otherwise it
+2. **Get a client id.** It uses `oauth.clientId` when set. Otherwise it
    registers itself (RFC 7591) as a native client without a secret, if the
    authorization server allows that, for the local address the browser returns
    to.
 3. **Ask the person.** It opens the browser, and prints the address too. The
    authorization code flow uses PKCE, a `state` and `resource` naming the server
-   (RFC 8707). The browser returns to `http://127.0.0.1:PORT/callback`. The
-   answer must carry the same `state`, and the issuer when the server says it
-   sends one (RFC 9207).
+   (RFC 8707). The browser returns to `http://127.0.0.1:PORT/callback`. A
+   request there without the same `state`, which any web page could send, is
+   ignored; the answer must also carry the issuer when the server says it sends
+   one (RFC 9207). The person has five minutes; a cancelled run stops waiting.
 4. **Keep the token.** The code is exchanged for a token, kept in
-   `~/.agent-infra-cookbook/mcp-oauth.json`, which only this user can read. Every
-   request then carries it as `Authorization: Bearer`.
+   `~/.agent-infra-cookbook/mcp-oauth.json`, which only this user can read and
+   which holds a refresh token: [hide it](reference/safety.md#hidden-paths) from
+   sandboxed commands. Every request then carries it as `Authorization: Bearer`.
 
 A token about to expire, or one refused with 401 later, is renewed with the
-refresh token, without the person; if that fails, the person signs in again. A
+refresh token, without the person; if the authorization server refuses that,
+the person signs in again, but if it cannot be reached, the request fails. A
 403 with `insufficient_scope` signs in again for the scope it names, together
 with the scope already granted. The scope asked for is the one the 401 names,
-else `oauth.scopes`, else every scope the resource metadata lists.
+else `oauth.scopes`, else every scope the resource metadata lists. Threads
+refused at the same time sign in once. When the resource metadata names
+another authorization server, nothing of the old one, its client or its
+tokens, is sent to the new one.
 
 ```json
 "docs": {"type": "http", "url": "https://mcp.example.com/mcp",
-         "oauth": {"client_id": "registered-id", "callback_port": 8765, "scopes": ["docs:read"]}}
+         "oauth": {"clientId": "registered-id", "callbackPort": 8765, "scopes": ["docs:read"]}}
 ```
 
-A client registered in advance usually needs a fixed `callback_port`; without
-one, a free port is taken. Endpoints outside this machine must be HTTPS. Signing
-in happens in the thread that made the request: at startup in the CLI, or in the
-middle of a run if a token stops working there.
+These are Claude Code's names, so one `.mcp.json` serves both; `client_id` and
+`callback_port` work too. A client registered in advance usually needs a fixed
+`callbackPort`; without one, a free port is taken. A server with `oauth` must be
+at an `https` address, or on this machine, and so must every address its
+metadata names; a server elsewhere cannot name an address on this machine. At
+startup, signing in happens outside `startup_timeout`, which applies again
+afterwards; later it happens in the thread whose request was refused.
 
 ## Resources and prompts
 

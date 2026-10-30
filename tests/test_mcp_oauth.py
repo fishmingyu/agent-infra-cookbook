@@ -4,8 +4,11 @@ import base64
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import socket
 import stat
 import threading
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -22,9 +25,9 @@ class Fake:
     `resource` and the redirect address, and issues tokens that expire when `revoke()` says so.
     """
 
-    def __init__(self, *, registration=True, s256=True, resource=None, issuer_suffix=""):
+    def __init__(self, *, registration=True, s256=True, resource=None, issuer_suffix="", iss=None, expires_in=3600):
         self.tokens, self.codes, self.refreshes, self.registered, self.authorized = {}, {}, {}, [], []
-        self.issued = 0
+        self.issued, self.iss, self.expires_in, self.refused = 0, iss, expires_in, 0
         self.registration, self.s256, self.issuer_suffix = registration, s256, issuer_suffix
         fake = self
 
@@ -44,7 +47,8 @@ class Fake:
                     metadata = {"issuer": fake.issuer + fake.issuer_suffix,
                                 "authorization_endpoint": fake.origin + "/authorize",
                                 "token_endpoint": fake.origin + "/token", "response_types_supported": ["code"],
-                                "code_challenge_methods_supported": ["S256"] if fake.s256 else ["plain"]}
+                                "code_challenge_methods_supported": ["S256"] if fake.s256 else ["plain"],
+                                "authorization_response_iss_parameter_supported": True}
                     if fake.registration:
                         metadata["registration_endpoint"] = fake.origin + "/register"
                     return self._json(200, metadata)
@@ -52,7 +56,7 @@ class Fake:
                     fake.authorized.append(query)
                     code = f"code-{len(fake.authorized)}"
                     fake.codes[code] = query
-                    back = {"code": code, "state": query["state"], "iss": fake.issuer}
+                    back = {"code": code, "state": query["state"], "iss": fake.iss or fake.issuer}
                     self.send_response(302)
                     self.send_header("Location", query["redirect_uri"] + "?" + urllib.parse.urlencode(back))
                     self.send_header("Content-Length", "0")
@@ -100,17 +104,20 @@ class Fake:
         self.issued += 1
         n = self.issued
         self.tokens[f"access-{n}"], self.refreshes[f"refresh-{n}"] = scope, scope
-        handler._json(200, {"access_token": f"access-{n}", "token_type": "Bearer", "expires_in": 3600,
+        handler._json(200, {"access_token": f"access-{n}", "token_type": "Bearer", "expires_in": self.expires_in,
                             "refresh_token": f"refresh-{n}", "scope": scope})
 
-    def revoke(self):
-        """Every access token stops working, as when they expire."""
+    def revoke(self, refresh=False):
+        """Every access token stops working, as when they expire; with `refresh`, the refresh tokens too."""
         self.tokens.clear()
+        if refresh:
+            self.refreshes.clear()
 
     def mcp(self, handler, message):
         token = (handler.headers.get("Authorization") or "").removeprefix("Bearer ")
         challenge = f'Bearer resource_metadata="{self.origin}/.well-known/oauth-protected-resource/mcp"'
         if token not in self.tokens:
+            self.refused += 1
             return handler._json(401, {"error": "invalid_token"}, [("WWW-Authenticate", challenge)])
         if "id" not in message:
             handler.send_response(202)
@@ -137,10 +144,11 @@ class Fake:
         self.server.server_close()
 
 
-def browser(opened):
+def browser(opened, wait=0.0):
     """The person: open the sign-in page, which sends the browser back to the local address."""
     def open_url(url):
         opened.append(url)
+        time.sleep(wait)
         class Stay(urllib.request.HTTPRedirectHandler):
             def redirect_request(self, *args):
                 return None
@@ -163,10 +171,10 @@ def fake():
         server.close()
 
 
-def connect(fake, tmp_path, opened, **oauth):
+def connect(fake, tmp_path, opened, wait=0.0, startup_timeout=30, **oauth):
     store = tmp_path / "tokens.json"
-    auth = OAuth(fake.url, store=store, open_browser=browser(opened), notify=lambda text: None, **oauth)
-    server = HttpServer("protected", fake.url, oauth=auth)
+    auth = OAuth(fake.url, store=store, open_browser=browser(opened, wait), notify=lambda text: None, **oauth)
+    server = HttpServer("protected", fake.url, oauth=auth, startup_timeout=startup_timeout)
     server.start()
     return server
 
@@ -223,15 +231,70 @@ def test_what_does_not_meet_the_spec_stops_the_sign_in(fake, tmp_path, options, 
         connect(fake(**options), tmp_path, [])
 
 
-def test_an_answer_with_another_state_is_not_used(fake, tmp_path):
-    fake = fake()
-    def forged(url):
+def test_an_answer_with_another_state_is_ignored_until_the_sign_in_times_out(fake, monkeypatch):
+    monkeypatch.setattr("agent.mcp.oauth.SIGN_IN_WAIT", 0.5)
+    fake, forged = fake(), []
+    def page(url):  # any web page can send the browser to the local address
         query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))
-        urllib.request.urlopen(query["redirect_uri"] + "?code=stolen&state=other").read()
-    server = HttpServer("protected", fake.url, oauth=OAuth(fake.url, store=None, open_browser=forged,
+        try:
+            urllib.request.urlopen(query["redirect_uri"] + "?code=stolen&state=other")
+        except urllib.error.HTTPError as refused:
+            forged.append(refused.code)
+    server = HttpServer("protected", fake.url, oauth=OAuth(fake.url, store=None, open_browser=page,
                                                              notify=lambda text: None))
-    with pytest.raises(McpError, match="did not carry the state it was sent with"):
+    with pytest.raises(McpError, match="no sign-in arrived within 0.5 s"):
         server.start()
+    assert forged == [404] and fake.codes == {}
+
+
+def test_an_answer_from_another_issuer_is_not_used(fake, tmp_path):
+    with pytest.raises(McpError, match="came from another issuer"):
+        connect(fake(iss="https://evil.example.com"), tmp_path, [])
+
+
+def test_a_sign_in_may_take_longer_than_the_startup_timeout(fake, tmp_path):
+    server = connect(fake(), tmp_path, [], wait=1.5, startup_timeout=1)
+    assert server.call("whoami", {}) == "whoami as access-1"
+    server.close()
+
+
+def test_an_idle_connection_to_the_callback_holds_nothing_up(fake, tmp_path):
+    fake, idle = fake(), []
+    def open_url(url):
+        query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))
+        port = urllib.parse.urlsplit(query["redirect_uri"]).port
+        idle.append(socket.create_connection(("127.0.0.1", port)))  # a preconnect that never sends a request
+        browser([])(url)
+    auth = OAuth(fake.url, store=None, open_browser=open_url, notify=lambda text: None)
+    started = time.monotonic()
+    server = HttpServer("protected", fake.url, oauth=auth)
+    server.start()
+    assert time.monotonic() - started < 5
+    idle[0].close()
+    server.close()
+
+
+def test_a_token_about_to_expire_is_refreshed_before_it_is_sent(fake, tmp_path):
+    fake, opened = fake(expires_in=30), []  # within a minute of expiry, it counts as expired
+    server = connect(fake, tmp_path, opened)
+    refused = fake.refused
+    assert server.call("whoami", {}).startswith("whoami as access-") and fake.refused == refused
+    assert fake.issued >= 2 and len(opened) == 1
+    server.close()
+
+
+def test_threads_refused_together_sign_in_once(fake, tmp_path):
+    fake, opened = fake(), []
+    server = connect(fake, tmp_path, opened)
+    fake.revoke(refresh=True)  # nothing left but signing in again
+    answers = []
+    threads = [threading.Thread(target=lambda: answers.append(server.call("whoami", {}))) for _ in range(3)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(10)
+    assert len(answers) == 3 and len(opened) == 2  # the first sign-in, then one for all three
+    server.close()
 
 
 def test_without_oauth_a_401_is_an_error_as_before(fake):
@@ -243,7 +306,7 @@ def test_without_oauth_a_401_is_an_error_as_before(fake):
 def test_oauth_is_read_from_a_file(tmp_path):
     config = tmp_path / "mcp.json"
     config.write_text(json.dumps({"mcpServers": {"docs": {"type": "http", "url": "https://mcp.example.com/mcp",
-                                                          "oauth": {"client_id": "c", "callback_port": 8765}}}}))
+                                                          "oauth": {"clientId": "c", "callbackPort": 8765}}}}))
     [server] = McpServers.from_file(config).servers
     assert server.oauth.client_id == "c" and server.oauth.callback_port == 8765
     assert server.oauth.resource == "https://mcp.example.com/mcp"
@@ -251,11 +314,15 @@ def test_oauth_is_read_from_a_file(tmp_path):
                                                           "oauth": {"secret": "x"}}}}))
     with pytest.raises(Exception, match="oauth has unknown fields: secret"):
         McpServers.from_file(config)
+    with pytest.raises(ValueError, match="uses oauth, so its url must be https"):
+        HttpServer("docs", "http://mcp.example.com/mcp", oauth=True)
 
 
-def test_an_authorization_server_outside_this_machine_needs_https(tmp_path):
+def test_oauth_addresses_need_https_and_a_remote_server_cannot_name_this_machine():
     from agent.mcp.oauth import _require_secure
     with pytest.raises(McpError, match="is not an https address"):
-        _require_secure("http://auth.example.com/token")
-    _require_secure("https://auth.example.com/token")
-    _require_secure("http://127.0.0.1:8080/token")
+        _require_secure("http://auth.example.com/token", local=False)
+    with pytest.raises(McpError, match="is on this machine, but the MCP server is not"):
+        _require_secure("https://127.0.0.1:8080/register", local=False)
+    _require_secure("https://auth.example.com/token", local=False)
+    _require_secure("http://127.0.0.1:8080/token", local=True)
