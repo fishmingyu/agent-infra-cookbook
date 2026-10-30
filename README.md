@@ -105,7 +105,7 @@ agent/
   errors.py  messages.py  http.py   the vocabulary every layer shares
   model/      talk to the model: HTTP client, response parsing, streaming
   tools/      what the model can do: registry, web, shell/ with its sandboxes
-  mcp/        MCP servers over stdio or HTTP, whose tools join the registry
+  mcp/        MCP servers over stdio or HTTP: their tools, resources and prompts
   context/    what the model sees: session storage, compaction
   loop.py     one run: request, run the tool calls, feed the results back
   runtime.py  Agent: the loop, with a session and context control

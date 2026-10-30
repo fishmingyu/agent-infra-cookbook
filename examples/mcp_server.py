@@ -1,6 +1,8 @@
-"""A minimal MCP server over stdio, for the offline example: two tools, standard library only.
+"""A minimal MCP server over stdio, for the offline example: two tools, a resource and a prompt,
+standard library only.
 
-It answers `initialize`, `tools/list` and `tools/call`, one JSON-RPC message per
+It answers `initialize`, `tools/list`, `tools/call`, `resources/list`,
+`resources/read`, `prompts/list` and `prompts/get`, one JSON-RPC message per
 line, and exits when its standard input closes. Run it through agent.mcp, as
 examples/11_mcp.py does, rather than by hand.
 """
@@ -17,6 +19,13 @@ TOOLS = [
 ]
 
 
+RESOURCES = [{"uri": "note://style", "name": "style", "description": "How answers should read",
+              "mimeType": "text/plain"}]
+STYLE = "Answer in one sentence. Name the numbers you used."
+PROMPTS = [{"name": "count", "description": "Ask for the words of a text to be counted",
+            "arguments": [{"name": "text", "required": True}]}]
+
+
 def call(name: str, arguments: dict) -> dict:
     text = arguments.get("text")
     if not isinstance(text, str):
@@ -31,10 +40,19 @@ def answer(message: dict) -> dict | None:
     if id is None:
         return None  # a notification, such as notifications/initialized
     if method == "initialize":
-        result = {"protocolVersion": "2025-11-25", "capabilities": {"tools": {}},
+        result = {"protocolVersion": "2025-11-25", "capabilities": {"tools": {}, "resources": {}, "prompts": {}},
                   "serverInfo": {"name": "example", "version": "1.0"}}
     elif method == "tools/list":
         result = {"tools": TOOLS}
+    elif method == "resources/list":
+        result = {"resources": RESOURCES}
+    elif method == "resources/read" and message["params"]["uri"] == "note://style":
+        result = {"contents": [{"uri": "note://style", "mimeType": "text/plain", "text": STYLE}]}
+    elif method == "prompts/list":
+        result = {"prompts": PROMPTS}
+    elif method == "prompts/get" and message["params"]["name"] == "count":
+        text = (message["params"].get("arguments") or {}).get("text", "")
+        result = {"messages": [{"role": "user", "content": {"type": "text", "text": f"How many words: {text}"}}]}
     elif method == "tools/call" and message["params"]["name"] in {tool["name"] for tool in TOOLS}:
         result = call(message["params"]["name"], message["params"].get("arguments") or {})
     else:

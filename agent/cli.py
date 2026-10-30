@@ -1,7 +1,7 @@
 """The interactive command line, `python -m agent`: it assembles an agent from its options and chats."""
 
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 from pathlib import Path
 import re
@@ -10,7 +10,7 @@ import sqlite3
 import sys
 from uuid import uuid4
 
-from agent import (APIError, Agent, AgentError, AgentResult, ContextLimitExceeded, JSONSession, Session,
+from agent import (APIError, Agent, AgentError, AgentResult, ContextLimitExceeded, Hook, JSONSession, Session,
                    SQLiteSession, ToolRegistry, load_env)
 from agent.ext.memory import Memory
 from agent.ext.subagents import Subagent, Subagents
@@ -26,7 +26,7 @@ except ImportError:  # unavailable on Windows
     readline = None
 
 
-COMMANDS = ("/help", "/resume", "/compact", "/cancel", "/session", "/exit")
+COMMANDS = ("/help", "/resume", "/compact", "/cancel", "/session", "/prompt", "/exit")
 LISTED_SESSIONS = 10  # conversations /session lists
 
 
@@ -167,6 +167,10 @@ def _brief(content, limit: int = 80) -> str:
     return text if len(text) <= limit else text[:limit - 3] + "..."
 
 
+def _count(number: int, noun: str) -> str:
+    return f"{number} {noun}{'' if number == 1 else 's'}"
+
+
 def _positive_int(value: str) -> int:
     try:
         number = int(value)
@@ -277,6 +281,8 @@ def _parser() -> argparse.ArgumentParser:
                 "  /cancel  Stop every running subagent (with --subagents); the agent hears it next.\n"
                 "  /session List the conversations in the database; /session ID switches to one\n"
                 "           (the start of its ID is enough), /session new starts one.\n"
+                "  /prompt  List the MCP servers' prompts (with --mcp); /prompt SERVER:NAME KEY=VALUE...\n"
+                "           sends one, filled in, as your message.\n"
                 "  /exit    Exit the chat.\n\n"
                 "Tool calls that need approval ask 'Approve tool N? [y/N]'; only y or yes runs them.\n\n"
                 "Start a line with a space to send it as a message even if it looks like a command;\n"
@@ -316,8 +322,9 @@ def _parser() -> argparse.ArgumentParser:
                         help="keep commands from reading or writing PATH, such as ~/.ssh; repeatable")
     parser.add_argument("--mcp", type=Path, metavar="FILE",
                         help="start or connect to the stdio and HTTP MCP servers listed in FILE "
-                             "({\"mcpServers\": {...}}, as in .mcp.json) and offer their tools; each call needs "
-                             "approval unless a server is trusted")
+                             "({\"mcpServers\": {...}}, as in .mcp.json) and offer their tools, kept current when "
+                             "a server's list changes, and their resources; each tool call needs approval unless a "
+                             "server is trusted")
     parser.add_argument("--memory", type=Path, metavar="FILE",
                         help="keep facts between conversations in FILE: the agent saves them with remember, "
                              "after you approve each, drops them with forget, and sees them in every request")
@@ -383,18 +390,23 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
         print(_sandbox_status(setup.sandbox, policy))
     else:
         print("run_command is not available on Windows.")
+    hooks = []
     if args.mcp is not None:
         setup.mcp = McpServers.from_file(args.mcp).start()
-        tools += setup.mcp.tools()
+        tools += [*setup.mcp.tools(), *setup.mcp.resource_tools()]
+        hooks.append(_McpTools(setup.mcp))
         for server in setup.mcp.servers:
-            print(f"MCP server {server.name}: {len(server.tools())} tools"
-                  + ("" if server.trusted else "; each call needs approval"))
-    settings = {"model": args.model, "system_prompt": system_prompt, "context_window": args.context_window}
+            counts = ", ".join(_count(len(found), kind)
+                               for found, kind in ((server.tools(), "tool"), (server.resources(), "resource"),
+                                                   (server.prompts(), "prompt")))
+            print(f"MCP server {server.name}: {counts}" + ("" if server.trusted else "; each tool call needs approval"))
     if args.memory is not None:
         memory = Memory(args.memory, needs_approval=True)
         tools += memory.tools()
-        settings["hooks"] = [memory.hook()]
+        hooks.append(memory.hook())
         print(f"Memory {args.memory}: {len(memory.facts())} saved; each save needs approval")
+    settings = {"model": args.model, "system_prompt": system_prompt, "context_window": args.context_window,
+                "hooks": hooks}
     if args.subagents:
         child = Agent(tools=tools, **settings)
         setup.subagents = Subagents([Subagent("general", "a copy of you with the same tools, for a separate task",
@@ -402,6 +414,16 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
                                     approve=_approve_for_child, on_ask=_announce_question)
         return Agent(tools=[*tools, *setup.subagents.tools()], inbox=setup.subagents.finished, **settings)
     return Agent(tools=tools, **settings)
+
+
+class _McpTools(Hook):
+    """Before each request, the MCP servers' current tools: a server may announce a new list."""
+
+    def __init__(self, servers: McpServers):
+        self.servers = servers
+
+    def before_request(self, request):
+        return replace(request, tools=self.servers.update(request.tools))
 
 
 # ---- the chat ----
@@ -424,6 +446,10 @@ def _chat(parser: argparse.ArgumentParser, args: argparse.Namespace, agent: Agen
             return
         if command in (None, "/resume", "/compact"):
             _request(args, agent, setup, line.strip(), command)
+        elif command.split()[0] == "/prompt":
+            prompt = _mcp_prompt(setup, command)
+            if prompt is not None:
+                _request(args, agent, setup, prompt, None)
         else:
             _local(parser, args, setup, command)
 
@@ -449,6 +475,35 @@ def _local(parser: argparse.ArgumentParser, args: argparse.Namespace, setup: _Se
     else:
         print(f"Unknown command: {command}. Type /help for commands, "
               "or start the line with a space to send it as a message.", file=sys.stderr)
+
+
+def _mcp_prompt(setup: _Setup, command: str) -> str | None:
+    """The text `/prompt SERVER:NAME KEY=VALUE...` sends; without a name, list the prompts and send nothing."""
+    if setup.mcp is None:
+        print("No MCP servers: start with --mcp FILE to use their prompts.", file=sys.stderr)
+        return None
+    try:
+        words = shlex.split(command)[1:]
+        if not words:
+            listed = setup.mcp.prompts()
+            for server, prompt in listed:
+                names = ", ".join(argument["name"] + ("" if argument.get("required") else "?")
+                                  for argument in prompt.get("arguments") or [] if isinstance(argument, dict))
+                print(f"  {server}:{prompt['name']}({names})  {prompt.get('description') or ''}".rstrip())
+            if not listed:
+                print("The MCP servers offer no prompts.")
+            return None
+        server, _, name = words[0].partition(":")
+        if not name or not all("=" in word for word in words[1:]):
+            raise ValueError("usage: /prompt SERVER:NAME KEY=VALUE...")
+        messages = setup.mcp.get_prompt(server, name, dict(word.split("=", 1) for word in words[1:]))
+    except (McpError, ValueError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return None
+    text = "\n\n".join(message["content"] if message["role"] == "user" else f"(assistant) {message['content']}"
+                        for message in messages)
+    print(f"Prompt {server}:{name}:\n{text}")
+    return text
 
 
 def _request(args: argparse.Namespace, agent: Agent, setup: _Setup, prompt: str, command: str | None) -> None:

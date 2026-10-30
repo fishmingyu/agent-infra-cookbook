@@ -41,7 +41,8 @@ Work in this order, following the [design criteria](docs/design.md#criteria-for-
 
 Next, extending what Phase 5 started:
 
-- [ ] MCP: OAuth for HTTP servers, protocol 2026-07-28 with `server/discover`, `tools/list_changed`, restarting a crashed server, resources and prompts
+- [x] [MCP resources and prompts](docs/phase5-mcp.md#resources-and-prompts), `tools/list_changed` and [restarting a server that exited](docs/phase5-mcp.md#what-a-server-goes-through)
+- [ ] MCP: OAuth for HTTP servers, and protocol 2026-07-28 with `server/discover`
 - [x] [Subagents' approvals](docs/phase5-subagents.md#approve-a-childs-calls): a child's call that needs approval waits for the parent's thread to ask the person
 
 ## [Phase 6: Context engineering](docs/phase6-context-engineering.md)

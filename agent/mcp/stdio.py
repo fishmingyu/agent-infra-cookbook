@@ -9,6 +9,7 @@ import threading
 from agent.mcp.server import CLOSE_WAIT, McpError, McpServer
 
 STDERR_KEPT = 4000  # bytes of the server's stderr kept for error messages
+MAX_RESTARTS = 3  # times a server that exited is started again, before it counts as gone
 # the variables a server inherits, besides those its env_vars names
 INHERITED_ENV_VARS = (("APPDATA", "HOMEDRIVE", "HOMEPATH", "LOCALAPPDATA", "PATH", "PATHEXT",
                        "PROCESSOR_ARCHITECTURE", "SYSTEMDRIVE", "SYSTEMROOT", "TEMP", "USERNAME", "USERPROFILE")
@@ -22,12 +23,16 @@ class StdioServer(McpServer):
 
     It inherits only a few variables of this process's environment, such as PATH
     and HOME, and those named in `env_vars`; `env` adds more. So API keys reach a
-    server only when the configuration says so. See `McpServer` for the options.
+    server only when the configuration says so. A server that exits on its own is
+    started again by the next request, at most `max_restarts` times; the request it
+    was answering fails. See `McpServer` for the other options.
     """
 
     def __init__(self, name: str, command: str, args: list[str] = (), *, env: dict | None = None,
-                 env_vars: list[str] = (), cwd: str | None = None, **options):
+                 env_vars: list[str] = (), cwd: str | None = None, max_restarts: int = MAX_RESTARTS, **options):
         super().__init__(name, **options)
+        if type(max_restarts) is not int or max_restarts < 0:
+            raise ValueError(f"MCP server {name} max_restarts must be a whole number, 0 or more")
         if not isinstance(command, str) or not command:
             raise ValueError(f"MCP server {name} needs a command")
         if not all(isinstance(arg, str) for arg in args):
@@ -37,12 +42,34 @@ class StdioServer(McpServer):
         if not isinstance(env_vars, (list, tuple)) or not all(isinstance(var, str) and var for var in env_vars):
             raise ValueError(f"MCP server {name} env_vars must list variable names")
         self.command, self.args, self.env, self.env_vars, self.cwd = command, list(args), env, list(env_vars), cwd
+        self.max_restarts, self.restarts = max_restarts, 0
+        self._closed = False  # by close(), after which a request does not start it again
+        self._restarting = threading.Lock()  # one restart at a time, when several threads find it gone
         self._process: subprocess.Popen | None = None
         self._stderr = b""
         self._threads: list[threading.Thread] = []
 
     def close(self) -> None:
         """Close stdin, wait, then end the server's process group with SIGTERM and SIGKILL."""
+        self._closed = True
+        self._stop()
+
+    def _request(self, method: str, params: dict, *, timeout: float) -> dict:
+        if self._process is not None and not self._closed and not self._running() and method != "initialize":
+            self._restart()
+        return super()._request(method, params, timeout=timeout)
+
+    def _restart(self) -> None:
+        """Start a server that exited again, perform the handshake, and list its tools on the next refresh()."""
+        with self._restarting:
+            if self._running() or self.restarts >= self.max_restarts:
+                return  # another thread restarted it, or it is gone: the request reports that
+            self.restarts += 1
+            self._stop()
+            self.start()
+            self.changed = True  # the new process may offer other tools
+
+    def _stop(self) -> None:
         process = self._process
         if process is None:
             return
@@ -70,6 +97,7 @@ class StdioServer(McpServer):
         self._fail_pending(f"MCP server {self.name} was closed")
 
     def _open(self) -> None:
+        self._closed, self._stderr = False, b""
         inherited = {var: os.environ[var] for var in (*INHERITED_ENV_VARS, *self.env_vars) if var in os.environ}
         try:
             self._process = subprocess.Popen([self.command, *self.args], cwd=self.cwd,

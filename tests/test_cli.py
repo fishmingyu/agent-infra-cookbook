@@ -821,7 +821,7 @@ def test_mcp_servers_offer_their_tools_and_each_call_asks(tmp_path, monkeypatch,
     monkeypatch.setattr("sys.stdin", StringIO("Count them.\ny\n/exit\n"))
     assert main(["--mcp", str(config)]) == 0
     out = capsys.readouterr().out
-    assert "MCP server example: 2 tools; each call needs approval" in out
+    assert "MCP server example: 2 tools, 1 resource, 1 prompt; each tool call needs approval" in out
     assert "Approve tool 1? [y/N] " in out and "[tool 1] mcp__example__word_count -> 3" in out
 
 
@@ -870,3 +870,27 @@ def test_memory_flag_keeps_facts_between_starts(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", StringIO("Who am I?\n/exit\n"))
     assert main(["--memory", str(memory)]) == 0
     assert ": 1 saved" in capsys.readouterr().out and seen[0].endswith("[1] The user's name is Ada.")
+
+
+def test_prompt_lists_the_mcp_prompts_and_sends_one_filled_in(tmp_path, monkeypatch, capsys):
+    fake = Path(__file__).with_name("mcp_fake_server.py")
+    config = tmp_path / "mcp.json"
+    config.write_text(json.dumps({"mcpServers": {"fake": {"command": sys.executable, "args": [str(fake)]}}}))
+    sent = []
+    def answer(messages, **kwargs):
+        sent.append(messages[-1]["content"])
+        return '{"choices":[{"message":{"role":"assistant","content":"Looks fine."},"finish_reason":"stop"}]}'
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(answer))
+    monkeypatch.setattr("sys.stdin", StringIO("/prompt\n/prompt fake:review path=a.py\n/prompt fake:review\n/exit\n"))
+    assert main(["--mcp", str(config)]) == 0
+    out, err = capsys.readouterr()
+    assert "MCP server fake: 9 tools, 2 resources, 1 prompt" in out
+    assert "  fake:review(path)  Review a file" in out
+    assert sent == ["Review a.py.\n\n(assistant) Which parts?"] and "Agent> Looks fine." in out
+    assert "Error: MCP server fake: review needs a path" in err
+
+
+def test_prompt_without_mcp_servers_says_how_to_get_them(monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdin", StringIO("/prompt\n/exit\n"))
+    assert main([]) == 0
+    assert "No MCP servers: start with --mcp FILE" in capsys.readouterr().err
