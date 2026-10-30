@@ -48,6 +48,7 @@ class StdioServer(McpServer):
         self._restarting = threading.Lock()  # held during a restart, which other requests wait for
         self._restarter: int | None = None  # the thread restarting it, whose own requests go straight through
         self._process: subprocess.Popen | None = None
+        self._ended = False  # its stdout closed: it exited, or is about to
         self._stderr = b""
         self._threads: list[threading.Thread] = []
 
@@ -120,7 +121,7 @@ class StdioServer(McpServer):
         self._fail_pending(f"MCP server {self.name} was closed")
 
     def _open(self) -> None:
-        self._stderr = b""
+        self._stderr, self._ended = b"", False
         inherited = {var: os.environ[var] for var in (*INHERITED_ENV_VARS, *self.env_vars) if var in os.environ}
         try:
             self._process = subprocess.Popen([self.command, *self.args], cwd=self.cwd,
@@ -135,7 +136,11 @@ class StdioServer(McpServer):
             thread.start()
 
     def _running(self) -> bool:
-        return self._process is not None and self._process.poll() is None
+        return self._process is not None and not self._ended and self._process.poll() is None
+
+    def _reopen(self) -> None:
+        self._stop()
+        self._open()
 
     def _send(self, message: dict, timeout: float | None = None) -> None:
         line = json.dumps(message, ensure_ascii=False, separators=(",", ":")) + "\n"
@@ -160,6 +165,7 @@ class StdioServer(McpServer):
                     continue  # the spec forbids anything but MCP messages on stdout; skip it
                 if isinstance(message, dict):
                     self._dispatch(message)
+        self._ended = True
         self._threads[1].join(CLOSE_WAIT)  # read the end of its log before reporting the exit
         self._fail_pending(f"MCP server {self.name} exited{self._log_tail()}")
 
