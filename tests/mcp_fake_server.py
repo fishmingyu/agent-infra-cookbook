@@ -103,6 +103,22 @@ def call(id, name: str, arguments: dict) -> None:
                   "inputRequests": {"q": {"method": "elicitation/create", "params": {
                       "mode": "form", "message": "Who are you?", "requestedSchema": {
                           "type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}}}}}})
+    elif name == "needs_sample":  # asks to use the client's model
+        answer = arguments.get("_answer") or {}
+        if answer:
+            result(id, text(f"the model said {answer['content']['text']}"))
+        else:
+            send({"jsonrpc": "2.0", "id": id, "result": {"resultType": "input_required", "inputRequests": {
+                "q": {"method": "sampling/createMessage", "params": {
+                    "messages": [{"role": "user", "content": {"type": "text", "text": "Name a colour."}}],
+                    "systemPrompt": "Answer in one word.", "maxTokens": 10}}}}})
+    elif name == "needs_roots":  # asks which directories it may work in
+        answer = arguments.get("_answer") or {}
+        if answer:
+            result(id, text(" ".join(root["uri"] for root in answer["roots"])))
+        else:
+            send({"jsonrpc": "2.0", "id": id, "result": {"resultType": "input_required",
+                                                         "inputRequests": {"q": {"method": "roots/list"}}}})
     elif name == "asks_forever":
         send({"jsonrpc": "2.0", "id": id, "result": {"resultType": "input_required", "inputRequests": {
             "q": {"method": "elicitation/create", "params": {"message": "Again?", "requestedSchema": {}}}}}})
@@ -133,7 +149,8 @@ def handle(message: dict) -> None:
         if method == "server/discover":
             return result(id, {"supportedVersions": ["2026-07-28"], "ttlMs": 0, "cacheScope": "public",
                                "capabilities": {"tools": {"listChanged": True}, "resources": {}, "prompts": {}},
-                               "_meta": {"io.modelcontextprotocol/serverInfo": {"name": "fake-modern", "version": "2"}}})
+                               "_meta": {"io.modelcontextprotocol/serverInfo": {
+                                   "name": "fake-modern", "version": "2"}}})
         if method == "subscriptions/listen":
             listening["id"] = id
             return send({"jsonrpc": "2.0", "method": "notifications/subscriptions/acknowledged",
@@ -154,7 +171,8 @@ def handle(message: dict) -> None:
             time.sleep(0.2)
             os._exit(4)
     elif method == "tools/list":
-        listed = TOOLS + ([{"name": "needs_input", "inputSchema": {"type": "object"}}] if MODERN else [])
+        extra = ("needs_input", "needs_sample") if MODERN else ()
+        listed = TOOLS + [{"name": name, "inputSchema": {"type": "object"}} for name in extra]
         size = int(os.environ.get("FAKE_PAGE", len(listed)))
         start = int((message.get("params") or {}).get("cursor") or 0)
         page = {"tools": listed[start:start + size]}

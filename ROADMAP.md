@@ -56,5 +56,4 @@ Then, extending what Phase 5 started:
 
 ## Limits
 
-Each phase doc's Boundaries section says what it leaves out, such as MCP
-sampling, which would let a server use the agent's model.
+Each phase doc's Boundaries section says what it leaves out.

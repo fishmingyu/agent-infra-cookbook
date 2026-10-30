@@ -922,3 +922,25 @@ def test_a_form_an_mcp_server_asks_for_is_filled_in_here(tmp_path, monkeypatch, 
     out = capsys.readouterr().out
     assert "[fake] Who are you?" in out and "Answer it? [y/N] " in out and "  name (string): " in out
     assert "mcp__fake__needs_input -> hello Ada, state s1" in out
+
+
+def test_an_mcp_server_uses_the_model_only_after_the_person_agrees(tmp_path, monkeypatch, capsys):
+    fake = Path(__file__).with_name("mcp_fake_server.py")
+    config = tmp_path / "mcp.json"
+    config.write_text(json.dumps({"mcpServers": {"fake": {"command": sys.executable, "args": [str(fake)],
+                                                          "env": {"FAKE_MODERN": "1"}, "trusted": True}}}))
+    replies = iter([calling("mcp__fake__needs_sample", {}),
+                    '{"choices":[{"message":{"role":"assistant","content":"Done."},"finish_reason":"stop"}]}'])
+    sampled = []
+    def sample_chat(messages, **kwargs):
+        sampled.append(messages)
+        return '{"model":"m","choices":[{"message":{"role":"assistant","content":"teal"},"finish_reason":"stop"}]}'
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(lambda **kwargs: next(replies)))
+    monkeypatch.setattr("agent.model.client.chat", sample_chat)
+    monkeypatch.setattr("sys.stdin", StringIO("Go.\ny\ny\n/exit\n"))
+    assert main(["--mcp", str(config)]) == 0
+    out = capsys.readouterr().out
+    assert "[fake] asks to use the model:" in out and "  user: Name a colour." in out and "Let it? [y/N] " in out
+    assert "mcp__fake__needs_sample -> the model said teal" in out
+    assert sampled == [[{"role": "system", "content": "Answer in one word."},
+                        {"role": "user", "content": "Name a colour."}]]

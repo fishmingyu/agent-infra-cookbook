@@ -43,10 +43,10 @@ class McpServers:
         self.servers = list(servers)
 
     @classmethod
-    def from_file(cls, path: str | Path, *, elicit=None) -> "McpServers":
+    def from_file(cls, path: str | Path, *, elicit=None, sample=None, roots=None) -> "McpServers":
         """Read `{"mcpServers": {name: {command, args, env, ...} or {"type": "http", url, headers, ...}}}`,
-        the .mcp.json format, expanding `${VAR}` in command, args, env, cwd, url and headers. `elicit`
-        answers every server's forms; see `McpServer`."""
+        the .mcp.json format, expanding `${VAR}` in command, args, env, cwd, url and headers. `elicit`,
+        `sample` and `roots` answer every server's requests for input; see `McpServer`."""
         try:
             data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
             if not isinstance(data, dict) or not isinstance(data.get("mcpServers"), dict):
@@ -64,7 +64,7 @@ class McpServers:
                     raise ValueError(f"MCP server {name} has unknown fields: {', '.join(sorted(unknown))}")
                 spec = {key: expand(value, name) if key in EXPANDED_FIELDS else value
                         for key, value in spec.items() if key != "type"}
-                servers.append(SERVER_TYPES[kind](name, **spec, elicit=elicit))
+                servers.append(SERVER_TYPES[kind](name, **spec, elicit=elicit, sample=sample, roots=roots))
             return cls(servers)
         except (OSError, ValueError, TypeError) as error:
             raise ConfigError(f"cannot load MCP servers {path}: {error}") from error

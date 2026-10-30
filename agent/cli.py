@@ -3,6 +3,7 @@
 import argparse
 from dataclasses import dataclass, replace
 import json
+import os
 from pathlib import Path
 import re
 import shlex
@@ -15,6 +16,7 @@ from agent import (APIError, Agent, AgentError, AgentResult, ContextLimitExceede
                    SQLiteSession, ToolRegistry, load_env)
 from agent.ext.memory import Memory
 from agent.ext.subagents import Subagent, Subagents
+from agent.model import DEFAULT_MODEL, Client, extract_response
 from agent.runtime import load_system_prompt
 from agent.tools import DEFAULT_TOOLS_PATH
 from agent.mcp import McpError, McpServers
@@ -167,6 +169,36 @@ def _elicit(server: str, params: dict) -> dict:
         print()
         return {"action": "cancel"}
     return {"action": "accept", "content": content}
+
+
+def _sampler(model: str | None):
+    """Let an MCP server use the model, once the person agrees in the main thread; text messages only."""
+    def sample(server: str, params: dict) -> dict:
+        if threading.current_thread() is not threading.main_thread():
+            raise McpError("a subagent cannot ask whether a server may use the model")
+        messages = [{"role": "system", "content": params["systemPrompt"]}] if isinstance(
+            params.get("systemPrompt"), str) else []
+        for message in params.get("messages") or []:
+            content = message.get("content") if isinstance(message, dict) else None
+            text = content.get("text") if isinstance(content, dict) and content.get("type") == "text" else None
+            if not isinstance(text, str):
+                raise McpError("the server asked the model about more than text, which this client does not send")
+            messages.append({"role": "assistant" if message.get("role") == "assistant" else "user", "content": text})
+        print(f"\n[{server}] asks to use the model:")
+        for message in messages:
+            print(f"  {message['role']}: {_brief(message['content'], 200)}")
+        try:
+            agreed = input("Let it? [y/N] ").strip().lower() in ("y", "yes")
+        except EOFError:
+            agreed = False
+        if not agreed:
+            raise McpError(f"the person did not let MCP server {server} use the model")
+        chosen = model or os.environ.get("OPENROUTER_MODEL", DEFAULT_MODEL)
+        limit = params.get("maxTokens") if type(params.get("maxTokens")) is int else None
+        answer = extract_response(Client().chat(messages, chosen, **({"max_tokens": limit} if limit else {})))
+        return {"role": "assistant", "content": {"type": "text", "text": answer["content"] or ""},
+                "model": answer["model"] or chosen, "stopReason": "endTurn"}
+    return sample
 
 
 def _form_value(text: str, kind: str):
@@ -444,7 +476,8 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
         print("run_command is not available on Windows.")
     hooks = []
     if args.mcp is not None:
-        setup.mcp = McpServers.from_file(args.mcp, elicit=_elicit).start()
+        roots = [{"uri": args.workspace.resolve().as_uri(), "name": "workspace"}]
+        setup.mcp = McpServers.from_file(args.mcp, elicit=_elicit, sample=_sampler(args.model), roots=roots).start()
         tools += [*setup.mcp.tools(), *setup.mcp.resource_tools()]
         hooks.append(_McpTools(setup.mcp))
         for server in setup.mcp.servers:

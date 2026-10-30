@@ -93,7 +93,11 @@ class McpServer:
     fill in a form (`elicitation/create`, form mode) before it can finish a call:
     it returns `{"action": "accept", "content": {...}}`, or `"decline"` or
     `"cancel"`. With it, the client says it can elicit; without it, such a call
-    fails. It runs in the thread that made the request.
+    fails. `sample(server, params)` answers a request to use the model
+    (`sampling/createMessage`) with `{"role": "assistant", "content": {...},
+    "model": ..., "stopReason": ...}`, and `roots`, a list of
+    `{"uri": "file:///...", "name": ...}`, answers `roots/list`. Each callback runs
+    in the thread that made the request, and is offered only when given.
 
     A subclass opens and closes the connection and sends messages: `_open()`,
     `close()`, `_running()`, `_send()`, and `_post()` when a request is sent
@@ -102,7 +106,8 @@ class McpServer:
 
     def __init__(self, name: str, *, startup_timeout: float = STARTUP_TIMEOUT, call_timeout: float = CALL_TIMEOUT,
                  trusted: bool = False, enabled_tools: list[str] | None = None, disabled_tools: list[str] = (),
-                 elicit: Callable[[str, dict], dict] | None = None):
+                 elicit: Callable[[str, dict], dict] | None = None, sample: Callable[[str, dict], dict] | None = None,
+                 roots: list[dict] | None = None):
         if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", name):
             raise ValueError(f"MCP server names use letters, digits, _ and -: {name!r}")
         for label, value in (("startup_timeout", startup_timeout), ("call_timeout", call_timeout)):
@@ -114,7 +119,7 @@ class McpServer:
             if not isinstance(names, (list, tuple)) or not all(isinstance(tool, str) for tool in names):
                 raise ValueError(f"MCP server {name} {label} must list tool names")
         self.name, self.startup_timeout, self.call_timeout, self.trusted = name, startup_timeout, call_timeout, trusted
-        self.elicit = elicit
+        self.elicit, self.sample, self.roots = elicit, sample, roots
         self.enabled_tools = None if enabled_tools is None else set(enabled_tools)
         self.disabled_tools = set(disabled_tools)
         self.server_info: dict = {}
@@ -286,8 +291,10 @@ class McpServer:
         raise McpError(f"MCP server {self.name} is not running{self._log_tail()}")
 
     def _meta(self) -> dict:
-        """What every 2026-07-28 request carries in `params._meta`: the form elicitation `elicit` offers, if any."""
-        capabilities = {"elicitation": {"form": {}}} if self.elicit is not None else {}
+        """What every 2026-07-28 request carries in `params._meta`: the client capabilities the callbacks offer."""
+        capabilities = {**({"elicitation": {"form": {}}} if self.elicit is not None else {}),
+                        **({"sampling": {}} if self.sample is not None else {}),
+                        **({"roots": {}} if self.roots is not None else {})}
         return {META + "protocolVersion": MODERN_VERSION, META + "clientCapabilities": capabilities,
                 META + "clientInfo": CLIENT_INFO}
 
@@ -305,7 +312,8 @@ class McpServer:
         raise McpError(f"MCP server {self.name} asked for input to {method} more than {INPUT_ROUNDS} times")
 
     def _inputs(self, method: str, result: dict) -> dict:
-        """The answers to what an input_required result asks for; McpError for anything but a form to elicit."""
+        """The answers to what an input_required result asks for: a form, the model, the roots; McpError for
+        what the client does not offer."""
         asked = result.get("inputRequests") or {}
         if not isinstance(asked, dict):
             raise McpError(f"MCP server {self.name} asked for input to {method} in a form this client cannot read")
@@ -313,11 +321,16 @@ class McpServer:
         for key, request in asked.items():
             params = request.get("params") if isinstance(request, dict) else None
             params = params if isinstance(params, dict) else {}
-            if (self.elicit is None or request.get("method") != "elicitation/create"
-                    or params.get("mode", "form") != "form"):
-                raise McpError(f"MCP server {self.name} asked for input to {method}, such as sampling or "
-                               "elicitation, which this client does not provide")
-            answers[key] = self.elicit(self.name, params)
+            kind = request.get("method") if isinstance(request, dict) else None
+            if kind == "elicitation/create" and self.elicit is not None and params.get("mode", "form") == "form":
+                answers[key] = self.elicit(self.name, params)
+            elif kind == "sampling/createMessage" and self.sample is not None:
+                answers[key] = self.sample(self.name, params)
+            elif kind == "roots/list" and self.roots is not None:
+                answers[key] = {"roots": list(self.roots)}
+            else:
+                raise McpError(f"MCP server {self.name} asked for input to {method} ({kind}), which this "
+                               "client does not provide")
         return answers
 
     def _listen(self) -> None:
