@@ -907,3 +907,18 @@ def test_ctrl_c_at_a_subagents_prompt_while_the_chat_waits_rejects_it_and_the_ch
     monkeypatch.setattr("sys.stdin", StringIO("/exit\n"))
     assert main(["--subagents"]) == 0
     assert "Rejected." in capsys.readouterr().err and len(asked) == 2
+
+
+def test_a_form_an_mcp_server_asks_for_is_filled_in_here(tmp_path, monkeypatch, capsys):
+    fake = Path(__file__).with_name("mcp_fake_server.py")
+    config = tmp_path / "mcp.json"
+    config.write_text(json.dumps({"mcpServers": {"fake": {"command": sys.executable, "args": [str(fake)],
+                                                          "env": {"FAKE_MODERN": "1"}}}}))
+    replies = iter([calling("mcp__fake__needs_input", {}),
+                    '{"choices":[{"message":{"role":"assistant","content":"Done."},"finish_reason":"stop"}]}'])
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(lambda **kwargs: next(replies)))
+    monkeypatch.setattr("sys.stdin", StringIO("Go.\ny\ny\nAda\n/exit\n"))
+    assert main(["--mcp", str(config)]) == 0
+    out = capsys.readouterr().out
+    assert "[fake] Who are you?" in out and "Answer it? [y/N] " in out and "  name (string): " in out
+    assert "mcp__fake__needs_input -> hello Ada, state s1" in out

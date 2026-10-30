@@ -25,10 +25,15 @@ HTTP_ERROR_KEPT = 500  # characters of an HTTP error body kept for error message
 HTTP_ERROR_READ = 65_536  # bytes of an HTTP error body read, to find a JSON-RPC error in it
 QUOTED_ERROR_TYPES = ("application/json", "text/plain")  # an HTML error page is not quoted
 NAMED = {"tools/call": "name", "resources/read": "uri", "prompts/get": "name"}  # what Mcp-Name carries
+LISTEN_RETRY = (1, 2, 4, 8, 16, 30)  # seconds before opening a listen stream that ended again, then 30 each time
 HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")  # an HTTP field name, RFC 9110
 # what "oauth" may set in an MCP file: Claude Code's spelling, or this package's
 OAUTH_FIELDS = {"clientId": "client_id", "callbackPort": "callback_port", "scopes": "scopes",
                 "client_id": "client_id", "callback_port": "callback_port"}
+
+
+class _NotOffered(Exception):
+    """The server keeps no stream of announcements: it answered the listen stream's GET with 404 or 405."""
 
 
 class SessionExpired(Exception):
@@ -81,23 +86,28 @@ class HttpServer(McpServer):
         self.url, self.headers, self.bearer_token_env_var = url, dict(headers or {}), bearer_token_env_var
         self._session_id: str | None = None  # MCP-Session-Id, once the server assigns one
         self._mirrored: dict[str, dict[str, tuple[str, ...]]] = {}  # tool -> Mcp-Param name -> argument path
-        self._streams: dict = {}  # request id -> the response being read, to close it as a 2026-07-28 cancel
+        self._streams: dict = {}  # request id or "listen" -> the response being read, to shut it down
+        self._closing = threading.Event()  # set by close(), which stops the listen stream
         self.rejected: dict[str, str] = {}  # tools left out, and why
         self._connected = False  # between start() and close()
         self._renewing = threading.Lock()  # one new session at a time after one expires
 
     def close(self) -> None:
         """End the session with DELETE, which a server may refuse with 405."""
+        self._closing.set()
         if self._connected and self._session_id is not None:
             try:
                 self._exchange("DELETE", None, timeout=CLOSE_WAIT)
             except (McpError, SessionExpired):
                 pass  # the session is gone either way
         self._connected = False
+        for key in list(self._streams):
+            self._shut(key)
         self._fail_pending(f"MCP server {self.name} was closed")
 
     def _open(self) -> None:
         self._connected = True
+        self._closing.clear()
 
     def _running(self) -> bool:
         return self._connected
@@ -143,13 +153,44 @@ class HttpServer(McpServer):
         return kept
 
     def _listen(self) -> None:
-        """Not over HTTP: a subscriptions/listen stream would need a connection held open."""
+        """Hold a stream open for the server's announcements, in a thread of its own, when it can announce
+        new tool lists: subscriptions/listen for a 2026-07-28 server, the GET stream for an older one."""
+        if (self.capabilities.get("tools") or {}).get("listChanged"):
+            threading.Thread(target=self._keep_listening, name=f"mcp-{self.name}-listen", daemon=True).start()
+
+    def _keep_listening(self) -> None:
+        """Open the listen stream, and open it again when it ends, after a growing pause, until close().
+
+        Announcements reach `_dispatch()`. A server that keeps no GET stream is not asked again. A request
+        refused for a sign-in is tried again later; signing in is left to the requests the person waits on.
+        """
+        attempt = 0
+        while not self._closing.is_set():
+            opened = time.monotonic()
+            try:
+                if self.modern:
+                    with self._lock:
+                        id = next(self._ids)
+                    self._exchange("POST", {"jsonrpc": "2.0", "id": id, "method": "subscriptions/listen", "params": {
+                        "notifications": {"toolsListChanged": True}, "_meta": self._meta()}}, timeout=None,
+                        stream="listen")
+                else:
+                    self._exchange("GET", None, timeout=None, stream="listen")
+            except _NotOffered:
+                return
+            except (McpError, SessionExpired):
+                pass  # the stream broke or was refused: open it again below
+            attempt = 0 if time.monotonic() - opened > LISTEN_RETRY[-1] else attempt + 1
+            self._closing.wait(LISTEN_RETRY[min(attempt, len(LISTEN_RETRY)) - 1] if attempt else 0)
 
     def _cancel(self, id: int, reason: str) -> None:
         """A 2026-07-28 server takes a closed response stream as the cancel; an older one gets the notification."""
         if not self.modern:
             return super()._cancel(id, reason)
-        response = self._streams.pop(id, None)
+        self._shut(id)
+
+    def _shut(self, key) -> None:
+        response = self._streams.pop(key, None)
         # Shut the socket down rather than closing the response: the reader thread holds the response's
         # buffer while it waits for data, and close() would wait with it. A request whose answer has not
         # begun has no stream yet; its connection ends with its timeout.
@@ -197,8 +238,8 @@ class HttpServer(McpServer):
         except (McpError, OSError, ValueError) as error:
             pending.fail(error if isinstance(error, McpError) else McpError(str(error)))
 
-    def _exchange(self, verb: str, message: dict | None, *, timeout: float, last_event: str | None = None,
-                  refreshed: bool = False) -> tuple[str, int | None] | None:
+    def _exchange(self, verb: str, message: dict | None, *, timeout: float | None, last_event: str | None = None,
+                  refreshed: bool = False, stream: str | None = None) -> tuple[str, int | None] | None:
         """One HTTP exchange: POST a message, DELETE the session, or GET to resume an SSE stream.
 
         Each message an answer carries goes to `_dispatch`. Returns the last event id and
@@ -244,6 +285,8 @@ class HttpServer(McpServer):
                 raise SessionExpired() from None
             if verb == "DELETE" and error.code == 405:
                 return None
+            if stream is not None and verb == "GET" and error.code in (404, 405):
+                raise _NotOffered() from None
             challenge = Challenge.parse(error.headers.get("WWW-Authenticate") if error.headers is not None else None)
             if self.oauth is not None and (error.code == 401 or challenge.error == "insufficient_scope"):
                 if error.code == 401 and not refreshed and request and self.oauth.refresh():  # without the person
@@ -259,8 +302,10 @@ class HttpServer(McpServer):
                 from None
         except (urllib.error.URLError, OSError) as error:
             raise McpError(f"cannot reach MCP server {self.name}: {getattr(error, 'reason', error)}") from error
-        if self.modern and message is not None and "id" in message:
-            self._streams[message["id"]] = response
+        key = stream if stream is not None else (
+            message["id"] if self.modern and message is not None and "id" in message else None)
+        if key is not None:
+            self._streams[key] = response
         try:  # a body cut off or not JSON fails as McpError, so it cannot replace a timeout, a cancel or Ctrl+C
             with response:
                 if message is not None and message.get("method") == "initialize":
@@ -280,8 +325,8 @@ class HttpServer(McpServer):
         except (OSError, ValueError) as error:
             raise McpError(f"MCP server {self.name} sent an unreadable answer: {error}") from error
         finally:
-            if message is not None and "id" in message:
-                self._streams.pop(message["id"], None)
+            if key is not None:
+                self._streams.pop(key, None)
         return None
 
     def _metadata_headers(self, message: dict) -> dict:

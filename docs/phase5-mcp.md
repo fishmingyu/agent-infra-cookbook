@@ -108,8 +108,11 @@ server's tools at startup; the servers are closed when the CLI exits.
 3. **Tools**: `tools/list`, following `nextCursor` across pages. Learning the
    protocol and the listing share `startup_timeout`, 30 seconds by default. A
    2026-07-28 server that can announce new tool lists is then sent
-   `subscriptions/listen` over stdio, whose announcements arrive like any other
-   message. The
+   `subscriptions/listen`, whose announcements arrive like any other message.
+   Over HTTP that request is a stream held open in a thread of its own; an older
+   HTTP server that can announce is asked for its GET stream instead, and one
+   that answers 404 or 405 is not asked again. A stream that ends is opened
+   again after a pause that grows from one second to thirty; `close()` ends it. The
    capabilities the server answered with are kept: resources and prompts are
    listed only from a server that offers them.
 4. **Calls**: `tools/call`, one JSON-RPC message per line. A reader thread
@@ -255,6 +258,31 @@ the CLI, `/prompt` lists them and `/prompt example:count text="the quick brown
 fox"` sends the filled-in text as your message, an assistant message in it
 marked `(assistant)`.
 
+## Forms the server asks for
+
+A 2026-07-28 server may answer `tools/call`, `resources/read` or `prompts/get`
+by asking for input first (`"resultType": "input_required"`). Give the servers
+an `elicit` callback, as `McpServers.from_file(path, elicit=...)` or
+`StdioServer(..., elicit=...)`, and the client says it can fill in forms
+(`"elicitation": {"form": {}}` in its capabilities). Each form the server asks
+for reaches `elicit(server, params)`, with the server's `message` and
+`requestedSchema`; it returns `{"action": "accept", "content": {...}}`,
+`{"action": "decline"}` or `{"action": "cancel"}`. The client then sends the
+request again, with a new id, the answers as `inputResponses` and the server's
+`requestState` exactly as it came, at most five times for one call.
+
+```python
+def elicit(server, params):
+    print(params["message"])
+    return {"action": "accept", "content": {"name": input("name: ")}}
+```
+
+The CLI asks `Answer it? [y/N]`, then each field of the schema, converting
+integers, numbers and booleans; Ctrl+D cancels. `elicit` runs in the thread that
+made the request; in the CLI, a subagent's thread declines, since only the main
+thread may ask the person. A request for sampling, roots or a URL to open fails
+the call: the client does not offer them.
+
 ## Tools in the registry
 
 | MCP | Registry |
@@ -301,12 +329,12 @@ A late answer to a cancelled request is ignored.
 
 ## Boundaries
 
-- Of 2026-07-28, the client offers no capabilities: a result asking for input
-  (`"resultType": "input_required"`, for sampling or elicitation) fails the
-  call. Over HTTP it opens no `subscriptions/listen` stream, does not ask a
-  stream that broke for the request again, and does not retry after a
-  `HeaderMismatch` error. It ignores the `ttlMs` cache hints and lists again only
-  after an announcement.
+- Of 2026-07-28, the client offers form elicitation, when given `elicit`, and
+  nothing else: a result asking for sampling, roots or a URL fails the call. An
+  older server's own `elicitation/create` request is answered as unsupported.
+  Over HTTP the client does not ask a stream that broke for the request again,
+  and does not retry after a `HeaderMismatch` error. It ignores the `ttlMs`
+  cache hints and lists again only after an announcement.
 - OAuth registers through RFC 7591 or takes a client id; it does not publish a
   Client ID Metadata Document, which needs an HTTPS address of its own. The
   client does not open a GET stream for messages the server sends outside a
@@ -315,9 +343,7 @@ A late answer to a cancelled request is ignored.
   configuration, not from the model.
 - No sampling, roots or elicitation, which 2026-07-28 deprecates; no resource
   templates or subscriptions. Prompts with images or audio show placeholders.
-- A new tool list reaches the agent through `update()`. Over HTTP the client
-  opens no GET stream, so it sees `list_changed` only when the server sends it
-  on the stream of a response.
+- A new tool list reaches the agent through `update()`, before the next request.
 - An HTTP server is not reconnected: a lost connection fails the call, and the
   next call tries again.
 - A stdio server runs outside any [sandbox](phase5-safety.md), with the user's

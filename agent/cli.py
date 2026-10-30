@@ -8,6 +8,7 @@ import re
 import shlex
 import sqlite3
 import sys
+import threading
 from uuid import uuid4
 
 from agent import (APIError, Agent, AgentError, AgentResult, ContextLimitExceeded, Hook, JSONSession, Session,
@@ -134,6 +135,50 @@ def _announce_question(setup: "_Setup", id: str, call: dict) -> None:
     when = ("press Enter to answer" if setup.idle else
             "you are asked when the agent waits for it or before its next request")
     print(f"\n(Subagent {id} asks to run {call['function']['name']}; {when}.)", file=sys.stderr, flush=True)
+
+
+def _elicit(server: str, params: dict) -> dict:
+    """Fill in a form an MCP server asks for, field by field, in the main thread; a subagent's thread cannot
+    ask, so it declines. Ctrl+D cancels."""
+    if threading.current_thread() is not threading.main_thread():
+        return {"action": "decline"}
+    schema = params.get("requestedSchema") if isinstance(params.get("requestedSchema"), dict) else {}
+    fields = schema.get("properties") if isinstance(schema.get("properties"), dict) else {}
+    required = set(schema.get("required") or [])
+    print(f"\n[{server}] {params.get('message') or 'The server asks for input.'}")
+    try:
+        if input("Answer it? [y/N] ").strip().lower() not in ("y", "yes"):
+            return {"action": "decline"}
+        content = {}
+        for name, field in fields.items():
+            field = field if isinstance(field, dict) else {}
+            kind, choices = field.get("type", "string"), field.get("enum")
+            hint = "/".join(map(str, choices)) if isinstance(choices, list) else kind
+            while True:
+                text = input(f"  {field.get('title') or name} ({hint}{'' if name in required else ', optional'}): ")
+                if not text.strip() and name not in required:
+                    break
+                try:
+                    content[name] = _form_value(text.strip(), kind)
+                    break
+                except ValueError:
+                    print(f"  Enter a {kind}.")
+    except EOFError:
+        print()
+        return {"action": "cancel"}
+    return {"action": "accept", "content": content}
+
+
+def _form_value(text: str, kind: str):
+    if kind == "integer":
+        return int(text)
+    if kind == "number":
+        return float(text)
+    if kind == "boolean":
+        if text.lower() not in ("true", "false", "yes", "no", "y", "n"):
+            raise ValueError(text)
+        return text.lower() in ("true", "yes", "y")
+    return text
 
 
 def _approve_for_child(id: str, call: dict) -> bool:
@@ -399,7 +444,7 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
         print("run_command is not available on Windows.")
     hooks = []
     if args.mcp is not None:
-        setup.mcp = McpServers.from_file(args.mcp).start()
+        setup.mcp = McpServers.from_file(args.mcp, elicit=_elicit).start()
         tools += [*setup.mcp.tools(), *setup.mcp.resource_tools()]
         hooks.append(_McpTools(setup.mcp))
         for server in setup.mcp.servers:

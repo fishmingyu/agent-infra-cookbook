@@ -664,7 +664,8 @@ class FakeModernHttp:
 
     def __init__(self, versions=("2026-07-28",)):
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-        self.received, self.versions = [], list(versions)
+        self.received, self.versions, self.tools = [], list(versions), list(FakeModernHttp.TOOLS)
+        self.listener, self.listening = None, threading.Event()  # the open subscriptions/listen stream
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -691,11 +692,32 @@ class FakeModernHttp:
                 if problem:
                     return self._error(400, id, -32020, f"Header mismatch: {problem}")
                 if method == "server/discover":
-                    return self._result(id, {"supportedVersions": fake.versions, "capabilities": {"tools": {}},
+                    return self._result(id, {"supportedVersions": fake.versions,
+                                             "capabilities": {"tools": {"listChanged": True}},
                                              "ttlMs": 0, "cacheScope": "public", "_meta": {
                                                  "io.modelcontextprotocol/serverInfo": {"name": "modern-http"}}})
                 if method == "tools/list":
-                    return self._result(id, {"tools": FakeModernHttp.TOOLS, "ttlMs": 0, "cacheScope": "public"})
+                    return self._result(id, {"tools": fake.tools, "ttlMs": 0, "cacheScope": "public"})
+                if method == "subscriptions/listen":  # held open: announcements go out on it
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream")
+                    self.end_headers()
+                    fake.listener = self.wfile
+                    fake.listening.set()
+                    try:
+                        while True:
+                            self.wfile.write(b": still listening\n\n")
+                            self.wfile.flush()
+                            time.sleep(0.05)
+                    except OSError:
+                        fake.received.append(("CLOSED-LISTEN", headers, message))
+                    return
+                if method == "tools/call" and params["name"] == "grow":
+                    fake.tools.append({"name": "added", "inputSchema": {"type": "object"}})
+                    note = {"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}
+                    fake.listener.write(f"data: {json.dumps(note)}\n\n".encode())
+                    fake.listener.flush()
+                    return self._result(id, {"content": [{"type": "text", "text": "grown"}]})
                 if method == "tools/call" and params["name"] == "silent":  # a stream that sends nothing
                     self.send_response(200)
                     self.send_header("Content-Type", "text/event-stream")
@@ -760,7 +782,9 @@ class FakeModernHttp:
         return None
 
     def posted(self):
-        return [(headers, message) for verb, headers, message in self.received if verb == "POST"]
+        """What was posted, without the listen stream, which a thread of its own opens at any moment."""
+        return [(headers, message) for verb, headers, message in self.received
+                if verb == "POST" and message.get("method") != "subscriptions/listen"]
 
     def close(self):
         self.server.shutdown()
@@ -868,3 +892,57 @@ def test_a_2026_http_cancel_does_not_wait_for_a_silent_stream(modern_http):
     with pytest.raises(McpError, match="did not answer tools/call"):
         server.call("silent", {})
     assert time.monotonic() - started < 1.5
+
+
+
+def test_a_form_a_2026_server_asks_for_is_answered_through_elicit(started, tmp_path):
+    log, asked = tmp_path / "log", []
+    def elicit(server, params):
+        asked.append((server, params["message"], list(params["requestedSchema"]["properties"])))
+        return {"action": "accept", "content": {"name": "Ada"}}
+    server = started(env={"FAKE_MODERN": 1, "FAKE_LOG": log}, elicit=elicit)
+    assert server.call("needs_input", {}) == "hello Ada, state s1"
+    assert asked == [("fake", "Who are you?", ["name"])]
+    calls = [m for m in logged(log) if m.get("method") == "tools/call"]
+    assert "inputResponses" not in calls[0]["params"] and calls[1]["params"]["requestState"] == "s1"
+    assert calls[0]["id"] != calls[1]["id"]
+    assert calls[1]["params"]["_meta"]["io.modelcontextprotocol/clientCapabilities"] == {"elicitation": {"form": {}}}
+
+
+def test_a_declined_form_reaches_the_server(started):
+    server = started(env={"FAKE_MODERN": 1}, elicit=lambda server, params: {"action": "decline"})
+    assert server.call("needs_input", {}) == "you chose to decline"
+
+
+def test_a_server_that_keeps_asking_is_stopped(started):
+    server = started(env={"FAKE_MODERN": 1}, elicit=lambda server, params: {"action": "accept", "content": {}})
+    with pytest.raises(McpError, match="asked for input to tools/call more than 5 times"):
+        server.call("asks_forever", {})
+
+
+
+def test_a_2026_http_server_announces_a_new_tool_list_on_the_listen_stream(modern_http):
+    fake, server = modern_http()
+    assert fake.listening.wait(5)
+    [listen] = [message for verb, _, message in fake.received
+                if verb == "POST" and message.get("method") == "subscriptions/listen"]
+    assert listen["params"]["notifications"] == {"toolsListChanged": True}
+    assert server.call("grow", {}) == "grown"
+    deadline = time.monotonic() + 5
+    while not server.changed and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert server.refresh() and "mcp__web__added" in by_name(server)
+    server.close()
+    deadline = time.monotonic() + 5
+    while not any(verb == "CLOSED-LISTEN" for verb, _, _ in fake.received) and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert any(verb == "CLOSED-LISTEN" for verb, _, _ in fake.received)  # close() ends the stream
+
+
+def test_an_older_http_server_without_a_message_stream_is_asked_once(http, monkeypatch):
+    fake, server = http()
+    monkeypatch.setattr(server, "capabilities", {"tools": {"listChanged": True}})
+    server._listen()
+    time.sleep(0.5)
+    gets = [verb for verb, headers, _ in fake.received if verb == "GET" and "last-event-id" not in headers]
+    assert gets == ["GET"]  # it answered 405, so it is not asked again
