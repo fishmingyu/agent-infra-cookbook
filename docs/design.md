@@ -37,7 +37,7 @@ tools and its `inbox`.
 | Vocabulary | Error types; conversation entries (`notice`, `compaction`) and how they become chat messages; the shared HTTP opener and error map | [errors.py](../agent/errors.py), [messages.py](../agent/messages.py), [http.py](../agent/http.py) |
 | Model | HTTP requests and retries, response extraction, SSE accumulation, and `respond()`, which turns one request into one `Response` | [model/](../agent/model/) |
 | Tools | Schemas, approval, argument decoding and bounded results; the web tools and their address checks; `run_command` and its sandboxes | [tools/](../agent/tools/) |
-| MCP | The protocol client: the handshake, requests matched by id, timeouts, cancellation and restarts; the stdio and Streamable HTTP transports; `.mcp.json`; a server's tools as registry tools, kept current, its resources and prompts | [mcp/](../agent/mcp/) |
+| MCP | The protocol client: the handshake, requests matched by id, timeouts, cancellation and restarts; the stdio and Streamable HTTP transports; OAuth; `.mcp.json`; a server's tools as registry tools, kept current, its resources and prompts | [mcp/](../agent/mcp/) |
 | Context | Validated conversation storage, and the view the model is sent, with summaries of older turns | [context/](../agent/context/) |
 | Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events; the `Request` that hooks change and the tool calls they refuse or rewrite | [loop.py](../agent/loop.py) |
 | Runtime | What stays the same between runs, and per run the loop, its session and context control | [runtime.py](../agent/runtime.py) |

@@ -48,6 +48,15 @@ class McpError(Exception):
         self.code = code
 
 
+class AuthorizationRequired(McpError):
+    """An HTTP server refused the request until the person signs in: `challenge` says what it needs,
+    `seen` is the Authorization header it refused."""
+
+    def __init__(self, message: str, challenge, seen: str | None = None):
+        super().__init__(message)
+        self.challenge, self.seen = challenge, seen
+
+
 class McpToolError(Exception):
     """The tool ran and reported a failure (`isError`); the model reads its text."""
 
@@ -206,6 +215,8 @@ class McpServer:
         self.modern = False
         try:
             result = self._request("server/discover", {}, timeout=min(DISCOVER_WAIT, deadline - time.monotonic()))
+        except AuthorizationRequired:
+            raise  # not an older server: one this person may not use yet
         except McpError as error:
             if error.code == UNSUPPORTED_VERSION:  # a 2026-07-28 server, without a version we speak
                 raise McpError(f"MCP server {self.name} does not speak protocol {MODERN_VERSION}: {error}") from None

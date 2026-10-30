@@ -123,8 +123,8 @@ it is always offline.
 The [architecture explainer](https://claude.ai/artifact/VVjFeFPnk477E7ZxpCTN6D)
 shows the layers, the agent loop and each Phase 5 part on one page.
 
-**Next:** approvals for subagents from the main thread, and more of MCP. See the
-[roadmap](ROADMAP.md).
+Every phase in the [roadmap](ROADMAP.md) is implemented; its known limits close
+the roadmap, and each phase doc's Boundaries section lists the rest.
 
 ## Tests
 
