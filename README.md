@@ -70,7 +70,9 @@ stores each completed step and prints the conversation's ID. Use `--session-id I
 to reopen one, `--session-db PATH` to choose another database, or
 `--session conversation.json` to load and save a JSON snapshot instead. In the
 chat, `/session` lists the conversations and `/session ID` switches to one; on
-exit the CLI prints the command that returns to the current one.
+exit the CLI prints the command that returns to the current one. With
+`--memory memory.json` the agent keeps facts between conversations, asking
+before it saves each.
 Run `uv run python -m agent --help` for all options.
 
 Set `OPENROUTER_MODEL` to select a model and `OPENROUTER_BASE_URL` to change the
@@ -89,12 +91,12 @@ tools; omit `--offline` to run them live.
 | [5. Evaluation](docs/phase5-evaluation.md) | Versioned tasks, repeated trials, pass rates and usage | `09_eval` |
 | [5. Subagents](docs/phase5-subagents.md) | Background child agents the parent starts, waits for and cancels | `10_subagents` |
 | [5. MCP client](docs/phase5-mcp.md) | Tools from MCP servers over stdio or Streamable HTTP, with timeouts and shutdown | `11_mcp` |
-| [6. Context engineering](docs/phase6-context-engineering.md) | Hooks that shape each request and tool call from the run's context; structured output | `12_context`, `13_output` |
+| [6. Context engineering](docs/phase6-context-engineering.md) | Hooks that shape each request and tool call from the run's context; structured output; long-term memory | `12_context`, `13_output`, `14_memory` |
 
 Run an example with `uv run python -m examples.<name>`. Examples `03`–`06`
 and `09` support `--offline`; the web example uses a local HTTP server.
 `08_safety` is always offline and runs its commands in a temporary directory;
-`10_subagents` and `11_mcp` to `13_output` are always offline; `11_mcp` starts a local MCP server.
+`10_subagents` and `11_mcp` to `14_memory` are always offline; `11_mcp` starts a local MCP server.
 
 ## How the code is organized
 
@@ -107,7 +109,7 @@ agent/
   context/    what the model sees: session storage, compaction
   loop.py     one run: request, run the tool calls, feed the results back
   runtime.py  Agent: the loop, with a session and context control
-  ext/        built on the runtime: subagents, evaluation
+  ext/        built on the runtime: subagents, evaluation, memory
   cli.py      python -m agent
 ```
 

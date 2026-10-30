@@ -186,6 +186,47 @@ covers the keywords structured outputs use: `type`, `enum`, `const`,
 `properties`, `required`, `additionalProperties`, `items`, `anyOf` and `$ref`
 into `$defs`. Others, such as `minimum` or `pattern`, are not checked.
 
+## Keep facts between conversations
+
+A session keeps one conversation. What should outlast it, such as a person's
+preferences, a decision or a name, goes in long-term memory:
+
+```python
+from agent.ext.memory import Memory
+
+memory = Memory("memory.json", scope=lambda context: context["user"])
+agent = Agent.from_files(tools=[*TOOLS, *memory.tools()], hooks=[memory.hook()])
+agent.run("Remember that I prefer one-sentence answers.", context={"user": "ada"})
+```
+
+`memory.tools()` gives the model `remember(text)` and `forget(id)`, and
+`memory.hook()` lists the facts of the run's scope after each request's system
+prompt:
+
+```text
+You are a helpful assistant.
+
+What you remember from earlier conversations (forget a fact by its id when it no longer holds):
+[1] Ada prefers answers in one sentence.
+```
+
+Run `uv run python -m examples.14_memory`: Ada's fact, saved in one
+conversation, is in the system prompt of her next one, which reads the file
+again as a new process would, and not in Bo's. `scope(context)` names a run's
+scope from its context; without it every run shares one.
+
+The facts are kept in a JSON file, written to a new file and renamed over the
+old one after every change, so a crash never leaves half a file; without a path
+they last as long as the process. The model's arguments are checked where they
+arrive: a fact is a nonempty text of at most 500 characters, a scope holds at
+most `max_facts` (50), and `forget` needs an id that exists. Each refusal is
+feedback the model can act on.
+
+A saved fact reaches every later request, so text the model read in a web page
+or a tool result could plant one. `Memory(..., needs_approval=True)` makes each
+save ask first, as `python -m agent --memory memory.json` does. The file is
+plain JSON: read it, and edit it when the agent is not running.
+
 ## Transient and persistent
 
 | Changes | Last for | Made by |
@@ -194,6 +235,7 @@ into `$defs`. Others, such as `minimum` or `pattern`, are not checked.
 | A tool call refused, a tool result rewritten | the history, as the result of that call | `before_tool`, `after_tool` |
 | Notices from outside the conversation | the history | `Agent(inbox=...)` |
 | A notice about an answer that does not match the schema | the history | `output_schema` |
+| Facts saved with `remember` | every later conversation of their scope | `Memory` |
 | Summaries of older turns | the history, as a marker | compaction |
 
 Hooks never add entries to the history themselves. An entry the runtime adds
@@ -213,4 +255,5 @@ apart from what the person and the model said.
 See the [loop reference](reference/agent-loop.md#hooks) for the exact contract.
 Read [loop.py](../agent/loop.py) for `Request` and `Hook`,
 [registry.py](../agent/tools/registry.py) for `only()`, the tool check and
-`run_context()`, and [output.py](../agent/model/output.py) for the schema check. The [roadmap](../ROADMAP.md) lists what comes next.
+`run_context()`, [output.py](../agent/model/output.py) for the schema check and
+[memory.py](../agent/ext/memory.py) for long-term memory. The [roadmap](../ROADMAP.md) lists what comes next.

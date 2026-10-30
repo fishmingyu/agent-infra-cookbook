@@ -850,3 +850,22 @@ def test_a_bad_mcp_file_stops_the_cli_before_any_request(tmp_path, capsys):
     config.write_text(json.dumps({"mcpServers": {"remote": {"type": "sse", "url": "https://example.com/sse"}}}))
     assert main(["--mcp", str(config)]) == 1
     assert "type 'sse' is not supported" in capsys.readouterr().err  # rejected before connecting
+
+
+def test_memory_flag_keeps_facts_between_starts(tmp_path, monkeypatch, capsys):
+    memory = tmp_path / "memory.json"
+    replies = iter([calling("remember", {"text": "The user's name is Ada."}),
+                    '{"choices":[{"message":{"role":"assistant","content":"Noted."},"finish_reason":"stop"}]}'])
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(lambda **kwargs: next(replies)))
+    monkeypatch.setattr("sys.stdin", StringIO("I am Ada.\ny\n/exit\n"))
+    assert main(["--memory", str(memory)]) == 0
+    out = capsys.readouterr().out
+    assert f"Memory {memory}: 0 saved; each save needs approval" in out and "Approve tool 1? [y/N] " in out
+    seen = []
+    def answer(messages, **kwargs):
+        seen.append(messages[0]["content"])
+        return '{"choices":[{"message":{"role":"assistant","content":"Hi Ada."},"finish_reason":"stop"}]}'
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(answer))
+    monkeypatch.setattr("sys.stdin", StringIO("Who am I?\n/exit\n"))
+    assert main(["--memory", str(memory)]) == 0
+    assert ": 1 saved" in capsys.readouterr().out and seen[0].endswith("[1] The user's name is Ada.")
