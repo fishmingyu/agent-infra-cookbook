@@ -113,9 +113,12 @@ A server can change its tools while it runs. Its
 `notifications/tools/list_changed` sets `server.changed`, and `refresh()` lists
 the tools again; if that fails, the old list stays and the next refresh tries
 again. `McpServers.update(registry)` refreshes every server that announced a
-change and returns the registry with each server's current tools in place of
-those it offered before, so a [hook](phase6-context-engineering.md) keeps the
-agent's tools current before each request, as the CLI does:
+change and returns the registry with each server's tools as they are now: a
+registry that holds every tool a server offered at its start gets all its
+current tools, new ones included; one that holds only some, as a hook that
+offers fewer leaves it, keeps those that remain. So a
+[hook](phase6-context-engineering.md) keeps the agent's tools current before
+each request, as the CLI does; put it before hooks that offer fewer tools:
 
 ```python
 from dataclasses import replace
@@ -130,8 +133,11 @@ agent = Agent(tools=servers.tools(), hooks=[McpTools()])
 
 A stdio server that exits on its own is started again by the next request,
 handshake and all, at most `max_restarts` times (3 by default); the request it
-was answering fails, and its tools are listed again on the next refresh. A
-server closed with `close()` is not started again.
+was answering fails, and its tools are listed again on the next refresh. Other
+requests wait until the restart has shaken hands. A restart that fails stops
+the new process and fails its request, and the next request tries again while
+restarts remain. A server closed with `close()` is not started again, even by
+a restart already under way.
 
 An HTTP server goes through the same handshake, listing and calls, following
 the 2025-11-25 Streamable HTTP transport:
@@ -161,8 +167,9 @@ when a server has any:
 | `list_mcp_resources(server?)` | `resources/list` on one server or all, following pages: `server`, `uri`, `name`, `description`, `mimeType` |
 | `read_mcp_resource(server, uri)` | `resources/read`: text contents as they are, binary ones as `[binary resource URI]` |
 
-Reading has no effects, so neither tool needs approval; what a resource says
-reaches the model as the server wrote it. From code, `server.resources()` and
+Both need approval unless every server they would reach is trusted: the server
+decides what reading does, and the model chooses the `uri` it sends. What a
+resource says reaches the model as the server wrote it. From code, `server.resources()` and
 `server.read_resource(uri)` do the same.
 
 `servers.prompts()` lists each server's prompts with their arguments, and

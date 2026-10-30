@@ -168,7 +168,12 @@ def _brief(content, limit: int = 80) -> str:
     return text if len(text) <= limit else text[:limit - 3] + "..."
 
 
-def _count(number: int, noun: str) -> str:
+def _count(listing, noun: str) -> str:
+    """How many `listing()` gives, as "2 tools"; a server that cannot list them still starts."""
+    try:
+        number = len(listing())
+    except McpError:
+        return f"{noun}s unavailable"
     return f"{number} {noun}{'' if number == 1 else 's'}"
 
 
@@ -398,9 +403,8 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
         tools += [*setup.mcp.tools(), *setup.mcp.resource_tools()]
         hooks.append(_McpTools(setup.mcp))
         for server in setup.mcp.servers:
-            counts = ", ".join(_count(len(found), kind)
-                               for found, kind in ((server.tools(), "tool"), (server.resources(), "resource"),
-                                                   (server.prompts(), "prompt")))
+            counts = ", ".join(_count(found, kind) for found, kind in (
+                (server.tools, "tool"), (server.resources, "resource"), (server.prompts, "prompt")))
             print(f"MCP server {server.name}: {counts}" + ("" if server.trusted else "; each tool call needs approval"))
     if args.memory is not None:
         memory = Memory(args.memory, needs_approval=True)
@@ -496,9 +500,11 @@ def _mcp_prompt(setup: _Setup, command: str) -> str | None:
         words = shlex.split(command)[1:]
         if not words:
             listed = setup.mcp.prompts()
-            for server, prompt in listed:
+            for server, prompt in listed:  # as the server wrote it, which may be malformed
+                arguments = prompt.get("arguments") if isinstance(prompt.get("arguments"), list) else []
                 names = ", ".join(argument["name"] + ("" if argument.get("required") else "?")
-                                  for argument in prompt.get("arguments") or [] if isinstance(argument, dict))
+                                  for argument in arguments
+                                  if isinstance(argument, dict) and isinstance(argument.get("name"), str))
                 print(f"  {server}:{prompt['name']}({names})  {prompt.get('description') or ''}".rstrip())
             if not listed:
                 print("The MCP servers offer no prompts.")

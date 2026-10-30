@@ -89,6 +89,8 @@ class McpServer:
         self.capabilities: dict = {}  # what the server said it offers: tools, resources, prompts
         self.protocol_version: str | None = None
         self.changed = False  # the server announced a new tool list that refresh() has not fetched yet
+        self.offered: set[str] = set()  # every registry name tools() has given, to replace on an update
+        self.started_with: set[str] = set()  # the names it offered when it started
         self._ids = itertools.count(1)
         self._pending: dict[int, Pending] = {}
         self._lock = threading.Lock()  # guards the pending table, and a stdio server's stdin
@@ -97,13 +99,17 @@ class McpServer:
     def start(self) -> None:
         """Connect, perform the handshake and list the tools, within `startup_timeout`."""
         self._open()
-        deadline = time.monotonic() + self.startup_timeout
         try:
-            self._initialize(self.startup_timeout)
-            self._listed = self._list_tools(deadline)
+            self._connect(time.monotonic() + self.startup_timeout)
         except BaseException:
             self.close()
             raise
+        self.started_with = {tool.name for tool in self.tools()}
+
+    def _connect(self, deadline: float) -> None:
+        """The handshake and the tool list, once the connection is open."""
+        self._initialize(max(deadline - time.monotonic(), POLL))
+        self._listed = self._list_tools(deadline)
 
     def tools(self) -> list[Tool]:
         """The server's tools as registry tools, named mcp__<server>__<tool>."""
@@ -111,7 +117,9 @@ class McpServer:
                   if (self.enabled_tools is None or tool["name"] in self.enabled_tools)
                   and tool["name"] not in self.disabled_tools]
         names: set[str] = set()
-        return [self._adapt(tool, names) for tool in listed]
+        tools = [self._adapt(tool, names) for tool in listed]
+        self.offered |= {tool.name for tool in tools}
+        return tools
 
     def refresh(self) -> bool:
         """List the tools again if the server announced a change; on failure keep the old list.
@@ -126,6 +134,9 @@ class McpServer:
         except McpError:
             self.changed = True  # try again next time
             return False
+        except BaseException:  # Ctrl+C or a cancelled run: the change is still to be fetched
+            self.changed = True
+            raise
         return True
 
     def resources(self) -> list[dict]:
@@ -233,7 +244,7 @@ class McpServer:
                     raise Cancelled(f"the run was cancelled while {self.name} handled {method}")
                 if time.monotonic() >= deadline:
                     self._cancel(id, "timed out")
-                    raise McpError(f"MCP server {self.name} did not answer {method} within {timeout:g} s")
+                    raise McpError(f"MCP server {self.name} did not answer {method} within {timeout:.3g} s")
         except KeyboardInterrupt:
             self._cancel(id, "interrupted by the user")
             raise
