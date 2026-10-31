@@ -207,7 +207,8 @@ apart from what the person and the model said.
 
 - Hooks are Python code inside the runtime's boundaries: their return values are
   not checked again. An exception from `before_request` stops the run before
-  that request, as an exception from `on_messages` does; tool hooks fail closed,
+  that request and carries the completed record as `error.run`, as an exception
+  from `on_messages` does; tool hooks fail closed,
   as above.
 - Hooks see the request a session run sends, after compaction. The size check
   that decides compaction runs before them.

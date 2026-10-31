@@ -40,9 +40,9 @@ Tool execution failures become feedback so the model can correct a call.
 
 A run's record is a `Run`: `messages`, `usage`, `models`, `content`,
 `reasoning` and, with an output schema, `output`, with `turns` and `model`
-derived from `models`. The loop fills it in
-as the run goes, and returns it when the model answers. An `APIError`,
-`AgentError` or `KeyboardInterrupt` that stops the run carries the same object as
+derived from `models`. The loop fills it in as the run goes, and returns it
+when the model answers. Any exception, including one from a request hook, or
+`KeyboardInterrupt` that stops the run carries the same object as
 `error.run`; the exception itself says only why the run stopped.
 
 - `error.run.messages` is the completed history, excluding the failed response.
