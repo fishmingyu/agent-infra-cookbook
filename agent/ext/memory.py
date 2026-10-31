@@ -43,6 +43,7 @@ class Memory:
         self.needs_approval = needs_approval
         self._lock = threading.Lock()
         self._scopes: dict[str, list[dict]] = {}  # without a path, the facts themselves
+        self._next_id = 1  # persisted even after every fact has been forgotten
         self._read()  # an unreadable file stops the start
 
     def scope_of(self, context=None) -> str:
@@ -67,7 +68,7 @@ class Memory:
             facts = scopes.get(scope, [])
             if len(facts) >= self.max_facts:
                 raise ValueError(f"the memory is full at {self.max_facts}; forget a fact first")
-            fact = {"id": max((f["id"] for f in facts), default=0) + 1, "text": text.strip()}
+            fact = {"id": self._next_id, "text": text.strip()}
             self._write({**scopes, scope: [*facts, fact]})
         return fact
 
@@ -105,13 +106,18 @@ class Memory:
         """The scopes as the file holds them now, or as this process keeps them without a path."""
         if self.path is None:
             return {scope: [dict(fact) for fact in facts] for scope, facts in self._scopes.items()}
-        return _load(self.path) if self.path.exists() else {}
+        if not self.path.exists():
+            return {}
+        scopes, self._next_id = _load(self.path)
+        return scopes
 
     def _write(self, scopes: dict[str, list[dict]]) -> None:
         """Keep `scopes`: written to a new file renamed over the old one, so a crash never leaves half a
         file; a write that fails changes nothing."""
+        next_id = max(self._next_id, max((f["id"] + 1 for facts in scopes.values() for f in facts), default=1))
         if self.path is None:
             self._scopes = scopes
+            self._next_id = next_id
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temporary = None
@@ -119,8 +125,9 @@ class Memory:
             with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=self.path.parent, delete=False,
                                              prefix=self.path.name, suffix=".tmp") as file:
                 temporary = file.name
-                json.dump({"version": 1, "scopes": scopes}, file, ensure_ascii=False, indent=1)
+                json.dump({"version": 1, "scopes": scopes, "next_id": next_id}, file, ensure_ascii=False, indent=1)
             os.replace(temporary, self.path)
+            self._next_id = next_id
         except BaseException:
             if temporary is not None:
                 try:
@@ -142,7 +149,7 @@ class _ShowFacts(Hook):
         return replace(request, system=f"{request.system}\n\n{HEADING}\n{listed}".strip())
 
 
-def _load(path: Path) -> dict[str, list[dict]]:
+def _load(path: Path) -> tuple[dict[str, list[dict]], int]:
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         if not isinstance(data, dict) or data.get("version") != 1 or not isinstance(data.get("scopes"), dict):
@@ -152,6 +159,10 @@ def _load(path: Path) -> dict[str, list[dict]]:
                     isinstance(fact, dict) and type(fact.get("id")) is int and isinstance(fact.get("text"), str)
                     for fact in facts):
                 raise ValueError(f"scope {scope} must list facts with an integer id and a text")
-        return data["scopes"]
+        first_unused = max((f["id"] + 1 for facts in data["scopes"].values() for f in facts), default=1)
+        next_id = data.get("next_id", first_unused)
+        if type(next_id) is not int or next_id < first_unused:
+            raise ValueError("next_id must be an integer larger than every fact id")
+        return data["scopes"], next_id
     except (OSError, ValueError) as error:
         raise ConfigError(f"cannot load memory {path}: {error}") from error

@@ -226,7 +226,9 @@ that fails changes nothing; without a path they last as long as the process.
 Every read and change starts from the file, so two agents can share one; two
 saves at the same moment can still lose one of them. The model's arguments are checked where they
 arrive: a fact is a nonempty text of at most 500 characters, a scope holds at
-most `max_facts` (50), and `forget` needs an integer id that exists. Each refusal is
+most `max_facts` (50), and `forget` needs an integer id that exists. IDs are never
+reused after deletion, including after a reload, so a delayed `forget` cannot
+remove a replacement fact. Each refusal is
 feedback the model can act on.
 
 A saved fact reaches every later request, so text the model read in a web page
