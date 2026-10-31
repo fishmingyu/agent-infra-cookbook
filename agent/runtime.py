@@ -216,7 +216,8 @@ class _ContextControl:
             return None
         window, size = self.checked
         added = (estimate_tokens(request.chat_messages()) - estimate_tokens(sent)
-                 + estimate_tokens(request.tools.definitions()) - self.definitions)
+                 + estimate_tokens(request.tools.definitions()) - self.definitions
+                 + _output_tokens(request.params) - self.output)
         if added <= 0 or size + added < self.agent.compact_at * window:
             return None
         view = yield from self._compact(run, window, added)

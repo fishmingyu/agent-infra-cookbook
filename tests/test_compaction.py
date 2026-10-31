@@ -1038,3 +1038,22 @@ def test_a_request_that_hooks_take_past_the_threshold_is_compacted_first(answere
     sent = [r for r in requests if not is_summary_request(r)][-1]
     assert sent[-1]["content"] == "r" * size  # the reminder still ends the request
     assert ("old " * 200 in json.dumps(sent)) is not compacts  # the long turn was summarized away
+
+
+@pytest.mark.parametrize("output_key", ["max_tokens", "max_completion_tokens"])
+@pytest.mark.parametrize("cap, compacts", [(1500, True), (40, False)])
+def test_a_hook_output_cap_is_reserved_before_sending(answered, output_key, cap, compacts):
+    class Limit(Hook):
+        def before_request(self, request):
+            return replace(request, params={**request.params, output_key: cap})
+    respond, requests = scripted(["fine"])
+    def checked(messages, model, **params):
+        if not is_summary_request(messages):
+            assert params[output_key] == cap
+            assert estimate_tokens(messages) + cap <= 2000
+        return respond(messages, model=model, **params)
+    agent = Agent(model="m", compact_at=0.8, context_window=2000, hooks=[Limit()])
+    result = agent.run("next", session=answered, client=ScriptedClient(checked), compact_after_run=False,
+                       **{output_key: 100})
+    assert result.compacted is compacts
+    assert any(is_summary_request(request) for request in requests) is compacts

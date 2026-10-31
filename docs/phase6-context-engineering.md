@@ -94,7 +94,8 @@ the hooks decide what one request makes of it. After the hooks, the runtime
 estimates what they added, or took away, against the view it checked: when a
 long reminder takes the request past `compact_at`, it summarizes older history
 to make room and runs the hooks again on the smaller view. What a hook adds is
-then kept free when the summary's budget is planned.
+then kept free when the summary's budget is planned. A hook's changes to
+`max_tokens` or `max_completion_tokens` are included in the check and reserve.
 
 ## Guard and rewrite tool calls
 
