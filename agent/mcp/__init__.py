@@ -94,9 +94,9 @@ class McpServers:
         held = {tool.name for tool in tools}
         kept = [tool for tool in tools if not any(tool.name in server.offered for server in self.servers)]
         for server in self.servers:
-            if not held & server.offered:
+            if server.offered and not held & server.offered:
                 continue  # none of its tools were offered here
-            every = server.started_with <= held
+            every = (server.started_with or server.offered) <= held
             server.refresh()
             kept += [tool for tool in server.tools() if every or tool.name in held]
         return ToolRegistry(kept, max_result_bytes=tools.max_result_bytes)

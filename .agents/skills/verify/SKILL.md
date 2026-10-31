@@ -20,6 +20,9 @@ failed, and exits 1 if any did:
 3. `uv run python -m agent --help`.
 4. Every relative link in a tracked Markdown file resolves.
 
+CI runs the same checks, the suite in a step of its own and the rest with
+`--skip-tests`.
+
 Report each result. For a failure, read its output, fix the cause in the code or
 the docs, and run the script again; never weaken a check to make it pass. If a
 failure comes from the machine rather than the change, such as a missing Docker
