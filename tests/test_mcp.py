@@ -651,7 +651,7 @@ def test_a_2026_server_without_a_version_this_client_speaks_is_not_reached(start
 
 
 def test_a_result_that_asks_for_input_fails_the_call(started):
-    with pytest.raises(McpError, match="asked for input to tools/call, such as sampling or elicitation"):
+    with pytest.raises(McpError, match=r"asked for input to tools/call \(elicitation/create\), which this client"):
         started(env={"FAKE_MODERN": 1}).call("needs_input", {})
 
 
@@ -991,3 +991,24 @@ def test_an_older_http_server_without_a_message_stream_is_asked_once(http, monke
     time.sleep(0.5)
     gets = [verb for verb, headers, _ in fake.received if verb == "GET" and "last-event-id" not in headers]
     assert gets == ["GET"]  # it answered 405, so it is not asked again
+
+
+
+def test_the_model_answers_a_server_that_asks_to_sample_it(started, tmp_path):
+    log, asked = tmp_path / "log", []
+    def sample(server, params):
+        asked.append((server, params["systemPrompt"], params["messages"][0]["content"]["text"]))
+        return {"role": "assistant", "content": {"type": "text", "text": "teal"}, "model": "m", "stopReason": "endTurn"}
+    server = started(env={"FAKE_MODERN": 1, "FAKE_LOG": log}, sample=sample, roots=[{"uri": "file:///work"}])
+    assert server.call("needs_sample", {}) == "the model said teal"
+    assert asked == [("fake", "Answer in one word.", "Name a colour.")]
+    assert server.call("needs_roots", {}) == "file:///work"
+    capabilities = [m for m in logged(log) if m.get("method") == "tools/call"][0]["params"]["_meta"][
+        "io.modelcontextprotocol/clientCapabilities"]
+    assert capabilities == {"sampling": {}, "roots": {}}  # no elicit, so no elicitation
+
+
+def test_what_the_client_does_not_offer_fails_the_call(started):
+    server = started(env={"FAKE_MODERN": 1}, elicit=lambda server, params: {"action": "decline"})
+    with pytest.raises(McpError, match=r"\(sampling/createMessage\), which this client does not provide"):
+        server.call("needs_sample", {})
