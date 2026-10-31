@@ -136,7 +136,7 @@ The checks are in [test_loop.py](../tests/test_loop.py),
 | Change what one request sends | A `Hook` with `before_request()`, as `Agent(hooks=...)` or a run's `hooks=` | Return a request built with `replace()`; never change the lists and dicts it holds |
 | Guard or rewrite tool calls | A `Hook` with `before_tool()` or `after_tool()` | Refuse with a reason the model can act on; keep the tool message's `tool_call_id` |
 | Get an answer a program can read | `output_schema=` on a run, then `run.output` | Keep to the keywords the check covers; a model that cannot follow a schema needs a `response_format` of its own |
-| Keep facts between conversations | `Memory`, with `memory.tools()` in the registry and `memory.hook()` in the hooks | Give each person a `scope`; ask before saves when the model reads untrusted text |
+| Keep facts between conversations | `Memory`, with `memory.tools()` in the registry and `memory.hook()` in the hooks | Give each person a `scope`; persist the id counter across deletions; ask before saves when the model reads untrusted text |
 | Tell hooks and tools whom a run is for | `context=` on a run, read as `request.context` and `run_context()` | Pass it on every run, a resumed one too; it is not stored |
 | Add a sandbox backend | Subclass `Sandbox` and implement `wrap()`, and `stop_command()` if killing the host process group does not stop a command | Confine writes and network as the `Policy` says; set `isolated` only if it does, and `filters_domains` only if it routes `Policy.domains` through the proxy |
 | Evaluate an agent | A task file, `load_tasks()` and `run_eval()`, with `fixture=` for scripted trials | Name the source in the report; a fixture run tests the harness, not a model |

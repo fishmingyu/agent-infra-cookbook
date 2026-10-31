@@ -169,7 +169,7 @@ class Loop:
                 batch = self._execute(run, response.message, calls, request)  # no yield until it is recorded
                 for message in batch[1:]:
                     yield {"type": "tool_result", "message": message}
-        except (APIError, AgentError, KeyboardInterrupt) as error:
+        except (Exception, KeyboardInterrupt) as error:
             error.run = run
             raise
 

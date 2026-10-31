@@ -112,15 +112,16 @@ class HttpServer(McpServer):
     def _running(self) -> bool:
         return self._connected
 
-    def _request(self, method: str, params: dict, *, timeout: float, renew: bool = True) -> dict:
+    def _request(self, method: str, params: dict, *, timeout: float, renew: bool = True,
+                 authenticate: bool = True) -> dict:
         deadline = time.monotonic() + timeout
         try:
             return super()._request(method, params, timeout=timeout)
         except AuthorizationRequired as needed:
-            if self.oauth is None or not renew or self._starting:  # start() signs in outside its deadline
+            if self.oauth is None or not authenticate or self._starting:  # start() signs in outside its deadline
                 raise
             self.oauth.authorize(needed.challenge, seen=needed.seen)  # in this thread, on the person's time
-            return self._request(method, params, timeout=timeout, renew=False)
+            return self._request(method, params, timeout=timeout, renew=renew, authenticate=False)
         except SessionExpired as expired:
             if not renew or method == "initialize":
                 raise McpError(f"MCP server {self.name} ended its session") from None
@@ -128,7 +129,8 @@ class HttpServer(McpServer):
                 if self._session_id == expired.session:
                     self._session_id = None
                     self._initialize(max(deadline - time.monotonic(), POLL))
-            return self._request(method, params, timeout=max(deadline - time.monotonic(), POLL), renew=False)
+            return self._request(method, params, timeout=max(deadline - time.monotonic(), POLL), renew=False,
+                                 authenticate=authenticate)
 
     def _sign_in(self, needed: AuthorizationRequired) -> bool:
         if self.oauth is None:
