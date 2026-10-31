@@ -9,7 +9,7 @@ build-dir = "html"
 create-missing = false
 
 [output.html]
-default-theme = "light"
+default-theme = "coal"
 preferred-dark-theme = "coal"
 additional-css = ["reader.css"]
 additional-js = ["mermaid.min.js", "mermaid-init.js"]
