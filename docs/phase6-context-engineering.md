@@ -151,6 +151,46 @@ not stored: a resumed session needs it passed again. A subagent's child runs
 with the context of the run that spawned it, unless `Subagents(..., context=...)`
 gives its children another.
 
+## Ask for structured output
+
+When a program, not a person, reads the answer, ask for JSON that matches a
+schema:
+
+```python
+CONTACT = {"type": "object", "properties": {
+    "name": {"type": "string"}, "email": {"type": "string"}, "role": {"enum": ["viewer", "editor"]},
+}, "required": ["name", "email", "role"], "additionalProperties": False}
+
+result = agent.run("Give Ada's contact as JSON.", output_schema=CONTACT)
+result.output  # {'name': 'Ada Lovelace', 'email': 'ada@example.com', 'role': 'editor'}
+```
+
+Every request of the run then carries `response_format` with the schema, unless
+the run passes a `response_format` of its own, such as `{"type": "json_object"}`
+for a model that takes no schema. Not every model or provider keeps to it, so
+the loop checks the final answer where model output enters the program: it must
+decode as JSON, from inside one code block if the model wrapped it in one, and
+match the schema. An answer that does not is kept in the history, followed by a
+notice that says what is wrong, and the model answers again:
+
+```text
+assistant: {"name": "Ada Lovelace", "email": "ada@example.com"}
+notice: [Output check] the answer does not match the schema: $ is missing role. Answer again with only the JSON.
+assistant: {"name": "Ada Lovelace", "email": "ada@example.com", "role": "editor"}
+```
+
+Run `uv run python -m examples.13_output` to see it. Each answer again counts
+toward `max_turns`; when none matched by the last turn, the run raises
+`MaxTurnsExceeded`, and a session can be resumed from the notice. The check
+covers the keywords structured outputs use: `type`, `enum`, `const`,
+`properties`, `required`, `additionalProperties`, `items`, `anyOf` and `$ref`
+into `$defs` or `definitions`. Others, such as `minimum` or `pattern`, are not
+checked. Reference chains are followed; a missing target or a reference-only
+cycle stops the run before it starts. Non-finite numbers are refused, and
+`enum` and `const` distinguish booleans from numbers inside containers too. A
+streaming run yields `{"type": "output_rejected", ...}` after an answer that did
+not match, before the next one streams.
+
 ## Transient and persistent
 
 | Changes | Last for | Made by |
@@ -158,6 +198,7 @@ gives its children another.
 | The request's prompt, messages, tools, model, parameters | one request | `before_request` |
 | A tool call refused, a tool result rewritten | the history, as the result of that call | `before_tool`, `after_tool` |
 | Notices from outside the conversation | the history | `Agent(inbox=...)` |
+| A notice about an answer that does not match the schema | the history | `output_schema` |
 | Summaries of older turns | the history, as a marker | compaction |
 
 Hooks never add entries to the history themselves. An entry the runtime adds
@@ -176,6 +217,6 @@ apart from what the person and the model said.
 - `context` is passed per run and kept nowhere; a session does not remember it.
 
 See the [loop reference](reference/agent-loop.md#hooks) for the exact contract.
-Read [loop.py](../agent/loop.py) for `Request` and `Hook`, and
+Read [loop.py](../agent/loop.py) for `Request` and `Hook`,
 [registry.py](../agent/tools/registry.py) for `only()`, the tool check and
-`run_context()`. The [roadmap](../ROADMAP.md) lists what comes next.
+`run_context()`, and [output.py](../agent/model/output.py) for the schema check. The [roadmap](../ROADMAP.md) lists what comes next.

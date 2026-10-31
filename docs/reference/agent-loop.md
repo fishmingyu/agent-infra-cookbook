@@ -38,10 +38,11 @@ Tool execution failures become feedback so the model can correct a call.
 
 ### The run, and the error that stops it
 
-A run's record is a `Run`: `messages`, `usage`, `models`, `content` and
-`reasoning`, with `turns` and `model` derived from `models`. The loop fills it in
-as the run goes, and returns it when the model answers. Any exception, including
-one from a request hook, or `KeyboardInterrupt` that stops the run carries the same object as
+A run's record is a `Run`: `messages`, `usage`, `models`, `content`,
+`reasoning` and, with an output schema, `output`, with `turns` and `model`
+derived from `models`. The loop fills it in as the run goes, and returns it
+when the model answers. Any exception, including one from a request hook, or
+`KeyboardInterrupt` that stops the run carries the same object as
 `error.run`; the exception itself says only why the run stopped.
 
 - `error.run.messages` is the completed history, excluding the failed response.
@@ -90,6 +91,27 @@ A runtime plugs into the loop through three hooks:
   batch. A notice, `{"role": "notice", ...}` from `messages.notice()`, is stored
   under its own role and sent as a user message, so compaction does not take it
   for a request.
+
+### Structured output
+
+`output_schema=` on a run, a JSON schema, adds `response_format` as
+`{"type": "json_schema", "json_schema": {"name": "answer", "schema": ...}}` to
+every request, unless the run's parameters hold a `response_format` already. A
+final answer, which passes the checks above first, must then decode as JSON,
+from inside one fenced code block if it is wrapped in one, and match the schema;
+`parse_output()` in [output.py](../../agent/model/output.py) checks `type`,
+`enum`, `const`, `properties`, `required`, `additionalProperties`, `items`,
+`anyOf` and `$ref` into `$defs` or `definitions`, and ignores other keywords. A
+`$ref` it cannot follow, including a reference-only cycle, raises `ValueError`
+when the run starts. Reference chains reach their terminal schema. Non-finite
+numbers are refused. Integers may be written as `36.0`; `true` is not `1`,
+including inside `enum` and `const` containers. A matching answer finishes the run with
+the decoded value in `output`. One that does not is recorded, followed by a
+`notice` starting `[Output check] ` with the first difference, and the loop
+requests again. A streaming run then yields
+`{"type": "output_rejected", "message": <the notice>}`, so a display can mark
+the text it showed as not the answer before the next one streams. If that was the last permitted turn, `MaxTurnsExceeded` is
+raised after both are recorded, so a session resumes from the notice.
 
 ### Hooks
 

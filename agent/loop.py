@@ -11,8 +11,9 @@ import json
 from typing import Callable, Generator, Iterable, Iterator
 
 from agent.errors import APIError, AgentError, Cancelled, ExtractionError, MaxTurnsExceeded
-from agent.messages import model_messages
+from agent.messages import model_messages, notice
 from agent.model.client import Client, ModelClient
+from agent.model.output import check_schema, parse_output, response_format
 from agent.model.response import Response, respond
 from agent.tools.registry import ToolRegistry
 
@@ -26,6 +27,7 @@ class Run:
     models: list[str | None] = field(default_factory=list)  # the model that answered each one, which a router varies
     content: str | None = None  # the final answer
     reasoning: str | None = None
+    output: object = None  # the final answer decoded, when the run has an output schema
 
     @property
     def turns(self) -> int:
@@ -89,7 +91,9 @@ class Loop:
     decides whether a tool marked `needs_approval` runs. `cancel`, a threading.Event,
     stops the run from another thread: it is checked before each request and each
     tool call. `hooks` are `Hook`s; they and the tools, through `run_context()`, see
-    `context`. A runtime plugs in:
+    `context`. With `output_schema`, a JSON schema, requests ask for an answer that
+    matches it, and one that does not is sent back with what is wrong, within
+    `max_turns`; the run's `output` holds the decoded answer. A runtime plugs in:
 
         inbox()          entries that arrived from outside the conversation, such as
                          subagent notices; they join the history before each request
@@ -106,7 +110,8 @@ class Loop:
     def __init__(self, model: str, tools: ToolRegistry, *, stream: bool, client: ModelClient | None = None,
                  max_turns: int = 10,
                  approve: Callable[[dict], bool] | None = None, cancel=None, hooks: Iterable[Hook] = (),
-                 context=None, prepare: Callable | None = None, inbox: Callable[[], list[dict]] | None = None,
+                 context=None, output_schema: dict | None = None, prepare: Callable | None = None,
+                 inbox: Callable[[], list[dict]] | None = None,
                  on_messages: Callable[[list[dict]], None] | None = None, **params):
         if max_turns < 1:
             raise ValueError("max_turns must be a positive integer")  # no request would be made, nor an answer
@@ -115,8 +120,11 @@ class Loop:
         self.model, self.tools, self.stream = model, tools, stream
         self.client = client if client is not None else Client()
         self.max_turns, self.approve, self.cancel = max_turns, approve, cancel
-        self.hooks, self.context = list(hooks), context
+        self.hooks, self.context, self.output_schema = list(hooks), context, output_schema
         self.prepare, self.inbox, self.on_messages = prepare, inbox, on_messages
+        if output_schema is not None:
+            check_schema(output_schema)  # a reference the check cannot follow would let any answer pass
+            params.setdefault("response_format", response_format(output_schema))
         self.params = params
         self._stage: str | None = None  # "check" or "approval": an interrupt there means the call did not run
 
@@ -132,6 +140,16 @@ class Loop:
                 response = yield from self._respond(run, request)
                 calls = response.tool_calls
                 if not calls:
+                    if self.output_schema is not None:
+                        try:
+                            run.output = parse_output(response.content, self.output_schema)
+                        except ValueError as error:  # the model answered, but not as asked: say what is wrong
+                            sent_back = notice(f"{OUTPUT_CHECK}{error}. {ANSWER_AGAIN}")
+                            self._commit(run, [response.message, sent_back])
+                            yield {"type": "output_rejected", "message": sent_back}  # the text so far was not it
+                            if turn == self.max_turns:
+                                raise MaxTurnsExceeded(self.max_turns) from error
+                            continue
                     self._commit(run, [response.message])
                     run.content, run.reasoning = response.content, response.reasoning
                     return run
@@ -283,6 +301,8 @@ def _check_response(response: Response) -> None:
             raise AgentError("model stopped without final answer text")
 
 
+OUTPUT_CHECK = "[Output check] "  # starts each notice about an answer that does not match the output schema
+ANSWER_AGAIN = "Answer again with only the JSON."
 INTERRUPTED = "the user interrupted the run on purpose while this call was running; it may have partially executed"
 AT_APPROVAL = "the user interrupted the run on purpose at this call's approval prompt; it did not run"
 NOT_STARTED = "the user interrupted the run on purpose before this call started; it did not run"
