@@ -69,6 +69,48 @@ def test_true_is_not_one():
         parse_output("true", {"enum": [1]})
 
 
+@pytest.mark.parametrize("text", ["NaN", "Infinity", "-Infinity", "1e999", '[{"x": NaN}]', '{"x": 1e999}'])
+def test_nonfinite_numbers_are_rejected_even_in_unconstrained_values(text):
+    with pytest.raises(ValueError, match="not JSON.*non-finite"):
+        parse_output(text, {})
+
+
+@pytest.mark.parametrize("keyword", ["const", "enum"])
+@pytest.mark.parametrize("value, option", [([True], [1]), ({"x": [False]}, {"x": [0]})])
+def test_container_constants_use_json_equality(keyword, value, option):
+    schema = {keyword: [option] if keyword == "enum" else option}
+    with pytest.raises(ValueError, match="does not match"):
+        parse_output(json.dumps(value), schema)
+    assert parse_output(json.dumps(option), schema) == option
+    assert parse_output('{"x": [1.0]}', {"const": {"x": [1]}}) == {"x": [1.0]}
+
+
+def test_reference_chains_reach_the_terminal_schema():
+    schema = {"$ref": "#/$defs/alias", "$defs": {
+        "alias": {"$ref": "#/$defs/integer"}, "integer": {"type": "integer"}}}
+    assert parse_output("42", schema) == 42
+    with pytest.raises(ValueError, match="should be integer"):
+        parse_output('"wrong"', schema)
+
+
+def test_a_reference_cycle_stops_the_run_before_requesting():
+    schema = {"$ref": "#/$defs/a", "$defs": {"a": {"$ref": "#/$defs/b"}, "b": {"$ref": "#/$defs/a"}}}
+    client = scripted("42")
+    with pytest.raises(ValueError, match="cyclic"):
+        run_agent([{"role": "user", "content": "Who?"}], "m", ToolRegistry(), client=client, output_schema=schema)
+    assert client.requests == []
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_a_nonfinite_answer_is_corrected_before_publishing_output(stream):
+    client = scripted("NaN", "42")
+    run = (stream_agent if stream else run_agent)(
+        [{"role": "user", "content": "Count"}], "m", ToolRegistry(), client=client, output_schema={"type": "number"})
+    run = list(run)[-1]["result"] if stream else run
+    assert run.output == 42 and run.turns == 2
+    assert run.messages[2]["role"] == "notice" and "not JSON" in run.messages[2]["content"]
+
+
 def reply(content):
     return json.dumps({"choices": [{"message": {"role": "assistant", "content": content}, "finish_reason": "stop"}]})
 
