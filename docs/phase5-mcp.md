@@ -213,5 +213,6 @@ A stdio server's environment follows these, read on 2026-10-27:
 - Pi, 6c384aa, passes the whole environment unless `inheritEnv` is false.
 
 Read [mcp/](../agent/mcp/) for the client and
-[11_mcp.py](../examples/11_mcp.py) for the example. The
-[roadmap](../ROADMAP.md) lists what comes next.
+[11_mcp.py](../examples/11_mcp.py) for the example. Next:
+[Phase 6: Context engineering](phase6-context-engineering.md); the
+[roadmap](../ROADMAP.md) lists the rest.

@@ -92,7 +92,8 @@ that turn's request after the summary as usual.
 
 - Only its task, after its own system prompt; the parent writes everything it
   needs into the task. Its thread starts with a copy of the context variables of
-  the call that spawned it, such as `private_addresses_allowed()`, and its own
+  the call that spawned it, such as `private_addresses_allowed()`, the parent's
+  [run context](phase6-context-engineering.md#pass-the-runs-context) and its own
   cancel event. Its history is kept in an in-memory session of its own,
   so a long task is compacted before a request as a conversation would be, and
   ends up in its record.

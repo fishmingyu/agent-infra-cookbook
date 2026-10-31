@@ -1,7 +1,7 @@
 """The Agent: the loop, with a session to record it and context control to keep it within the window.
 
-An `Agent` holds what stays the same between runs: model, client, tools and
-system prompt. Each run builds a `Loop` and, with a session, a `_ContextControl`
+An `Agent` holds what stays the same between runs: model, client, tools, system
+prompt and hooks. Each run builds a `Loop` and, with a session, a `_ContextControl`
 that the loop calls before every request.
 """
 
@@ -14,7 +14,7 @@ from agent.context.compaction import (CompactionPlan, compaction_marker, estimat
                                       summary_output_limit)
 from agent.context.session import Session
 from agent.errors import APIError, AgentError, ConfigError
-from agent.loop import Loop, Run, finish, with_done
+from agent.loop import Hook, Loop, Run, finish, with_done
 from agent.model.client import DEFAULT_MODEL, Client, ModelClient
 from agent.tools.registry import DEFAULT_TOOLS_PATH, Tool, ToolRegistry
 
@@ -40,13 +40,15 @@ class Agent:
         compact_at: float | None = 0.8,
         context_window: int | None = None,
         inbox: Callable[[], list[dict]] | None = None,
+        hooks: Iterable[Hook] = (),
     ):
         """`client` sends the requests; the default reads the environment.
         `compact_at` is the share of the context window at which a session is
         compacted before model requests and after a run (None turns it off).
         `context_window` overrides the size the API reports for the model.
         `inbox()` returns entries that arrived from outside the conversation, such
-        as `Subagents.finished`; they are stored before each model request."""
+        as `Subagents.finished`; they are stored before each model request.
+        `hooks` change each request and tool call of every run; see `Hook`."""
         if compact_at is not None and not 0 < compact_at <= 1:
             raise ValueError("compact_at must be a number in (0, 1] or None")
         if context_window is not None and context_window < 1:
@@ -54,6 +56,7 @@ class Agent:
         self.compact_at = compact_at
         self.context_window = context_window
         self.inbox = inbox
+        self.hooks = list(hooks)
         self.tools = tools if isinstance(tools, ToolRegistry) else ToolRegistry(tools)
         self.system_prompt = system_prompt
         self.model = model if model is not None else os.environ.get("OPENROUTER_MODEL", DEFAULT_MODEL)
@@ -85,8 +88,9 @@ class Agent:
         each completed batch is stored as soon as it exists. If the last stored
         request got no answer, a note saying so is stored before the input.
         `compact_after_run=False` skips the final compaction check; checks before
-        model requests still follow `compact_at`. `options` are those of `Loop`;
-        a `client` there replaces the agent's for this run, summaries included.
+        model requests still follow `compact_at`. `options` are those of `Loop`,
+        such as `context` for the hooks and tools; a `client` or `hooks` there
+        replaces the agent's for this run, a client for summaries too.
         """
         return finish(self._start({"role": "user", "content": prompt}, session, compact_after_run, stream=False,
                                   **options))
@@ -131,7 +135,7 @@ class Agent:
         loop = Loop(self.model, self.tools, stream=stream, client=client,
                     on_messages=session.add_items if session is not None else None,
                     prepare=control.prepare if control is not None else None,
-                    inbox=self.inbox, **options)
+                    inbox=self.inbox, hooks=options.pop("hooks", self.hooks), **options)
         return self._steps(loop, user, session, control, compact_after_run)
 
     def _steps(self, loop: Loop, user: dict | None, session: Session | None, control: "_ContextControl | None",
@@ -146,7 +150,7 @@ class Agent:
             if control is not None and compact_after_run:
                 yield from control.after_run(run)
             return run
-        except (APIError, AgentError, KeyboardInterrupt) as error:
+        except (Exception, KeyboardInterrupt) as error:
             error.run = run  # the loop has set it already, unless the run ended and compaction failed
             raise
 

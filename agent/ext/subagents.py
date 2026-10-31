@@ -5,9 +5,9 @@ returns its id at once; `wait_agent` waits for a child and returns its answer;
 `cancel_agent` stops one. A child that finishes without being waited for is
 reported to the parent before its next model request, as a notice. A child sees
 only its task, keeps its history in an in-memory session of its own, so a long
-task is compacted as a conversation would be, runs without approval, so calls
-that need it are rejected, and cannot start children of its own. See
-docs/phase5-subagents.md.
+task is compacted as a conversation would be, runs with the parent's run context
+and without approval, so calls that need it are rejected, and cannot start
+children of its own. See docs/phase5-subagents.md.
 """
 
 import contextvars
@@ -21,7 +21,7 @@ from typing import Callable
 from agent.errors import APIError, AgentError, Cancelled
 from agent.messages import notice, truncate_middle
 from agent.context.session import JSONSession
-from agent.tools.registry import DEFAULT_MAX_RESULT_BYTES, Tool
+from agent.tools.registry import DEFAULT_MAX_RESULT_BYTES, Tool, run_context
 
 NOTIFICATION = "[Subagent finished] "  # starts each notification the parent receives
 MAX_WAIT = 600  # seconds wait_agent may block
@@ -220,8 +220,10 @@ class Subagents:
         agent = self._specs[child.name].agent
         status, answer, error, turns, ran = "failed", None, None, 0, None
         try:
+            # The thread started with a copy of the spawning call's variables: run_context() is the parent's.
+            options = {"context": run_context(), **self.params}
             ran = agent.run(child.task, session=JSONSession(), compact_after_run=False,
-                            max_turns=self.max_turns, cancel=child.cancel, **self.params)
+                            max_turns=self.max_turns, cancel=child.cancel, **options)
             status, answer, turns = "completed", ran.content, ran.turns
         except Cancelled as stopped:
             status, error, ran = "cancelled", str(stopped), stopped.run
@@ -229,6 +231,7 @@ class Subagents:
             error, ran = f"{type(failure).__name__}: {failure}", failure.run
         except Exception as failure:  # a bad configuration or a bug: report it rather than lose it
             error = f"{type(failure).__name__}: {failure}"
+            ran = getattr(failure, "run", None)
         with self._lock:
             child.status, child.answer, child.error, child.turns = status, answer, error, turns
             if ran is not None:

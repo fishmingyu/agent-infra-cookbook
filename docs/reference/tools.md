@@ -29,6 +29,17 @@ Call structure and distinct IDs are validated before execution. Tool functions
 are responsible for their own timeouts and any effects they perform. A long tool
 can poll `agent.tools.cancel_requested()`, which reports whether the run
 executing it was cancelled through its `cancel` event, and stop early.
+`agent.tools.run_context()` returns the `context` of the run executing the tool,
+such as the person it acts for; see the [loop reference](agent-loop.md#hooks)
+for what it returns outside a tool.
+
+`registry.only(names)` returns a registry of the named tools with the same result
+limit, for a [hook](../phase6-context-engineering.md) that offers fewer tools to
+one request; a name the registry does not know raises `ValueError`.
+`execute(call, approve, cancel, check=..., context=...)` asks `check(name,
+arguments)` about each call to a known tool with object arguments, before
+approval: a reason it returns answers the call with a `Refused` error. The loop
+passes its hooks' `before_tool` there.
 
 Every tool message is bounded before it reaches the conversation, including the
 errors for an unknown tool or invalid arguments, whose text comes from the

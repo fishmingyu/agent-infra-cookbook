@@ -1,6 +1,6 @@
 # Roadmap
 
-Phases 1–4 are implemented. Phase 5 is in progress.
+Phases 1–4 are implemented. Phases 5 and 6 are in progress.
 
 ## [Phase 1: Talk to the Model](docs/phase1-model.md)
 
@@ -43,3 +43,11 @@ Next, extending what Phase 5 started:
 
 - [ ] MCP: OAuth for HTTP servers, protocol 2026-07-28 with `server/discover`, `tools/list_changed`, restarting a crashed server, resources and prompts
 - [ ] Subagents: asking the person for a child's approvals from the main thread
+
+## [Phase 6: Context engineering](docs/phase6-context-engineering.md) (in progress)
+
+- [x] [Hooks](docs/phase6-context-engineering.md#what-a-request-is-made-of): change one request's system prompt, messages, tools, model and parameters without changing history
+- [x] [Tool hooks](docs/phase6-context-engineering.md#guard-and-rewrite-tool-calls): refuse a call before approval, rewrite a result before it is recorded
+- [x] [Run context](docs/phase6-context-engineering.md#pass-the-runs-context): who and what a run is for, for hooks, tools and subagents
+- [ ] Structured output: a final answer that matches a JSON schema
+- [ ] Long-term memory: what the agent keeps between conversations

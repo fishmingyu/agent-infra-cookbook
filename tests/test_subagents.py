@@ -8,7 +8,7 @@ import pytest
 
 from agent import Agent, JSONSession, Tool
 from agent.ext.subagents import NOTIFICATION, Subagent, Subagents
-from agent.tools.registry import cancel_requested
+from agent.tools.registry import cancel_requested, run_context
 from agent.model.client import ScriptedClient
 
 
@@ -127,6 +127,28 @@ def test_a_failed_child_reports_its_error_and_usage():
     report = subagents.wait("agent-1", timeout=5)
     assert report["status"] == "failed" and report["error"].startswith("MaxTurnsExceeded")
     assert subagents.delivered[0]["usage"] == [usage]
+
+
+def test_a_child_runs_with_its_parents_context():
+    whoami = Tool("whoami", "Who the run is for", {}, lambda: run_context())
+    subagents = team([whoami], client=ScriptedClient(scripted(reply(calls=[("whoami", {})]), reply("done"))))
+    parent = scripted(reply(calls=[("spawn_agent", {"agent": "general", "task": "Who?"})]),
+                      reply(calls=[("wait_agent", {"id": "agent-1"})]), reply("ok"))
+    Agent(model="parent", tools=subagents.tools(), inbox=subagents.finished).run(
+        "Go.", client=ScriptedClient(parent), context={"user": "ada"})
+    [record] = subagents.delivered
+    assert results(record["messages"])["whoami"] == {"user": "ada"}
+
+
+def test_subagents_may_give_their_children_another_context():
+    whoami = Tool("whoami", "Who the run is for", {}, lambda: run_context())
+    subagents = team([whoami], client=ScriptedClient(scripted(reply(calls=[("whoami", {})]), reply("done"))),
+                     context={"user": "child"})
+    parent = scripted(reply(calls=[("spawn_agent", {"agent": "general", "task": "Who?"})]),
+                      reply(calls=[("wait_agent", {"id": "agent-1"})]), reply("ok"))
+    Agent(model="parent", tools=subagents.tools(), inbox=subagents.finished).run(
+        "Go.", client=ScriptedClient(parent), context={"user": "ada"})
+    assert results(subagents.delivered[0]["messages"])["whoami"] == {"user": "child"}
 
 
 def test_tool_errors_reach_the_parent_model():

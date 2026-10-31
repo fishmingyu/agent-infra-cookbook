@@ -6,6 +6,6 @@
     shell/     run_command and the sandboxes it runs in
 """
 
-from agent.tools.registry import DEFAULT_TOOLS_PATH, Tool, ToolRegistry, cancel_requested
+from agent.tools.registry import DEFAULT_TOOLS_PATH, Tool, ToolRegistry, cancel_requested, run_context
 
-__all__ = ["DEFAULT_TOOLS_PATH", "Tool", "ToolRegistry", "cancel_requested"]
+__all__ = ["DEFAULT_TOOLS_PATH", "Tool", "ToolRegistry", "cancel_requested", "run_context"]

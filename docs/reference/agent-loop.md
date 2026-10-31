@@ -40,8 +40,8 @@ Tool execution failures become feedback so the model can correct a call.
 
 A run's record is a `Run`: `messages`, `usage`, `models`, `content` and
 `reasoning`, with `turns` and `model` derived from `models`. The loop fills it in
-as the run goes, and returns it when the model answers. An `APIError`,
-`AgentError` or `KeyboardInterrupt` that stops the run carries the same object as
+as the run goes, and returns it when the model answers. Any exception, including
+one from a request hook, or `KeyboardInterrupt` that stops the run carries the same object as
 `error.run`; the exception itself says only why the run stopped.
 
 - `error.run.messages` is the completed history, excluding the failed response.
@@ -90,6 +90,45 @@ A runtime plugs into the loop through three hooks:
   batch. A notice, `{"role": "notice", ...}` from `messages.notice()`, is stored
   under its own role and sent as a user message, so compaction does not take it
   for a request.
+
+### Hooks
+
+`hooks=[...]` on `run_agent()`, `stream_agent()` or `Agent` takes `Hook`s; a
+run's `hooks` replace the agent's. `context=` on a run is handed to them and to
+the tools. Before each request, after `inbox` and `prepare`, the loop builds a
+`Request` from the messages to send: a leading system message whose content is
+a string becomes `system`, the rest `messages`, with the run's `tools`, `model`,
+`params`, the `Run` and the `context`. Each hook's `before_request(request)`
+returns the request the next hook gets; the last is sent, with
+`request.tools.definitions()` as the request's `tools` when there are any. A
+system message whose content no hook changed is sent as it was given, with any
+other fields, even when its content is empty; a changed one is sent as
+`{"role": "system", "content": system}`, and an empty one is left out.
+Nothing of it is recorded: the run's history, its result and errors hold what
+they would without hooks, and the next request is built again from them.
+
+A response's calls run with the tools its request offered; a call to any other
+gets the unknown-tool error. For each call that names an offered tool with
+object arguments, `before_tool(name, arguments, request)` runs in hook order
+until one returns a reason: the call is then answered with
+`{"error": {"type": "Refused", "message": reason}}` without asking `approve` or
+running the tool. The arguments are decoded but not checked against the schema.
+A `before_tool` that raises refuses the call, with the exception as the reason.
+After a call has a result, whether it ran, was refused, rejected or failed, each
+hook's `after_tool(call, message, request)` returns the message the next hook
+gets; the last joins the batch. An `after_tool` that raises replaces the result
+with `{"error": {"type": <exception>, "message": "the result could not be
+checked: ..."}}`. Results are bounded before `after_tool`, not after. Ctrl+C
+while `before_tool` runs records the call as interrupted before it started.
+
+While a tool runs, `run_context()` returns the run's `context`, as
+`cancel_requested()` reports its cancel event. Outside any tool it returns None,
+except in a thread started with a copy of a tool's context variables, which
+keeps that tool's context: a subagent's child runs with the context of the run
+whose call spawned it, unless `Subagents(..., context=...)` sets one. An
+exception from `before_request` propagates and stops the run before that
+request, without `error.run`. Streaming and synchronous runs call the hooks at
+the same points. See [Phase 6](../phase6-context-engineering.md) for examples.
 
 ## Streaming
 
