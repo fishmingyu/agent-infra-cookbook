@@ -285,6 +285,7 @@ class Subagents:
             error, ran = f"{type(failure).__name__}: {failure}", failure.run
         except Exception as failure:  # a bad configuration or a bug: report it rather than lose it
             error = f"{type(failure).__name__}: {failure}"
+            ran = getattr(failure, "run", None)
         with self._lock:
             child.status, child.answer, child.error, child.turns = status, answer, error, turns
             if ran is not None:
