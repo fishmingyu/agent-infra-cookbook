@@ -126,6 +126,11 @@ shows the layers, one model request with its hooks, and every phase on one page.
 Every phase in the [roadmap](ROADMAP.md) is implemented; each phase doc's
 Boundaries section says what it leaves out.
 
+## Read as a book locally
+
+See the [local book setup](book/README.md) to read these chapters with mdBook,
+including navigation, search, diagrams and linked source files.
+
 ## Tests
 
 ```bash
