@@ -34,7 +34,7 @@ agent/
   context/    what the model sees: session storage, compaction
   loop.py     one run: request, run the tool calls, feed the results back
   runtime.py  Agent: the loop, with a session and context control
-  ext/        built on the runtime: subagents, evaluation
+  ext/        built on the runtime: subagents, evaluation, memory
   cli.py      python -m agent
 ```
 

@@ -1,7 +1,7 @@
 """An agent runtime built from the standard library, in layers that only call down.
 
     cli                     python -m agent
-    ext/                    subagents, evaluation
+    ext/                    subagents, evaluation, memory
     runtime                 Agent: the loop, a session and context control
     loop                    request, run tool calls, feed results back
     model/  tools/  mcp/  context/

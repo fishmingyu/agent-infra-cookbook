@@ -217,3 +217,11 @@ def test_output_example_sends_back_answers_until_one_matches(monkeypatch, capsys
     assert out.count("notice: [Output check]") == 2 and "$ is missing role" in out
     assert "output: {'name': 'Ada Lovelace', 'email': 'ada@example.com', 'role': 'editor'}" in out
     assert "model turns: 3" in out
+
+
+def test_memory_example_shows_a_saved_fact_in_later_conversations_of_its_scope(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["examples.14_memory"])
+    runpy.run_module("examples.14_memory", run_name="__main__")
+    ada, bo = capsys.readouterr().out.split("bo: ")
+    assert ada.split("ada: What is")[1].count("[1] Ada prefers answers in one sentence.") == 1
+    assert "[1]" not in bo.split("file:")[0] and '"ada": [' in bo

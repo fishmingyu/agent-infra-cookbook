@@ -12,6 +12,7 @@ from uuid import uuid4
 
 from agent import (APIError, Agent, AgentError, AgentResult, ContextLimitExceeded, JSONSession, Session,
                    SQLiteSession, ToolRegistry, load_env)
+from agent.ext.memory import Memory
 from agent.ext.subagents import Subagent, Subagents
 from agent.runtime import load_system_prompt
 from agent.tools import DEFAULT_TOOLS_PATH
@@ -299,6 +300,9 @@ def _parser() -> argparse.ArgumentParser:
                         help="start or connect to the stdio and HTTP MCP servers listed in FILE "
                              "({\"mcpServers\": {...}}, as in .mcp.json) and offer their tools; each call needs "
                              "approval unless a server is trusted")
+    parser.add_argument("--memory", type=Path, metavar="FILE",
+                        help="keep facts between conversations in FILE: the agent saves them with remember, "
+                             "after you approve each, drops them with forget, and sees them in every request")
     parser.add_argument("--subagents", action="store_true",
                         help="let the agent start background copies of itself with spawn_agent, and wait for or "
                              "cancel them; they cannot ask for approval, so they get no tool that always needs it")
@@ -348,7 +352,7 @@ class _Setup:
 
 
 def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
-    """The agent the options describe: the registered tools, run_command, MCP tools and subagents."""
+    """The agent the options describe: the registered tools, run_command, MCP tools, memory and subagents."""
     system_prompt = load_system_prompt(args.system_prompt)
     tools = list(ToolRegistry.from_file(args.tools if args.tools is not None else DEFAULT_TOOLS_PATH))
     if shell_command.AVAILABLE:
@@ -367,6 +371,11 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
             print(f"MCP server {server.name}: {len(server.tools())} tools"
                   + ("" if server.trusted else "; each call needs approval"))
     settings = {"model": args.model, "system_prompt": system_prompt, "context_window": args.context_window}
+    if args.memory is not None:
+        memory = Memory(args.memory, needs_approval=True)
+        tools += memory.tools()
+        settings["hooks"] = [memory.hook()]
+        print(f"Memory {args.memory}: {len(memory.facts())} saved; each save needs approval")
     if args.subagents:
         # a child cannot ask for approval, so a tool that always needs it would only be rejected
         child = Agent(tools=[tool for tool in tools if tool.needs_approval is not True], **settings)

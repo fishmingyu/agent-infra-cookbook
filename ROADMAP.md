@@ -44,10 +44,10 @@ Next, extending what Phase 5 started:
 - [ ] MCP: OAuth for HTTP servers, protocol 2026-07-28 with `server/discover`, `tools/list_changed`, restarting a crashed server, resources and prompts
 - [ ] Subagents: asking the person for a child's approvals from the main thread
 
-## [Phase 6: Context engineering](docs/phase6-context-engineering.md) (in progress)
+## [Phase 6: Context engineering](docs/phase6-context-engineering.md)
 
 - [x] [Hooks](docs/phase6-context-engineering.md#what-a-request-is-made-of): change one request's system prompt, messages, tools, model and parameters without changing history
 - [x] [Tool hooks](docs/phase6-context-engineering.md#guard-and-rewrite-tool-calls): refuse a call before approval, rewrite a result before it is recorded
 - [x] [Run context](docs/phase6-context-engineering.md#pass-the-runs-context): who and what a run is for, for hooks, tools and subagents
 - [x] [Structured output](docs/phase6-context-engineering.md#ask-for-structured-output): a final answer that matches a JSON schema, sent back with what is wrong until it does
-- [ ] Long-term memory: what the agent keeps between conversations
+- [x] [Long-term memory](docs/phase6-context-engineering.md#keep-facts-between-conversations): facts the model saves and drops, kept per scope in a file and shown to every later request
