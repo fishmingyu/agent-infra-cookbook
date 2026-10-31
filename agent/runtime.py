@@ -150,7 +150,7 @@ class Agent:
             if control is not None and compact_after_run:
                 yield from control.after_run(run)
             return run
-        except (APIError, AgentError, KeyboardInterrupt) as error:
+        except (Exception, KeyboardInterrupt) as error:
             error.run = run  # the loop has set it already, unless the run ended and compaction failed
             raise
 
