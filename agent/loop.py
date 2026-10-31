@@ -15,7 +15,7 @@ from agent.messages import model_messages, notice
 from agent.model.client import Client, ModelClient
 from agent.model.output import check_schema, parse_output, response_format
 from agent.model.response import Response, respond
-from agent.tools.registry import ToolRegistry
+from agent.tools.registry import ToolRegistry, cancellation
 
 
 @dataclass
@@ -179,8 +179,9 @@ class Loop:
         if sent and sent[0]["role"] == "system" and isinstance(sent[0].get("content"), str):
             system, first, sent = sent[0]["content"], sent[0], sent[1:]
         request = Request(system, sent, self.tools, self.model, dict(self.params), run, self.context, first)
-        for hook in self.hooks:
-            request = hook.before_request(request)
+        with cancellation(self.cancel):
+            for hook in self.hooks:
+                request = hook.before_request(request)
         return request
 
     def _respond(self, run: Run, request: Request) -> Generator[dict, None, Response]:
@@ -206,7 +207,8 @@ class Loop:
         try:
             for call in calls:
                 self._stop_if_cancelled("during a tool batch")
-                results.append(self._call(call, request))
+                with cancellation(self.cancel):
+                    results.append(self._call(call, request))
         except (KeyboardInterrupt, Cancelled) as error:
             # Record what ran, so a resumed request neither repeats nor forgets it.
             self._commit(run, [message, *results, *_unfinished(calls[len(results):], error, self._stage)])

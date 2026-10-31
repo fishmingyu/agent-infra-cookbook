@@ -54,12 +54,7 @@ Then, extending what Phase 5 started:
 - [x] [Structured output](docs/phase6-context-engineering.md#ask-for-structured-output): a final answer that matches a JSON schema, sent back with what is wrong until it does
 - [x] [Long-term memory](docs/phase6-context-engineering.md#keep-facts-between-conversations): facts the model saves and drops, kept per scope in a file and shown to every later request
 
-## Known limits
+## Limits
 
-Each phase doc's Boundaries section says what it leaves out. The larger ones:
-
-- MCP over HTTP opens no `subscriptions/listen` stream, so it sees a new tool
-  list only on a response stream, and it does not ask a stream that broke for
-  its request again.
-- MCP results that ask for input (`input_required`: sampling, elicitation)
-  fail the call; the client offers no capabilities.
+Each phase doc's Boundaries section says what it leaves out, such as MCP
+sampling, which would let a server use the agent's model.

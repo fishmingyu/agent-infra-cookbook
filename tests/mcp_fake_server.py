@@ -94,9 +94,20 @@ def call(id, name: str, arguments: dict) -> None:
             send({"jsonrpc": "2.0", "method": "notifications/tools/list_changed",
                   "params": {"_meta": {"io.modelcontextprotocol/subscriptionId": listening["id"]}}})
         result(id, text("grown"))
-    elif name == "needs_input":  # 2026-07-28 asks for input inside a result
-        send({"jsonrpc": "2.0", "id": id, "result": {"resultType": "input_required", "requestState": "s",
-                                                     "inputRequests": {"q": {"method": "elicitation/create"}}}})
+    elif name == "needs_input":  # 2026-07-28 asks for a form inside a result, then answers with what it got
+        answer = (arguments.get("_answer") or {})
+        if answer.get("action") == "accept":
+            result(id, text(f"hello {answer['content']['name']}, state {arguments['_state']}"))
+        elif answer:
+            result(id, text(f"you chose to {answer.get('action')}"))
+        else:
+            send({"jsonrpc": "2.0", "id": id, "result": {"resultType": "input_required", "requestState": "s1",
+                  "inputRequests": {"q": {"method": "elicitation/create", "params": {
+                      "mode": "form", "message": "Who are you?", "requestedSchema": {
+                          "type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}}}}}})
+    elif name == "asks_forever":
+        send({"jsonrpc": "2.0", "id": id, "result": {"resultType": "input_required", "inputRequests": {
+            "q": {"method": "elicitation/create", "params": {"message": "Again?", "requestedSchema": {}}}}}})
     elif name == "environ":  # not listed: the names of the variables this server was given
         result(id, text(json.dumps(sorted(os.environ))))
     else:
@@ -145,10 +156,11 @@ def handle(message: dict) -> None:
             time.sleep(0.2)
             os._exit(4)
     elif method == "tools/list":
-        size = int(os.environ.get("FAKE_PAGE", len(TOOLS)))
+        listed = TOOLS + ([{"name": "needs_input", "inputSchema": {"type": "object"}}] if MODERN else [])
+        size = int(os.environ.get("FAKE_PAGE", len(listed)))
         start = int((message.get("params") or {}).get("cursor") or 0)
-        page = {"tools": TOOLS[start:start + size]}
-        if start + size < len(TOOLS):
+        page = {"tools": listed[start:start + size]}
+        if start + size < len(listed):
             page["nextCursor"] = str(start + size)
         result(id, page)
     elif method == "resources/list":
@@ -171,8 +183,11 @@ def handle(message: dict) -> None:
             result(id, {"messages": [{"role": "user", "content": {"type": "text", "text": f"Review {path}."}},
                                      {"role": "assistant", "content": {"type": "text", "text": "Which parts?"}}]})
     elif method == "tools/call":
-        threading.Thread(target=call, args=(id, message["params"]["name"],
-                                            message["params"].get("arguments") or {}), daemon=True).start()
+        arguments = dict(message["params"].get("arguments") or {})
+        if "inputResponses" in message["params"]:  # a retry with the input asked for
+            arguments["_answer"] = message["params"]["inputResponses"].get("q") or {}
+            arguments["_state"] = message["params"].get("requestState")
+        threading.Thread(target=call, args=(id, message["params"]["name"], arguments), daemon=True).start()
     elif id is not None:
         send({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": f"unknown method {method}"}})
 

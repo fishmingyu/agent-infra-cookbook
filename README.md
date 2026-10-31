@@ -123,8 +123,8 @@ it is always offline.
 The [architecture explainer](https://claude.ai/artifact/5XAJaMVN2DTSmFc8ACJQW7)
 shows the layers, one model request with its hooks, and every phase on one page.
 
-Every phase in the [roadmap](ROADMAP.md) is implemented; its known limits close
-the roadmap, and each phase doc's Boundaries section lists the rest.
+Every phase in the [roadmap](ROADMAP.md) is implemented; each phase doc's
+Boundaries section says what it leaves out.
 
 ## Tests
 

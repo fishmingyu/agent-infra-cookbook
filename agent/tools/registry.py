@@ -8,6 +8,7 @@ replaced by a marker, before it reaches the conversation.
 """
 
 import contextvars
+from contextlib import contextmanager
 import importlib
 import json
 from dataclasses import dataclass
@@ -173,8 +174,18 @@ _cancel: contextvars.ContextVar = contextvars.ContextVar("cancel", default=None)
 _context: contextvars.ContextVar = contextvars.ContextVar("context", default=None)
 
 
+@contextmanager
+def cancellation(cancel):
+    """Bind `cancel_requested()` to one run's event for hooks and other synchronous work; restore it on exit."""
+    token = _cancel.set(cancel)
+    try:
+        yield
+    finally:
+        _cancel.reset(token)
+
+
 def cancel_requested() -> bool:
-    """Whether the run executing the current tool was cancelled; a long tool can poll this and stop."""
+    """Whether the current run was cancelled; a tool or hook can poll this and stop."""
     cancel = _cancel.get()
     return cancel is not None and cancel.is_set()
 

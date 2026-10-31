@@ -480,3 +480,39 @@ def test_a_request_hook_failure_keeps_the_childs_tool_history_and_usage():
     record = subagents.delivered[0]
     assert record["usage"] == [{"prompt_tokens": 7}]
     assert results(record["messages"])["read"] == "read"
+
+
+def test_request_hooks_observe_the_childs_cancel_event_instead_of_the_parents():
+    from agent import Hook
+    from agent.tools.registry import cancellation
+    seen = []
+    class Observe(Hook):
+        def before_request(self, request):
+            seen.append(cancel_requested())
+            return request
+    child = Agent(model="child", hooks=[Observe()], compact_at=None)
+    subagents = Subagents([Subagent("general", "d", child)], client=ScriptedClient(scripted(reply("done"))))
+    parent_cancel = threading.Event()
+    parent_cancel.set()
+    with cancellation(parent_cancel):
+        subagents.spawn("general", "Go.")
+    assert subagents.wait("agent-1", timeout=5)["status"] == "completed" and seen == [False]
+
+
+def test_cancelling_a_child_interrupts_its_request_hook():
+    from agent import Cancelled, Hook
+    started = threading.Event()
+    class Wait(Hook):
+        def before_request(self, request):
+            started.set()
+            deadline = time.monotonic() + 5
+            while not cancel_requested() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            if cancel_requested():
+                raise Cancelled("cancelled in request hook")
+            return request
+    child = Agent(model="child", hooks=[Wait()], compact_at=None)
+    subagents = Subagents([Subagent("general", "d", child)], client=ScriptedClient(scripted(reply("done"))))
+    subagents.spawn("general", "Go.")
+    assert started.wait(5)
+    assert subagents.cancel("agent-1")["status"] == "cancelled"
