@@ -6,6 +6,10 @@ FAKE_VERSION  the protocol version to answer initialize with
 FAKE_SILENT   never answer initialize
 FAKE_PLAIN    offer tools only, no resources or prompts
 FAKE_STARTS   count each start in this file; the second exits right after answering initialize
+FAKE_STRICT   exit when the first request is not initialize, as some older servers do
+FAKE_DEAF     never answer server/discover;  FAKE_EMPTY: answer it with an empty result
+FAKE_MODERN   speak 2026-07-28: answer server/discover, not initialize, and require _meta;
+              "unsupported" answers discover with a version this client does not speak
 """
 
 import json
@@ -39,6 +43,9 @@ if os.environ.get("FAKE_STARTS"):
     with open(os.environ["FAKE_STARTS"], encoding="utf-8") as counter:
         STARTS = len(counter.readlines())
 asked: dict = {}
+MODERN = os.environ.get("FAKE_MODERN")
+VERSION_KEY = "io.modelcontextprotocol/protocolVersion"
+listening: dict = {}  # the id of a subscriptions/listen request, once one arrived
 
 
 def send(message: dict) -> None:
@@ -48,7 +55,11 @@ def send(message: dict) -> None:
 
 
 def result(id, value):
-    send({"jsonrpc": "2.0", "id": id, "result": value})
+    send({"jsonrpc": "2.0", "id": id, "result": {**value, "resultType": "complete"} if MODERN else value})
+
+
+def error(id, code, text, data=None):
+    send({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": text, **({"data": data} if data else {})}})
 
 
 def text(value: str, error: bool = False) -> dict:
@@ -77,8 +88,15 @@ def call(id, name: str, arguments: dict) -> None:
         result(id, {"content": [], "structuredContent": {"rows": 2}})
     elif name == "grow":  # offer one more tool, and say so
         TOOLS.append({"name": "added", "inputSchema": {"type": "object"}})
-        send({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
+        if not MODERN:
+            send({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
+        elif "id" in listening:  # 2026-07-28 announces it only on a listen stream
+            send({"jsonrpc": "2.0", "method": "notifications/tools/list_changed",
+                  "params": {"_meta": {"io.modelcontextprotocol/subscriptionId": listening["id"]}}})
         result(id, text("grown"))
+    elif name == "needs_input":  # 2026-07-28 asks for input inside a result
+        send({"jsonrpc": "2.0", "id": id, "result": {"resultType": "input_required", "requestState": "s",
+                                                     "inputRequests": {"q": {"method": "elicitation/create"}}}})
     elif name == "environ":  # not listed: the names of the variables this server was given
         result(id, text(json.dumps(sorted(os.environ))))
     else:
@@ -87,6 +105,31 @@ def call(id, name: str, arguments: dict) -> None:
 
 def handle(message: dict) -> None:
     method, id = message.get("method"), message.get("id")
+    if os.environ.get("FAKE_STRICT") and not asked.get("first") and method != "initialize":
+        os._exit(5)
+    asked["first"] = True
+    if method == "server/discover" and os.environ.get("FAKE_DEAF"):
+        return
+    if method == "server/discover" and os.environ.get("FAKE_EMPTY"):
+        return result(id, {})
+    if MODERN and id is not None and method is not None:
+        meta = (message.get("params") or {}).get("_meta") or {}
+        if method == "initialize":
+            return error(id, -32601, "initialize is not part of 2026-07-28")
+        if MODERN == "unsupported" and method == "server/discover":
+            return error(id, -32022, "Unsupported protocol version",
+                         {"supported": ["2027-01-01"], "requested": meta.get(VERSION_KEY)})
+        if meta.get(VERSION_KEY) != "2026-07-28" or "io.modelcontextprotocol/clientCapabilities" not in meta:
+            return error(id, -32602, "every request needs _meta with the protocol version and client capabilities")
+        if method == "server/discover":
+            return result(id, {"supportedVersions": ["2026-07-28"], "ttlMs": 0, "cacheScope": "public",
+                               "capabilities": {"tools": {"listChanged": True}, "resources": {}, "prompts": {}},
+                               "_meta": {"io.modelcontextprotocol/serverInfo": {"name": "fake-modern", "version": "2"}}})
+        if method == "subscriptions/listen":
+            listening["id"] = id
+            return send({"jsonrpc": "2.0", "method": "notifications/subscriptions/acknowledged",
+                         "params": {"notifications": {"toolsListChanged": True},
+                                    "_meta": {"io.modelcontextprotocol/subscriptionId": id}}})
     if method is None and id == "server-1":  # the client's reply to our request
         asked["reply"] = message
         asked["event"].set()

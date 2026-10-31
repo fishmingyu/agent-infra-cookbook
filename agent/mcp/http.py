@@ -1,7 +1,15 @@
-"""An MCP server reached over Streamable HTTP: each message is a POST, answered as JSON or an SSE stream."""
+"""An MCP server reached over Streamable HTTP: each message is a POST, answered as JSON or an SSE stream.
 
+A 2026-07-28 server gets, besides the body, the method and the name of what it
+acts on in headers, and the arguments a tool's schema marks with `x-mcp-header`.
+An older server gets the session it assigned at `initialize`.
+"""
+
+import base64
 import json
 import os
+import re
+import socket
 import threading
 import time
 import urllib.error
@@ -9,10 +17,13 @@ import urllib.parse
 import urllib.request
 
 from agent.http import opener  # follows no redirects, so a token is never sent to another host
-from agent.mcp.server import CALL_TIMEOUT, CLOSE_WAIT, POLL, McpError, McpServer, Pending
+from agent.mcp.server import CALL_TIMEOUT, CLOSE_WAIT, META, MODERN_VERSION, POLL, McpError, McpServer, Pending
 
 HTTP_ERROR_KEPT = 500  # characters of an HTTP error body kept for error messages
+HTTP_ERROR_READ = 65_536  # bytes of an HTTP error body read, to find a JSON-RPC error in it
 QUOTED_ERROR_TYPES = ("application/json", "text/plain")  # an HTML error page is not quoted
+NAMED = {"tools/call": "name", "resources/read": "uri", "prompts/get": "name"}  # what Mcp-Name carries
+HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")  # an HTTP field name, RFC 9110
 
 
 class SessionExpired(Exception):
@@ -27,8 +38,12 @@ class HttpServer(McpServer):
     """A server at `url`. It gets `headers` with every request, and `Authorization: Bearer`
     with the value of the environment variable `bearer_token_env_var`, read when each
     request is sent, so the token need not be written in a file. A session the server
-    ends is started again once, as the spec requires. See `McpServer` for the options.
+    ends is started again once, as the spec requires. A 2026-07-28 tool whose
+    `x-mcp-header` marks break the spec's rules is left out, with the reason in
+    `rejected`. See `McpServer` for the options.
     """
+
+    discover_wait = None  # an older HTTP server refuses server/discover at once; a slow new one may need long
 
     def __init__(self, name: str, url: str, *, headers: dict | None = None, bearer_token_env_var: str | None = None,
                  **options):
@@ -43,6 +58,9 @@ class HttpServer(McpServer):
             raise ValueError(f"MCP server {name} bearer_token_env_var must name a variable")
         self.url, self.headers, self.bearer_token_env_var = url, dict(headers or {}), bearer_token_env_var
         self._session_id: str | None = None  # MCP-Session-Id, once the server assigns one
+        self._mirrored: dict[str, dict[str, tuple[str, ...]]] = {}  # tool -> Mcp-Param name -> argument path
+        self._streams: dict = {}  # request id -> the response being read, to close it as a 2026-07-28 cancel
+        self.rejected: dict[str, str] = {}  # tools left out, and why
         self._connected = False  # between start() and close()
         self._renewing = threading.Lock()  # one new session at a time after one expires
 
@@ -74,6 +92,40 @@ class HttpServer(McpServer):
                     self._session_id = None
                     self._initialize(max(deadline - time.monotonic(), POLL))
             return self._request(method, params, timeout=max(deadline - time.monotonic(), POLL), renew=False)
+
+    def _list_tools(self, deadline: float) -> list[dict]:
+        """The tools; for a 2026-07-28 server, without those whose `x-mcp-header` marks break its rules."""
+        tools = super()._list_tools(deadline)
+        if not self.modern:
+            return tools
+        kept, mirrored, rejected = [], {}, {}
+        for tool in tools:
+            try:
+                mirrored[tool["name"]] = _mirrored(tool.get("inputSchema"))
+            except ValueError as problem:
+                rejected[tool["name"]] = str(problem)
+                continue
+            kept.append(tool)
+        self._mirrored, self.rejected = mirrored, rejected  # whole, for calls sent while it listed
+        return kept
+
+    def _listen(self) -> None:
+        """Not over HTTP: a subscriptions/listen stream would need a connection held open."""
+
+    def _cancel(self, id: int, reason: str) -> None:
+        """A 2026-07-28 server takes a closed response stream as the cancel; an older one gets the notification."""
+        if not self.modern:
+            return super()._cancel(id, reason)
+        response = self._streams.pop(id, None)
+        # Shut the socket down rather than closing the response: the reader thread holds the response's
+        # buffer while it waits for data, and close() would wait with it. A request whose answer has not
+        # begun has no stream yet; its connection ends with its timeout.
+        connection = getattr(getattr(getattr(response, "fp", None), "raw", None), "_sock", None)
+        if connection is not None:
+            try:
+                connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass  # the stream is gone either way
 
     def _post(self, message: dict, pending: Pending, timeout: float) -> None:
         # In another thread, so the waiting one can watch the timeout and the cancel event.
@@ -127,8 +179,11 @@ class HttpServer(McpServer):
             headers["Authorization"] = f"Bearer {token}"
         if self._session_id is not None:
             headers["MCP-Session-Id"] = self._session_id
-        if self.protocol_version is not None:
-            headers["MCP-Protocol-Version"] = self.protocol_version
+        version = self.protocol_version or _requested_version(message)
+        if version is not None:
+            headers["MCP-Protocol-Version"] = version
+        if version == MODERN_VERSION and message is not None and "method" in message:
+            headers.update(self._metadata_headers(message))
         if last_event is not None:
             headers["Last-Event-ID"] = last_event
         body = None
@@ -142,18 +197,24 @@ class HttpServer(McpServer):
             with error:
                 kind = error.headers.get_content_type() if error.headers is not None else ""
                 try:
-                    text = (error.read(HTTP_ERROR_KEPT).decode("utf-8", errors="replace").strip()
-                            if kind in QUOTED_ERROR_TYPES else "")
+                    body = error.read(HTTP_ERROR_READ) if kind in QUOTED_ERROR_TYPES else b""
                 except OSError:
-                    text = ""
+                    body = b""
+            text = body.decode("utf-8", errors="replace").strip()[:HTTP_ERROR_KEPT]
             if error.code == 404 and "MCP-Session-Id" in headers:
                 raise SessionExpired() from None
             if verb == "DELETE" and error.code == 405:
+                return None
+            answer = _json_or_none(body) if kind == "application/json" and message is not None else None
+            if isinstance(answer, dict) and "error" in answer and "id" in message and answer.get("id") == message["id"]:
+                self._dispatch(answer)  # an error answer to this request, such as -32022, keeps its code
                 return None
             raise McpError(f"MCP server {self.name} answered HTTP {error.code}" + (f": {text}" if text else "")) \
                 from None
         except (urllib.error.URLError, OSError) as error:
             raise McpError(f"cannot reach MCP server {self.name}: {getattr(error, 'reason', error)}") from error
+        if self.modern and message is not None and "id" in message:
+            self._streams[message["id"]] = response
         try:  # a body cut off or not JSON fails as McpError, so it cannot replace a timeout, a cancel or Ctrl+C
             with response:
                 if message is not None and message.get("method") == "initialize":
@@ -172,12 +233,95 @@ class HttpServer(McpServer):
                 self._dispatch_all(json.loads(data))
         except (OSError, ValueError) as error:
             raise McpError(f"MCP server {self.name} sent an unreadable answer: {error}") from error
+        finally:
+            if message is not None and "id" in message:
+                self._streams.pop(message["id"], None)
         return None
+
+    def _metadata_headers(self, message: dict) -> dict:
+        """The headers a 2026-07-28 request repeats from its body: Mcp-Method, Mcp-Name and Mcp-Param-*."""
+        headers, params = {"Mcp-Method": message["method"]}, message.get("params") or {}
+        named = params.get(NAMED.get(message["method"], ""))
+        if isinstance(named, str):
+            headers["Mcp-Name"] = _header_value(named)
+        if message["method"] == "tools/call":
+            for name, path in self._mirrored.get(params.get("name"), {}).items():
+                value = params.get("arguments")
+                for key in path:
+                    value = value.get(key) if isinstance(value, dict) else None
+                if value is not None:
+                    headers[f"Mcp-Param-{name}"] = _header_value(_header_text(value))
+        return headers
 
     def _dispatch_all(self, answer) -> None:
         for item in answer if isinstance(answer, list) else [answer]:  # 2025-03-26 allowed batches
             if isinstance(item, dict):
                 self._dispatch(item)
+
+
+def _mirrored(schema) -> dict[str, tuple[str, ...]]:
+    """The arguments a tool schema marks with `x-mcp-header`, as header name -> property path.
+
+    ValueError when a mark breaks the rules of 2026-07-28: it must name a header, be
+    unique ignoring case, mark a string, integer or boolean, and sit at the end of a
+    chain of `properties` from the root, not under items, anyOf, $ref or the like.
+    """
+    found: dict[str, tuple[str, ...]] = {}
+
+    def walk(node, path: tuple[str, ...], reachable: bool) -> None:
+        if isinstance(node, list):
+            for item in node:
+                walk(item, path, False)
+            return
+        if not isinstance(node, dict):
+            return
+        if "x-mcp-header" in node:
+            name = node["x-mcp-header"]
+            if not reachable or not path:
+                raise ValueError("x-mcp-header outside a chain of properties")
+            if not isinstance(name, str) or not HEADER_NAME.fullmatch(name):
+                raise ValueError(f"x-mcp-header {name!r} is not a header name")
+            if name.lower() in {other.lower() for other in found}:
+                raise ValueError(f"x-mcp-header {name!r} is used twice")
+            if node.get("type") not in ("string", "integer", "boolean"):
+                raise ValueError(f"x-mcp-header {name!r} marks a {node.get('type')!r}, "
+                                 "not a string, integer or boolean")
+            found[name] = path
+        for key, child in node.items():
+            if key == "properties" and isinstance(child, dict):
+                for prop, schema in child.items():
+                    walk(schema, (*path, prop), reachable)
+            elif key != "x-mcp-header":
+                walk(child, path, False)
+
+    walk(schema if isinstance(schema, dict) else {}, (), True)
+    return found
+
+
+def _header_text(value) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return value if isinstance(value, str) else json.dumps(value)
+
+
+def _header_value(text: str) -> str:
+    """A header value as 2026-07-28 writes it: printable ASCII as it is, anything else as =?base64?...?=."""
+    plain = (all(" " <= char <= "~" for char in text) and text == text.strip()
+             and not (text.startswith("=?base64?") and text.endswith("?=")))
+    return text if plain else f"=?base64?{base64.b64encode(text.encode('utf-8')).decode('ascii')}?="
+
+
+def _requested_version(message: dict | None) -> str | None:
+    """The protocol version a request names in its `_meta`, before any is negotiated."""
+    meta = ((message or {}).get("params") or {}).get("_meta") or {}
+    return meta.get(META + "protocolVersion") if isinstance(meta, dict) else None
+
+
+def _json_or_none(body: bytes):
+    try:
+        return json.loads(body)
+    except ValueError:
+        return None
 
 
 def _sse_events(response):

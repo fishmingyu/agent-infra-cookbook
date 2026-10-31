@@ -91,11 +91,25 @@ server's tools at startup; the servers are closed when the CLI exits.
 
 1. **Start**: the command runs in a new process group with piped standard
    streams. Its stderr is kept, last 4,000 bytes, for error messages.
-2. **Handshake**: `initialize` with protocol version 2025-11-25, then
-   `notifications/initialized`. The server may answer with 2025-11-25,
-   2025-06-18, 2025-03-26 or 2024-11-05; any other version stops the start.
-3. **Tools**: `tools/list`, following `nextCursor` across pages. The handshake
-   and the listing share `startup_timeout`, 30 seconds by default. The
+2. **Protocol**: first `server/discover`, which a server of protocol
+   2026-07-28 answers with the versions it speaks, its capabilities and its
+   name. Such a server has no handshake: every later request carries the
+   version and the client's details in `params._meta`, and its results say
+   `"resultType": "complete"`. A 2026-07-28 server that speaks no version this
+   client does (error -32022) stops the start. Any other answer to
+   `server/discover` that is not a discover result, or none within five seconds
+   over stdio or within `startup_timeout` over HTTP, means an older server:
+   `initialize` with protocol version 2025-11-25, then
+   `notifications/initialized`. It may answer with 2025-11-25, 2025-06-18,
+   2025-03-26 or 2024-11-05; any other version stops the start. An older stdio
+   server that exits on a first request other than `initialize`, as some do, is
+   started once more for it, which does not count as a restart. The client
+   remembers an older server, so a restart sends `initialize` at once.
+3. **Tools**: `tools/list`, following `nextCursor` across pages. Learning the
+   protocol and the listing share `startup_timeout`, 30 seconds by default. A
+   2026-07-28 server that can announce new tool lists is then sent
+   `subscriptions/listen` over stdio, whose announcements arrive like any other
+   message. The
    capabilities the server answered with are kept: resources and prompts are
    listed only from a server that offers them.
 4. **Calls**: `tools/call`, one JSON-RPC message per line. A reader thread
@@ -141,8 +155,20 @@ the new process and fails its request, and the next request tries again while
 restarts remain. A server closed with `close()` is not started again, even by
 a restart already under way.
 
-An HTTP server goes through the same handshake, listing and calls, following
-the 2025-11-25 Streamable HTTP transport:
+An HTTP server goes through the same steps. A 2026-07-28 server gets every
+message as a POST with `MCP-Protocol-Version: 2026-07-28`, `Mcp-Method`, and for
+`tools/call`, `resources/read` and `prompts/get` an `Mcp-Name` with the tool,
+resource or prompt. A tool argument whose schema has `"x-mcp-header": "Region"`
+goes in `Mcp-Param-Region` too. A value that is not plain printable ASCII, or
+has spaces at either end, is sent as `=?base64?...?=`. A tool whose marks break
+the spec's rules is left out, with the reason in `server.rejected`: a mark must
+name a header, be unique ignoring case, sit on a string, integer or boolean, and
+be reached from the root through `properties` only. An HTTP error whose JSON body
+answers the request, such as the 400 of -32022, counts as that answer. There
+are no sessions, and a call is cancelled by shutting down the connection of its
+response stream rather than with `notifications/cancelled`; a call whose answer
+has not begun is abandoned, and its connection ends with its timeout. An older server follows the 2025-11-25
+Streamable HTTP transport:
 
 - Every message is a POST to `url`, accepting `application/json` and
   `text/event-stream`. Each request is posted from its own thread while the
@@ -218,7 +244,7 @@ call other tools. Connect servers you would trust to run code on your machine.
 | Event | What happens |
 | --- | --- |
 | no answer within `call_timeout`, 60 s by default | `notifications/cancelled` with reason "timed out"; the call fails with `McpError` |
-| the run's `cancel` event is set | `notifications/cancelled`; the call fails with `Cancelled` within a tenth of a second |
+| the run's `cancel` event is set | `notifications/cancelled`, or for a 2026-07-28 HTTP server its stream shut down; the call fails with `Cancelled` within a tenth of a second |
 | Ctrl+C while waiting | `notifications/cancelled`; the interrupt propagates as [sessions](reference/sessions.md#recording-and-recovery) describes |
 | the server exits | waiting calls fail with `McpError` naming the end of its stderr; the next request starts it again, up to `max_restarts` times, after which calls fail as "not running" |
 | an HTTP error or a lost connection | the call fails with `McpError` naming the status, and the start of the body if it is JSON or plain text |
@@ -227,9 +253,12 @@ A late answer to a cancelled request is ignored.
 
 ## Boundaries
 
-- Only the `initialize` protocol of 2024-11-05 to 2025-11-25. Servers that speak
-  only 2026-07-28, which drops the handshake for per-request metadata and
-  `server/discover`, are not reached.
+- Of 2026-07-28, the client offers no capabilities: a result asking for input
+  (`"resultType": "input_required"`, for sampling or elicitation) fails the
+  call. Over HTTP it opens no `subscriptions/listen` stream, does not ask a
+  stream that broke for the request again, and does not retry after a
+  `HeaderMismatch` error. It ignores the `ttlMs` cache hints and lists again only
+  after an announcement.
 - HTTP without OAuth: authorization is a fixed header or a bearer token from the
   environment. The client does not open a GET stream for messages the server
   sends outside a request, and does not speak the deprecated HTTP+SSE transport.
@@ -277,7 +306,12 @@ A stdio server's environment follows these, read on 2026-10-27:
 
 Restarts, list changes, resources and prompts follow these, read on 2026-10-30:
 
-- MCP specification 2026-07-28, 5f5440b: the [stdio transport](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/5f5440bb26a62e2cf3440b92da5a667efa03b267/docs/specification/2026-07-28/basic/transports/stdio.mdx)
+- MCP specification 2026-07-28, 5f5440b: [versioning](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning)
+  for `server/discover`, the fallback to `initialize` and -32022;
+  [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
+  for the headers, `x-mcp-header` and cancelling by closing the stream;
+  [subscriptions](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/subscriptions)
+  for `subscriptions/listen`. The [stdio transport](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/5f5440bb26a62e2cf3440b92da5a667efa03b267/docs/specification/2026-07-28/basic/transports/stdio.mdx)
   says a client SHOULD restart a server that exits unexpectedly, and that
   requests in flight are lost. The 2025-11-25 [schema](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/38c84e9f93ad191d9eb26d92b945d17bd0efcaf3/schema/2025-11-25/schema.ts)
   defines `resources/list`, `resources/read`, `prompts/list`, `prompts/get` and

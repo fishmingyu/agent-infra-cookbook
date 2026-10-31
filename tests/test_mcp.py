@@ -42,8 +42,11 @@ def test_the_handshake_and_a_paginated_tool_list(started, tmp_path):
     log = tmp_path / "log.jsonl"
     server = started(env={"FAKE_LOG": log, "FAKE_PAGE": 2})
     assert server.protocol_version == "2025-11-25" and server.server_info == {"name": "fake", "version": "1"}
-    methods = [message.get("method") for message in logged(log)]
-    assert methods[:2] == ["initialize", "notifications/initialized"]
+    messages = logged(log)
+    methods = [message.get("method") for message in messages]
+    assert methods[:3] == ["server/discover", "initialize", "notifications/initialized"]  # not 2026-07-28
+    assert "io.modelcontextprotocol/protocolVersion" in messages[0]["params"]["_meta"]
+    assert "_meta" not in messages[1]["params"] and not server.modern
     assert methods.count("tools/list") == 5  # nine tools in pages of two
     assert len(server.tools()) == 9
 
@@ -151,6 +154,7 @@ def test_requests_wait_until_a_restart_has_shaken_hands(started, tmp_path):
     for thread in threads:
         thread.join(5)
     methods = [message.get("method") for message in logged(log)]
+    # known to be older since the first start: no server/discover again
     assert methods[:3] == ["initialize", "notifications/initialized", "tools/list"]
     assert methods.count("tools/call") == 3 and methods.count("initialize") == 1 and server.restarts == 1
 
@@ -255,7 +259,7 @@ def test_requests_from_the_server_are_answered_as_unsupported(started):
 
 @pytest.mark.parametrize("env, error", [
     ({"FAKE_VERSION": "2099-01-01"}, "speaks protocol '2099-01-01'"),
-    ({"FAKE_SILENT": "1"}, "did not answer initialize within 0.5 s"),
+    ({"FAKE_SILENT": "1"}, r"did not answer initialize within 0\.4\d* s"),  # after server/discover
 ])
 def test_a_server_that_cannot_start_is_closed(env, error):
     server = StdioServer("fake", sys.executable, [FAKE], env=env, startup_timeout=0.5)
@@ -397,6 +401,9 @@ class FakeHttp:
                 session = self.headers.get("MCP-Session-Id")
                 if session in fake.expired:
                     return self._send(404, b"")
+                if session is None and message.get("method") not in (None, "initialize"):  # as the TypeScript SDK
+                    return self._send(400, json.dumps({"jsonrpc": "2.0", "id": None, "error": {
+                        "code": -32000, "message": "Bad Request: Server not initialized"}}).encode())
                 if message.get("method") != "initialize" and not self.headers.get("MCP-Protocol-Version"):
                     return self._send(400, b"missing MCP-Protocol-Version")
                 if "id" not in message or "method" not in message:  # a notification or our response
@@ -506,7 +513,8 @@ def test_an_http_server_shakes_hands_keeps_the_session_and_ends_it(http):
     fake, server = http()
     assert server.protocol_version == "2025-11-25" and server.server_info["name"] == "fake-http"
     assert server.call("echo", {"x": 1}) == '{"x": 1}'
-    first, *later = fake.posted()
+    discover, first, *later = fake.posted()  # a 2026-07-28 request first, refused by this older server
+    assert discover[1]["method"] == "server/discover" and discover[0]["mcp-protocol-version"] == "2026-07-28"
     assert "mcp-session-id" not in first[0] and first[1]["method"] == "initialize"
     for headers, message in later:  # the session and the negotiated version on every later request
         assert headers["mcp-session-id"] == "s1" and headers["mcp-protocol-version"] == "2025-11-25"
@@ -608,3 +616,267 @@ def test_http_servers_are_read_from_a_claude_style_file(tmp_path):
             assert "mcp__web__echo" in {tool.name for tool in servers.tools()}
     finally:
         fake.close()
+
+
+# ---- protocol 2026-07-28 ----
+
+META_VERSION = "io.modelcontextprotocol/protocolVersion"
+
+
+def test_a_2026_server_is_found_with_discover_and_every_request_carries_the_metadata(started, tmp_path):
+    log = tmp_path / "log.jsonl"
+    server = started(env={"FAKE_MODERN": 1, "FAKE_LOG": log})
+    assert server.modern and server.protocol_version == "2026-07-28"
+    assert server.server_info == {"name": "fake-modern", "version": "2"} and "resources" in server.capabilities
+    assert server.call("echo", {"text": "hi"}) == "hi" and server.read_resource("note://readme") == "Read me first."
+    messages = logged(log)
+    methods = [message.get("method") for message in messages]
+    assert "initialize" not in methods and "notifications/initialized" not in methods
+    assert methods[:2] == ["server/discover", "tools/list"] and "subscriptions/listen" in methods
+    assert all(message["params"]["_meta"][META_VERSION] == "2026-07-28" for message in messages if "id" in message)
+
+
+def test_a_2026_server_announces_a_new_tool_list_on_its_listen_request(started):
+    server = started(env={"FAKE_MODERN": 1})
+    assert server.call("grow", {}) == "grown"
+    deadline = time.monotonic() + 5
+    while not server.changed and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert server.refresh() and "mcp__fake__added" in by_name(server)
+
+
+def test_a_2026_server_without_a_version_this_client_speaks_is_not_reached(started):
+    with pytest.raises(McpError, match="does not speak protocol 2026-07-28: .*Unsupported protocol version"):
+        started(env={"FAKE_MODERN": "unsupported"})
+
+
+def test_a_result_that_asks_for_input_fails_the_call(started):
+    with pytest.raises(McpError, match="asked for input to tools/call, such as sampling or elicitation"):
+        started(env={"FAKE_MODERN": 1}).call("needs_input", {})
+
+
+class FakeModernHttp:
+    """A 2026-07-28 Streamable HTTP server: no sessions; it checks the headers against the body as servers must.
+
+    Tools: echo; where, whose region argument is mirrored in Mcp-Param-Region; slow, which streams and waits;
+    and two whose x-mcp-header marks break the rules, which the client must leave out.
+    """
+
+    TOOLS = [
+        {"name": "echo", "inputSchema": {"type": "object"}},
+        {"name": "where", "inputSchema": {"type": "object", "properties": {
+            "region": {"type": "string", "x-mcp-header": "Region"},
+            "query": {"type": "object", "properties": {"limit": {"type": "integer", "x-mcp-header": "Limit"}}}}}},
+        {"name": "slow", "inputSchema": {"type": "object"}},
+        {"name": "in_items", "inputSchema": {"type": "object", "properties": {"rows": {
+            "type": "array", "items": {"type": "string", "x-mcp-header": "Row"}}}}},
+        {"name": "a_number", "inputSchema": {"type": "object", "properties": {
+            "ratio": {"type": "number", "x-mcp-header": "Ratio"}}}},
+    ]
+
+    def __init__(self, versions=("2026-07-28",)):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        self.received, self.versions = [], list(versions)
+        fake = self
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, *args):
+                pass
+
+            def do_DELETE(self):
+                fake.received.append(("DELETE", lowered(self.headers), None))
+                self._reply(405, None)
+
+            def do_POST(self):
+                message = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                headers = lowered(self.headers)
+                fake.received.append(("POST", headers, message))
+                if "id" not in message:
+                    return self._reply(202, None)
+                id, method, params = message["id"], message["method"], message.get("params") or {}
+                version = (params.get("_meta") or {}).get(META_VERSION)
+                if method == "server/discover" and version not in fake.versions:
+                    return self._error(400, id, -32022, "Unsupported protocol version", {"supported": fake.versions})
+                problem = fake.mismatch(headers, message)
+                if problem:
+                    return self._error(400, id, -32020, f"Header mismatch: {problem}")
+                if method == "server/discover":
+                    return self._result(id, {"supportedVersions": fake.versions, "capabilities": {"tools": {}},
+                                             "ttlMs": 0, "cacheScope": "public", "_meta": {
+                                                 "io.modelcontextprotocol/serverInfo": {"name": "modern-http"}}})
+                if method == "tools/list":
+                    return self._result(id, {"tools": FakeModernHttp.TOOLS, "ttlMs": 0, "cacheScope": "public"})
+                if method == "tools/call" and params["name"] == "silent":  # a stream that sends nothing
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream")
+                    self.end_headers()
+                    self.wfile.flush()
+                    time.sleep(3)
+                    return
+                if method == "tools/call" and params["name"] == "slow":
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream")
+                    self.end_headers()
+                    try:
+                        for _ in range(50):  # until the client closes the stream, its cancel
+                            self.wfile.write(b": still working\n\n")
+                            self.wfile.flush()
+                            time.sleep(0.05)
+                    except OSError:
+                        fake.received.append(("CLOSED", headers, message))
+                    return
+                if method == "tools/call":
+                    return self._result(id, {"content": [{"type": "text", "text": json.dumps(params["arguments"])}]})
+                return self._error(404, id, -32601, f"Method not found: {method}")
+
+            def _result(self, id, result):
+                self._reply(200, {"jsonrpc": "2.0", "id": id, "result": {"resultType": "complete", **result}})
+
+            def _error(self, status, id, code, text, data=None):
+                error = {"code": code, "message": text, **({"data": data} if data else {})}
+                self._reply(status, {"jsonrpc": "2.0", "id": id, "error": error})
+
+            def _reply(self, status, body):
+                payload = json.dumps(body).encode() if body is not None else b""
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_port}/mcp"
+        threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+
+    @staticmethod
+    def mismatch(headers, message):
+        """What a server must reject: headers missing, or not saying what the body says."""
+        import base64
+        def decoded(value):
+            if value and value.startswith("=?base64?") and value.endswith("?="):
+                return base64.b64decode(value[9:-2]).decode()
+            return value
+        params = message.get("params") or {}
+        if headers.get("mcp-protocol-version") != (params.get("_meta") or {}).get(META_VERSION):
+            return "MCP-Protocol-Version"
+        if headers.get("mcp-method") != message["method"]:
+            return "Mcp-Method"
+        if message["method"] == "tools/call":
+            if decoded(headers.get("mcp-name")) != params["name"]:
+                return "Mcp-Name"
+            arguments = params.get("arguments") or {}
+            if params["name"] == "where" and decoded(headers.get("mcp-param-region")) != arguments.get("region"):
+                return "Mcp-Param-Region"
+        return None
+
+    def posted(self):
+        return [(headers, message) for verb, headers, message in self.received if verb == "POST"]
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+@pytest.fixture
+def modern_http():
+    fakes = []
+    def start(versions=("2026-07-28",), **options):
+        fake = FakeModernHttp(versions)
+        fakes.append(fake)
+        server = HttpServer("web", fake.url, **options)
+        server.start()
+        fakes.append(server)
+        return fake, server
+    yield start
+    for each in reversed(fakes):
+        each.close()
+
+
+def test_a_2026_http_server_gets_the_body_in_its_headers(modern_http):
+    fake, server = modern_http()
+    assert server.modern and server.server_info == {"name": "modern-http"}
+    assert server.call("echo", {"x": 1}) == '{"x": 1}'
+    assert [message["method"] for _, message in fake.posted()] == ["server/discover", "tools/list", "tools/call"]
+    for headers, message in fake.posted():
+        assert headers["mcp-protocol-version"] == "2026-07-28" and headers["mcp-method"] == message["method"]
+        assert "mcp-session-id" not in headers
+    assert fake.posted()[-1][0]["mcp-name"] == "echo"
+    server.close()
+    assert [verb for verb, _, _ in fake.received].count("DELETE") == 0  # no session to end
+
+
+@pytest.mark.parametrize("region, sent", [("us-west1", "us-west1"), ("東京", "=?base64?5p2x5Lqs?="),
+                                          (" padded ", "=?base64?IHBhZGRlZCA=?=")])
+def test_marked_arguments_are_mirrored_in_headers(modern_http, region, sent):
+    fake, server = modern_http()
+    server.call("where", {"region": region, "query": {"limit": 5}})
+    headers = fake.posted()[-1][0]
+    assert headers["mcp-param-region"] == sent and headers["mcp-param-limit"] == "5"
+    server.call("where", {"query": {}})
+    assert "mcp-param-region" not in fake.posted()[-1][0]  # absent, so no header
+
+
+def test_tools_whose_header_marks_break_the_rules_are_left_out(modern_http):
+    _, server = modern_http()
+    assert set(by_name(server)) == {"mcp__web__echo", "mcp__web__where", "mcp__web__slow"}
+    assert server.rejected == {"in_items": "x-mcp-header outside a chain of properties",
+                               "a_number": "x-mcp-header 'Ratio' marks a 'number', not a string, integer or boolean"}
+
+
+def test_a_2026_http_call_is_cancelled_by_closing_its_stream(modern_http):
+    fake, server = modern_http(call_timeout=0.3)
+    with pytest.raises(McpError, match="did not answer tools/call within 0.3 s"):
+        server.call("slow", {})
+    deadline = time.monotonic() + 5
+    while not any(verb == "CLOSED" for verb, _, _ in fake.received) and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert any(verb == "CLOSED" for verb, _, _ in fake.received)
+    assert not any(message.get("method") == "notifications/cancelled" for _, message in fake.posted())
+
+
+def test_a_2026_http_server_without_a_version_this_client_speaks_is_not_reached(modern_http):
+    with pytest.raises(McpError, match="does not speak protocol 2026-07-28: .*Unsupported protocol version"):
+        modern_http(versions=("2027-01-01",))
+
+
+
+def test_an_older_server_that_exits_on_discover_starts_with_initialize(started, tmp_path):
+    log = tmp_path / "log"
+    server = started(env={"FAKE_STRICT": 1, "FAKE_LOG": log})
+    assert server.legacy and not server.modern and server.restarts == 0  # not counted as a restart
+    assert server.call("echo", {"text": "hi"}) == "hi"
+    methods = [message.get("method") for message in logged(log)]
+    assert methods[:3] == ["server/discover", "initialize", "notifications/initialized"]  # two processes
+
+
+@pytest.mark.parametrize("env", [{"FAKE_DEAF": 1}, {"FAKE_EMPTY": 1}])
+def test_a_discover_that_gets_no_discover_result_falls_back_to_initialize(started, monkeypatch, env):
+    monkeypatch.setattr(StdioServer, "discover_wait", 0.3)
+    server = started(env=env)
+    assert server.legacy and server.protocol_version == "2025-11-25" and server.call("echo", {"text": "x"}) == "x"
+
+
+def test_header_values_are_plain_only_when_printable_ascii():
+    from agent.mcp.http import _header_value
+    assert _header_value("us-west1") == "us-west1"
+    assert _header_value("=?base64?literal?=") == "=?base64?PT9iYXNlNjQ/bGl0ZXJhbD89?="  # the spec's example
+    assert _header_value("a\tb") == "=?base64?YQli?="  # a tab is a control character
+    assert _header_value("line1\nline2") == "=?base64?bGluZTEKbGluZTI=?="
+
+
+def test_a_header_name_marked_twice_ignoring_case_is_refused():
+    from agent.mcp.http import _mirrored
+    schema = {"type": "object", "properties": {"a": {"type": "string", "x-mcp-header": "Region"},
+                                                "b": {"type": "string", "x-mcp-header": "region"}}}
+    with pytest.raises(ValueError, match="is used twice"):
+        _mirrored(schema)
+
+
+def test_a_2026_http_cancel_does_not_wait_for_a_silent_stream(modern_http):
+    fake, server = modern_http(call_timeout=0.3)
+    started = time.monotonic()
+    with pytest.raises(McpError, match="did not answer tools/call"):
+        server.call("silent", {})
+    assert time.monotonic() - started < 1.5
