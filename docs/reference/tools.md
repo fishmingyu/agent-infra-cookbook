@@ -81,6 +81,10 @@ render a page, isolate an article, or evaluate CSS; navigation text can remain,
 and a source prefix may end before the main body. It reduces markup overhead,
 but is not a prompt-injection defense.
 
+For a subagent's approval, `Subagents` queues the question for the parent's
+thread. Cancelling the child overrides an approval that arrives at the same
+time; the pending tool does not start. See [subagent approvals](../phase5-subagents.md#approve-a-childs-calls).
+
 ## Long-term memory
 
 `Memory.tools()` supplies `remember(text)` and `forget(id)`; its hook shows saved

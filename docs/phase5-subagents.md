@@ -171,7 +171,8 @@ rejection. A question no one has begun to ask within 300 seconds
 (`APPROVAL_WAIT`) is withdrawn, and the call is rejected with "no one answered
 within 300 s"; once it is being asked, the child waits for the person. A child
 cancelled while it waits stops with `Cancelled` at once, and an answer given
-after that is ignored. Ctrl+C at a child's prompt rejects that call and
+after that is ignored. Cancellation is checked again when an answer arrives,
+before an approved tool may start. Ctrl+C at a child's prompt rejects that call and
 propagates from where the question was asked: while the parent runs, it
 interrupts the run as usual; at the CLI's prompt, the chat goes on.
 

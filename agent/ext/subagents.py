@@ -326,6 +326,8 @@ class Subagents:
                         raise Cancelled(f"{child.id} was cancelled while it waited for approval")
                     if queued:
                         return f"no one answered within {APPROVAL_WAIT} s, so it did not run"
+            if child.cancel.is_set():
+                raise Cancelled(f"{child.id} was cancelled while it waited for approval")
             return question.answer
         return ask
 
