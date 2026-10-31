@@ -147,6 +147,16 @@ def check() -> None:
     print(f"Checked {len(pages)} HTML pages and {checked} local links/assets: OK", flush=True)
 
 
+def limit_themes() -> None:
+    """Keep only the built-in Light and Coal themes, labeling Coal as Dark."""
+    for path in HTML.rglob("*.html"):
+        text = re.sub(
+            r'<li role="none"><button[^>]+id="mdbook-theme-(?:default_theme|rust|navy|ayu)">[^<]*</button></li>',
+            "", path.read_text(encoding="utf-8"),
+        )
+        write(path, text.replace('id="mdbook-theme-coal">Coal</button>', 'id="mdbook-theme-coal">Dark</button>'))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("build", "serve", "check"))
@@ -158,7 +168,11 @@ def main() -> None:
     if args.command == "build":
         prepare()
         subprocess.run(["mdbook-mermaid", "install", str(BOOK)], cwd=ROOT, check=True)
+        init = BOOK / "mermaid-init.js"
+        write(init, init.read_text().replace("['ayu', 'navy', 'coal']", "['coal']")
+              .replace("['light', 'rust']", "['light']"))
         subprocess.run(["mdbook", "build", str(BOOK)], cwd=ROOT, check=True)
+        limit_themes()
         check()
     else:
         from functools import partial
