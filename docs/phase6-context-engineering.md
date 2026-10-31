@@ -185,7 +185,9 @@ toward `max_turns`; when none matched by the last turn, the run raises
 covers the keywords structured outputs use: `type`, `enum`, `const`,
 `properties`, `required`, `additionalProperties`, `items`, `anyOf` and `$ref`
 into `$defs` or `definitions`. Others, such as `minimum` or `pattern`, are not
-checked; a `$ref` the check cannot follow stops the run before it starts. A
+checked. Reference chains are followed; a missing target or a reference-only
+cycle stops the run before it starts. Non-finite numbers are refused, and
+`enum` and `const` distinguish booleans from numbers inside containers too. A
 streaming run yields `{"type": "output_rejected", ...}` after an answer that did
 not match, before the next one streams.
 
@@ -224,7 +226,9 @@ that fails changes nothing; without a path they last as long as the process.
 Every read and change starts from the file, so two agents can share one; two
 saves at the same moment can still lose one of them. The model's arguments are checked where they
 arrive: a fact is a nonempty text of at most 500 characters, a scope holds at
-most `max_facts` (50), and `forget` needs an integer id that exists. Each refusal is
+most `max_facts` (50), and `forget` needs an integer id that exists. IDs are never
+reused after deletion, including after a reload, so a delayed `forget` cannot
+remove a replacement fact. Each refusal is
 feedback the model can act on.
 
 A saved fact reaches every later request, so text the model read in a web page
@@ -251,7 +255,8 @@ apart from what the person and the model said.
 
 - Hooks are Python code inside the runtime's boundaries: their return values are
   not checked again. An exception from `before_request` stops the run before
-  that request, as an exception from `on_messages` does; tool hooks fail closed,
+  that request and carries the completed record as `error.run`, as an exception
+  from `on_messages` does; tool hooks fail closed,
   as above.
 - Hooks see the request a session run sends, after compaction. The size check
   that decides compaction runs before them.

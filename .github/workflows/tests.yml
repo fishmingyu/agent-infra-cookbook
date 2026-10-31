@@ -1,12 +1,25 @@
 name: tests
 
+# A pull request's branch is tested once, through pull_request; main is tested again after each merge.
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request stops the run it replaces; runs on main always finish.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
-    # Ubuntu runs the real bubblewrap and Docker sandboxes; Seatbelt needs macOS, which CI does not run.
+    # GitHub's hosted runners: a fresh machine per run, so the sysctl and Docker steps below change nothing
+    # that lasts, and code from a pull request never runs on a machine of ours. Ubuntu runs the real
+    # bubblewrap and Docker sandboxes; Seatbelt needs macOS, which CI does not run.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -20,3 +33,5 @@ jobs:
           docker pull python:3.12-slim
       - name: Test
         run: uv run python -m pytest -rs
+      - name: Examples, CLI and documentation links
+        run: uv run python .agents/skills/verify/scripts/verify.py --skip-tests

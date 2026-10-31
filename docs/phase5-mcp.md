@@ -130,7 +130,9 @@ again. `McpServers.update(registry)` refreshes every server that announced a
 change and returns the registry with each server's tools as they are now: a
 registry that holds every tool a server offered at its start gets all its
 current tools, new ones included; one that holds only some, as a hook that
-offers fewer leaves it, keeps those that remain. So a
+offers fewer leaves it, keeps those that remain. A server that initially offers
+no tools can acquire its first tools on a later update; removing those tools
+from a registry still keeps them excluded. So a
 [hook](phase6-context-engineering.md) keeps the agent's tools current before
 each request, as the CLI does; put it before hooks that offer fewer tools:
 

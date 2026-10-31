@@ -193,6 +193,31 @@ def test_an_error_in_a_hook_stops_the_run():
     assert client.requests == []
 
 
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("runtime", [False, True])
+def test_a_request_hook_failure_keeps_the_completed_tool_batch(stream, runtime):
+    ran = []
+    class Broken(Hook):
+        def before_request(self, request):
+            if request.run.turns:
+                raise RuntimeError("broken after tools")
+            return request
+    client = scripted(reply(calls=[("note", {"text": "saved"})]))
+    options = {"client": client, "hooks": [Broken()]}
+    with pytest.raises(RuntimeError, match="broken after tools") as stopped:
+        if runtime:
+            agent = Agent(model="m", tools=tools(ran), compact_at=None)
+            result = (agent.run_stream if stream else agent.run)("Go", **options)
+        else:
+            result = (stream_agent if stream else run_agent)(
+                [{"role": "user", "content": "Go"}], "m", tools(ran), **options)
+        if stream:
+            list(result)
+    run = stopped.value.run
+    assert ran == ["saved"] and run.turns == 1 and len(run.usage) == 1
+    assert [m["role"] for m in run.messages] == ["user", "assistant", "tool"]
+
+
 def test_a_failing_tool_hook_lets_nothing_through_and_the_batch_is_recorded():
     ran = []
     class Broken(Hook):
