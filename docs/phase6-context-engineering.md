@@ -185,7 +185,9 @@ toward `max_turns`; when none matched by the last turn, the run raises
 covers the keywords structured outputs use: `type`, `enum`, `const`,
 `properties`, `required`, `additionalProperties`, `items`, `anyOf` and `$ref`
 into `$defs` or `definitions`. Others, such as `minimum` or `pattern`, are not
-checked; a `$ref` the check cannot follow stops the run before it starts. A
+checked. Reference chains are followed; a missing target or a reference-only
+cycle stops the run before it starts. Non-finite numbers are refused, and
+`enum` and `const` distinguish booleans from numbers inside containers too. A
 streaming run yields `{"type": "output_rejected", ...}` after an answer that did
 not match, before the next one streams.
 

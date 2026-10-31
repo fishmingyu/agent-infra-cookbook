@@ -102,8 +102,10 @@ from inside one fenced code block if it is wrapped in one, and match the schema;
 `parse_output()` in [output.py](../../agent/model/output.py) checks `type`,
 `enum`, `const`, `properties`, `required`, `additionalProperties`, `items`,
 `anyOf` and `$ref` into `$defs` or `definitions`, and ignores other keywords. A
-`$ref` it cannot follow raises `ValueError` when the run starts, since it would
-accept any answer. Integers may be written as `36.0`; `true` is not `1`. A matching answer finishes the run with
+`$ref` it cannot follow, including a reference-only cycle, raises `ValueError`
+when the run starts. Reference chains reach their terminal schema. Non-finite
+numbers are refused. Integers may be written as `36.0`; `true` is not `1`,
+including inside `enum` and `const` containers. A matching answer finishes the run with
 the decoded value in `output`. One that does not is recorded, followed by a
 `notice` starting `[Output check] ` with the first difference, and the loop
 requests again. A streaming run then yields
