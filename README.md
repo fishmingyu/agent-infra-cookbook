@@ -123,6 +123,11 @@ shows the layers, the agent loop and each Phase 5 part on one page.
 **Next:** approvals for subagents from the main thread, and more of MCP. See the
 [roadmap](ROADMAP.md).
 
+## Read as a book locally
+
+See the [local book setup](book/README.md) to read these chapters with mdBook,
+including navigation, search, diagrams and linked source files.
+
 ## Tests
 
 ```bash
