@@ -28,6 +28,8 @@ TOOLS = [
 ]
 RESOURCES = [{"uri": "note://readme", "name": "readme", "mimeType": "text/plain"},
              {"uri": "note://logo", "name": "logo", "mimeType": "image/png"}]
+if os.environ.get("FAKE_EMPTY"):
+    TOOLS = []
 PROMPTS = [{"name": "review", "description": "Review a file", "arguments": [{"name": "path", "required": True}]}]
 write_lock = threading.Lock()
 STARTS = 0

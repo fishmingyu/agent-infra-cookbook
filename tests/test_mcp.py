@@ -192,6 +192,18 @@ def test_update_puts_the_servers_current_tools_in_a_registry(started):
     assert len(updated) == len(registry.definitions()) + 1
 
 
+def test_update_can_acquire_the_first_tools_of_an_initially_empty_server(started):
+    server = started(env={"FAKE_EMPTY": "1"})
+    servers = McpServers([server])
+    registry = ToolRegistry(servers.tools())
+    assert registry.definitions() == []
+    server.call("grow", {})
+    updated = servers.update(registry)
+    assert [tool.name for tool in updated] == ["mcp__fake__added"]
+    assert [tool.name for tool in servers.update(updated)] == ["mcp__fake__added"]
+    assert list(servers.update(updated.only([]))) == []  # explicit removal stays in force
+
+
 def test_resources_are_listed_and_read(started):
     server = started()
     assert [resource["uri"] for resource in server.resources()] == ["note://readme", "note://logo"]

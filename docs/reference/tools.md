@@ -85,6 +85,10 @@ For a subagent's approval, `Subagents` queues the question for the parent's
 thread. Cancelling the child overrides an approval that arrives at the same
 time; the pending tool does not start. See [subagent approvals](../phase5-subagents.md#approve-a-childs-calls).
 
+`McpServers.update(registry)` also refreshes a server whose first tool list was
+empty. Once it offers tools, a registry that excludes all of them stays narrowed.
+See [MCP tool changes](../phase5-mcp.md#what-a-server-goes-through).
+
 ## Long-term memory
 
 `Memory.tools()` supplies `remember(text)` and `forget(id)`; its hook shows saved
