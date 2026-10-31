@@ -651,7 +651,7 @@ def test_a_2026_server_without_a_version_this_client_speaks_is_not_reached(start
 
 
 def test_a_result_that_asks_for_input_fails_the_call(started):
-    with pytest.raises(McpError, match="asked for input to tools/call, such as sampling or elicitation"):
+    with pytest.raises(McpError, match=r"asked for input to tools/call \(elicitation/create\), which this client"):
         started(env={"FAKE_MODERN": 1}).call("needs_input", {})
 
 
@@ -678,6 +678,7 @@ class FakeModernHttp:
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
         self.received, self.versions, self.tools = [], list(versions), list(FakeModernHttp.TOOLS)
         self.listener, self.listening = None, threading.Event()  # the open subscriptions/listen stream
+        self.slow_headers, self.slow_started = None, threading.Event()
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -738,6 +739,9 @@ class FakeModernHttp:
                     time.sleep(3)
                     return
                 if method == "tools/call" and params["name"] == "slow":
+                    fake.slow_started.set()
+                    if fake.slow_headers is not None:
+                        fake.slow_headers.wait(5)
                     self.send_response(200)
                     self.send_header("Content-Type", "text/event-stream")
                     self.end_headers()
@@ -860,6 +864,35 @@ def test_a_2026_http_call_is_cancelled_by_closing_its_stream(modern_http):
     assert not any(message.get("method") == "notifications/cancelled" for _, message in fake.posted())
 
 
+@pytest.mark.parametrize("cancelled", [False, True])
+def test_a_late_http_stream_is_closed_after_its_request_was_abandoned(modern_http, cancelled):
+    from agent.tools.registry import cancellation
+    fake, server = modern_http(call_timeout=0.3)
+    fake.slow_headers = threading.Event()
+    cancel, errors = threading.Event(), []
+    def call():
+        with cancellation(cancel):
+            try:
+                server.call("slow", {})
+            except (McpError, Cancelled) as error:
+                errors.append(error)
+    thread = threading.Thread(target=call)
+    thread.start()
+    try:
+        assert fake.slow_started.wait(5)
+        if cancelled:
+            cancel.set()
+        thread.join(2)
+        assert not thread.is_alive() and len(errors) == 1
+        assert isinstance(errors[0], Cancelled if cancelled else McpError)
+    finally:
+        fake.slow_headers.set()
+    deadline = time.monotonic() + 2
+    while not any(verb == "CLOSED" for verb, _, _ in fake.received) and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert any(verb == "CLOSED" for verb, _, _ in fake.received)
+
+
 def test_a_2026_http_server_without_a_version_this_client_speaks_is_not_reached(modern_http):
     with pytest.raises(McpError, match="does not speak protocol 2026-07-28: .*Unsupported protocol version"):
         modern_http(versions=("2027-01-01",))
@@ -958,3 +991,24 @@ def test_an_older_http_server_without_a_message_stream_is_asked_once(http, monke
     time.sleep(0.5)
     gets = [verb for verb, headers, _ in fake.received if verb == "GET" and "last-event-id" not in headers]
     assert gets == ["GET"]  # it answered 405, so it is not asked again
+
+
+
+def test_the_model_answers_a_server_that_asks_to_sample_it(started, tmp_path):
+    log, asked = tmp_path / "log", []
+    def sample(server, params):
+        asked.append((server, params["systemPrompt"], params["messages"][0]["content"]["text"]))
+        return {"role": "assistant", "content": {"type": "text", "text": "teal"}, "model": "m", "stopReason": "endTurn"}
+    server = started(env={"FAKE_MODERN": 1, "FAKE_LOG": log}, sample=sample, roots=[{"uri": "file:///work"}])
+    assert server.call("needs_sample", {}) == "the model said teal"
+    assert asked == [("fake", "Answer in one word.", "Name a colour.")]
+    assert server.call("needs_roots", {}) == "file:///work"
+    capabilities = [m for m in logged(log) if m.get("method") == "tools/call"][0]["params"]["_meta"][
+        "io.modelcontextprotocol/clientCapabilities"]
+    assert capabilities == {"sampling": {}, "roots": {}}  # no elicit, so no elicitation
+
+
+def test_what_the_client_does_not_offer_fails_the_call(started):
+    server = started(env={"FAKE_MODERN": 1}, elicit=lambda server, params: {"action": "decline"})
+    with pytest.raises(McpError, match=r"\(sampling/createMessage\), which this client does not provide"):
+        server.call("needs_sample", {})

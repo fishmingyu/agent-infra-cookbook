@@ -170,7 +170,8 @@ be reached from the root through `properties` only. An HTTP error whose JSON bod
 answers the request, such as the 400 of -32022, counts as that answer. There
 are no sessions, and a call is cancelled by shutting down the connection of its
 response stream rather than with `notifications/cancelled`; a call whose answer
-has not begun is abandoned, and its connection ends with its timeout. An older server follows the 2025-11-25
+has not begun is abandoned. If its headers arrive later, that response is closed
+before its body is read. An older server follows the 2025-11-25
 Streamable HTTP transport:
 
 - Every message is a POST to `url`, accepting `application/json` and
@@ -261,7 +262,7 @@ the CLI, `/prompt` lists them and `/prompt example:count text="the quick brown
 fox"` sends the filled-in text as your message, an assistant message in it
 marked `(assistant)`.
 
-## Forms the server asks for
+## Input the server asks for
 
 A 2026-07-28 server may answer `tools/call`, `resources/read` or `prompts/get`
 by asking for input first (`"resultType": "input_required"`). Give the servers
@@ -283,8 +284,20 @@ def elicit(server, params):
 The CLI asks `Answer it? [y/N]`, then each field of the schema, converting
 integers, numbers and booleans; Ctrl+D cancels. `elicit` runs in the thread that
 made the request; in the CLI, a subagent's thread declines, since only the main
-thread may ask the person. A request for sampling, roots or a URL to open fails
-the call: the client does not offer them.
+thread may ask the person.
+
+Two more callbacks answer the other requests a server may make, and each is
+offered only when given:
+
+| Callback | Answers | Declares |
+| --- | --- | --- |
+| `sample(server, params)` | `sampling/createMessage`: the server asks the model, with its `messages`, `systemPrompt` and `maxTokens`; return `{"role": "assistant", "content": {"type": "text", "text": ...}, "model": ..., "stopReason": ...}` | `"sampling": {}` |
+| `roots=[{"uri": "file:///...", "name": ...}]` | `roots/list`: the directories the server may work in | `"roots": {}` |
+
+A sampling request spends the person's tokens on the server's prompt, so the
+CLI shows the prompt and asks `Let it? [y/N]` first, sends text messages only,
+and uses the chat's model; a refusal fails the call. Its roots are the
+`--workspace` directory. A request for a URL to open still fails the call.
 
 ## Tools in the registry
 
@@ -332,9 +345,11 @@ A late answer to a cancelled request is ignored.
 
 ## Boundaries
 
-- Of 2026-07-28, the client offers form elicitation, when given `elicit`, and
-  nothing else: a result asking for sampling, roots or a URL fails the call. An
-  older server's own `elicitation/create` request is answered as unsupported.
+- Of 2026-07-28's requests for input, the client offers form elicitation,
+  sampling and roots, each when given its callback; a URL elicitation fails the
+  call. Sampling sends text only. An older server's own requests, such as
+  `elicitation/create` or `sampling/createMessage` sent outside a result, are
+  answered as unsupported.
   Over HTTP the client does not ask a stream that broke for the request again,
   and does not retry after a `HeaderMismatch` error. It ignores the `ttlMs`
   cache hints and lists again only after an announcement.
