@@ -151,7 +151,7 @@ class Agent:
             if control is not None and compact_after_run:
                 yield from control.after_run(run)
             return run
-        except (APIError, AgentError, KeyboardInterrupt) as error:
+        except (Exception, KeyboardInterrupt) as error:
             error.run = run  # the loop has set it already, unless the run ended and compaction failed
             raise
 
@@ -216,7 +216,8 @@ class _ContextControl:
             return None
         window, size = self.checked
         added = (estimate_tokens(request.chat_messages()) - estimate_tokens(sent)
-                 + estimate_tokens(request.tools.definitions()) - self.definitions)
+                 + estimate_tokens(request.tools.definitions()) - self.definitions
+                 + _output_tokens(request.params) - self.output)
         if added <= 0 or size + added < self.agent.compact_at * window:
             return None
         view = yield from self._compact(run, window, added)

@@ -94,7 +94,8 @@ the hooks decide what one request makes of it. After the hooks, the runtime
 estimates what they added, or took away, against the view it checked: when a
 long reminder takes the request past `compact_at`, it summarizes older history
 to make room and runs the hooks again on the smaller view. What a hook adds is
-then kept free when the summary's budget is planned.
+then kept free when the summary's budget is planned. A hook's changes to
+`max_tokens` or `max_completion_tokens` are included in the check and reserve.
 
 ## Guard and rewrite tool calls
 
@@ -183,7 +184,9 @@ toward `max_turns`; when none matched by the last turn, the run raises
 covers the keywords structured outputs use: `type`, `enum`, `const`,
 `properties`, `required`, `additionalProperties`, `items`, `anyOf` and `$ref`
 into `$defs` or `definitions`. Others, such as `minimum` or `pattern`, are not
-checked; a `$ref` the check cannot follow stops the run before it starts. A
+checked. Reference chains are followed; a missing target or a reference-only
+cycle stops the run before it starts. Non-finite numbers are refused, and
+`enum` and `const` distinguish booleans from numbers inside containers too. A
 streaming run yields `{"type": "output_rejected", ...}` after an answer that did
 not match, before the next one streams.
 
@@ -222,7 +225,9 @@ that fails changes nothing; without a path they last as long as the process.
 Every read and change starts from the file, so two agents can share one; two
 saves at the same moment can still lose one of them. The model's arguments are checked where they
 arrive: a fact is a nonempty text of at most 500 characters, a scope holds at
-most `max_facts` (50), and `forget` needs an integer id that exists. Each refusal is
+most `max_facts` (50), and `forget` needs an integer id that exists. IDs are never
+reused after deletion, including after a reload, so a delayed `forget` cannot
+remove a replacement fact. Each refusal is
 feedback the model can act on.
 
 A saved fact reaches every later request, so text the model read in a web page
@@ -249,11 +254,14 @@ apart from what the person and the model said.
 
 - Hooks are Python code inside the runtime's boundaries: their return values are
   not checked again. An exception from `before_request` stops the run before
-  that request, as an exception from `on_messages` does; tool hooks fail closed,
+  that request and carries the completed record as `error.run`, as an exception
+  from `on_messages` does; tool hooks fail closed,
   as above.
 - Hooks see the request a session run sends, after compaction; a request they
   enlarge past `compact_at` is checked again, and compacted, before it is sent.
   What they add is estimated, as messages joined since the last answer are.
+- Hooks observe their own run's cancellation through `cancel_requested()`,
+  including in a child whose thread inherited context from the parent.
 - `context` is passed per run and kept nowhere; a session does not remember it.
 
 See the [loop reference](reference/agent-loop.md#hooks) for the exact contract.

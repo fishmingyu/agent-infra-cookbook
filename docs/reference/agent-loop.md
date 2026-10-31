@@ -40,9 +40,9 @@ Tool execution failures become feedback so the model can correct a call.
 
 A run's record is a `Run`: `messages`, `usage`, `models`, `content`,
 `reasoning` and, with an output schema, `output`, with `turns` and `model`
-derived from `models`. The loop fills it in
-as the run goes, and returns it when the model answers. An `APIError`,
-`AgentError` or `KeyboardInterrupt` that stops the run carries the same object as
+derived from `models`. The loop fills it in as the run goes, and returns it
+when the model answers. Any exception, including one from a request hook, or
+`KeyboardInterrupt` that stops the run carries the same object as
 `error.run`; the exception itself says only why the run stopped.
 
 - `error.run.messages` is the completed history, excluding the failed response.
@@ -106,8 +106,10 @@ from inside one fenced code block if it is wrapped in one, and match the schema;
 `parse_output()` in [output.py](../../agent/model/output.py) checks `type`,
 `enum`, `const`, `properties`, `required`, `additionalProperties`, `items`,
 `anyOf` and `$ref` into `$defs` or `definitions`, and ignores other keywords. A
-`$ref` it cannot follow raises `ValueError` when the run starts, since it would
-accept any answer. Integers may be written as `36.0`; `true` is not `1`. A matching answer finishes the run with
+`$ref` it cannot follow, including a reference-only cycle, raises `ValueError`
+when the run starts. Reference chains reach their terminal schema. Non-finite
+numbers are refused. Integers may be written as `36.0`; `true` is not `1`,
+including inside `enum` and `const` containers. A matching answer finishes the run with
 the decoded value in `output`. One that does not is recorded, followed by a
 `notice` starting `[Output check] ` with the first difference, and the loop
 requests again. A streaming run then yields

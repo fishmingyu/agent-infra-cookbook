@@ -25,10 +25,12 @@ class Fake:
     `resource` and the redirect address, and issues tokens that expire when `revoke()` says so.
     """
 
-    def __init__(self, *, registration=True, s256=True, resource=None, issuer_suffix="", iss=None, expires_in=3600):
+    def __init__(self, *, registration=True, s256=True, resource=None, issuer_suffix="", iss=None, expires_in=3600,
+                 sessions=False):
         self.tokens, self.codes, self.refreshes, self.registered, self.authorized = {}, {}, {}, [], []
         self.issued, self.iss, self.expires_in, self.refused = 0, iss, expires_in, 0
         self.registration, self.s256, self.issuer_suffix = registration, s256, issuer_suffix
+        self.sessions, self.session, self.initializations = sessions, None, 0
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -119,6 +121,9 @@ class Fake:
         if token not in self.tokens:
             self.refused += 1
             return handler._json(401, {"error": "invalid_token"}, [("WWW-Authenticate", challenge)])
+        if (self.sessions and message.get("method") not in ("server/discover", "initialize")
+                and handler.headers.get("MCP-Session-Id") != self.session):
+            return handler._json(404, {"error": "session_expired"})
         if "id" not in message:
             handler.send_response(202)
             handler.send_header("Content-Length", "0")
@@ -128,6 +133,9 @@ class Fake:
         if method == "server/discover":  # an older server: refuse it as the TypeScript SDK does
             return handler._json(400, {"jsonrpc": "2.0", "id": None, "error": {"code": -32000, "message": "no"}})
         if method == "initialize":
+            self.initializations += 1
+            if self.sessions:
+                self.session = f"session-{self.initializations}"
             result = {"protocolVersion": "2025-11-25", "capabilities": {"tools": {}}, "serverInfo": {"name": "p"}}
         elif method == "tools/list":
             result = {"tools": [{"name": "whoami", "inputSchema": {"type": "object"}},
@@ -137,7 +145,8 @@ class Fake:
                 "WWW-Authenticate", f'Bearer error="insufficient_scope", scope="admin", {challenge[7:]}')])
         else:
             result = {"content": [{"type": "text", "text": f"{params.get('name')} as {token}"}]}
-        handler._json(200, {"jsonrpc": "2.0", "id": message["id"], "result": result})
+        headers = [("MCP-Session-Id", self.session)] if self.sessions and method == "initialize" else []
+        handler._json(200, {"jsonrpc": "2.0", "id": message["id"], "result": result}, headers)
 
     def close(self):
         self.server.shutdown()
@@ -202,6 +211,18 @@ def test_an_expired_token_is_refreshed_without_the_person(fake, tmp_path):
     fake.revoke()
     assert server.call("whoami", {}) == "whoami as access-2" and len(opened) == 1
     server.close()
+
+
+def test_signing_in_does_not_spend_the_session_recovery_retry(fake, tmp_path):
+    fake, opened = fake(sessions=True), []
+    server = connect(fake, tmp_path, opened)
+    fake.revoke(refresh=True)
+    fake.session = "expired"
+    try:
+        assert server.call("whoami", {}) == "whoami as access-2"
+        assert len(opened) == 2 and fake.initializations == 2
+    finally:
+        server.close()
 
 
 def test_a_403_for_more_scope_signs_in_again_for_all_of_it(fake, tmp_path):

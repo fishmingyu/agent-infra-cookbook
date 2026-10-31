@@ -133,7 +133,9 @@ again. `McpServers.update(registry)` refreshes every server that announced a
 change and returns the registry with each server's tools as they are now: a
 registry that holds every tool a server offered at its start gets all its
 current tools, new ones included; one that holds only some, as a hook that
-offers fewer leaves it, keeps those that remain. So a
+offers fewer leaves it, keeps those that remain. A server that initially offers
+no tools can acquire its first tools on a later update; removing those tools
+from a registry still keeps them excluded. So a
 [hook](phase6-context-engineering.md) keeps the agent's tools current before
 each request, as the CLI does; put it before hooks that offer fewer tools:
 
@@ -168,7 +170,8 @@ be reached from the root through `properties` only. An HTTP error whose JSON bod
 answers the request, such as the 400 of -32022, counts as that answer. There
 are no sessions, and a call is cancelled by shutting down the connection of its
 response stream rather than with `notifications/cancelled`; a call whose answer
-has not begun is abandoned, and its connection ends with its timeout. An older server follows the 2025-11-25
+has not begun is abandoned. If its headers arrive later, that response is closed
+before its body is read. An older server follows the 2025-11-25
 Streamable HTTP transport:
 
 - Every message is a POST to `url`, accepting `application/json` and
@@ -181,7 +184,8 @@ Streamable HTTP transport:
 - The `MCP-Session-Id` the server assigns at `initialize` goes with every later
   request, as does `MCP-Protocol-Version`. An HTTP 404 to a request with a
   session id means the session ended: the client starts a new one and retries
-  the request once, as the spec requires.
+  the request once, as the spec requires. Authentication has a separate retry,
+  so signing in does not prevent recovery of an expired session.
 - Redirects are not followed, so headers and the token reach only `url`.
   Closing sends DELETE with the session id; a server may refuse it with 405.
 

@@ -112,15 +112,16 @@ class HttpServer(McpServer):
     def _running(self) -> bool:
         return self._connected
 
-    def _request(self, method: str, params: dict, *, timeout: float, renew: bool = True) -> dict:
+    def _request(self, method: str, params: dict, *, timeout: float, renew: bool = True,
+                 authenticate: bool = True) -> dict:
         deadline = time.monotonic() + timeout
         try:
             return super()._request(method, params, timeout=timeout)
         except AuthorizationRequired as needed:
-            if self.oauth is None or not renew or self._starting:  # start() signs in outside its deadline
+            if self.oauth is None or not authenticate or self._starting:  # start() signs in outside its deadline
                 raise
             self.oauth.authorize(needed.challenge, seen=needed.seen)  # in this thread, on the person's time
-            return self._request(method, params, timeout=timeout, renew=False)
+            return self._request(method, params, timeout=timeout, renew=renew, authenticate=False)
         except SessionExpired as expired:
             if not renew or method == "initialize":
                 raise McpError(f"MCP server {self.name} ended its session") from None
@@ -128,7 +129,8 @@ class HttpServer(McpServer):
                 if self._session_id == expired.session:
                     self._session_id = None
                     self._initialize(max(deadline - time.monotonic(), POLL))
-            return self._request(method, params, timeout=max(deadline - time.monotonic(), POLL), renew=False)
+            return self._request(method, params, timeout=max(deadline - time.monotonic(), POLL), renew=False,
+                                 authenticate=authenticate)
 
     def _sign_in(self, needed: AuthorizationRequired) -> bool:
         if self.oauth is None:
@@ -187,13 +189,16 @@ class HttpServer(McpServer):
         """A 2026-07-28 server takes a closed response stream as the cancel; an older one gets the notification."""
         if not self.modern:
             return super()._cancel(id, reason)
+        with self._lock:
+            self._pending.pop(id, None)  # a response whose headers arrive later must be closed at once
         self._shut(id)
 
     def _shut(self, key) -> None:
-        response = self._streams.pop(key, None)
+        with self._lock:
+            response = self._streams.pop(key, None)
         # Shut the socket down rather than closing the response: the reader thread holds the response's
         # buffer while it waits for data, and close() would wait with it. A request whose answer has not
-        # begun has no stream yet; its connection ends with its timeout.
+        # begun is removed from _pending, so a late stream is closed before reading it.
         connection = getattr(getattr(getattr(response, "fp", None), "raw", None), "_sock", None)
         if connection is not None:
             try:
@@ -305,7 +310,13 @@ class HttpServer(McpServer):
         key = stream if stream is not None else (
             message["id"] if self.modern and message is not None and "id" in message else None)
         if key is not None:
-            self._streams[key] = response
+            with self._lock:
+                abandoned = self._closing.is_set() or stream is None and key not in self._pending
+                if not abandoned:
+                    self._streams[key] = response
+            if abandoned:
+                response.close()
+                return None
         try:  # a body cut off or not JSON fails as McpError, so it cannot replace a timeout, a cancel or Ctrl+C
             with response:
                 if message is not None and message.get("method") == "initialize":
@@ -326,7 +337,8 @@ class HttpServer(McpServer):
             raise McpError(f"MCP server {self.name} sent an unreadable answer: {error}") from error
         finally:
             if key is not None:
-                self._streams.pop(key, None)
+                with self._lock:
+                    self._streams.pop(key, None)
         return None
 
     def _metadata_headers(self, message: dict) -> dict:
