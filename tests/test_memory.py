@@ -42,7 +42,7 @@ def test_a_fact_saved_in_one_conversation_is_shown_in_the_next(tmp_path):
     agent(Memory(path), later).run("Hello.", session=JSONSession())  # a new process reads the file
     assert later.requests[0][0]["content"] == f"Help.\n\n{HEADING}\n[1] Ada prefers short answers."
     assert json.loads(path.read_text()) == {"version": 1, "scopes": {"default": [
-        {"id": 1, "text": "Ada prefers short answers."}]}}
+        {"id": 1, "text": "Ada prefers short answers."}]}, "next_id": 2}
     assert [p.name for p in tmp_path.iterdir()] == ["memory.json"]  # no temporary file left behind
 
 
@@ -114,3 +114,36 @@ def test_what_another_process_saved_is_kept(tmp_path):
     agent(two, scripted(reply(calls=[("remember", {"text": "from two"})]), reply("ok"))).run("Go.")
     assert [fact["text"] for fact in Memory(path).facts()] == ["from one", "from two"]
     assert [fact["text"] for fact in one.facts()] == ["from one", "from two"]
+
+
+@pytest.mark.parametrize("persistent", [False, True])
+def test_a_delayed_forget_cannot_remove_a_replacement_fact(tmp_path, persistent):
+    path = tmp_path / "memory.json" if persistent else None
+    memory = Memory(path)
+    old = memory.remember("old fact")
+    memory.forget(old["id"])
+    if persistent:
+        memory = Memory(path)
+    replacement = memory.remember("replacement")
+    assert replacement["id"] > old["id"]
+    with pytest.raises(ValueError, match="no fact has id"):
+        memory.forget(old["id"])
+    assert memory.facts() == [replacement]
+
+
+def test_an_existing_memory_file_gets_an_allocation_counter(tmp_path):
+    path = tmp_path / "memory.json"
+    path.write_text(json.dumps({"version": 1, "scopes": {"default": [{"id": 7, "text": "old"}]}}))
+    memory = Memory(path)
+    assert memory.remember("new")["id"] == 8
+    memory.forget(8)
+    assert Memory(path).remember("later")["id"] == 9
+
+
+@pytest.mark.parametrize("next_id", [True, 1, "2"])
+def test_an_invalid_allocation_counter_is_rejected_at_the_file_boundary(tmp_path, next_id):
+    path = tmp_path / "memory.json"
+    path.write_text(json.dumps({"version": 1, "scopes": {"default": [{"id": 1, "text": "old"}]},
+                                "next_id": next_id}))
+    with pytest.raises(ConfigError, match="next_id"):
+        Memory(path)

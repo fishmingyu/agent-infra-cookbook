@@ -447,3 +447,36 @@ def test_a_child_cancelled_while_it_is_being_asked_stops_at_once():
     assert subagents.cancel("agent-1")["status"] == "cancelled" and time.monotonic() - started < 1
     release.set()
     asker.join(5)
+
+
+@pytest.mark.parametrize("all_children", [False, True])
+def test_cancellation_as_an_approval_arrives_prevents_the_tool(all_children):
+    ran = []
+    def approve(id, call):
+        if all_children:
+            subagents.cancel_all(wait=0)
+        else:
+            subagents.cancel(id)
+        return True
+    subagents = team([asks(ran)], client=ScriptedClient(scripted(reply(calls=[("delete", {})]))), approve=approve)
+    subagents.spawn("general", "Delete it.")
+    assert subagents.wait("agent-1", timeout=5)["status"] == "cancelled"
+    assert ran == []
+    assert results(subagents.delivered[0]["messages"])["delete"]["error"]["type"] == "Cancelled"
+
+
+def test_a_request_hook_failure_keeps_the_childs_tool_history_and_usage():
+    from agent import Hook
+    class Broken(Hook):
+        def before_request(self, request):
+            if request.run.turns:
+                raise RuntimeError("broken after tools")
+            return request
+    child = Agent(model="child", tools=[Tool("read", "Read", {}, lambda: "read")], hooks=[Broken()], compact_at=None)
+    subagents = Subagents([Subagent("general", "d", child)], client=ScriptedClient(scripted(
+        reply(calls=[("read", {})], usage={"prompt_tokens": 7}))))
+    subagents.spawn("general", "Read.")
+    assert subagents.wait("agent-1", timeout=5)["status"] == "failed"
+    record = subagents.delivered[0]
+    assert record["usage"] == [{"prompt_tokens": 7}]
+    assert results(record["messages"])["read"] == "read"
