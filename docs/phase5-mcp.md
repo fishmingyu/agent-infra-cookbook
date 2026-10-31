@@ -71,9 +71,9 @@ which may hold API keys: it gets only `HOME`, `LOGNAME`, `PATH`, `SHELL`,
 `USER`, `LANG`, `LC_ALL`, `TERM`, `TMPDIR`, `TZ` and macOS's
 `__CF_USER_TEXT_ENCODING` (on Windows, a similar list, such as `PATH` and
 `SYSTEMROOT`), then the variables `env_vars` names, then `env`, which sets
-values. An HTTP entry, `"type": "http"`, takes `url`, `headers` and
+values. An HTTP entry, `"type": "http"`, takes `url`, `headers`, and either
 `bearer_token_env_var`, naming the variable that holds the token so it need not
-be written in the file. Both take `startup_timeout` and `call_timeout` in
+be written in the file, or `oauth` to [sign in](#sign-in-with-oauth). Both take `startup_timeout` and `call_timeout` in
 seconds, `trusted`, `enabled_tools` and `disabled_tools`. `"type": "sse"`, the
 deprecated HTTP+SSE transport, another type, or an unknown field is rejected
 rather than ignored. From code, `HttpServer("docs", url)` reaches an HTTP
@@ -180,9 +180,60 @@ Streamable HTTP transport:
 - The `MCP-Session-Id` the server assigns at `initialize` goes with every later
   request, as does `MCP-Protocol-Version`. An HTTP 404 to a request with a
   session id means the session ended: the client starts a new one and retries
-  the request once, as the spec requires.
+  the request once, as the spec requires. Authentication has a separate retry,
+  so signing in does not prevent recovery of an expired session.
 - Redirects are not followed, so headers and the token reach only `url`.
   Closing sends DELETE with the session id; a server may refuse it with 405.
+
+## Sign in with OAuth
+
+A server that wants each person to sign in answers 401. With `"oauth": true` in
+its entry, or `HttpServer(name, url, oauth=True)`, the client follows MCP's
+authorization spec:
+
+1. **Find the authorization server.** It reads the server's protected resource
+   metadata (RFC 9728): at the address the 401's `WWW-Authenticate` names, else
+   at `/.well-known/oauth-protected-resource`. The metadata must name this
+   server as its `resource`. It then reads the authorization server's own
+   metadata (RFC 8414, or OpenID Connect discovery), which must be for the
+   issuer it was asked for and must support PKCE with `S256`.
+2. **Get a client id.** It uses `oauth.clientId` when set. Otherwise it
+   registers itself (RFC 7591) as a native client without a secret, if the
+   authorization server allows that, for the local address the browser returns
+   to.
+3. **Ask the person.** It opens the browser, and prints the address too. The
+   authorization code flow uses PKCE, a `state` and `resource` naming the server
+   (RFC 8707). The browser returns to `http://127.0.0.1:PORT/callback`. A
+   request there without the same `state`, which any web page could send, is
+   ignored; the answer must also carry the issuer when the server says it sends
+   one (RFC 9207). The person has five minutes; a cancelled run stops waiting.
+4. **Keep the token.** The code is exchanged for a token, kept in
+   `~/.agent-infra-cookbook/mcp-oauth.json`, which only this user can read and
+   which holds a refresh token: [hide it](reference/safety.md#hidden-paths) from
+   sandboxed commands. Every request then carries it as `Authorization: Bearer`.
+
+A token about to expire, or one refused with 401 later, is renewed with the
+refresh token, without the person; if the authorization server refuses that,
+the person signs in again, but if it cannot be reached, the request fails. A
+403 with `insufficient_scope` signs in again for the scope it names, together
+with the scope already granted. The scope asked for is the one the 401 names,
+else `oauth.scopes`, else every scope the resource metadata lists. Threads
+refused at the same time sign in once. When the resource metadata names
+another authorization server, nothing of the old one, its client or its
+tokens, is sent to the new one.
+
+```json
+"docs": {"type": "http", "url": "https://mcp.example.com/mcp",
+         "oauth": {"clientId": "registered-id", "callbackPort": 8765, "scopes": ["docs:read"]}}
+```
+
+These are Claude Code's names, so one `.mcp.json` serves both; `client_id` and
+`callback_port` work too. A client registered in advance usually needs a fixed
+`callbackPort`; without one, a free port is taken. A server with `oauth` must be
+at an `https` address, or on this machine, and so must every address its
+metadata names; a server elsewhere cannot name an address on this machine. At
+startup, signing in happens outside `startup_timeout`, which applies again
+afterwards; later it happens in the thread whose request was refused.
 
 ## Resources and prompts
 
@@ -259,9 +310,10 @@ A late answer to a cancelled request is ignored.
   stream that broke for the request again, and does not retry after a
   `HeaderMismatch` error. It ignores the `ttlMs` cache hints and lists again only
   after an announcement.
-- HTTP without OAuth: authorization is a fixed header or a bearer token from the
-  environment. The client does not open a GET stream for messages the server
-  sends outside a request, and does not speak the deprecated HTTP+SSE transport.
+- OAuth registers through RFC 7591 or takes a client id; it does not publish a
+  Client ID Metadata Document, which needs an HTTPS address of its own. The
+  client does not open a GET stream for messages the server sends outside a
+  request, and does not speak the deprecated HTTP+SSE transport.
   The address checks of the web tools do not apply: the URL comes from your
   configuration, not from the model.
 - No sampling, roots or elicitation, which 2026-07-28 deprecates; no resource
@@ -293,6 +345,16 @@ These projects and documents were read on 2026-10-20 at the commits shown:
   speaking the `initialize` versions only.
 - Claude Code: [MCP](https://code.claude.com/docs/en/mcp) for the `.mcp.json`
   format, timeouts, output limits and shutdown signals.
+
+OAuth follows these, read on 2026-10-30:
+
+- MCP specification 2025-11-25: [authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
+  for the discovery order, PKCE, `resource` and step-up after `insufficient_scope`;
+  2026-07-28 adds the issuer check of RFC 9207 and native dynamic registration.
+- Official Python SDK, d7845c0: [client/auth/oauth2.py](https://github.com/modelcontextprotocol/python-sdk/blob/d7845c073a2b9ba5ab2817ecf93d3e45ef24cd14/src/mcp/client/auth/oauth2.py),
+  which checks the metadata's `resource` and issuer, the same way.
+- Claude Code: [MCP](https://code.claude.com/docs/en/mcp) signs in through the
+  browser and offers `--callback-port` for a client registered in advance.
 
 A stdio server's environment follows these, read on 2026-10-27:
 

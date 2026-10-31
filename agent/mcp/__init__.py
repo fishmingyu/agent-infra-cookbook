@@ -7,6 +7,7 @@ two tools of `resource_tools()`, and its prompts the person, who picks one to se
     server   the protocol, whatever carries it: handshake, tools, requests matched by id
     stdio    a server this process starts, over its stdin and stdout
     http     a server at a URL, over Streamable HTTP with sessions and resumed streams
+    oauth    signing in to an HTTP server: discovery, the browser with PKCE, and its tokens
 
 `McpServers` starts several from a Claude-style `mcpServers` file and closes them
 together. See docs/phase5-mcp.md.
@@ -19,13 +20,14 @@ import re
 
 from agent.errors import ConfigError
 from agent.mcp.http import HttpServer
-from agent.mcp.server import McpError, McpServer, McpToolError, result_text, tool_name
+from agent.mcp.oauth import OAuth
+from agent.mcp.server import AuthorizationRequired, McpError, McpServer, McpToolError, result_text, tool_name
 from agent.mcp.stdio import StdioServer
 from agent.tools.registry import Tool, ToolRegistry
 
 COMMON_FIELDS = {"type", "startup_timeout", "call_timeout", "trusted", "enabled_tools", "disabled_tools"}
 SERVER_FIELDS = {"stdio": COMMON_FIELDS | {"command", "args", "env", "env_vars", "cwd", "max_restarts"},
-                 "http": COMMON_FIELDS | {"url", "headers", "bearer_token_env_var"}}
+                 "http": COMMON_FIELDS | {"url", "headers", "bearer_token_env_var", "oauth"}}
 SERVER_TYPES = {"stdio": StdioServer, "http": HttpServer}
 EXPANDED_FIELDS = {"command", "args", "env", "url", "headers", "cwd"}
 VARIABLE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(:-[^}]*)?\}")
@@ -181,5 +183,5 @@ def expand(value, server: str):
     return VARIABLE.sub(replace, value)
 
 
-__all__ = ["HttpServer", "McpError", "McpServer", "McpServers", "McpToolError", "StdioServer", "result_text",
-           "tool_name"]
+__all__ = ["AuthorizationRequired", "HttpServer", "McpError", "McpServer", "McpServers", "McpToolError", "OAuth",
+           "StdioServer", "result_text", "tool_name"]

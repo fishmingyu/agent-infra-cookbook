@@ -1,6 +1,6 @@
 # Roadmap
 
-Phases 1–4 are implemented. Phases 5 and 6 are in progress.
+Phases 1–6 are implemented.
 
 ## [Phase 1: Talk to the Model](docs/phase1-model.md)
 
@@ -28,7 +28,7 @@ Phases 1–4 are implemented. Phases 5 and 6 are in progress.
 - [x] Context window management
 - [x] Session save & resume
 
-## Phase 5: Composition & Extensions (in progress)
+## Phase 5: Composition & Extensions
 
 Work in this order, following the [design criteria](docs/design.md#criteria-for-the-next-phase):
 
@@ -39,11 +39,11 @@ Work in this order, following the [design criteria](docs/design.md#criteria-for-
 - [x] [Subagents](docs/phase5-subagents.md): background children with separate history, bounded execution and results reported to the parent
 - [x] [MCP client](docs/phase5-mcp.md): stdio and Streamable HTTP servers' tools in the registry, with explicit startup and call timeouts, cancellation and shutdown
 
-Next, extending what Phase 5 started:
+Then, extending what Phase 5 started:
 
 - [x] [MCP resources and prompts](docs/phase5-mcp.md#resources-and-prompts), `tools/list_changed` and [restarting a server that exited](docs/phase5-mcp.md#what-a-server-goes-through)
 - [x] [MCP protocol 2026-07-28](docs/phase5-mcp.md#what-a-server-goes-through): `server/discover`, metadata on every request, the HTTP headers and `x-mcp-header`, with a fallback to `initialize`
-- [ ] MCP: OAuth for HTTP servers
+- [x] [MCP OAuth](docs/phase5-mcp.md#sign-in-with-oauth): sign in in the browser with PKCE, register dynamically or use a client id, refresh tokens, ask for more scope after a 403
 - [x] [Subagents' approvals](docs/phase5-subagents.md#approve-a-childs-calls): a child's call that needs approval waits for the parent's thread to ask the person
 
 ## [Phase 6: Context engineering](docs/phase6-context-engineering.md)
@@ -53,3 +53,15 @@ Next, extending what Phase 5 started:
 - [x] [Run context](docs/phase6-context-engineering.md#pass-the-runs-context): who and what a run is for, for hooks, tools and subagents
 - [x] [Structured output](docs/phase6-context-engineering.md#ask-for-structured-output): a final answer that matches a JSON schema, sent back with what is wrong until it does
 - [x] [Long-term memory](docs/phase6-context-engineering.md#keep-facts-between-conversations): facts the model saves and drops, kept per scope in a file and shown to every later request
+
+## Known limits
+
+Each phase doc's Boundaries section says what it leaves out. The larger ones:
+
+- MCP over HTTP opens no `subscriptions/listen` stream, so it sees a new tool
+  list only on a response stream, and it does not ask a stream that broke for
+  its request again.
+- MCP results that ask for input (`input_required`: sampling, elicitation)
+  fail the call; the client offers no capabilities.
+- The size check before a request counts what hooks add only through the
+  tokens the last request reported.

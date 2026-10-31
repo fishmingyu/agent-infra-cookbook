@@ -17,13 +17,18 @@ import urllib.parse
 import urllib.request
 
 from agent.http import opener  # follows no redirects, so a token is never sent to another host
-from agent.mcp.server import CALL_TIMEOUT, CLOSE_WAIT, META, MODERN_VERSION, POLL, McpError, McpServer, Pending
+from agent.mcp.oauth import LOCAL_HOSTS, Challenge, OAuth, digest
+from agent.mcp.server import (CALL_TIMEOUT, CLOSE_WAIT, META, MODERN_VERSION, POLL, AuthorizationRequired, McpError,
+                              McpServer, Pending)
 
 HTTP_ERROR_KEPT = 500  # characters of an HTTP error body kept for error messages
 HTTP_ERROR_READ = 65_536  # bytes of an HTTP error body read, to find a JSON-RPC error in it
 QUOTED_ERROR_TYPES = ("application/json", "text/plain")  # an HTML error page is not quoted
 NAMED = {"tools/call": "name", "resources/read": "uri", "prompts/get": "name"}  # what Mcp-Name carries
 HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")  # an HTTP field name, RFC 9110
+# what "oauth" may set in an MCP file: Claude Code's spelling, or this package's
+OAUTH_FIELDS = {"clientId": "client_id", "callbackPort": "callback_port", "scopes": "scopes",
+                "client_id": "client_id", "callback_port": "callback_port"}
 
 
 class SessionExpired(Exception):
@@ -37,8 +42,10 @@ class SessionExpired(Exception):
 class HttpServer(McpServer):
     """A server at `url`. It gets `headers` with every request, and `Authorization: Bearer`
     with the value of the environment variable `bearer_token_env_var`, read when each
-    request is sent, so the token need not be written in a file. A session the server
-    ends is started again once, as the spec requires. A 2026-07-28 tool whose
+    request is sent, so the token need not be written in a file. Or `oauth`, True or
+    the options of `OAuth`, signs the person in when the server answers 401, as
+    oauth.py describes. A session the server ends is started again once, as the
+    spec requires. A 2026-07-28 tool whose
     `x-mcp-header` marks break the spec's rules is left out, with the reason in
     `rejected`. See `McpServer` for the options.
     """
@@ -46,7 +53,7 @@ class HttpServer(McpServer):
     discover_wait = None  # an older HTTP server refuses server/discover at once; a slow new one may need long
 
     def __init__(self, name: str, url: str, *, headers: dict | None = None, bearer_token_env_var: str | None = None,
-                 **options):
+                 oauth: bool | dict | OAuth | None = None, **options):
         super().__init__(name, **options)
         parts = urllib.parse.urlsplit(url) if isinstance(url, str) else None
         if parts is None or parts.scheme not in ("http", "https") or not parts.netloc:
@@ -56,6 +63,21 @@ class HttpServer(McpServer):
         if bearer_token_env_var is not None and (not isinstance(bearer_token_env_var, str)
                                                  or not bearer_token_env_var):
             raise ValueError(f"MCP server {name} bearer_token_env_var must name a variable")
+        if oauth not in (None, False) and bearer_token_env_var is not None:
+            raise ValueError(f"MCP server {name} takes oauth or bearer_token_env_var, not both")
+        if oauth not in (None, False) and parts.scheme != "https" and parts.hostname not in LOCAL_HOSTS:
+            raise ValueError(f"MCP server {name} uses oauth, so its url must be https; a token is never sent "
+                             "in clear text to another machine")
+        if isinstance(oauth, dict):
+            unknown = set(oauth) - set(OAUTH_FIELDS)
+            if unknown:
+                raise ValueError(f"MCP server {name} oauth has unknown fields: {', '.join(sorted(unknown))}")
+            oauth = OAuth(url, **{OAUTH_FIELDS[key]: value for key, value in oauth.items()})
+        elif oauth is True:
+            oauth = OAuth(url)
+        elif oauth is not None and oauth is not False and not isinstance(oauth, OAuth):
+            raise ValueError(f"MCP server {name} oauth must be true, false or an object of options")
+        self.oauth: OAuth | None = oauth or None
         self.url, self.headers, self.bearer_token_env_var = url, dict(headers or {}), bearer_token_env_var
         self._session_id: str | None = None  # MCP-Session-Id, once the server assigns one
         self._mirrored: dict[str, dict[str, tuple[str, ...]]] = {}  # tool -> Mcp-Param name -> argument path
@@ -80,10 +102,16 @@ class HttpServer(McpServer):
     def _running(self) -> bool:
         return self._connected
 
-    def _request(self, method: str, params: dict, *, timeout: float, renew: bool = True) -> dict:
+    def _request(self, method: str, params: dict, *, timeout: float, renew: bool = True,
+                 authenticate: bool = True) -> dict:
         deadline = time.monotonic() + timeout
         try:
             return super()._request(method, params, timeout=timeout)
+        except AuthorizationRequired as needed:
+            if self.oauth is None or not authenticate or self._starting:  # start() signs in outside its deadline
+                raise
+            self.oauth.authorize(needed.challenge, seen=needed.seen)  # in this thread, on the person's time
+            return self._request(method, params, timeout=timeout, renew=renew, authenticate=False)
         except SessionExpired as expired:
             if not renew or method == "initialize":
                 raise McpError(f"MCP server {self.name} ended its session") from None
@@ -91,7 +119,14 @@ class HttpServer(McpServer):
                 if self._session_id == expired.session:
                     self._session_id = None
                     self._initialize(max(deadline - time.monotonic(), POLL))
-            return self._request(method, params, timeout=max(deadline - time.monotonic(), POLL), renew=False)
+            return self._request(method, params, timeout=max(deadline - time.monotonic(), POLL), renew=False,
+                                 authenticate=authenticate)
+
+    def _sign_in(self, needed: AuthorizationRequired) -> bool:
+        if self.oauth is None:
+            return False
+        self.oauth.authorize(needed.challenge, seen=needed.seen)
+        return True
 
     def _list_tools(self, deadline: float) -> list[dict]:
         """The tools; for a 2026-07-28 server, without those whose `x-mcp-header` marks break its rules."""
@@ -162,10 +197,10 @@ class HttpServer(McpServer):
         except SessionExpired:
             pending.fail(SessionExpired(session))
         except (McpError, OSError, ValueError) as error:
-            pending.fail(McpError(str(error)))
+            pending.fail(error if isinstance(error, McpError) else McpError(str(error)))
 
-    def _exchange(self, verb: str, message: dict | None, *, timeout: float,
-                  last_event: str | None = None) -> tuple[str, int | None] | None:
+    def _exchange(self, verb: str, message: dict | None, *, timeout: float, last_event: str | None = None,
+                  refreshed: bool = False) -> tuple[str, int | None] | None:
         """One HTTP exchange: POST a message, DELETE the session, or GET to resume an SSE stream.
 
         Each message an answer carries goes to `_dispatch`. Returns the last event id and
@@ -177,6 +212,12 @@ class HttpServer(McpServer):
             if not token:
                 raise McpError(f"MCP server {self.name}: the variable {self.bearer_token_env_var} is not set")
             headers["Authorization"] = f"Bearer {token}"
+        request = message is not None and "id" in message and "method" in message  # not a cancel, nor a close
+        if self.oauth is not None:
+            if self.oauth.expired() and not refreshed and request:
+                refreshed = self.oauth.refresh()
+            if self.oauth.authorization():
+                headers["Authorization"] = self.oauth.authorization()
         if self._session_id is not None:
             headers["MCP-Session-Id"] = self._session_id
         version = self.protocol_version or _requested_version(message)
@@ -205,6 +246,13 @@ class HttpServer(McpServer):
                 raise SessionExpired() from None
             if verb == "DELETE" and error.code == 405:
                 return None
+            challenge = Challenge.parse(error.headers.get("WWW-Authenticate") if error.headers is not None else None)
+            if self.oauth is not None and (error.code == 401 or challenge.error == "insufficient_scope"):
+                if error.code == 401 and not refreshed and request and self.oauth.refresh():  # without the person
+                    return self._exchange(verb, message, timeout=timeout, last_event=last_event, refreshed=True)
+                raise AuthorizationRequired(f"MCP server {self.name} answered HTTP {error.code}: "
+                                            + ("it needs more scope" if error.code == 403 else "sign in first"),
+                                            challenge, digest(headers.get("Authorization")))
             answer = _json_or_none(body) if kind == "application/json" and message is not None else None
             if isinstance(answer, dict) and "error" in answer and "id" in message and answer.get("id") == message["id"]:
                 self._dispatch(answer)  # an error answer to this request, such as -32022, keeps its code

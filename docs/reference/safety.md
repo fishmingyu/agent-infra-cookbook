@@ -128,7 +128,8 @@ available.
 or `--deny-read PATH` in the CLI, keeps commands from reading or writing those
 files and directories, as sandbox-runtime's `denyRead` does. Like it, nothing
 is hidden by default; candidates are `~/.ssh`, `~/.aws`, `~/.config/gh`,
-shell profiles that export API keys, and `.env` files. Paths are absolute and
+`~/.agent-infra-cookbook` with the MCP sign-ins, shell profiles that export API
+keys, and `.env` files. Paths are absolute and
 resolved, so hiding a symbolic link hides its target. The workspace and the
 directories above it cannot be hidden, and the `none` backend refuses hidden
 paths, since it cannot enforce them.

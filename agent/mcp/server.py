@@ -48,6 +48,15 @@ class McpError(Exception):
         self.code = code
 
 
+class AuthorizationRequired(McpError):
+    """An HTTP server refused the request until the person signs in: `challenge` says what it needs,
+    `seen` is a digest of the Authorization header it refused."""
+
+    def __init__(self, message: str, challenge, seen: str | None = None):
+        super().__init__(message)
+        self.challenge, self.seen = challenge, seen
+
+
 class McpToolError(Exception):
     """The tool ran and reported a failure (`isError`); the model reads its text."""
 
@@ -105,6 +114,7 @@ class McpServer:
         self.changed = False  # the server announced a new tool list that refresh() has not fetched yet
         self.offered: set[str] = set()  # every registry name tools() has given, to replace on an update
         self.started_with: set[str] = set()  # the names it offered when it started
+        self._starting = False  # in start(), which signs in itself, outside the startup deadline
         self._ids = itertools.count(1)
         self._pending: dict[int, Pending] = {}
         self._lock = threading.Lock()  # guards the pending table, and a stdio server's stdin
@@ -113,12 +123,24 @@ class McpServer:
     def start(self) -> None:
         """Connect, learn the server's protocol and list the tools, within `startup_timeout`."""
         self._open()
+        self._starting = True
         try:
-            self._connect(time.monotonic() + self.startup_timeout)
+            try:
+                self._connect(time.monotonic() + self.startup_timeout)
+            except AuthorizationRequired as needed:
+                if not self._sign_in(needed):
+                    raise
+                self._connect(time.monotonic() + self.startup_timeout)  # the person's time is not the server's
         except BaseException:
             self.close()
             raise
+        finally:
+            self._starting = False
         self.started_with = {tool.name for tool in self.tools()}
+
+    def _sign_in(self, needed: AuthorizationRequired) -> bool:
+        """Let the person sign in, as `needed` asks; False when this server cannot."""
+        return False
 
     def _connect(self, deadline: float) -> None:
         """Learn the server's protocol and list its tools, once the connection is open."""
@@ -223,6 +245,8 @@ class McpServer:
             left = deadline - time.monotonic()
             try:
                 result = self._request("server/discover", {}, timeout=min(self.discover_wait or left, left))
+            except AuthorizationRequired:
+                raise  # not an older server: one this person may not use yet
             except McpError as error:
                 if error.code == UNSUPPORTED_VERSION:  # a 2026-07-28 server, without a version we speak
                     raise McpError(f"MCP server {self.name} does not speak protocol {MODERN_VERSION}: "
