@@ -15,6 +15,7 @@
 - [Evaluation](../docs/phase5-evaluation.md)
 - [Subagents](../docs/phase5-subagents.md)
 - [MCP Client](../docs/phase5-mcp.md)
+- [6. Context Engineering](../docs/phase6-context-engineering.md)
 
 # Architecture and Recipes
 
