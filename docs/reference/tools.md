@@ -81,6 +81,23 @@ render a page, isolate an article, or evaluate CSS; navigation text can remain,
 and a source prefix may end before the main body. It reduces markup overhead,
 but is not a prompt-injection defense.
 
+For a subagent's approval, `Subagents` queues the question for the parent's
+thread. Cancelling the child overrides an approval that arrives at the same
+time; the pending tool does not start. See [subagent approvals](../phase5-subagents.md#approve-a-childs-calls).
+
+`McpServers.update(registry)` also refreshes a server whose first tool list was
+empty. Once it offers tools, a registry that excludes all of them stays narrowed.
+See [MCP tool changes](../phase5-mcp.md#what-a-server-goes-through).
+
+## Long-term memory
+
+`Memory.tools()` supplies `remember(text)` and `forget(id)`; its hook shows saved
+facts to later requests in the same scope. See [Phase 6](../phase6-context-engineering.md#keep-facts-between-conversations).
+The version-1 JSON file holds `scopes` and a `next_id` counter shared by the
+scopes. The counter survives deletion and reload, so a stale `forget(id)` fails
+instead of deleting a replacement. Older files without a counter start above
+their highest saved id. A failed save changes neither facts nor the counter.
+
 ## Safety boundaries
 
 These tools accept model-provided HTTP/HTTPS URLs and follow redirects. They

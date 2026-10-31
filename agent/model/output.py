@@ -8,6 +8,7 @@ $defs or definitions. Other keywords, such as minimum or pattern, are not checke
 """
 
 import json
+import math
 import re
 
 FENCE = re.compile(r"\A```[\w-]*\n(.*)\n```\Z", re.DOTALL)  # an answer wrapped in one code block
@@ -25,9 +26,7 @@ def check_schema(schema: dict) -> None:
             for item in node:
                 walk(item)
         elif isinstance(node, dict):
-            if "$ref" in node and _target(node["$ref"], schema) is None:
-                raise ValueError(f"output schema: $ref {node['$ref']!r} does not lead to an entry of $defs "
-                                 "or definitions")
+            _resolve(node, schema)
             for child in node.values():
                 walk(child)
     walk(schema)
@@ -38,7 +37,7 @@ def parse_output(text: str, schema: dict):
     text = text.strip()
     fenced = FENCE.match(text)
     try:
-        value = json.loads(fenced[1] if fenced else text)
+        value = json.loads(fenced[1] if fenced else text, parse_constant=_invalid_number, parse_float=_finite)
     except ValueError as error:
         raise ValueError(f"the answer is not JSON: {error}") from None
     problem = _mismatch(value, schema, schema, "$")
@@ -49,8 +48,7 @@ def parse_output(text: str, schema: dict):
 
 def _mismatch(value, schema: dict, root: dict, path: str) -> str | None:
     """Where `value` first differs from `schema`, or None."""
-    if "$ref" in schema:
-        schema = _target(schema["$ref"], root) or {}
+    schema = _resolve(schema, root)
     if "anyOf" in schema and all(_mismatch(value, option, root, path) for option in schema["anyOf"]):
         return f"{path} matches none of the allowed forms"
     kinds = schema.get("type")
@@ -84,6 +82,32 @@ def _mismatch(value, schema: dict, root: dict, path: str) -> str | None:
     return None
 
 
+def _resolve(schema: dict, root: dict) -> dict:
+    """Follow local reference chains; missing targets and chains without an endpoint raise ValueError."""
+    seen = set()
+    while "$ref" in schema:
+        ref = schema["$ref"]
+        target = _target(ref, root)
+        if target is None:
+            raise ValueError(f"output schema: $ref {ref!r} does not lead to an entry of $defs or definitions")
+        if ref in seen:
+            raise ValueError(f"output schema: cyclic $ref {ref!r}")
+        seen.add(ref)
+        schema = target
+    return schema
+
+
+def _invalid_number(text: str):
+    raise ValueError(f"non-finite number {text}")
+
+
+def _finite(text: str) -> float:
+    value = float(text)
+    if not math.isfinite(value):
+        _invalid_number(text)
+    return value
+
+
 def _target(ref, root: dict) -> dict | None:
     """The schema a local `$ref` such as #/$defs/person names, or None."""
     for prefix in ("#/$defs/", "#/definitions/"):
@@ -110,4 +134,10 @@ def _same(value, option) -> bool:
     """JSON equality, in which true is not 1 but 1 is 1.0."""
     if _is(value, "number") and _is(option, "number"):
         return value == option
-    return type(value) is type(option) and value == option
+    if type(value) is not type(option):
+        return False
+    if isinstance(value, list):
+        return len(value) == len(option) and all(_same(a, b) for a, b in zip(value, option))
+    if isinstance(value, dict):
+        return value.keys() == option.keys() and all(_same(value[key], option[key]) for key in value)
+    return value == option
