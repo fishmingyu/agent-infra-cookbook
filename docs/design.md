@@ -29,7 +29,7 @@ flowchart TD
 
 Arrows show imports and calls. Nothing calls up: the loop learns about storage
 and compaction only through the hooks the runtime passes it (`on_messages`,
-`prepare`, `inbox`), and the runtime learns about subagents only through its
+`prepare`, `recheck`, `inbox`), and the runtime learns about subagents only through its
 tools and its `inbox`.
 
 | Layer | Owns | Source |

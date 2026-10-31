@@ -77,7 +77,7 @@ returns the JSON body a `chat()` request would, and SSE lines when the run
 streams; `stream=` gives streamed requests their own function. Any object with
 `chat()`, `chat_stream()` and `context_window()`, a `ModelClient`, can stand in.
 
-A runtime plugs into the loop through three hooks:
+A runtime plugs into the loop through four hooks:
 
 - `on_messages(batch)` receives each completed batch for storage; exceptions from
   that callback propagate.
@@ -86,6 +86,10 @@ A runtime plugs into the loop through three hooks:
   so far, which a router can vary. Session runs use it to send a compacted view,
   while the run's own history, the result and errors keep every message; see the
   [compaction reference](sessions.md#compaction-options-and-usage).
+- `recheck(run, request, sent)` is a generator called after the hooks built the
+  request from `sent`: it may yield events and returns new messages to build
+  the request from again, or None to send it. Session runs use it to compact
+  when what the hooks added takes the request past `compact_at`.
 - `inbox()`, also called before every request, returns entries to add to the
   history first, such as subagent notices; they are handed to `on_messages` as a
   batch. A notice, `{"role": "notice", ...}` from `messages.notice()`, is stored
