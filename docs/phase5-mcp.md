@@ -180,7 +180,8 @@ Streamable HTTP transport:
 - The `MCP-Session-Id` the server assigns at `initialize` goes with every later
   request, as does `MCP-Protocol-Version`. An HTTP 404 to a request with a
   session id means the session ended: the client starts a new one and retries
-  the request once, as the spec requires.
+  the request once, as the spec requires. Authentication has a separate retry,
+  so signing in does not prevent recovery of an expired session.
 - Redirects are not followed, so headers and the token reach only `url`.
   Closing sends DELETE with the session id; a server may refuse it with 405.
 

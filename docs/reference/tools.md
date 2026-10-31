@@ -88,6 +88,8 @@ time; the pending tool does not start. See [subagent approvals](../phase5-subage
 `McpServers.update(registry)` also refreshes a server whose first tool list was
 empty. Once it offers tools, a registry that excludes all of them stays narrowed.
 See [MCP tool changes](../phase5-mcp.md#what-a-server-goes-through).
+For HTTP MCP tools, OAuth sign-in and session renewal each have one retry;
+an expired token followed by an expired session can recover both in one call.
 
 ## Long-term memory
 
