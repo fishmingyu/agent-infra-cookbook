@@ -113,7 +113,8 @@ change during the same offline task.
 7. **Keep requests transient.** A hook changes what one request sends; the
    history, the result and errors hold what happened, and the next request is
    built from them again. Tool hooks change history only as the result of the
-   call they refused or rewrote.
+   call they refused or rewrote. Hooks observe the current run's cancellation
+   event, including when a child inherited the parent's thread context.
 
 The checks are in [test_loop.py](../tests/test_loop.py),
 [test_loop_stream.py](../tests/test_loop_stream.py),

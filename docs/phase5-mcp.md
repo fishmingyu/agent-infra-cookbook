@@ -170,7 +170,8 @@ be reached from the root through `properties` only. An HTTP error whose JSON bod
 answers the request, such as the 400 of -32022, counts as that answer. There
 are no sessions, and a call is cancelled by shutting down the connection of its
 response stream rather than with `notifications/cancelled`; a call whose answer
-has not begun is abandoned, and its connection ends with its timeout. An older server follows the 2025-11-25
+has not begun is abandoned. If its headers arrive later, that response is closed
+before its body is read. An older server follows the 2025-11-25
 Streamable HTTP transport:
 
 - Every message is a POST to `url`, accepting `application/json` and

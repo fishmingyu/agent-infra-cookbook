@@ -678,6 +678,7 @@ class FakeModernHttp:
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
         self.received, self.versions, self.tools = [], list(versions), list(FakeModernHttp.TOOLS)
         self.listener, self.listening = None, threading.Event()  # the open subscriptions/listen stream
+        self.slow_headers, self.slow_started = None, threading.Event()
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -738,6 +739,9 @@ class FakeModernHttp:
                     time.sleep(3)
                     return
                 if method == "tools/call" and params["name"] == "slow":
+                    fake.slow_started.set()
+                    if fake.slow_headers is not None:
+                        fake.slow_headers.wait(5)
                     self.send_response(200)
                     self.send_header("Content-Type", "text/event-stream")
                     self.end_headers()
@@ -858,6 +862,35 @@ def test_a_2026_http_call_is_cancelled_by_closing_its_stream(modern_http):
         time.sleep(0.02)
     assert any(verb == "CLOSED" for verb, _, _ in fake.received)
     assert not any(message.get("method") == "notifications/cancelled" for _, message in fake.posted())
+
+
+@pytest.mark.parametrize("cancelled", [False, True])
+def test_a_late_http_stream_is_closed_after_its_request_was_abandoned(modern_http, cancelled):
+    from agent.tools.registry import cancellation
+    fake, server = modern_http(call_timeout=0.3)
+    fake.slow_headers = threading.Event()
+    cancel, errors = threading.Event(), []
+    def call():
+        with cancellation(cancel):
+            try:
+                server.call("slow", {})
+            except (McpError, Cancelled) as error:
+                errors.append(error)
+    thread = threading.Thread(target=call)
+    thread.start()
+    try:
+        assert fake.slow_started.wait(5)
+        if cancelled:
+            cancel.set()
+        thread.join(2)
+        assert not thread.is_alive() and len(errors) == 1
+        assert isinstance(errors[0], Cancelled if cancelled else McpError)
+    finally:
+        fake.slow_headers.set()
+    deadline = time.monotonic() + 2
+    while not any(verb == "CLOSED" for verb, _, _ in fake.received) and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert any(verb == "CLOSED" for verb, _, _ in fake.received)
 
 
 def test_a_2026_http_server_without_a_version_this_client_speaks_is_not_reached(modern_http):

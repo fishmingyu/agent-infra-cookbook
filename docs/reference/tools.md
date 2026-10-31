@@ -28,7 +28,9 @@ errors become feedback messages, for example:
 Call structure and distinct IDs are validated before execution. Tool functions
 are responsible for their own timeouts and any effects they perform. A long tool
 can poll `agent.tools.cancel_requested()`, which reports whether the run
-executing it was cancelled through its `cancel` event, and stop early.
+executing it was cancelled through its `cancel` event, and stop early. Hooks
+observe that same event. `agent.tools.registry.cancellation(event)` binds it
+for synchronous work outside tool execution and restores it on exit.
 `agent.tools.run_context()` returns the `context` of the run executing the tool,
 such as the person it acts for; see the [loop reference](agent-loop.md#hooks)
 for what it returns outside a tool.
@@ -90,6 +92,8 @@ empty. Once it offers tools, a registry that excludes all of them stays narrowed
 See [MCP tool changes](../phase5-mcp.md#what-a-server-goes-through).
 For HTTP MCP tools, OAuth sign-in and session renewal each have one retry;
 an expired token followed by an expired session can recover both in one call.
+A cancelled modern HTTP call also closes a response whose headers arrive late,
+before reading its stream.
 
 ## Long-term memory
 

@@ -260,6 +260,8 @@ apart from what the person and the model said.
 - Hooks see the request a session run sends, after compaction; a request they
   enlarge past `compact_at` is checked again, and compacted, before it is sent.
   What they add is estimated, as messages joined since the last answer are.
+- Hooks observe their own run's cancellation through `cancel_requested()`,
+  including in a child whose thread inherited context from the parent.
 - `context` is passed per run and kept nowhere; a session does not remember it.
 
 See the [loop reference](reference/agent-loop.md#hooks) for the exact contract.
