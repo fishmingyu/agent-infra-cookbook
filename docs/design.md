@@ -12,7 +12,7 @@ upward or reaches into another module's private names.
 
 ```mermaid
 flowchart TD
-    CLI[cli: python -m agent] --> Ext[ext: subagents, evaluation]
+    CLI[cli: python -m agent] --> Ext[ext: subagents, evaluation, memory]
     CLI --> MCP[mcp: stdio and HTTP servers]
     Ext --> Runtime[runtime: Agent]
     Runtime --> Loop[loop]
@@ -29,7 +29,7 @@ flowchart TD
 
 Arrows show imports and calls. Nothing calls up: the loop learns about storage
 and compaction only through the hooks the runtime passes it (`on_messages`,
-`prepare`, `inbox`), and the runtime learns about subagents only through its
+`prepare`, `recheck`, `inbox`), and the runtime learns about subagents only through its
 tools and its `inbox`.
 
 | Layer | Owns | Source |
@@ -37,11 +37,11 @@ tools and its `inbox`.
 | Vocabulary | Error types; conversation entries (`notice`, `compaction`) and how they become chat messages; the shared HTTP opener and error map | [errors.py](../agent/errors.py), [messages.py](../agent/messages.py), [http.py](../agent/http.py) |
 | Model | HTTP requests and retries, response extraction, SSE accumulation, and `respond()`, which turns one request into one `Response` | [model/](../agent/model/) |
 | Tools | Schemas, approval, argument decoding and bounded results; the web tools and their address checks; `run_command` and its sandboxes | [tools/](../agent/tools/) |
-| MCP | The protocol client: the handshake, requests matched by id, timeouts and cancellation; the stdio and Streamable HTTP transports; `.mcp.json`; a server's tools as registry tools | [mcp/](../agent/mcp/) |
+| MCP | The protocol client: the handshake, requests matched by id, timeouts, cancellation and restarts; the stdio and Streamable HTTP transports; OAuth; `.mcp.json`; a server's tools as registry tools, kept current, its resources and prompts | [mcp/](../agent/mcp/) |
 | Context | Validated conversation storage, and the view the model is sent, with summaries of older turns | [context/](../agent/context/) |
-| Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events | [loop.py](../agent/loop.py) |
+| Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events; the `Request` that hooks change and the tool calls they refuse or rewrite | [loop.py](../agent/loop.py) |
 | Runtime | What stays the same between runs, and per run the loop, its session and context control | [runtime.py](../agent/runtime.py) |
-| Extensions | Background subagents; versioned task evaluation | [ext/](../agent/ext/) |
+| Extensions | Background subagents; versioned task evaluation; long-term memory | [ext/](../agent/ext/) |
 | Presentation | Assembling an agent from options, terminal input, commands and event rendering | [cli.py](../agent/cli.py) |
 
 Tool handlers contain task-specific behavior. The loop calls the registry without
@@ -56,7 +56,7 @@ crossings are where trust changes or an invariant must hold:
 
 | Boundary | What is checked | Where |
 | --- | --- | --- |
-| Model output into the program | Response structure, tool calls, finish reason | [model/](../agent/model/), [loop.py](../agent/loop.py) |
+| Model output into the program | Response structure, tool calls, finish reason, a final answer against its output schema | [model/](../agent/model/), [loop.py](../agent/loop.py) |
 | Model into a tool | Tool name, JSON arguments, approval; each handler checks its own values | [tools/registry.py](../agent/tools/registry.py) |
 | A tool into the world | Public addresses, sandbox policy, the domain proxy | [tools/web.py](../agent/tools/web.py), [tools/shell/](../agent/tools/shell/) |
 | History into storage | Whole batches, every call with its result, markers between batches | [context/session.py](../agent/context/session.py) |
@@ -73,7 +73,7 @@ fail silently, such as `max_turns=0`, which would make no request at all.
 | --- | --- | --- |
 | Progress events | Show text fragments, announced calls and completed results | Current iterator; consumers may stop reading |
 | Session history | Keep user messages, completed assistant/tool batches and compaction markers | Memory or disk, depending on the backend |
-| Model context | Select history for the next request and prepend the current system prompt | Rebuilt before each request |
+| Model context | Select history for the next request, prepend the current system prompt, and let hooks change the request | Rebuilt before each request |
 
 These views have different completion rules. A text fragment can appear before
 the response is validated. A `tool_call` event announces a call before execution.
@@ -110,9 +110,14 @@ change during the same offline task.
    a lower layer learns about a higher one only through the hooks it is given.
    A run's record lives on its `Run`; an error that stops a run carries it as
    `error.run` instead of copies of its fields.
+7. **Keep requests transient.** A hook changes what one request sends; the
+   history, the result and errors hold what happened, and the next request is
+   built from them again. Tool hooks change history only as the result of the
+   call they refused or rewrote.
 
 The checks are in [test_loop.py](../tests/test_loop.py),
 [test_loop_stream.py](../tests/test_loop_stream.py),
+[test_hooks.py](../tests/test_hooks.py),
 [test_session.py](../tests/test_session.py),
 [test_compaction.py](../tests/test_compaction.py) and
 [test_layers.py](../tests/test_layers.py).
@@ -128,16 +133,21 @@ The checks are in [test_loop.py](../tests/test_loop.py),
 | Send requests elsewhere | Any `ModelClient`: `chat()`, `chat_stream()` and `context_window()` | Return the raw text an OpenAI-compatible API would send |
 | Add news between requests | `Agent(inbox=...)`, returning `notice()` entries | Return each entry once; it is stored before the next request and sent as a user message |
 | Require a person's approval | `needs_approval` on a `Tool`, and `approve=` on a run | Return `True` only for an explicit yes; anything else rejects the call |
+| Change what one request sends | A `Hook` with `before_request()`, as `Agent(hooks=...)` or a run's `hooks=` | Return a request built with `replace()`; never change the lists and dicts it holds |
+| Guard or rewrite tool calls | A `Hook` with `before_tool()` or `after_tool()` | Refuse with a reason the model can act on; keep the tool message's `tool_call_id` |
+| Get an answer a program can read | `output_schema=` on a run, then `run.output` | Keep to the keywords the check covers; a model that cannot follow a schema needs a `response_format` of its own |
+| Keep facts between conversations | `Memory`, with `memory.tools()` in the registry and `memory.hook()` in the hooks | Give each person a `scope`; persist the id counter across deletions; ask before saves when the model reads untrusted text |
+| Tell hooks and tools whom a run is for | `context=` on a run, read as `request.context` and `run_context()` | Pass it on every run, a resumed one too; it is not stored |
 | Add a sandbox backend | Subclass `Sandbox` and implement `wrap()`, and `stop_command()` if killing the host process group does not stop a command | Confine writes and network as the `Policy` says; set `isolated` only if it does, and `filters_domains` only if it routes `Policy.domains` through the proxy |
 | Evaluate an agent | A task file, `load_tasks()` and `run_eval()`, with `fixture=` for scripted trials | Name the source in the report; a fixture run tests the harness, not a model |
-| Use tools from MCP servers | `StdioServer`, `HttpServer` or `McpServers.from_file()`, then `tools()` into the registry | Set timeouts per server; mark a server trusted only if its annotations may decide approval; `close()` when done |
-| Delegate to other agents | `Subagent` entries in `Subagents`, connected as `Agent(tools=[*tools, *subagents.tools()], inbox=subagents.finished)` | Give each child what it needs in its task; make shared tools safe to call from several threads; `close()` when done |
+| Use tools from MCP servers | `StdioServer`, `HttpServer` or `McpServers.from_file()`, then `tools()` and `resource_tools()` into the registry, and `update()` in a hook; `oauth=` for a server that needs a sign-in | Set timeouts per server; mark a server trusted only if its annotations may decide approval; `close()` when done |
+| Delegate to other agents | `Subagent` entries in `Subagents`, connected as `Agent(tools=[*tools, *subagents.tools()], inbox=subagents.finished)` | Give each child what it needs in its task; make shared tools safe to call from several threads; pass `approve` to ask about children's calls from the parent's thread; `close()` when done |
 | Change startup settings | Pass constructor arguments or `Agent.from_files()` overrides | Explicit values replace defaults; file loading is opt-in |
 
 The current transport speaks Chat Completions. Supporting another native protocol
 needs a `ModelClient` that translates requests, responses, streams and errors to
-that text. Context projection is currently a module function, not a configurable
-extension hook.
+that text. Compaction decides what the stored history becomes; hooks change only
+what one request makes of it.
 
 ## Lessons from DSH and Pi
 

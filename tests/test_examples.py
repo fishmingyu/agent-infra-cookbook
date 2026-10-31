@@ -175,15 +175,19 @@ MCP_OUTPUT = """\
 server: example 1.0, protocol 2025-11-25
 tool: mcp__example__word_count
 tool: mcp__example__shout  (asks first)
+resource: note://style  How answers should read
+prompt count: 'How many words: the quick brown fox'
 asked to approve: ['mcp__example__shout']
 ---- conversation ----
+{"role": "assistant", "content": null, "tool_calls": [{"id": "read_mcp_resource", "type": "function", "function": {"name": "read_mcp_resource", "arguments": "{\\"server\\": \\"example\\", \\"uri\\": \\"note://style\\"}"}}]}
+{"role": "tool", "tool_call_id": "read_mcp_resource", "content": "Answer in one sentence. Name the numbers you used."}
 {"role": "assistant", "content": null, "tool_calls": [{"id": "mcp__example__word_count", "type": "function", "function": {"name": "mcp__example__word_count", "arguments": "{\\"text\\": \\"the quick brown fox\\"}"}}, {"id": "mcp__example__shout", "type": "function", "function": {"name": "mcp__example__shout", "arguments": "{\\"text\\": \\"done\\"}"}}]}
 {"role": "tool", "tool_call_id": "mcp__example__word_count", "content": "4"}
 {"role": "tool", "tool_call_id": "mcp__example__shout", "content": "DONE"}
 {"role": "assistant", "content": "The text has 4 words, and the server shouted DONE."}
 ---- final answer ----
 content:        The text has 4 words, and the server shouted DONE.
-model turns:    2
+model turns:    3
 ---- task summary ----
 model:          offline
 finish_reason:  stop
@@ -196,3 +200,32 @@ def test_mcp_example_calls_a_real_server_and_asks_for_the_tool_that_is_not_read_
     monkeypatch.setattr("sys.argv", ["examples.11_mcp"])
     runpy.run_module("examples.11_mcp", run_name="__main__")
     assert capsys.readouterr().out == MCP_OUTPUT
+
+
+def test_context_example_shapes_requests_per_person_and_stores_none_of_it(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["examples.12_context"])
+    runpy.run_module("examples.12_context", run_name="__main__")
+    out = capsys.readouterr().out
+    assert "tools ['read_file'], system 'You manage files. You help Ada, whose role is viewer.'" in out
+    assert "tools ['read_file', 'write_file']" in out and "last '(Attached: plan.md, todo.md)'" in out
+    assert "only files under drafts/ may be written" in out and "wrote drafts/plan.md for Bo" in out
+    assert "sk-live" not in out.split("files:")[0]  # masked before the model saw it
+    assert "stored: ['user', 'assistant', 'tool', 'assistant']" in out  # no reminder stored
+    assert "'config.env': 'API_KEY=sk-live-1234'" in out  # the refused write did not run
+
+
+def test_output_example_sends_back_answers_until_one_matches(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["examples.13_output"])
+    runpy.run_module("examples.13_output", run_name="__main__")
+    out = capsys.readouterr().out
+    assert out.count("notice: [Output check]") == 2 and "$ is missing role" in out
+    assert "output: {'name': 'Ada Lovelace', 'email': 'ada@example.com', 'role': 'editor'}" in out
+    assert "model turns: 3" in out
+
+
+def test_memory_example_shows_a_saved_fact_in_later_conversations_of_its_scope(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["examples.14_memory"])
+    runpy.run_module("examples.14_memory", run_name="__main__")
+    ada, bo = capsys.readouterr().out.split("bo: ")
+    assert ada.split("ada: What is")[1].count("[1] Ada prefers answers in one sentence.") == 1
+    assert "[1]" not in bo.split("file:")[0] and '"ada": [' in bo

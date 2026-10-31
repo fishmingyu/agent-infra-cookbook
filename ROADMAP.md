@@ -1,6 +1,6 @@
 # Roadmap
 
-Phases 1–4 are implemented. Phase 5 is in progress.
+Phases 1–6 are implemented.
 
 ## [Phase 1: Talk to the Model](docs/phase1-model.md)
 
@@ -28,7 +28,7 @@ Phases 1–4 are implemented. Phase 5 is in progress.
 - [x] Context window management
 - [x] Session save & resume
 
-## Phase 5: Composition & Extensions (in progress)
+## Phase 5: Composition & Extensions
 
 Work in this order, following the [design criteria](docs/design.md#criteria-for-the-next-phase):
 
@@ -39,7 +39,22 @@ Work in this order, following the [design criteria](docs/design.md#criteria-for-
 - [x] [Subagents](docs/phase5-subagents.md): background children with separate history, bounded execution and results reported to the parent
 - [x] [MCP client](docs/phase5-mcp.md): stdio and Streamable HTTP servers' tools in the registry, with explicit startup and call timeouts, cancellation and shutdown
 
-Next, extending what Phase 5 started:
+Then, extending what Phase 5 started:
 
-- [ ] MCP: OAuth for HTTP servers, protocol 2026-07-28 with `server/discover`, `tools/list_changed`, restarting a crashed server, resources and prompts
-- [ ] Subagents: asking the person for a child's approvals from the main thread
+- [x] [MCP resources and prompts](docs/phase5-mcp.md#resources-and-prompts), `tools/list_changed` and [restarting a server that exited](docs/phase5-mcp.md#what-a-server-goes-through)
+- [x] [MCP protocol 2026-07-28](docs/phase5-mcp.md#what-a-server-goes-through): `server/discover`, metadata on every request, the HTTP headers and `x-mcp-header`, with a fallback to `initialize`
+- [x] [MCP OAuth](docs/phase5-mcp.md#sign-in-with-oauth): sign in in the browser with PKCE, register dynamically or use a client id, refresh tokens, ask for more scope after a 403
+- [x] [Subagents' approvals](docs/phase5-subagents.md#approve-a-childs-calls): a child's call that needs approval waits for the parent's thread to ask the person
+
+## [Phase 6: Context engineering](docs/phase6-context-engineering.md)
+
+- [x] [Hooks](docs/phase6-context-engineering.md#what-a-request-is-made-of): change one request's system prompt, messages, tools, model and parameters without changing history
+- [x] [Tool hooks](docs/phase6-context-engineering.md#guard-and-rewrite-tool-calls): refuse a call before approval, rewrite a result before it is recorded
+- [x] [Run context](docs/phase6-context-engineering.md#pass-the-runs-context): who and what a run is for, for hooks, tools and subagents
+- [x] [Structured output](docs/phase6-context-engineering.md#ask-for-structured-output): a final answer that matches a JSON schema, sent back with what is wrong until it does
+- [x] [Long-term memory](docs/phase6-context-engineering.md#keep-facts-between-conversations): facts the model saves and drops, kept per scope in a file and shown to every later request
+
+## Limits
+
+Each phase doc's Boundaries section says what it leaves out, such as MCP
+sampling, which would let a server use the agent's model.

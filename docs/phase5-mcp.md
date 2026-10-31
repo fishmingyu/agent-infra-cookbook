@@ -1,8 +1,9 @@
 # Phase 5: MCP client
 
 Start Model Context Protocol servers over stdio, or reach them over Streamable
-HTTP, and offer their tools to the agent like any other tool, with explicit
-timeouts and shutdown.
+HTTP, and offer their tools to the agent like any other tool, their resources
+through two tools, and their prompts to the person, with explicit timeouts,
+restarts and shutdown.
 
 ## Run it
 
@@ -12,13 +13,16 @@ After the [setup](../README.md#quickstart), run the offline example:
 uv run python -m examples.11_mcp
 ```
 
-It starts [mcp_server.py](../examples/mcp_server.py), a server of fifty lines
-with two tools, and lets scripted replies call both:
+It starts [mcp_server.py](../examples/mcp_server.py), a server of seventy lines
+with two tools, a resource and a prompt. The prompt, filled in, is the request;
+scripted replies read the resource, then call both tools:
 
 ```text
 server: example 1.0, protocol 2025-11-25
 tool: mcp__example__word_count
 tool: mcp__example__shout  (asks first)
+resource: note://style  How answers should read
+prompt count: 'How many words: the quick brown fox'
 asked to approve: ['mcp__example__shout']
 ```
 
@@ -62,14 +66,14 @@ with McpServers.from_file("mcp.json") as servers:
 ```
 
 A stdio entry, `"type": "stdio"` or no type, takes `command`, `args`, `env`,
-`env_vars` and `cwd`. Its server does not inherit this process's environment,
+`env_vars`, `cwd` and `max_restarts`. Its server does not inherit this process's environment,
 which may hold API keys: it gets only `HOME`, `LOGNAME`, `PATH`, `SHELL`,
 `USER`, `LANG`, `LC_ALL`, `TERM`, `TMPDIR`, `TZ` and macOS's
 `__CF_USER_TEXT_ENCODING` (on Windows, a similar list, such as `PATH` and
 `SYSTEMROOT`), then the variables `env_vars` names, then `env`, which sets
-values. An HTTP entry, `"type": "http"`, takes `url`, `headers` and
+values. An HTTP entry, `"type": "http"`, takes `url`, `headers`, and either
 `bearer_token_env_var`, naming the variable that holds the token so it need not
-be written in the file. Both take `startup_timeout` and `call_timeout` in
+be written in the file, or `oauth` to [sign in](#sign-in-with-oauth). Both take `startup_timeout` and `call_timeout` in
 seconds, `trusted`, `enabled_tools` and `disabled_tools`. `"type": "sse"`, the
 deprecated HTTP+SSE transport, another type, or an unknown field is rejected
 rather than ignored. From code, `HttpServer("docs", url)` reaches an HTTP
@@ -87,11 +91,30 @@ server's tools at startup; the servers are closed when the CLI exits.
 
 1. **Start**: the command runs in a new process group with piped standard
    streams. Its stderr is kept, last 4,000 bytes, for error messages.
-2. **Handshake**: `initialize` with protocol version 2025-11-25, then
-   `notifications/initialized`. The server may answer with 2025-11-25,
-   2025-06-18, 2025-03-26 or 2024-11-05; any other version stops the start.
-3. **Tools**: `tools/list`, following `nextCursor` across pages. The handshake
-   and the listing share `startup_timeout`, 30 seconds by default.
+2. **Protocol**: first `server/discover`, which a server of protocol
+   2026-07-28 answers with the versions it speaks, its capabilities and its
+   name. Such a server has no handshake: every later request carries the
+   version and the client's details in `params._meta`, and its results say
+   `"resultType": "complete"`. A 2026-07-28 server that speaks no version this
+   client does (error -32022) stops the start. Any other answer to
+   `server/discover` that is not a discover result, or none within five seconds
+   over stdio or within `startup_timeout` over HTTP, means an older server:
+   `initialize` with protocol version 2025-11-25, then
+   `notifications/initialized`. It may answer with 2025-11-25, 2025-06-18,
+   2025-03-26 or 2024-11-05; any other version stops the start. An older stdio
+   server that exits on a first request other than `initialize`, as some do, is
+   started once more for it, which does not count as a restart. The client
+   remembers an older server, so a restart sends `initialize` at once.
+3. **Tools**: `tools/list`, following `nextCursor` across pages. Learning the
+   protocol and the listing share `startup_timeout`, 30 seconds by default. A
+   2026-07-28 server that can announce new tool lists is then sent
+   `subscriptions/listen`, whose announcements arrive like any other message.
+   Over HTTP that request is a stream held open in a thread of its own; an older
+   HTTP server that can announce is asked for its GET stream instead, and one
+   that answers 404 or 405 is not asked again. A stream that ends is opened
+   again after a pause that grows from one second to thirty; `close()` ends it. The
+   capabilities the server answered with are kept: resources and prompts are
+   listed only from a server that offers them.
 4. **Calls**: `tools/call`, one JSON-RPC message per line. A reader thread
    matches each response to its request by id, and writes happen under a
    lock, so the parent agent and its [subagents](phase5-subagents.md) can call
@@ -103,8 +126,52 @@ A request the server sends to the client, such as `roots/list` or
 `sampling/createMessage`, is answered with "method not supported". Lines on
 stdout that are not JSON are skipped.
 
-An HTTP server goes through the same handshake, listing and calls, following
-the 2025-11-25 Streamable HTTP transport:
+A server can change its tools while it runs. Its
+`notifications/tools/list_changed` sets `server.changed`, and `refresh()` lists
+the tools again; if that fails, the old list stays and the next refresh tries
+again. `McpServers.update(registry)` refreshes every server that announced a
+change and returns the registry with each server's tools as they are now: a
+registry that holds every tool a server offered at its start gets all its
+current tools, new ones included; one that holds only some, as a hook that
+offers fewer leaves it, keeps those that remain. A server that initially offers
+no tools can acquire its first tools on a later update; removing those tools
+from a registry still keeps them excluded. So a
+[hook](phase6-context-engineering.md) keeps the agent's tools current before
+each request, as the CLI does; put it before hooks that offer fewer tools:
+
+```python
+from dataclasses import replace
+from agent import Hook
+
+class McpTools(Hook):
+    def before_request(self, request):
+        return replace(request, tools=servers.update(request.tools))
+
+agent = Agent(tools=servers.tools(), hooks=[McpTools()])
+```
+
+A stdio server that exits on its own is started again by the next request,
+handshake and all, at most `max_restarts` times (3 by default); the request it
+was answering fails, and its tools are listed again on the next refresh. Other
+requests wait until the restart has shaken hands. A restart that fails stops
+the new process and fails its request, and the next request tries again while
+restarts remain. A server closed with `close()` is not started again, even by
+a restart already under way.
+
+An HTTP server goes through the same steps. A 2026-07-28 server gets every
+message as a POST with `MCP-Protocol-Version: 2026-07-28`, `Mcp-Method`, and for
+`tools/call`, `resources/read` and `prompts/get` an `Mcp-Name` with the tool,
+resource or prompt. A tool argument whose schema has `"x-mcp-header": "Region"`
+goes in `Mcp-Param-Region` too. A value that is not plain printable ASCII, or
+has spaces at either end, is sent as `=?base64?...?=`. A tool whose marks break
+the spec's rules is left out, with the reason in `server.rejected`: a mark must
+name a header, be unique ignoring case, sit on a string, integer or boolean, and
+be reached from the root through `properties` only. An HTTP error whose JSON body
+answers the request, such as the 400 of -32022, counts as that answer. There
+are no sessions, and a call is cancelled by shutting down the connection of its
+response stream rather than with `notifications/cancelled`; a call whose answer
+has not begun is abandoned, and its connection ends with its timeout. An older server follows the 2025-11-25
+Streamable HTTP transport:
 
 - Every message is a POST to `url`, accepting `application/json` and
   `text/event-stream`. Each request is posted from its own thread while the
@@ -116,9 +183,108 @@ the 2025-11-25 Streamable HTTP transport:
 - The `MCP-Session-Id` the server assigns at `initialize` goes with every later
   request, as does `MCP-Protocol-Version`. An HTTP 404 to a request with a
   session id means the session ended: the client starts a new one and retries
-  the request once, as the spec requires.
+  the request once, as the spec requires. Authentication has a separate retry,
+  so signing in does not prevent recovery of an expired session.
 - Redirects are not followed, so headers and the token reach only `url`.
   Closing sends DELETE with the session id; a server may refuse it with 405.
+
+## Sign in with OAuth
+
+A server that wants each person to sign in answers 401. With `"oauth": true` in
+its entry, or `HttpServer(name, url, oauth=True)`, the client follows MCP's
+authorization spec:
+
+1. **Find the authorization server.** It reads the server's protected resource
+   metadata (RFC 9728): at the address the 401's `WWW-Authenticate` names, else
+   at `/.well-known/oauth-protected-resource`. The metadata must name this
+   server as its `resource`. It then reads the authorization server's own
+   metadata (RFC 8414, or OpenID Connect discovery), which must be for the
+   issuer it was asked for and must support PKCE with `S256`.
+2. **Get a client id.** It uses `oauth.clientId` when set. Otherwise it
+   registers itself (RFC 7591) as a native client without a secret, if the
+   authorization server allows that, for the local address the browser returns
+   to.
+3. **Ask the person.** It opens the browser, and prints the address too. The
+   authorization code flow uses PKCE, a `state` and `resource` naming the server
+   (RFC 8707). The browser returns to `http://127.0.0.1:PORT/callback`. A
+   request there without the same `state`, which any web page could send, is
+   ignored; the answer must also carry the issuer when the server says it sends
+   one (RFC 9207). The person has five minutes; a cancelled run stops waiting.
+4. **Keep the token.** The code is exchanged for a token, kept in
+   `~/.agent-infra-cookbook/mcp-oauth.json`, which only this user can read and
+   which holds a refresh token: [hide it](reference/safety.md#hidden-paths) from
+   sandboxed commands. Every request then carries it as `Authorization: Bearer`.
+
+A token about to expire, or one refused with 401 later, is renewed with the
+refresh token, without the person; if the authorization server refuses that,
+the person signs in again, but if it cannot be reached, the request fails. A
+403 with `insufficient_scope` signs in again for the scope it names, together
+with the scope already granted. The scope asked for is the one the 401 names,
+else `oauth.scopes`, else every scope the resource metadata lists. Threads
+refused at the same time sign in once. When the resource metadata names
+another authorization server, nothing of the old one, its client or its
+tokens, is sent to the new one.
+
+```json
+"docs": {"type": "http", "url": "https://mcp.example.com/mcp",
+         "oauth": {"clientId": "registered-id", "callbackPort": 8765, "scopes": ["docs:read"]}}
+```
+
+These are Claude Code's names, so one `.mcp.json` serves both; `client_id` and
+`callback_port` work too. A client registered in advance usually needs a fixed
+`callbackPort`; without one, a free port is taken. A server with `oauth` must be
+at an `https` address, or on this machine, and so must every address its
+metadata names; a server elsewhere cannot name an address on this machine. At
+startup, signing in happens outside `startup_timeout`, which applies again
+afterwards; later it happens in the thread whose request was refused.
+
+## Resources and prompts
+
+MCP gives the model tools, the application resources and the person prompts.
+`servers.resource_tools()` offers the resources to the model through two tools,
+when a server has any:
+
+| Tool | Does |
+| --- | --- |
+| `list_mcp_resources(server?)` | `resources/list` on one server or all, following pages: `server`, `uri`, `name`, `description`, `mimeType` |
+| `read_mcp_resource(server, uri)` | `resources/read`: text contents as they are, binary ones as `[binary resource URI]` |
+
+Both need approval unless every server they would reach is trusted: the server
+decides what reading does, and the model chooses the `uri` it sends. What a
+resource says reaches the model as the server wrote it. From code, `server.resources()` and
+`server.read_resource(uri)` do the same.
+
+`servers.prompts()` lists each server's prompts with their arguments, and
+`servers.get_prompt(server, name, arguments)` fills one in, returning its
+messages as `{"role", "content"}` text. A prompt is for the person to pick: in
+the CLI, `/prompt` lists them and `/prompt example:count text="the quick brown
+fox"` sends the filled-in text as your message, an assistant message in it
+marked `(assistant)`.
+
+## Forms the server asks for
+
+A 2026-07-28 server may answer `tools/call`, `resources/read` or `prompts/get`
+by asking for input first (`"resultType": "input_required"`). Give the servers
+an `elicit` callback, as `McpServers.from_file(path, elicit=...)` or
+`StdioServer(..., elicit=...)`, and the client says it can fill in forms
+(`"elicitation": {"form": {}}` in its capabilities). Each form the server asks
+for reaches `elicit(server, params)`, with the server's `message` and
+`requestedSchema`; it returns `{"action": "accept", "content": {...}}`,
+`{"action": "decline"}` or `{"action": "cancel"}`. The client then sends the
+request again, with a new id, the answers as `inputResponses` and the server's
+`requestState` exactly as it came, at most five times for one call.
+
+```python
+def elicit(server, params):
+    print(params["message"])
+    return {"action": "accept", "content": {"name": input("name: ")}}
+```
+
+The CLI asks `Answer it? [y/N]`, then each field of the schema, converting
+integers, numbers and booleans; Ctrl+D cancels. `elicit` runs in the thread that
+made the request; in the CLI, a subagent's thread declines, since only the main
+thread may ask the person. A request for sampling, roots or a URL to open fails
+the call: the client does not offer them.
 
 ## Tools in the registry
 
@@ -144,8 +310,8 @@ invocations". Its annotations decide only for a server marked `"trusted":
 true`: a tool with `readOnlyHint` and without `destructiveHint` then runs
 unasked. Annotations from an unknown
 server prove nothing, so they are ignored. Without an `approve` callback, as in
-an evaluation or a subagent, those calls are rejected; the CLI gives its
-subagents no tool that always needs approval.
+an evaluation, those calls are rejected; a [subagent's](phase5-subagents.md#approve-a-childs-calls)
+are asked from the parent's thread when `Subagents` has one.
 
 Approval covers calls, not what the model reads. A server's tool names,
 descriptions and schemas reach the model as the server wrote them, and so do its
@@ -157,28 +323,32 @@ call other tools. Connect servers you would trust to run code on your machine.
 | Event | What happens |
 | --- | --- |
 | no answer within `call_timeout`, 60 s by default | `notifications/cancelled` with reason "timed out"; the call fails with `McpError` |
-| the run's `cancel` event is set | `notifications/cancelled`; the call fails with `Cancelled` within a tenth of a second |
+| the run's `cancel` event is set | `notifications/cancelled`, or for a 2026-07-28 HTTP server its stream shut down; the call fails with `Cancelled` within a tenth of a second |
 | Ctrl+C while waiting | `notifications/cancelled`; the interrupt propagates as [sessions](reference/sessions.md#recording-and-recovery) describes |
-| the server exits | waiting calls fail with `McpError` naming the end of its stderr; later calls fail as "not running" |
+| the server exits | waiting calls fail with `McpError` naming the end of its stderr; the next request starts it again, up to `max_restarts` times, after which calls fail as "not running" |
 | an HTTP error or a lost connection | the call fails with `McpError` naming the status, and the start of the body if it is JSON or plain text |
 
-A late answer to a cancelled request is ignored. A server that exits is not
-restarted.
+A late answer to a cancelled request is ignored.
 
 ## Boundaries
 
-- Only the `initialize` protocol of 2024-11-05 to 2025-11-25. Servers that speak
-  only 2026-07-28, which drops the handshake for per-request metadata and
-  `server/discover`, are not reached.
-- HTTP without OAuth: authorization is a fixed header or a bearer token from the
-  environment. The client does not open a GET stream for messages the server
-  sends outside a request, and does not speak the deprecated HTTP+SSE transport.
+- Of 2026-07-28, the client offers form elicitation, when given `elicit`, and
+  nothing else: a result asking for sampling, roots or a URL fails the call. An
+  older server's own `elicitation/create` request is answered as unsupported.
+  Over HTTP the client does not ask a stream that broke for the request again,
+  and does not retry after a `HeaderMismatch` error. It ignores the `ttlMs`
+  cache hints and lists again only after an announcement.
+- OAuth registers through RFC 7591 or takes a client id; it does not publish a
+  Client ID Metadata Document, which needs an HTTPS address of its own. The
+  client does not open a GET stream for messages the server sends outside a
+  request, and does not speak the deprecated HTTP+SSE transport.
   The address checks of the web tools do not apply: the URL comes from your
   configuration, not from the model.
-- Tools only: no resources, prompts, sampling, roots or elicitation; the last
-  three are deprecated in 2026-07-28 anyway.
-- The tool list is read once at start; `notifications/tools/list_changed` is
-  ignored.
+- No sampling, roots or elicitation, which 2026-07-28 deprecates; no resource
+  templates or subscriptions. Prompts with images or audio show placeholders.
+- A new tool list reaches the agent through `update()`, before the next request.
+- An HTTP server is not reconnected: a lost connection fails the call, and the
+  next call tries again.
 - A stdio server runs outside any [sandbox](phase5-safety.md), with the user's
   permissions; only its environment is limited.
 
@@ -202,6 +372,16 @@ These projects and documents were read on 2026-10-20 at the commits shown:
 - Claude Code: [MCP](https://code.claude.com/docs/en/mcp) for the `.mcp.json`
   format, timeouts, output limits and shutdown signals.
 
+OAuth follows these, read on 2026-10-30:
+
+- MCP specification 2025-11-25: [authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
+  for the discovery order, PKCE, `resource` and step-up after `insufficient_scope`;
+  2026-07-28 adds the issuer check of RFC 9207 and native dynamic registration.
+- Official Python SDK, d7845c0: [client/auth/oauth2.py](https://github.com/modelcontextprotocol/python-sdk/blob/d7845c073a2b9ba5ab2817ecf93d3e45ef24cd14/src/mcp/client/auth/oauth2.py),
+  which checks the metadata's `resource` and issuer, the same way.
+- Claude Code: [MCP](https://code.claude.com/docs/en/mcp) signs in through the
+  browser and offers `--callback-port` for a client registered in advance.
+
 A stdio server's environment follows these, read on 2026-10-27:
 
 - Official Python SDK, a525a3d: [client/stdio.py](https://github.com/modelcontextprotocol/python-sdk/blob/a525a3d/src/mcp/client/stdio.py)
@@ -212,6 +392,26 @@ A stdio server's environment follows these, read on 2026-10-27:
   passes a slightly longer list, the variables `env_vars` names, then `env`.
 - Pi, 6c384aa, passes the whole environment unless `inheritEnv` is false.
 
-Read [mcp/](../agent/mcp/) for the client and
-[11_mcp.py](../examples/11_mcp.py) for the example. The
-[roadmap](../ROADMAP.md) lists what comes next.
+Restarts, list changes, resources and prompts follow these, read on 2026-10-30:
+
+- MCP specification 2026-07-28, 5f5440b: [versioning](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning)
+  for `server/discover`, the fallback to `initialize` and -32022;
+  [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
+  for the headers, `x-mcp-header` and cancelling by closing the stream;
+  [subscriptions](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/subscriptions)
+  for `subscriptions/listen`. The [stdio transport](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/5f5440bb26a62e2cf3440b92da5a667efa03b267/docs/specification/2026-07-28/basic/transports/stdio.mdx)
+  says a client SHOULD restart a server that exits unexpectedly, and that
+  requests in flight are lost. The 2025-11-25 [schema](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/38c84e9f93ad191d9eb26d92b945d17bd0efcaf3/schema/2025-11-25/schema.ts)
+  defines `resources/list`, `resources/read`, `prompts/list`, `prompts/get` and
+  `notifications/tools/list_changed`.
+- Claude Code: [MCP](https://code.claude.com/docs/en/mcp) lists the tools again
+  after `list_changed` and keeps the old list if that fails; `claude -p` starts
+  a stdio server again on the next tool call.
+- Official Python SDK, d7845c0: [client/stdio.py](https://github.com/modelcontextprotocol/python-sdk/blob/d7845c073a2b9ba5ab2817ecf93d3e45ef24cd14/src/mcp/client/stdio.py)
+  does not restart a server; a new client connects again.
+
+Read [mcp/](../agent/mcp/) for the client, [cli.py](../agent/cli.py) for the
+hook and `/prompt`, and
+[11_mcp.py](../examples/11_mcp.py) for the example. Next:
+[Phase 6: Context engineering](phase6-context-engineering.md); the
+[roadmap](../ROADMAP.md) lists the rest.

@@ -1,7 +1,7 @@
 """The Agent: the loop, with a session to record it and context control to keep it within the window.
 
-An `Agent` holds what stays the same between runs: model, client, tools and
-system prompt. Each run builds a `Loop` and, with a session, a `_ContextControl`
+An `Agent` holds what stays the same between runs: model, client, tools, system
+prompt and hooks. Each run builds a `Loop` and, with a session, a `_ContextControl`
 that the loop calls before every request.
 """
 
@@ -14,7 +14,7 @@ from agent.context.compaction import (CompactionPlan, compaction_marker, estimat
                                       summary_output_limit)
 from agent.context.session import Session
 from agent.errors import APIError, AgentError, ConfigError
-from agent.loop import Loop, Run, finish, with_done
+from agent.loop import Hook, Loop, Run, finish, with_done
 from agent.model.client import DEFAULT_MODEL, Client, ModelClient
 from agent.tools.registry import DEFAULT_TOOLS_PATH, Tool, ToolRegistry
 
@@ -40,13 +40,15 @@ class Agent:
         compact_at: float | None = 0.8,
         context_window: int | None = None,
         inbox: Callable[[], list[dict]] | None = None,
+        hooks: Iterable[Hook] = (),
     ):
         """`client` sends the requests; the default reads the environment.
         `compact_at` is the share of the context window at which a session is
         compacted before model requests and after a run (None turns it off).
         `context_window` overrides the size the API reports for the model.
         `inbox()` returns entries that arrived from outside the conversation, such
-        as `Subagents.finished`; they are stored before each model request."""
+        as `Subagents.finished`; they are stored before each model request.
+        `hooks` change each request and tool call of every run; see `Hook`."""
         if compact_at is not None and not 0 < compact_at <= 1:
             raise ValueError("compact_at must be a number in (0, 1] or None")
         if context_window is not None and context_window < 1:
@@ -54,6 +56,7 @@ class Agent:
         self.compact_at = compact_at
         self.context_window = context_window
         self.inbox = inbox
+        self.hooks = list(hooks)
         self.tools = tools if isinstance(tools, ToolRegistry) else ToolRegistry(tools)
         self.system_prompt = system_prompt
         self.model = model if model is not None else os.environ.get("OPENROUTER_MODEL", DEFAULT_MODEL)
@@ -85,8 +88,9 @@ class Agent:
         each completed batch is stored as soon as it exists. If the last stored
         request got no answer, a note saying so is stored before the input.
         `compact_after_run=False` skips the final compaction check; checks before
-        model requests still follow `compact_at`. `options` are those of `Loop`;
-        a `client` there replaces the agent's for this run, summaries included.
+        model requests still follow `compact_at`. `options` are those of `Loop`,
+        such as `context` for the hooks and tools; a `client` or `hooks` there
+        replaces the agent's for this run, a client for summaries too.
         """
         return finish(self._start({"role": "user", "content": prompt}, session, compact_after_run, stream=False,
                                   **options))
@@ -131,7 +135,8 @@ class Agent:
         loop = Loop(self.model, self.tools, stream=stream, client=client,
                     on_messages=session.add_items if session is not None else None,
                     prepare=control.prepare if control is not None else None,
-                    inbox=self.inbox, **options)
+                    recheck=control.recheck if control is not None else None,
+                    inbox=self.inbox, hooks=options.pop("hooks", self.hooks), **options)
         return self._steps(loop, user, session, control, compact_after_run)
 
     def _steps(self, loop: Loop, user: dict | None, session: Session | None, control: "_ContextControl | None",
@@ -146,7 +151,7 @@ class Agent:
             if control is not None and compact_after_run:
                 yield from control.after_run(run)
             return run
-        except (APIError, AgentError, KeyboardInterrupt) as error:
+        except (Exception, KeyboardInterrupt) as error:
             error.run = run  # the loop has set it already, unless the run ended and compaction failed
             raise
 
@@ -193,19 +198,48 @@ class _ContextControl:
         answered = next((model for model in reversed(run.models) if model), None)
         window = self.window(answered) if compact_at is not None else self.agent.context_window
         view = self.agent._messages(self.session.get_items(), window)
-        if (compact_at is not None and window and window not in self.gave_up
-                and self._size(view, run.usage) + self.output >= compact_at * window):
-            plan = self._plan(window)
-            if plan is not None:
-                yield {"type": "compacting"}
-                compacted, requested = self._try(run, window, plan)
-                if compacted:
-                    view = self.agent._messages(self.session.get_items(), window)
-                    if estimate_tokens(view) + self.definitions + self.output >= compact_at * window:
-                        self.gave_up.add(window)
-                elif requested:  # an unkept summary is not paid for again at this window
-                    self.gave_up.add(window)
+        self.checked = None  # the window and the size this request was checked at, for recheck()
+        if compact_at is not None and window:
+            size = self._size(view, run.usage) + self.output
+            if window not in self.gave_up and size >= compact_at * window:
+                compacted = yield from self._compact(run, window)
+                if compacted is not None:
+                    view, size = compacted, estimate_tokens(compacted) + self.definitions + self.output
+            self.checked = window, size
         self.sent, self.responses = view, len(run.usage)
+        return view
+
+    def recheck(self, run: AgentResult, request, sent: list[dict]) -> Generator[dict, None, list[dict] | None]:
+        """The loop's `recheck`, after the hooks changed the request: compact when what they added would
+        take it past `compact_at`, and return the view to build the request from again; None to keep it."""
+        if self.checked is None or self.checked[0] in self.gave_up:
+            return None
+        window, size = self.checked
+        added = (estimate_tokens(request.chat_messages()) - estimate_tokens(sent)
+                 + estimate_tokens(request.tools.definitions()) - self.definitions
+                 + _output_tokens(request.params) - self.output)
+        if added <= 0 or size + added < self.agent.compact_at * window:
+            return None
+        view = yield from self._compact(run, window, added)
+        if view is not None:
+            self.sent = view
+        return view
+
+    def _compact(self, run: AgentResult, window: int, extra: int = 0) -> Generator[dict, None, list[dict] | None]:
+        """Summarize the older history to fit `extra` more tokens besides; the new view, or None if none was
+        stored. A window where it did not help is not tried again during the run."""
+        plan = self._plan(window, extra=extra)
+        if plan is None:
+            return None
+        yield {"type": "compacting"}
+        compacted, requested = self._try(run, window, plan)
+        if not compacted:
+            if requested:  # an unkept summary is not paid for again at this window
+                self.gave_up.add(window)
+            return None
+        view = self.agent._messages(self.session.get_items(), window)
+        if estimate_tokens(view) + self.definitions + self.output + extra >= self.agent.compact_at * window:
+            self.gave_up.add(window)
         return view
 
     def after_run(self, run: AgentResult) -> Iterator[dict]:
@@ -258,8 +292,8 @@ class _ContextControl:
         run.compacted = run.compacted or compacted
         return compacted, True
 
-    def _plan(self, window: int | None, *, max_tokens: int | None = None) -> CompactionPlan | None:
-        reserve = estimate_tokens(self.agent._messages([], window)) + self.definitions + self.output
+    def _plan(self, window: int | None, *, max_tokens: int | None = None, extra: int = 0) -> CompactionPlan | None:
+        reserve = estimate_tokens(self.agent._messages([], window)) + self.definitions + self.output + extra
         return plan_compaction(self.session.get_items(), window, max_tokens=max_tokens, reserve_tokens=reserve)
 
     def _size(self, view: list[dict], usage: list) -> int:

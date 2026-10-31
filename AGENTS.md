@@ -30,18 +30,18 @@ agent/
   errors.py  messages.py  http.py   the vocabulary every layer shares
   model/      talk to the model: HTTP client, response parsing, streaming
   tools/      what the model can do: registry, web, shell/ with its sandboxes
-  mcp/        MCP servers over stdio or HTTP, whose tools join the registry
+  mcp/        MCP servers over stdio or HTTP: their tools, resources and prompts
   context/    what the model sees: session storage, compaction
   loop.py     one run: request, run the tool calls, feed the results back
   runtime.py  Agent: the loop, with a session and context control
-  ext/        built on the runtime: subagents, evaluation
+  ext/        built on the runtime: subagents, evaluation, memory
   cli.py      python -m agent
 ```
 
 A module imports only from layers listed before its own; `tests/test_layers.py`
 fails on an upward import or on a private name used across modules. A lower
 layer learns about a higher one only through the hooks it is given: the loop
-through `on_messages`, `prepare` and `inbox`, the runtime about subagents
+through `on_messages`, `prepare`, `recheck` and `inbox`, the runtime about subagents
 through their tools and `inbox`. `docs/design.md` says what each layer owns.
 
 ## Where checks belong
@@ -92,8 +92,24 @@ quickstart changes. Links to code are relative and must resolve.
   model, and no "Generated with" line in a pull request. The hook in
   `.agents/hooks/` refuses commits and pull requests that carry one.
 - Never commit `.env`, `sessions.db` or anything in `.venv`.
-- CI runs on GitHub's Ubuntu runners: the full suite with the real bubblewrap
-  and Docker sandboxes. Seatbelt is tested only when the suite runs on a Mac.
+
+## CI
+
+- `tests` (`.github/workflows/tests.yml`) runs on every pull request and on
+  `main` after each merge: the full suite with the real bubblewrap and Docker
+  sandboxes, then `verify.py --skip-tests` for the examples, the CLI and the
+  documentation links. A new push to a pull request cancels the run it
+  replaces. Seatbelt is tested only when the suite runs on a Mac.
+- `live eval` (`.github/workflows/live-eval.yml`) runs `examples.09_eval`
+  against a real model, only when started by hand, with the
+  `OPENROUTER_API_KEY` repository secret. The report and the trial records are
+  kept as the run's artifact.
+- Both run on GitHub's hosted Ubuntu runners, which are thrown away after each
+  run. The suite changes a kernel setting and runs Docker, and pull requests
+  may come from forks, so it never runs on a machine of ours. Add a
+  self-hosted runner only for work that needs one, such as a local model or a
+  GPU: give it a label of its own and start its jobs by hand or on a schedule
+  from `main`, never on `pull_request`.
 
 ## Review checklist
 

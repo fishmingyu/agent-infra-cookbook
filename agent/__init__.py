@@ -1,7 +1,7 @@
 """An agent runtime built from the standard library, in layers that only call down.
 
     cli                     python -m agent
-    ext/                    subagents, evaluation
+    ext/                    subagents, evaluation, memory
     runtime                 Agent: the loop, a session and context control
     loop                    request, run tool calls, feed results back
     model/  tools/  mcp/  context/
@@ -29,12 +29,12 @@ from agent.errors import (
 )
 from agent.model import (DEFAULT_MODEL, Client, ScriptedClient, StreamAccumulator, chat, chat_stream,
                          extract_response, iter_sse_data)
-from agent.tools import Tool, ToolRegistry
+from agent.tools import Tool, ToolRegistry, run_context
 from agent.tools.shell.command import command_tool
 from agent.tools.shell.sandbox import Policy, Sandbox, choose
 from agent.tools.web import BlockedAddressError, get_json, get_text, private_addresses_allowed
 from agent.context import JSONSession, Session, SQLiteSession
-from agent.loop import Run, run_agent, stream_agent
+from agent.loop import Hook, Request, Run, run_agent, stream_agent
 from agent.runtime import Agent, AgentResult
 
 __all__ = [
@@ -53,11 +53,13 @@ __all__ = [
     "ContextLimitExceeded",
     "DEFAULT_MODEL",
     "ExtractionError",
+    "Hook",
     "InternalServerError",
     "JSONSession",
     "MaxTurnsExceeded",
     "Policy",
     "RateLimitError",
+    "Request",
     "Run",
     "SQLiteSession",
     "Sandbox",
@@ -77,5 +79,6 @@ __all__ = [
     "load_env",
     "private_addresses_allowed",
     "run_agent",
+    "run_context",
     "stream_agent",
 ]

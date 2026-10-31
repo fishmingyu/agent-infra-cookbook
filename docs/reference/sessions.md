@@ -148,6 +148,12 @@ before model requests.
   estimated. Estimates count UTF-8 bytes / 3 (see below). A
   `max_tokens` or `max_completion_tokens` given to the run is added, since APIs
   count the requested output toward the context.
+- After the [hooks](../phase6-context-engineering.md) change the request, what
+  they added in messages and tool schemas is estimated and added to that size,
+  along with the change to `max_tokens` or `max_completion_tokens`.
+  If the sum passes the threshold, older history is summarized with that much
+  kept free, and the request is built again from the new view; the hooks run
+  again on it.
 - After the run, the size is the last request's reported prompt plus completion
   tokens.
 - The window is that of the model that answered last, so a router that picks a

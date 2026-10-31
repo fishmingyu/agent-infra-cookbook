@@ -1,17 +1,19 @@
 """The agent loop: request a response, run its tool calls, feed the results back, repeat.
 
 `run_agent()` runs to the end and `stream_agent()` yields what happens as events.
-Both drive one `Loop`, so equivalent responses leave equivalent history.
+Both drive one `Loop`, so equivalent responses leave equivalent history. A `Hook`
+changes what one request sends, or which tool calls run, without changing history.
 """
 
 from copy import deepcopy
 from dataclasses import dataclass, field
 import json
-from typing import Callable, Generator, Iterator
+from typing import Callable, Generator, Iterable, Iterator
 
 from agent.errors import APIError, AgentError, Cancelled, ExtractionError, MaxTurnsExceeded
-from agent.messages import model_messages
+from agent.messages import model_messages, notice
 from agent.model.client import Client, ModelClient
+from agent.model.output import check_schema, parse_output, response_format
 from agent.model.response import Response, respond
 from agent.tools.registry import ToolRegistry
 
@@ -25,6 +27,7 @@ class Run:
     models: list[str | None] = field(default_factory=list)  # the model that answered each one, which a router varies
     content: str | None = None  # the final answer
     reasoning: str | None = None
+    output: object = None  # the final answer decoded, when the run has an output schema
 
     @property
     def turns(self) -> int:
@@ -35,18 +38,72 @@ class Run:
         return self.models[-1] if self.models else None
 
 
+@dataclass
+class Request:
+    """One model request as hooks see it. A change lasts for this request only; the history stays as it was."""
+
+    system: str  # the system prompt; empty sends none
+    messages: list[dict]  # what the model will see of the conversation, as chat messages
+    tools: ToolRegistry  # the tools offered; a call to any other is answered as an unknown tool
+    model: str
+    params: dict  # join the request body, such as temperature or response_format
+    run: Run  # what the run has done so far
+    context: object = None  # what the caller passed as the run's `context`
+    system_message: dict | None = field(default=None, repr=False)  # the system message as given, sent unless changed
+
+    def chat_messages(self) -> list[dict]:
+        if self.system_message is not None and self.system_message["content"] == self.system:
+            return [self.system_message, *self.messages]  # as the caller wrote it, with any other fields
+        return [{"role": "system", "content": self.system}, *self.messages] if self.system else list(self.messages)
+
+
+class Hook:
+    """Change what a run sends and runs, but not what it records. Override the methods you need.
+
+        before_request(request)               the request to send: another system prompt, extra
+                                              messages, fewer tools, another model or more params
+        before_tool(name, arguments, request) None to go on, or the reason to refuse the call;
+                                              it sees the calls that would run, before approval
+        after_tool(call, message, request)    the tool message to record, such as one with secrets masked
+
+    `request` is the request whose response made the call. Hooks run in order, each
+    on what the one before returned. Build new lists and dicts instead of changing
+    those you are given, which may be the run's history. `arguments` are the model's,
+    decoded but not checked against the schema. A tool hook that raises refuses the
+    call, or replaces its result with the error, so the batch is still recorded; an
+    exception from `before_request` stops the run before that request.
+    """
+
+    def before_request(self, request: Request) -> Request:
+        return request
+
+    def before_tool(self, name: str, arguments: dict, request: Request) -> str | None:
+        return None
+
+    def after_tool(self, call: dict, message: dict, request: Request) -> dict:
+        return message
+
+
 class Loop:
     """The settings of a run: model, tools, budget, and the hooks a runtime plugs in.
 
     `max_turns` bounds model requests; no tools run after the last one. `approve(call)`
     decides whether a tool marked `needs_approval` runs. `cancel`, a threading.Event,
     stops the run from another thread: it is checked before each request and each
-    tool call. The hooks:
+    tool call. `hooks` are `Hook`s; they and the tools, through `run_context()`, see
+    `context`. With `output_schema`, a JSON schema, requests ask for an answer that
+    matches it, and one that does not is sent back with what is wrong, within
+    `max_turns`; the run's `output` holds the decoded answer. A runtime plugs in:
 
         inbox()          entries that arrived from outside the conversation, such as
                          subagent notices; they join the history before each request
         prepare(run)     a generator called before each request: it may yield events
-                         and returns the messages to send, such as a compacted view
+                         and returns the messages to send, such as a compacted view;
+                         hooks change what it returns
+        recheck(run, request, sent)
+                         a generator called after the hooks: it returns new messages
+                         to build the request from again, such as a view compacted
+                         for what the hooks added, or None to send it as it is
         on_messages(b)   each completed batch, as soon as it exists; its errors propagate
 
     Requests go through `client`: by default a `Client` that reads the environment,
@@ -56,7 +113,9 @@ class Loop:
 
     def __init__(self, model: str, tools: ToolRegistry, *, stream: bool, client: ModelClient | None = None,
                  max_turns: int = 10,
-                 approve: Callable[[dict], bool] | None = None, cancel=None, prepare: Callable | None = None,
+                 approve: Callable[[dict], bool] | None = None, cancel=None, hooks: Iterable[Hook] = (),
+                 context=None, output_schema: dict | None = None, prepare: Callable | None = None,
+                 recheck: Callable | None = None,
                  inbox: Callable[[], list[dict]] | None = None,
                  on_messages: Callable[[list[dict]], None] | None = None, **params):
         if max_turns < 1:
@@ -66,10 +125,13 @@ class Loop:
         self.model, self.tools, self.stream = model, tools, stream
         self.client = client if client is not None else Client()
         self.max_turns, self.approve, self.cancel = max_turns, approve, cancel
-        self.prepare, self.inbox, self.on_messages = prepare, inbox, on_messages
-        definitions = tools.definitions()
-        self.params = {**params, **({"tools": definitions} if definitions else {})}
-        self._asking = False  # an interrupt at an approval prompt means that call did not run
+        self.hooks, self.context, self.output_schema = list(hooks), context, output_schema
+        self.prepare, self.recheck, self.inbox, self.on_messages = prepare, recheck, inbox, on_messages
+        if output_schema is not None:
+            check_schema(output_schema)  # a reference the check cannot follow would let any answer pass
+            params.setdefault("response_format", response_format(output_schema))
+        self.params = params
+        self._stage: str | None = None  # "check" or "approval": an interrupt there means the call did not run
 
     def run(self, run: Run) -> Generator[dict, None, Run]:
         """Yield the run's events and return it finished; an error that stops it carries it as `run`."""
@@ -79,9 +141,24 @@ class Loop:
                 if self.inbox is not None:
                     self._commit(run, self.inbox())
                 sent = model_messages(run.messages) if self.prepare is None else (yield from self.prepare(run))
-                response = yield from self._respond(run, sent)
+                request = self._request(run, sent)
+                if self.recheck is not None:
+                    smaller = yield from self.recheck(run, request, sent)
+                    if smaller is not None:  # compacted for what the hooks added: build it again
+                        request = self._request(run, smaller)
+                response = yield from self._respond(run, request)
                 calls = response.tool_calls
                 if not calls:
+                    if self.output_schema is not None:
+                        try:
+                            run.output = parse_output(response.content, self.output_schema)
+                        except ValueError as error:  # the model answered, but not as asked: say what is wrong
+                            sent_back = notice(f"{OUTPUT_CHECK}{error}. {ANSWER_AGAIN}")
+                            self._commit(run, [response.message, sent_back])
+                            yield {"type": "output_rejected", "message": sent_back}  # the text so far was not it
+                            if turn == self.max_turns:
+                                raise MaxTurnsExceeded(self.max_turns) from error
+                            continue
                     self._commit(run, [response.message])
                     run.content, run.reasoning = response.content, response.reasoning
                     return run
@@ -89,17 +166,30 @@ class Loop:
                     raise MaxTurnsExceeded(self.max_turns, pending_calls=calls)
                 for call in calls:
                     yield {"type": "tool_call", "call": call}
-                batch = self._execute(run, response.message, calls)  # no yield until it is recorded
+                batch = self._execute(run, response.message, calls, request)  # no yield until it is recorded
                 for message in batch[1:]:
                     yield {"type": "tool_result", "message": message}
-        except (APIError, AgentError, KeyboardInterrupt) as error:
+        except (Exception, KeyboardInterrupt) as error:
             error.run = run
             raise
 
-    def _respond(self, run: Run, sent: list[dict]) -> Generator[dict, None, Response]:
+    def _request(self, run: Run, sent: list[dict]) -> Request:
+        """The request for the messages to send, as the hooks change it."""
+        system, first = "", None
+        if sent and sent[0]["role"] == "system" and isinstance(sent[0].get("content"), str):
+            system, first, sent = sent[0]["content"], sent[0], sent[1:]
+        request = Request(system, sent, self.tools, self.model, dict(self.params), run, self.context, first)
+        for hook in self.hooks:
+            request = hook.before_request(request)
+        return request
+
+    def _respond(self, run: Run, request: Request) -> Generator[dict, None, Response]:
         """Request one response, record its usage and model, and reject one the loop cannot use."""
+        definitions = request.tools.definitions()
+        params = {**request.params, **({"tools": definitions} if definitions else {})}
         try:
-            response = yield from respond(self.client, sent, self.model, stream=self.stream, **self.params)
+            response = yield from respond(self.client, request.chat_messages(), request.model, stream=self.stream,
+                                          **params)
         except (APIError, KeyboardInterrupt) as error:
             partial = getattr(error, "partial", None)
             if partial and partial.get("usage") is not None:
@@ -110,25 +200,46 @@ class Loop:
         _check_response(response)
         return response
 
-    def _execute(self, run: Run, message: dict, calls: list[dict]) -> list[dict]:
+    def _execute(self, run: Run, message: dict, calls: list[dict], request: Request) -> list[dict]:
         """Run the calls in order and record their batch, also when a stop cuts it short."""
         results = []
         try:
             for call in calls:
                 self._stop_if_cancelled("during a tool batch")
-                results.append(self.tools.execute(call, self._ask if self.approve is not None else None, self.cancel))
+                results.append(self._call(call, request))
         except (KeyboardInterrupt, Cancelled) as error:
             # Record what ran, so a resumed request neither repeats nor forgets it.
-            self._commit(run, [message, *results, *_unfinished(calls[len(results):], error, self._asking)])
+            self._commit(run, [message, *results, *_unfinished(calls[len(results):], error, self._stage)])
             raise
         batch = [message, *results]
         self._commit(run, batch)
         return batch
 
+    def _call(self, call: dict, request: Request) -> dict:
+        """Run one call with the tools the request offered, as the hooks allow, and return its message."""
+        def check(name: str, arguments: dict) -> str | None:
+            self._stage = "check"  # left set by Ctrl+C, which records that the call did not start
+            try:
+                reason = next((reason for hook in self.hooks
+                               if (reason := hook.before_tool(name, arguments, request)) is not None), None)
+            except Exception as error:  # a guard that fails lets nothing through
+                reason = f"the call could not be checked: {type(error).__name__}: {error}"
+            self._stage = None
+            return reason
+        message = request.tools.execute(call, self._ask if self.approve is not None else None, self.cancel,
+                                        check=check if self.hooks else None, context=self.context)
+        for hook in self.hooks:
+            try:
+                message = hook.after_tool(call, message, request)
+            except Exception as error:  # nor does a rewrite that fails, such as a mask for secrets
+                message = {"role": "tool", "tool_call_id": call["id"], "content": json.dumps({"error": {
+                    "type": type(error).__name__, "message": f"the result could not be checked: {error}"}})}
+        return message
+
     def _ask(self, call: dict) -> bool:
-        self._asking = True
+        self._stage = "approval"
         answer = self.approve(call)
-        self._asking = False
+        self._stage = None
         return answer
 
     def _commit(self, run: Run, batch: list[dict]) -> None:
@@ -199,18 +310,21 @@ def _check_response(response: Response) -> None:
             raise AgentError("model stopped without final answer text")
 
 
+OUTPUT_CHECK = "[Output check] "  # starts each notice about an answer that does not match the output schema
+ANSWER_AGAIN = "Answer again with only the JSON."
 INTERRUPTED = "the user interrupted the run on purpose while this call was running; it may have partially executed"
 AT_APPROVAL = "the user interrupted the run on purpose at this call's approval prompt; it did not run"
 NOT_STARTED = "the user interrupted the run on purpose before this call started; it did not run"
 CANCELLED = "the run was cancelled before this call started; it did not run"  # checked between calls
 
 
-def _unfinished(calls: list[dict], stop: BaseException, at_approval: bool) -> list[dict]:
-    """Tool messages for the calls a stop left without a result; the first is the one it caught."""
+def _unfinished(calls: list[dict], stop: BaseException, stage: str | None) -> list[dict]:
+    """Tool messages for the calls a stop left without a result; the first is the one it caught, at `stage`."""
     if isinstance(stop, Cancelled):
         kind, first, rest = "Cancelled", CANCELLED, CANCELLED
     else:
-        kind, first, rest = "Interrupted", AT_APPROVAL if at_approval else INTERRUPTED, NOT_STARTED
+        first = {"approval": AT_APPROVAL, "check": NOT_STARTED}.get(stage, INTERRUPTED)
+        kind, rest = "Interrupted", NOT_STARTED
     return [{"role": "tool", "tool_call_id": call["id"], "content": json.dumps(
         {"error": {"type": kind, "message": first if index == 0 else rest}})}
         for index, call in enumerate(calls)]

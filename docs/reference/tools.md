@@ -29,6 +29,17 @@ Call structure and distinct IDs are validated before execution. Tool functions
 are responsible for their own timeouts and any effects they perform. A long tool
 can poll `agent.tools.cancel_requested()`, which reports whether the run
 executing it was cancelled through its `cancel` event, and stop early.
+`agent.tools.run_context()` returns the `context` of the run executing the tool,
+such as the person it acts for; see the [loop reference](agent-loop.md#hooks)
+for what it returns outside a tool.
+
+`registry.only(names)` returns a registry of the named tools with the same result
+limit, for a [hook](../phase6-context-engineering.md) that offers fewer tools to
+one request; a name the registry does not know raises `ValueError`.
+`execute(call, approve, cancel, check=..., context=...)` asks `check(name,
+arguments)` about each call to a known tool with object arguments, before
+approval: a reason it returns answers the call with a `Refused` error. The loop
+passes its hooks' `before_tool` there.
 
 Every tool message is bounded before it reaches the conversation, including the
 errors for an unknown tool or invalid arguments, whose text comes from the
@@ -69,6 +80,25 @@ comments and templates, and preserves basic paragraph boundaries. It does not
 render a page, isolate an article, or evaluate CSS; navigation text can remain,
 and a source prefix may end before the main body. It reduces markup overhead,
 but is not a prompt-injection defense.
+
+For a subagent's approval, `Subagents` queues the question for the parent's
+thread. Cancelling the child overrides an approval that arrives at the same
+time; the pending tool does not start. See [subagent approvals](../phase5-subagents.md#approve-a-childs-calls).
+
+`McpServers.update(registry)` also refreshes a server whose first tool list was
+empty. Once it offers tools, a registry that excludes all of them stays narrowed.
+See [MCP tool changes](../phase5-mcp.md#what-a-server-goes-through).
+For HTTP MCP tools, OAuth sign-in and session renewal each have one retry;
+an expired token followed by an expired session can recover both in one call.
+
+## Long-term memory
+
+`Memory.tools()` supplies `remember(text)` and `forget(id)`; its hook shows saved
+facts to later requests in the same scope. See [Phase 6](../phase6-context-engineering.md#keep-facts-between-conversations).
+The version-1 JSON file holds `scopes` and a `next_id` counter shared by the
+scopes. The counter survives deletion and reload, so a stale `forget(id)` fails
+instead of deleting a replacement. Older files without a counter start above
+their highest saved id. A failed save changes neither facts nor the counter.
 
 ## Safety boundaries
 

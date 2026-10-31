@@ -821,11 +821,11 @@ def test_mcp_servers_offer_their_tools_and_each_call_asks(tmp_path, monkeypatch,
     monkeypatch.setattr("sys.stdin", StringIO("Count them.\ny\n/exit\n"))
     assert main(["--mcp", str(config)]) == 0
     out = capsys.readouterr().out
-    assert "MCP server example: 2 tools; each call needs approval" in out
+    assert "MCP server example: 2 tools, 1 resource, 1 prompt; each tool call needs approval" in out
     assert "Approve tool 1? [y/N] " in out and "[tool 1] mcp__example__word_count -> 3" in out
 
 
-def test_subagents_get_no_tool_that_always_needs_approval(tmp_path, monkeypatch, capsys):
+def test_a_subagents_call_that_needs_approval_is_asked_here_while_the_agent_waits(tmp_path, monkeypatch, capsys):
     server = Path(__file__).resolve().parent.parent / "examples" / "mcp_server.py"
     config = tmp_path / "mcp.json"
     config.write_text(json.dumps({"mcpServers": {"example": {"command": sys.executable, "args": [str(server)],
@@ -833,16 +833,17 @@ def test_subagents_get_no_tool_that_always_needs_approval(tmp_path, monkeypatch,
     parent = iter([calling("spawn_agent", {"agent": "general", "task": "Shout hi."}),
                    calling("wait_agent", {"id": "agent-1", "timeout": 5}),
                    '{"choices":[{"message":{"role":"assistant","content":"Done."},"finish_reason":"stop"}]}'])
-    offered = []
-    def child(**kwargs):
-        offered.extend(tool["function"]["name"] for tool in kwargs.get("tools", []))
-        return '{"choices":[{"message":{"role":"assistant","content":"HI"},"finish_reason":"stop"}]}'
+    child = iter([calling("mcp__example__shout", {"text": "hi"}),
+                  '{"choices":[{"message":{"role":"assistant","content":"HI"},"finish_reason":"stop"}]}'])
     monkeypatch.setattr("agent.model.client.chat_stream", streamed(lambda **kwargs: next(parent)))
-    monkeypatch.setattr("agent.model.client.chat", child)
-    monkeypatch.setattr("sys.stdin", StringIO("Delegate it.\n/exit\n"))
+    monkeypatch.setattr("agent.model.client.chat", lambda **kwargs: next(child))
+    monkeypatch.setattr("sys.stdin", StringIO("Delegate it.\ny\n/exit\n"))
     assert main(["--mcp", str(config), "--subagents"]) == 0
-    # word_count is read-only on a trusted server; shout always asks, so the child never sees it
-    assert "mcp__example__word_count" in offered and "mcp__example__shout" not in offered
+    out, err = capsys.readouterr()
+    # shout always asks; the child's call waits until wait_agent asks it here
+    assert '[agent-1] mcp__example__shout({"text": "hi"})' in out and "Approve agent-1's call? [y/N] " in out
+    assert "(Subagent agent-1 asks to run mcp__example__shout;" in err
+    assert '"status": "completed", "answer": "HI"' in out
 
 
 def test_a_bad_mcp_file_stops_the_cli_before_any_request(tmp_path, capsys):
@@ -850,3 +851,74 @@ def test_a_bad_mcp_file_stops_the_cli_before_any_request(tmp_path, capsys):
     config.write_text(json.dumps({"mcpServers": {"remote": {"type": "sse", "url": "https://example.com/sse"}}}))
     assert main(["--mcp", str(config)]) == 1
     assert "type 'sse' is not supported" in capsys.readouterr().err  # rejected before connecting
+
+
+def test_memory_flag_keeps_facts_between_starts(tmp_path, monkeypatch, capsys):
+    memory = tmp_path / "memory.json"
+    replies = iter([calling("remember", {"text": "The user's name is Ada."}),
+                    '{"choices":[{"message":{"role":"assistant","content":"Noted."},"finish_reason":"stop"}]}'])
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(lambda **kwargs: next(replies)))
+    monkeypatch.setattr("sys.stdin", StringIO("I am Ada.\ny\n/exit\n"))
+    assert main(["--memory", str(memory)]) == 0
+    out = capsys.readouterr().out
+    assert f"Memory {memory}: 0 saved; each save needs approval" in out and "Approve tool 1? [y/N] " in out
+    seen = []
+    def answer(messages, **kwargs):
+        seen.append(messages[0]["content"])
+        return '{"choices":[{"message":{"role":"assistant","content":"Hi Ada."},"finish_reason":"stop"}]}'
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(answer))
+    monkeypatch.setattr("sys.stdin", StringIO("Who am I?\n/exit\n"))
+    assert main(["--memory", str(memory)]) == 0
+    assert ": 1 saved" in capsys.readouterr().out and seen[0].endswith("[1] The user's name is Ada.")
+
+
+def test_prompt_lists_the_mcp_prompts_and_sends_one_filled_in(tmp_path, monkeypatch, capsys):
+    fake = Path(__file__).with_name("mcp_fake_server.py")
+    config = tmp_path / "mcp.json"
+    config.write_text(json.dumps({"mcpServers": {"fake": {"command": sys.executable, "args": [str(fake)]}}}))
+    sent = []
+    def answer(messages, **kwargs):
+        sent.append(messages[-1]["content"])
+        return '{"choices":[{"message":{"role":"assistant","content":"Looks fine."},"finish_reason":"stop"}]}'
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(answer))
+    monkeypatch.setattr("sys.stdin", StringIO("/prompt\n/prompt fake:review path=a.py\n/prompt fake:review\n/exit\n"))
+    assert main(["--mcp", str(config)]) == 0
+    out, err = capsys.readouterr()
+    assert "MCP server fake: 9 tools, 2 resources, 1 prompt" in out
+    assert "  fake:review(path)  Review a file" in out
+    assert sent == ["Review a.py.\n\n(assistant) Which parts?"] and "Agent> Looks fine." in out
+    assert "Error: MCP server fake: review needs a path" in err
+
+
+def test_prompt_without_mcp_servers_says_how_to_get_them(monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdin", StringIO("/prompt\n/exit\n"))
+    assert main([]) == 0
+    assert "No MCP servers: start with --mcp FILE" in capsys.readouterr().err
+
+
+def test_ctrl_c_at_a_subagents_prompt_while_the_chat_waits_rejects_it_and_the_chat_goes_on(monkeypatch, capsys):
+    asked = []
+    def interrupted(self):
+        asked.append(True)
+        if len(asked) == 1:
+            raise KeyboardInterrupt  # as at "Approve agent-1's call?"
+        return 0
+    monkeypatch.setattr("agent.ext.subagents.Subagents.ask_pending", interrupted)
+    monkeypatch.setattr("sys.stdin", StringIO("/exit\n"))
+    assert main(["--subagents"]) == 0
+    assert "Rejected." in capsys.readouterr().err and len(asked) == 2
+
+
+def test_a_form_an_mcp_server_asks_for_is_filled_in_here(tmp_path, monkeypatch, capsys):
+    fake = Path(__file__).with_name("mcp_fake_server.py")
+    config = tmp_path / "mcp.json"
+    config.write_text(json.dumps({"mcpServers": {"fake": {"command": sys.executable, "args": [str(fake)],
+                                                          "env": {"FAKE_MODERN": "1"}}}}))
+    replies = iter([calling("mcp__fake__needs_input", {}),
+                    '{"choices":[{"message":{"role":"assistant","content":"Done."},"finish_reason":"stop"}]}'])
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(lambda **kwargs: next(replies)))
+    monkeypatch.setattr("sys.stdin", StringIO("Go.\ny\ny\nAda\n/exit\n"))
+    assert main(["--mcp", str(config)]) == 0
+    out = capsys.readouterr().out
+    assert "[fake] Who are you?" in out and "Answer it? [y/N] " in out and "  name (string): " in out
+    assert "mcp__fake__needs_input -> hello Ada, state s1" in out

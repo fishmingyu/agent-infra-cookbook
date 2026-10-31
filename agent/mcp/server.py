@@ -1,10 +1,16 @@
-"""An MCP server's protocol, whatever carries it: the handshake, its tools, and requests matched by id.
+"""An MCP server's protocol, whatever carries it: the handshake, its tools, resources and prompts,
+and requests matched by id.
 
-`McpServer` performs the `initialize` handshake of MCP 2025-11-25, lists the
-server's tools and sends calls. Responses are matched to requests by id, so the
-parent agent and its subagents can share a server. Every request has a timeout;
-a timeout, the run's cancel event or Ctrl+C sends `notifications/cancelled`.
-A subclass carries the messages: see stdio.py and http.py.
+`McpServer` first asks `server/discover`, which a server of protocol 2026-07-28
+answers; such a server gets the protocol version and client details in the
+`_meta` of every request. Any other answer, or none, falls back to the
+`initialize` handshake of 2025-11-25 and earlier. It lists the server's tools
+and sends calls; it also lists and reads resources and prompts.
+Responses are matched to requests by id, so the parent agent and its subagents
+can share a server. Every request has a timeout; a timeout, the run's cancel
+event or Ctrl+C sends `notifications/cancelled`. A server that announces a new
+tool list is listed again by `refresh()`. A subclass carries the messages: see
+stdio.py and http.py.
 """
 
 from dataclasses import dataclass, field
@@ -15,12 +21,19 @@ import math
 import re
 import threading
 import time
+from typing import Callable
 
 from agent.errors import Cancelled
 from agent.tools.registry import Tool, cancel_requested
 
+MODERN_VERSION = "2026-07-28"  # per-request metadata and server/discover, no initialize
 PROTOCOL_VERSION = "2025-11-25"
 SUPPORTED_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")  # all speak initialize
+META = "io.modelcontextprotocol/"  # the prefix of the _meta keys 2026-07-28 defines
+UNSUPPORTED_VERSION = -32022  # a 2026-07-28 server's answer to a version it does not speak
+DISCOVER_WAIT = 5  # seconds a stdio server has to answer server/discover before initialize is tried
+INPUT_ROUNDS = 5  # times one request is sent again with the input a 2026-07-28 server asked for
+ASKS_INPUT = ("tools/call", "resources/read", "prompts/get")  # where such a server may ask for it
 CLIENT_INFO = {"name": "agent-infra-cookbook", "version": "0.1"}
 STARTUP_TIMEOUT = 30  # seconds for initialize and listing the tools
 CALL_TIMEOUT = 60  # seconds for one tool call
@@ -30,7 +43,21 @@ NAME_LIMIT = 64  # tool names the chat APIs accept: [A-Za-z0-9_-]{1,64}
 
 
 class McpError(Exception):
-    """The server answered with an error, timed out, or is not running."""
+    """The server answered with an error, timed out, or is not running; `code` is the JSON-RPC
+    code of an error answer, else None."""
+
+    def __init__(self, message: str, code: int | None = None):
+        super().__init__(message)
+        self.code = code
+
+
+class AuthorizationRequired(McpError):
+    """An HTTP server refused the request until the person signs in: `challenge` says what it needs,
+    `seen` is a digest of the Authorization header it refused."""
+
+    def __init__(self, message: str, challenge, seen: str | None = None):
+        super().__init__(message)
+        self.challenge, self.seen = challenge, seen
 
 
 class McpToolError(Exception):
@@ -62,13 +89,20 @@ class McpServer:
     read-only and not destructive then runs without asking. Otherwise every call
     needs approval, since annotations from an unknown server prove nothing.
 
+    `elicit(server, params)` answers a 2026-07-28 server that asks the person to
+    fill in a form (`elicitation/create`, form mode) before it can finish a call:
+    it returns `{"action": "accept", "content": {...}}`, or `"decline"` or
+    `"cancel"`. With it, the client says it can elicit; without it, such a call
+    fails. It runs in the thread that made the request.
+
     A subclass opens and closes the connection and sends messages: `_open()`,
     `close()`, `_running()`, `_send()`, and `_post()` when a request is sent
     differently; it hands each message it receives to `_dispatch()`.
     """
 
     def __init__(self, name: str, *, startup_timeout: float = STARTUP_TIMEOUT, call_timeout: float = CALL_TIMEOUT,
-                 trusted: bool = False, enabled_tools: list[str] | None = None, disabled_tools: list[str] = ()):
+                 trusted: bool = False, enabled_tools: list[str] | None = None, disabled_tools: list[str] = (),
+                 elicit: Callable[[str, dict], dict] | None = None):
         if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", name):
             raise ValueError(f"MCP server names use letters, digits, _ and -: {name!r}")
         for label, value in (("startup_timeout", startup_timeout), ("call_timeout", call_timeout)):
@@ -80,25 +114,50 @@ class McpServer:
             if not isinstance(names, (list, tuple)) or not all(isinstance(tool, str) for tool in names):
                 raise ValueError(f"MCP server {name} {label} must list tool names")
         self.name, self.startup_timeout, self.call_timeout, self.trusted = name, startup_timeout, call_timeout, trusted
+        self.elicit = elicit
         self.enabled_tools = None if enabled_tools is None else set(enabled_tools)
         self.disabled_tools = set(disabled_tools)
         self.server_info: dict = {}
+        self.capabilities: dict = {}  # what the server said it offers: tools, resources, prompts
         self.protocol_version: str | None = None
+        self.modern = False  # the server speaks 2026-07-28, so every request carries the metadata
+        self.legacy = False  # it did not answer server/discover: a restart goes straight to initialize
+        self.changed = False  # the server announced a new tool list that refresh() has not fetched yet
+        self.offered: set[str] = set()  # every registry name tools() has given, to replace on an update
+        self.started_with: set[str] = set()  # the names it offered when it started
+        self._starting = False  # in start(), which signs in itself, outside the startup deadline
         self._ids = itertools.count(1)
         self._pending: dict[int, Pending] = {}
         self._lock = threading.Lock()  # guards the pending table, and a stdio server's stdin
         self._listed: list[dict] = []
 
     def start(self) -> None:
-        """Connect, perform the handshake and list the tools, within `startup_timeout`."""
+        """Connect, learn the server's protocol and list the tools, within `startup_timeout`."""
         self._open()
-        deadline = time.monotonic() + self.startup_timeout
+        self._starting = True
         try:
-            self._initialize(self.startup_timeout)
-            self._listed = self._list_tools(deadline)
+            try:
+                self._connect(time.monotonic() + self.startup_timeout)
+            except AuthorizationRequired as needed:
+                if not self._sign_in(needed):
+                    raise
+                self._connect(time.monotonic() + self.startup_timeout)  # the person's time is not the server's
         except BaseException:
             self.close()
             raise
+        finally:
+            self._starting = False
+        self.started_with = {tool.name for tool in self.tools()}
+
+    def _sign_in(self, needed: AuthorizationRequired) -> bool:
+        """Let the person sign in, as `needed` asks; False when this server cannot."""
+        return False
+
+    def _connect(self, deadline: float) -> None:
+        """Learn the server's protocol and list its tools, once the connection is open."""
+        self._handshake(deadline)
+        self._listed = self._list_tools(deadline)
+        self._listen()
 
     def tools(self) -> list[Tool]:
         """The server's tools as registry tools, named mcp__<server>__<tool>."""
@@ -106,11 +165,56 @@ class McpServer:
                   if (self.enabled_tools is None or tool["name"] in self.enabled_tools)
                   and tool["name"] not in self.disabled_tools]
         names: set[str] = set()
-        return [self._adapt(tool, names) for tool in listed]
+        tools = [self._adapt(tool, names) for tool in listed]
+        self.offered |= {tool.name for tool in tools}
+        return tools
+
+    def refresh(self) -> bool:
+        """List the tools again if the server announced a change; on failure keep the old list.
+
+        Returns whether the list was fetched again.
+        """
+        if not self.changed:
+            return False
+        self.changed = False
+        try:
+            self._listed = self._list_tools(time.monotonic() + self.startup_timeout)
+        except McpError:
+            self.changed = True  # try again next time
+            return False
+        except BaseException:  # Ctrl+C or a cancelled run: the change is still to be fetched
+            self.changed = True
+            raise
+        return True
+
+    def resources(self) -> list[dict]:
+        """The server's resources, `{"uri", "name", ...}` each; none when it offers none."""
+        if "resources" not in self.capabilities:
+            return []
+        return self._list_all("resources/list", "resources", time.monotonic() + self.startup_timeout)
+
+    def read_resource(self, uri: str) -> str:
+        """A resource's contents as text: text as it is, binary contents as short placeholders."""
+        result = self._answered("resources/read", {"uri": uri})
+        return "\n".join(_block_text({"type": "resource", "resource": content})
+                         for content in result.get("contents") or [] if isinstance(content, dict))
+
+    def prompts(self) -> list[dict]:
+        """The server's prompts, `{"name", "description", "arguments": [...]}` each; none when it offers none."""
+        if "prompts" not in self.capabilities:
+            return []
+        return self._list_all("prompts/list", "prompts", time.monotonic() + self.startup_timeout)
+
+    def get_prompt(self, name: str, arguments: dict[str, str] | None = None) -> list[dict]:
+        """A prompt filled in with `arguments`, as messages `{"role": "user" or "assistant", "content": text}`."""
+        result = self._answered("prompts/get", {"name": name, "arguments": arguments or {}})
+        return [{"role": "assistant" if message.get("role") == "assistant" else "user",
+                 "content": _block_text(message.get("content") if isinstance(message.get("content"), dict) else {})}
+                for message in result.get("messages") or [] if isinstance(message, dict)]
 
     def call(self, tool: str, arguments: dict) -> str:
         """Call a tool and return its result as text; raise McpToolError when the tool reports one."""
-        result = self._request("tools/call", {"name": tool, "arguments": arguments}, timeout=self.call_timeout)
+        result = self._answered("tools/call", {"name": tool, "arguments": arguments})
         text = result_text(result)
         if result.get("isError") is True:
             raise McpToolError(text or "the tool reported an error")
@@ -141,34 +245,128 @@ class McpServer:
 
     # ---- requests and responses ----
 
+    discover_wait: float | None = DISCOVER_WAIT  # None: all of startup_timeout
+
+    def _handshake(self, deadline: float) -> None:
+        """Ask `server/discover`; a server that does not answer it with a discover result speaks an
+        `initialize` version, which later connections, such as a restart, go to straight away."""
+        self.modern = False
+        if not self.legacy:
+            left = deadline - time.monotonic()
+            try:
+                result = self._request("server/discover", {}, timeout=min(self.discover_wait or left, left))
+            except AuthorizationRequired:
+                raise  # not an older server: one this person may not use yet
+            except McpError as error:
+                if error.code == UNSUPPORTED_VERSION:  # a 2026-07-28 server, without a version we speak
+                    raise McpError(f"MCP server {self.name} does not speak protocol {MODERN_VERSION}: "
+                                   f"{error}") from None
+                result = {}
+            versions = result.get("supportedVersions")
+            if isinstance(versions, list):
+                return self._discovered(result, versions)
+            self.legacy = True
+        if not self._running():  # a server that ended on server/discover: start it once more for initialize
+            self._reopen()
+        self._initialize(max(deadline - time.monotonic(), POLL))
+
+    def _discovered(self, result: dict, versions: list) -> None:
+        """Take a discover result: the server speaks 2026-07-28, or none of the versions this client does."""
+        if MODERN_VERSION not in versions:
+            raise McpError(f"MCP server {self.name} speaks protocols {versions}; this client supports "
+                           f"{', '.join((MODERN_VERSION, *SUPPORTED_VERSIONS))}")
+        meta = result.get("_meta") if isinstance(result.get("_meta"), dict) else {}
+        capabilities = result.get("capabilities")
+        self.modern, self.protocol_version = True, MODERN_VERSION
+        self.capabilities = capabilities if isinstance(capabilities, dict) else {}
+        self.server_info = meta.get(META + "serverInfo") if isinstance(meta.get(META + "serverInfo"), dict) else {}
+
+    def _reopen(self) -> None:
+        """Open the connection again, after the server ended it on `server/discover`."""
+        raise McpError(f"MCP server {self.name} is not running{self._log_tail()}")
+
+    def _meta(self) -> dict:
+        """What every 2026-07-28 request carries in `params._meta`: the form elicitation `elicit` offers, if any."""
+        capabilities = {"elicitation": {"form": {}}} if self.elicit is not None else {}
+        return {META + "protocolVersion": MODERN_VERSION, META + "clientCapabilities": capabilities,
+                META + "clientInfo": CLIENT_INFO}
+
+    def _answered(self, method: str, params: dict) -> dict:
+        """The result of a request a 2026-07-28 server may answer by asking for input first: each time it
+        asks, the person answers through `elicit`, and the request is sent again with the answers."""
+        for _ in range(INPUT_ROUNDS + 1):
+            result = self._request(method, params, timeout=self.call_timeout)
+            if result.get("resultType") != "input_required":
+                return result
+            params = {key: value for key, value in params.items() if key not in ("inputResponses", "requestState")}
+            params["inputResponses"] = self._inputs(method, result)
+            if "requestState" in result:  # echoed exactly, never read
+                params["requestState"] = result["requestState"]
+        raise McpError(f"MCP server {self.name} asked for input to {method} more than {INPUT_ROUNDS} times")
+
+    def _inputs(self, method: str, result: dict) -> dict:
+        """The answers to what an input_required result asks for; McpError for anything but a form to elicit."""
+        asked = result.get("inputRequests") or {}
+        if not isinstance(asked, dict):
+            raise McpError(f"MCP server {self.name} asked for input to {method} in a form this client cannot read")
+        answers = {}
+        for key, request in asked.items():
+            params = request.get("params") if isinstance(request, dict) else None
+            params = params if isinstance(params, dict) else {}
+            if (self.elicit is None or request.get("method") != "elicitation/create"
+                    or params.get("mode", "form") != "form"):
+                raise McpError(f"MCP server {self.name} asked for input to {method}, such as sampling or "
+                               "elicitation, which this client does not provide")
+            answers[key] = self.elicit(self.name, params)
+        return answers
+
+    def _listen(self) -> None:
+        """Ask a 2026-07-28 server that can announce new tool lists to do so, on a request it answers
+        only when it stops; the announcements reach `_dispatch()`. An older stdio server announces
+        without being asked."""
+        if not self.modern or not (self.capabilities.get("tools") or {}).get("listChanged"):
+            return
+        with self._lock:
+            id = next(self._ids)
+        self._send({"jsonrpc": "2.0", "id": id, "method": "subscriptions/listen",
+                    "params": {"notifications": {"toolsListChanged": True}, "_meta": self._meta()}})
+
     def _initialize(self, timeout: float) -> None:
         result = self._request("initialize", {
             "protocolVersion": PROTOCOL_VERSION, "capabilities": {}, "clientInfo": CLIENT_INFO,
         }, timeout=timeout)
         if result.get("protocolVersion") not in SUPPORTED_VERSIONS:
             raise McpError(f"MCP server {self.name} speaks protocol {result.get('protocolVersion')!r}; "
-                           f"this client supports {', '.join(SUPPORTED_VERSIONS)}")
+                           f"this client supports {', '.join((MODERN_VERSION, *SUPPORTED_VERSIONS))}")
         self.protocol_version, self.server_info = result["protocolVersion"], result.get("serverInfo") or {}
+        capabilities = result.get("capabilities")
+        self.capabilities = capabilities if isinstance(capabilities, dict) else {}
         self._send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
     def _list_tools(self, deadline: float) -> list[dict]:
-        tools, cursor = [], None
+        return self._list_all("tools/list", "tools", deadline)
+
+    def _list_all(self, method: str, key: str, deadline: float) -> list[dict]:
+        """Every page of a list, such as tools/list: the entries that have a name, or a uri for resources."""
+        entries, cursor, field = [], None, "uri" if key == "resources" else "name"
         while True:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                raise McpError(f"MCP server {self.name} did not list its tools within {self.startup_timeout} s")
-            result = self._request("tools/list", {"cursor": cursor} if cursor else {}, timeout=remaining)
-            for tool in result.get("tools") or []:
-                if isinstance(tool, dict) and isinstance(tool.get("name"), str):
-                    tools.append(tool)
+                raise McpError(f"MCP server {self.name} did not list its {key} within {self.startup_timeout} s")
+            result = self._request(method, {"cursor": cursor} if cursor else {}, timeout=remaining)
+            for entry in result.get(key) or []:
+                if isinstance(entry, dict) and isinstance(entry.get(field), str):
+                    entries.append(entry)
             cursor = result.get("nextCursor")
             if not cursor:
-                return tools
+                return entries
 
     def _request(self, method: str, params: dict, *, timeout: float) -> dict:
         """Send a request and wait for its result, watching the timeout and the run's cancel event."""
         if not self._running():
             raise McpError(f"MCP server {self.name} is not running{self._log_tail()}")
+        if self.modern or method == "server/discover":
+            params = {**params, "_meta": {**(params.get("_meta") or {}), **self._meta()}}
         pending = Pending()
         with self._lock:
             id = next(self._ids)
@@ -182,7 +380,7 @@ class McpServer:
                     raise Cancelled(f"the run was cancelled while {self.name} handled {method}")
                 if time.monotonic() >= deadline:
                     self._cancel(id, "timed out")
-                    raise McpError(f"MCP server {self.name} did not answer {method} within {timeout:g} s")
+                    raise McpError(f"MCP server {self.name} did not answer {method} within {timeout:.3g} s")
         except KeyboardInterrupt:
             self._cancel(id, "interrupted by the user")
             raise
@@ -194,10 +392,17 @@ class McpServer:
         message = pending.message
         if "error" in message:
             error = message["error"] if isinstance(message["error"], dict) else {}
-            raise McpError(f"MCP server {self.name}: {error.get('message', 'error')} (code {error.get('code')})")
+            code = error.get("code") if type(error.get("code")) is int else None
+            raise McpError(f"MCP server {self.name}: {error.get('message', 'error')} (code {error.get('code')})", code)
         if "result" not in message:
             raise McpError(f"MCP server {self.name} sent no result")
-        return message["result"] if isinstance(message["result"], dict) else {}
+        result = message["result"] if isinstance(message["result"], dict) else {}
+        kind = result.get("resultType", "complete")  # 2026-07-28 names the kind of every result
+        if kind == "input_required" and method not in ASKS_INPUT:
+            raise McpError(f"MCP server {self.name} asked for input to {method}, which it may not")
+        if kind not in ("complete", "input_required"):
+            raise McpError(f"MCP server {self.name} answered {method} with a result of unknown type {kind!r}")
+        return result
 
     def _cancel(self, id: int, reason: str) -> None:
         try:  # briefly: after Ctrl+C, a slow server must not hold the user
@@ -207,8 +412,11 @@ class McpServer:
             pass  # the server is gone, so nothing is left to cancel
 
     def _dispatch(self, message: dict) -> None:
-        """Hand a response to its request; answer a request from the server, which this client does not serve."""
-        if "method" in message and "id" in message:  # sampling, roots, elicitation: not offered
+        """Hand a response to its request; answer a request from the server, which this client does not serve;
+        note a new tool list."""
+        if message.get("method") == "notifications/tools/list_changed" and "id" not in message:
+            self.changed = True
+        elif "method" in message and "id" in message:  # sampling, roots, elicitation: not offered
             try:
                 self._send({"jsonrpc": "2.0", "id": message["id"],
                             "error": {"code": -32601, "message": f"{message['method']} is not supported"}})
@@ -252,21 +460,23 @@ def tool_name(server: str, tool: str, used: set[str]) -> str:
 def result_text(result: dict) -> str:
     """A tool result as text: text blocks as they are, other blocks as short placeholders, and
     `structuredContent` as JSON when there are no blocks."""
-    parts = []
-    for block in result.get("content") or []:
-        if not isinstance(block, dict):
-            continue
-        kind = block.get("type")
-        if kind == "text" and isinstance(block.get("text"), str):
-            parts.append(block["text"])
-        elif kind == "resource" and isinstance(block.get("resource"), dict):
-            resource = block["resource"]
-            parts.append(resource["text"] if isinstance(resource.get("text"), str)
-                         else f"[binary resource {resource.get('uri', '')}]")
-        elif kind == "resource_link":
-            parts.append(f"[resource link {block.get('uri', '')}]")
-        elif kind in ("image", "audio"):
-            parts.append(f"[{kind} {block.get('mimeType', '')}: not shown to the model]")
+    parts = [text for block in result.get("content") or [] if isinstance(block, dict) if (text := _block_text(block))]
     if not parts and result.get("structuredContent") is not None:
         return json.dumps(result["structuredContent"], ensure_ascii=False)
     return "\n".join(parts)
+
+
+def _block_text(block: dict) -> str:
+    """One content block as text; what the model cannot read becomes a short placeholder, an unknown kind ""."""
+    kind = block.get("type")
+    if kind == "text" and isinstance(block.get("text"), str):
+        return block["text"]
+    if kind == "resource" and isinstance(block.get("resource"), dict):
+        resource = block["resource"]
+        return (resource["text"] if isinstance(resource.get("text"), str)
+                else f"[binary resource {resource.get('uri', '')}]")
+    if kind == "resource_link":
+        return f"[resource link {block.get('uri', '')}]"
+    if kind in ("image", "audio"):
+        return f"[{kind} {block.get('mimeType', '')}: not shown to the model]"
+    return ""
