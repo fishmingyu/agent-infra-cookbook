@@ -9,7 +9,7 @@ import time
 
 import pytest
 
-from agent import Agent, Cancelled, ConfigError, ToolRegistry
+from agent import Agent, Cancelled, ConfigError, Tool, ToolRegistry
 from agent.mcp import HttpServer, McpError, McpServers, StdioServer, tool_name
 from agent.model.client import ScriptedClient
 
@@ -107,13 +107,145 @@ def test_the_runs_cancel_event_stops_a_call(started, tmp_path):
     assert any(m.get("method") == "notifications/cancelled" for m in logged(log))
 
 
-def test_a_crashed_server_fails_its_call_and_the_next(started):
-    server = started()
+def test_a_crashed_server_fails_its_call_and_is_started_again_for_the_next(started, tmp_path):
+    server = started(env={"FAKE_LOG": tmp_path / "log"})
     with pytest.raises(McpError, match="exited; its stderr ends: fake server starting"):
         server.call("crash", {})
     time.sleep(0.1)
+    assert server.call("echo", {"text": "hi"}) == "hi" and server.restarts == 1
+    assert [m.get("method") for m in logged(tmp_path / "log")].count("initialize") == 2
+    assert server.changed  # its tools are listed again on the next refresh()
+
+
+def test_a_server_that_keeps_crashing_is_given_up(started):
+    server = started(max_restarts=1)
+    for _ in range(2):
+        with pytest.raises(McpError, match="exited"):
+            server.call("crash", {})
+        time.sleep(0.1)
     with pytest.raises(McpError, match="not running"):
         server.call("echo", {"text": "hi"})
+
+
+def test_a_restart_that_fails_after_its_handshake_neither_hangs_nor_ends_the_server(started, tmp_path):
+    server = started(env={"FAKE_STARTS": tmp_path / "starts"})
+    with pytest.raises(McpError, match="exited"):
+        server.call("crash", {})
+    time.sleep(0.1)
+    with pytest.raises(McpError):  # the second process exits after initialize, while it is listed
+        server.call("echo", {"text": "hi"})
+    time.sleep(0.3)
+    assert server.call("echo", {"text": "again"}) == "again" and server.restarts == 2
+
+
+def test_requests_wait_until_a_restart_has_shaken_hands(started, tmp_path):
+    log = tmp_path / "log"
+    server = started(env={"FAKE_LOG": log})
+    with pytest.raises(McpError, match="exited"):
+        server.call("crash", {})
+    time.sleep(0.1)
+    log.write_text("")
+    threads = [threading.Thread(target=server.call, args=("echo", {"text": str(n)})) for n in range(3)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(5)
+    methods = [message.get("method") for message in logged(log)]
+    assert methods[:3] == ["initialize", "notifications/initialized", "tools/list"]
+    assert methods.count("tools/call") == 3 and methods.count("initialize") == 1 and server.restarts == 1
+
+
+def test_a_closed_server_is_not_started_again(started):
+    server = started()
+    server.close()
+    with pytest.raises(McpError, match="not running"):
+        server.call("echo", {"text": "hi"})
+
+
+def test_a_new_tool_list_is_fetched_on_refresh(started):
+    server = started()
+    assert server.call("grow", {}) == "grown"
+    deadline = time.monotonic() + 5
+    while not server.changed and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert server.refresh() and not server.changed and "mcp__fake__added" in by_name(server)
+    assert not server.refresh()  # nothing new since
+
+
+def test_update_keeps_a_registry_that_offers_fewer_tools_narrow(started):
+    server = started()
+    narrow = ToolRegistry([tool for tool in server.tools() if tool.name == "mcp__fake__echo"])  # from the server
+    servers = McpServers([server])
+    server.call("grow", {})
+    time.sleep(0.2)
+    assert [tool.name for tool in servers.update(narrow)] == ["mcp__fake__echo"]
+
+
+def test_update_puts_the_servers_current_tools_in_a_registry(started):
+    servers = McpServers([started()])
+    registry = ToolRegistry([Tool("own", "Own", {}, lambda: "own"), *servers.tools()])
+    assert "mcp__fake__added" not in {tool.name for tool in servers.update(registry)}
+    servers.servers[0].call("grow", {})
+    time.sleep(0.2)
+    updated = {tool.name for tool in servers.update(registry)}
+    assert {"own", "mcp__fake__echo", "mcp__fake__added"} <= updated
+    assert len(updated) == len(registry.definitions()) + 1
+
+
+def test_update_can_acquire_the_first_tools_of_an_initially_empty_server(started):
+    server = started(env={"FAKE_EMPTY": "1"})
+    servers = McpServers([server])
+    registry = ToolRegistry(servers.tools())
+    assert registry.definitions() == []
+    server.call("grow", {})
+    updated = servers.update(registry)
+    assert [tool.name for tool in updated] == ["mcp__fake__added"]
+    assert [tool.name for tool in servers.update(updated)] == ["mcp__fake__added"]
+    assert list(servers.update(updated.only([]))) == []  # explicit removal stays in force
+
+
+def test_resources_are_listed_and_read(started):
+    server = started()
+    assert [resource["uri"] for resource in server.resources()] == ["note://readme", "note://logo"]
+    assert server.read_resource("note://readme") == "Read me first."
+    assert server.read_resource("note://logo") == "[binary resource note://logo]"
+    with pytest.raises(McpError, match="no resource note://missing"):
+        server.read_resource("note://missing")
+
+
+def test_the_model_reads_resources_through_two_tools(started):
+    servers = McpServers([started(trusted=True)])
+    tools = ToolRegistry(servers.resource_tools())
+    def call(name, arguments):
+        message = tools.execute({"id": "1", "type": "function", "function": {
+            "name": name, "arguments": json.dumps(arguments)}}, lambda call: True)  # asked only when unknown
+        return message["content"]
+    listed = json.loads(call("list_mcp_resources", {}))
+    assert listed[0] == {"server": "fake", "uri": "note://readme", "name": "readme", "mimeType": "text/plain"}
+    assert call("read_mcp_resource", {"server": "fake", "uri": "note://readme"}) == "Read me first."
+    assert "no MCP server other offers resources" in call("read_mcp_resource", {"server": "other", "uri": "x"})
+
+
+def test_an_untrusted_servers_resources_are_read_only_after_approval(started):
+    tools = ToolRegistry(McpServers([started()]).resource_tools())
+    message = tools.execute({"id": "1", "type": "function", "function": {
+        "name": "read_mcp_resource", "arguments": json.dumps({"server": "fake", "uri": "note://readme"})}})
+    assert json.loads(message["content"])["error"]["type"] == "Rejected"
+
+
+def test_a_server_without_resources_or_prompts_offers_none(started):
+    servers = McpServers([started(env={"FAKE_PLAIN": 1})])
+    assert servers.resource_tools() == [] and servers.prompts() == []
+
+
+def test_prompts_are_listed_and_filled_in(started):
+    servers = McpServers([started()])
+    assert servers.prompts() == [("fake", {"name": "review", "description": "Review a file",
+                                           "arguments": [{"name": "path", "required": True}]})]
+    assert servers.get_prompt("fake", "review", {"path": "a.py"}) == [
+        {"role": "user", "content": "Review a.py."}, {"role": "assistant", "content": "Which parts?"}]
+    with pytest.raises(McpError, match="review needs a path"):
+        servers.get_prompt("fake", "review")
 
 
 def test_requests_from_the_server_are_answered_as_unsupported(started):

@@ -175,15 +175,19 @@ MCP_OUTPUT = """\
 server: example 1.0, protocol 2025-11-25
 tool: mcp__example__word_count
 tool: mcp__example__shout  (asks first)
+resource: note://style  How answers should read
+prompt count: 'How many words: the quick brown fox'
 asked to approve: ['mcp__example__shout']
 ---- conversation ----
+{"role": "assistant", "content": null, "tool_calls": [{"id": "read_mcp_resource", "type": "function", "function": {"name": "read_mcp_resource", "arguments": "{\\"server\\": \\"example\\", \\"uri\\": \\"note://style\\"}"}}]}
+{"role": "tool", "tool_call_id": "read_mcp_resource", "content": "Answer in one sentence. Name the numbers you used."}
 {"role": "assistant", "content": null, "tool_calls": [{"id": "mcp__example__word_count", "type": "function", "function": {"name": "mcp__example__word_count", "arguments": "{\\"text\\": \\"the quick brown fox\\"}"}}, {"id": "mcp__example__shout", "type": "function", "function": {"name": "mcp__example__shout", "arguments": "{\\"text\\": \\"done\\"}"}}]}
 {"role": "tool", "tool_call_id": "mcp__example__word_count", "content": "4"}
 {"role": "tool", "tool_call_id": "mcp__example__shout", "content": "DONE"}
 {"role": "assistant", "content": "The text has 4 words, and the server shouted DONE."}
 ---- final answer ----
 content:        The text has 4 words, and the server shouted DONE.
-model turns:    2
+model turns:    3
 ---- task summary ----
 model:          offline
 finish_reason:  stop

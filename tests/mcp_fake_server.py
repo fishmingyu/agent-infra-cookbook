@@ -4,6 +4,8 @@ FAKE_LOG      append every message received, as a JSON line
 FAKE_PAGE     list the tools in pages of this size
 FAKE_VERSION  the protocol version to answer initialize with
 FAKE_SILENT   never answer initialize
+FAKE_PLAIN    offer tools only, no resources or prompts
+FAKE_STARTS   count each start in this file; the second exits right after answering initialize
 """
 
 import json
@@ -24,7 +26,18 @@ TOOLS = [
     {"name": "get.user", "description": "A name with a dot", "inputSchema": {"type": "object"}},
     {"name": "x" * 80, "inputSchema": {"type": "object"}},
 ]
+RESOURCES = [{"uri": "note://readme", "name": "readme", "mimeType": "text/plain"},
+             {"uri": "note://logo", "name": "logo", "mimeType": "image/png"}]
+if os.environ.get("FAKE_EMPTY"):
+    TOOLS = []
+PROMPTS = [{"name": "review", "description": "Review a file", "arguments": [{"name": "path", "required": True}]}]
 write_lock = threading.Lock()
+STARTS = 0
+if os.environ.get("FAKE_STARTS"):
+    with open(os.environ["FAKE_STARTS"], "a+", encoding="utf-8") as counter:
+        counter.write("start\n")
+    with open(os.environ["FAKE_STARTS"], encoding="utf-8") as counter:
+        STARTS = len(counter.readlines())
 asked: dict = {}
 
 
@@ -62,6 +75,10 @@ def call(id, name: str, arguments: dict) -> None:
                                 {"type": "image", "data": "AAAA", "mimeType": "image/png"}]})
     elif name == "data":
         result(id, {"content": [], "structuredContent": {"rows": 2}})
+    elif name == "grow":  # offer one more tool, and say so
+        TOOLS.append({"name": "added", "inputSchema": {"type": "object"}})
+        send({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
+        result(id, text("grown"))
     elif name == "environ":  # not listed: the names of the variables this server was given
         result(id, text(json.dumps(sorted(os.environ))))
     else:
@@ -76,8 +93,14 @@ def handle(message: dict) -> None:
     elif method == "initialize":
         if os.environ.get("FAKE_SILENT"):
             return
+        capabilities = {"tools": {"listChanged": True}}
+        if not os.environ.get("FAKE_PLAIN"):
+            capabilities |= {"resources": {}, "prompts": {}}
         result(id, {"protocolVersion": os.environ.get("FAKE_VERSION", message["params"]["protocolVersion"]),
-                    "capabilities": {"tools": {}}, "serverInfo": {"name": "fake", "version": "1"}})
+                    "capabilities": capabilities, "serverInfo": {"name": "fake", "version": "1"}})
+        if STARTS == 2:  # a restart that fails after its handshake
+            time.sleep(0.2)
+            os._exit(4)
     elif method == "tools/list":
         size = int(os.environ.get("FAKE_PAGE", len(TOOLS)))
         start = int((message.get("params") or {}).get("cursor") or 0)
@@ -85,6 +108,25 @@ def handle(message: dict) -> None:
         if start + size < len(TOOLS):
             page["nextCursor"] = str(start + size)
         result(id, page)
+    elif method == "resources/list":
+        result(id, {"resources": RESOURCES})
+    elif method == "resources/read":
+        uri = message["params"]["uri"]
+        if uri == "note://readme":
+            result(id, {"contents": [{"uri": uri, "mimeType": "text/plain", "text": "Read me first."}]})
+        elif uri == "note://logo":
+            result(id, {"contents": [{"uri": uri, "mimeType": "image/png", "blob": "AAAA"}]})
+        else:
+            send({"jsonrpc": "2.0", "id": id, "error": {"code": -32002, "message": f"no resource {uri}"}})
+    elif method == "prompts/list":
+        result(id, {"prompts": PROMPTS})
+    elif method == "prompts/get":
+        path = (message["params"].get("arguments") or {}).get("path")
+        if message["params"]["name"] != "review" or not path:
+            send({"jsonrpc": "2.0", "id": id, "error": {"code": -32602, "message": "review needs a path"}})
+        else:
+            result(id, {"messages": [{"role": "user", "content": {"type": "text", "text": f"Review {path}."}},
+                                     {"role": "assistant", "content": {"type": "text", "text": "Which parts?"}}]})
     elif method == "tools/call":
         threading.Thread(target=call, args=(id, message["params"]["name"],
                                             message["params"].get("arguments") or {}), daemon=True).start()
