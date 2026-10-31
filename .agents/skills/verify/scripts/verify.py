@@ -1,8 +1,9 @@
 """Run the checks a pull request needs: tests, offline examples, the CLI and documentation links.
 
-    python3 .agents/skills/verify/scripts/verify.py
+    python3 .agents/skills/verify/scripts/verify.py [--skip-tests]
 
 Prints one line per check and the output of each failure; exits 1 if any failed.
+`--skip-tests` leaves out the test suite, for CI, which runs it in a step of its own.
 """
 
 from pathlib import Path
@@ -50,8 +51,8 @@ def broken_links() -> list[str]:
     return broken
 
 
-def main() -> int:
-    results = [("tests", *run([*PYTHON, "-m", "pytest", "-q"], timeout=900))]
+def main(argv: list[str]) -> int:
+    results = [] if "--skip-tests" in argv else [("tests", *run([*PYTHON, "-m", "pytest", "-q"], timeout=900))]
     for name, argv in examples():
         if argv is None:
             print(f"skip  example {name} (needs an API key)")
@@ -69,4 +70,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
