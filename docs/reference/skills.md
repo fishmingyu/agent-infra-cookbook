@@ -24,14 +24,20 @@ A request hook only narrows the registry it receives. Removing a capability in a
 | --- | --- |
 | `Skill.load(directory)` | Reads only the frontmatter of `directory/SKILL.md`, at most 8192 bytes. `name` must equal the directory name: lowercase words joined by hyphens, at most 64 characters. `description` has 1–1024 characters. Otherwise `ValueError`; the body is not read. |
 | `skill.read(path="SKILL.md")` | The text of a file under the skill directory, at most 100,000 bytes of UTF-8. Traversal, absolute paths and symlinks that leave the directory raise `ValueError`. |
-| `Catalog(tools, skills, limit=3)` | Candidate tools and skills. `find_tools` and `read_skill` are reserved names; skill names are unique. |
+| `Catalog(tools, skills, limit=3, always=())` | Candidate tools and skills. `tools` is an iterable or a callable returning current cached registrations; refresh the registry before selection. `always` names resident tools, without granting authority. Unknown names raise `ValueError`. `find_tools` and `read_skill` are reserved names; skill names are unique. |
+| `catalog.search_tool()` | The `find_tools` control alone, for an MCP or ordinary-function catalog without Skills. |
 | `find_tools(query)` | `{"activated": [name], "matches": [{"name", "description"}]}`: at most `limit` candidates sharing words with the query (1–1000 characters). |
 | `read_skill(name, path)` | `{"skill", "path", "text"}`. Grants no tool. |
-| `catalog.hook()` | Offers a candidate only after a successful `find_tools` result in this conversation activated it, and lists skill metadata in the system prompt. It only removes tools: put it after policy hooks. |
+| `catalog.hook()` | Offers resident candidates and those activated by successful `find_tools` results in this conversation, and lists Skill metadata. It only removes tools: put it after refresh and policy hooks. |
 
 ## Failure and lifetime
 
 The loader supports plain/quoted name and description plus folded/literal descriptions, not arbitrary YAML. Tool search is lexical. No script execution, automatic skill routing, filesystem watcher or cross-conversation activation cache is included.
+
+Discovery changes the Chat Completions `tools` array. It does not implement
+Anthropic's native `defer_loading` or prove cache-prefix preservation. See
+[tool discovery](tool-discovery.md) for the provider-specific distinction,
+MCP integration and the 100-tool [offline example](../../examples/25_mcp_discovery.py).
 
 Normal tool errors are model feedback. An error that stops the run carries `error.run`;
 run-local audit metadata stays on `Run.audit`, outside model context. Each example uses

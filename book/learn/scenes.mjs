@@ -130,12 +130,13 @@ export const stories = {
     ],
   },
   mcp: {
-    title: "Discovery, refresh, and request capability selection",
-    prompt: "The server added weather. Compare what the server advertises with what the next request actually offers.",
+    title: "A host catalog is larger than the model's loaded tools",
+    prompt:
+      "Refresh discovery, then compare eager loading with search. MCP carries definitions; the function-calling layer chooses what enters context.",
     frames: [
-      ["An old snapshot", "The server advertises weather, but the client still has an older tool list."],
-      ["Refresh", "Refreshing discovery brings weather into the full registry and the next request."],
-      ["A narrower request", "A deliberately echo-only registry stays narrow, even after discovery refreshes."],
+      ["Load everything", "A fresh host catalog preloads every permitted schema when deferral is off."],
+      ["Defer the catalog", "Only echo and find_tools are loaded. The host still holds the full definitions."],
+      ["Find weather", "A successful match adds weather to the next request, while current permission still applies."],
     ],
   },
   context: {
@@ -208,7 +209,11 @@ export function sceneModel(id, options = {}) {
       safety: [{ approval: false }, { approval: true }, { approval: true, target: "inside" }],
       eval: [{ k: 1 }, { k: 3 }, { k: 3, errors: 3 }],
       subagents: [{ workers: 1 }, { workers: 2 }, { workers: 4 }],
-      mcp: [{ refresh: false }, { refresh: true }, { refresh: true, scope: "narrow" }],
+      mcp: [
+        { refresh: true, scope: "all", defer: false, found: false },
+        { refresh: true, scope: "all", defer: true, found: false },
+        { refresh: true, scope: "all", defer: true, found: true },
+      ],
       context: [{ role: "viewer" }, { role: "editor" }, { role: "viewer" }],
       output: [{ maxTurns: 1 }, { maxTurns: 2 }, { maxTurns: 3 }],
       memory: [{ person: "ada" }, { person: "bo" }, { person: "ada" }],
@@ -767,10 +772,10 @@ export function sceneModel(id, options = {}) {
       nodes = [
         node(
           "server",
-          "MCP server capabilities",
+          p.source === "local" ? "Ordinary function registrations" : "MCP server capabilities",
           "server",
           ["echo · write_file", "+ weather (new)"],
-          "The server's advertised capabilities can change independently of the client's snapshot.",
+          "The host can register many tools without loading every schema into model context. Tool transport does not determine schema cost.",
           "violet",
         ),
         node(
@@ -783,7 +788,7 @@ export function sceneModel(id, options = {}) {
                 p.refresh ? "weather discovered" : "weather not discovered",
               ]
             : ["When was it refreshed?"],
-          "Refreshing discovery updates the available catalog. A caller can still choose a narrower registry.",
+          "Refresh the host catalog, then preserve current permission and defer unused schemas. Metadata discovery and model-context loading are separate.",
           "blue",
           observed && p.refresh ? "complete" : "idle",
         ),
@@ -792,7 +797,7 @@ export function sceneModel(id, options = {}) {
           "Request.tools",
           "envelope",
           observed ? offered : ["Which tools make the trip?"],
-          "Only the offered tools can be resolved in this request. An echo-only restriction survives refresh.",
+          "Only loaded tools can be called here. Search can select a permitted tool for the next request; it cannot override an echo-only restriction. This adapter changes its tools array and makes no cache-hit claim.",
           "green",
           observed ? (offered.includes("weather") ? "complete" : "blocked") : "idle",
         ),

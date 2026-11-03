@@ -85,7 +85,33 @@ rejected. `McpServers.start()` starts the servers in order; if one fails, those
 already started are closed and the error is raised.
 
 `python -m agent --mcp mcp.json` does the same for the CLI and lists each
-server's tools at startup; the servers are closed when the CLI exits.
+server's tools at startup; the servers are closed when the CLI exits. Its host
+catalog holds full definitions, while tool search loads MCP schemas on demand
+by default. `--mcp-always mcp__expenses__read_policy` keeps a common tool
+resident; repeat it for more tools. `--no-mcp-tool-search` restores eager loading.
+
+## Keep tool catalogs out of the initial context
+
+Preloading many function schemas consumes model context whether those tools
+come from Python functions or MCP servers. MCP discovery fills a host catalog;
+function-calling selection decides which definitions reach the model. It is not
+necessary to send every discovered MCP schema in every model request.
+
+The CLI composes the existing `Catalog` extension with MCP refresh: update the
+host catalog first, apply request policy, then offer resident tools and matches
+from successful search receipts. New server tools remain deferred, current
+permission still applies and execution retains original approval. Resources
+continue to use their bounded list/read tools.
+
+Run `uv run python -m examples.25_mcp_discovery` for a real local 100-tool server:
+the first request has two schemas, then one discovered tool brings it to three.
+The replies are scripted and approve that demonstration's protected handler.
+
+See [tool discovery and context loading](reference/tool-discovery.md) for the
+API, the equivalent ordinary-function case and native Anthropic examples.
+Anthropic documents inline `tool_reference` expansion that preserves its cached
+prefix. This cookbook changes a Chat Completions `tools` array and makes no
+equivalent cache-hit claim. Deferral is not an MCP wire-protocol field.
 
 ## What a server goes through
 

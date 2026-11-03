@@ -38,6 +38,7 @@ Work in this order, following the [design criteria](docs/design.md#criteria-for-
 - [x] [Cancellation](docs/reference/sessions.md#recording-and-recovery): Ctrl+C stops a request; an interrupted batch keeps finished results and marks the other calls `Interrupted`
 - [x] [Subagents](docs/phase5-subagents.md): background children with separate history, bounded execution and results reported to the parent
 - [x] [MCP client](docs/phase5-mcp.md): stdio and Streamable HTTP servers' tools in the registry, with explicit startup and call timeouts, cancellation and shutdown
+- [x] [On-demand tool context](docs/reference/tool-discovery.md): defer MCP schemas by default in the CLI, keep named common tools resident and discover live catalogs through the function-calling extension
 
 Then, extending what Phase 5 started:
 

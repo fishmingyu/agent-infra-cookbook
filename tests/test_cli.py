@@ -811,18 +811,28 @@ def test_cancel_without_subagents_says_how_to_get_them(monkeypatch, capsys):
     assert "start with --subagents" in capsys.readouterr().err
 
 
-def test_mcp_servers_offer_their_tools_and_each_call_asks(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize('search', [True, False])
+def test_mcp_servers_offer_their_tools_and_each_call_asks(tmp_path, monkeypatch, capsys, search):
     server = Path(__file__).resolve().parent.parent / "examples" / "mcp_server.py"
     config = tmp_path / "mcp.json"
     config.write_text(json.dumps({"mcpServers": {"example": {"command": sys.executable, "args": [str(server)]}}}))
-    replies = iter([calling("mcp__example__word_count", {"text": "one two three"}),
+    replies = iter([*([calling('find_tools', {'query': 'word count'})] if search else []),
+                    calling("mcp__example__word_count", {"text": "one two three"}),
                     '{"choices":[{"message":{"role":"assistant","content":"Three."},"finish_reason":"stop"}]}'])
-    monkeypatch.setattr("agent.model.client.chat_stream", streamed(lambda **kwargs: next(replies)))
+    offered = []
+    def chat(**kwargs):
+        offered.append([t['function']['name'] for t in kwargs.get('tools', [])])
+        return next(replies)
+    monkeypatch.setattr("agent.model.client.chat_stream", streamed(chat))
     monkeypatch.setattr("sys.stdin", StringIO("Count them.\ny\n/exit\n"))
-    assert main(["--mcp", str(config)]) == 0
+    assert main(["--mcp", str(config), *([] if search else ['--no-mcp-tool-search'])]) == 0
     out = capsys.readouterr().out
     assert "MCP server example: 2 tools, 1 resource, 1 prompt; each tool call needs approval" in out
-    assert "Approve tool 1? [y/N] " in out and "[tool 1] mcp__example__word_count -> 3" in out
+    number = 2 if search else 1
+    assert f"Approve tool {number}? [y/N] " in out and f"[tool {number}] mcp__example__word_count -> 3" in out
+    assert ('mcp__example__word_count' in offered[0]) is not search
+    assert 'mcp__example__word_count' in offered[-1]
+    assert ('mcp__example__shout' in offered[-1]) is not search
 
 
 def test_a_subagents_call_that_needs_approval_is_asked_here_while_the_agent_waits(tmp_path, monkeypatch, capsys):
@@ -838,7 +848,7 @@ def test_a_subagents_call_that_needs_approval_is_asked_here_while_the_agent_wait
     monkeypatch.setattr("agent.model.client.chat_stream", streamed(lambda **kwargs: next(parent)))
     monkeypatch.setattr("agent.model.client.chat", lambda **kwargs: next(child))
     monkeypatch.setattr("sys.stdin", StringIO("Delegate it.\ny\n/exit\n"))
-    assert main(["--mcp", str(config), "--subagents"]) == 0
+    assert main(["--mcp", str(config), "--mcp-always", "mcp__example__shout", "--subagents"]) == 0
     out, err = capsys.readouterr()
     # shout always asks; the child's call waits until wait_agent asks it here
     assert '[agent-1] mcp__example__shout({"text": "hi"})' in out and "Approve agent-1's call? [y/N] " in out
@@ -918,7 +928,7 @@ def test_a_form_an_mcp_server_asks_for_is_filled_in_here(tmp_path, monkeypatch, 
                     '{"choices":[{"message":{"role":"assistant","content":"Done."},"finish_reason":"stop"}]}'])
     monkeypatch.setattr("agent.model.client.chat_stream", streamed(lambda **kwargs: next(replies)))
     monkeypatch.setattr("sys.stdin", StringIO("Go.\ny\ny\nAda\n/exit\n"))
-    assert main(["--mcp", str(config)]) == 0
+    assert main(["--mcp", str(config), "--mcp-always", "mcp__fake__needs_input"]) == 0
     out = capsys.readouterr().out
     assert "[fake] Who are you?" in out and "Answer it? [y/N] " in out and "  name (string): " in out
     assert "mcp__fake__needs_input -> hello Ada, state s1" in out
@@ -938,7 +948,7 @@ def test_an_mcp_server_uses_the_model_only_after_the_person_agrees(tmp_path, mon
     monkeypatch.setattr("agent.model.client.chat_stream", streamed(lambda **kwargs: next(replies)))
     monkeypatch.setattr("agent.model.client.chat", sample_chat)
     monkeypatch.setattr("sys.stdin", StringIO("Go.\ny\ny\n/exit\n"))
-    assert main(["--mcp", str(config)]) == 0
+    assert main(["--mcp", str(config), "--mcp-always", "mcp__fake__needs_sample"]) == 0
     out = capsys.readouterr().out
     assert "[fake] asks to use the model:" in out and "  user: Name a colour." in out and "Let it? [y/N] " in out
     assert "mcp__fake__needs_sample -> the model said teal" in out

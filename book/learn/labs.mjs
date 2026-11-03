@@ -19,7 +19,7 @@ export const defaults = {
   safety: { approval: false, target: "outside" },
   eval: { passed: 2, failed: 1, errors: 1, k: 3 },
   subagents: { workers: 2 },
-  mcp: { refresh: false, scope: "all" },
+  mcp: { refresh: false, scope: "all", defer: false, found: false, count: 100, source: "mcp" },
   context: { role: "viewer" },
   output: { maxTurns: 3 },
   memory: { person: "ada", text: "I prefer short answers." },
@@ -450,7 +450,13 @@ export function simulate(id, settings = {}, memory = newMemory()) {
     case "mcp": {
       const initial = ["echo", "write_file"];
       const server = [...initial, "weather"];
-      const registry = p.scope === "narrow" ? ["echo"] : p.refresh ? server : initial;
+      const permitted = p.scope === "narrow" ? ["echo"] : p.refresh ? server : initial;
+      const registry = p.defer
+        ? ["echo", "find_tools", ...(p.found && permitted.includes("weather") ? ["weather"] : [])]
+        : permitted;
+      const catalog = Number(p.count);
+      const allowed = p.scope === "narrow" ? 1 : catalog - (p.refresh ? 0 : 1);
+      const loaded = p.defer ? registry.length : allowed;
       const available = registry.includes("weather");
       return {
         tone: available ? "success" : "note",
@@ -458,27 +464,39 @@ export function simulate(id, settings = {}, memory = newMemory()) {
           ? "weather reaches the next model request."
           : p.scope === "narrow"
             ? "The deliberate restriction is preserved."
-            : "The model still sees the old snapshot.",
+            : p.defer && p.refresh
+              ? "weather stays deferred until tool search finds it."
+              : "The client still holds the old snapshot.",
         note:
-          "Refreshing discovery updates capabilities; it does not override a caller’s deliberately " +
-          "narrower tool selection.",
+          "Schema preloading costs the same for local functions and MCP-adapted tools. Counts and 64 units per schema " +
+          "are synthetic. This Chat Completions adapter changes request.tools; it does not measure cache hits.",
+        data: { catalog, loaded, units: loaded * 64, eagerUnits: allowed * 64 },
         stats: [
-          stat("Server tools", 3),
-          stat("Offered tools", registry.length),
+          stat("Loaded schemas", loaded),
+          stat("Schema context · illustrative units", loaded * 64),
           stat("weather callable", available ? "Yes" : "No"),
         ],
         lists: [
-          { label: "Server now advertises", items: server },
-          { label: "Next request offers", items: registry },
+          { label: "Example catalog entries · not the full catalog", items: server },
+          { label: "Next request · representative names", items: registry },
         ],
         events: [
-          row("SERVER", "notifications/tools/list_changed"),
+          row(
+            "SOURCE",
+            p.source === "mcp" ? "MCP tools/list + change notification" : "Ordinary function registrations",
+          ),
           row(
             "CLIENT",
             p.refresh ? "Fetch the current tool list" : "No registry refresh",
             p.refresh ? "saved" : "note",
           ),
-          row("REQUEST", `tools = [${registry.join(", ")}]`, available ? "success" : "note"),
+          row(
+            "LOADING",
+            p.defer
+              ? "Keep echo and find_tools resident; load selected schemas on demand"
+              : "Preload every permitted schema",
+          ),
+          row("REQUEST", `${loaded} schemas; example names = [${registry.join(", ")}]`, available ? "success" : "note"),
         ],
       };
     }

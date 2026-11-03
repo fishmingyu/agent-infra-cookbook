@@ -544,8 +544,9 @@ test("visual abstractions retain the archive, capability restriction, and memory
     compact.nodes.find((n) => n.id === "window").meter.segments.map((s) => s.value),
     [180, 120, 1000],
   );
-  const narrowed = sceneModel("mcp", { mode: "story", frame: 2 });
-  assert.deepEqual(narrowed.nodes.find((n) => n.id === "request").items, ["echo"]);
+  const settings = { refresh: true, scope: "narrow", defer: true, found: true };
+  const narrowed = sceneModel("mcp", { mode: "live", settings, result: simulate("mcp", settings) });
+  assert.deepEqual(narrowed.nodes.find((n) => n.id === "request").items, ["echo", "find_tools"]);
   const switched = sceneModel("memory", { mode: "story", frame: 1 });
   assert.equal(switched.edges.find((e) => e.from === "ada").active, false);
   assert.equal(switched.edges.find((e) => e.from === "bo").active, true);
@@ -554,6 +555,25 @@ test("visual abstractions retain the archive, capability restriction, and memory
   const markup = renderScene("memory", { mode: "live", memory, result: simulate("memory", {}, memory) });
   assert.ok(!markup.includes("<img"));
   assert.ok(markup.includes("&lt;img"));
+});
+
+test("schema context depends on loading policy rather than tool transport", () => {
+  const settings = { refresh: true, count: 100 };
+  const eager = simulate("mcp", settings);
+  const cold = simulate("mcp", { ...settings, defer: true });
+  const found = simulate("mcp", { ...settings, defer: true, found: true });
+  assert.equal(eager.data.loaded, 100);
+  assert.equal(cold.data.loaded, 2);
+  assert.equal(found.data.loaded, 3);
+  assert.equal(cold.lists[1].items.includes("weather"), false);
+  assert.equal(found.lists[1].items.includes("weather"), true);
+  assert.deepEqual(simulate("mcp", { ...settings, source: "local" }).data, eager.data);
+  const denied = simulate("mcp", { ...settings, defer: true, found: true, scope: "narrow" });
+  const stale = simulate("mcp", { defer: true, found: true });
+  assert.equal(denied.lists[1].items.includes("weather"), false);
+  assert.equal(stale.lists[1].items.includes("weather"), false);
+  const coldFrame = sceneModel("mcp", { mode: "story", frame: 1, settings: { found: true, scope: "narrow" } });
+  assert.deepEqual(coldFrame.result.lists[1].items, ["echo", "find_tools"]);
 });
 
 test("every question has a connected picture and a three-state mechanism explanation", () => {

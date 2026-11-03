@@ -55,6 +55,7 @@
 - [Background Tools](../docs/reference/async-tools.md)
 - [Durable Tool Journal](../docs/reference/durable.md)
 - [Skills & discovery](../docs/reference/skills.md)
+- [Tool Discovery and Context Loading](../docs/reference/tool-discovery.md)
 - [Plans & verification](../docs/reference/planning.md)
 - [Retrieval memory](../docs/reference/retrieval.md)
 - [Programmatic tools](../docs/reference/programmatic.md)

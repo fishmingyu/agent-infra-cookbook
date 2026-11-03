@@ -92,7 +92,7 @@ Each lesson then exposes the relevant mechanism:
 - Subagents: a dependency DAG paired with an accurately scaled schedule.
 - Async tools: four dual-resource schedules on one time scale, with safe result
   delivery, prefill, request overhead and readiness dependencies shown separately.
-- MCP: advertised capabilities, discovery snapshot, caller selection and offering.
+- MCP: source transport, host catalog, permission, tool search, schema loading and model request.
 - Run context: transient policy inputs and a derived request beside unchanged state.
 - Output: parse, schema validation, correction notices and bounded publication.
 - Memory: scoped persistent facts, identity resolution and a fresh conversation.
@@ -193,6 +193,10 @@ their limits where a result could otherwise be mistaken for evidence:
 - The sandbox experiment depicts a configured isolating backend. It does not
   describe LocalSandbox or claim to detect prompt injection.
 - Narrowing a request's tools must survive an MCP discovery refresh.
+- Schema context depends on loading policy for both ordinary functions and MCP
+  tools. The MCP lab contrasts eager and deferred loading with synthetic schema
+  counts/units. Native Anthropic inline references preserve their prefix; this
+  cookbook changes its Chat Completions tools array and measures no cache hits.
 - Memory facts in the lab stay in the tab and are separate from the runtime's
   JSON memory store. Progress and explanation notes use browser storage.
 

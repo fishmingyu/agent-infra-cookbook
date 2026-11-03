@@ -1,0 +1,107 @@
+# Tool discovery and context loading
+
+A host can register hundreds of tools without placing every schema in model
+context. Loading those definitions is a function-calling decision: eagerly
+loading 100 ordinary Python function tools has the same definition overhead as
+loading 100 equivalent MCP-adapted tools. MCP provides discovery and invocation;
+it does not require an eager model prompt.
+
+## Three separate inventories
+
+| Inventory | What it contains | Owner |
+| --- | --- | --- |
+| Host catalog | Full schemas and handlers discovered or configured locally | Application and MCP client |
+| Selected definitions | Resident tools plus relevant tools found for this conversation | Function-calling adapter |
+| Executable authority | Current tool availability, argument guards and approval | Runtime and world-facing handlers |
+
+Searching selects a definition; it never grants permission. Keep discovery refresh
+before policy narrowing and loading selection. A changed MCP list refreshes the
+host catalog; it does not require loading the entire server into model context.
+
+## This cookbook
+
+The CLI enables MCP tool search by default:
+
+```bash
+uv run python -m agent --mcp .mcp.json
+uv run python -m agent --mcp .mcp.json --mcp-always mcp__expenses__read_policy
+uv run python -m agent --mcp .mcp.json --no-mcp-tool-search
+uv run python -m examples.25_mcp_discovery
+```
+
+`--mcp-always NAME` is repeatable and uses qualified registry names. It requires
+MCP tool search; a misspelled or unregistered name stops startup. Untrusted tools
+and resource reads retain their approval policy. Resources use the existing
+small list/read controls; their bodies are not automatically added to context.
+
+The same extension works with ordinary function tools:
+
+```python
+catalog = Catalog(servers.tools, always=["mcp__expenses__read_policy"])
+agent = Agent(
+    tools=[*servers.tools(), catalog.search_tool()],
+    hooks=[RefreshMcp(servers), policy, catalog.hook()],
+)
+# RefreshMcp.before_request returns
+# replace(request, tools=servers.update(request.tools)).
+# A normal function catalog can pass an iterable instead of servers.tools.
+```
+
+`Catalog` lives in [the extension layer](../../agent/ext/skills.py), with no
+MCP protocol dependency. Its callable source reads current cached registrations;
+the preceding refresh hook handles external discovery. `always` keeps chosen
+candidates resident, subject to current policy. `search_tool()` registers only
+`find_tools`; `tools()` additionally registers candidates and the Skill reader.
+
+A successful, correlated search receipt selects names for the next request.
+Activation comes from this conversation's receipts, including a resumed session;
+no activated set is shared across users or agents. Compaction that removes the
+receipt requires rediscovery. A stale or removed tool cannot execute through a
+registry that no longer offers it. Failed search calls select nothing.
+
+With request hooks, automatic context control initially counts definitions after
+selection, avoiding a summary request caused only by the full host catalog.
+Later checks use the last selected schema estimate. Manual compaction still
+reserves the configured registry because it has no model request to filter.
+If compaction changes discovery receipts, the rebuilt request is checked again
+and its actual selected schemas become the next estimate's baseline.
+
+The offline example connects to 100 local demonstration MCP tools. Its first
+request has two schemas: `find_tools` and resident `word_count`. Finding one
+rare tool increases that to three; the real handler returns `DONE`. This is
+request-content evidence using scripted replies, not a model-quality benchmark.
+
+## Anthropic's native API is a different adapter
+
+Anthropic's [Tool Search documentation](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool)
+allows `defer_loading: true` on ordinary function tools. It still receives their
+full definitions in the API request, while deferring their model-context loading.
+The search tool remains resident. These fields are not MCP wire protocol fields.
+
+For its [MCP connector](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector),
+configuration can defer an entire server while retaining a common tool:
+
+```json
+{
+  "type": "mcp_toolset",
+  "mcp_server_name": "expenses",
+  "default_config": {"defer_loading": true},
+  "configs": {"read_policy": {"defer_loading": false}}
+}
+```
+
+This is an Anthropic API configuration fragment, not this repository's
+`.mcp.json` format. The cookbook has no Anthropic Messages adapter and does not
+send these fields to its Chat Completions endpoint.
+
+Anthropic explicitly documents [cache preservation](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-use-with-prompt-caching):
+searched definitions expand inline at `tool_reference` positions in conversation
+history, preserving the earlier tool prefix. This cookbook instead changes the
+request's `tools` array after discovery. Reducing its selected schema count does
+not establish equivalent prefix-cache behavior; no cache hits are measured here.
+
+[Claude Code's MCP documentation](https://code.claude.com/docs/en/mcp#configure-tool-search)
+also describes default on-demand loading, with configuration and model/platform
+fallbacks that can load tools upfront. Its client behavior is separate from the
+MCP protocol and from this cookbook's CLI. These provider details were checked
+on 2026-11-03.

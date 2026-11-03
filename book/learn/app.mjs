@@ -862,6 +862,16 @@ function controls(lesson) {
       return range("workers", "Maximum concurrent workers", p.workers, 1, 4);
     case "mcp":
       return (
+        select(
+          "source",
+          "Tool source · same schema cost",
+          [
+            ["mcp", "MCP server"],
+            ["local", "Ordinary function tools"],
+          ],
+          p.source,
+        ) +
+        range("count", "Total catalog schemas · illustrative", p.count, 20, 400, 20) +
         toggle(
           "refresh",
           "Refresh before the next request",
@@ -876,6 +886,18 @@ function controls(lesson) {
             ["narrow", "Deliberately narrowed · echo only"],
           ],
           p.scope,
+        ) +
+        toggle(
+          "defer",
+          "Discover schemas on demand",
+          "Keep echo and find_tools resident; defer other definitions",
+          p.defer,
+        ) +
+        toggle(
+          "found",
+          "Tool search found weather",
+          "A match loads only if the refreshed catalog and current policy permit it",
+          p.found,
         )
       );
     case "context":

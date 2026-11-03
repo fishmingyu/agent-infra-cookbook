@@ -2104,91 +2104,139 @@ function subagents(m, options) {
 
 function mcp(m) {
   const p = m.settings,
-    offered = m.result?.lists[1].items || [];
+    d = m.result?.data;
+  const offered = m.result?.lists[1].items || [];
+  const remote = p.source !== "local";
+  const context = d ? `${d.loaded} schemas · ${d.units} units` : "run to observe";
   return {
-    title: "Discovery, registry refresh, and request selection are separate stages",
-    subtitle: "Capability propagation · server changes do not automatically broaden a caller's permitted tools",
-    height: 610,
-    kind: "Capability lifecycle",
-    groups: [boundary(35, 135, 260, 330, "External MCP server", true), boundary(340, 135, 825, 330, "Client process")],
+    title: "Separate tool transport, host discovery and model-context loading",
+    subtitle: "The same function-calling policy applies to MCP-adapted tools and ordinary functions",
+    height: 810,
+    kind: "Host catalog and deferred schema loading",
+    groups: [
+      boundary(35, 135, 240, 205, remote ? "MCP transport" : "Local registrations", remote),
+      boundary(300, 135, 865, 465, "Function-calling host"),
+    ],
     nodes: [
-      block("server", 65, 185, 200, 170, "MCP server", ["echo", "write_file", "weather · new"], {
-        part: "server",
-        tag: "tools/list NOW",
-        kind: "external",
-      }),
+      block(
+        "server",
+        60,
+        185,
+        190,
+        150,
+        remote ? "MCP server" : "Local functions",
+        [`${p.count} catalog entries`, "echo · write_file · weather", "representative names only"],
+        { part: "server", kind: remote ? "external" : "process" },
+      ),
       block(
         "snapshot",
-        380,
+        325,
         185,
-        230,
-        170,
-        "Discovery snapshot",
-        [
-          p.refresh ? "fresh descriptors" : "earlier descriptors",
-          p.refresh ? { text: "weather discovered", tone: "ok" } : { text: "weather absent", tone: "bad" },
-        ],
-        { part: "registry", tag: "McpServer.refresh()", kind: "store", active: !!m.result && p.refresh },
+        225,
+        150,
+        "Host catalog",
+        ["Full definitions stay here", p.refresh ? "weather registered" : "weather not yet refreshed"],
+        { part: "registry", kind: "store", active: !!m.result && p.refresh },
       ),
       block(
         "selection",
-        680,
+        615,
         185,
-        220,
-        170,
-        "Caller selection",
-        [p.scope === "narrow" ? "echo only" : "full registry", "narrowing kept"],
-        { part: "registry", tag: "McpServers.update", kind: "gate" },
+        230,
+        150,
+        "Current permission",
+        [p.scope === "narrow" ? "echo only" : "configured tool authority", "search grants no permission"],
+        { part: "registry", kind: "gate" },
       ),
-      block("request", 970, 185, 165, 170, "Request.tools", offered.length ? offered : ["pending"], {
+      block(
+        "search",
+        325,
+        400,
+        225,
+        170,
+        "Tool search",
+        [
+          'find_tools("weather")',
+          p.defer ? "small resident control" : "not needed for eager calls",
+          p.found && p.refresh ? "match: weather" : "no usable weather match",
+        ],
+        { part: "registry", kind: "process", active: !!m.result && p.defer },
+      ),
+      block(
+        "loading",
+        615,
+        400,
+        230,
+        170,
+        "Schema loading",
+        [
+          p.defer ? "echo stays resident" : "preload permitted catalog",
+          p.defer ? "matches activate next turn" : "all schemas enter context",
+          p.defer && p.found ? "weather selected" : "no search selection",
+        ],
+        { part: "request", kind: "gate", active: !!m.result && p.defer },
+      ),
+      block("request", 925, 400, 210, 170, "Model request", [context, ...(offered.length ? offered : ["pending"])], {
         part: "request",
         kind: "data",
-        active: offered.includes("weather"),
+        active: !!m.result && offered.includes("weather"),
       }),
     ],
     wires: [
       wire(
         [
-          [265, 260],
-          [380, 260],
+          [250, 260],
+          [325, 260],
         ],
-        "descriptors",
-        { active: !!m.result && p.refresh },
+        remote ? "tools/list" : "register",
       ),
       wire(
         [
-          [610, 260],
-          [680, 260],
+          [550, 260],
+          [615, 260],
         ],
-        "update",
+        "candidates",
         { active: !!m.result },
       ),
       wire(
         [
-          [900, 260],
-          [970, 260],
+          [730, 335],
+          [730, 400],
         ],
-        "offer",
-        { active: !!m.result },
-      ),
-      wire(
-        [
-          [165, 355],
-          [165, 420],
-          [495, 420],
-          [495, 355],
-        ],
-        "notifications/tools/list_changed",
+        "allowed names",
         { policy: true },
+      ),
+      wire(
+        [
+          [437, 335],
+          [437, 400],
+        ],
+        "metadata index",
+      ),
+      wire(
+        [
+          [550, 485],
+          [615, 485],
+        ],
+        "match",
+        { reply: true, active: !!m.result && p.defer && p.found && p.refresh },
+      ),
+      wire(
+        [
+          [845, 485],
+          [925, 485],
+        ],
+        "schemas",
+        { active: !!m.result },
       ),
     ],
     extra: note(
       35,
-      500,
-      "Invariant",
+      650,
+      "Context is a loading decision, not an MCP protocol cost",
       [
-        "Discovery can refresh available capabilities. It cannot override a deliberately narrowed request registry.",
-        "A remote capability becomes callable only when it reaches the request's offered tools.",
+        "The catalog stays on the host. Eagerly loading 100 ordinary function tools costs the same as 100 MCP-adapted definitions.",
+        "Units are illustrative. Anthropic expands tool_reference inline and preserves its prefix; this adapter changes request.tools and measures no cache hits.",
       ],
       true,
     ),

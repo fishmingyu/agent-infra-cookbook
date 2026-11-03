@@ -266,3 +266,12 @@ def test_advanced_examples_execute_real_contracts_offline(monkeypatch, capsys, m
     monkeypatch.setattr('sys.argv', [f'examples.{module}'])
     runpy.run_module(f'examples.{module}', run_name='__main__')
     assert capsys.readouterr().out == expected
+
+
+def test_mcp_discovery_example_defers_a_large_catalog_and_executes_the_selected_handler(capsys):
+    runpy.run_module('examples.25_mcp_discovery', run_name='__main__')
+    assert capsys.readouterr().out == (
+        'MCP catalog: 100\nSchemas per request: [2, 3, 3]\n'
+        'First request: find_tools, mcp__example__word_count\nRare schema loaded: True\n'
+        'Backend reply: DONE\nAnswer: DONE\n'
+        'Cache hits: not measured; this adapter changes the request tools array.\n')

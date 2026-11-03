@@ -27,6 +27,13 @@ contract, not a live model's competence. Tests check actual state and denied eff
 
 Catalog reconstructs activation from successful discovery receipts in the current conversation. It keeps no shared activated set across unrelated runs.
 
+Pass a callable such as `servers.tools` for a live cached catalog, and refresh
+its registrations before the discovery hook. `always=[qualified_name]` keeps
+common tools resident, subject to current permission. `search_tool()` exposes
+only the search control for a catalog without Skills. The same function-calling
+mechanism handles local functions and MCP-adapted tools; see
+[context loading and native API differences](reference/tool-discovery.md).
+
 ### Skill loading is text access
 
 The standard-library reader supports a documented subset of frontmatter and bounded resource reads. Traversal and escaping symlinks are rejected; scripts are never executed.

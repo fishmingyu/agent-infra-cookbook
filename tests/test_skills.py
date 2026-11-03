@@ -114,3 +114,23 @@ def test_a_failed_discovery_call_activates_nothing():
     Agent(model='offline', tools=catalog.tools(), hooks=[catalog.hook(), Refuse()], compact_at=None,
           client=ScriptedClient(chat)).run('Find the calendar')
     assert all('read_calendar' not in names for names in seen)
+
+
+def test_live_catalogs_keep_only_selected_or_always_loaded_tools_and_never_widen_policy():
+    current = [Tool('read', 'Read', {}, lambda: 'ok'), Tool('rare', 'Rare', {}, lambda: 'private')]
+    catalog = Catalog(lambda: current, always=['read'], limit=1)
+    class Narrow(Hook):
+        def before_request(self, request):
+            return replace(request, tools=request.tools.only(t.name for t in request.tools if t.name != 'read'))
+    seen = []
+    script = sequence_chat([[('find_tools', {'query': 'rare'})], 'done'])
+    def chat(**kwargs):
+        seen.append([t['function']['name'] for t in kwargs.get('tools', [])])
+        return script(**kwargs)
+    Agent(model='offline', tools=[*current, catalog.search_tool()], hooks=[Narrow(), catalog.hook()],
+          compact_at=None, client=ScriptedClient(chat)).run('Find')
+    assert seen == [['find_tools'], ['rare', 'find_tools']]
+    current.append(Tool('new', 'New', {}, lambda: 1))
+    assert catalog.find('new')['activated'] == ['new']
+    with pytest.raises(ValueError, match='always-loaded'):
+        Catalog(current, always=['typo'])

@@ -134,12 +134,14 @@ class Agent:
         client = client if client is not None else self.client
         if isinstance(session, ToolCheckpoint):  # its journal guards every run, so no entry point skips it
             options.setdefault("checkpoint", session)
-        control = _ContextControl(self, session, client, _output_tokens(options)) if session is not None else None
+        hooks = list(options.pop("hooks", self.hooks))
+        control = (_ContextControl(self, session, client, _output_tokens(options), defer_tools=bool(hooks))
+                   if session is not None else None)
         loop = Loop(self.model, self.tools, stream=stream, client=client,
                     on_messages=session.add_items if session is not None else None,
                     prepare=control.prepare if control is not None else None,
                     recheck=control.recheck if control is not None else None,
-                    inbox=self.inbox, hooks=options.pop("hooks", self.hooks), **options)
+                    inbox=self.inbox, hooks=hooks, **options)
         return self._steps(loop, user, session, control, compact_after_run)
 
     def _steps(self, loop: Loop, user: dict | None, session: Session | None, control: "_ContextControl | None",
@@ -171,12 +173,14 @@ class _ContextControl:
     or estimate the whole view before the first request and after compaction. A
     window where compaction stopped helping is not tried again during the run.
     The API decides whether a request fits; these checks only try to stay below.
+    With request hooks, the initial schema budget waits for selection; later checks use the last actual
+    definitions rather than the whole host catalog. Manual compaction reserves the configured registry.
     """
 
-    def __init__(self, agent: Agent, session: Session, client: ModelClient, output: int = 0):
+    def __init__(self, agent: Agent, session: Session, client: ModelClient, output: int = 0, *, defer_tools=False):
         self.agent, self.session, self.client = agent, session, client
         self.output = output  # the requested output cap: APIs count it toward the context
-        self.definitions = estimate_tokens(agent.tools.definitions())
+        self.definitions = 0 if defer_tools else estimate_tokens(agent.tools.definitions())
         self.windows: dict[str, int | None] = {}  # lookups made during this run
         self.gave_up: set[int] = set()  # windows at which compaction stopped helping
         self.sent: list[dict] | None = None  # the last view sent, and the responses received before it
@@ -215,18 +219,23 @@ class _ContextControl:
     def recheck(self, run: AgentResult, request, sent: list[dict]) -> Generator[dict, None, list[dict] | None]:
         """The loop's `recheck`, after the hooks changed the request: compact when what they added would
         take it past `compact_at`, and return the view to build the request from again; None to keep it."""
-        if self.checked is None or self.checked[0] in self.gave_up:
-            return None
-        window, size = self.checked
-        added = (estimate_tokens(request.chat_messages()) - estimate_tokens(sent)
-                 + estimate_tokens(request.tools.definitions()) - self.definitions
-                 + _output_tokens(request.params) - self.output)
-        if added <= 0 or size + added < self.agent.compact_at * window:
-            return None
-        view = yield from self._compact(run, window, added)
-        if view is not None:
-            self.sent = view
-        return view
+        definitions = estimate_tokens(request.tools.definitions())
+        try:
+            if self.checked is None or self.checked[0] in self.gave_up:
+                return None
+            window, size = self.checked
+            added = (estimate_tokens(request.chat_messages()) - estimate_tokens(sent)
+                     + definitions - self.definitions
+                     + _output_tokens(request.params) - self.output)
+            if added <= 0 or size + added < self.agent.compact_at * window:
+                return None
+            view = yield from self._compact(run, window, added)
+            if view is not None:
+                self.sent = view
+                self.checked = window, estimate_tokens(view) + definitions + self.output
+            return view
+        finally:
+            self.definitions = definitions
 
     def _compact(self, run: AgentResult, window: int, extra: int = 0) -> Generator[dict, None, list[dict] | None]:
         """Summarize the older history to fit `extra` more tokens besides; the new view, or None if none was

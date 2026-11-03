@@ -1605,7 +1605,7 @@
       "short": "MCP & tool discovery",
       "summary": "Follow a capability from server discovery to a model request.",
       "minutes": 7,
-      "scenario": "An MCP server advertises echo and write_file. Later it announces a new weather tool. Your agent still sends its old registry snapshot.",
+      "scenario": "An MCP server advertises echo and write_file. Later it announces a new weather tool. Your agent still sends its old registry snapshot. The host catalog has 100 tools. Compare preloading their schemas with keeping echo resident and finding weather on demand.",
       "predict": {
         "type": "marks",
         "prompt": "Which tools does the next request offer?",
@@ -1617,7 +1617,8 @@
             "label": "No refresh · full registry",
             "condition": {
               "refresh": false,
-              "scope": "all"
+              "scope": "all",
+              "defer": false
             }
           },
           {
@@ -1625,7 +1626,8 @@
             "label": "Refresh · full registry",
             "condition": {
               "refresh": true,
-              "scope": "all"
+              "scope": "all",
+              "defer": false
             }
           },
           {
@@ -1633,7 +1635,8 @@
             "label": "Refresh · narrowed to echo",
             "condition": {
               "refresh": true,
-              "scope": "narrow"
+              "scope": "narrow",
+              "defer": false
             }
           }
         ],
@@ -1693,7 +1696,7 @@
       },
       "lab": {
         "title": "Trace a capability into a request",
-        "intro": "Toggle registry refresh and compare a full registry with a deliberately narrowed one. New discovery must not expand a registry that intentionally offered fewer tools.",
+        "intro": "Toggle registry refresh and compare a full registry with a deliberately narrowed one. New discovery must not expand a registry that intentionally offered fewer tools. After refreshing, enable on-demand discovery and find weather. Switch the source to ordinary function tools: loading the same schemas has the same context cost.",
         "action": "Build next request"
       },
       "takeaway": "Discovery describes capability. The registry decides what this request offers.",
@@ -1705,12 +1708,20 @@
         {
           "title": "Freshness is not permission",
           "text": "McpServers.update() refreshes changed lists and preserves a deliberately narrowed registry. Untrusted server tools and resource reads still require approval. A server with no initial tools can acquire its first tools later."
+        },
+        {
+          "title": "Keep the catalog large and the loaded set small",
+          "text": "Schema preloading is a function-calling decision. Catalog can defer local functions and MCP-adapted tools alike, keep common tools resident and load selected schemas after search. The MCP protocol itself does not require every definition to enter the model context."
+        },
+        {
+          "title": "Cache behavior belongs to the model API",
+          "text": "Anthropic documents inline tool_reference expansion for deferred tools, preserving its cached prefix. This cookbook uses a Chat Completions tools array that changes after discovery; its example does not establish that same cache behavior."
         }
       ],
-      "code": "class McpTools(Hook):\n    def before_request(self, request):\n        return replace(\n            request, tools=servers.update(request.tools)\n        )\n# Run discovery refresh before per-user narrowing hooks.",
-      "source": "agent/mcp/__init__.py",
+      "code": "catalog = Catalog(servers.tools,\n    always=[\"mcp__expenses__read_policy\"])\n# Refresh MCP discovery, then apply permission policy,\n# then narrow with catalog.hook().\n# Register catalog.search_tool() alongside server tools.",
+      "source": "agent/ext/skills.py",
       "doc": "docs/phase5-mcp.html",
-      "example": "uv run python -m examples.11_mcp",
+      "example": "uv run python -m examples.25_mcp_discovery",
       "debug": {
         "prompt": "A hook narrowed this request to echo, yet the model called write_file. Find the line that widened it.",
         "context": "before_request: request.tools = servers.update(request.tools)",
@@ -1750,13 +1761,15 @@
       },
       "hints": [
         "Follow three lists: server tools, registry tools, and request tools.",
-        "A change notification is a signal to fetch; it is not the fetched list."
+        "A change notification is a signal to fetch; it is not the fetched list.",
+        "A host-side list of 100 tools does not have to become 100 model-visible schemas. Try deferral with and without a weather match."
       ],
       "recall": {
         "prompt": "Explain how a server capability becomes a tool this model request can use.",
         "rubric": [
           "Discovery must refresh the registry.",
-          "Per-request tool selection and approval still determine what is usable."
+          "Per-request tool selection and approval still determine what is usable.",
+          "Schema preloading affects ordinary function tools too; MCP is the source and transport, not the cause of that context footprint."
         ]
       },
       "path": "deep-dive",

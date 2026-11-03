@@ -208,6 +208,38 @@ def test_update_can_acquire_the_first_tools_of_an_initially_empty_server(started
     assert list(servers.update(updated.only([]))) == []  # explicit removal stays in force
 
 
+def test_live_mcp_discovery_keeps_new_tools_deferred_and_removes_disabled_matches(started):
+    from dataclasses import replace
+    from agent import Hook
+    from agent.ext.skills import Catalog
+    from examples._offline import sequence_chat
+    server = started(trusted=True)
+    servers = McpServers([server])
+    catalog = Catalog(servers.tools, always=['mcp__fake__echo'])
+    class Refresh(Hook):
+        def before_request(self, request):
+            return replace(request, tools=servers.update(request.tools))
+    seen, asked = [], []
+    script = sequence_chat([[('mcp__fake__echo', {'text': 'start'})], [('find_tools', {'query': 'added'})],
+                            [('mcp__fake__added', {})], [('find_tools', {'query': 'echo'})],
+                            [('mcp__fake__added', {})], 'done'])
+    def chat(**kwargs):
+        seen.append([t['function']['name'] for t in kwargs.get('tools', [])])
+        if len(seen) == 1:
+            server.call('grow', {})  # announced after this request's snapshot
+        if len(seen) == 4:
+            server.disabled_tools.add('added')
+        return script(**kwargs)
+    run = Agent(model='offline', tools=[*servers.tools(), catalog.search_tool()], compact_at=None,
+                hooks=[Refresh(), catalog.hook()], client=ScriptedClient(chat)).run(
+                    'Go', approve=lambda call: asked.append(call['function']['name']) or True)
+    assert all('mcp__fake__added' not in names for names in seen[:2])
+    assert 'mcp__fake__added' in seen[2] and 'mcp__fake__added' not in seen[4]
+    assert asked == ['mcp__fake__added']
+    results = [m['content'] for m in run.messages if m['role'] == 'tool']
+    assert results[2] == 'called added' and 'unknown tool' in results[4]
+
+
 def test_resources_are_listed_and_read(started):
     server = started()
     assert [resource["uri"] for resource in server.resources()] == ["note://readme", "note://logo"]

@@ -194,6 +194,10 @@ dependencies, narrowed MCP registries, transient run context, bounded output
 repair and scoped non-reused memory ids.
 They also check that pictures cannot expose future loop events, start dependent
 work early, lose memory scope isolation or expand a restricted tool selection.
+The MCP experiment also checks equal schema cost for local and MCP tool sources,
+resident/search/matched definitions and that a search cannot bypass stale
+discovery or a current permission restriction. Its units are illustrative;
+[tool discovery](tool-discovery.md) documents the native API/cache distinction.
 A layout test renders every figure in every mode and walkthrough state, plus
 extreme settings, and fails when body text needs more room than its component,
 a component straddles a boundary or overlaps another, or a label covers a

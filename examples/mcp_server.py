@@ -1,6 +1,8 @@
 """A minimal MCP server over stdio, for the offline example: two tools, a resource and a prompt,
 standard library only.
 
+--many-tools adds 98 uppercase aliases for the large-catalog discovery example.
+
 It answers `initialize`, `tools/list`, `tools/call`, `resources/list`,
 `resources/read`, `prompts/list` and `prompts/get`, one JSON-RPC message per
 line, and exits when its standard input closes. Run it through agent.mcp, as
@@ -17,6 +19,10 @@ TOOLS = [
     {"name": "shout", "description": "Return a text in capital letters.",
      "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}},
 ]
+
+if "--many-tools" in sys.argv:
+    TOOLS += [{"name": f"shout_{i}", "description": f"Uppercase text, demonstration variant {i}.",
+               "inputSchema": TOOLS[1]["inputSchema"]} for i in range(98)]
 
 
 RESOURCES = [{"uri": "note://style", "name": "style", "description": "How answers should read",

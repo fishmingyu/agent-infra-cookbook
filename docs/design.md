@@ -55,6 +55,16 @@ knowing whether a function adds numbers or reads an HTTP response. The CLI consu
 events without owning tool execution. Dependencies stay explicit through function
 arguments, constructors and the file loader.
 
+Schema deferral belongs to the function-calling extension, not the MCP protocol.
+`Catalog` accepts local tools or a callable reading cached MCP registrations,
+keeps named tools resident and derives other selections from conversation
+receipts. The CLI refreshes MCP discovery before narrowing model-visible
+definitions. With request hooks, automatic context control initially estimates
+schemas after selection, then retains the last selected estimate; manual
+compaction reserves the configured registry. Native Anthropic inline references
+and this adapter's changing `tools` array have different cache contracts; see
+[tool discovery and context loading](reference/tool-discovery.md).
+
 ### Where checks belong
 
 A value is checked once, where it crosses into code that trusts it. Those

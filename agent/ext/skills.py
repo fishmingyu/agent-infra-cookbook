@@ -16,7 +16,7 @@ from dataclasses import dataclass, replace
 import json
 from pathlib import Path
 import re
-from typing import Iterable
+from typing import Callable, Iterable
 
 from agent.loop import Hook, Request
 from agent.tools.registry import Tool, ToolRegistry
@@ -129,20 +129,42 @@ class Skill:
 
 
 class Catalog:
-    """One trusted catalog; each request derives its own activated tools from successful discovery results."""
+    """One trusted catalog; requests derive activated tools from successful discovery results.
 
-    def __init__(self, tools: Iterable[Tool] = (), skills: Iterable[Skill] = (), *, limit: int = 3):
+    tools is an iterable or a callable returning the current cached registrations. For a live MCP source,
+    refresh its registry before this hook. always names resident candidates; it never restores a tool that
+    current policy removed. Unknown resident names, duplicate tools or reserved control names raise ValueError.
+    This adapter changes the Chat Completions tools array; it does not implement native defer_loading or
+    guarantee preservation of a provider's prompt cache.
+    """
+
+    def __init__(self, tools: Iterable[Tool] | Callable[[], Iterable[Tool]] = (), skills: Iterable[Skill] = (), *,
+                 limit: int = 3, always: Iterable[str] = ()):
         if limit < 1:
             raise ValueError("discovery limit must be positive")
-        self.candidates = list(tools)
-        ToolRegistry(self.candidates)
-        if {t.name for t in self.candidates} & {"find_tools", "read_skill"}:
-            raise ValueError("candidate names conflict with catalog controls")
+        self.source = tools if callable(tools) else list(tools)
+        candidates = self.candidates
+        self.always = frozenset(always)
+        unknown = self.always - {t.name for t in candidates}
+        if unknown:
+            raise ValueError(f"unknown always-loaded tools: {', '.join(sorted(unknown))}")
         entries = list(skills)
         self.skills = {s.name: s for s in entries}
         if len(self.skills) != len(entries):
             raise ValueError("skill names must be unique")
         self.limit = limit
+
+    @property
+    def candidates(self) -> list[Tool]:
+        """The current catalog snapshot. A callable source reads cached registrations, not model context.
+
+        Refresh external discovery before the hook. Duplicate or reserved names raise ValueError.
+        """
+        tools = list(self.source() if callable(self.source) else self.source)
+        ToolRegistry(tools)
+        if {t.name for t in tools} & {"find_tools", "read_skill"}:
+            raise ValueError("candidate names conflict with catalog controls")
+        return tools
 
     def find(self, query: str) -> dict:
         """Rank candidate tools by the query's words in their names and descriptions. Returns {activated,
@@ -170,12 +192,16 @@ class Catalog:
     def tools(self) -> list[Tool]:
         """Every candidate tool, then find_tools and read_skill. Register them all; hook() offers a candidate only
         once a successful find_tools result in this conversation activated it."""
-        return [*self.candidates,
-                Tool("find_tools", "Find tools by words in their names and descriptions; activate next request.",
-                     {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}, self.find),
+        return [*self.candidates, self.search_tool(),
                 Tool("read_skill", "Read a trusted skill's instructions or a resource; this grants no tool permission.",
                      {"type": "object", "properties": {"name": {"type": "string"}, "path": {"type": "string"}},
                       "required": ["name"]}, self.read)]
+
+    def search_tool(self) -> Tool:
+        """The find_tools control alone, for catalogs without skills, such as an MCP tool catalog."""
+        return Tool("find_tools", "Search deferred tool names and descriptions before using them; "
+                    "matches become available on the next request. Search again if a needed tool is absent.",
+                    {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}, self.find)
 
     def hook(self) -> Hook:
         """The request hook: hides candidates not yet activated and lists the skills in the system prompt. Put it
@@ -200,7 +226,7 @@ class _Discover(Hook):
                         active.update(names)
                 except (ValueError, TypeError, AttributeError):
                     pass
-        hidden = {t.name for t in self.catalog.candidates} - active
+        hidden = {t.name for t in self.catalog.candidates} - active - self.catalog.always
         tools = request.tools.only(t.name for t in request.tools if t.name not in hidden)
         metadata = "\n".join(f"- {s.name}: {s.description}" for s in self.catalog.skills.values())
         system = request.system

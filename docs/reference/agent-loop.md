@@ -91,7 +91,10 @@ A runtime plugs into the loop through four hooks:
 - `recheck(run, request, sent)` is a generator called after the hooks built the
   request from `sent`: it may yield events and returns new messages to build
   the request from again, or None to send it. Session runs use it to compact
-  when what the hooks added takes the request past `compact_at`.
+  when what the hooks added takes the request past `compact_at`. Rebuilt requests
+  run through the hooks and recheck again until it returns None, so the size
+  baseline records the actual schema selection after compaction. Runtime
+  compaction stops retrying a window when it cannot reduce the request enough.
 - `inbox()`, also called before every request, returns entries to add to the
   history first, such as subagent notices; they are handed to `on_messages` as a
   batch. A notice, `{"role": "notice", ...}` from `messages.notice()`, is stored

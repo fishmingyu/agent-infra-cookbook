@@ -130,7 +130,8 @@ class Loop:
         recheck(run, request, sent)
                          a generator called after the hooks: it returns new messages
                          to build the request from again, such as a view compacted
-                         for what the hooks added, or None to send it as it is
+                         for what the hooks added; the rebuilt request is checked
+                         again until it returns None to send it as it is
         on_messages(b)   persist each completed batch before it enters Run.messages; errors propagate
         checkpoint       optional ToolCheckpoint; recover pending work, journal intent and checked results
 
@@ -191,8 +192,9 @@ class Loop:
                 sent = model_messages(run.messages) if self.prepare is None else (yield from self.prepare(run))
                 request = self._request(run, sent)
                 if self.recheck is not None:
-                    smaller = yield from self.recheck(run, request, sent)
-                    if smaller is not None:  # compacted for what the hooks added: build it again
+                    while (smaller := (yield from self.recheck(run, request, sent))) is not None:
+                        self._stop_if_cancelled("while rebuilding a model request")
+                        sent = smaller
                         request = self._request(run, smaller)
                 response = yield from self._respond(run, request)
                 calls = response.tool_calls
