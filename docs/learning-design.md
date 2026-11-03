@@ -5,6 +5,27 @@ runtime's implementation. The entry point asks what makes a model an agent and
 lets the reader advance a proposed tool call into a simulated execution. The
 full reference remains a click away; it is not a prerequisite to the experiment.
 
+## Six stages, one report assistant
+
+The [learning routes](learning-path.md) organize 23 questions around six concerns:
+running an agent, managing knowledge, organizing work, controlling and recovering
+execution, coordinating agents, and evaluating outcomes. The recommended core
+route has 12 questions; 11 optional deep dives complete the course. Every core
+question's prerequisites are also core questions and occur earlier in the route.
+Prerequisites are suggestions rather than access gates.
+
+Use the same expense-report assistant to connect the stages. Each group names
+the design capability its reader is working toward; each question explains its
+place in that design. A stage ends with an ungraded design checkpoint. The labs
+keep their concrete local scenarios and do not claim to execute an integrated
+report application. This thread connects concepts without replacing their
+mechanism-specific experiments or revealing prediction answers.
+
+Question numbers follow learning order. Phase labels retain implementation
+order, and the reference uses the same six subject areas. A lesson's reference
+panel explicitly names its Phase or API reference. Existing lesson ids, routes
+and browser progress remain stable when the teaching order changes.
+
 ## One question, four steps
 
 1. **Predict.** Present a concrete situation and let the reader build the
@@ -84,7 +105,8 @@ Each lesson then exposes the relevant mechanism:
 - Capabilities: a trust boundary between run context and untrusted page data.
 - Trajectory: answer, trace and environment graded separately, beside a token budget gate.
 
-The experiments of the last eight expose controls for an unsafe alternative as a
+The discovery, planning, retrieval, program, approval, coordination, capability
+and trajectory experiments expose controls for an unsafe alternative as a
 counterfactual; those controls do not disable policy in the real runtime.
 
 Figures belong to the page: they share its background, sans-serif type and
@@ -129,26 +151,26 @@ identical architecture.
 | --- | --- |
 | Does the model remember your name? | Only included messages provide conversation evidence |
 | Who actually executes a tool call? | A structured proposal is separate from handler execution |
-| Why isn't one model request enough? | Tool results feed another request; the final turn cannot execute pending calls |
-| Can a tool run before arguments finish streaming? | Display fragments do not establish a validated response or a completed effect |
-| The tool finished; the connection died. What now? | Effects, in-memory records and durable batches have different lifetimes |
-| The process died. Which work may run again? | Intent, attempts, external effects, saved results and safe replay have distinct commit boundaries |
-| What happens when the conversation no longer fits? | A smaller context view can coexist with the full stored history |
-| Who refuses an unsafe write proposed from a page? | User approval and process isolation are independent controls |
-| One answer worked. Is the agent reliable? | At-least-one success differs from consistent success; errors remain visible |
-| Can the LLM keep working while a tool runs? | Resource overlap, batch barriers and result-delivery boundaries differ |
-| Do more agents always finish sooner? | Independent work can overlap, but dependencies remain |
-| A server added a tool. Why can't the model use it? | Discovery, registry refresh and per-request selection are separate |
+| Why isn’t one model request enough? | Tool results feed another request; the final turn cannot execute pending calls |
+| Can a tool run before its arguments finish streaming? | Display fragments do not establish a validated response or a completed effect |
 | Why should two users see different tools? | Context and hooks shape a request without mutating stored history |
-| Valid JSON, wrong answer shape. What happens? | Validation and bounded repair precede publication of structured output |
-| A new conversation starts. Which facts follow? | Persistent facts belong to explicit scopes and retain unique identities |
-| Must every tool and Skill fit in the first prompt? | Discover relevant context on demand, then intersect it with current authority |
-| A step finished. May its dependents start? | Verification releases dependencies; a revision invalidates only the affected subgraph |
+| What happens when the conversation no longer fits? | A smaller context view can coexist with the full stored history |
+| Valid JSON. Wrong answer shape. What should happen? | Validation and bounded repair precede publication of structured output |
+| A new conversation starts. Which facts should follow? | Persistent facts belong to explicit scopes and retain unique identities |
 | An updated fact expired. Does the old one come back? | Select current scoped evidence before ranking; expiry and deletion do not resurrect history |
+| Must every tool and Skill fit in the first prompt? | Discover relevant context on demand, then intersect it with current authority |
+| The server added a tool. Why can’t the model use it? | Discovery, registry refresh and per-request selection are separate |
+| A step finished. May its dependents start? | Verification releases dependencies; a revision invalidates only the affected subgraph |
 | Which intermediate results need another model turn? | Orchestration and data reduction move into bounded code that keeps tool policy |
-| The reviewer replied tomorrow. Which call may run? | A pending decision persists and binds to the exact operation it authorizes |
-| Can a slower worker overwrite a newer result? | Bound identities, isolated drafts and revision checks protect shared results |
+| Can the LLM keep working while a tool runs? | Resource overlap, batch barriers and result-delivery boundaries differ |
+| The tool finished. The connection died. What now? | Effects, in-memory records and durable batches have different lifetimes |
+| A web page asks the agent to write a secret. Who says no? | User approval and process isolation are independent controls |
 | Can a webpage grant permission to write a private file? | Untrusted data is labeled; trusted identity and argument rules decide at execution |
+| The process died. Which work may run again? | Intent, attempts, external effects, saved results and safe replay have distinct commit boundaries |
+| The reviewer replied tomorrow. Which call may run? | A pending decision persists and binds to the exact operation it authorizes |
+| Do more agents always finish sooner? | Independent work can overlap, but dependencies remain |
+| Can a slower worker overwrite a newer result? | Bound identities, isolated drafts and revision checks protect shared results |
+| One answer worked. Is the agent reliable? | At-least-one success differs from consistent success; errors remain visible |
 | The answer says “Saved.” Did the task succeed? | Grade actual outcomes, keep trajectory evidence and keep resource measurements explicit |
 
 ## Keep the teaching model honest

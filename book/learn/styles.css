@@ -835,6 +835,161 @@ kbd {
   white-space: nowrap;
   padding-bottom: 4px;
 }
+.path-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 22px;
+}
+.path-choice button {
+  text-align: left;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 11px 14px;
+  color: var(--ink);
+  background: var(--surface);
+}
+.path-choice button[aria-pressed="true"] {
+  border-color: var(--green);
+  background: var(--green-pale);
+}
+.path-choice strong,
+.path-choice span {
+  display: block;
+}
+.path-choice strong {
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.path-choice span {
+  font-size: 10px;
+  color: var(--muted);
+}
+.path-legend {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.6;
+  margin: 10px 0;
+}
+.lesson-depth {
+  font-size: 11px;
+  margin-left: auto;
+  color: var(--green);
+}
+.project-thread {
+  border-left: 2px solid var(--green);
+  padding: 4px 0 4px 22px;
+  margin: 35px 0;
+  max-width: 780px;
+}
+.project-thread > .eyebrow,
+.project-note > .eyebrow {
+  font-size: 10px;
+  color: var(--green);
+}
+.project-thread h2 {
+  font:
+    500 25px/1.35 Georgia,
+    serif;
+  margin: 10px 0;
+}
+.project-thread p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.8;
+  margin-bottom: 12px;
+}
+.project-thread a,
+.project-note a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--green);
+}
+.path-tier,
+.stage-optional {
+  display: inline-block;
+  color: var(--green);
+  font-size: 10px;
+  line-height: 1.5;
+  margin-top: 8px;
+}
+.stage-milestone > .eyebrow {
+  display: block;
+  font-size: 9px;
+  color: var(--green);
+  margin: 18px 0 5px;
+}
+.lesson-route {
+  border-block: 1px solid var(--line);
+  padding: 13px 0;
+  margin-bottom: 16px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.lesson-route p {
+  margin: 7px 0 0;
+  line-height: 1.9;
+}
+.lesson-route a {
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lesson-route .icon {
+  vertical-align: middle;
+  width: 12px;
+}
+.route-badge {
+  font-size: 10px;
+  color: var(--green);
+  font-weight: 600;
+}
+.project-note {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 18px;
+  margin-bottom: 22px;
+}
+.project-note p {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.8;
+  margin: 9px 0;
+}
+.reference-phase {
+  font-size: 10px;
+  line-height: 1.7;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.stage-checkpoint {
+  border-top: 1px solid var(--line-strong);
+  padding-top: 16px;
+  margin: 16px 0;
+}
+.stage-checkpoint small {
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.completion-card .next-question {
+  font-size: 12px;
+  margin-top: 16px;
+}
+@media (max-width: 1000px) {
+  .lesson-aside .project-note {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 480px) {
+  .path-choice button {
+    flex: 1 1 100%;
+  }
+  .project-thread {
+    padding-left: 15px;
+  }
+}
 .path-group {
   display: grid;
   grid-template-columns: 190px 1fr;
@@ -2551,7 +2706,7 @@ dialog::backdrop {
     display: none;
   }
   .learning-intro {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 15px;
   }
   .learning-intro > p {
@@ -3533,5 +3688,23 @@ dialog::backdrop {
 @media (min-width: 1000px) {
   .expanded-controls {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .learning-intro > div {
+    min-width: 0;
+  }
+  .method-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .method-strip > span {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .method-strip > i {
+    display: none;
   }
 }

@@ -61,6 +61,19 @@ def test_learning_questions_link_to_existing_implementation_and_reference_source
         assert [line["why"].startswith("This is it") for line in lines].count(True) == 1, lesson["id"]
 
 
+def test_learning_routes_and_reference_navigation_cover_the_reorganized_course():
+    course = json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8"))
+    guide = (ROOT / "docs" / "learning-path.md").read_text(encoding="utf-8")
+    summary = (ROOT / "book" / "SUMMARY.md").read_text(encoding="utf-8")
+    for number, group in enumerate(course['groups'], 1):
+        assert f"# {number}. {group['question']}" in summary
+    for number, lesson in enumerate(course['lessons'], 1):
+        assert f"| {number:02}. {lesson['title']} |" in guide
+        target = lesson['doc'].replace('.html', '.md')
+        assert f"(../{target})" in summary
+        assert summary.count(f"(../{target})") == 1
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is needed for browser-simulation contract tests")
 def test_learning_simulations_preserve_the_runtime_contracts():
     result = subprocess.run(["node", "--test", "tests/book_learning.test.mjs"], cwd=ROOT,

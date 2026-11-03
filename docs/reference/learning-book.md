@@ -9,6 +9,7 @@ feedback. This reference describes how to maintain the implementation.
 | File | Owns |
 | --- | --- |
 | [curriculum.json](../../book/learn/curriculum.json) | Groups, questions, predictions with their answers and misconception feedback, debugging traces, concept explanations, sketches, reference paths, example commands and self-explanation prompts |
+| [learning-path.mjs](../../book/learn/learning-path.mjs) | Selected-route membership, resume targets, next questions and progress totals, using stable lesson ids |
 | [labs.mjs](../../book/learn/labs.mjs) | Pure deterministic teaching models and sample memory operations |
 | [predict.mjs](../../book/learn/predict.mjs) | Prediction surfaces, their edits, the comparison with a run, and the debugging trace view |
 | [async-schedule.mjs](../../book/learn/async-schedule.mjs) | Discrete-event schedules for one LLM and concurrent functions under four delivery policies |
@@ -49,6 +50,14 @@ prediction, an experiment description, a takeaway, concept explanations, a
 simplified Python sketch, a source path, a generated reference path, an example
 command, a debugging trace and an optional self-explanation rubric.
 
+Six groups own the teaching order, a guiding `question`, a project `milestone`
+and a design `checkpoint`. Lessons occur in contiguous groups and their array
+order defines question numbers. A lesson's `path` is `core` or `deep-dive`;
+`prerequisites` names earlier lessons, `project` applies its idea to the report
+assistant, and `referenceLabel` names its implementation Phase or API reference.
+Core prerequisites stay inside the core route. The shared report assistant is
+a design thread; stage reflections do not execute or grade a complete project.
+
 A prediction has a `prompt`, `instructions`, a `figure` caption and a `type`.
 A `marks` prediction has `columns`, each an `id`, a `label` and the experiment
 `condition` (settings) it stands for; `rows`, each an `id`, a `label` and its
@@ -77,6 +86,12 @@ Routes use `#/lesson/<id>/<step>`, with steps 0 to 3 for Predict, Experiment,
 Understand and Apply. `#/` opens the learning path. An unknown route falls back
 to the path. A search dialog finds questions without navigating away; Escape
 closes it. The mobile menu closes when navigating to a question.
+
+The home page selects `core` (the default) or `full`. Resume and completion links
+follow that route. Progress counts only its members, while all 23 questions stay
+visible and directly accessible. A core-route completion can switch to the full
+course. Reordering lessons keeps ids and saved completions intact. Resetting
+progress keeps the selected route.
 
 `simulate(id, settings, memory)` returns observations, outcome text and metrics.
 Each scenario has its own controls and visualization. The loop can advance
@@ -131,6 +146,7 @@ scrolling.
 Browser storage uses `agent-lab-progress-v1` for completed lesson ids, whether
 each trace was debugged on the first click (`firstTry`), the last visited lesson
 and optional self-explanation notes, and `agent-lab-theme-v1` for the theme.
+The progress record also stores `path`, defaulting to `core` for existing records.
 Completion is added when the reader finds the trace's answer line. A reset
 clears progress, first tries and notes after confirmation. Browser-storage failures
 leave the current visit functional. Values entered as notes or sample memory

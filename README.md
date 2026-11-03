@@ -81,6 +81,10 @@ tools; omit `--offline` to run them live.
 
 ## Tutorial
 
+This table follows implementation phases. For a guided first read, start with
+the [learning routes and reference map](docs/learning-path.md): six guiding
+questions, a 12-question core route and 11 optional deep dives.
+
 | Phase | What you build | Example |
 | --- | --- | --- |
 | [1. Talk to the model](docs/phase1-model.md) | HTTP requests, response parsing and streaming | `01_chat`, `02_stream` |
@@ -139,10 +143,16 @@ Boundaries section says what it leaves out.
 
 ## Learn interactively
 
-The Agent Lab turns the tutorial into 23 questions with browser experiments:
-predict what happens, change a condition, inspect the trace, then apply the idea
-to a new situation. It needs no model API key. Each question links to the real
-Python implementation and the complete mdBook reference.
+The Agent Lab organizes 23 browser experiments into six stages: run an agent,
+manage its knowledge, organize its work, control and recover, coordinate agents,
+and evaluate the outcome. A recommended 12-question core route begins with the
+first question; the full course includes 11 optional deep dives. Each question
+names its prerequisites and the next question on the selected route.
+
+Follow one report assistant as a shared design exercise: predict what happens,
+change a condition, inspect the trace, then apply the idea to its next design
+decision. The labs need no model API key. Each question links to the real Python
+implementation and names the corresponding Phase in the complete reference.
 Engineering figures expose system boundaries, protocol sequences, dependency
 constraints, state projections and feedback paths. Expand a figure or export its
 standalone SVG to inspect the mechanism.

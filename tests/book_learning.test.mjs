@@ -6,6 +6,7 @@ import { engineeringSpec, renderEngineering, renderRuntimeMap } from "../book/le
 import { compare, edit, emptyPrediction, ready } from "../book/learn/predict.mjs";
 import { renderScene, sceneModel, stories } from "../book/learn/scenes.mjs";
 import { durableRecovery } from "../book/learn/durable-model.mjs";
+import { nextLesson, pathLessons, pathProgress, resumeLesson } from "../book/learn/learning-path.mjs";
 import { asyncSchedule, compareAsync } from "../book/learn/async-schedule.mjs";
 
 import {
@@ -21,6 +22,58 @@ import {
 } from "../book/learn/labs.mjs";
 
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url)));
+
+test("the core route skips deep dives while the full course follows the same stable lesson links", () => {
+  const lessons = curriculum.lessons;
+  const lesson = (id) => lessons.find((item) => item.id === id);
+  assert.equal(pathLessons(lessons, "core").length, 12);
+  assert.equal(pathLessons(lessons, "full").length, 23);
+  assert.equal(nextLesson(lessons, lesson("loop"), "core").id, "context");
+  assert.equal(nextLesson(lessons, lesson("loop"), "full").id, "stream");
+  assert.equal(nextLesson(lessons, lesson("output"), "core").id, "planning");
+  assert.equal(nextLesson(lessons, lesson("capabilities"), "core").id, "eval");
+  assert.equal(nextLesson(lessons, lesson("capabilities"), "full").id, "durable");
+  assert.equal(nextLesson(lessons, lesson("approvals"), "core").id, "eval");
+  assert.equal(nextLesson(lessons, lesson("trajectory"), "core"), undefined);
+});
+
+test("saved ids survive reordering and route changes without counting deep dives as core progress", () => {
+  const lessons = curriculum.lessons;
+  const progress = { completed: ["messages", "memory", "durable", "messages", "old-id"], last: "retrieval" };
+  const before = structuredClone(progress);
+  assert.equal(pathProgress(lessons, progress).completed, 1);
+  assert.equal(resumeLesson(lessons, progress).id, "tools");
+  assert.equal(pathProgress(lessons, { ...progress, path: "full" }).completed, 3);
+  assert.equal(resumeLesson(lessons, { ...progress, path: "full" }).id, "retrieval");
+  assert.deepEqual(progress, before);
+  const completed = pathLessons(lessons, "core").map((lesson) => lesson.id);
+  assert.equal(resumeLesson(lessons, { completed, path: "core", last: "trajectory" }), undefined);
+  assert.equal(resumeLesson(lessons, { completed, path: "full", last: "trajectory" }).id, "stream");
+});
+
+test("the six stages have earlier prerequisites and every core prerequisite stays on the core route", () => {
+  const { lessons, groups } = curriculum;
+  assert.equal(groups.length, 6);
+  assert.deepEqual(
+    [...new Set(lessons.map((lesson) => lesson.group))],
+    groups.map((group) => group.id),
+  );
+  assert.deepEqual(
+    lessons.map((lesson) => lesson.group),
+    groups.flatMap((group) => lessons.filter((lesson) => lesson.group === group.id).map((lesson) => lesson.group)),
+  );
+  for (const group of groups) {
+    assert.ok(group.question && group.milestone && group.checkpoint);
+  }
+  for (const [index, lesson] of lessons.entries()) {
+    assert.ok(lesson.project && lesson.referenceLabel);
+    for (const id of lesson.prerequisites) {
+      const before = lessons.findIndex((item) => item.id === id);
+      assert.ok(before >= 0 && before < index, `${lesson.id} requires earlier ${id}`);
+      if (lesson.path === "core") assert.equal(lessons[before].path, "core");
+    }
+  }
+});
 
 test("the final permitted request never executes its proposed tool calls", () => {
   const first = loopTrace(1);
