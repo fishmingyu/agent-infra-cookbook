@@ -88,6 +88,10 @@ quickstart changes. Links to code are relative and must resolve.
 - Commit subject: `[area] what changed, in one lowercase sentence`, where the
   area is such as `refactor`, `cli`, `docs` or `phase5`. Pull request title:
   `[area] Title: summary`.
+- A pull request body has the sections of `.github/pull_request_template.md`:
+  a paragraph on what changes and why, "What changes", "Test plan" and
+  "Checklist". `gh pr create --body` does not apply the template, so write
+  them yourself. Issues use the forms in `.github/ISSUE_TEMPLATE/`.
 - No agent attribution: no `Co-Authored-By` trailer naming an agent or a
   model, and no "Generated with" line in a pull request. The hook in
   `.agents/hooks/` refuses commits and pull requests that carry one.

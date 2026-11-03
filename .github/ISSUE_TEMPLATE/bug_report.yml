@@ -1,0 +1,67 @@
+name: Bug report
+description: The runtime, a tool, the CLI or an example does something it should not.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A bug that reproduces offline, with a `ScriptedClient` standing in for the model, is the quickest to fix.
+        When a doc or a lesson says something the code does not do, use "Docs or lesson error" instead.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - loop or runtime (agent/loop.py, agent/runtime.py)
+        - model client, parsing or streaming (agent/model/)
+        - tools, web, shell or sandboxes (agent/tools/)
+        - MCP (agent/mcp/)
+        - sessions or compaction (agent/context/)
+        - extensions (agent/ext/)
+        - CLI (python -m agent)
+        - examples
+        - CI or agent configuration
+        - not sure
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: What you saw, with the exact error or output.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: The behavior you expected, and the doc or docstring that promises it, if one does.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: The smallest script or command that shows it. Prefer an offline one.
+      render: python
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit
+      description: The output of `git rev-parse --short HEAD`.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS and Python version, plus the sandbox or the model provider when they matter.
+      placeholder: Ubuntu 24.04, Python 3.12.4, Docker 27
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output or trace
+      description: A traceback, a run's events or the stored session, if they help.
+      render: text
