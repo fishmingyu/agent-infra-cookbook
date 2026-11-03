@@ -298,6 +298,9 @@ from bounded message text. The loop executes a call with `perform()`, which keep
 `execute()` override. A custom registry that reports no execution matching the
 call ID and returned message leaves failure status unknown (`None`), never
 inferred from a truncated error. While a tool runs, `run_guard()` gives the calls
-it makes itself, as a program's, this run's `before_tool` hooks. Hook observations belong on this Run, not on exceptions or shared
+it makes itself, as a program's, this run's `before_tool` hooks. These guards belong
+to the thread executing that run. A background nested call is refused before
+executor checks or inherited hooks run; a child run can establish its own guards
+and audit in that worker. Hook observations belong on this Run, not on exceptions or shared
 hook instances. Audit entries are not automatically sent to the model or persisted
 in conversation sessions. The evaluation harness can retain them in trial records.

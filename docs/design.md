@@ -118,9 +118,11 @@ change during the same offline task.
 2. **Record whole batches.** Store the assistant message with all its tool results
    before requesting the next response. When Ctrl+C stops a batch, store it with
    the results that finished and an `Interrupted` result for every other call, so
-   each call keeps a result. Persistence succeeds before extending `Run.messages`
-   or publishing checked results. An optional tool checkpoint can hold partial
-   work separately; only whole batches enter conversation history. This gives
+   each call keeps a result. With a tool checkpoint, persistence succeeds before
+   extending `Run.messages` or publishing checked results. Without one, a failed
+   save leaves the executed batch on `error.run`, even when storage lacks it.
+   An optional tool checkpoint can hold partial work separately; only whole
+   batches enter conversation history. This gives
    recovery a complete boundary; it does not
    guarantee exactly-once external effects.
 3. **Preserve replay data.** Keep the full assistant message, including opaque
@@ -188,6 +190,9 @@ boundary. Nested executors pass `run_cancel()`, `run_context()` and `run_guard()
 an inner call passes the executor's own check, then the running call's
 `before_tool` hooks. Approval is never inherited: an inner call that needs it is
 refused unless the executor has its own approver.
+Inherited request guards are bound to their owning thread. Nested calls from a
+background worker are refused before any inherited hook or executor check runs;
+start a child run with its own hooks and record when background orchestration is needed.
 
 | Mechanism | State and boundary |
 | --- | --- |

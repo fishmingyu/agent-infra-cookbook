@@ -9,6 +9,7 @@ import contextvars
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
 import json
+import threading
 from typing import Callable, Generator, Iterable, Iterator, Protocol, runtime_checkable
 
 from agent.errors import APIError, AgentError, Cancelled, ExtractionError, MaxTurnsExceeded
@@ -288,7 +289,7 @@ class Loop:
             reason = guard(name, arguments)
             self._stage = None
             return reason
-        token = _guard.set(guard if self.hooks else None)  # for the calls a tool makes itself; see run_guard()
+        token = _guard.set((threading.current_thread(), guard) if self.hooks else None)
         try:
             execution = request.tools.perform(call, self._ask if self.approve is not None else None, self.cancel,
                                               check=check if self.hooks else None, context=self.context)
@@ -338,11 +339,20 @@ def run_guard(check: Callable[[str, dict], str | None] | None = None) -> Callabl
     Returns check(name, arguments) -> a reason to refuse, or None: first `check`, the executor's own, then the
     before_tool hooks of the run whose tool is running, which see the request that made the outer call. Returns
     None when there is neither. A hook that only leaves a tool out of a request does not refuse it here.
+    Inherited request guards belong to their thread. A call from another thread is refused before any check
+    or hook runs; background orchestration can start a child run with its own hooks and run record.
     """
-    guards = [g for g in (check, _guard.get()) if g is not None]
-    if not guards:
-        return None
-    return lambda name, arguments: next((reason for g in guards if (reason := g(name, arguments)) is not None), None)
+    inherited = _guard.get()
+    if inherited is None:
+        return check
+    owner, parent = inherited
+    def guard(name, arguments):
+        if threading.current_thread() is not owner:
+            return 'nested tool guards belong to another thread; start a child run with its own hooks'
+        if check is not None and (reason := check(name, arguments)) is not None:
+            return reason
+        return parent(name, arguments)
+    return guard
 
 
 def run_agent(messages: list[dict], model: str, tools: ToolRegistry, **options) -> Run:

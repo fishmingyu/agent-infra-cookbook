@@ -72,6 +72,8 @@ class AsyncTools:
     predicate, but returns {id, tool, status} immediately. It executes with the submitting run's context and a
     cancellation check combining that run's event with the task's own event. Guards and approval occur in the
     parent's thread before dispatch; handlers must still enforce their own world-facing policies.
+    Inherited request hooks cannot run in a worker. Nested programs/plans with those guards refuse calls;
+    start a child run with its own hooks and record when background orchestration is needed.
 
     wait() waits for and consumes unreported completions in Python. The model's wait_tasks only waits for readiness;
     reports remain queued for finished() so an aggregate tool-result limit cannot truncate and lose them.

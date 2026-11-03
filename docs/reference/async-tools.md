@@ -57,6 +57,12 @@ the parent's normal loop. Neither inference nor conversation history is mutated
 from a worker. A pending job is process-local; only already committed receipts
 and completion notices survive in a durable parent session.
 
+Request guards captured from a parent run belong to its thread. A background
+handler that uses a program or plan cannot invoke those hooks from its worker:
+nested calls are refused before checks or effects. Start a child run with its
+own hooks and record for background orchestration. This preserves the parent's
+policy and keeps its completed audit stable.
+
 ## Verification
 
 [Tests](../../tests/test_async_tools.py) use events to prove first-completion

@@ -87,6 +87,10 @@ Each supplied item is an ordinary `Tool`. Its input name, parameter schema,
 registry invokes request guards and asks for approval in the parent's thread,
 before background dispatch. A rejected call starts no task.
 
+Parent request hooks stay on the parent's thread. If a worker uses a program or
+plan, inherited request guards refuse its nested calls before checks or effects;
+start a child run with its own hooks and record for background orchestration.
+
 The return contract changes: a call immediately receives a JSON receipt such as
 `{"id":"task-<pool>-1","tool":"read_html","status":"running"}`. This completes the
 assistant/tool conversation batch. The function's eventual bounded output is

@@ -16,6 +16,10 @@ The interpreter calls registered tools with the program's own `check`, then the 
 
 ### Failure is still possible after effects
 
+Inherited request guards belong to their run's thread. A background worker must
+start a child run with its own hooks to execute nested calls; using the parent's
+captured guards refuses the call before checks or effects.
+
 Instruction, call and data budgets bound execution: by default 2000 steps and 50 calls; a value of at most 1 MB as JSON; 8 MB in total brought in by inner results and concatenation; lists of at most 1000 items; and numbers within ±2**53. Runtime data errors or budget exhaustion can happen after earlier calls, so programs are not transactions and do not roll back effects.
 
 ## API

@@ -33,6 +33,10 @@ Revising arguments invalidates the selected step and its descendants, preserving
 
 Plan state is process-local and synchronous. This is not learned planning, search over alternative DAGs, automatic semantic decomposition, rollback or a durable scheduler. A step's call passes the plan's own `check`, then the `before_tool` hooks of the run executing `run_step`; pass `approve` for tools that need approval.
 
+Inherited request guards belong to their run's thread. A background worker must
+start a child run with its own hooks to execute nested calls; using the parent's
+captured guards refuses the call before checks or effects.
+
 Normal tool errors are model feedback. An error that stops the run carries `error.run`;
 run-local audit metadata stays on `Run.audit`, outside model context. Each example uses
 explicit resource ownership and cleanup. No generic external rollback is promised.

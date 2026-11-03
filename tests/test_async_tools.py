@@ -2,6 +2,7 @@
 
 import json
 import threading
+from copy import deepcopy
 
 import pytest
 
@@ -251,3 +252,63 @@ def test_parent_cancellation_is_reported_even_when_a_handler_ignores_it():
         release.set()
         report = tasks.wait(1)["completed"][0]
         assert report["status"] == "completed" and report["cancel_requested"] is True
+
+
+@pytest.mark.parametrize('executor', ['program', 'plan'])
+def test_background_nested_calls_never_run_parent_hooks_or_mutate_a_completed_run(executor):
+    from agent.ext.capabilities import Capabilities
+    from agent.ext.planning import Plan, Step
+    from agent.ext.program import ProgramTools
+    from examples._offline import sequence_chat
+    release = threading.Event()
+    effects, checked = [], []
+    inner = Tool('read', 'Read', {}, lambda: effects.append(True) or 1)
+    check = lambda *args: checked.append(threading.get_ident())
+    program = ProgramTools([inner], check=check)
+    plan = Plan([Step('read', 'read', {})], [inner], check=check, verify=lambda *args: True)
+    def work():
+        assert release.wait(5)
+        if executor == 'program':
+            return program.run('result = read()')
+        return plan.execute('read')
+    policy = Capabilities({'ada': {'work': lambda *args: True, 'read': lambda *args: True}})
+    with AsyncTools([Tool('work', 'Work', {}, work)]) as tasks:
+        try:
+            run = Agent(model='offline', tools=tasks.tools(), hooks=[policy], compact_at=None,
+                        client=ScriptedClient(sequence_chat([[('work', {})], 'done']))).run(
+                            'Start', context={'user': 'ada'})
+            audit = deepcopy(run.audit)
+        finally:
+            release.set()
+        report = tasks.wait(1)['completed'][0]
+        assert 'another thread' in report['content']
+        assert run.audit == audit and effects == [] and checked == []
+
+
+def test_background_child_run_owns_its_nested_guards_and_audit():
+    from agent.ext.capabilities import Capabilities
+    from agent.ext.program import ProgramTools
+    from examples._offline import sequence_chat
+    release = threading.Event()
+    children = []
+    program = ProgramTools([Tool('read', 'Read', {}, lambda: 7)])
+    child_policy = Capabilities({'ada': {'run_program': lambda *args: True, 'read': lambda *args: True}})
+    def work():
+        assert release.wait(5)
+        child = Agent(model='offline', tools=program.tools(), hooks=[child_policy], compact_at=None,
+                      client=ScriptedClient(sequence_chat([
+                          [('run_program', {'code': 'result = read()'})], '7']))).run('Read', context=run_context())
+        children.append(child)
+        return child.content
+    policy = Capabilities({'ada': {'work': lambda *args: True}})
+    with AsyncTools([Tool('work', 'Work', {}, work)]) as tasks:
+        try:
+            parent = Agent(model='offline', tools=tasks.tools(), hooks=[policy], compact_at=None,
+                           client=ScriptedClient(sequence_chat([[('work', {})], 'done']))).run(
+                               'Start', context={'user': 'ada'})
+            audit = deepcopy(parent.audit)
+        finally:
+            release.set()
+        assert tasks.wait(1)['completed'][0]['content'] == '7'
+        assert parent.audit == audit
+        assert any(row.get('tool') == 'read' and row.get('allowed') is True for row in children[0].audit)
