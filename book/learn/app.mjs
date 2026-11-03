@@ -1,0 +1,1415 @@
+import { expandedControls } from "./expanded-models.mjs";
+import { renderRuntimeMap } from "./engineering.mjs";
+import { defaults, forget, newMemory, remember, simulate } from "./labs.mjs";
+import { renderScene } from "./scenes.mjs";
+import { CONFIDENCE, checkedColumn, comparison, debugView, edit, emptyPrediction, ready, surface } from "./predict.mjs";
+
+const app = document.querySelector("#app");
+const searchDialog = document.querySelector("#search-dialog");
+const resetDialog = document.querySelector("#reset-dialog");
+const diagramDialog = document.querySelector("#diagram-dialog");
+let diagramZoom = 1;
+const STORAGE = "agent-lab-progress-v1";
+const THEME = "agent-lab-theme-v1";
+const steps = ["Predict", "Experiment", "Understand", "Apply"];
+const paths = {
+  arrow: "M4 8h12m-5-5 5 5-5 5",
+  external: "M6 3H3v10h10v-3M9 2h5v5M7 9l7-7",
+  search: "m11 11 4 4M12 7a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z",
+  book: "M8 3C5 1 3 2 1 3v11c2-1 4-2 7 0m0-11c3-2 5-1 7 0v11c-2-1-4-2-7 0V3Z",
+  check: "m3 8 3 3 7-7",
+  play: "m5 2 9 6-9 6V2Z",
+  reset: "M3 5a6 6 0 1 1-1 5M3 1v4h4",
+  chevron: "m6 3 5 5-5 5",
+  clock: "M8 4v4l3 2M15 8A7 7 0 1 1 1 8a7 7 0 0 1 14 0Z",
+  moon: "M13 10A6 6 0 0 1 6 2a6 6 0 1 0 7 8Z",
+  sun: "M8 1v1m0 12v1M1 8h1m12 0h1M3 3l1 1m8 8 1 1M3 13l1-1m8-8 1-1M11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
+  menu: "M2 4h12M2 8h12M2 12h12",
+  close: "m3 3 10 10M13 3 3 13",
+  bulb: "M5 12h6m-5 3h4M5 10C0 5 4 1 8 1s8 4 3 9v1H5v-1Z",
+  code: "m5 4-4 4 4 4m6-8 4 4-4 4M9 2 7 14",
+  dots: "M3 8h.01M8 8h.01M13 8h.01",
+};
+const icon = (name, cls = "") =>
+  html`<svg
+    class="icon ${cls}"
+    width="16"
+    height="16"
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d="${paths[name] || paths.arrow}" />
+  </svg>`;
+// Interpolated user text must be escaped before composing trusted markup.
+const html = (parts, ...values) =>
+  parts.reduce((output, part, index) => output + part + (index < values.length ? values[index] : ""), "");
+const escape = (value) =>
+  String(value ?? "").replace(
+    /[&<>"']/g,
+    (char) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[char],
+  );
+
+function stored(key, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem(key)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+let curriculum;
+let lessons;
+let progress = stored(STORAGE, {});
+if (!progress || Array.isArray(progress) || typeof progress !== "object") progress = {};
+if (!Array.isArray(progress.completed)) progress.completed = [];
+if (!progress.notes || Array.isArray(progress.notes) || typeof progress.notes !== "object") progress.notes = {};
+if (!progress.firstTry || Array.isArray(progress.firstTry) || typeof progress.firstTry !== "object")
+  progress.firstTry = {};
+let storageAvailable = true;
+let theme = stored(THEME, "light") === "dark" ? "dark" : "light";
+document.documentElement.dataset.theme = theme;
+const states = new Map();
+let route = { id: null, step: 0 };
+let timer;
+
+function persist() {
+  try {
+    localStorage.setItem(STORAGE, JSON.stringify(progress));
+  } catch {
+    storageAvailable = false;
+  }
+}
+
+// Sample memory starts with the facts the scenario describes, so a prediction about them can be checked.
+function scenarioMemory(lesson) {
+  return (lesson.predict.seed || []).reduce((memory, [person, text]) => remember(memory, person, text), newMemory());
+}
+
+function state(id) {
+  const lesson = lessons.find((item) => item.id === id);
+  if (!states.has(id))
+    states.set(id, {
+      settings: { ...defaults[id] },
+      prediction: emptyPrediction(lesson),
+      confidence: "",
+      locked: false,
+      checked: [],
+      picks: [],
+      hint: 0,
+      result: null,
+      cursor: 0,
+      memory: scenarioMemory(lesson),
+      memoryError: "",
+      observed: false,
+      sceneFrame: 0,
+      sceneParts: {},
+      sceneTime: null,
+      recallShown: false,
+    });
+  return states.get(id);
+}
+
+function linkSource(path) {
+  return `source/${path}.html`;
+}
+
+function readRoute() {
+  const match = location.hash.match(/^#\/lesson\/([a-z-]+)(?:\/(\d))?$/);
+  if (match && lessons.some((lesson) => lesson.id === match[1])) {
+    return { id: match[1], step: Math.max(0, Math.min(3, Number(match[2] || 0))) };
+  }
+  return { id: null, step: 0 };
+}
+
+function navigate(id, step = 0) {
+  location.hash = id ? `/lesson/${id}/${step}` : "/";
+}
+
+function header() {
+  return html`<header class="topbar">
+    <a class="brand" href="#/" aria-label="The Agent Lab home"
+      ><span class="brand-mark">a<span>↗</span></span>
+      <span>The Agent Lab<span class="brand-sub">BY AGENT INFRA COOKBOOK</span></span></a
+    >
+    <nav class="top-nav" aria-label="Main navigation">
+      <a href="#/" class="top-link active">Learn by doing</a>
+      <a href="reference.html" class="top-link">Reference ${icon("external")}</a>
+    </nav>
+    <div class="top-actions">
+      <button class="search-button" data-action="search" aria-label="Search the course">
+        ${icon("search")}<span>Find a question</span><kbd>/</kbd>
+      </button>
+      <button
+        class="icon-button theme-button"
+        data-action="theme"
+        aria-label="Switch to ${theme === "light" ? "dark" : "light"} theme"
+      >
+        ${icon(theme === "light" ? "moon" : "sun")}
+      </button>
+      <button
+        class="icon-button mobile-menu"
+        data-action="menu"
+        aria-label="Toggle learning path"
+        aria-expanded="false"
+      >
+        ${icon("menu")}
+      </button>
+    </div>
+  </header>`;
+}
+
+function sidebar() {
+  const count = lessons.filter((lesson) => progress.completed.includes(lesson.id)).length;
+  return html`<aside class="sidebar" aria-label="Learning path">
+    <div class="sidebar-head">
+      <span class="eyebrow">YOUR WORKBENCH</span>
+      <a class="overview-link ${route.id ? "" : "selected"}" href="#/"
+        >${icon("book")} Learning path ${icon("arrow")}</a
+      >
+    </div>
+    <nav class="lesson-nav">
+      ${curriculum.groups
+        .map(
+          (group) =>
+            html`<div class="nav-group">
+              <h2>${escape(group.label)}</h2>
+              ${lessons
+                .filter((lesson) => lesson.group === group.id)
+                .map((lesson) => {
+                  const done = progress.completed.includes(lesson.id);
+                  return html`<a
+                    class="lesson-link ${route.id === lesson.id ? "current" : ""} ${done ? "completed" : ""}"
+                    href="#/lesson/${lesson.id}/0"
+                    ${route.id === lesson.id ? 'aria-current="page"' : ""}
+                  >
+                    <span class="lesson-number"
+                      >${done ? icon("check") : String(lessons.indexOf(lesson) + 1).padStart(2, "0")}</span
+                    ><span>${escape(lesson.short)}</span> ${route.id === lesson.id
+                      ? '<span class="current-dot"></span>'
+                      : ""}</a
+                  >`;
+                })
+                .join("")}
+            </div>`,
+        )
+        .join("")}
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="progress-label">
+        <span>A little further each time.</span><strong>${count}<span> / ${lessons.length}</span></strong>
+      </div>
+      <div
+        class="progress-track"
+        role="progressbar"
+        aria-label="Questions completed"
+        aria-valuenow="${count}"
+        aria-valuemin="0"
+        aria-valuemax="${lessons.length}"
+      >
+        <i style="width:${(count / lessons.length) * 100}%"></i>
+      </div>
+      <div class="progress-foot">
+        <span>${storageAvailable ? "Saved on this device" : "Progress available for this visit"}</span
+        ><button data-action="reset-progress">Reset</button>
+      </div>
+      <a class="sidebar-source" href="https://github.com/fishmingyu/agent-infra-cookbook"
+        >Explore the source ${icon("external")}</a
+      >
+    </div>
+  </aside>`;
+}
+
+function home() {
+  const completed = lessons.filter((lesson) => progress.completed.includes(lesson.id)).length;
+  const resume = lessons.find((lesson) => lesson.id === progress.last && !progress.completed.includes(lesson.id));
+  return html`<main id="main" class="main home-main" tabindex="-1">
+    <div class="page-eyebrow">
+      <span class="status-dot"></span> A FIELD GUIDE FOR THE CURIOUS BUILDER
+      <span class="edition">01 / THE RUNTIME</span>
+    </div>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <div class="small-tag">REQUESTS · EXECUTION · STATE · CONTROL</div>
+        <h1 id="hero-title">
+          What makes a model<br /><span>an agent?</span
+          ><svg class="title-swoosh" viewBox="0 0 230 16" aria-hidden="true">
+            <path d="M3 10Q110-3 225 7M30 14Q140 5 208 12" />
+          </svg>
+        </h1>
+        <p class="hero-description">
+          Trace the interfaces, follow the feedback, and understand who owns each decision.<br />Then change a condition
+          and test your prediction.
+        </p>
+        <a class="button primary hero-cta" href="#/lesson/${resume?.id || "tools"}/0"
+          >${resume ? "Continue your experiment" : "Start with a question"} ${icon("arrow")}</a
+        >
+        <div class="hero-promises">
+          <span>${icon("check")} No API key</span><span>${icon("check")} Nothing to install</span
+          ><span>${icon("check")} Learn at your pace</span>
+        </div>
+      </div>
+      ${renderRuntimeMap(lessons)}
+    </section>
+    <section class="learning-intro">
+      <div>
+        <span class="eyebrow">LEARNING, BY A DIFFERENT ROUTE</span>
+        <h2>
+          Follow the questions.<br />
+          Find the moving parts.
+        </h2>
+      </div>
+      <p>
+        Each experiment starts with a situation you can reason about. Try an idea, inspect the result, then connect it
+        to a small piece of Python.
+      </p>
+      <div class="method-strip">
+        <span><b>01</b> Predict</span><i>→</i><span><b>02</b> Experiment</span><i>→</i><span><b>03</b> Understand</span
+        ><i>→</i><span><b>04</b> Apply</span>
+      </div>
+    </section>
+    <section class="path-section" aria-labelledby="path-title">
+      <div class="section-heading">
+        <div>
+          <span class="eyebrow">THE LEARNING PATH</span>
+          <h2 id="path-title">One question unlocks the next.</h2>
+        </div>
+        <span class="path-count"
+          >${completed ? `${completed} completed · ` : ""}${lessons.length} questions · start anywhere</span
+        >
+      </div>
+      ${curriculum.groups
+        .map(
+          (group, groupIndex) =>
+            html`<section class="path-group">
+              <div class="path-group-title">
+                <span>${String(groupIndex + 1).padStart(2, "0")}</span>
+                <div>
+                  <h3>${escape(group.label)}</h3>
+                  <p>${escape(group.description)}</p>
+                </div>
+              </div>
+              <div class="path-rows">
+                ${lessons
+                  .filter((lesson) => lesson.group === group.id)
+                  .map((lesson) => {
+                    const done = progress.completed.includes(lesson.id);
+                    return html`<a class="path-row ${done ? "is-complete" : ""}" href="#/lesson/${lesson.id}/0"
+                      ><span class="path-state"
+                        >${done ? icon("check") : String(lessons.indexOf(lesson) + 1).padStart(2, "0")}</span
+                      >
+                      <div class="path-row-copy">
+                        <h4>${escape(lesson.title)}</h4>
+                        <p>${escape(lesson.summary)}</p>
+                      </div>
+                      <span class="path-duration">~${lesson.minutes} min</span>${icon("arrow", "path-arrow")}</a
+                    >`;
+                  })
+                  .join("")}
+              </div>
+            </section>`,
+        )
+        .join("")}
+    </section>
+    <footer class="page-footer">
+      <span>Understand the system. Then make it yours.</span
+      ><a href="reference.html">The complete reference ${icon("external")}</a>
+    </footer>
+  </main>`;
+}
+
+function predictionPanel(lesson) {
+  const s = state(lesson.id);
+  const complete = ready(lesson, s.prediction);
+  return html`${surface(lesson, s.prediction, { locked: s.locked, confidence: s.confidence })}
+    <div class="pr-confidence">
+      <span>How sure are you?</span>
+      <div class="pr-seg" role="group" aria-label="Confidence">
+        ${CONFIDENCE.map(
+          ([value, label]) =>
+            html`<button
+              data-action="confidence"
+              data-value="${value}"
+              aria-pressed="${s.confidence === value}"
+              ${s.locked ? "disabled" : ""}
+            >
+              ${label}
+            </button>`,
+        ).join("")}
+      </div>
+    </div>
+    <div class="step-bottom">
+      ${s.locked
+        ? html`<button class="text-button" data-action="unlock">Change my prediction</button
+            ><a class="button primary" href="#/lesson/${lesson.id}/1">Run the experiment ${icon("arrow")}</a>`
+        : html`<span
+              >${complete
+                ? s.confidence
+                  ? "Ready to lock. Nothing is graded until the experiment runs."
+                  : "Say how sure you are, then lock it."
+                : lesson.predict.type === "turns"
+                  ? "Your run needs a final answer, and every tool reply needs at least one call."
+                  : "Make a choice in every row and column."}</span
+            ><button class="button primary" data-action="lock" ${complete && s.confidence ? "" : "disabled"}>
+              Lock my prediction
+            </button>`}
+    </div>`;
+}
+
+function lessonPage(lesson) {
+  const s = state(lesson.id);
+  const number = String(lessons.indexOf(lesson) + 1).padStart(2, "0");
+  const group = curriculum.groups.find((item) => item.id === lesson.group);
+  const complete = progress.completed.includes(lesson.id);
+  return html`<main id="main" class="main lesson-main" tabindex="-1">
+    <div class="lesson-breadcrumb">
+      <a href="#/">Learning path</a>${icon("chevron")}<span>${escape(group.label)}</span
+      ><span class="lesson-time">${icon("clock")} ~${lesson.minutes} min</span>
+    </div>
+    <div class="lesson-heading">
+      <span class="eyebrow"
+        >QUESTION ${number} <span class="eyebrow-divider">/</span> ${escape(lesson.short.toUpperCase())}</span
+      >
+      <h1>${escape(lesson.title)}</h1>
+      <p>${escape(lesson.summary)}</p>
+    </div>
+    <nav class="step-nav" aria-label="Lesson steps">
+      ${steps
+        .map(
+          (step, index) =>
+            html`<a
+              href="#/lesson/${lesson.id}/${index}"
+              class="step-link ${route.step === index ? "active" : ""} ${route.step > index ? "past" : ""}"
+              ${route.step === index ? 'aria-current="step"' : ""}
+              ><span>${route.step > index ? icon("check") : index + 1}</span>${step}</a
+            >`,
+        )
+        .join("")}
+    </nav>
+    <div class="lesson-body">
+      <div class="lesson-primary">
+        ${route.step === 0
+          ? html`<div class="scenario">
+                <span class="scenario-mark">“</span>
+                <p>${escape(lesson.scenario)}</p>
+              </div>
+              <div class="step-intro">
+                <span class="small-tag">YOUR PREDICTION · IN THE FIGURE</span>
+                <h2>${escape(lesson.predict.prompt)}</h2>
+                <p>${escape(lesson.predict.instructions)}</p>
+              </div>
+              <div id="prediction">${predictionPanel(lesson)}</div>`
+          : ""}
+        ${route.step === 1
+          ? html`<div class="step-intro">
+                <span class="small-tag">YOUR TURN AT THE CONTROLS</span>
+                <h2>${escape(lesson.lab.title)}</h2>
+                <p>${escape(lesson.lab.intro)}</p>
+              </div>
+              <div id="experiment">${experiment(lesson)}</div>
+              <div class="step-bottom">
+                <button class="text-button" data-action="hint">
+                  ${icon("bulb")} ${s.hint ? "Another hint" : "Give me a hint"}</button
+                ><a class="button primary" href="#/lesson/${lesson.id}/2">Unpack what happened ${icon("arrow")}</a>
+              </div>
+              <div class="hint-area" aria-live="polite">
+                ${s.hint
+                  ? html`<p>${icon("bulb")}${escape(lesson.hints[Math.min(s.hint - 1, lesson.hints.length - 1)])}</p>`
+                  : ""}
+              </div>`
+          : ""}
+        ${route.step === 2
+          ? html`<div id="story-picture">${lessonPicture(lesson, "story")}</div>
+              <div class="takeaway">
+                <span class="eyebrow">THE IDEA TO KEEP</span>
+                <h2>${escape(lesson.takeaway)}</h2>
+              </div>
+              <div class="concepts">
+                ${lesson.concepts
+                  .map(
+                    (concept, index) =>
+                      html`<section>
+                        <span class="concept-number">0${index + 1}</span>
+                        <div>
+                          <h3>${escape(concept.title)}</h3>
+                          <p>${escape(concept.text)}</p>
+                        </div>
+                      </section>`,
+                  )
+                  .join("")}
+              </div>
+              <div class="code-card">
+                <div class="code-heading">
+                  <span>${icon("code")} THE CORE IDEA · A SIMPLIFIED SKETCH</span
+                  ><button class="text-button" data-action="copy-code">Copy</button>
+                </div>
+                <pre><code>${highlight(lesson.code)}</code></pre>
+                <a href="${linkSource(lesson.source)}" class="code-source"
+                  >Read the real implementation <span>${escape(lesson.source)} ${icon("external")}</span></a
+                >
+              </div>
+              <div class="step-bottom">
+                <a class="text-button" href="#/lesson/${lesson.id}/1">${icon("reset")} Back to the experiment</a
+                ><a class="button primary" href="#/lesson/${lesson.id}/3">Try a new situation ${icon("arrow")}</a>
+              </div>`
+          : ""}
+        ${route.step === 3
+          ? html`${debugView(lesson, s.picks)}${s.picks.includes(lesson.debug.answer)
+              ? completion(lesson)
+              : html`<div class="challenge-note">
+                  ${icon("bulb")} Later lines are often symptoms. Look for the first line that breaks a contract.
+                </div>`}`
+          : ""}
+      </div>
+      <aside class="lesson-aside">
+        <div class="aside-note">
+          <span class="tiny-icon">↗</span
+          ><span class="eyebrow">${route.step === 0 ? "WHAT YOU’LL INVESTIGATE" : "BY THE END"}</span>
+          <p>${escape(route.step === 0 ? lesson.summary : lesson.takeaway)}</p>
+          <div class="aside-rule"></div>
+          <span class="eyebrow">${route.step === 0 ? "START WITH YOUR INSTINCT" : "A GOOD QUESTION TO ASK"}</span>
+          <p class="aside-question">
+            ${escape(
+              route.step === 0
+                ? "Lock a prediction before you run anything. The experiment checks it, condition by condition."
+                : lesson.hints[0],
+            )}
+          </p>
+        </div>
+        <div class="reference-note">
+          <span class="eyebrow">WHEN YOU WANT THE DETAILS</span
+          ><a href="${lesson.doc}">${icon("book")} Read the reference ${icon("external")}</a
+          ><a href="${linkSource(lesson.source)}">${icon("code")} Follow the Python ${icon("external")}</a>
+          <details>
+            <summary>Run the real example</summary>
+            <p>
+              ${lesson.id === "messages"
+                ? "This introductory example needs a configured model API key."
+                : "From the repository root. The offline example needs no API key."}
+            </p>
+            <code>${escape(lesson.example)}</code
+            ><a href="reference.html#quickstart">Setup instructions ${icon("external")}</a>
+          </details>
+        </div>
+        ${complete
+          ? html`<div class="completed-note">
+              ${icon("check")} Trace debugged${progress.firstTry[lesson.id] ? " on the first try" : ""}
+            </div>`
+          : ""}
+      </aside>
+    </div>
+    <footer class="page-footer">
+      <a href="#/">← All questions</a><span>Small steps. A clearer mental model.</span>
+    </footer>
+  </main>`;
+}
+
+function completion(lesson) {
+  const next = lessons[lessons.indexOf(lesson) + 1];
+  const shown = state(lesson.id).recallShown;
+  return html`<section class="completion-card" aria-label="Question complete">
+      <span class="completion-symbol">${icon("check")}</span>
+      <div>
+        <span class="eyebrow">ONE MORE MOVING PART MAKES SENSE</span>
+        <h2>A new piece clicks into place.</h2>
+        <p>${escape(lesson.takeaway)}</p>
+        <div class="completion-actions">
+          ${next
+            ? html`<a class="button primary" href="#/lesson/${next.id}/0">Next question ${icon("arrow")}</a>`
+            : '<a class="button primary" href="#/">Back to your learning path</a>'}<button
+            class="text-button"
+            data-action="retry"
+          >
+            Try this question again
+          </button>
+        </div>
+      </div>
+    </section>
+    <section class="recall-card">
+      <span class="eyebrow">MAKE THE IDEA YOURS · OPTIONAL</span>
+      <h3>${escape(lesson.recall.prompt)}</h3>
+      <label for="recall-note">A few words in your own voice</label
+      ><textarea id="recall-note" rows="3" placeholder="Try explaining it to a teammate. What matters most?">
+${escape(progress.notes?.[lesson.id] || "")}</textarea
+      >
+      <div class="recall-actions">
+        <span>Your note stays on this device. No AI grading.</span
+        ><button class="button secondary" data-action="recall">Compare key ideas ${icon("arrow")}</button>
+      </div>
+      ${shown
+        ? html`<div class="recall-rubric">
+            <strong>Does your explanation cover these ideas?</strong>
+            <ul>
+              ${lesson.recall.rubric.map((idea) => html`<li>${escape(idea)}</li>`).join("")}
+            </ul>
+            <p>Different words are welcome. Look for the reasoning, rather than an exact phrase.</p>
+          </div>`
+        : ""}
+    </section>`;
+}
+
+function highlight(code) {
+  return code
+    .split("\n")
+    .map((line) => {
+      if (line.trim().startsWith("#")) return html`<span class="code-comment">${escape(line)}</span>`;
+      return escape(line).replace(
+        /\b(class|def|if|else|elif|for|in|return|raise|with|as|try|except|from|import|not|None|True|False)\b/g,
+        '<span class="code-keyword">$1</span>',
+      );
+    })
+    .join("\n");
+}
+
+function toggle(key, title, detail, checked, disabled = false) {
+  return html`<label class="toggle-control ${disabled ? "disabled" : ""}"
+    ><span><strong>${title}</strong><small>${detail}</small></span
+    ><input type="checkbox" data-setting="${key}" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""} /><span
+      class="toggle-track"
+      aria-hidden="true"
+    ></span
+  ></label>`;
+}
+
+function select(key, title, choices, selected) {
+  return html`<label class="select-control"
+    ><span>${title}</span
+    ><select data-setting="${key}">
+      ${choices
+        .map(
+          ([value, label]) =>
+            html`<option value="${value}" ${String(selected) === String(value) ? "selected" : ""}>${label}</option>`,
+        )
+        .join("")}
+    </select></label
+  >`;
+}
+
+function range(key, title, value, min, max, step = 1, suffix = "") {
+  return html`<label class="range-control"
+    ><span>${title}<output data-range-value="${key}">${value}${suffix}</output></span
+    ><input
+      aria-label="${title}"
+      type="range"
+      min="${min}"
+      max="${max}"
+      step="${step}"
+      value="${value}"
+      data-setting="${key}"
+      data-suffix="${suffix}"
+    /><span class="range-ends"><small>${min}</small><small>${max}</small></span></label
+  >`;
+}
+
+function controls(lesson) {
+  const p = state(lesson.id).settings;
+  if (expandedControls[lesson.id]) {
+    const renderControl = (c) =>
+      c.type === "toggle"
+        ? toggle(c.key, c.label, c.hint, p[c.key])
+        : c.type === "select"
+          ? select(c.key, c.label, c.options, p[c.key])
+          : range(c.key, c.label, p[c.key], c.min, c.max, c.step);
+    const primary = expandedControls[lesson.id]
+      .filter((c) => !c.advanced)
+      .map(renderControl)
+      .join("");
+    const advanced = expandedControls[lesson.id]
+      .filter((c) => c.advanced)
+      .map(renderControl)
+      .join("");
+    return (
+      `<div class="expanded-controls">${primary}</div>` +
+      (advanced
+        ? `<details class="feature-assumptions"><summary>Resource assumptions and routing</summary><div class="expanded-controls">${advanced}</div></details>`
+        : "")
+    );
+  }
+  switch (lesson.id) {
+    case "durable":
+      return (
+        range(
+          "crashAt",
+          "Crash after boundary (1 intent · 2 attempt · 3 effect · 4 result · 5 batch)",
+          p.crashAt,
+          1,
+          5,
+        ) +
+        select(
+          "replay",
+          "Trusted replay declaration",
+          [
+            ["unsafe", "Never replay an interrupted attempt"],
+            ["safe", "Declared safe to repeat"],
+          ],
+          p.replay,
+        ) +
+        toggle(
+          "backendKey",
+          "Backend deduplicates operation_id",
+          "The backend atomically stores the key with its effect",
+          p.backendKey,
+        ) +
+        toggle(
+          "journal",
+          "Persist tool tasks",
+          "Store intent and each checked result separately from whole conversation batches",
+          p.journal,
+        )
+      );
+    case "async":
+      return html`<div class="async-primary">
+          ${select(
+            "focus",
+            "Compare execution model",
+            [
+              ["sync", "Sequential"],
+              ["parallel", "Batch-parallel barrier"],
+              ["token", "Token-level async · research model"],
+              ["turn", "Turn-boundary async · repository"],
+            ],
+            p.focus,
+          ) +
+          select(
+            "order",
+            "Ready branch generation order",
+            [
+              ["save-first", "Summarize/save first"],
+              ["fetch-first", "Fetch contacts first"],
+            ],
+            p.order,
+          )}
+        </div>
+        <div class="async-costs">
+          ${range("htmlTime", "HTML execution cost", p.htmlTime, 2, 14, 1, " units") +
+          range("summarizeDecode", "Summarize/save generation cost", p.summarizeDecode, 2, 10, 1, " units") +
+          range("fetchTime", "Fetch execution cost", p.fetchTime, 1, 12, 1, " units")}
+        </div>
+        <details class="async-assumptions">
+          <summary>Delivery and request costs</summary>
+          <div class="async-costs">
+            ${range("prefill", "Prefill per completed result", p.prefill, 0, 2, 0.25, " units") +
+            range("turnOverhead", "Overhead per API request", p.turnOverhead, 0, 3, 0.25, " units") +
+            range("turnBatch", "Calls per asynchronous API turn", p.turnBatch, 1, 3)}
+          </div>
+        </details>`;
+    case "messages":
+      return toggle("history", "Include earlier messages", "Keep the name in the request payload", p.history);
+    case "tools":
+      return (
+        toggle("execute", "Enable the runtime executor", "Resolve and run a registered Python handler", p.execute) +
+        select(
+          "arguments",
+          "Model’s arguments",
+          [
+            ["valid", '{"a": 2, "b": 3}'],
+            ["invalid", "not JSON"],
+          ],
+          p.arguments,
+        )
+      );
+    case "loop":
+      return range("maxTurns", "Model-request budget", p.maxTurns, 1, 5, 1, " turns");
+    case "stream":
+      return toggle("wait", "Wait for a complete response", "Validate before executing the tool", p.wait);
+    case "sessions":
+      return (
+        select(
+          "backend",
+          "Session backend",
+          [
+            ["sqlite", "SQLite · commit each complete batch"],
+            ["json", "JSON · explicit snapshots"],
+          ],
+          p.backend,
+        ) +
+        toggle(
+          "save",
+          "Call save() before the crash",
+          "Needed for a durable JSON snapshot",
+          p.save,
+          p.backend === "sqlite",
+        )
+      );
+    case "compaction":
+      return (
+        range("history", "Stored history", p.history, 200, 1600, 40, " units") +
+        range("output", "Requested output", p.output, 100, 1000, 50, " units") +
+        toggle("compact", "Enable compaction", "Summarize older history at the 80% threshold", p.compact)
+      );
+    case "safety":
+      return (
+        toggle("approval", "Approve this tool call", "This does not expand sandbox permissions", p.approval) +
+        select(
+          "target",
+          "Write target",
+          [
+            ["outside", "Outside the allowed workspace"],
+            ["inside", "drafts/note.txt · inside workspace"],
+          ],
+          p.target,
+        )
+      );
+    case "eval":
+      return (
+        range("passed", "Passed scored trials", p.passed, 0, 6) +
+        range("failed", "Failed scored trials", p.failed, 0, 6) +
+        range("errors", "API errors · not scored", p.errors, 0, 3) +
+        select(
+          "k",
+          "Number of attempts (k)",
+          [
+            [1, "1 attempt"],
+            [2, "2 attempts"],
+            [3, "3 attempts"],
+          ],
+          p.k,
+        )
+      );
+    case "subagents":
+      return range("workers", "Maximum concurrent workers", p.workers, 1, 4);
+    case "mcp":
+      return (
+        toggle(
+          "refresh",
+          "Refresh before the next request",
+          "Fetch changes and update the offered registry",
+          p.refresh,
+        ) +
+        select(
+          "scope",
+          "Registry selection",
+          [
+            ["all", "Full original registry"],
+            ["narrow", "Deliberately narrowed · echo only"],
+          ],
+          p.scope,
+        )
+      );
+    case "context":
+      return select(
+        "role",
+        "Who is this run for?",
+        [
+          ["viewer", "Ada · viewer"],
+          ["editor", "Bo · editor"],
+        ],
+        p.role,
+      );
+    case "output":
+      return range("maxTurns", "Model-request budget", p.maxTurns, 1, 4, 1, " turns");
+    case "memory":
+      return (
+        select(
+          "person",
+          "Current person",
+          [
+            ["ada", "Ada"],
+            ["bo", "Bo"],
+          ],
+          p.person,
+        ) +
+        html`<label class="fact-input"
+            ><span>A fact to remember for this person</span
+            ><input
+              data-setting="text"
+              type="text"
+              value="${escape(p.text)}"
+              maxlength="500"
+              placeholder="A short preference…" /></label
+          ><button class="button secondary" data-action="remember">Remember this fact ${icon("arrow")}</button>`
+      );
+    default:
+      return "";
+  }
+}
+
+function experiment(lesson) {
+  const s = state(lesson.id);
+  return html`<section class="experiment-panel" data-lab="${escape(lesson.id)}">
+    <div class="experiment-bar">
+      <span><span class="status-dot"></span> EXPERIMENT WORKBENCH</span
+      ><span class="simulation-badge">DETERMINISTIC SIMULATION</span>
+    </div>
+    <div class="experiment-controls">${controls(lesson)}</div>
+    <div class="experiment-toolbar">
+      <button class="button primary" data-action="lab-run">${icon("play")}${escape(lesson.lab.action)}</button>
+      ${lesson.id === "loop"
+        ? '<button class="button secondary" data-action="lab-step">Step once →</button>'
+        : ""}<button class="text-button experiment-reset" data-action="lab-reset">${icon("reset")} Reset</button>
+    </div>
+    ${s.memoryError ? html`<p class="inline-error" role="alert">${escape(s.memoryError)}</p>` : ""}
+    ${comparison(lesson, s)}
+    <div id="live-picture">${lessonPicture(lesson, "live")}</div>
+    <div class="experiment-output" aria-live="polite" aria-atomic="false">
+      ${s.result ? resultView(lesson, s) : emptyExperiment(lesson)}
+    </div>
+    <div class="experiment-foot">
+      ${icon("code")} Runs in your browser. No API calls, shell commands, or real side effects.
+    </div>
+  </section>`;
+}
+
+function lessonPicture(lesson, mode) {
+  const s = state(lesson.id);
+  return renderScene(lesson.id, {
+    mode,
+    settings: mode === "story" ? undefined : s.settings,
+    result: mode === "live" ? s.result : null,
+    cursor: s.cursor,
+    memory: s.memory,
+    frame: s.sceneFrame,
+    part: s.sceneParts[mode],
+    time: mode === "live" ? (s.sceneTime ?? undefined) : undefined,
+  });
+}
+
+function emptyExperiment(lesson) {
+  return html`<p class="scene-run-prompt">
+    ${icon("play")} Change a condition, then ${escape(lesson.lab.action.toLowerCase())} to make the picture respond.
+  </p>`;
+}
+
+function resultView(lesson, s) {
+  const r = s.result;
+  const visibleEvents = lesson.id === "loop" ? r.events.slice(0, s.cursor) : r.events;
+  const finished = lesson.id !== "loop" || s.cursor >= r.events.length;
+  return html`${r.budget ? budgetView(r.budget) : ""}${r.tasks ? timelineView(r.tasks, r.total) : ""}
+    ${r.trials
+      ? html`<div class="trial-grid" aria-label="Trial outcomes">
+          ${r.trials.length
+            ? r.trials
+                .map(
+                  (status, i) =>
+                    html`<span class="trial-dot ${status}" title="Trial ${i + 1}: ${status}"
+                      >${status === "passed" ? "✓" : status === "failed" ? "×" : "!"}</span
+                    >`,
+                )
+                .join("")
+            : '<span class="muted">No trials selected.</span>'}
+          <div class="trial-key"><span>✓ passed</span><span>× failed</span><span>! API error</span></div>
+        </div>`
+      : ""}
+    ${r.lists
+      ? html`<div class="capability-lists">
+          ${r.lists
+            .map(
+              (list) =>
+                html`<div>
+                  <span class="eyebrow">${escape(list.label)}</span>
+                  <div>${list.items.map((item) => html`<code>${escape(item)}</code>`).join("")}</div>
+                </div>`,
+            )
+            .join("")}
+        </div>`
+      : ""}
+    <div class="trace">
+      <div class="trace-header">
+        <span>OBSERVATION LOG</span>${lesson.id === "loop"
+          ? html`<span>${Math.min(s.cursor, r.events.length)} / ${r.events.length} events</span>`
+          : "<span>ILLUSTRATIVE TRACE</span>"}
+      </div>
+      ${visibleEvents
+        .map(
+          (event, index) =>
+            html`<div class="trace-row ${event.kind}" style="--row:${index}">
+              <span class="trace-role">${escape(event.role)}</span><span>${escape(event.text)}</span>
+            </div>`,
+        )
+        .join("")}
+    </div>
+    ${lesson.id === "loop" && !finished
+      ? html`<div class="trace-next">
+          <span>Pause here. What do you think happens next?</span
+          ><button class="button secondary" data-action="lab-step">Next event ${icon("arrow")}</button>
+        </div>`
+      : ""}
+    ${finished
+      ? html`<div class="experiment-outcome ${r.tone}" role="status">
+            <span class="outcome-symbol">${icon(r.tone === "success" ? "check" : "bulb")}</span>
+            <div>
+              <h3>${escape(r.title)}</h3>
+              <p>${escape(r.note)}</p>
+            </div>
+          </div>
+          <div class="experiment-stats">
+            ${r.stats
+              .map((item) => html`<div><strong>${escape(item.value)}</strong><span>${escape(item.label)}</span></div>`)
+              .join("")}
+          </div>`
+      : ""}
+    ${r.facts
+      ? html`<div class="memory-facts">
+          <span class="eyebrow">FACTS IN ${escape(s.settings.person.toUpperCase())}’S SCOPE</span>${r.facts.length
+            ? r.facts
+                .map(
+                  (fact) =>
+                    html`<div>
+                      <code>#${fact.id}</code><span>${escape(fact.text)}</span
+                      ><button class="text-button" data-action="forget" data-id="${fact.id}">Forget</button>
+                    </div>`,
+                )
+                .join("")
+            : "<p>No saved facts in this scope.</p>"}
+        </div>`
+      : ""}
+    ${r.payload && finished
+      ? html`<details class="payload">
+          <summary>
+            Inspect
+            ${lesson.id === "messages"
+              ? "the message payload"
+              : lesson.id === "output"
+                ? "the schema and validated output"
+                : "the request data"}
+          </summary>
+          <pre>${escape(JSON.stringify(r.payload, null, 2))}</pre>
+        </details>`
+      : ""}`;
+}
+
+function budgetView(budget) {
+  const segment = (value, cls, label) =>
+    html`<span
+      class="budget-segment ${cls}"
+      style="width:${Math.max(0, Math.min(100, (value / budget.window) * 100))}%"
+      title="${label}: ${value} units"
+    ></span>`;
+  return html`<div class="budget-visual">
+    <div class="budget-caption">
+      <span>MODEL CONTEXT</span><strong>${budget.total} <small>/ ${budget.window} units</small></strong>
+    </div>
+    <div class="budget-bar ${budget.fits ? "" : "over-budget"}">
+      ${segment(budget.view, "history", "History view")}${segment(budget.schemas, "schemas", "Tool schemas")}${segment(
+        budget.output,
+        "output",
+        "Output reserved",
+      )}<i class="threshold" style="left:80%" title="Compaction threshold: 80%"></i>
+    </div>
+    <div class="budget-key">
+      <span><i class="history"></i>History view ${budget.view}</span
+      ><span><i class="schemas"></i>Tools ${budget.schemas}</span
+      ><span><i class="output"></i>Output ${budget.output}</span>
+    </div>
+  </div>`;
+}
+
+function timelineView(tasks, total) {
+  return html`<div class="timeline">
+    <div class="timeline-heading"><span>ILLUSTRATIVE SCHEDULE</span><span>time units →</span></div>
+    ${tasks
+      .map(
+        (task, index) =>
+          html`<div class="timeline-row">
+            <span>${escape(task.name)}</span>
+            <div class="timeline-lane">
+              <i
+                class="timeline-task task-${index}"
+                style="left:${(task.start / 7) * 100}%;width:${((task.end - task.start) / 7) * 100}%"
+                >${task.end - task.start} units</i
+              >
+            </div>
+          </div>`,
+      )
+      .join("")}
+    <div class="timeline-scale"><span>0</span><span>Finish: ${total}</span><span>7</span></div>
+  </div>`;
+}
+
+function render(focus = true) {
+  clearTimeout(timer);
+  if (searchDialog.open) searchDialog.close();
+  if (diagramDialog.open) diagramDialog.close();
+  route = readRoute();
+  if (route.id) {
+    progress.last = route.id;
+    persist();
+  }
+  document.title = route.id
+    ? `${lessons.find((lesson) => lesson.id === route.id).title} — The Agent Lab`
+    : "The Agent Lab — Learn by asking";
+  app.innerHTML =
+    header() + sidebar() + (route.id ? lessonPage(lessons.find((lesson) => lesson.id === route.id)) : home());
+  document.body.classList.remove("menu-open");
+  if (focus) {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    document.querySelector("#main")?.focus({ preventScroll: true });
+  }
+}
+
+function updateExperiment() {
+  const lesson = lessons.find((item) => item.id === route.id);
+  const container = document.querySelector("#experiment");
+  if (lesson && container) {
+    const active = container.contains(document.activeElement) ? document.activeElement : null;
+    const action = active?.dataset.action;
+    const setting = active?.dataset.setting;
+    const costsOpen = container.querySelector(".async-assumptions, .feature-assumptions")?.open;
+    container.innerHTML = experiment(lesson);
+    const costs = container.querySelector(".async-assumptions, .feature-assumptions");
+    if (costs) costs.open = Boolean(costsOpen);
+    if (action) container.querySelector(`[data-action="${action}"]`)?.focus({ preventScroll: true });
+    else if (setting) container.querySelector(`[data-setting="${setting}"]`)?.focus({ preventScroll: true });
+  }
+}
+
+function observe(lesson, s) {
+  const column = checkedColumn(lesson, s.settings);
+  if (s.locked && s.result && column && !s.checked.includes(column)) s.checked.push(column);
+}
+
+function runLab(stepped = false) {
+  clearTimeout(timer);
+  const s = state(route.id);
+  s.result = simulate(route.id, s.settings, s.memory);
+  observe(
+    lessons.find((lesson) => lesson.id === route.id),
+    s,
+  );
+  s.memoryError = "";
+  s.observed = true;
+  s.sceneTime = null;
+  if (route.id !== "loop") {
+    updateExperiment();
+    return;
+  }
+  if (stepped) {
+    s.cursor = Math.min(s.cursor + 1, s.result.events.length);
+    updateExperiment();
+  } else {
+    s.cursor = 1;
+    updateExperiment();
+    const advance = () => {
+      if (route.id !== "loop" || route.step !== 1 || !s.result) return;
+      s.cursor += 1;
+      updateExperiment();
+      if (s.cursor < s.result.events.length) timer = setTimeout(advance, 650);
+    };
+    timer = setTimeout(advance, 650);
+  }
+}
+
+function search(query = "") {
+  const matched = lessons.filter((lesson) =>
+    `${lesson.title} ${lesson.summary} ${lesson.short} ${lesson.takeaway}`
+      .toLowerCase()
+      .includes(query.toLowerCase().trim()),
+  );
+  const results = document.querySelector("#search-results");
+  if (results)
+    results.innerHTML = matched.length
+      ? matched
+          .map(
+            (lesson) =>
+              html`<a href="#/lesson/${lesson.id}/0" data-action="search-result"
+                ><span>${escape(lesson.title)}<small>${escape(lesson.short)}</small></span
+                >${icon("arrow")}</a
+              >`,
+          )
+          .join("")
+      : '<p class="search-empty">No matching question. Try “tools”, “memory”, or “context”.</p>';
+}
+
+function openSearch() {
+  searchDialog.innerHTML = html`<div class="search-dialog-head">
+      <h2 id="search-title">Find your next question</h2>
+      <button class="icon-button" data-action="close-search" aria-label="Close search">${icon("close")}</button>
+    </div>
+    <label class="search-field"
+      >${icon("search")}<input
+        id="course-search"
+        type="search"
+        placeholder="A question, a concept, a moving part…"
+        aria-label="Search questions"
+        autocomplete="off"
+    /></label>
+    <div id="search-results" class="search-results"></div>
+    <div class="search-dialog-foot">Search the learning path <kbd>esc</kbd> to close</div>`;
+  search("");
+  searchDialog.showModal();
+  searchDialog.querySelector("input").focus();
+}
+
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-action], [data-scene-node]");
+  if (!button) return;
+  const action = button.dataset.action || "scene-node";
+  if (action === "skip") {
+    event.preventDefault();
+    document.querySelector("#main")?.focus();
+  } else if (action === "search") openSearch();
+  else if (action === "close-search" || action === "search-result") searchDialog.close();
+  else if (action === "diagram-expand" || action === "diagram-download") {
+    const figure = button.closest(".visual-scene");
+    const svg = figure.querySelector(".engineering-art").cloneNode(true);
+    if (action === "diagram-download") {
+      const blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `agent-runtime-${figure.dataset.visual}.svg`;
+      anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } else {
+      clearTimeout(timer);
+      const markup = new XMLSerializer().serializeToString(svg).replaceAll(svg.id, `expanded-${svg.id}`);
+      diagramDialog.innerHTML = html`<div class="diagram-dialog-toolbar">
+          <h2 id="diagram-title">${escape(figure.querySelector("h2, h3").textContent)}</h2>
+          <div>
+            <button data-action="diagram-out" aria-label="Zoom out">−</button>
+            <output id="diagram-scale">Fit</output>
+            <button data-action="diagram-in" aria-label="Zoom in">+</button>
+            <button data-action="diagram-fit">Fit</button>
+            <button data-action="diagram-close" aria-label="Close diagram">Close ×</button>
+          </div>
+        </div>
+        <div class="diagram-dialog-content" tabindex="0" aria-label="Expanded diagram; scroll to pan">${markup}</div>`;
+      for (const node of diagramDialog.querySelectorAll("[data-scene-node]")) node.removeAttribute("data-scene-node");
+      diagramZoom = 1;
+      diagramDialog.showModal();
+    }
+  } else if (action === "diagram-close") diagramDialog.close();
+  else if (["diagram-in", "diagram-out", "diagram-fit"].includes(action)) {
+    diagramZoom =
+      action === "diagram-fit" ? 1 : Math.max(0.5, Math.min(3, diagramZoom * (action === "diagram-in" ? 1.25 : 0.8)));
+    const svg = diagramDialog.querySelector("svg");
+    svg.style.width = action === "diagram-fit" ? "100%" : `${1200 * diagramZoom}px`;
+    document.querySelector("#diagram-scale").textContent =
+      action === "diagram-fit" ? "Fit" : `${Math.round(diagramZoom * 100)}%`;
+  } else if (action === "theme") {
+    theme = theme === "light" ? "dark" : "light";
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem(THEME, JSON.stringify(theme));
+    } catch {
+      /* Theme still works for this visit. */
+    }
+    const themeButton = document.querySelector(".theme-button");
+    themeButton.innerHTML = icon(theme === "light" ? "moon" : "sun");
+    themeButton.setAttribute("aria-label", `Switch to ${theme === "light" ? "dark" : "light"} theme`);
+  } else if (action === "menu") {
+    const opened = document.body.classList.toggle("menu-open");
+    button.setAttribute("aria-expanded", String(opened));
+  } else if (action === "reset-progress") {
+    resetDialog.innerHTML = html`<div class="reset-content">
+      <h2 id="reset-title">Start with a fresh workbench?</h2>
+      <p>This clears completed questions and your notes on this device. Your reference book is unaffected.</p>
+      <div>
+        <button class="button secondary" data-action="cancel-reset">Keep my progress</button
+        ><button class="button primary" data-action="confirm-reset">Reset progress</button>
+      </div>
+    </div>`;
+    resetDialog.showModal();
+  } else if (action === "cancel-reset") resetDialog.close();
+  else if (action === "confirm-reset") {
+    progress = { completed: [], notes: {}, firstTry: {} };
+    states.clear();
+    persist();
+    resetDialog.close();
+    render(false);
+  } else if (route.id) {
+    const s = state(route.id);
+    const lesson = lessons.find((item) => item.id === route.id);
+    if (["scene-frame", "scene-part", "scene-node", "scene-time"].includes(action)) {
+      const place = button.closest("[data-scene-mode]").dataset.sceneMode;
+      if (action === "scene-frame") s.sceneFrame = Number(button.dataset.frame);
+      else if (action === "scene-time") s.sceneTime = Number(button.dataset.time);
+      else s.sceneParts[place] = button.dataset.part || button.dataset.sceneNode;
+      const container = document.querySelector(
+        `#${place === "question" ? "question" : place === "story" ? "story" : "live"}-picture`,
+      );
+      container.innerHTML = lessonPicture(lesson, place);
+      const selector =
+        action === "scene-frame"
+          ? `[data-frame="${button.dataset.frame}"]`
+          : action === "scene-time"
+            ? `[data-time="${button.dataset.time}"]`
+            : `[data-part="${s.sceneParts[place]}"]`;
+      container.querySelector(`button${selector}`)?.focus({ preventScroll: true });
+    } else if (["predict-edit", "confidence", "lock", "unlock"].includes(action)) {
+      if (action === "predict-edit") s.prediction = edit(lesson, s.prediction, button.dataset);
+      else if (action === "confidence") s.confidence = button.dataset.value;
+      else if (action === "unlock") {
+        s.locked = false;
+        s.checked = [];
+      } else if (ready(lesson, s.prediction) && s.confidence) {
+        s.locked = true;
+        navigate(lesson.id, 1);
+        return;
+      }
+      const focus = Object.entries(button.dataset)
+        .map(([key, value]) => `[data-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}="${CSS.escape(value)}"]`)
+        .join("");
+      document.querySelector("#prediction").innerHTML = predictionPanel(lesson);
+      (document.querySelector(`#prediction ${focus}:not(:disabled)`) || document.querySelector("#prediction"))?.focus?.(
+        {
+          preventScroll: true,
+        },
+      );
+    } else if (action === "debug-pick") {
+      const line = Number(button.dataset.line);
+      if (!s.picks.includes(line)) s.picks.push(line);
+      if (line === lesson.debug.answer && !progress.completed.includes(lesson.id)) {
+        progress.completed.push(lesson.id);
+        progress.firstTry[lesson.id] = s.picks[0] === lesson.debug.answer;
+        persist();
+      }
+      const scroll = window.scrollY;
+      render(false);
+      window.scrollTo(0, scroll);
+      document.querySelector(`[data-action="debug-pick"][data-line="${line}"]`)?.focus({ preventScroll: true });
+    } else if (action === "hint") {
+      s.hint = Math.min(s.hint + 1, lesson.hints.length);
+      document.querySelector(".hint-area").innerHTML = html`<p>${icon("bulb")}${escape(lesson.hints[s.hint - 1])}</p>`;
+      button.innerHTML = `${icon("bulb")} ${s.hint >= lesson.hints.length ? "Hints revealed" : "Another hint"}`;
+    } else if (action === "lab-run") runLab();
+    else if (action === "lab-step") runLab(true);
+    else if (action === "lab-reset") {
+      clearTimeout(timer);
+      s.settings = { ...defaults[route.id] };
+      s.result = null;
+      s.cursor = 0;
+      s.memory = scenarioMemory(lesson);
+      s.memoryError = "";
+      s.observed = false;
+      s.sceneTime = null;
+      updateExperiment();
+    } else if (action === "remember" || action === "forget") {
+      try {
+        s.memory =
+          action === "remember"
+            ? remember(s.memory, s.settings.person, s.settings.text)
+            : forget(s.memory, s.settings.person, Number(button.dataset.id));
+        s.memoryError = "";
+        s.result = simulate(route.id, s.settings, s.memory);
+        s.observed = true;
+        observe(lesson, s);
+      } catch (error) {
+        s.memoryError = error.message;
+      }
+      updateExperiment();
+    } else if (action === "retry") {
+      s.prediction = emptyPrediction(lesson);
+      s.confidence = "";
+      s.locked = false;
+      s.checked = [];
+      s.picks = [];
+      s.hint = 0;
+      s.result = null;
+      s.cursor = 0;
+      navigate(lesson.id, 0);
+    } else if (action === "recall") {
+      s.recallShown = true;
+      const scroll = window.scrollY;
+      render(false);
+      window.scrollTo(0, scroll);
+      document.querySelector('[data-action="recall"]')?.focus({ preventScroll: true });
+    } else if (action === "copy-code") {
+      try {
+        await navigator.clipboard.writeText(lesson.code);
+        button.textContent = "Copied";
+      } catch {
+        button.textContent = "Select the code to copy";
+      }
+    }
+  }
+});
+
+document.addEventListener("input", (event) => {
+  const input = event.target;
+  if (input.id === "course-search") search(input.value);
+  if (route.id && input.id === "recall-note") {
+    progress.notes[route.id] = input.value;
+    persist();
+  }
+  if (input.type === "range" && input.dataset.setting) {
+    const output = document.querySelector(`[data-range-value="${input.dataset.setting}"]`);
+    if (output) output.textContent = input.value + (input.dataset.suffix || "");
+  }
+  if (route.id && input.dataset.setting === "text") state(route.id).settings.text = input.value;
+});
+
+document.addEventListener("change", (event) => {
+  const input = event.target;
+  if (!route.id || !input.dataset.setting) return;
+  const s = state(route.id);
+  s.settings[input.dataset.setting] =
+    input.type === "checkbox" ? input.checked : input.type === "range" ? Number(input.value) : input.value;
+  if (input.dataset.setting === "text") return;
+  clearTimeout(timer);
+  s.cursor = 0;
+  s.sceneTime = null;
+  if (s.result) {
+    s.result = simulate(route.id, s.settings, s.memory);
+    observe(
+      lessons.find((lesson) => lesson.id === route.id),
+      s,
+    );
+    if (route.id === "loop") s.cursor = s.result.events.length;
+  }
+  const key = input.dataset.setting;
+  updateExperiment();
+  document.querySelector(`[data-setting="${key}"]`)?.focus({ preventScroll: true });
+});
+
+document.addEventListener("keydown", (event) => {
+  if (
+    event.key === "/" &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !/input|textarea|select/i.test(event.target.tagName) &&
+    !searchDialog.open &&
+    !diagramDialog.open &&
+    !resetDialog.open
+  ) {
+    event.preventDefault();
+    openSearch();
+  }
+  if (event.key === "Escape") {
+    if (searchDialog.open) {
+      event.preventDefault();
+      searchDialog.close();
+    }
+    if (resetDialog.open) {
+      event.preventDefault();
+      resetDialog.close();
+    }
+    document.body.classList.remove("menu-open");
+    document.querySelector(".mobile-menu")?.setAttribute("aria-expanded", "false");
+  }
+});
+
+window.addEventListener("hashchange", () => {
+  if (curriculum) render();
+});
+window.addEventListener("pagehide", () => {
+  clearTimeout(timer);
+});
+
+try {
+  const response = await fetch(new URL("./curriculum.json", import.meta.url));
+  if (!response.ok) throw new Error(`Course content returned HTTP ${response.status}.`);
+  curriculum = await response.json();
+  lessons = curriculum.lessons;
+  progress.completed = progress.completed.filter((id) => lessons.some((lesson) => lesson.id === id));
+  persist();
+  render(false);
+} catch (error) {
+  app.innerHTML = html`<main id="main" class="boot">
+    <h1>The workbench could not open.</h1>
+    <p>${escape(error.message)}</p>
+    <a class="button primary" href="reference.html">Read the complete reference</a>
+    <p>Try reloading, or rebuild the local book if an asset is missing.</p>
+  </main>`;
+}

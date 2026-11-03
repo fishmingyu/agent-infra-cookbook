@@ -11,7 +11,9 @@ import contextvars
 from contextlib import contextmanager
 import importlib
 import json
-from dataclasses import dataclass
+import threading
+from copy import deepcopy
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, Iterable, Iterator
 
@@ -22,6 +24,17 @@ DEFAULT_TOOLS_PATH = Path(__file__).resolve().parents[2] / "config" / "tools.jso
 # Above the limits the built-in tools apply themselves (get_text 64 KB, run_command
 # 2 x 16 KB), so this only bounds tools without a limit of their own.
 DEFAULT_MAX_RESULT_BYTES = 100_000
+
+
+@dataclass(frozen=True)
+class ToolExecution:
+    """A tool message and how the call went, which the message text alone may not show once it is bounded."""
+
+    message: dict
+    failed: bool | None  # refused, rejected, unknown, malformed or raising; None when a custom registry hid it
+    text: bool = False  # the handler returned text, rather than a JSON value
+    truncated: bool = False  # the content was cut to the result limit
+    ran: bool | None = None  # the handler was called; False when the registry answered for it, as in a refusal
 
 
 def _invalid_constant(value: str):
@@ -120,10 +133,11 @@ class ToolRegistry:
         unknown = [name for name in names if name not in self._tools]
         if unknown:  # a misspelt name would quietly offer one tool fewer
             raise ValueError(f"unknown tools: {', '.join(unknown)}")
-        return ToolRegistry([self._tools[name] for name in names], max_result_bytes=self.max_result_bytes)
+        return _RestrictedRegistry(self, names)
 
     def execute(self, call: dict, approve: Callable[[dict], bool] | None = None, cancel=None, *,
-                check: Callable[[str, dict], str | None] | None = None, context=None) -> dict:
+                check: Callable[[str, dict], str | None] | None = None, context=None,
+                observe: Callable[[ToolExecution], None] | None = None) -> dict:
         """Return a tool message; execution errors become feedback to the model.
 
         The caller validates call IDs and structure before executing any tools.
@@ -135,8 +149,28 @@ class ToolRegistry:
         when `approve` returns one as a string. Exceptions from
         `check` and `approve`, such as KeyboardInterrupt at a prompt, propagate.
         While the tool runs, `cancel_requested()` reports whether `cancel` is set,
-        and `run_context()` returns `context`.
+        and `run_context()` returns `context`. `observe(execution)` receives this
+        call's `ToolExecution`, and only this call's.
         """
+        execution = self._run(call, approve, cancel, check, context)
+        (observe or _observe)(execution)
+        return execution.message
+
+    def perform(self, call: dict, approve=None, cancel=None, *, check=None, context=None) -> ToolExecution:
+        """Execute like `execute()`, a subclass's override included, and return the `ToolExecution`.
+
+        Use it where the message text is not enough: a bounded result can hide whether the call failed. A
+        normal return value, even an object named error, is not a failure. When an overriding `execute()`
+        reports no execution for the call, `failed` is None: treat it as unknown, never as success.
+        """
+        if type(self).execute is ToolRegistry.execute:
+            return self._run(call, approve, cancel, check, context)
+        seen = []
+        with observe_execution(_record(seen)):
+            message = self.execute(call, approve, cancel, check=check, context=context)
+        return _reported(seen, call, message)
+
+    def _run(self, call, approve, cancel, check, context) -> ToolExecution:
         try:
             name = call["function"]["name"]
             if name not in self._tools:
@@ -146,32 +180,90 @@ class ToolRegistry:
                 raise ValueError("tool arguments must be a JSON object")
             tool = self._tools[name]
         except Exception as error:  # the name and arguments come from the model: bound them too
-            return _message(call, _bounded(_failure(error), self.max_result_bytes))
+            return ToolExecution(_message(call, _bounded(_failure(error), self.max_result_bytes)), True, ran=False)
         refusal = check(name, arguments) if check is not None else None
         if refusal is not None:
-            return _message(call, _bounded(json.dumps({"error": {"type": "Refused", "message": refusal}},
-                                                      ensure_ascii=False), self.max_result_bytes))
+            return ToolExecution(_message(call, _bounded(json.dumps({"error": {"type": "Refused", "message": refusal}},
+                                                      ensure_ascii=False), self.max_result_bytes)), True, ran=False)
         if tool._requires_approval(arguments):
             answer = approve(call) if approve is not None else NO_APPROVER
             if answer is not True:
                 reason = answer if isinstance(answer, str) and answer else "rejected by user"
-                return _message(call, json.dumps({"error": {"type": "Rejected", "message": reason}}))
+                return ToolExecution(_message(call, json.dumps({"error": {"type": "Rejected", "message": reason}})),
+                                     True, ran=False)
         tokens = _cancel.set(cancel), _context.set(context)
+        failed, text = False, False
         try:
             result = tool.function(**arguments)
-            content = result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, allow_nan=False)
+            text = isinstance(result, str)
+            content = result if text else json.dumps(result, ensure_ascii=False, allow_nan=False)
+            content.encode("utf-8")
         except Exception as error:
+            failed, text = True, False
             content = _failure(error)
         finally:
             _cancel.reset(tokens[0])
             _context.reset(tokens[1])
         limit = tool.max_result_bytes if tool.max_result_bytes is not None else self.max_result_bytes
-        return _message(call, _bounded(content, limit))
+        bounded = _bounded(content, limit)
+        return ToolExecution(_message(call, bounded), failed, text, truncated=bounded != content, ran=True)
+
+
+class _RestrictedRegistry(ToolRegistry):
+    """The named tools of a source registry, executed through the source, so its `execute()` override still holds."""
+
+    def __init__(self, source, names):
+        available = {tool.name: tool for tool in source}
+        super().__init__([available[name] for name in names], max_result_bytes=source.max_result_bytes)
+        self._source = source
+
+    def execute(self, call, approve=None, cancel=None, *, check=None, context=None, observe=None):
+        try:
+            offered = call["function"]["name"] in self._tools
+        except (KeyError, TypeError):
+            offered = False
+        if not offered:  # answered here: the source may have the tool, but this view does not offer it
+            return super().execute(call, approve, cancel, check=check, context=context, observe=observe)
+        if observe is None:
+            return self._source.execute(call, approve, cancel, check=check, context=context)
+        seen = []  # the handler's own nested executions report here too; pass on only this call's
+        with observe_execution(_record(seen)):
+            message = self._source.execute(call, approve, cancel, check=check, context=context)
+        observe(_reported(seen, call, message))
+        return message
+
+
+def _record(seen: list[ToolExecution]) -> Callable[[ToolExecution], None]:
+    """Keep each execution as reported: a custom executor may change the message it got before returning it."""
+    return lambda execution: seen.append(replace(execution, message=deepcopy(execution.message)))
+
+
+def _reported(seen: list[ToolExecution], call: dict, message: dict) -> ToolExecution:
+    """This call's execution among those reported while it ran: the last with its message, as nested ones end first."""
+    return next((execution for execution in reversed(seen) if execution.message == message
+                 and execution.message.get("tool_call_id") == call.get("id")), ToolExecution(message, None))
 
 
 NO_APPROVER = "this call needs approval, and no one can approve calls in this run"
 _cancel: contextvars.ContextVar = contextvars.ContextVar("cancel", default=None)
 _context: contextvars.ContextVar = contextvars.ContextVar("context", default=None)
+_observer: contextvars.ContextVar = contextvars.ContextVar("tool_observer", default=None)
+
+
+@contextmanager
+def observe_execution(callback):
+    """Pass `callback` each `ToolExecution` that `execute()` finishes in this thread, nested ones included."""
+    token = _observer.set((threading.get_ident(), callback))
+    try:
+        yield
+    finally:
+        _observer.reset(token)
+
+
+def _observe(execution):
+    observer = _observer.get()
+    if observer is not None and observer[0] == threading.get_ident():
+        observer[1](execution)
 
 
 @contextmanager
@@ -193,6 +285,11 @@ def cancel_requested() -> bool:
 def run_context():
     """The `context` of the run executing the current tool, such as the user it acts for; None outside one."""
     return _context.get()
+
+
+def run_cancel():
+    """The current cancellation check or None; nested executors pass it to their own registry calls."""
+    return _cancel.get()
 
 
 def _bounded(content: str, limit: int | None) -> str:

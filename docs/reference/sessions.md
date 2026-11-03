@@ -252,3 +252,10 @@ session run's `APIError` or `AgentError` carries the same record as `error.run`,
 `compactions` included. Example task totals include both. The
 summary is an additional model request and can incur cost even when it is
 discarded.
+
+
+For intent and per-call result recovery across process death, see
+[DurableSession](durable.md). Its task journal is distinct from the complete
+conversation returned by `get_items()`. Use `submit()` and `resume(agent)` to
+wire admission deduplication and the matching loop checkpoint. It does not
+restore `AsyncTools` threads or make external effects atomic with SQLite.

@@ -34,15 +34,16 @@ agent/
   context/    what the model sees: session storage, compaction
   loop.py     one run: request, run the tool calls, feed the results back
   runtime.py  Agent: the loop, with a session and context control
-  ext/        built on the runtime: subagents, evaluation, memory
+  ext/        built on the runtime: subagents, evaluation, memory, async and durable tools,
+              skills, plans, retrieval, programs, coordination, capabilities, budgets
   cli.py      python -m agent
 ```
 
 A module imports only from layers listed before its own; `tests/test_layers.py`
 fails on an upward import or on a private name used across modules. A lower
 layer learns about a higher one only through the hooks it is given: the loop
-through `on_messages`, `prepare`, `recheck` and `inbox`, the runtime about subagents
-through their tools and `inbox`. `docs/design.md` says what each layer owns.
+through `on_messages`, `prepare`, `recheck`, `inbox` and `checkpoint`, the runtime
+about subagents through their tools and `inbox`. `docs/design.md` says what each layer owns.
 
 ## Where checks belong
 

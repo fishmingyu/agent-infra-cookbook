@@ -14,7 +14,7 @@ from agent.context.compaction import (CompactionPlan, compaction_marker, estimat
                                       summary_output_limit)
 from agent.context.session import Session
 from agent.errors import APIError, AgentError, ConfigError
-from agent.loop import Hook, Loop, Run, finish, with_done
+from agent.loop import Hook, Loop, Run, ToolCheckpoint, finish, with_done
 from agent.model.client import DEFAULT_MODEL, Client, ModelClient
 from agent.tools.registry import DEFAULT_TOOLS_PATH, Tool, ToolRegistry
 
@@ -85,7 +85,8 @@ class Agent:
         """Add a user request; without a session, run a fresh task.
 
         With a session, the input is stored before the first model request and
-        each completed batch is stored as soon as it exists. If the last stored
+        each completed batch is stored as soon as it exists; a session that is also
+        a `ToolCheckpoint`, such as `DurableSession`, journals each call. If the last stored
         request got no answer, a note saying so is stored before the input.
         `compact_after_run=False` skips the final compaction check; checks before
         model requests still follow `compact_at`. `options` are those of `Loop`,
@@ -131,6 +132,8 @@ class Agent:
                client: ModelClient | None = None, **options) -> Generator[dict, None, AgentResult]:
         """Check the options now and return the run, which starts when iterated."""
         client = client if client is not None else self.client
+        if isinstance(session, ToolCheckpoint):  # its journal guards every run, so no entry point skips it
+            options.setdefault("checkpoint", session)
         control = _ContextControl(self, session, client, _output_tokens(options)) if session is not None else None
         loop = Loop(self.model, self.tools, stream=stream, client=client,
                     on_messages=session.add_items if session is not None else None,

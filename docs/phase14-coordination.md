@@ -1,0 +1,67 @@
+# Phase 14: Agent coordination
+
+Bind worker identity, isolate drafts and compare revisions when publishing shared results.
+
+## The question
+
+Ada published artifact revision 1. Bo has independent draft notes but tries to publish against revision 0. Compare rejection of that stale write with an explicit merge against the current revision.
+
+The browser question starts with a prediction, then lets the reader change a condition,
+inspect the authored engineering figure and debug a faulty implementation. Its values
+are illustrative. The Python example below exercises real handlers through the runtime.
+
+## Run it offline
+
+After the [setup](../README.md#quickstart):
+
+```bash
+uv run python -m examples.22_coordination
+```
+
+The scripted client makes the example deterministic; it demonstrates the harness
+contract, not a live model's competence. Tests check actual state and denied effects.
+
+## How it works
+
+### Identity is installed with the tools
+
+Board.tools(worker) binds claim ownership and mail sender in Python closures. The model cannot spoof another worker by adding an owner argument.
+
+### Publication is one transaction
+
+Task ownership, task revision and artifact base revision are checked with the artifact write and completion update. A conflict leaves both states unchanged.
+
+### Mail needs an acknowledgment contract
+
+Mailbox reads are repeatable until the recipient explicitly acknowledges a message. Draft path checks and static symlink refusal are not an OS sandbox.
+
+## Connect it
+
+```python
+with Board("board.sqlite", "drafts", ["ada", "bo"]) as board:
+    ada = Agent(tools=board.tools("ada"))
+    bo = Agent(tools=board.tools("bo"))
+# Claims and publications carry expected revisions.
+# A stale write must be inspected and merged explicitly.
+```
+
+Board(database, directory, workers) binds trusted worker names. Tools claim tasks, write independent drafts, publish with task/artifact revisions, release claims, send/read/ack mail. Canonical artifacts live in SQLite; a publication and task completion are atomic.
+
+Read the [implementation](../agent/ext/coordination.py) and
+[contract reference](reference/coordination.md). The owning layer is `agent/ext/`;
+it uses the public runtime, registry and hook interfaces and adds no runtime dependency.
+
+## Reference and adaptation
+
+[Primary reference](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents) supplies context for the mechanism.
+This cookbook's API, examples, fixtures and browser experiments are original teaching
+implementations with the explicit limits below; no reported performance improvement
+from another system is attributed to this implementation.
+
+## Boundaries
+
+Draft directories are not OS isolation and path checks are not a defense against a concurrent hostile filesystem mutator. Claims have no expiry, cross-process task scheduler or automatic dead-worker recovery. Release and merge explicitly.
+
+Keep world-facing validation in tool handlers and backends. A diagram or scripted
+success does not establish live-model reliability. See [runtime design](design.md)
+for the layer, run-record and whole-batch contracts that remain in effect.

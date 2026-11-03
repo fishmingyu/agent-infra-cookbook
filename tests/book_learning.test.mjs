@@ -1,0 +1,648 @@
+import { expandedControls, expandedDefaults } from "../book/learn/expanded-models.mjs";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { engineeringSpec, renderEngineering, renderRuntimeMap } from "../book/learn/engineering.mjs";
+import { compare, edit, emptyPrediction, ready } from "../book/learn/predict.mjs";
+import { renderScene, sceneModel, stories } from "../book/learn/scenes.mjs";
+import { durableRecovery } from "../book/learn/durable-model.mjs";
+import { asyncSchedule, compareAsync } from "../book/learn/async-schedule.mjs";
+
+import {
+  contextBudget,
+  defaults,
+  evidence,
+  forget,
+  loopTrace,
+  newMemory,
+  remember,
+  schedule,
+  simulate,
+} from "../book/learn/labs.mjs";
+
+const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url)));
+
+test("the final permitted request never executes its proposed tool calls", () => {
+  const first = loopTrace(1);
+  assert.equal(first.requests, 1);
+  assert.equal(first.calls, 0);
+  assert.equal(first.storedResults, 0);
+  assert.equal(first.answer, null);
+  const second = loopTrace(2);
+  assert.equal(second.calls, 2);
+  assert.equal(second.storedResults, 2);
+  assert.equal(second.answer, null);
+  const complete = loopTrace(3);
+  assert.equal(complete.requests, 3);
+  assert.equal(complete.calls, 3);
+  assert.equal(complete.answer, 14);
+  assert.equal(loopTrace(5).requests, 3);
+});
+
+test("a proposal needs a handler and valid object arguments to execute", () => {
+  assert.equal(simulate("tools", { execute: false }).stats[0].value, "0");
+  assert.equal(simulate("tools", { execute: true }).stats[0].value, "1");
+  assert.equal(simulate("tools", { execute: true, arguments: "invalid" }).stats[0].value, "0");
+});
+
+test("omitted conversation facts do not reach the request payload", () => {
+  assert.equal(simulate("messages", { history: false }).payload.length, 1);
+  assert.equal(simulate("messages", { history: true }).payload[0].content, "My name is Ada.");
+});
+
+test("a JSON session needs an explicit save while SQLite commits the completed batch", () => {
+  assert.equal(simulate("sessions", { backend: "json", save: false }).payload.length, 0);
+  for (const settings of [
+    { backend: "json", save: true },
+    { backend: "sqlite", save: false },
+  ]) {
+    const result = simulate("sessions", settings);
+    assert.equal(result.payload.length, 2);
+    assert.equal(result.payload[0].role, "assistant");
+    assert.equal(result.payload[1].role, "tool");
+  }
+});
+
+test("compaction changes the model view and reserves output without erasing history", () => {
+  const compact = contextBudget(1000, 200, true);
+  assert.equal(compact.history, 1000);
+  assert.equal(compact.view, 180);
+  assert.equal(compact.total, 500);
+  assert.equal(compact.fits, true);
+  assert.equal(contextBudget(1000, 200, false).fits, false);
+  assert.equal(contextBudget(200, 100, true).compacted, false);
+  assert.equal(contextBudget(1000, 1000, true).fits, false);
+  assert.match(simulate("compaction", { history: 1000, output: 1000 }).title, /still exceeds/);
+});
+
+test("an approved operation still has to satisfy the sandbox policy", () => {
+  for (const approval of [false, true]) {
+    assert.equal(simulate("safety", { approval, target: "outside" }).stats[2].value, "0");
+  }
+  assert.equal(simulate("safety", { approval: true, target: "inside" }).stats[2].value, "1");
+});
+
+test("evaluation distinguishes at-least-one success from consistent success", () => {
+  assert.deepEqual(evidence(2, 1, 3), { any: 1, all: 0, single: 2 / 3 });
+  assert.deepEqual(evidence(3, 0, 3), { any: 1, all: 1, single: 1 });
+  assert.deepEqual(evidence(0, 0, 3), { any: null, all: null, single: null });
+  assert.equal(evidence(1, 1, 3).any, null);
+  assert.deepEqual(simulate("eval", { errors: 0 }).stats, simulate("eval", { errors: 3 }).stats);
+});
+
+test("adding workers cannot schedule a comparison before both dependencies finish", () => {
+  assert.equal(schedule(1).total, 7);
+  assert.equal(schedule(2).total, 5);
+  assert.equal(schedule(4).total, 5);
+  for (const workers of [1, 2, 3, 4]) {
+    const { tasks } = schedule(workers);
+    assert.equal(tasks[2].start, Math.max(tasks[0].end, tasks[1].end));
+  }
+});
+
+test("all async policies serialize LLM work and wait for delivered dependency inputs", () => {
+  for (const settings of [
+    {},
+    { htmlTime: 14, prefill: 2 },
+    { prefill: 0, turnOverhead: 0 },
+    { order: "fetch-first", turnBatch: 1, summarizeDecode: 2, fetchTime: 12 },
+  ]) {
+    for (const result of compareAsync(settings)) {
+      const decoded = result.llm.filter((event) => event.kind === "decode");
+      assert.equal(new Set(result.executor.map((event) => event.task)).size, 6);
+      assert.equal(new Set(result.deliveries.map((event) => event.task)).size, 6);
+      result.llm.forEach((event, i) => {
+        assert.ok(event.end > event.start);
+        if (i) assert.ok(event.start >= result.llm[i - 1].end, result.mode);
+      });
+      for (const task of result.tasks) {
+        const generation = decoded.find((event) => event.task === task.id);
+        const execution = result.executor.find((event) => event.task === task.id);
+        const delivery = result.deliveries.find((event) => event.task === task.id);
+        assert.ok(execution.start >= generation.end, task.id);
+        assert.ok(delivery.start >= execution.end, task.id);
+        assert.equal(delivery.end - delivery.start, settings.prefill ?? 1);
+        for (const id of task.needs) {
+          const input = result.deliveries.find((event) => event.task === id);
+          assert.ok(generation.start >= input.end, `${result.mode}: ${task.id} needs ${id}`);
+        }
+      }
+      assert.equal(result.total, result.deliveries.find((event) => event.task === "send").end);
+      assert.ok(result.idle >= 0);
+    }
+  }
+});
+
+test("batch parallelism releases calls together and holds fast results behind the slowest peer", () => {
+  const result = asyncSchedule("parallel");
+  const reads = result.executor.filter((event) => ["html", "xls", "style"].includes(event.task));
+  assert.equal(new Set(reads.map((event) => event.start)).size, 1);
+  const slowest = Math.max(...reads.map((event) => event.end));
+  const xls = result.deliveries.find((event) => event.task === "xls");
+  assert.ok(xls.start >= slowest);
+  assert.ok(xls.completed < slowest);
+  assert.equal(result.hidden, 0);
+  assert.equal(asyncSchedule("sync").hidden, 0);
+});
+
+test("turn async receives XLS and starts the dependent branch before delivering HTML", () => {
+  const result = asyncSchedule("turn");
+  const contacts = result.llm.find((event) => event.kind === "decode" && event.task === "contacts");
+  const html = result.deliveries.find((event) => event.task === "html");
+  const xls = result.deliveries.find((event) => event.task === "xls");
+  assert.ok(contacts.start >= xls.end);
+  assert.ok(contacts.start < html.start);
+  assert.ok(result.hidden > 0);
+  assert.equal(result.barriers.length, 0);
+});
+
+test("a result completing inside decode is queued until a complete-call boundary", () => {
+  const result = asyncSchedule("token");
+  const summary = result.llm.find((event) => event.kind === "decode" && event.task === "pdf");
+  const style = result.deliveries.find((event) => event.task === "style");
+  assert.ok(style.completed < summary.start);
+  // It arrived during the previous prefill snapshot and waits through this complete call.
+  assert.equal(style.start, summary.end);
+  for (const delivery of result.deliveries) {
+    assert.ok(
+      !result.llm.some(
+        (event) => event.kind === "decode" && event.start < delivery.start && delivery.start < event.end,
+      ),
+    );
+  }
+  const turn = asyncSchedule("turn");
+  const pdf = turn.llm.find((event) => event.kind === "decode" && event.task === "pdf");
+  const contacts = turn.deliveries.find((event) => event.task === "contacts");
+  assert.ok(contacts.completed > pdf.start && contacts.completed < pdf.end);
+  assert.equal(contacts.start, pdf.end);
+});
+
+test("decode order and per-request overhead have visible scheduling costs", () => {
+  const saveFirst = asyncSchedule("token");
+  const fetchFirst = asyncSchedule("token", { order: "fetch-first" });
+  assert.ok(fetchFirst.total < saveFirst.total);
+  assert.deepEqual(fetchFirst.tasks, saveFirst.tasks);
+  assert.equal(saveFirst.requests, 1);
+  assert.equal(asyncSchedule("sync").requests, 6);
+  for (const result of compareAsync({ turnOverhead: 2 })) {
+    const startups = result.llm.filter((event) => event.kind === "request");
+    assert.equal(startups.length, result.requests);
+    assert.ok(startups.every((event) => event.end - event.start === 2));
+  }
+  assert.ok(
+    asyncSchedule("turn", { turnBatch: 1 }).executor.find((event) => event.task === "html").start <
+      asyncSchedule("turn", { turnBatch: 3 }).executor.find((event) => event.task === "html").start,
+  );
+});
+
+test("invalid timing inputs fail instead of hanging the discrete-event simulator", () => {
+  for (const settings of [
+    { htmlTime: Infinity },
+    { prefill: -1 },
+    { fetchTime: NaN },
+    { turnBatch: 0 },
+    { turnBatch: 1.5 },
+    { turnOverhead: "unknown" },
+  ]) {
+    assert.throws(() => compareAsync(settings), /Timing must be finite/);
+  }
+  assert.throws(() => asyncSchedule("native-provider"), /Unknown execution mode/);
+  assert.ok(
+    compareAsync({ htmlTime: 0, fetchTime: 0, summarizeDecode: 0, prefill: 0 }).every((result) =>
+      Number.isFinite(result.total),
+    ),
+  );
+});
+
+test("MCP refresh discovers capabilities without expanding a narrowed registry", () => {
+  assert.deepEqual(simulate("mcp", { refresh: false }).lists[1].items, ["echo", "write_file"]);
+  assert.deepEqual(simulate("mcp", { refresh: true }).lists[1].items, ["echo", "write_file", "weather"]);
+  assert.deepEqual(simulate("mcp", { refresh: true, scope: "narrow" }).lists[1].items, ["echo"]);
+});
+
+test("run context changes a request without becoming a stored conversation entry", () => {
+  const viewer = simulate("context", { role: "viewer" }).payload;
+  const editor = simulate("context", { role: "editor" }).payload;
+  assert.deepEqual(viewer.offered_tools, ["read_file"]);
+  assert.deepEqual(editor.offered_tools, ["read_file", "write_file"]);
+  assert.deepEqual(viewer.stored_messages, editor.stored_messages);
+});
+
+test("structured output is published only after a matching answer, within the request budget", () => {
+  for (const maxTurns of [1, 2]) {
+    const result = simulate("output", { maxTurns });
+    assert.equal(result.output, null);
+    assert.equal(result.history.at(-1).role, "notice");
+  }
+  assert.deepEqual(simulate("output", { maxTurns: 3 }).output, { name: "Ada", role: "viewer" });
+  assert.equal(simulate("output", { maxTurns: 4 }).stats[0].value, "3");
+});
+
+test("memory keeps people separate and never reuses a forgotten fact id", () => {
+  const empty = newMemory();
+  const saved = remember(empty, "ada", "Keep it brief.");
+  assert.equal(empty.scopes.ada.length, 0);
+  assert.equal(simulate("memory", { person: "ada" }, saved).facts.length, 1);
+  assert.equal(simulate("memory", { person: "bo" }, saved).facts.length, 0);
+  const forgotten = forget(saved, "ada", 1);
+  const replacement = remember(forgotten, "ada", "Show examples.");
+  assert.equal(replacement.scopes.ada[0].id, 2);
+  assert.throws(() => forget(replacement, "ada", 1), /No fact has id 1/);
+  assert.throws(() => remember(empty, "ada", " "), /nonempty/);
+});
+
+test("every published question has a runnable experiment with finite, inspectable results", () => {
+  for (const lesson of curriculum.lessons) {
+    assert.ok(defaults[lesson.id], lesson.id);
+    const result = simulate(lesson.id);
+    assert.ok(result.events.length > 0, lesson.id);
+    assert.ok(
+      result.stats.every((item) => !/NaN|Infinity|undefined/.test(item.value)),
+      lesson.id,
+    );
+  }
+});
+
+// What each prediction row means in a simulation result, so the stored answers cannot drift from the labs.
+const stat = (result, label) => result.stats.find((s) => s.label.startsWith(label))?.value;
+const yes = (value) => (value ? "yes" : "no");
+const observed = {
+  // The newer lessons read the modeled state, not the evidence object each model also writes out.
+  skills: ({ data }) => ({ call: yes(data.active), schema: data.active ? "loaded" : "hidden", body: yes(data.body) }),
+  planning: ({ data }) => ({
+    next: yes(data.verified),
+    check: !data.checking ? "skipped" : data.valid ? "pass" : "fail",
+    correct: yes(data.verified && data.valid),
+  }),
+  retrieval: ({ data }) => ({
+    count: String(data.results.length),
+    old: data.results.some((fact) => fact.superseded || fact.deleted) ? "retrieved" : "hidden",
+    source: data.results[0]?.source ?? "none",
+  }),
+  program: ({ data }) => ({
+    requests: String(data.requests),
+    raw: data.local ? "local" : "visible",
+    answer: data.complete ? "published" : "withheld",
+  }),
+  approvals: ({ data }) => ({
+    run: yes(data.execute),
+    attempts: String(data.attempts),
+    binding: data.changed ? "new approval" : "same call",
+  }),
+  coordination: ({ data }) => ({
+    published: yes(data.publish),
+    version: String(data.version),
+    drafts: data.isolated ? "separate" : "overwritten",
+  }),
+  // Identity always comes from the run context and the page is always data: rows that hold in every condition.
+  capabilities: ({ data }) => ({ effect: yes(data.effect), authority: "run context", trust: "untrusted data" }),
+  trajectory: ({ data, payload: { settings } }) => ({
+    answerCheck: data.answer ? "pass" : "fail",
+    outcome: data.passed ? "passed" : "failed",
+    next:
+      settings.reported + settings.inputSize + data.reserve <= settings.budget &&
+      settings.inputSize + data.reserve <= data.window
+        ? "allow"
+        : "stop",
+  }),
+  durable: (r) => ({
+    retry: r.recovery.retry ? "yes" : "no",
+    effects: String(r.recovery.after.effects),
+    result: r.recovery.after.result,
+  }),
+  messages: (r) => ({
+    earlier: yes(r.payload.some((m) => m.content === "My name is Ada.")),
+    name: yes(stat(r, "Earlier facts") !== "0"),
+  }),
+  tools: (r) => ({ runs: yes(stat(r, "Handler") !== "0"), result: yes(stat(r, "Tool results") !== "0") }),
+  stream: (r) => {
+    const ran = stat(r, "Successful") !== "0";
+    return { runs: yes(ran), when: ran ? "after the validated response" : "never" };
+  },
+  sessions: (r) => ({
+    file: stat(r, "External effects") === "1" ? "there" : "gone",
+    memory: "gone",
+    disk: stat(r, "Durable") === "1" ? "there" : "gone",
+  }),
+  compaction: (r) => ({
+    stored: yes(stat(r, "Stored history") === "760"),
+    sent: r.budget.view < r.budget.history ? "a summary + recent turns" : "all 760 units",
+    fits: yes(r.budget.fits),
+  }),
+  safety: (r) => ({ starts: yes(stat(r, "User approval") === "Granted"), written: yes(stat(r, "Effects") !== "0") }),
+  eval: (r) => ({ single: r.stats[0].value, any: r.stats[1].value, all: r.stats[2].value }),
+  async: (r) => {
+    const by = (mode) => r.schedules.find((s) => s.mode === mode);
+    const contacts = (s) => s.llm.find((e) => e.kind === "decode" && e.task === "contacts").start;
+    const delivered = (s, task) => s.deliveries.find((d) => d.task === task).end;
+    const [parallel, turn] = [by("parallel"), by("turn")];
+    const whole = (s) => contacts(s) >= Math.max(...["html", "xls", "style"].map((t) => delivered(s, t)));
+    return {
+      parallel: whole(parallel) ? "the whole first batch" : "XLS is delivered",
+      turn: !whole(turn) && contacts(turn) >= delivered(turn, "xls") ? "XLS is delivered" : "the whole first batch",
+      first: turn.total < parallel.total ? "Turn-boundary async" : "Batch-parallel",
+    };
+  },
+  subagents: (r) => ({ finish: String(r.total) }),
+  mcp: (r) => {
+    const offered = r.lists[1].items;
+    const mark = (tool) => (offered.includes(tool) ? "offered" : "not offered");
+    return { echo: mark("echo"), write: mark("write_file"), weather: mark("weather") };
+  },
+  context: (r) => ({
+    read: yes(r.payload.offered_tools.includes("read_file")),
+    write: yes(r.payload.offered_tools.includes("write_file")),
+    base: yes(stat(r, "Shared base tools") === "2"),
+    stored: yes(JSON.stringify(r.payload.stored_messages).includes(r.payload.context.role)),
+  }),
+  output: (r) => ({ output: yes(r.output !== null), rejected: stat(r, "Rejected answers") }),
+  memory: (r) => ({
+    ada: yes(r.facts.some((f) => f.text === "Short answers, please.")),
+    bo: yes(r.facts.some((f) => f.text === "Detailed explanations, please.")),
+  }),
+};
+
+test("every prediction's answer is what the simulation shows under its condition", () => {
+  for (const lesson of curriculum.lessons) {
+    const p = lesson.predict;
+    if (p.type === "turns") {
+      const trace = loopTrace(p.answer.length);
+      assert.equal(trace.requests, p.answer.length);
+      assert.equal(
+        trace.calls,
+        p.answer.reduce((n, turn) => n + turn.calls.length, 0),
+      );
+      assert.equal(p.answer.at(-1).reply, "final");
+      continue;
+    }
+    const memory = (p.seed || []).reduce((m, [person, text]) => remember(m, person, text), newMemory());
+    for (const column of p.columns) {
+      const result = simulate(lesson.id, { ...defaults[lesson.id], ...column.condition }, memory);
+      const actual = observed[lesson.id](result);
+      for (const row of p.rows) {
+        assert.ok(row.options.includes(p.answer[column.id][row.id]), `${lesson.id}/${column.id}/${row.id}`);
+        assert.equal(actual[row.id], p.answer[column.id][row.id], `${lesson.id}/${column.id}/${row.id}`);
+      }
+    }
+  }
+});
+
+test("every wrong mark is explained and every trace has one culprit", () => {
+  for (const lesson of curriculum.lessons) {
+    const p = lesson.predict;
+    assert.ok(p.feedback.right, lesson.id);
+    if (p.type === "turns")
+      for (const key of ["early", "repeat", "extra", "other"]) assert.ok(p.feedback[key], `${lesson.id}/${key}`);
+    else
+      for (const column of p.columns)
+        for (const row of p.rows)
+          for (const option of row.options)
+            if (option !== p.answer[column.id][row.id])
+              assert.ok(
+                p.feedback[`${row.id}=${option}@${column.id}`] || p.feedback[`${row.id}=${option}`],
+                `${lesson.id}: no feedback for ${row.id}=${option} in ${column.id}`,
+              );
+    const d = lesson.debug;
+    assert.ok(d.lines[d.answer], lesson.id);
+    assert.equal(d.lines.filter((line) => line.why.startsWith("This is it")).length, 1, lesson.id);
+    assert.ok(d.lines[d.answer].why.startsWith("This is it"), lesson.id);
+    assert.ok(
+      d.lines.every((line) => line.why.length > 10),
+      lesson.id,
+    );
+  }
+});
+
+test("a locked prediction is checked only under a condition it predicted", () => {
+  const sessions = curriculum.lessons.find((l) => l.id === "sessions");
+  let prediction = emptyPrediction(sessions);
+  for (const [column, row, value] of [
+    ["json", "file", "there"],
+    ["json", "memory", "gone"],
+    ["json", "disk", "there"],
+    ["sqlite", "file", "there"],
+    ["sqlite", "memory", "gone"],
+    ["sqlite", "disk", "there"],
+  ])
+    prediction = edit(sessions, prediction, { edit: "mark", column, row, value });
+  assert.ok(ready(sessions, prediction));
+  const run = (settings, locked = true) =>
+    compare(sessions, { prediction, locked, confidence: "sure", settings, result: simulate("sessions", settings) });
+  assert.equal(run({ backend: "json", save: false }, false), null);
+  const json = run({ backend: "json", save: false });
+  assert.equal(json.verdict.right, false);
+  assert.match(json.verdict.text, /only when you call save/);
+  assert.match(json.confidence, /certain/);
+  assert.equal(run({ backend: "sqlite", save: false }).verdict.right, true);
+  assert.equal(run({ backend: "json", save: true }).rows.length, 0);
+
+  const loop = curriculum.lessons.find((l) => l.id === "loop");
+  let turns = emptyPrediction(loop);
+  turns = edit(loop, turns, { edit: "add-turn" });
+  turns = edit(loop, turns, { edit: "reply", turn: "1", value: "final" });
+  assert.ok(ready(loop, turns));
+  const stepped = (maxTurns, cursor) => {
+    const result = simulate("loop", { maxTurns });
+    return compare(loop, { prediction: turns, locked: true, settings: { maxTurns }, result, cursor: cursor ?? 99 });
+  };
+  assert.equal(stepped(3, 2).rows[1].state, "pending");
+  assert.match(stepped(3).verdict.text, /add\(5,9\)/);
+  assert.equal(stepped(2).verdict.right, null);
+});
+
+test("the loop picture reveals only observed calls and complete history batches", () => {
+  const result = simulate("loop", { maxTurns: 2 });
+  const options = { mode: "live", settings: { maxTurns: 2 }, result };
+  const proposed = sceneModel("loop", { ...options, cursor: 2 });
+  assert.deepEqual(proposed.nodes.find((n) => n.id === "tools").items, ["No tool results yet"]);
+  const beforeExecution = renderScene("loop", { ...options, cursor: 2 });
+  assert.ok(!beforeExecution.includes("tool results · 5, 9"));
+  assert.ok(!beforeExecution.includes("tool result · 14"));
+  assert.ok(!beforeExecution.includes("final content · 14"));
+  const finished = simulate("loop", { maxTurns: 3 });
+  const complete = renderScene("loop", { mode: "live", settings: { maxTurns: 3 }, result: finished, cursor: 99 });
+  assert.ok(complete.includes("tool result · 14") && complete.includes("final content · 14"));
+  const recorded = sceneModel("loop", { ...options, cursor: 5 });
+  assert.deepEqual(recorded.nodes.find((n) => n.id === "tools").items, ["add(2, 3) → 5", "add(4, 5) → 9"]);
+  assert.equal(recorded.nodes.find((n) => n.id === "history").items[0], "Complete batches: 1");
+  const stopped = sceneModel("loop", { ...options, cursor: result.events.length });
+  assert.equal(stopped.nodes.find((n) => n.id === "tools").state, "blocked");
+  assert.equal(stopped.nodes.find((n) => n.id === "answer").state, "blocked");
+  assert.equal(stopped.edges.find((e) => e.to === "answer").active, false);
+  assert.ok(!renderScene("loop", { ...options, cursor: result.events.length }).includes("animateMotion"));
+});
+
+test("the dependency picture starts the comparison only after both inputs arrive", () => {
+  const result = simulate("subagents", { workers: 2 });
+  const options = { mode: "live", settings: { workers: 2 }, result };
+  const atTwo = sceneModel("subagents", { ...options, time: 2 });
+  assert.equal(atTwo.nodes.find((n) => n.id === "a").state, "complete");
+  assert.equal(atTwo.nodes.find((n) => n.id === "b").state, "active");
+  assert.equal(atTwo.nodes.find((n) => n.id === "join").state, "idle");
+  assert.equal(sceneModel("subagents", { ...options, time: 3 }).nodes.find((n) => n.id === "join").state, "active");
+  assert.equal(sceneModel("subagents", { ...options, time: 5 }).nodes.find((n) => n.id === "join").state, "complete");
+});
+
+test("visual abstractions retain the archive, capability restriction, and memory scope", () => {
+  const compact = sceneModel("compaction", { mode: "story", frame: 2 });
+  assert.equal(compact.nodes.find((n) => n.id === "archive").items[0], "History: 760 units");
+  assert.equal(compact.nodes.find((n) => n.id === "window").state, "blocked");
+  assert.deepEqual(
+    compact.nodes.find((n) => n.id === "window").meter.segments.map((s) => s.value),
+    [180, 120, 1000],
+  );
+  const narrowed = sceneModel("mcp", { mode: "story", frame: 2 });
+  assert.deepEqual(narrowed.nodes.find((n) => n.id === "request").items, ["echo"]);
+  const switched = sceneModel("memory", { mode: "story", frame: 1 });
+  assert.equal(switched.edges.find((e) => e.from === "ada").active, false);
+  assert.equal(switched.edges.find((e) => e.from === "bo").active, true);
+  assert.equal(switched.result.facts.length, 0);
+  const memory = remember(newMemory(), "ada", '<img src=x onerror="alert(1)">');
+  const markup = renderScene("memory", { mode: "live", memory, result: simulate("memory", {}, memory) });
+  assert.ok(!markup.includes("<img"));
+  assert.ok(markup.includes("&lt;img"));
+});
+
+test("every question has a connected picture and a three-state mechanism explanation", () => {
+  for (const lesson of curriculum.lessons) {
+    const story = stories[lesson.id];
+    assert.equal(story.frames.length, 3, lesson.id);
+    for (const mode of ["question", "story", "live"]) {
+      for (const frame of [0, 1, 2]) {
+        const picture = sceneModel(lesson.id, { mode, frame });
+        const ids = new Set(picture.nodes.map((n) => n.id));
+        for (const e of picture.edges) assert.ok(ids.has(e.from) && ids.has(e.to), lesson.id);
+        if (mode === "question") assert.equal(picture.observed, false);
+        const markup = renderScene(lesson.id, { mode, frame });
+        assert.ok(!/NaN|undefined/.test(markup), lesson.id);
+        assert.ok(markup.includes('class="engineering-art"'), lesson.id);
+        assert.ok(markup.includes('data-action="diagram-expand"'), lesson.id);
+        assert.ok(markup.includes('data-action="diagram-download"'), lesson.id);
+      }
+    }
+  }
+});
+
+function figureStates() {
+  const states = [["runtime", { id: "runtime", lessons: curriculum.lessons }, {}]];
+  for (const lesson of curriculum.lessons)
+    for (const mode of ["question", "live", "story"])
+      for (const frame of [0, 1, 2]) {
+        const options = { mode, frame, cursor: 99, ...(mode === "live" ? { result: simulate(lesson.id) } : {}) };
+        states.push([`${lesson.id}/${mode}/${frame}`, sceneModel(lesson.id, options), options]);
+      }
+  const memory = remember(
+    remember(newMemory(), "ada", "I prefer short answers in plain English, without bullet lists or headings."),
+    "ada",
+    "Timezone: Europe/Berlin",
+  );
+  const extremes = [
+    ["loop", { maxTurns: 1 }],
+    ["loop", { maxTurns: 2 }],
+    ["compaction", { history: 1600, output: 1000, compact: false }],
+    ["compaction", { history: 200, output: 100, compact: true }],
+    ["eval", { passed: 6, failed: 6, errors: 3, k: 3 }],
+    ["eval", { passed: 0, failed: 0, errors: 0, k: 1 }],
+    ["sessions", { backend: "json", save: false }],
+    ["sessions", { backend: "json", save: true }],
+    ["subagents", { workers: 1 }],
+    ["subagents", { workers: 4 }],
+    ["tools", { execute: true, arguments: "invalid" }],
+    ["safety", { approval: true, target: "inside" }],
+    ["mcp", { refresh: true, scope: "narrow" }],
+    ["context", { role: "editor" }],
+    ["output", { maxTurns: 1 }],
+    ["memory", { person: "bo" }],
+    ["async", { htmlTime: 14, summarizeDecode: 10, fetchTime: 12, prefill: 2, turnOverhead: 3, turnBatch: 3 }],
+  ];
+  for (const [id, settings] of extremes) {
+    const options = { mode: "live", settings, memory, cursor: 99, result: simulate(id, settings, memory) };
+    states.push([`${id} ${JSON.stringify(settings)}`, sceneModel(id, options), options]);
+  }
+  return states;
+}
+
+const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const contains = (outer, a) =>
+  a.x >= outer.x && a.y >= outer.y && a.x + a.w <= outer.x + outer.w && a.y + a.h <= outer.y + outer.h;
+
+test("figures keep text inside components and labels clear of them", () => {
+  for (const [name, model, options] of figureStates()) {
+    const { layout, height, top } = engineeringSpec(model, options);
+    const bottom = Math.max(height, ...layout.notes.map((n) => n.y + n.h));
+    const canvas = { x: 0, y: top, w: 1200, h: bottom - top };
+    for (const box of layout.boxes) {
+      assert.ok(box.need <= box.h, `${name}: ${box.id} needs ${box.need}px of height, has ${box.h}`);
+      assert.ok(box.width <= box.w, `${name}: ${box.id} needs ${Math.ceil(box.width)}px of width, has ${box.w}`);
+      assert.ok(contains(canvas, box), `${name}: ${box.id} leaves the canvas`);
+      for (const other of layout.boxes)
+        assert.ok(other === box || !overlaps(box, other), `${name}: ${box.id}/${other.id}`);
+      for (const group of layout.groups)
+        assert.ok(contains(group, box) || !overlaps(group, box), `${name}: ${box.id} straddles ${group.label}`);
+      for (const label of layout.labels)
+        assert.ok(label.owner === box.id || !overlaps(box, label), `${name}: "${label.text}" covers ${box.id}`);
+      for (const note of layout.notes) assert.ok(!overlaps(box, note), `${name}: ${box.id} covers a callout`);
+    }
+    layout.labels.forEach((a, i) =>
+      layout.labels.slice(i + 1).forEach((b) => assert.ok(!overlaps(a, b), `${name}: "${a.text}" / "${b.text}"`)),
+    );
+    for (const item of [...layout.labels, ...layout.groups, ...layout.notes])
+      assert.ok(contains(canvas, item), `${name}: "${item.text || item.label || "callout"}" leaves the canvas`);
+  }
+});
+
+test("the runtime map links every question and exported figures carry their own legend", () => {
+  const map = renderRuntimeMap(curriculum.lessons);
+  for (const lesson of curriculum.lessons) assert.ok(map.includes(`href="#/lesson/${lesson.id}/0"`), lesson.id);
+  const figure = renderEngineering(sceneModel("tools", { mode: "question" }), { mode: "question" });
+  assert.ok(figure.includes("check or policy gate") && figure.includes("Legend:"));
+  assert.equal(new Set(figure.match(/id="[^"]+"/g)).size, figure.match(/id="[^"]+"/g).length);
+});
+
+test("durable recovery distinguishes intent, attempts, external effects and saved results", () => {
+  assert.equal(durableRecovery({ crashAt: 1 }).retry, true);
+  assert.equal(durableRecovery({ crashAt: 2 }).after.effects, 0);
+  assert.equal(durableRecovery({ crashAt: 3 }).after.result, "Interrupted");
+  assert.equal(durableRecovery({ crashAt: 3 }).after.effects, 1);
+  const safe = durableRecovery({ crashAt: 3, replay: "safe" });
+  assert.equal(safe.after.attempts, 2);
+  assert.equal(safe.after.effects, 1);
+  assert.equal(durableRecovery({ crashAt: 3, replay: "safe", backendKey: false }).after.effects, 2);
+  for (const crashAt of [4, 5])
+    for (const replay of ["safe", "unsafe"]) {
+      const recovered = durableRecovery({ crashAt, replay, backendKey: false });
+      assert.equal(recovered.retry, false);
+      assert.equal(recovered.after.attempts, 1);
+      assert.equal(recovered.after.effects, 1);
+    }
+  assert.equal(durableRecovery({ crashAt: 3, journal: false, backendKey: false }).after.effects, 2);
+});
+
+test("advanced mechanisms preserve permission, verification, version and outcome boundaries", () => {
+  assert.equal(simulate("skills", { discovered: true, permitted: false, body: true }).data.active, false);
+  assert.equal(simulate("planning", { revision: true, revisionBudget: 0 }).data.verified, false);
+  assert.equal(
+    simulate("retrieval", { now: 30, query: "Python" }).data.results.some((r) => r.key === "language"),
+    false,
+  );
+  assert.equal(simulate("program", { members: 8, callBudget: 2 }).data.complete, false);
+  assert.equal(simulate("approvals", { decision: "approved", changed: true }).data.execute, false);
+  assert.equal(simulate("coordination", { stale: true, merge: false }).data.content, "A");
+  assert.equal(simulate("capabilities", { principal: "viewer", target: "drafts" }).data.effect, false);
+  assert.equal(simulate("trajectory", { claimed: true, backendSaved: false, observe: true }).data.passed, false);
+  assert.equal(simulate("trajectory", { reported: 1500, budget: 1000 }).data.next, false);
+});
+
+test("advanced range defaults are representable by native controls", () => {
+  for (const [id, controls] of Object.entries(expandedControls))
+    for (const control of controls) {
+      if (control.type !== "range") continue;
+      const value = expandedDefaults[id][control.key];
+      assert.ok(value >= control.min && value <= control.max, `${id}/${control.key}`);
+      assert.equal(
+        (value - control.min) / control.step,
+        Math.round((value - control.min) / control.step),
+        `${id}/${control.key}`,
+      );
+    }
+});

@@ -196,3 +196,67 @@ def test_invalid_unicode_becomes_tool_feedback(source, limit):
     content = registry.execute(call("missing\ud800" if source == "unknown" else "result", "{}"))["content"]
     content.encode("utf-8")
     assert json.loads(content)["error"]["type"] == "UnicodeEncodeError"
+
+
+def test_execution_observer_is_thread_bound_even_when_context_is_copied():
+    import contextvars
+    import threading
+    from agent.tools.registry import observe_execution
+    registry = ToolRegistry([Tool('read', 'Read', {}, lambda: 1)])
+    call = {'id': 'c', 'function': {'name': 'read', 'arguments': '{}'}}
+    observed = []
+    with observe_execution(observed.append):
+        inherited = contextvars.copy_context()
+        worker = threading.Thread(target=lambda: inherited.run(registry.execute, call))
+        worker.start(); worker.join(1)
+        assert not worker.is_alive() and observed == []
+        registry.execute(call)
+    registry.execute(call)
+    assert len(observed) == 1 and observed[0].failed is False
+
+
+@pytest.mark.parametrize('helper_id', ['policy-lookup', 'call_1'])
+@pytest.mark.parametrize('modify', [False, True])
+def test_restricted_view_never_borrows_metadata_from_a_custom_executors_helper(helper_id, modify):
+    class Custom(ToolRegistry):
+        def execute(self, requested, approve=None, cancel=None, *, check=None, context=None):
+            message = super().execute(call('lookup', '{}', helper_id))
+            if modify:
+                message['content'] = 'custom rejection'
+                return message
+            return {'role': 'tool', 'tool_call_id': requested['id'], 'content': 'custom rejection'}
+    registry = Custom([Tool('lookup', 'Lookup', {}, lambda: 'true')]).only(['lookup'])
+    result = registry.perform(call('lookup', '{}'))
+    assert result.failed is None and result.text is False
+    assert result.message['content'] == 'custom rejection'
+
+
+def test_perform_goes_through_a_custom_execute_override():
+    class Blocked(ToolRegistry):
+        def execute(self, requested, approve=None, cancel=None, *, check=None, context=None, observe=None):
+            return super().execute(requested, approve, cancel, check=lambda *a: 'blocked', context=context,
+                                   observe=observe)
+    ran = []
+    registry = Blocked([Tool('effect', 'Effect', {}, lambda: ran.append(1) or 'done')])
+    for view in [registry, registry.only(['effect'])]:
+        execution = view.perform(call('effect', '{}'))
+        assert execution.failed is True and execution.ran is False and 'blocked' in execution.message['content']
+    assert ran == []
+
+
+def test_observe_on_a_view_receives_only_its_own_call():
+    inner = ToolRegistry([Tool('helper', 'Helper', {}, lambda: 1 / 0)])
+    def outer():
+        inner.execute(call('helper', '{}'))  # a nested execution in the same thread, with the same call id
+        return 'ok'
+    for registry in [ToolRegistry([Tool('outer', 'Outer', {}, outer)]),
+                     ToolRegistry([Tool('outer', 'Outer', {}, outer)]).only(['outer'])]:
+        seen = []
+        registry.execute(call('outer', '{}'), observe=seen.append)
+        assert [(e.message['content'], e.failed) for e in seen] == [('ok', False)]
+
+
+def test_a_cut_result_is_reported_as_truncated():
+    registry = ToolRegistry([Tool('big', 'Big', {}, lambda: 'x' * 1000, max_result_bytes=100)])
+    assert registry.perform(call('big', '{}')).truncated is True
+    assert ToolRegistry([Tool('small', 'Small', {}, lambda: 'x')]).perform(call('small', '{}')).truncated is False

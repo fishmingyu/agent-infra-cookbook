@@ -1,0 +1,2627 @@
+import { expandedFigure } from "./expanded-figures.mjs";
+import { expandedDefaults } from "./expanded-models.mjs";
+// Authored engineering figures: coordinates express topology, not a shared card layout.
+import { asyncTasks } from "./async-schedule.mjs";
+
+const esc = (s) =>
+  String(s ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[c],
+  );
+
+const WIDTH = 1200;
+const LINE = 19; // baseline step of block body text
+const LID = 10; // vertical room a store's lid takes from its content
+const TOP = 96; // figures start below this line; the page heading names them
+
+// Advance widths used for layout. Monospace faces are 0.6em wide; the sans table follows Arial's metrics,
+// widened for the semibold weight the figures use.
+function sansWidth(value, size) {
+  let em = 0;
+  for (const c of String(value)) {
+    if (c === " ") em += 0.278;
+    else if ("iljI.,:;'|!".includes(c)) em += 0.26;
+    else if ("ftr()[]/-".includes(c)) em += 0.36;
+    else if ("mwMW".includes(c)) em += 0.88;
+    else if (c >= "A" && c <= "Z") em += 0.72;
+    else em += 0.58;
+  }
+  return em * size;
+}
+const monoWidth = (value, size, spacing = 0) => [...String(value)].length * (size * 0.6 + spacing);
+
+// Break at spaces or after commas; split a token longer than a line. Continuation lines may be narrower.
+function wrap(value, first, rest = first) {
+  const lines = [];
+  let line = "";
+  const room = () => (lines.length ? rest : first);
+  for (let word of String(value).split(/(?<=[ ,])/)) {
+    if (line && (line + word).trimEnd().length > room()) {
+      lines.push(line.trimEnd());
+      line = "";
+      word = word.trimStart();
+    }
+    while (word.trimEnd().length > room()) {
+      const n = room();
+      lines.push(word.slice(0, n));
+      word = word.slice(n);
+    }
+    line += word;
+  }
+  if (line.trim()) lines.push(line.trimEnd());
+  return lines;
+}
+
+function wrapSans(value, size, width) {
+  const lines = [];
+  let line = "";
+  for (const word of String(value).split(" ")) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && sansWidth(next, size) > width) {
+      lines.push(line);
+      line = word;
+    } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+// Geometry of the figure being built: the legend reads it, and the layout tests check it.
+let layout = null;
+const record = (key, item) => {
+  if (layout) layout[key].push(item);
+};
+
+// Colours come from the page theme (scenes.css); the fallbacks keep an exported SVG light.
+const style = `
+  .e-bg{fill:var(--fig-bg,#fffefa)}
+  .e-text{fill:var(--fig-ink,#28312a);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+  .e-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .e-caps{fill:var(--fig-muted,#66705f);font-size:11px;letter-spacing:1.3px;font-weight:600}
+  .e-region{fill:var(--fig-region,#5d6f52);fill-opacity:.075}
+  .e-region.is-outside{fill:var(--fig-outside,#8a7a5c);fill-opacity:.1}
+  .e-shape{fill:var(--fig-node,#fffefa);stroke:var(--fig-stroke,#cdd2c3);stroke-width:1}
+  .e-lid{fill:none;stroke:var(--fig-stroke,#cdd2c3);stroke-width:1}
+  .k-external .e-shape{fill:var(--fig-external,#f2f0ea)}
+  .e-tag{fill:var(--fig-muted,#66705f);font-size:10.5px;letter-spacing:1.1px;font-weight:600}
+  .e-tag-code{fill:var(--fig-muted,#66705f);font-size:11.5px}
+  .e-name{fill:var(--fig-ink,#28312a);font-size:15px;font-weight:600}
+  .e-body{fill:var(--fig-body,#525c4e);font-size:12.5px}
+  .e-value{font-size:24px;font-weight:700}
+  .tone-ok{fill:var(--fig-accent-ink,#314a2a);font-weight:600}.tone-bad{fill:var(--fig-danger,#b0473a)}
+  .tone-muted{fill:var(--fig-faint,#a3aa9c)}
+  .e-block{cursor:pointer}.e-block:hover .e-shape,.e-block:hover .e-lid{stroke:var(--fig-accent,#47623b)}
+  .e-block.is-active .e-shape,.e-block.is-active .e-lid{stroke:var(--fig-accent,#47623b);stroke-width:1.7}
+  .e-block.is-blocked .e-shape{stroke:var(--fig-danger,#b0473a);stroke-width:1.4;stroke-dasharray:5 4;
+    fill:var(--fig-danger-pale,#fbefeb)}
+  .e-block.is-blocked .e-lid{stroke:var(--fig-danger,#b0473a)}
+  .e-block[data-selected="true"] .e-shape{fill:var(--fig-accent-pale,#eef3e5);stroke:var(--fig-accent,#47623b);
+    stroke-width:2.4}
+  .e-block.is-blocked[data-selected="true"] .e-shape{fill:var(--fig-danger-pale,#fbefeb);stroke:var(--fig-danger,#b0473a)}
+  .e-pill rect{fill:none;stroke:var(--fig-stroke,#cdd2c3)}.e-pill-text{fill:var(--fig-muted,#66705f);
+    font-size:10.5px;letter-spacing:.8px;font-weight:600}
+  .e-pill.is-active rect{stroke:var(--fig-accent,#47623b)}
+  .e-pill.is-active .e-pill-text{fill:var(--fig-accent-ink,#314a2a)}
+  .e-pill.is-blocked rect{stroke:var(--fig-danger,#b0473a)}
+  .e-pill.is-blocked .e-pill-text{fill:var(--fig-danger,#b0473a)}
+  .e-badge rect{fill:var(--fig-accent,#47623b)}
+  .e-badge-text{fill:var(--fig-bg,#fffefa);font-size:10.5px;font-weight:700}
+  .e-badge:hover rect,.e-badge:focus rect{fill:var(--fig-accent-ink,#314a2a)}
+  .e-badge-key{fill:var(--fig-accent,#47623b)}
+  .e-route{fill:none;stroke:var(--fig-line,#959d8f);stroke-width:1.2;stroke-linejoin:round;stroke-linecap:round}
+  .e-route.is-active{stroke:var(--fig-accent,#47623b);stroke-width:2}.e-route.is-policy{stroke-dasharray:5 4}
+  .e-route.is-reply{stroke-dasharray:1.5 4}.e-route.is-blocked{stroke:var(--fig-danger,#b0473a);stroke-dasharray:4 4}
+  .e-route.is-faint{stroke:var(--fig-faint-line,#dde0d5)}
+  .e-head{fill:var(--fig-line,#959d8f)}.e-head.is-active{fill:var(--fig-accent,#47623b)}
+  .e-head.is-blocked{fill:var(--fig-danger,#b0473a)}.e-head.is-faint{fill:var(--fig-faint-line,#dde0d5)}
+  .e-joint{fill:var(--fig-line,#959d8f)}.e-joint.is-active{fill:var(--fig-accent,#47623b)}
+  .e-wire-label{fill:var(--fig-muted,#66705f);font-size:12px}
+  .e-wire-label.is-active{fill:var(--fig-accent-ink,#314a2a);font-weight:500}
+  .e-wire-label.is-blocked{fill:var(--fig-danger,#b0473a)}.e-wire-label.is-faint{fill:var(--fig-faint,#a3aa9c)}
+  .e-step{fill:var(--fig-bg,#fffefa);stroke:var(--fig-line,#959d8f)}
+  .e-step-text{fill:var(--fig-muted,#66705f);font-size:9.5px;font-weight:700}
+  .is-active .e-step{stroke:var(--fig-accent,#47623b)}.is-active .e-step-text{fill:var(--fig-accent-ink,#314a2a)}
+  .is-blocked .e-step{stroke:var(--fig-danger,#b0473a)}.is-faint .e-step{stroke:var(--fig-faint-line,#dde0d5)}
+  .is-faint .e-step-text{fill:var(--fig-faint,#a3aa9c)}
+  .e-step.is-crash{stroke:var(--fig-danger,#b0473a)}
+  .e-callout-bar{fill:var(--fig-stroke,#cdd2c3)}.e-callout-bar.is-accent{fill:var(--fig-accent,#47623b)}
+  .e-note{fill:var(--fig-ink,#28312a);font-size:13.5px}.e-legend{fill:var(--fig-muted,#66705f);font-size:12px}
+  .e-legend-shape{fill:none;stroke:var(--fig-line,#959d8f)}
+  .e-label{fill:var(--fig-muted,#66705f);font-size:12.5px}.e-sub{fill:var(--fig-muted,#66705f)}
+  .e-small{font-size:11.5px;letter-spacing:.4px}.e-muted-text{fill:var(--fig-faint,#a3aa9c)}
+  .e-active-text{fill:var(--fig-accent-ink,#314a2a);font-weight:600}.e-danger-text{fill:var(--fig-danger,#b0473a)}
+  .e-divider{stroke:var(--fig-faint-line,#dde0d5);stroke-width:1}
+  .e-life{stroke:var(--fig-stroke,#cdd2c3);stroke-width:1;stroke-dasharray:2 5}
+  .e-band{fill:var(--fig-region,#5d6f52);fill-opacity:.05}
+  .e-activation{fill:var(--fig-node,#fffefa);stroke:var(--fig-stroke,#cdd2c3)}
+  .e-activation.is-active{fill:var(--fig-accent-pale,#eef3e5);stroke:var(--fig-accent,#47623b)}
+  .e-activation.is-faint{stroke:var(--fig-faint-line,#dde0d5)}
+  .e-row-highlight{fill:var(--fig-accent,#47623b);fill-opacity:.07}
+  .e-ring{fill:none;stroke:var(--fig-accent,#47623b);stroke-width:2.4;stroke-linejoin:round}
+  .e-chevron{fill:none;stroke:var(--fig-accent,#47623b);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+  .e-pulse{fill:var(--fig-accent,#47623b)}
+  .e-bar-text{fill:#1d2a20;font-size:12px;font-weight:600}
+  .e-bar-faint{fill:none;stroke:var(--fig-line,#959d8f);stroke-dasharray:4 4}
+  .e-strip{fill:none;stroke:var(--fig-stroke,#cdd2c3)}
+  .e-history{fill:#a8c0a2}.e-older{fill:#d4ddcf}.e-tools{fill:#dde2d4}.e-output{fill:#c9de9f}
+  .e-summary{fill:url(#PREFILL)}.e-overflow{fill:url(#HATCH)}
+  .e-bar-gap{stroke:var(--fig-bg,#fffefa);stroke-width:2}
+  .e-projection{fill:var(--fig-accent,#47623b);fill-opacity:.06;stroke:var(--fig-accent,#47623b);stroke-opacity:.35;
+    stroke-dasharray:3 4}
+  .e-window{fill:none;stroke:var(--fig-ink,#28312a);stroke-width:1.2}
+  .e-window.is-blocked{stroke:var(--fig-danger,#b0473a)}
+  .e-hatch-line{stroke:#1d2a20;stroke-opacity:.35}
+  .e-chart-grid{stroke:var(--fig-faint-line,#dde0d5);stroke-width:1}
+  .e-critical{fill:none;stroke:var(--fig-ink,#28312a);stroke-width:1.5}
+  .e-cell-pass{fill:#e3eed8;stroke:var(--fig-accent,#47623b)}.e-cell-fail{fill:#f8e3dd;stroke:var(--fig-danger,#b0473a)}
+  .e-cell-error{fill:none;stroke:var(--fig-line,#959d8f);stroke-dasharray:4 3}
+  .e-glyph-pass{fill:#314a2a;font-size:20px;font-weight:700}.e-glyph-fail{fill:#b0473a;font-size:20px;font-weight:700}
+  .e-bracket{fill:none;stroke:var(--fig-line,#959d8f);stroke-width:1.2}
+  .e-crash{stroke:var(--fig-danger,#b0473a);stroke-width:1.6;stroke-dasharray:6 4}
+  .e-now{stroke:var(--fig-accent,#47623b);stroke-width:1.6}
+  .e-lane{stroke:var(--fig-stroke,#cdd2c3);fill:none}.e-idle{fill:none;stroke:var(--fig-line,#959d8f);
+    stroke-width:.8;stroke-dasharray:3 3}
+  .e-decode{fill:var(--fig-ink,#28312a)}.e-decode-text{fill:var(--fig-bg,#fffefa);font-size:12px;font-weight:700}
+  .e-request{fill:var(--fig-line,#959d8f)}.e-call-label{fill:#1d2a20;font-size:11.5px;font-weight:600}
+  .e-barrier{stroke:#a37a2c;stroke-dasharray:2 3}.e-selected-row{fill:var(--fig-accent,#47623b);fill-opacity:.06;
+    stroke:var(--fig-accent,#47623b);stroke-opacity:.4}
+  @media (prefers-reduced-motion: reduce){.e-pulse{display:none}}
+`;
+
+function text(x, y, lines, cls = "e-body", anchor = "start", step = 21) {
+  return `<text class="e-text ${cls}" x="${x}" y="${y}" text-anchor="${anchor}">${(Array.isArray(lines)
+    ? lines
+    : [lines]
+  )
+    .map((s, i) => `<tspan x="${x}" dy="${i ? step : 0}">${esc(s)}</tspan>`)
+    .join("")}</text>`;
+}
+
+// Free text whose box the layout checks treat like a wire label.
+function caption(x, y, value, cls = "e-label", anchor = "start", size = 12.5, owner = "") {
+  const w = sansWidth(value, size);
+  const left = anchor === "middle" ? x - w / 2 : anchor === "end" ? x - w : x;
+  record("labels", { x: left, y: y - size, w, h: size + 4, text: value, owner });
+  return text(x, y, value, cls, anchor);
+}
+
+// A tinted region; "outside" marks systems beyond the process. Its name sits inside the top-left corner.
+function boundary(x, y, w, h, label, outside = false) {
+  const title = label.toUpperCase();
+  record("groups", { x, y, w, h, label });
+  record("labels", { x: x + 18, y: y + 12, w: sansWidth(title, 11) + title.length * 1.3, h: 14, text: title });
+  return `<rect class="e-region${outside ? " is-outside" : ""}" x="${x}" y="${y}" width="${w}" height="${h}" rx="12"/>
+    ${text(x + 18, y + 24, title, "e-caps")}`;
+}
+
+// Five component kinds, told apart by outline: runtime process, external system, stored state, a check
+// or policy gate, and a payload or record.
+function shape(kind, x, y, w, h, cls = "e-shape") {
+  if (kind === "store") {
+    const rx = w / 2,
+      ry = Math.min(6, h / 4);
+    return `<path class="${cls}" d="M${x} ${y + ry}A${rx} ${ry} 0 0 1 ${x + w} ${y + ry}V${y + h - ry}
+      A${rx} ${ry} 0 0 1 ${x} ${y + h - ry}Z"/>
+      <path class="e-lid ${cls === "e-shape" ? "" : cls}" d="M${x} ${y + ry}A${rx} ${ry} 0 0 0 ${x + w} ${y + ry}"/>`;
+  }
+  if (kind === "gate") {
+    const c = Math.min(9, h / 3);
+    return `<path class="${cls}" d="M${x + c} ${y}H${x + w - c}L${x + w} ${y + c}V${y + h - c}L${x + w - c} ${y + h}
+      H${x + c}L${x} ${y + h - c}V${y + c}Z"/>`;
+  }
+  if (kind === "data") {
+    const f = Math.min(12, h / 2.5);
+    return `<path class="${cls}" d="M${x} ${y}H${x + w - f}L${x + w} ${y + f}V${y + h}H${x}Z"/>
+      <path class="e-lid ${cls === "e-shape" ? "" : cls}" d="M${x + w - f} ${y}V${y + f}H${x + w}"/>`;
+  }
+  return `<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(8, h / 3)}"/>`;
+}
+
+// Body entries are strings or { text, tone } with tone "ok", "bad" or "muted". Long entries wrap.
+// A block with a title alone centres it.
+function block(id, x, y, w, h, title, body = [], options = {}) {
+  const {
+    part = id,
+    tag = "",
+    status = "",
+    active = false,
+    blocked = false,
+    href = "",
+    kind = "process",
+    lessons = [],
+    maxLines = Infinity,
+    value = "",
+    align = "",
+  } = options;
+  const top = y + (kind === "store" ? LID : 0);
+  const chars = Math.floor((w - 32) / 7.5);
+  let lines = [];
+  for (const entry of body) {
+    const { text: content, tone = "" } = typeof entry === "object" ? entry : { text: entry };
+    wrap(content, chars, chars - 2).forEach((line, i) => lines.push({ line, tone, indent: i > 0 }));
+  }
+  if (lines.length > maxLines) {
+    lines = lines.slice(0, maxLines);
+    const last = lines.at(-1);
+    last.line = `${last.line.slice(0, chars - (last.indent ? 3 : 1))}…`;
+  }
+  const centred = !tag && !lines.length && !status && !value;
+  const codeTag = /[a-z]/.test(tag);
+  const middle = centred && align !== "start";
+  const nameY = centred ? (top + y + h) / 2 + 5 : top + (tag ? 42 : 27);
+  const bodyY = nameY + 24;
+  const need = (lines.length ? bodyY + (lines.length - 1) * LINE + 13 : nameY + 14) - y + (status ? 22 : 0);
+  record("boxes", {
+    id,
+    x,
+    y,
+    w,
+    h,
+    kind,
+    active,
+    blocked,
+    need,
+    width:
+      Math.max(
+        sansWidth(title, 15) + (value ? sansWidth(value, 24) + 16 : 0),
+        tag ? (codeTag ? monoWidth(tag, 11.5) : sansWidth(tag, 10.5) + tag.length * 1.1) : 0,
+      ) + 32,
+  });
+  const tspans = lines
+    .map(
+      ({ line, tone, indent }, i) =>
+        `<tspan x="${x + 16 + (indent ? 15 : 0)}" y="${bodyY + i * LINE}"${tone ? ` class="tone-${tone}"` : ""}>${esc(
+          line,
+        )}</tspan>`,
+    )
+    .join("");
+  const state = blocked ? "is-blocked" : active ? "is-active" : "";
+  const pill = status ? sansWidth(status, 10.5) + status.length * 0.8 + 16 : 0;
+  const content = `<g class="e-block k-${kind} ${state}" data-scene-node="${esc(part)}" data-component="${esc(id)}">
+    ${shape(kind, x, y, w, h)}
+    ${tag ? text(x + 16, top + 22, tag, codeTag ? "e-tag-code e-mono" : "e-tag") : ""}
+    ${text(middle ? x + w / 2 : x + 16, nameY, title, "e-name", middle ? "middle" : "start")}
+    ${value ? text(x + w - 16, nameY + 3, value, `e-value ${active ? "e-active-text" : "e-muted-text"}`, "end") : ""}
+    ${lines.length ? `<text class="e-text e-body e-mono">${tspans}</text>` : ""}
+    ${
+      status
+        ? `<g class="e-pill ${state}"><rect x="${x + w - 12 - pill}" y="${y + h - 29}" width="${pill}" height="18"
+          rx="9"/>${text(x + w - 12 - pill / 2, y + h - 16.5, status, "e-pill-text", "middle")}</g>`
+        : ""
+    }
+  </g>`;
+  if (lessons.length) record("badges", id);
+  const badges = lessons
+    .map((lesson, i) => {
+      const bx = x + w - 12 - (lessons.length - i) * 30 + 4;
+      record("labels", { x: bx, y: y - 9, w: 26, h: 18, text: lesson.n, owner: id });
+      return `<a class="e-badge" href="#/lesson/${esc(lesson.id)}/0"
+        aria-label="Question ${esc(lesson.n)}: ${esc(lesson.title)}"><title>Question ${esc(lesson.n)} · ${esc(
+          lesson.title,
+        )}</title><rect x="${bx}" y="${y - 9}" width="26" height="18" rx="9"/>
+        ${text(bx + 13, y + 4, lesson.n, "e-badge-text", "middle")}</a>`;
+    })
+    .join("");
+  return (href ? `<a href="${href}">${content}</a>` : content) + badges;
+}
+
+// A route between components. Its label sits beside the longest segment: above a horizontal one, right of
+// a vertical one; side "below" or "left" flips it, and x and y place it exactly.
+function wire(points, label = "", options = {}) {
+  const {
+    x,
+    y,
+    anchor,
+    side = "",
+    active = false,
+    policy = false,
+    blocked = false,
+    faint = false,
+    reply = false,
+    step = 0,
+    dot = false,
+    arrow = true,
+    start = false,
+  } = options;
+  const state = blocked ? "is-blocked" : active ? "is-active" : faint ? "is-faint" : "";
+  record("wires", { active, policy, blocked, reply });
+  const suffix = blocked ? "-BLOCKED" : active ? "-ACTIVE" : faint ? "-FAINT" : "";
+  const markers =
+    (arrow ? ` marker-end="url(#ARROW${suffix})"` : "") + (start ? ` marker-start="url(#ARROW${suffix})"` : "");
+  const d = points.map(([px, py], i) => `${i ? "L" : "M"}${px} ${py}`).join(" ");
+  const cls = `e-route ${state}${policy ? " is-policy" : ""}${reply ? " is-reply" : ""}`;
+  let path = `<path class="${cls}" d="${d}"${markers}/>`;
+  if (dot) path += `<circle class="e-joint ${state}" cx="${points[0][0]}" cy="${points[0][1]}" r="3"/>`;
+  let tag = "";
+  if (label) {
+    let [lx, ly, align] = [x, y, anchor || "middle"];
+    if (lx === undefined) {
+      let best = -1,
+        vertical = false;
+      for (let i = 1; i < points.length; i++) {
+        const [ax, ay] = points[i - 1],
+          [bx, by] = points[i];
+        const length = Math.abs(bx - ax) + Math.abs(by - ay);
+        if (length > best) {
+          best = length;
+          vertical = ax === bx;
+          lx = (ax + bx) / 2;
+          ly = (ay + by) / 2;
+        }
+      }
+      if (vertical) {
+        align = side === "left" ? "end" : "start";
+        lx += side === "left" ? -8 : 8;
+        ly += 4;
+      } else ly += side === "below" ? 17 : -7;
+    }
+    const w = sansWidth(label, 12) + (step ? 24 : 0);
+    const left = align === "middle" ? lx - w / 2 : align === "end" ? lx - w : lx;
+    record("labels", { x: left, y: ly - 12, w, h: 16, text: label });
+    tag = `<g class="${state}">${
+      step
+        ? `<circle class="e-step" cx="${left + 9}" cy="${ly - 4}" r="8.5"/>${text(
+            left + 9,
+            ly - 0.6,
+            String(step).padStart(2, "0"),
+            "e-step-text",
+            "middle",
+          )}`
+        : ""
+    }${text(left + (step ? 24 : 0), ly, label, `e-wire-label ${state}`)}</g>`;
+  }
+  return { path, label: tag, toString: () => path + tag };
+}
+
+function note(x, y, label, body, accent = false, w = WIDTH - 2 * x) {
+  const lines = (Array.isArray(body) ? body : [body]).flatMap((line) => wrapSans(line, 13.5, w - 24));
+  const h = 32 + lines.length * 20;
+  record("notes", { x, y, w, h });
+  return `<g class="e-callout"><rect class="e-callout-bar ${accent ? "is-accent" : ""}" x="${x}" y="${y}" width="2.5"
+    height="${h}" rx="1.25"/>
+    ${text(x + 18, y + 16, label.toUpperCase(), "e-caps")}
+    ${text(x + 18, y + 38, lines, "e-note", "start", 20)}</g>`;
+}
+
+const KINDS = {
+  process: "runtime component",
+  external: "external system",
+  store: "stored state",
+  gate: "check or policy gate",
+  data: "payload or record",
+};
+
+// The line styles and component kinds this figure draws, wrapped onto as many rows as needed.
+function legend(found, top, activeLabel = "observed path") {
+  const items = [];
+  const lineIcon = (cls, marker) =>
+    `<path class="e-route ${cls}" d="M0 7H24"${marker ? ` marker-end="url(#ARROW${marker})"` : ""}/>`;
+  const wires = found.wires;
+  if (wires.some((w) => w.active) || found.boxes.some((b) => b.active))
+    items.push([lineIcon("is-active", "-ACTIVE"), activeLabel]);
+  if (wires.some((w) => !w.policy && !w.reply && !w.blocked)) items.push([lineIcon("", ""), "data / call"]);
+  if (wires.some((w) => w.reply)) items.push([lineIcon("is-reply", ""), "reply"]);
+  if (wires.some((w) => w.policy)) items.push([lineIcon("is-policy", ""), "policy / notification"]);
+  if (wires.some((w) => w.blocked) || found.boxes.some((b) => b.blocked))
+    items.push([lineIcon("is-blocked", "-BLOCKED"), "refused / failed"]);
+  const kinds = new Set(found.boxes.map((b) => b.kind));
+  for (const [kind, label] of Object.entries(KINDS))
+    if (kinds.has(kind)) items.push([shape(kind, 0, 0, 22, 15, "e-legend-shape"), label]);
+  if (found.badges.length)
+    items.push([`<rect class="e-badge-key" x="0" y="0" width="22" height="15" rx="7.5"/>`, "opens the question"]);
+  if (!items.length) return { markup: "", height: 0, text: "" };
+  let x = 35,
+    row = 0;
+  const parts = items.map(([icon, label]) => {
+    const w = 32 + sansWidth(label, 12) + 24;
+    if (x + w > WIDTH - 35) {
+      x = 35;
+      row += 1;
+    }
+    const place = `translate(${x} ${top + 16 + row * 24})`;
+    const markup = `<g transform="${place}">${icon}${text(32, 12, label, "e-legend")}</g>`;
+    x += w;
+    return markup;
+  });
+  return {
+    markup: `<path class="e-divider" d="M35 ${top}H${WIDTH - 35}"/>${parts.join("")}`,
+    height: 28 + (row + 1) * 24,
+    text: items.map(([, label]) => label).join(", "),
+  };
+}
+
+const ORDER = [
+  "messages",
+  "tools",
+  "loop",
+  "stream",
+  "sessions",
+  "durable",
+  "compaction",
+  "safety",
+  "eval",
+  "async",
+  "subagents",
+  "mcp",
+  "context",
+  "output",
+  "memory",
+];
+
+// The home map. The agent loop is one ring through four components; the rest attaches to it.
+function architecture(lessons = []) {
+  const ask = (...ids) =>
+    ids.map((id) => {
+      const index = lessons.length ? lessons.findIndex((l) => l.id === id) : ORDER.indexOf(id);
+      const lesson = lessons[index];
+      return { id, n: String(index + 1).padStart(2, "0"), title: lesson?.short || lesson?.title || id };
+    });
+  const col = { A: [40, 150], B: [250, 160], C: [520, 160], D: [760, 160], E: [1000, 160] };
+  const row = { r0: 96, r1: 206, r2: 376, r3: 516 };
+  const node = (id, c, r, name, options = {}) => {
+    const [x, w] = col[c];
+    const lesson = options.lessons?.[0];
+    return block(id, x, row[r], w, 54, name, [], {
+      part: options.part || "model",
+      href: lesson ? `#/lesson/${lesson.id}/2` : "",
+      ...options,
+    });
+  };
+  const ring = "M330 233H600V403H330Z";
+  const chevron = (x, y, angle) =>
+    `<path class="e-chevron" d="M-5 -5L3 0L-5 5" transform="translate(${x} ${y}) rotate(${angle})"/>`;
+  record("wires", { active: true });
+  return {
+    title: "The model proposes. The runtime closes the loop.",
+    subtitle: "Runtime topology: the agent loop, its inputs, and the boundaries each question explores",
+    top: 40,
+    height: 668,
+    kind: "System architecture",
+    activeLabel: "the agent loop",
+    groups: [
+      boundary(224, 58, 722, 530, "Agent runtime · one run"),
+      boundary(978, 150, 204, 438, "Outside the process", true),
+    ],
+    nodes: [
+      node("memory", "A", "r0", "Memory store", {
+        kind: "store",
+        lessons: ask("memory", "retrieval"),
+        part: "archive",
+      }),
+      node("context", "A", "r1", "Run context", { kind: "data", lessons: ask("context"), part: "request" }),
+      node("output", "C", "r0", "Output check", { kind: "gate", lessons: ask("output") }),
+      node("run-output", "D", "r0", "run.output", { kind: "data" }),
+      node("prepare", "B", "r1", "Request prep", { lessons: ask("messages", "compaction", "skills"), active: true }),
+      node("loop", "C", "r1", "Loop controller", { lessons: ask("loop", "planning"), active: true }),
+      node("client", "D", "r1", "ModelClient", { lessons: ask("stream") }),
+      node("provider", "E", "r1", "Model API", { kind: "external" }),
+      node("journal", "A", "r2", "Task journal", {
+        kind: "store",
+        lessons: ask("durable", "approvals"),
+        part: "archive",
+      }),
+      node("session", "B", "r2", "Session", { kind: "store", lessons: ask("sessions"), active: true, part: "archive" }),
+      node("registry", "C", "r2", "ToolRegistry", {
+        lessons: ask("tools", "safety", "program"),
+        active: true,
+        part: "tools",
+      }),
+      node("sandbox", "D", "r2", "Shell sandbox", {
+        kind: "gate",
+        lessons: ask("safety", "capabilities"),
+        part: "tools",
+      }),
+      node("world", "E", "r2", "Files & network", { kind: "external", part: "tools" }),
+      node("async", "B", "r3", "Async executor", { lessons: ask("async"), part: "tools" }),
+      node("subagents", "C", "r3", "Subagent tools", { lessons: ask("subagents", "coordination"), part: "tools" }),
+      node("mcp", "D", "r3", "MCP client", { lessons: ask("mcp"), part: "tools" }),
+      node("server", "E", "r3", "MCP server", { kind: "external", part: "tools" }),
+      block("eval", 224, 610, 722, 44, "Evaluation harness", [], {
+        part: "model",
+        align: "start",
+        lessons: ask("eval", "trajectory"),
+        href: "#/lesson/eval/2",
+      }),
+    ],
+    wires: [
+      wire(
+        [
+          [190, 403],
+          [250, 403],
+        ],
+        "",
+        { policy: true },
+      ),
+      wire(
+        [
+          [680, 233],
+          [760, 233],
+        ],
+        "",
+        { start: true },
+      ),
+      wire(
+        [
+          [920, 233],
+          [1000, 233],
+        ],
+        "HTTP",
+        { start: true },
+      ),
+      wire(
+        [
+          [600, 206],
+          [600, 150],
+        ],
+        "final",
+      ),
+      wire(
+        [
+          [680, 123],
+          [760, 123],
+        ],
+        "valid",
+      ),
+      wire(
+        [
+          [190, 123],
+          [290, 123],
+          [290, 206],
+        ],
+        "facts",
+      ),
+      wire(
+        [
+          [190, 233],
+          [250, 233],
+        ],
+        "context",
+        { policy: true },
+      ),
+      wire(
+        [
+          [680, 395],
+          [760, 395],
+        ],
+        "shell",
+      ),
+      wire(
+        [
+          [920, 403],
+          [1000, 403],
+        ],
+        "effects",
+      ),
+      wire(
+        [
+          [680, 420],
+          [720, 420],
+          [720, 456],
+          [1080, 456],
+          [1080, 430],
+        ],
+        "other tools",
+        { side: "below" },
+      ),
+      wire(
+        [
+          [330, 516],
+          [330, 492],
+          [840, 492],
+          [840, 516],
+        ],
+        "",
+        { arrow: false },
+      ),
+      wire(
+        [
+          [600, 516],
+          [600, 492],
+        ],
+        "",
+        { arrow: false },
+      ),
+      wire(
+        [
+          [600, 492],
+          [600, 430],
+        ],
+        "tools",
+        { dot: true },
+      ),
+      wire(
+        [
+          [1000, 543],
+          [920, 543],
+        ],
+        "tools/list",
+      ),
+    ],
+    extra:
+      `<path class="e-ring" d="${ring}"/>${chevron(470, 233, 0)}${chevron(600, 322, 90)}${chevron(470, 403, 180)}
+      ${chevron(330, 318, -90)}<circle class="e-pulse" r="4.5"><animateMotion dur="7s" repeatCount="indefinite"
+      path="${ring}"/></circle>` +
+      caption(465, 222, "request", "e-wire-label is-active", "middle", 12) +
+      caption(612, 326, "tool_calls", "e-wire-label is-active", "start", 12) +
+      caption(465, 422, "complete batch", "e-wire-label is-active", "middle", 12) +
+      caption(318, 322, "history", "e-wire-label is-active", "end", 12) +
+      caption(40, 82, "INPUTS", "e-caps", "start", 11),
+    front: caption(392, 637, "reruns whole runs and scores each trial", "e-label", "start", 12.5, "eval"),
+    behind: true,
+  };
+}
+
+function durability(m) {
+  const r = m.result?.recovery;
+  const at = Number(m.settings.crashAt);
+  const xs = [190, 600, 1010];
+  const cut = [0, 245, 310, 410, 475, 540][at];
+  const observed = !!r;
+  const rows = [
+    [1, 220, 600, 190, "1 · commit original intent", "intent"],
+    [2, 285, 600, 190, "2 · admit an attempt", "attempt"],
+    [3, 345, 600, 1010, "3 · execute operation_id", "backend"],
+    [3, 390, 1010, 600, "backend receipt", "backend"],
+    [4, 455, 600, 190, "4 · commit checked result", "result"],
+    [5, 520, 600, 190, "5 · publish complete batch", "history"],
+  ];
+  const wires = rows.map(([step, y, from, to, label]) =>
+    wire(
+      [
+        [from, y],
+        [to, y],
+      ],
+      label,
+      { active: observed && step <= at, faint: observed && step > at, side: "above" },
+    ),
+  );
+  wires.push(
+    wire(
+      [
+        [310, 720],
+        [435, 720],
+      ],
+      "inspect",
+      { active: observed },
+    ),
+    wire(
+      [
+        [655, 720],
+        [900, 720],
+      ],
+      "yes · cached",
+      { active: !!r?.cached },
+    ),
+    wire(
+      [
+        [545, 765],
+        [545, 860],
+      ],
+      "no",
+      { x: 565, y: 805, active: observed && !r?.cached },
+    ),
+    wire(
+      [
+        [435, 910],
+        [310, 910],
+      ],
+      "no",
+      { active: !!r?.interrupted, blocked: !!r?.interrupted },
+    ),
+    wire(
+      [
+        [655, 910],
+        [900, 910],
+      ],
+      "yes / first attempt",
+      { active: !!r?.retry },
+    ),
+  );
+  return {
+    title: "Recover durable knowledge across the external-effect gap",
+    subtitle: "Journal, worker and backend commit independently · workload inspired by Pi Durable",
+    kind: "Crash timeline and recovery decision tree",
+    height: 1160,
+    groups: [],
+    nodes: [
+      block("journal", 65, 110, 250, 60, "SQLite task journal", [], { kind: "store", part: "intent" }),
+      block("worker", 475, 110, 250, 60, "Worker process", [], { part: "attempt" }),
+      block("external", 885, 110, 250, 60, "External backend", [], { kind: "external", part: "backend" }),
+      block("published", 55, 555, 280, 55, "Whole conversation batch", [], {
+        kind: "data",
+        part: "history",
+        active: observed && at >= 5,
+      }),
+      block("reopen", 45, 680, 265, 80, "Reopen the same database", ["input job-41 · original call"], {
+        kind: "store",
+        part: "intent",
+        active: observed,
+      }),
+      block("saved", 435, 680, 220, 85, "Saved result?", [], { kind: "gate", part: "result", active: !!r?.cached }),
+      block("reuse", 900, 680, 255, 85, "Reuse checked result", ["handler does not run"], {
+        kind: "data",
+        part: "result",
+        active: !!r?.cached,
+      }),
+      block("safe", 435, 860, 220, 112, "Replay permitted?", ["original + current consent", "attempt budget remains"], {
+        kind: "gate",
+        part: "replay",
+        active: !!r?.retry,
+      }),
+      block("unknown", 45, 860, 265, 112, "Interrupted", ["external effect unknown", "inspect before deciding"], {
+        kind: "data",
+        part: "replay",
+        blocked: !!r?.interrupted,
+      }),
+      block(
+        "retry",
+        900,
+        860,
+        255,
+        112,
+        "Run the attempt",
+        ["current guards + approval", "same backend operation_id"],
+        { part: "backend", active: !!r?.retry },
+      ),
+    ],
+    wires,
+    behind: true,
+    extra:
+      xs.map((x) => `<path class="e-life" d="M${x} 175V570"/>`).join("") +
+      (observed
+        ? `<path class="e-crash" d="M40 ${cut}H1160"/>` +
+          caption(40, cut + 19, `WORKER EXITS · after ${r.stages[at - 1]}`, "e-danger-text e-small")
+        : "") +
+      caption(
+        45,
+        645,
+        observed
+          ? `Recovery: ${r.decision} · backend effects ${r.after.effects}`
+          : "Choose a crash boundary, then run the recovery experiment.",
+        "e-label",
+      ) +
+      note(
+        45,
+        1030,
+        "Two transaction boundaries",
+        [
+          "Input request_id prevents duplicate admission. Backend operation_id prevents duplicate effects only when enforced there.",
+          "The journal cannot atomically commit a remote effect. An intent or memo is not proof that the effect happened.",
+        ],
+        true,
+      ),
+  };
+}
+
+function asynchrony(m) {
+  const schedules = m.result?.schedules || [];
+  const tasks = asyncTasks(m.settings);
+  const job = (id) => tasks.find((t) => t.id === id);
+  const labels = { html: "H", xls: "X", style: "T", pdf: "P", contacts: "F", send: "S" };
+  const names = [
+    "Sequential",
+    "Batch-parallel barrier",
+    "Token-level async · model",
+    "Turn-boundary async · repository",
+  ];
+  const descriptions = [
+    "One call → execute → receive before continuing.",
+    "Decode a batch, execute together, wait for every result.",
+    "Dispatch complete calls; receive results at safe call boundaries.",
+    "Dispatch after the response; any completed result may enter the next request.",
+  ];
+  const max = Math.ceil(Math.max(50, ...schedules.map((s) => s.total)) / 5) * 5;
+  const left = 160,
+    width = 975,
+    scale = width / max;
+  const px = (time) => left + time * scale;
+  const layers = [];
+  layers.push(
+    `<rect class="e-decode" x="35" y="112" width="16" height="14"/>` +
+      text(60, 124, "Call-token generation", "e-label") +
+      `<rect x="300" y="112" width="16" height="14" fill="#77b9d5"/>` +
+      text(325, 124, "Function execution", "e-label") +
+      `<rect x="545" y="112" width="16" height="14" fill="url(#PREFILL)"/>` +
+      text(570, 124, "Result prefill", "e-label") +
+      `<rect class="e-request" x="745" y="112" width="16" height="14"/>` +
+      text(770, 124, "Request overhead", "e-label") +
+      `<rect class="e-idle" x="955" y="112" width="16" height="14"/>` +
+      text(980, 124, "Resource idle", "e-label"),
+  );
+  const tick = max <= 60 ? 5 : 10;
+  const axis = 950;
+  const grid = (from, to) =>
+    Array.from(
+      { length: max / tick + 1 },
+      (_, i) => `<path class="e-chart-grid" d="M${px(i * tick)} ${from}V${to}"/>`,
+    ).join("");
+  for (let t = 0; t <= max; t += tick) layers.push(text(px(t), axis, t, "e-label e-small", "middle"));
+  for (let i = 0; i < 4; i++) {
+    const top = 178 + i * 190,
+      llmY = top + 34,
+      execY = top + 92;
+    const schedule = schedules[i];
+    const selected = schedule && m.settings.focus === schedule.mode;
+    if (selected)
+      layers.push(`<rect x="25" y="${top - 26}" width="1150" height="186" rx="6"
+      class="e-selected-row"/>`);
+    layers.push(text(35, top, `0${i + 1}  ${names[i]}`, selected ? "e-name e-active-text" : "e-name"));
+    layers.push(text(35 + sansWidth(`0${i + 1}  ${names[i]}`, 17) + 18, top, descriptions[i], "e-label e-muted-text"));
+    if (schedule)
+      layers.push(
+        text(
+          1160,
+          top,
+          `total ${schedule.total.toFixed(2)} · idle ${schedule.idle.toFixed(2)}`,
+          "e-label e-small",
+          "end",
+        ),
+      );
+    layers.push(
+      `<g data-scene-node="llm">${text(35, llmY + 18, "LLM", "e-caps")}</g>` +
+        `<g data-scene-node="executor">${text(35, execY + 22, "EXECUTOR", "e-caps")}</g>` +
+        grid(llmY - 6, execY + 60) +
+        `<path class="e-lane" d="M${left} ${llmY + 27}H1135M${left} ${execY + 57}H1135"/>`,
+    );
+    if (!schedule) {
+      layers.push(text(left, llmY + 18, "Run the simulation to generate a trace", "e-label"));
+      continue;
+    }
+    let previous = 0;
+    for (const e of [...schedule.llm, { start: schedule.total, end: schedule.total }]) {
+      if (e.start > previous)
+        layers.push(`<rect x="${px(previous)}" y="${llmY}"
+        width="${(e.start - previous) * scale}" height="26" class="e-idle">
+        <title>LLM idle: ${previous} → ${e.start}</title></rect>`);
+      previous = e.end;
+    }
+    previous = 0;
+    for (const e of [...schedule.executorActive, { start: schedule.total, end: schedule.total }]) {
+      if (e.start > previous)
+        layers.push(`<rect x="${px(previous)}" y="${execY}"
+        width="${(e.start - previous) * scale}" height="55" class="e-idle"/>`);
+      previous = e.end;
+    }
+    for (const d of schedule.deliveries) {
+      const e = schedule.executor.find((event) => event.task === d.task);
+      const y = execY + (e.lane || 0) * 19 + 8;
+      layers.push(`<path d="M${px(d.completed)} ${y}V${llmY + 46}H${px(d.start)}V${llmY + 28}"
+        fill="none" stroke="${job(d.task).color}" stroke-width="1.3" marker-end="url(#ARROW)">
+        <title>${job(d.task).label}: completed ${d.completed}, visible after prefill at ${d.end}</title></path>`);
+    }
+    for (const e of schedule.executor) {
+      const task = job(e.task),
+        w = (e.end - e.start) * scale;
+      const full = e.task === "pdf" ? "Save PDF" : task.label;
+      const label = w > full.length * 7 + 8 ? full : labels[e.task];
+      const y = execY + (e.lane || 0) * 19;
+      layers.push(`<g data-execution="${e.task}"><rect x="${px(e.start)}" y="${y}" width="${w}" height="17"
+        fill="${task.color}" rx="2"><title>${task.label}: execute ${e.start} → ${e.end}</title></rect>
+        ${text(px(e.start) + w / 2, y + 13, label, "e-call-label", "middle")}</g>`);
+    }
+    for (const e of schedule.llm) {
+      const x = px(e.start),
+        w = (e.end - e.start) * scale;
+      const cls = e.kind === "decode" ? "e-decode" : e.kind === "request" ? "e-request" : "";
+      const fill = cls ? "" : ` fill="${job(e.task).color}"`;
+      layers.push(`<g data-inference="${e.kind}" data-task="${e.task || "request"}">
+        <rect class="${cls}" x="${x}" y="${llmY}" width="${w}" height="26"${fill} rx="2">
+          <title>${e.kind}${e.task ? " · " + job(e.task).label : ""}: ${e.start} → ${e.end}</title></rect>
+        ${e.kind === "prefill" ? `<rect x="${x}" y="${llmY}" width="${w}" height="26" fill="url(#PREFILL)"/>` : ""}
+        ${
+          e.kind === "decode" && w > 16 ? text(x + w / 2, llmY + 18, labels[e.task], "e-decode-text", "middle") : ""
+        }</g>`);
+    }
+    for (const barrier of schedule.barriers)
+      if (schedule.mode === "parallel")
+        layers.push(
+          `<path class="e-barrier" d="M${px(barrier.end)} ${llmY - 3}V${execY + 56}"/>
+       ${text(px(barrier.end), llmY - 8, "barrier", "e-label e-small", "middle")}`,
+        );
+  }
+  layers.push(text(35, axis, "TIME UNITS →", "e-caps"));
+  layers.push(text(35, 1000, "TASK DEPENDENCIES · RECEIVED INPUTS RELEASE A DEPENDENT CALL", "e-caps"));
+  const boxes = [
+    ["html", 50, 1030, "Read webpage.html"],
+    ["xls", 50, 1120, "Read attendee.xls"],
+    ["style", 50, 1210, "Read style.txt"],
+    ["pdf", 470, 1030, "Summarize / save PDF"],
+    ["contacts", 470, 1120, "Fetch contacts"],
+    ["send", 925, 1120, "Send"],
+  ];
+  const routes = [
+    wire(
+      [
+        [310, 1060],
+        [470, 1060],
+      ],
+      "html",
+    ),
+    wire(
+      [
+        [310, 1150],
+        [470, 1150],
+      ],
+      "xls",
+    ),
+    wire(
+      [
+        [730, 1060],
+        [850, 1060],
+        [850, 1135],
+        [925, 1135],
+      ],
+      "pdf",
+    ),
+    wire(
+      [
+        [730, 1150],
+        [925, 1150],
+      ],
+      "contacts",
+    ),
+    wire(
+      [
+        [310, 1240],
+        [810, 1240],
+        [810, 1165],
+        [925, 1165],
+      ],
+      "style",
+    ),
+  ];
+  return {
+    title: "Remove the batch barrier; preserve dependency and delivery boundaries",
+    subtitle: "Same task, one serial LLM, concurrent functions · synthetic costs · all four rows share one time scale",
+    kind: "Dual-resource timelines and dependency graph",
+    height: 1400,
+    legend: false,
+    groups: [],
+    wires: routes,
+    nodes: boxes.map(
+      ([id, x, y, label]) =>
+        block(`dependency-${id}`, x, y, id === "send" ? 220 : 260, 60, `${labels[id]} · ${label}`, [], {
+          part: "deps",
+        }) + `<rect x="${x}" y="${y}" width="4" height="60" rx="2" fill="${job(id).color}"/>`,
+    ),
+    extra:
+      layers.join("") +
+      note(35, 1300, "Model and source", [
+        "Token row uses complete-call safe points. " +
+          "Real serving interrupts and provider cache hits are not implemented here.",
+        "Workload adapted from AsyncLM Figure 2 (arXiv:2412.07017); " +
+          "timings and API-turn model are this cookbook's own.",
+      ]),
+    behind: true,
+  };
+}
+
+function messages(m) {
+  const sent = !!m.result;
+  const included = sent && m.settings.history;
+  return {
+    title: "Conversation state crosses an explicit request boundary",
+    subtitle: "Data-flow diagram · application-owned history → serialized messages → model API",
+    height: 590,
+    kind: "Data flow",
+    groups: [boundary(35, 130, 790, 290, "Application process"), boundary(870, 130, 295, 290, "Model provider", true)],
+    nodes: [
+      block(
+        "history",
+        70,
+        175,
+        260,
+        175,
+        "Conversation history",
+        ["user: My name is Ada.", "assistant: Hello, Ada.", "user: What is my name?"],
+        { part: "archive", tag: "STORED BY THE APP", kind: "store" },
+      ),
+      block(
+        "payload",
+        460,
+        175,
+        320,
+        175,
+        "Request.messages",
+        included
+          ? ["1 · user: My name is Ada.", "2 · assistant: Hello, Ada.", "3 · user: What is my name?"]
+          : [
+              "1 · user: What is my name?",
+              sent
+                ? { text: "earlier messages omitted", tone: "bad" }
+                : { text: "the app picks what to include", tone: "muted" },
+            ],
+        { part: "request", tag: "ACTUAL PAYLOAD", kind: "data", active: included },
+      ),
+      block(
+        "model",
+        905,
+        175,
+        225,
+        175,
+        "Model invocation",
+        [
+          "reads this payload",
+          sent
+            ? included
+              ? { text: "name evidence: Ada", tone: "ok" }
+              : { text: "name evidence: none", tone: "bad" }
+            : { text: "name evidence: pending", tone: "muted" },
+        ],
+        { part: "model", tag: "STATELESS CALL", kind: "external", active: included },
+      ),
+    ],
+    wires: [
+      wire(
+        [
+          [330, 262],
+          [460, 262],
+        ],
+        included ? "include history" : "select",
+        { active: included },
+      ),
+      wire(
+        [
+          [780, 262],
+          [905, 262],
+        ],
+        "serialize",
+        { active: sent },
+      ),
+      wire(
+        [
+          [1017, 350],
+          [1017, 470],
+          [200, 470],
+          [200, 350],
+        ],
+        "assistant reply → appended to the history by the app",
+        { active: sent, reply: true },
+      ),
+    ],
+    extra: note(
+      35,
+      505,
+      "Ownership",
+      "Stored conversation and the next request are distinct data structures. Only included facts cross the boundary.",
+    ),
+  };
+}
+
+function tools(m) {
+  const p = m.settings,
+    seen = !!m.result,
+    good = seen && p.execute && p.arguments !== "invalid";
+  return {
+    title: "A tool call passes through validation before execution",
+    subtitle: "Dispatch pipeline · proposal, trusted arguments, guarded execution, correlated result",
+    height: 700,
+    kind: "Execution pipeline",
+    groups: [boundary(295, 135, 870, 470, "Runtime execution boundary")],
+    nodes: [
+      block(
+        "proposal",
+        35,
+        185,
+        225,
+        150,
+        "assistant.tool_calls",
+        ["id: call_1", "name: add", p.arguments === "invalid" ? "args: not JSON" : 'args: {"a":2,"b":3}'],
+        { part: "order", tag: "MODEL OUTPUT", kind: "data", active: seen },
+      ),
+      block(
+        "decode",
+        345,
+        185,
+        220,
+        150,
+        "Resolve + decode",
+        [
+          "Known tool name?",
+          "JSON object args?",
+          seen
+            ? p.execute
+              ? p.arguments === "invalid"
+                ? { text: "REJECT: invalid JSON", tone: "bad" }
+                : { text: "validated object", tone: "ok" }
+              : { text: "executor disabled", tone: "bad" }
+            : { text: "checked here", tone: "muted" },
+        ],
+        { part: "gate", tag: "TRUST BOUNDARY", kind: "gate", blocked: seen && !good, active: good },
+      ),
+      block("guard", 640, 185, 215, 150, "Policy gates", ["before_tool hooks", "approval if set", "cancellation"], {
+        part: "gate",
+        tag: "PRE-EXECUTION",
+        kind: "gate",
+        active: good,
+      }),
+      block(
+        "handler",
+        930,
+        185,
+        205,
+        150,
+        "Python handler",
+        ["add(a, b)", good ? { text: "2 + 3 → 5", tone: "ok" } : { text: "not executed", tone: "muted" }],
+        { part: "handler", tag: "SIDE EFFECT", active: good },
+      ),
+      block(
+        "error",
+        345,
+        440,
+        510,
+        120,
+        "Rejected before handler",
+        ["No handler side effect", "The refusal text becomes the tool result"],
+        { part: "gate", blocked: seen && !good },
+      ),
+      block(
+        "result",
+        930,
+        420,
+        205,
+        160,
+        "Tool result",
+        ["role: tool", "tool_call_id: call_1", good ? "content: 5" : "content: error"],
+        { part: "handler", kind: "data", active: seen },
+      ),
+    ],
+    wires: [
+      wire(
+        [
+          [260, 260],
+          [345, 260],
+        ],
+        "proposal",
+        { active: seen },
+      ),
+      wire(
+        [
+          [565, 260],
+          [640, 260],
+        ],
+        "dict",
+        { active: good },
+      ),
+      wire(
+        [
+          [855, 260],
+          [930, 260],
+        ],
+        "invoke",
+        { active: good },
+      ),
+      wire(
+        [
+          [1032, 335],
+          [1032, 420],
+        ],
+        "return",
+        { active: good },
+      ),
+      wire(
+        [
+          [455, 335],
+          [455, 440],
+        ],
+        "invalid",
+        { blocked: seen && !good },
+      ),
+      wire(
+        [
+          [747, 335],
+          [747, 440],
+        ],
+        "denied",
+        { policy: true },
+      ),
+      wire(
+        [
+          [855, 500],
+          [930, 500],
+        ],
+        "error",
+        { blocked: seen && !good },
+      ),
+    ],
+    extra: note(
+      35,
+      625,
+      "Key separation",
+      "Proposing a tool call does not execute Python. Every path ends in one tool result, matched by tool_call_id.",
+    ),
+  };
+}
+
+function loop(m) {
+  const seen = m.result ? m.result.events.slice(0, m.cursor ?? m.result.events.length) : [];
+  const current = seen.at(-1)?.role;
+  const stopped = current === "RUNTIME";
+  const asks = seen.filter((e) => e.role.startsWith("MODEL")).length;
+  const calls = seen.filter((e) => e.role === "TOOL").length;
+  const batches = seen.filter((e) => e.role === "HISTORY").length;
+  // [from lane, to lane, label, revealed, blocked, reply]
+  const rows = [
+    [0, 1, "request #1 · messages + tool definitions", asks >= 1],
+    [1, 0, asks >= 1 ? "tool_calls · add(2,3), add(4,5)" : "assistant response · tool_calls", asks >= 1, false, true],
+    [0, 2, "execute proposed calls", calls >= 1, stopped && !calls],
+    [2, 0, calls >= 2 ? "tool results · 5, 9" : "correlated tool results", calls >= 2, false, true],
+    [0, 3, "commit batch #1 · assistant + both tool results", batches >= 1],
+    [0, 1, "request #2 · includes complete batch #1", asks >= 2],
+    [1, 0, asks >= 2 ? "tool_call · add(5,9)" : "assistant response · tool_call", asks >= 2, false, true],
+    [0, 2, "execute proposed call", calls >= 3, stopped && calls === 2],
+    [2, 0, calls >= 3 ? "tool result · 14" : "correlated tool result", calls >= 3, false, true],
+    [0, 3, "commit batch #2 · assistant + tool result", batches >= 2],
+    [0, 1, "request #3 · includes complete batch #2", asks >= 3],
+    [1, 0, asks >= 3 ? "final content · 14 · no tool calls" : "final content · no tool calls", asks >= 3, false, true],
+    [0, 3, "commit the final assistant message", current === "DONE"],
+  ];
+  const xs = [150, 470, 790, 1065];
+  const names = ["Loop controller", "Model API", "ToolRegistry", "Session"];
+  const kinds = ["process", "external", "process", "store"];
+  const parts = ["answer", "model", "tools", "history"];
+  const turns = [
+    [0, 5],
+    [5, 10],
+    [10, 13],
+  ];
+  const rowY = [];
+  const bands = [];
+  const tabs = [];
+  let y = 196;
+  for (const [i, [start, end]] of turns.entries()) {
+    const top = y;
+    y += 54;
+    for (let r = start; r < end; r++) {
+      rowY[r] = y;
+      y += 44;
+    }
+    const bottom = y - 22;
+    const label = `TURN ${i + 1} · REQUEST #${i + 1}`;
+    bands.push(`<rect class="e-band" x="30" y="${top}" width="1140" height="${bottom - top}" rx="10"/>`);
+    tabs.push(caption(1150, top + 24, label, "e-caps", "end", 11));
+    y = bottom + 14;
+  }
+  const end = rowY.at(-1) + 34;
+  const last = rows.reduce((n, row, i) => (row[3] || row[4] ? i : n), -1);
+  const lane = (from, to) => [xs[from] + (to > from ? 6 : -6), xs[to] + (to > from ? -6 : 6)];
+  const bar = (laneIndex, a, b, on) =>
+    `<rect class="e-activation ${on ? "is-active" : "is-faint"}" x="${xs[laneIndex] - 6}" y="${a}" width="12"
+      height="${b - a}" rx="2"/>`;
+  const reached = last >= 0 ? rowY[last] + 14 : rowY[0] - 14;
+  const activations = [
+    bar(0, rowY[0] - 14, rowY[12] + 14, false),
+    last >= 0 ? bar(0, rowY[0] - 14, reached, true) : "",
+    ...[0, 5, 10].map((r) => bar(1, rowY[r] - 6, rowY[r + 1] + 6, rows[r][3])),
+    ...[2, 7].map((r) => bar(2, rowY[r] - 6, rowY[r + 1] + 6, rows[r][3])),
+    ...[4, 9, 12].map((r) => bar(3, rowY[r] - 9, rowY[r] + 9, rows[r][3])),
+  ];
+  const stop = rows.findIndex((row) => row[4]);
+  return {
+    title: "The agent loop is a request–execution–commit protocol",
+    subtitle:
+      `Sequence diagram · time flows downward · observed: ${asks} model requests / ` +
+      `${calls} tool calls / ${batches} complete batches`,
+    height: end + 110,
+    kind: "Protocol sequence",
+    groups: [],
+    nodes: names.map((name, i) =>
+      block(`lane-${i}`, xs[i] - 100, 110, 200, 64, name, [], { part: parts[i], kind: kinds[i] }),
+    ),
+    wires: rows.map(([from, to, label, revealed, blocked, reply], i) =>
+      wire(
+        lane(from, to).map((x) => [x, rowY[i]]),
+        label,
+        {
+          above: true,
+          step: i + 1,
+          reply,
+          active: revealed && !blocked,
+          blocked,
+          faint: !revealed && !blocked,
+        },
+      ),
+    ),
+    extra:
+      bands.join("") +
+      xs.map((x) => `<path class="e-life" d="M${x} 174V${end}"/>`).join("") +
+      (last >= 0
+        ? `<rect class="e-row-highlight" x="31" y="${rowY[last] - 30}" width="1138" height="40" rx="3"/>`
+        : "") +
+      activations.join("") +
+      tabs.join("") +
+      (stop >= 0
+        ? `<path class="e-route is-blocked" d="M${xs[2] - 9} ${rowY[stop] - 9}l18 18m0 -18l-18 18"/>
+          ${text(xs[2] + 18, rowY[stop] + 5, "never executed", "e-label e-danger-text")}`
+        : "") +
+      note(
+        35,
+        end + 22,
+        stopped ? "Budget stop" : "Invariant",
+        stopped
+          ? `Request limit ${m.settings.maxTurns} reached: pending calls do not execute; ` +
+              "earlier complete batches remain."
+          : "Each complete assistant + tool-result batch is recorded before another request. " +
+              "Final content is recorded too.",
+        true,
+      ),
+    behind: true,
+  };
+}
+
+function stream(m) {
+  const observed = !!m.result;
+  const ok = observed && m.settings.wait;
+  return {
+    title: "Streaming display and tool execution have different release points",
+    subtitle: "Parallel paths · text may be displayed incrementally; a handler waits for a complete validated response",
+    height: 690,
+    kind: "Protocol boundary",
+    groups: [boundary(300, 140, 565, 405, "Model response assembly")],
+    nodes: [
+      block("wire", 35, 200, 230, 150, "Stream deltas", ['fragment 1: {"a":2,', 'fragment 2: "b":3}'], {
+        part: "pieces",
+        tag: "INCOMPLETE INPUT",
+        kind: "data",
+      }),
+      block("buffer", 335, 200, 220, 150, "Accumulate response", ["content + call args", "finish metadata"], {
+        part: "assembly",
+      }),
+      block("validate", 630, 200, 200, 150, "Validate", ["Normal finish?", "Complete call?", "Valid arguments?"], {
+        part: "assembly",
+        kind: "gate",
+        active: ok,
+        blocked: observed && !ok,
+      }),
+      block(
+        "handler",
+        935,
+        200,
+        200,
+        150,
+        "Execute handler",
+        [
+          ok
+            ? { text: "add(2,3) → 5", tone: "ok" }
+            : observed
+              ? { text: "no successful run", tone: "bad" }
+              : { text: "waits for validation", tone: "muted" },
+          "no fragment runs",
+        ],
+        { part: "tool", active: ok },
+      ),
+      block("display", 335, 425, 220, 90, "Incremental display", ["UI content events"], { part: "pieces" }),
+    ],
+    wires: [
+      wire(
+        [
+          [265, 275],
+          [335, 275],
+        ],
+        "append",
+        { active: observed },
+      ),
+      wire(
+        [
+          [555, 275],
+          [630, 275],
+        ],
+        "finish",
+        { active: ok },
+      ),
+      wire(
+        [
+          [830, 275],
+          [935, 275],
+        ],
+        "validated",
+        { active: ok },
+      ),
+      wire(
+        [
+          [445, 350],
+          [445, 425],
+        ],
+        "content delta",
+        { active: observed },
+      ),
+      wire(
+        [
+          [150, 350],
+          [150, 580],
+          [1035, 580],
+          [1035, 350],
+        ],
+        "early execution: partial JSON cannot form a complete call",
+        { blocked: observed && !ok, policy: true },
+      ),
+    ],
+    extra: note(
+      35,
+      610,
+      "Contract",
+      "Synchronous and streaming runs share the same execution and recording contracts.",
+      true,
+    ),
+  };
+}
+
+// Lifetimes on one time axis: the external effect, the in-process record, durable storage and a resumed run.
+// The first walkthrough state stops before the exit; the question leaves what survives it open.
+function sessions(m, options = {}) {
+  const stage = !m.result ? "pending" : options.mode === "story" && !options.frame ? "running" : "exited";
+  const observed = stage === "exited";
+  const sqlite = m.settings.backend === "sqlite";
+  const saved = observed && (sqlite || m.settings.save);
+  const ev = [330, 490, 650, 810, 975];
+  const end = 1150;
+  const now = stage === "running" ? 785 : end;
+  const events = [
+    "tool runs",
+    "batch recorded",
+    sqlite ? "add_items()" : m.settings.save ? "save(path)" : "no save()",
+    "process exits",
+    "reopen",
+  ];
+  const lanes = { effect: 189, desk: 289, disk: 401, resume: 509 };
+  const bar = (x1, x2, y, fill, label) =>
+    `<rect x="${x1}" y="${y - 14}" width="${x2 - x1}" height="28" rx="4" fill="${fill}"/>
+     ${label ? text(x1 + 12, y + 4.5, label, "e-bar-text") : ""}`;
+  const hollow = (x1, x2, y, label, after = "") =>
+    `<rect class="e-bar-faint" x="${x1}" y="${y - 14}" width="${x2 - x1}" height="28" rx="4"/>
+     ${text(x1 + 12, y + 4.5, label, "e-label e-danger-text")}
+     ${after ? text(ev[3] + 14, y + 4.5, after, "e-label e-danger-text") : ""}`;
+  const aside = (x, y, label) => text(x + 14, y + 5, label, "e-label e-muted-text");
+  const layers = ev.map((x, i) => {
+    const crash = i === 3 && stage !== "running";
+    const future = stage === "running" && x > now;
+    return `<path class="${crash ? "e-crash" : "e-life"}" d="M${x} 136V556"/>
+      <circle class="e-step${crash ? " is-crash" : ""}" cx="${x}" cy="122" r="10"/>
+      ${text(x, 126, i + 1, "e-step-text", "middle")}
+      ${text(x + 16, 126, events[i], `e-label ${crash ? "e-danger-text" : future ? "e-muted-text" : ""}`)}`;
+  });
+  const exit = stage === "exited" ? end : ev[3];
+  layers.push(bar(ev[0], Math.min(now, exit), lanes.effect, "#c9d8e3", "file changed"));
+  layers.push(bar(ev[1], Math.min(now, ev[3]), lanes.desk, "#cfdec9", "assistant call + tool result"));
+  if (stage === "running") {
+    layers.push(`<path class="e-route is-active" d="M${now} 140V552"/>
+      ${text(now + 8, 150, "now", "e-label e-active-text")}`);
+    layers.push(sqlite ? bar(ev[2], now, lanes.disk, "#ecdfbc", "on disk") : aside(ev[2], lanes.disk, "not saved yet"));
+  } else if (stage === "pending") {
+    for (const [x, lane] of [
+      [ev[3], lanes.effect],
+      [ev[3], lanes.desk],
+      [ev[2], lanes.disk],
+      [ev[4], lanes.resume],
+    ])
+      layers.push(aside(x, lane, "?"));
+  } else {
+    layers.push(text(ev[3] + 14, lanes.effect + 4.5, "survives the exit", "e-bar-text"));
+    layers.push(`<path class="e-route is-blocked" d="M${ev[3] - 9} ${lanes.desk - 9}l18 18m0 -18l-18 18"/>
+      ${text(ev[3] + 18, lanes.desk + 5, "lost with the process", "e-label e-danger-text")}`);
+    if (saved)
+      layers.push(
+        bar(ev[2], end, lanes.disk, "#ecdfbc", "completed batch on disk"),
+        bar(ev[4], end, lanes.resume, "#d3e6b9", "reads stored result"),
+      );
+    else
+      layers.push(
+        hollow(ev[2], end, lanes.disk, "nothing durable", "JSONSession needs save()"),
+        hollow(ev[4], end, lanes.resume, "cannot prove it ran"),
+      );
+  }
+  return {
+    title: "Durability is a separate boundary from a completed side effect",
+    subtitle: "Lifetime diagram · the external effect, process memory, and durable storage end at different times",
+    height: 680,
+    kind: "Failure and recovery",
+    groups: [],
+    nodes: [
+      block("file", 35, 150, 235, 78, "External file", [], {
+        part: "effect",
+        tag: "OUTSIDE THE SESSION",
+        kind: "external",
+        active: observed,
+      }),
+      block("record", 35, 250, 235, 78, "Run · message batch", [], {
+        part: "desk",
+        tag: "PROCESS MEMORY",
+        active: stage === "running",
+        blocked: observed,
+      }),
+      block("disk", 35, 352, 235, 92, sqlite ? "SQLiteSession" : "JSONSession", [], {
+        part: "disk",
+        tag: "DURABLE STORAGE",
+        kind: "store",
+        active: saved,
+        blocked: observed && !saved,
+      }),
+      block("resume", 35, 470, 235, 78, "Agent.resume()", [], {
+        part: "disk",
+        tag: "AFTER RESTART",
+        active: saved,
+        blocked: observed && !saved,
+      }),
+    ],
+    wires: [
+      wire(
+        [
+          [ev[2], lanes.desk + 14],
+          [ev[2], lanes.disk - 14],
+        ],
+        sqlite ? "commit" : "save",
+        {
+          active: saved || (stage === "running" && sqlite),
+          blocked: observed && !saved,
+          faint: stage === "running" && !sqlite,
+        },
+      ),
+      wire(
+        [
+          [ev[4], lanes.disk + 14],
+          [ev[4], lanes.resume - 14],
+        ],
+        "read",
+        { active: saved, blocked: observed && !saved, faint: stage === "running" },
+      ),
+    ],
+    extra:
+      layers.join("") +
+      note(
+        35,
+        580,
+        "Recovery limit",
+        [
+          "A durable receipt supports recovery. It does not make the external write atomic with the session commit.",
+          "A model may propose another call after resume; idempotency remains an application concern.",
+        ],
+        true,
+      ),
+    behind: true,
+  };
+}
+
+// Stored history, the derived view and the request budget on one unit scale.
+function compaction(m) {
+  const b = m.result?.budget;
+  const history = +m.settings.history,
+    output = +m.settings.output;
+  const compacted = !!b?.compacted;
+  const view = b?.view ?? history;
+  const schemas = 120;
+  const total = view + schemas + output;
+  const x0 = 300;
+  const s = Math.min(0.62, 840 / Math.max(1200, history, total));
+  const px = (u) => x0 + u * s;
+  const recent = compacted ? 120 : 0;
+  const rows = { stored: 178, view: 312, window: 456 };
+  const segment = (u1, u2, y, h, cls, label = "") => {
+    const w = (u2 - u1) * s;
+    return `<rect class="${cls}" x="${px(u1)}" y="${y - h / 2}" width="${w}" height="${h}"/>
+      ${label && w > monoWidth(label, 12) + 16 ? text(px(u1) + 8, y + 4.5, label, "e-bar-text") : ""}`;
+  };
+  const layers = [];
+  // Stored history: older turns and, when compacted, the recent turns kept verbatim.
+  layers.push(
+    segment(
+      0,
+      history - recent,
+      rows.stored,
+      30,
+      compacted ? "e-older" : "e-history",
+      compacted ? "older turns" : "every turn",
+    ),
+  );
+  if (compacted) layers.push(segment(history - recent, history, rows.stored, 30, "e-history", "recent"));
+  layers.push(text(px(history) + 10, rows.stored + 5, `${history}`, "e-label"));
+  // Projection of a unit range [a1, a2] on one row onto [b1, b2] on the row below.
+  const band = (a1, a2, b1, b2, top = rows.stored + 15, bottom = rows.view - 15) =>
+    `<path class="e-projection" d="M${px(a1)} ${top}L${px(a2)} ${top}L${px(b2)} ${bottom}L${px(b1)} ${bottom}Z"/>`;
+  if (compacted) {
+    layers.push(band(0, history - recent, 0, 60), band(history - recent, history, 60, 180));
+    layers.push(segment(0, 60, rows.view, 30, "e-history"), segment(0, 60, rows.view, 30, "e-summary"));
+    layers.push(segment(60, 180, rows.view, 30, "e-history"));
+    layers.push(`<path class="e-bar-gap" d="M${px(60)} ${rows.view - 15}V${rows.view + 15}"/>`);
+    layers.push(
+      text(
+        (px(0) + px(history - recent)) / 2,
+        (rows.stored + rows.view) / 2 + 4,
+        "summarize",
+        "e-label e-active-text",
+        "middle",
+      ),
+      text(
+        (px(history - recent / 2) + px(120)) / 2 + 22,
+        (rows.stored + rows.view) / 2 - 6,
+        "keep",
+        "e-label e-active-text",
+      ),
+    );
+    layers.push(text(px(180) + 10, rows.view + 5, "180 = summary + recent", "e-label"));
+  } else {
+    layers.push(band(0, history, 0, history));
+    layers.push(segment(0, history, rows.view, 30, "e-history", "full history"));
+    layers.push(text(px(history) + 10, rows.view + 5, `${history}`, "e-label"));
+  }
+  layers.push(band(0, view, 0, view, rows.view + 15, rows.window - 18));
+  // The request: history view, tool schemas and reserved output inside a 1,200-unit window.
+  const fit = Math.min(total, 1200);
+  layers.push(`<rect class="e-strip" x="${px(0)}" y="${rows.window - 18}" width="${1200 * s}" height="36"/>`);
+  layers.push(segment(0, Math.min(view, 1200), rows.window, 36, "e-history"));
+  if (view < 1200) layers.push(segment(view, Math.min(view + schemas, 1200), rows.window, 36, "e-tools"));
+  if (view + schemas < 1200) layers.push(segment(view + schemas, fit, rows.window, 36, "e-output"));
+  if (total > 1200) layers.push(segment(1200, total, rows.window, 36, "e-overflow"));
+  layers.push(`<rect class="e-window ${total > 1200 ? "is-blocked" : ""}" x="${px(0)}" y="${rows.window - 18}"
+    width="${1200 * s}" height="36"/>`);
+  layers.push(`<path class="e-route is-policy" d="M${px(960)} ${rows.window - 26}V${rows.window + 26}"/>
+    ${text(px(960), rows.window - 32, "compact at 80%", "e-label e-muted-text", "middle")}
+    ${text(px(1200), rows.window - 32, "1,200", "e-label", total > 1200 ? "start" : "middle")}`);
+  const keys = [
+    ["e-history", `history view ${view}`],
+    ["e-tools", `tool schemas ${schemas}`],
+    ["e-output", `output reserved ${output}`],
+  ];
+  let kx = x0;
+  for (const [cls, label] of keys) {
+    layers.push(`<rect class="${cls}" x="${kx}" y="${rows.window + 34}" width="12" height="12"/>
+      ${text(kx + 20, rows.window + 45, label, "e-label")}`);
+    kx += monoWidth(label, 13) + 50;
+  }
+  layers.push(
+    text(
+      x0,
+      rows.window + 78,
+      total > 1200
+        ? `${total} / 1,200 planned units · over by ${total - 1200}${compacted ? ", even with the smaller view" : ""}`
+        : `${total} / 1,200 planned units · fits`,
+      total > 1200 ? "e-label e-danger-text" : "e-label e-active-text",
+    ),
+  );
+  return {
+    title: "Compaction changes the model view while preserving stored history",
+    subtitle: "Storage projection + capacity accounting · sizes are illustrative units, not measured token counts",
+    height: 680,
+    kind: "State projection and budget",
+    groups: [],
+    nodes: [
+      block("original", 35, 124, 230, 112, "Stored history", [`${history} units`], {
+        part: "archive",
+        tag: "SESSION · KEPT",
+        kind: "store",
+      }),
+      block("view", 35, 264, 230, 100, "model_view()", [compacted ? "summary + recent" : "full history"], {
+        part: "bag",
+        tag: "DERIVED VIEW",
+        active: compacted,
+      }),
+      block("request", 35, 400, 230, 120, "Next request", ["history + schemas", "+ reserved output"], {
+        part: "window",
+        tag: "CONTEXT WINDOW",
+        kind: "data",
+        active: !!b && b.fits,
+        blocked: !!b && !b.fits,
+      }),
+    ],
+    wires: [],
+    extra:
+      layers.join("") +
+      note(
+        35,
+        580,
+        "Invariant",
+        "Original messages remain in the session. " +
+          "Compaction derives a smaller reading view; reserved output still counts.",
+        true,
+      ),
+    behind: true,
+  };
+}
+
+function safety(m) {
+  const p = m.settings,
+    observed = !!m.result,
+    approved = observed && p.approval,
+    allowed = approved && p.target === "inside";
+  return {
+    title: "Approval and isolation enforce independent decisions",
+    subtitle: "Trust boundaries · untrusted content → proposed operation → approval → constrained process → filesystem",
+    height: 730,
+    kind: "Trust and policy boundaries",
+    groups: [
+      boundary(295, 135, 870, 360, "Trusted runtime controls"),
+      boundary(590, 185, 555, 285, "Isolating sandbox"),
+    ],
+    nodes: [
+      block("page", 35, 220, 215, 150, "Untrusted page", ["asks for a write", "shapes a proposal"], {
+        part: "proposal",
+        tag: "INPUT, NOT AUTHORITY",
+        kind: "external",
+      }),
+      block(
+        "approval",
+        330,
+        220,
+        210,
+        150,
+        "Approval callback",
+        [
+          "May this call start?",
+          observed
+            ? approved
+              ? { text: "GRANTED", tone: "ok" }
+              : { text: "WITHHELD", tone: "bad" }
+            : { text: "awaiting decision", tone: "muted" },
+        ],
+        { part: "approval", kind: "gate", active: approved, blocked: observed && !approved },
+      ),
+      block("process", 625, 220, 195, 150, "Tool process", ["runs if approved", "no new authority"], {
+        part: "sandbox",
+        active: approved,
+      }),
+      block(
+        "policy",
+        905,
+        220,
+        210,
+        150,
+        "Filesystem policy",
+        [
+          "workspace: allowed",
+          allowed
+            ? { text: "drafts/note.txt ok", tone: "ok" }
+            : { text: "outside: denied", tone: approved ? "bad" : "" },
+        ],
+        { part: "sandbox", kind: "gate", active: allowed, blocked: approved && !allowed },
+      ),
+      block("denied", 330, 555, 210, 90, "Stop before start", ["no process launched"], {
+        part: "approval",
+        blocked: observed && !approved,
+      }),
+      block(
+        "effect",
+        905,
+        555,
+        210,
+        90,
+        "File write",
+        [allowed ? { text: "workspace effect", tone: "ok" } : "no permitted effect"],
+        { part: "sandbox", kind: "external", active: allowed },
+      ),
+    ],
+    wires: [
+      wire(
+        [
+          [250, 295],
+          [330, 295],
+        ],
+        "proposal",
+        { active: observed },
+      ),
+      wire(
+        [
+          [540, 295],
+          [625, 295],
+        ],
+        "start",
+        { active: approved },
+      ),
+      wire(
+        [
+          [820, 295],
+          [905, 295],
+        ],
+        "syscall",
+        { active: approved },
+      ),
+      wire(
+        [
+          [435, 370],
+          [435, 555],
+        ],
+        "withheld",
+        { blocked: observed && !approved, policy: true },
+      ),
+      wire(
+        [
+          [1010, 370],
+          [1010, 555],
+        ],
+        allowed ? "allowed path" : "path check",
+        { active: allowed, blocked: approved && !allowed },
+      ),
+    ],
+    extra: note(
+      35,
+      665,
+      "Scope",
+      "A configured isolating backend is shown. Approval is not filesystem authority; " +
+        "LocalSandbox is not an isolation boundary.",
+    ),
+  };
+}
+
+function evaluation(m) {
+  const p = m.settings;
+  const passed = +p.passed,
+    failed = +p.failed,
+    errors = +p.errors,
+    k = +p.k;
+  const n = passed + failed;
+  const stats = m.result?.stats;
+  const cell = 50,
+    gap = 10,
+    x0 = 70,
+    y0 = 178;
+  const cells = [...Array(passed).fill("pass"), ...Array(failed).fill("fail")];
+  const scoredEnd = x0 + Math.max(1, n) * (cell + gap) - gap;
+  const errorStart = scoredEnd + 50;
+  const sc = (x0 + scoredEnd) / 2;
+  const glyph = { pass: "✓", fail: "✗" };
+  const grid = [
+    ...cells.map(
+      (kind, i) => `<rect class="e-cell-${kind}" x="${x0 + i * (cell + gap)}" y="${y0}" width="${cell}" height="${cell}"
+        rx="5"/>${text(x0 + i * (cell + gap) + cell / 2, y0 + 33, glyph[kind], `e-glyph-${kind}`, "middle")}`,
+    ),
+    ...Array.from(
+      { length: errors },
+      (_, i) => `<rect class="e-cell-error" x="${errorStart + i * (cell + gap)}" y="${y0}" width="${cell}"
+        height="${cell}" rx="5"/>${text(
+          errorStart + i * (cell + gap) + cell / 2,
+          y0 + 30,
+          "ERR",
+          "e-label e-muted-text",
+          "middle",
+        )}`,
+    ),
+  ];
+  if (!n) grid.push(text(x0, y0 + 30, "no scored attempts", "e-label e-muted-text"));
+  const bracket = (a, b, y) => `<path class="e-bracket" d="M${a} ${y - 6}V${y}H${b}V${y - 6}"/>`;
+  if (n) grid.push(bracket(x0, scoredEnd, y0 + cell + 14));
+  if (errors) {
+    const errorEnd = errorStart + errors * (cell + gap) - gap;
+    grid.push(bracket(errorStart, errorEnd, y0 + cell + 14));
+    grid.push(text(errorStart, y0 + cell + 38, "API errors · reported, not scored", "e-label e-muted-text"));
+  }
+  const estimators = [
+    ["single", 35, "pass@1", ["passes / scored", "one attempt passes"], 0, "trials"],
+    ["any", 425, `pass@${k}`, [`1 − C(fails,${k}) / C(n,${k})`, `at least one of ${k} passes`], 1, "any"],
+    ["all", 815, `pass^${k}`, [`C(passes,${k}) / C(n,${k})`, `all ${k} attempts pass`], 2, "all"],
+  ];
+  return {
+    title: "Success probability and consistency use the same scored evidence",
+    subtitle: "Evidence model · API failures stay visible outside the scored denominator; outcomes here are scripted",
+    height: 680,
+    kind: "Evidence and estimators",
+    groups: [boundary(35, 135, 1130, 200, "Observed attempts · scripted outcomes")],
+    nodes: estimators.map(([id, x, title, body, index, part]) =>
+      block(id, x, 410, 350, 130, title, body, {
+        part,
+        kind: "gate",
+        active: !!stats,
+        value: stats ? stats[index].value.replace("Not enough trials", "n < k") : "—",
+      }),
+    ),
+    wires: [
+      wire(
+        [
+          [sc, y0 + cell + 14],
+          [sc, 372],
+        ],
+        `scored · n = ${n}`,
+        { arrow: false, active: !!stats, y: y0 + cell + 44, x: sc },
+      ),
+      ...estimators.map(([, x]) =>
+        wire(
+          [
+            [sc, 372],
+            [x + 175, 372],
+            [x + 175, 410],
+          ],
+          "",
+          { active: !!stats, dot: true },
+        ),
+      ),
+    ],
+    extra:
+      `<g data-scene-node="trials">${grid.join("")}</g>` +
+      note(
+        35,
+        580,
+        "Interpretation",
+        [
+          `Scored trials = ${passed} passed + ${failed} failed. API errors = ${errors}, reported beside the score.`,
+          "A high chance that one of k attempts succeeds does not establish success on every attempt.",
+        ],
+        true,
+      ),
+  };
+}
+
+function subagents(m, options) {
+  const plan = m.result || { tasks: [], total: 0 };
+  const time = options.time ?? plan.total;
+  const workers = +m.settings.workers;
+  const tasks = plan.tasks.length
+    ? plan.tasks
+    : [
+        { start: 0, end: 2 },
+        { start: workers > 1 ? 0 : 2, end: workers > 1 ? 3 : 5 },
+        { start: workers > 1 ? 3 : 5, end: workers > 1 ? 5 : 7 },
+      ];
+  const state = (i) =>
+    m.result ? (time >= tasks[i].end ? "COMPLETE" : time >= tasks[i].start ? "RUNNING" : "WAITING") : "PENDING";
+  const live = (i) => state(i) === "RUNNING" || state(i) === "COMPLETE";
+  const gx = (t) => 210 + t * 130;
+  const rows = [598, 642, 686];
+  const critical = workers >= 2 ? [1, 2] : [0, 1, 2];
+  const chart = tasks.map(
+    (task, i) => `${text(70, rows[i] + 5, ["Read A", "Read B", "Compare"][i], "e-label")}
+      <path class="e-chart-grid" d="M210 ${rows[i]}H1120"/>
+      <rect class="${i === 2 ? "e-output" : "e-history"}" x="${gx(task.start)}" y="${rows[i] - 12}"
+        width="${gx(task.end) - gx(task.start)}" height="24" rx="3" opacity="${m.result && !live(i) ? 0.35 : 1}"/>
+      ${
+        critical.includes(i)
+          ? `<rect class="e-critical" x="${gx(task.start)}" y="${rows[i] - 12}"
+        width="${gx(task.end) - gx(task.start)}" height="24" rx="3"/>`
+          : ""
+      }`,
+  );
+  const join = gx(tasks[2].start);
+  const dependency = [
+    ...[0, 1]
+      .filter((i) => tasks[i].end < tasks[2].start)
+      .map((i) =>
+        wire(
+          [
+            [gx(tasks[i].end), rows[i]],
+            [join, rows[i]],
+          ],
+          "",
+          { policy: true, arrow: false },
+        ),
+      ),
+    wire(
+      [
+        [join, rows[0] - 12],
+        [join, rows[2] - 13],
+      ],
+      "",
+      { policy: true },
+    ),
+  ];
+  return {
+    title: "Parallel workers do not remove dependency edges",
+    subtitle: `Dependency DAG + schedule · worker limit ${workers} · inspect t = ${time} · illustrative time units`,
+    height: 830,
+    kind: "Dependency graph and critical path",
+    groups: [boundary(290, 140, 520, 380, "Independent child runs")],
+    nodes: [
+      block("parent", 35, 255, 190, 115, "Parent run", ["spawn A + B", "collect results"], { part: "task" }),
+      block("a", 330, 180, 230, 125, "Read source A", [`t = ${tasks[0].start} → ${tasks[0].end}`, "duration: 2"], {
+        part: "a",
+        status: state(0),
+        active: live(0),
+      }),
+      block("b", 540, 375, 230, 125, "Read source B", [`t = ${tasks[1].start} → ${tasks[1].end}`, "duration: 3"], {
+        part: "b",
+        status: state(1),
+        active: live(1),
+      }),
+      block(
+        "join",
+        935,
+        255,
+        230,
+        125,
+        "Compare A + B",
+        ["waits for A and B", `t = ${tasks[2].start} → ${tasks[2].end}`],
+        { part: "join", status: state(2), active: live(2) },
+      ),
+    ],
+    wires: [
+      wire(
+        [
+          [225, 285],
+          [260, 285],
+          [260, 242],
+          [330, 242],
+        ],
+        "spawn A",
+        { active: !!m.result },
+      ),
+      wire(
+        [
+          [225, 340],
+          [260, 340],
+          [260, 437],
+          [540, 437],
+        ],
+        "spawn B",
+        { active: !!m.result },
+      ),
+      wire(
+        [
+          [560, 242],
+          [870, 242],
+          [870, 290],
+          [935, 290],
+        ],
+        "A result",
+        { active: !!m.result && time >= tasks[0].end },
+      ),
+      wire(
+        [
+          [770, 437],
+          [870, 437],
+          [870, 345],
+          [935, 345],
+        ],
+        "B result",
+        { active: !!m.result && time >= tasks[1].end },
+      ),
+      ...dependency,
+    ],
+    extra:
+      text(
+        70,
+        560,
+        `SCHEDULE · AT MOST ${workers} WORKER${workers > 1 ? "S" : ""} · CRITICAL PATH OUTLINED`,
+        "e-label e-small",
+      ) +
+      chart.join("") +
+      Array.from({ length: 8 }, (_, i) => text(gx(i), 730, i, "e-label e-small", "middle")).join("") +
+      (m.result
+        ? `<path class="e-route is-active" d="M${gx(time)} 576V710"/>
+        ${text(gx(time), 566, `t = ${time}`, "e-label e-active-text", "middle")}`
+        : "") +
+      note(
+        35,
+        750,
+        "Critical path",
+        workers >= 2
+          ? "Compare waits for the slower read. Workers beyond two leave this path, and the finish time, unchanged."
+          : "One worker runs the reads in series, so the resource limit adds to the dependency.",
+        true,
+      ),
+    behind: true,
+  };
+}
+
+function mcp(m) {
+  const p = m.settings,
+    offered = m.result?.lists[1].items || [];
+  return {
+    title: "Discovery, registry refresh, and request selection are separate stages",
+    subtitle: "Capability propagation · server changes do not automatically broaden a caller's permitted tools",
+    height: 610,
+    kind: "Capability lifecycle",
+    groups: [boundary(35, 135, 260, 330, "External MCP server", true), boundary(340, 135, 825, 330, "Client process")],
+    nodes: [
+      block("server", 65, 185, 200, 170, "MCP server", ["echo", "write_file", "weather · new"], {
+        part: "server",
+        tag: "tools/list NOW",
+        kind: "external",
+      }),
+      block(
+        "snapshot",
+        380,
+        185,
+        230,
+        170,
+        "Discovery snapshot",
+        [
+          p.refresh ? "fresh descriptors" : "earlier descriptors",
+          p.refresh ? { text: "weather discovered", tone: "ok" } : { text: "weather absent", tone: "bad" },
+        ],
+        { part: "registry", tag: "McpServer.refresh()", kind: "store", active: !!m.result && p.refresh },
+      ),
+      block(
+        "selection",
+        680,
+        185,
+        220,
+        170,
+        "Caller selection",
+        [p.scope === "narrow" ? "echo only" : "full registry", "narrowing kept"],
+        { part: "registry", tag: "McpServers.update", kind: "gate" },
+      ),
+      block("request", 970, 185, 165, 170, "Request.tools", offered.length ? offered : ["pending"], {
+        part: "request",
+        kind: "data",
+        active: offered.includes("weather"),
+      }),
+    ],
+    wires: [
+      wire(
+        [
+          [265, 260],
+          [380, 260],
+        ],
+        "descriptors",
+        { active: !!m.result && p.refresh },
+      ),
+      wire(
+        [
+          [610, 260],
+          [680, 260],
+        ],
+        "update",
+        { active: !!m.result },
+      ),
+      wire(
+        [
+          [900, 260],
+          [970, 260],
+        ],
+        "offer",
+        { active: !!m.result },
+      ),
+      wire(
+        [
+          [165, 355],
+          [165, 420],
+          [495, 420],
+          [495, 355],
+        ],
+        "notifications/tools/list_changed",
+        { policy: true },
+      ),
+    ],
+    extra: note(
+      35,
+      500,
+      "Invariant",
+      [
+        "Discovery can refresh available capabilities. It cannot override a deliberately narrowed request registry.",
+        "A remote capability becomes callable only when it reaches the request's offered tools.",
+      ],
+      true,
+    ),
+  };
+}
+
+function context(m) {
+  const editor = m.settings.role === "editor";
+  const names = m.result?.payload.offered_tools || [];
+  return {
+    title: "Run context derives a request without mutating shared state",
+    subtitle:
+      "Policy projection · application-owned identity enters through hooks; " +
+      "the base registry and stored history stay separate",
+    height: 690,
+    kind: "Policy and state projection",
+    groups: [boundary(35, 135, 310, 400, "Shared application state"), boundary(420, 135, 745, 400, "One request")],
+    nodes: [
+      block("base", 65, 180, 250, 130, "Base ToolRegistry", ["read_file", "write_file"], {
+        part: "shared",
+        tag: "UNCHANGED",
+      }),
+      block("history", 65, 360, 250, 140, "Stored conversation", ["user: Update the draft."], {
+        part: "shared",
+        tag: "UNCHANGED",
+        kind: "store",
+      }),
+      block(
+        "identity",
+        460,
+        180,
+        240,
+        130,
+        "Run context",
+        [`person: ${editor ? "Bo" : "Ada"}`, `role: ${m.settings.role}`],
+        { part: "identity", tag: "APPLICATION INPUT", kind: "data" },
+      ),
+      block("hook", 460, 380, 240, 110, "before_request", ["derive request.tools"], {
+        part: "request",
+        kind: "gate",
+        active: !!m.result,
+      }),
+      block(
+        "request",
+        880,
+        260,
+        250,
+        170,
+        "Derived request",
+        ["context: per run", ...(names.length ? names : [{ text: "tools: pending", tone: "muted" }])],
+        { part: "request", tag: "NOT STORED AS MESSAGES", kind: "data", active: !!m.result },
+      ),
+    ],
+    wires: [
+      wire(
+        [
+          [315, 245],
+          [380, 245],
+          [380, 435],
+          [460, 435],
+        ],
+        "base registry",
+      ),
+      wire(
+        [
+          [580, 310],
+          [580, 380],
+        ],
+        "role → policy",
+        { policy: true },
+      ),
+      wire(
+        [
+          [700, 435],
+          [780, 435],
+          [780, 345],
+          [880, 345],
+        ],
+        "narrowed tools",
+        { active: !!m.result, x: 830, y: 338 },
+      ),
+      wire(
+        [
+          [190, 500],
+          [190, 575],
+          [1005, 575],
+          [1005, 430],
+        ],
+        "messages come from history, not from run context",
+      ),
+    ],
+    extra: note(
+      35,
+      610,
+      "Enforcement",
+      "A role supplied by the application constrains offered tools. Other guards and approval still apply.",
+      true,
+    ),
+  };
+}
+
+function output(m) {
+  const count = m.result ? Math.min(+m.settings.maxTurns, 3) : 0,
+    valid = !!m.result?.output;
+  const answers = ["awaiting content", "Ada is a viewer.", '{"name":"Ada"}', '{"name":"Ada","role":"viewer"}'];
+  return {
+    title: "Structured output is published only after runtime validation",
+    subtitle: "Bounded correction loop · requesting a response format does not replace checking the returned value",
+    height: 650,
+    kind: "Validation state machine",
+    groups: [boundary(320, 135, 845, 400, "Runtime validation + correction")],
+    nodes: [
+      block(
+        "answer",
+        35,
+        210,
+        250,
+        150,
+        "Assistant content",
+        [count ? answers[count] : { text: answers[0], tone: "muted" }, `model requests: ${count}`],
+        { part: "answer", tag: "UNTRUSTED ANSWER", kind: "data" },
+      ),
+      block(
+        "parse",
+        355,
+        210,
+        200,
+        150,
+        "Parse JSON",
+        [
+          count === 1
+            ? { text: "FAIL: prose", tone: "bad" }
+            : count
+              ? { text: "JSON object", tone: "ok" }
+              : { text: "pending", tone: "muted" },
+          "keep rejected text",
+        ],
+        { part: "check", kind: "gate", active: count > 1, blocked: count === 1 },
+      ),
+      block(
+        "schema",
+        630,
+        210,
+        220,
+        150,
+        "Check schema",
+        [
+          "name: string",
+          "role: viewer|editor",
+          valid
+            ? { text: "PASS", tone: "ok" }
+            : count === 2
+              ? { text: "FAIL: no role", tone: "bad" }
+              : { text: "pending", tone: "muted" },
+        ],
+        { part: "check", kind: "gate", active: valid, blocked: count === 2 },
+      ),
+      block(
+        "publish",
+        935,
+        210,
+        200,
+        150,
+        "run.output",
+        [valid ? { text: "validated object", tone: "ok" } : "null", "set only on pass"],
+        { part: "published", kind: "data", active: valid },
+      ),
+      block("notice", 630, 420, 220, 104, "Correction notice", ["role: notice", "names the error"], {
+        part: "check",
+        active: count > 0 && !valid,
+      }),
+    ],
+    wires: [
+      wire(
+        [
+          [285, 285],
+          [355, 285],
+        ],
+        "parse",
+        { active: count > 0 },
+      ),
+      wire(
+        [
+          [555, 285],
+          [630, 285],
+        ],
+        "object",
+        { active: count > 1 },
+      ),
+      wire(
+        [
+          [850, 285],
+          [935, 285],
+        ],
+        "pass",
+        { active: valid },
+      ),
+      wire(
+        [
+          [455, 360],
+          [455, 445],
+          [630, 445],
+        ],
+        "reject",
+        { blocked: count === 1 },
+      ),
+      wire(
+        [
+          [740, 360],
+          [740, 420],
+        ],
+        "reject",
+        { blocked: count === 2 },
+      ),
+      wire(
+        [
+          [630, 495],
+          [160, 495],
+          [160, 360],
+        ],
+        "re-ask · same max_turns budget",
+        { policy: true, active: count > 0 && !valid },
+      ),
+    ],
+    extra: note(
+      35,
+      570,
+      "Stop condition",
+      "Budget exhaustion leaves output unset. Rejected answers and correction notices remain in the run record.",
+      true,
+    ),
+  };
+}
+
+function memory(m) {
+  const ada = m.nodes.find((n) => n.id === "ada"),
+    bo = m.nodes.find((n) => n.id === "bo");
+  const p = m.settings,
+    person = p.person === "ada" ? "Ada" : "Bo";
+  const facts = (node) =>
+    node.items.length && !/^No saved facts/.test(node.items[0])
+      ? node.items
+      : [{ text: node.items[0] || "no saved facts", tone: "muted" }];
+  return {
+    title: "Persistent facts are selected by scope before entering a fresh request",
+    subtitle:
+      "Scoped retrieval · memory storage is separate from conversation history; " +
+      "the hook injects only the current scope",
+    height: 650,
+    kind: "Scoped retrieval architecture",
+    groups: [
+      boundary(35, 135, 350, 400, "Memory store · explicit scopes"),
+      boundary(450, 135, 715, 400, "New run · fresh conversation"),
+    ],
+    nodes: [
+      block("ada", 65, 180, 290, 150, "Scope: ada", facts(ada), {
+        part: "ada",
+        tag: "ISOLATED FACT SET",
+        kind: "store",
+        maxLines: 3,
+        active: !!m.result && p.person === "ada",
+      }),
+      block("bo", 65, 365, 290, 150, "Scope: bo", facts(bo), {
+        part: "bo",
+        tag: "ISOLATED FACT SET",
+        kind: "store",
+        maxLines: 3,
+        active: !!m.result && p.person === "bo",
+      }),
+      block("scope", 490, 180, 260, 125, "Scope resolver", [`context.user → ${p.person}`, "app-owned identity"], {
+        part: "request",
+        tag: "RUN CONTEXT",
+      }),
+      block("hook", 490, 380, 260, 130, "Memory hook", ["scope_of(context)", "facts(scope) → system"], {
+        part: "request",
+        tag: "before_request",
+        kind: "gate",
+        active: !!m.result,
+      }),
+      block(
+        "request",
+        860,
+        380,
+        265,
+        130,
+        "Request",
+        [`user: ${person}`, `${m.result?.facts.length ?? 0} fact(s) injected`],
+        { part: "request", kind: "data", active: !!m.result },
+      ),
+    ],
+    wires: [
+      wire(
+        [
+          [355, 255],
+          [425, 255],
+          [425, 420],
+          [490, 420],
+        ],
+        "ada facts",
+        { active: !!m.result && p.person === "ada" },
+      ),
+      wire(
+        [
+          [355, 480],
+          [490, 480],
+        ],
+        "bo facts",
+        { active: !!m.result && p.person === "bo" },
+      ),
+      wire(
+        [
+          [620, 305],
+          [620, 380],
+        ],
+        "resolve scope",
+        { policy: true },
+      ),
+      wire(
+        [
+          [750, 445],
+          [860, 445],
+        ],
+        "inject",
+        { active: !!m.result },
+      ),
+    ],
+    extra: note(
+      35,
+      570,
+      "State lifetime",
+      [
+        "A new session does not delete saved facts. Switching identity changes the selected scope.",
+        "Saving is an external effect and may require approval. " +
+          "This browser experiment keeps sample facts only in the tab.",
+      ],
+      true,
+    ),
+  };
+}
+
+export function engineeringSpec(model, options = {}) {
+  const builders = {
+    durable: durability,
+    async: asynchrony,
+    messages,
+    tools,
+    loop,
+    stream,
+    sessions,
+    compaction,
+    safety,
+    eval: evaluation,
+    subagents,
+    mcp,
+    context,
+    output,
+    memory,
+  };
+  layout = { boxes: [], labels: [], groups: [], notes: [], wires: [], badges: [] };
+  try {
+    const spec =
+      model.id === "runtime"
+        ? architecture(model.lessons)
+        : model.id in expandedDefaults
+          ? expandedFigure(model, { block, wire, note, boundary, caption, text })
+          : builders[model.id](model, options);
+    spec.top ??= TOP;
+    spec.layout = layout;
+    return spec;
+  } finally {
+    layout = null;
+  }
+}
+
+export function renderEngineering(model, options = {}) {
+  const spec = engineeringSpec(model, options);
+  const prefix = `eng-${model.id}-${options.mode || "overview"}-${options.expanded ? "large" : "inline"}`;
+  const selected = options.part || model.nodes?.[0]?.id;
+  const bottom = Math.max(spec.height, ...spec.layout.notes.map((n) => n.y + n.h + 24));
+  const key =
+    spec.legend === false ? { markup: "", height: 0, text: "" } : legend(spec.layout, bottom, spec.activeLabel);
+  const height = bottom + key.height - spec.top;
+  const scoped = style.replace(
+    /([^{}]+)\{/g,
+    (_, selectors) =>
+      selectors
+        .split(",")
+        .map((selector) => (selector.trim().startsWith("@media") ? selector.trim() : `#${prefix} ${selector.trim()}`))
+        .join(",") + "{",
+  );
+  const paths = spec.wires.map((w) => (typeof w === "string" ? w : w.path)).join("");
+  const labels = spec.wires.map((w) => (typeof w === "string" ? "" : w.label)).join("");
+  let body = `${spec.groups.join("")}${spec.behind ? spec.extra : ""}${paths}${spec.nodes.join("")}${labels}
+    ${spec.behind ? "" : spec.extra || ""}${spec.front || ""}${key.markup}`;
+  if (selected)
+    body = body.replaceAll(`data-scene-node="${selected}"`, `data-scene-node="${selected}" data-selected="true"`);
+  const marker = (suffix, cls) => `<marker id="${prefix}-arrow${suffix}" viewBox="0 0 10 10" markerWidth="8"
+      markerHeight="8" refX="9.5" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path class="e-head ${cls}" d="M0 1L10 5L0 9Z"/></marker>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" id="${prefix}" width="${WIDTH}" height="${height}"
+    class="engineering-art" data-figure="${model.id}"
+    viewBox="0 ${spec.top} ${WIDTH} ${height}" role="${model.id === "runtime" ? "group" : "img"}"
+    aria-labelledby="${prefix}-title ${prefix}-desc">
+    <title id="${prefix}-title">${esc(spec.title)}</title><desc id="${prefix}-desc">${esc(spec.subtitle)}.
+      ${esc(model.caption || "Select a subsystem to explore its learning question.")}${
+        key.text ? ` Legend: ${esc(key.text)}.` : ""
+      }</desc>
+    <defs>
+      ${marker("", "")}${marker("-ACTIVE", "is-active")}
+      ${marker("-BLOCKED", "is-blocked")}${marker("-FAINT", "is-faint")}
+      <pattern id="${prefix}-prefill" width="6" height="6" patternUnits="userSpaceOnUse">
+        <path class="e-hatch-line" d="M-1 1L1 -1M0 6L6 0M5 7L7 5" stroke-width="1"/>
+      </pattern>
+      <pattern id="${prefix}-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="7" height="7" fill="#f7dcd5"/><path d="M0 0V7" stroke="#b0473a" stroke-width="2.2"/>
+      </pattern>
+      <style>${scoped
+        .replaceAll("#HATCH", `#${prefix}-hatch`)
+        .replaceAll("#PREFILL", `#${prefix}-prefill`)}</style></defs>
+    <rect class="e-bg" x="0" y="${spec.top}" width="${WIDTH}" height="${height}"/>
+    ${body
+      .replaceAll("#ARROW", `#${prefix}-arrow`)
+      .replaceAll("#PREFILL", `#${prefix}-prefill`)
+      .replaceAll("#HATCH", `#${prefix}-hatch`)}
+  </svg>`;
+}
+
+export function renderRuntimeMap(lessons = []) {
+  const model = {
+    id: "runtime",
+    lessons,
+    caption: "The runtime owns context, execution policy, recording, and the return path.",
+  };
+  return `<figure class="runtime-map visual-scene" data-visual="runtime" data-scene-mode="overview">
+    <div class="scene-heading"><div><span class="scene-eyebrow">SYSTEM MAP / THE AGENT RUNTIME</span>
+      <h2>The model proposes. The runtime closes the loop.</h2></div>
+      <div class="diagram-actions"><button data-action="diagram-expand">Expand diagram ↗</button>
+      <button data-action="diagram-download">Save SVG ↓</button></div></div>
+    <div class="engineering-viewport" tabindex="0" aria-label="Agent runtime architecture diagram">
+      ${renderEngineering(model)}</div><figcaption class="runtime-map-caption">
+      Each green number opens that question; select a component to see its mechanism. A complete tool batch is
+      recorded before the next model request.
+    </figcaption></figure>`;
+}

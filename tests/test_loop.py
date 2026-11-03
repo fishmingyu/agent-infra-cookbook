@@ -289,6 +289,17 @@ def test_completed_batches_are_reported_before_the_next_request():
     assert result.messages[1:] == batches[0] + batches[1]
 
 
+def test_a_failed_save_keeps_the_executed_batch_in_the_run():
+    def fail_save(batch):
+        if any(m["role"] == "tool" for m in batch):
+            raise OSError("disk full")
+    replies = iter([reply([call("a", '{"a":2,"b":3}')]), reply(content="done")])
+    with pytest.raises(OSError) as error:
+        run_agent([{"role": "user", "content": "Task"}], "test", registry(),
+                  client=ScriptedClient(lambda **kw: next(replies)), on_messages=fail_save)
+    assert [m["role"] for m in error.value.run.messages] == ["user", "assistant", "tool"]
+
+
 def test_unexecuted_calls_and_failed_responses_are_not_reported():
     batches = []
     with pytest.raises(MaxTurnsExceeded):

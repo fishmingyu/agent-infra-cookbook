@@ -92,11 +92,21 @@ tools; omit `--offline` to run them live.
 | [5. Subagents](docs/phase5-subagents.md) | Background child agents the parent starts, waits for and cancels | `10_subagents` |
 | [5. MCP client](docs/phase5-mcp.md) | Tools from MCP servers over stdio or Streamable HTTP, with timeouts and shutdown | `11_mcp` |
 | [6. Context engineering](docs/phase6-context-engineering.md) | Hooks that shape each request and tool call from the run's context; structured output; long-term memory | `12_context`, `13_output`, `14_memory` |
+| [7. Asynchronous tools](docs/phase7-async-tools.md) | Background execution, first-completion waiting and request-boundary result delivery | `15_async_tools` |
+| [8. Durable execution](docs/phase8-durable.md) | Persist tool intent, reuse results, control replay and deduplicate input admission | `16_durable` |
+| [9. Skills & discovery](docs/phase9-skills.md) | Discover relevant context on demand, then intersect it with current authority. | `17_skills` |
+| [10. Plans & verification](docs/phase10-planning.md) | Verification releases dependencies; a revision invalidates only the affected subgraph. | `18_planning` |
+| [11. Retrieval memory](docs/phase11-retrieval.md) | Select current scoped evidence before ranking; expiry and deletion do not resurrect history. | `19_retrieval` |
+| [12. Programmatic tools](docs/phase12-programmatic.md) | Move explicit orchestration and data reduction into bounded code while retaining tool policy. | `20_programmatic` |
+| [13. Durable approvals](docs/phase13-approvals.md) | Persist the pending decision and bind it to the exact operation it authorizes. | `21_approvals` |
+| [14. Agent coordination](docs/phase14-coordination.md) | Bind worker identity, isolate drafts and compare revisions when publishing shared results. | `22_coordination` |
+| [15. Injection & authority](docs/phase15-capabilities.md) | Track untrusted data and enforce trusted identity and argument capabilities at execution. | `23_capabilities` |
+| [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade actual outcomes, retain trajectory evidence and keep resource measurements explicit. | `24_trajectory` |
 
 Run an example with `uv run python -m examples.<name>`. Examples `03`–`06`
 and `09` support `--offline`; the web example uses a local HTTP server.
 `08_safety` is always offline and runs its commands in a temporary directory;
-`10_subagents` and `11_mcp` to `14_memory` are always offline; `11_mcp` starts a local MCP server.
+`10_subagents` and `11_mcp` to `24_trajectory` are always offline; `11_mcp` starts a local MCP server.
 
 ## How the code is organized
 
@@ -109,7 +119,8 @@ agent/
   context/    what the model sees: session storage, compaction
   loop.py     one run: request, run the tool calls, feed the results back
   runtime.py  Agent: the loop, with a session and context control
-  ext/        built on the runtime: subagents, evaluation, memory
+  ext/        built on the runtime: subagents, evaluation, memory, async and durable tools,
+              skills, plans, retrieval, programs, coordination, capabilities, budgets
   cli.py      python -m agent
 ```
 
@@ -126,10 +137,18 @@ shows the layers, one model request with its hooks, and every phase on one page.
 Every phase in the [roadmap](ROADMAP.md) is implemented; each phase doc's
 Boundaries section says what it leaves out.
 
-## Read as a book locally
+## Learn interactively
 
-See the [local book setup](book/README.md) to read these chapters with mdBook,
-including navigation, search, diagrams and linked source files.
+The Agent Lab turns the tutorial into 23 questions with browser experiments:
+predict what happens, change a condition, inspect the trace, then apply the idea
+to a new situation. It needs no model API key. Each question links to the real
+Python implementation and the complete mdBook reference.
+Engineering figures expose system boundaries, protocol sequences, dependency
+constraints, state projections and feedback paths. Expand a figure or export its
+standalone SVG to inspect the mechanism.
+
+See the [local book setup](book/README.md) to build and open the learning path.
+The [teaching design](docs/learning-design.md) explains the questions and feedback.
 
 ## Tests
 

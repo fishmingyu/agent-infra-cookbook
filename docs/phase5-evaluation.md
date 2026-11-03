@@ -104,8 +104,8 @@ closes its children and counts their usage.
 | --- | --- | --- |
 | `passed` | an answer that passes every check | yes |
 | `failed` | an answer that fails a check, or an `AgentError` such as a refusal, a truncated answer or a request too large for the context window; the report names the reason | yes |
-| `budget_exceeded` | `MaxTurnsExceeded`: the budget ran out before a final answer | yes, as not passed |
-| `error` | an `APIError`: a lost connection, an HTTP error, an unparsable response or missing configuration | no, reported separately |
+| `budget_exceeded` | `MaxTurnsExceeded` or `TokenBudgetExceeded`: the turn or token budget ran out before a final answer | yes, as not passed |
+| `error` | an `APIError`: a lost connection, an HTTP error, an unparsable response or missing configuration, such as a token budget that cannot be enforced; or a grader that raised on a passing run | no, reported separately |
 
 The first three describe the agent: a refusal or a run that outlasts its budget
 is a result about the model as much as a wrong answer is. An error describes the
@@ -173,8 +173,8 @@ Running again adds new lines, and the report covers only the current run.
 
 ## Boundaries
 
-- Checks read the final answer only. They do not check which tools ran, what
-  a tool changed, or whether the answer was reached for the right reason.
+- The original task-file checks read the final answer. [Phase 16](phase16-trajectory.md)
+  adds application-provided trajectory/environment graders, snapshots and reset callbacks.
 - Trials run one at a time, with no retry of errors; only a trial's own
   subagents run alongside it.
 - No one approves calls during an evaluation: a tool marked `needs_approval`,
@@ -208,3 +208,9 @@ These projects were read on 2026-10-14 at the commits shown:
 Read [evals.py](../agent/ext/evals.py) for the runner and
 [09_eval.py](../examples/09_eval.py) for the example. Further extensions are
 listed in the [roadmap](../ROADMAP.md).
+
+
+[Phase 16](phase16-trajectory.md) extends this harness through optional
+`prepare(task, trial)`, `observe()` and `grade(record)` callbacks. Observation runs
+after cleanup; grading errors stay outside the scored denominator. Trace metadata
+is stored on `Trial.audit`, and JSON environment evidence on `Trial.environment`.

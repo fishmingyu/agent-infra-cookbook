@@ -229,3 +229,40 @@ def test_memory_example_shows_a_saved_fact_in_later_conversations_of_its_scope(m
     ada, bo = capsys.readouterr().out.split("bo: ")
     assert ada.split("ada: What is")[1].count("[1] Ada prefers answers in one sentence.") == 1
     assert "[1]" not in bo.split("file:")[0] and '"ada": [' in bo
+
+
+def test_async_tools_example_fetches_before_html_and_waits_for_send_inputs(capsys):
+    runpy.run_module("examples.15_async_tools", run_name="__main__")
+    assert capsys.readouterr().out == (
+        "mode: turn-boundary asynchronous tools\n"
+        "fetch started while HTML was pending: True\n"
+        "send waited for all inputs: True\n"
+        "answer: Prepared event.pdf for 2 contacts using sans-serif.\n"
+        "network messages sent: 0\n"
+    )
+
+
+def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_distinct(monkeypatch, capsys):
+    monkeypatch.setattr('sys.argv', ['examples.16_durable'])
+    runpy.run_module('examples.16_durable', run_name='__main__')
+    assert capsys.readouterr().out == (
+        'unsafe recovery: Interrupted; inspect the backend. effects=1; attempts=1\n'
+        'safe recovery: Recorded order #41. effects=1; attempts=2\n'
+        'duplicate submission: inputs=1; no new execution\n'
+    )
+
+
+@pytest.mark.parametrize('module, expected', [
+    ('17_skills', 'initial: find_tools, read_skill\ndiscovered: search_events\ndelete offered: False\nanswer: Found the review.\n'),
+    ('18_planning', 'verification history: failed, verified, verified\nrevisions: 1\nanswer: Both steps verified.\n'),
+    ('19_retrieval', 'retrieved keys: project\nsource: README\nafter deletion: 0\n'),
+    ('20_programmatic', 'model requests: 2\nintermediate leaked: False\nanswer: Approved total: 12.\n'),
+    ('21_approvals', 'paused: pending decision; attempts=0\nanswer: Recorded order #41.\n'),
+    ('22_coordination', 'canonical: source A\ntask states: completed, running\nisolated drafts: True\nmail sender: bo\n'),
+    ('23_capabilities', 'files: drafts/summary.txt\ncapability decisions: True, False, True\nprovenance labeled: True\n'),
+    ('24_trajectory', 'answer: Saved.\noutcome: failed\nenvironment: False\ntrace preparations: 1\nsource: fixture save_fixture\n'),
+])
+def test_advanced_examples_execute_real_contracts_offline(monkeypatch, capsys, module, expected):
+    monkeypatch.setattr('sys.argv', [f'examples.{module}'])
+    runpy.run_module(f'examples.{module}', run_name='__main__')
+    assert capsys.readouterr().out == expected

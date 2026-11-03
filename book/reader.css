@@ -35,3 +35,10 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
 .content pre { padding: 16px; border-radius: 8px; background: var(--quote-bg); }
 .content pre code { padding: 0; background: transparent; }
 .content code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85em; }
+.learning-return {
+    display: inline-block;
+    margin-bottom: 24px;
+    font-size: 13px;
+    color: var(--links);
+    text-decoration: none;
+}

@@ -1,0 +1,194 @@
+# Learning through questions
+
+The Agent Lab helps Python developers build a mental model before following a
+runtime's implementation. The entry point asks what makes a model an agent and
+lets the reader advance a proposed tool call into a simulated execution. The
+full reference remains a click away; it is not a prerequisite to the experiment.
+
+## One question, four steps
+
+1. **Predict.** Present a concrete situation and let the reader build the
+   prediction in a figure: the requests of a run, what survives a crash, or a
+   grid of outcomes, one column per condition the experiment can set. Each
+   option a reader can choose stands for an outcome or a misconception. The
+   reader states a confidence and locks the prediction. Nothing is graded and
+   no figure shows the outcome before the experiment; the reader can unlock and
+   change it.
+2. **Experiment.** Let the reader change a relevant condition and observe the
+   outcome. A run under a predicted condition checks the prediction beside the
+   figure, item by item, and explains each miss with the misconception it
+   reveals; a confident miss is called out as the most useful surprise. The
+   loop has event-by-event execution and checks each request as the trace
+   reaches it. Hints are optional. The reader can move between steps freely.
+3. **Understand.** Name the boundary the experiment exposed, explain two core
+   ideas, and show a small Python sketch. Link separately to the real source,
+   the reference chapter, and the runnable example. Label a sketch as simplified
+   rather than suggesting it is a complete replacement for the runtime.
+4. **Apply.** Debug a trace: a realistic log of a different run that contains
+   one line this runtime cannot produce or that breaks a contract. Later lines
+   are often symptoms; the reader looks for the first cause. Each clicked line
+   explains itself. Record completion when the line is found, and record
+   separately whether the first click found it. Offer an optional
+   self-explanation with key ideas for comparison; do not claim to grade free
+   text without an evaluator. Notes stay on the reader's device.
+
+Completion records a debugged trace, and the first try is the evidence of
+transfer; neither is proof of mastery or a real-model evaluation. Approximate reading times are guidance rather than
+measured outcomes. Every question remains accessible regardless of progress.
+
+## Engineering figures
+
+A figure must explain a mechanism through real components, interfaces, state
+owners and boundary crossings. Use a system architecture, sequence diagram,
+execution pipeline, dependency DAG or state projection according to the question.
+Do not reduce every mechanism to the same row of cards or replace technical
+components with decorative metaphors. Layout carries information.
+
+The home page provides a runtime architecture map at one level of detail:
+components, not functions. The agent loop is drawn as one ring through request
+preparation, the loop controller, tool dispatch and the session, carrying the
+request, tool calls, the complete batch and the history. Inputs (run context and
+memory), output validation, the model client and provider, shell isolation,
+external effects, the async executor, subagent and MCP tools, and the evaluation
+harness around whole runs attach to it. A numbered tab on each component opens
+the question about that boundary, so every question has a place on the map.
+Each lesson then exposes the relevant mechanism:
+
+- Message selection: stored conversation versus serialized request payload.
+- Tool execution: dispatch, argument validation, policy gates, handler and receipt.
+- Agent loop: a sequence diagram with one band per request, activation bars,
+  dotted replies and a whole-batch commit before each re-ask.
+- Streaming: incremental display versus complete-response execution release.
+- Sessions: a lifetime diagram of the external effect, process memory, durable
+  storage and a resumed run on one time axis, cut by the process exit.
+- Durable execution: the task journal, worker and external backend as three
+  lanes on one timeline, a movable crash boundary, then the recovery decision.
+- Compaction: stored history projected onto the derived model view, then onto a
+  capacity budget drawn to the same unit scale, with any overflow hatched.
+- Safety: approval to start versus an isolating backend's filesystem authority.
+- Evaluation: one cell per attempt, the scored denominator bracketed apart from
+  API errors, and the estimators computed from it.
+- Subagents: a dependency DAG paired with an accurately scaled schedule.
+- Async tools: four dual-resource schedules on one time scale, with safe result
+  delivery, prefill, request overhead and readiness dependencies shown separately.
+- MCP: advertised capabilities, discovery snapshot, caller selection and offering.
+- Run context: transient policy inputs and a derived request beside unchanged state.
+- Output: parse, schema validation, correction notices and bounded publication.
+- Memory: scoped persistent facts, identity resolution and a fresh conversation.
+- Skills: discovery intersected with current permission, metadata before bodies.
+- Plans: a dependency DAG whose edges open only on verification.
+- Retrieval: a revision archive filtered by scope, expiry and tombstones before ranking.
+- Programs: a bounded data plane where intermediate results stay out of the model's context.
+- Approvals: a sequence across a restart, with the decision bound to one exact call.
+- Coordination: separate draft branches and a revision-checked publication.
+- Capabilities: a trust boundary between run context and untrusted page data.
+- Trajectory: answer, trace and environment graded separately, beside a token budget gate.
+
+The experiments of the last eight expose controls for an unsafe alternative as a
+counterfactual; those controls do not disable policy in the real runtime.
+
+Figures belong to the page: they share its background, sans-serif type and
+light or dark theme, and use one accent. A tinted region marks a system boundary;
+a warmer tint marks systems outside the process. Thin grey lines carry data or
+calls; dashed lines represent policy or notifications, dotted lines replies.
+Green marks the selected component or observed path; red marks refusal or
+failure. The outline tells a component's kind: a rounded box for a runtime
+component, a filled box for an external system, a cylinder for stored state,
+cut corners for a check or policy gate, and a folded corner for a payload or
+record. A component shows its name, plus code or data only where the lesson
+needs it; monospace is reserved for code and data. Labels are plain text beside
+their line. The page heading names a figure, so the figure carries no title of
+its own; it ends with a legend of the line styles and kinds it uses, so an
+exported SVG still explains itself.
+
+Name the information crossing each important interface. Give each figure one
+clear claim and an invariant or limitation that constrains that claim. Text in a
+component wraps rather than being cut off, and labels never sit on a component;
+the layout test checks both in every state a figure can show.
+
+The live diagram follows the experiment's observations. A loop picture must not
+reveal values from future events. The three selectable states in Understand show
+contrasting conditions; when two states share settings, the picture still
+differs, as the sessions walkthrough stops before the process exits in its first
+state. Inspection buttons expose component contracts; the same
+state is available as text. On narrow screens, preserve the authored topology in
+an internally scrollable viewport. Expansion, zoom and standalone SVG export
+support closer reading without shrinking technical labels into illegibility.
+
+The visual direction follows restrained technical explainers: the agent-pattern
+diagrams in Anthropic's
+[Building effective agents](https://www.anthropic.com/research/building-effective-agents),
+and the interactive essays of Bartosz Ciechanowski and Sam Rose, which explain
+with layout and motion rather than labels. The figures in this repository are
+original diagrams of this runtime; they reuse no illustrations and imply no
+identical architecture.
+
+## The questions
+
+| Question | What the experiment makes visible |
+| --- | --- |
+| Does the model remember your name? | Only included messages provide conversation evidence |
+| Who actually executes a tool call? | A structured proposal is separate from handler execution |
+| Why isn't one model request enough? | Tool results feed another request; the final turn cannot execute pending calls |
+| Can a tool run before arguments finish streaming? | Display fragments do not establish a validated response or a completed effect |
+| The tool finished; the connection died. What now? | Effects, in-memory records and durable batches have different lifetimes |
+| The process died. Which work may run again? | Intent, attempts, external effects, saved results and safe replay have distinct commit boundaries |
+| What happens when the conversation no longer fits? | A smaller context view can coexist with the full stored history |
+| Who refuses an unsafe write proposed from a page? | User approval and process isolation are independent controls |
+| One answer worked. Is the agent reliable? | At-least-one success differs from consistent success; errors remain visible |
+| Can the LLM keep working while a tool runs? | Resource overlap, batch barriers and result-delivery boundaries differ |
+| Do more agents always finish sooner? | Independent work can overlap, but dependencies remain |
+| A server added a tool. Why can't the model use it? | Discovery, registry refresh and per-request selection are separate |
+| Why should two users see different tools? | Context and hooks shape a request without mutating stored history |
+| Valid JSON, wrong answer shape. What happens? | Validation and bounded repair precede publication of structured output |
+| A new conversation starts. Which facts follow? | Persistent facts belong to explicit scopes and retain unique identities |
+| Must every tool and Skill fit in the first prompt? | Discover relevant context on demand, then intersect it with current authority |
+| A step finished. May its dependents start? | Verification releases dependencies; a revision invalidates only the affected subgraph |
+| An updated fact expired. Does the old one come back? | Select current scoped evidence before ranking; expiry and deletion do not resurrect history |
+| Which intermediate results need another model turn? | Orchestration and data reduction move into bounded code that keeps tool policy |
+| The reviewer replied tomorrow. Which call may run? | A pending decision persists and binds to the exact operation it authorizes |
+| Can a slower worker overwrite a newer result? | Bound identities, isolated drafts and revision checks protect shared results |
+| Can a webpage grant permission to write a private file? | Untrusted data is labeled; trusted identity and argument rules decide at execution |
+| The answer says “Saved.” Did the task succeed? | Grade actual outcomes, keep trajectory evidence and keep resource measurements explicit |
+
+## Keep the teaching model honest
+
+The experiments are deterministic models of a few contracts, implemented in
+[labs.mjs](../book/learn/labs.mjs). They never invoke the Python runtime, a
+provider or a shell. Mark them as simulations next to the controls and describe
+their limits where a result could otherwise be mistaken for evidence:
+
+- A scripted answer says nothing about a live model's capabilities.
+- Context sizes and scheduling time units are illustrative; they are not token
+  measurements or latency benchmarks.
+- The compaction scenario assumes older history worth summarizing. A requested
+  output reservation can still make the resulting request too large.
+- Persisting a tool result supports recovery; it does not guarantee exactly-once
+  external effects. The model may propose a new execution after resume.
+- The durable crash model is illustrative; example 16 kills real workers to test
+  the Python journal. Turning off backend deduplication in the lab shows what an
+  invalid replay-safety promise costs.
+- The sandbox experiment depicts a configured isolating backend. It does not
+  describe LocalSandbox or claim to detect prompt injection.
+- Narrowing a request's tools must survive an MCP discovery refresh.
+- Memory facts in the lab stay in the tab and are separate from the runtime's
+  JSON memory store. Progress and explanation notes use browser storage.
+
+The simulation tests pin these distinctions. Question feedback should teach the
+same contract as the corresponding phase doc and linked Python implementation.
+When the runtime changes, update all three together.
+
+## Presentation
+
+Use a readable, responsive workbench with one dominant question and one set of
+controls. Keep optional source detail beside or below the activity. Provide
+keyboard-accessible choices, visible focus, dialog dismissal, a skip link,
+reduced-motion support and light/dark themes. Narrow screens use a collapsible
+path and keep the experiment in one column.
+
+Search locates questions by their concepts and titles. Progress and optional
+explanation notes are local to the current browser. If browser storage is
+blocked, the course still works for the current visit; no account is required.
+
+The [maintenance reference](reference/learning-book.md) describes the files,
+build process, state and checks.

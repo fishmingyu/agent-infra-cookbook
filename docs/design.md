@@ -4,6 +4,12 @@ The cookbook teaches the boundaries of an agent runtime: requests, execution,
 storage, context and presentation. Each phase introduces one responsibility and
 keeps its implementation available to read.
 
+The [interactive learning path](learning-design.md) is a browser presentation
+outside `agent/`. Its deterministic experiments illustrate these contracts;
+they do not execute Python tools or provide evidence about a live model. The
+reference book and linked source remain available beside each question. See
+the [book reference](reference/learning-book.md) for packaging and local state.
+
 ## Layers and ownership
 
 The package is laid out by layer, and each layer imports only from the ones
@@ -12,7 +18,7 @@ upward or reaches into another module's private names.
 
 ```mermaid
 flowchart TD
-    CLI[cli: python -m agent] --> Ext[ext: subagents, evaluation, memory]
+    CLI[cli: python -m agent] --> Ext[ext: subagents, evaluation, memory, async/durable tools, skills, plans, retrieval, programs, coordination, capabilities, budgets]
     CLI --> MCP[mcp: stdio and HTTP servers]
     Ext --> Runtime[runtime: Agent]
     Runtime --> Loop[loop]
@@ -29,7 +35,7 @@ flowchart TD
 
 Arrows show imports and calls. Nothing calls up: the loop learns about storage
 and compaction only through the hooks the runtime passes it (`on_messages`,
-`prepare`, `recheck`, `inbox`), and the runtime learns about subagents only through its
+`prepare`, `recheck`, `inbox`, and a session's `checkpoint`), and the runtime learns about subagents only through its
 tools and its `inbox`.
 
 | Layer | Owns | Source |
@@ -41,7 +47,7 @@ tools and its `inbox`.
 | Context | Validated conversation storage, and the view the model is sent, with summaries of older turns | [context/](../agent/context/) |
 | Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events; the `Request` that hooks change and the tool calls they refuse or rewrite | [loop.py](../agent/loop.py) |
 | Runtime | What stays the same between runs, and per run the loop, its session and context control | [runtime.py](../agent/runtime.py) |
-| Extensions | Background subagents; versioned task evaluation; long-term memory | [ext/](../agent/ext/) |
+| Extensions | Background subagents and tools; versioned task and environment evaluation; retrieval memory; discovery; verified plans; bounded programs; durable approvals; worker coordination and capabilities | [ext/](../agent/ext/) |
 | Presentation | Assembling an agent from options, terminal input, commands and event rendering | [cli.py](../agent/cli.py) |
 
 Tool handlers contain task-specific behavior. The loop calls the registry without
@@ -66,6 +72,21 @@ crossings are where trust changes or an invariant must hold:
 Arguments from Python code inside these boundaries are not type-checked again;
 type hints document them. A setting is still checked when a wrong value would
 fail silently, such as `max_turns=0`, which would make no request at all.
+
+The [asynchronous-tools extension](phase7-async-tools.md) uses the existing tool
+registry and inbox. Wrapped calls produce immediate receipts; completion notices
+enter only before a subsequent request. Original guards and approval precede
+dispatch. A completion filter owns later result redaction because `after_tool`
+sees the receipt. Worker threads never mutate a `Run` or a session. Pending jobs
+are pool state, separate from the run record, and do not survive process exit.
+
+The [durable extension](phase8-durable.md) implements `ToolCheckpoint` through a
+`DurableSession`. The loop journals validated intent before dispatch, checked
+results per call, and recovers a pending batch before requesting another model
+response. Session publication atomically retires the pending checkpoint. A
+recovered dispatch rebuilds current request policy and retains the original
+offered capability boundary. The extension never reaches into loop or session
+private state. External effects remain a separate transaction.
 
 ## Three views of one run
 
@@ -97,7 +118,10 @@ change during the same offline task.
 2. **Record whole batches.** Store the assistant message with all its tool results
    before requesting the next response. When Ctrl+C stops a batch, store it with
    the results that finished and an `Interrupted` result for every other call, so
-   each call keeps a result. This gives recovery a complete boundary; it does not
+   each call keeps a result. Persistence succeeds before extending `Run.messages`
+   or publishing checked results. An optional tool checkpoint can hold partial
+   work separately; only whole batches enter conversation history. This gives
+   recovery a complete boundary; it does not
    guarantee exactly-once external effects.
 3. **Preserve replay data.** Keep the full assistant message, including opaque
    reasoning fields. Normalized display text is insufficient for replay.
@@ -143,12 +167,44 @@ The checks are in [test_loop.py](../tests/test_loop.py),
 | Evaluate an agent | A task file, `load_tasks()` and `run_eval()`, with `fixture=` for scripted trials | Name the source in the report; a fixture run tests the harness, not a model |
 | Use tools from MCP servers | `StdioServer`, `HttpServer` or `McpServers.from_file()`, then `tools()` and `resource_tools()` into the registry, and `update()` in a hook; `oauth=` for a server that needs a sign-in | Set timeouts per server; mark a server trusted only if its annotations may decide approval; `close()` when done |
 | Delegate to other agents | `Subagent` entries in `Subagents`, connected as `Agent(tools=[*tools, *subagents.tools()], inbox=subagents.finished)` | Give each child what it needs in its task; make shared tools safe to call from several threads; pass `approve` to ask about children's calls from the parent's thread; `close()` when done |
+| Overlap tools with inference | `AsyncTools(tools)`, its `tools()` in the parent registry and `finished` as `Agent.inbox` | Preserve original approval and guards before dispatch; consume task receipts and completion notices separately; filter completions, respect dependencies and close the pool; no native token interruption |
+| Recover durable tools | `DurableSession.submit(request_id, prompt)`, then `resume(agent)` | Journal intent and checked results; reuse cached output, retry only replay-safe attempts; preserve input admission and whole history atomically; one owner, no external exactly-once guarantee |
 | Change startup settings | Pass constructor arguments or `Agent.from_files()` overrides | Explicit values replace defaults; file loading is opt-in |
 
 The current transport speaks Chat Completions. Supporting another native protocol
 needs a `ModelClient` that translates requests, responses, streams and errors to
 that text. Compaction decides what the stored history becomes; hooks change only
 what one request makes of it.
+
+
+## Advanced extension contracts
+
+The next mechanisms remain in `agent/ext/`. The loop knows only public hooks,
+registry execution and `Run.audit`; it imports no extension module. The registry's
+`perform()` returns a `ToolExecution`: the message and whether the call failed or
+was truncated, independent of bounded text. It goes through a registry's
+`execute()` override, so the loop and nested executors keep a custom registry's
+boundary. Nested executors pass `run_cancel()`, `run_context()` and `run_guard()`:
+an inner call passes the executor's own check, then the running call's
+`before_tool` hooks. Approval is never inherited: an inner call that needs it is
+refused unless the executor has its own approver.
+
+| Mechanism | State and boundary |
+| --- | --- |
+| Skills/discovery | Bounded trusted files; per-request selection from correlated successful receipts; intersect current permissions |
+| Plans | One owner, fixed DAG, verified prerequisite release, explicit bounded revision; no external rollback |
+| Retrieval | Scoped SQLite revisions, provenance, expiry and tombstones before lexical ranking |
+| Programs | Whole supported AST preflight; instruction/call/data budgets; no ambient Python execution |
+| Approvals | Exact-call decision and release of not-started attempt in one journal transaction; trusted host resolution |
+| Coordination | Bound workers, independent drafts, task/artifact revision checks and atomic publication/completion |
+| Capabilities | Trusted context chooses authority; argument checks precede effects; provenance is not enforcement |
+| Evaluation | Run-local audit, JSON environment snapshots after cleanup, independent graders and explicit usage estimates |
+
+`Run.audit` contains control metadata separate from context/history. Model-visible
+conversation batches remain complete. Trial records may retain this audit and
+application-observed environment state; grader errors remain errors. A stable
+configuration-prefix hash does not prove provider cache use. Parent-invocation
+budgets include known summary usage, not unresolved children or earlier processes.
 
 ## Lessons from DSH and Pi
 

@@ -269,3 +269,9 @@ Read [loop.py](../agent/loop.py) for `Request` and `Hook`,
 [registry.py](../agent/tools/registry.py) for `only()`, the tool check and
 `run_context()`, [output.py](../agent/model/output.py) for the schema check and
 [memory.py](../agent/ext/memory.py) for long-term memory. The [roadmap](../ROADMAP.md) lists what comes next.
+
+
+For [background tools](phase7-async-tools.md), `after_tool` processes the dispatch
+receipt. Later completion redaction belongs to `AsyncTools.filter_result`, before
+completion content is retained or delivered. A pending function cannot modify an
+in-flight request or bypass the request's tool guard and approval policy.
