@@ -12,6 +12,14 @@ from agent.model.client import ScriptedClient
 from examples._offline import arithmetic_chat, session_chat
 
 
+def test_response_records_example_recovers_after_history_write_failure_without_another_model_call(capsys):
+    from importlib import import_module
+    import_module('examples.40_response_records').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'model requests: 1', 'history before recovery: user', 'complete response captured: true',
+        'restored answer: 42 samples', 'history after recovery: user, assistant', 'shared spent: 7']
+
+
 def test_interactive_inputs_example_keeps_selection_and_distinct_delivery_points(capsys):
     from importlib import import_module
     import_module('examples.38_interactive_inputs').main()

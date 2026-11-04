@@ -199,3 +199,11 @@ separate work.
 session with a child/input journal and parent outbox. `submission(request_id)`
 reads a completed input without admitting or executing work. Owned descendant
 trees and failed model-attempt reconstruction remain separate.
+
+## The model answered, then history storage failed
+
+[Response capture and offline replay](reference/response-records.md) adds the
+model boundary: complete JSON bodies and SSE lines survive before conversation
+publication. Example 40 uses an actual SQLite write failure and `Agent.resume`
+to save a known answer without another model call. Partial output remains
+uncertain; host recovery neither authorizes tools nor settles unknown usage.

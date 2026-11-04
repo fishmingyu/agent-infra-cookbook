@@ -31,6 +31,19 @@
       "topics": ["request reconstruction", "reversible registrations", "task DAG", "child activation and cold resume"]
     }
   ],
+  "scoped_reviews": [
+    {
+      "repository": "deepseek-ai/deepseek-harness",
+      "commit": "fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159",
+      "reviewed_on": "2026-11-04",
+      "scope": "generative live chunks versus settled compact response/attempt streams and stable conversation projection",
+      "documents": [
+        "docs/architecture.md",
+        "docs/subsystems/conversation.md"
+      ],
+      "note": "Scoped documentation review only. Broader registry pin unchanged. Cookbook per-line durable capture has different I/O and hard-loss tradeoffs."
+    }
+  ],
   "manual_review": [
     {"topic": "Jev", "url": "https://docs.typesafe.ai/api/system-one"},
     {"topic": "Jev model identities", "url": "https://docs.typesafe.ai/models"},
