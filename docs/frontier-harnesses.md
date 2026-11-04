@@ -40,13 +40,13 @@ no such public contract. **PR** means available for review, not part of `main`.
 | Native model protocols | [client](../agent/model/client.py), [response](../agent/model/response.py) | Partial: generative transport is Chat Completions. Native Responses/Messages modalities, cache controls and replay items have no complete adapter contract. | Provider-specific fixtures for reasoning/tool replay, refusal, cancellation and usage; no dropped opaque data. |
 | Context reduction | [compaction](../agent/context/compaction.py), [tests](../tests/test_compaction.py) | Present for linear history; branch IDs and branch summaries are absent. Pi coding-agent has a separate branch-summary mechanism. | Fork at a complete boundary, append independently, summarize the abandoned branch and retain the source lineage. |
 | Background summaries | [PR #30](https://github.com/fishmingyu/agent-infra-cookbook/pull/30) | PR: snapshot summary, overflow retry, cancellation while waiting and failed-store reuse. Not on baseline `main`. | Full integration tests with schema-changing hooks and durable sessions after merge. |
-| Prefix summary reuse | [PR #31](https://github.com/fishmingyu/agent-infra-cookbook/pull/31) | PR: resend a complete eligible prefix; transcript fallback when hooks omit history. Provider cache hits remain unmeasured. | Compose with background snapshots; record actual cached-token usage, not hash stability. |
+| Prefix summary reuse | [PR #31](https://github.com/fishmingyu/agent-infra-cookbook/pull/31) | PR: a frozen eligible prefix composes with background snapshots, fallback usage and cancellation. Hooks that omit history use a transcript. Provider cache hits remain unmeasured. | Merge #30 then #31; record actual cached-token usage, not hash stability. |
 | Interactive steering | [inbox seam](../agent/loop.py), [subagents](../agent/ext/subagents.py) | Partial: notices enter before requests, but there is no user-input admission queue distinguishing steering from follow-up work. Pi documents both. | Queue IDs survive recovery; steering and follow-up have distinct delivery points; no interrupt splits a tool batch. |
 | Durable task phases | [DurableSession](../agent/ext/durable.py), [crash tests](../tests/test_durable.py) | Partial: tool checkpoints and input deduplication exist. General phases, persistent sleeps, model-attempt recovery and schema migration do not. Pi Durable documents these responsibilities. | Real process death at each transition; an injected clock resumes a due phase without keeping a sleeping thread. |
 | Child execution recovery | [Subagents](../agent/ext/subagents.py) | Partial: bounded background threads, separate histories and approvals. Child membership, accepted follow-ups and activation outcomes are not a persistent scheduler. | Journal admission before dispatch; restart without duplicating an accepted child; identify uncertain external effects. |
 | Swarm dependency scheduling | [Board](../agent/ext/coordination.py), [Plan](../agent/ext/planning.py) | Partial: Board has revision-safe claims and publications; Plan has verified dependencies. They are separate mechanisms, with no combined worker scheduler. DSH Teams documents a shared DAG. | Two ready workers proceed independently; blocked tasks cannot be claimed; a failed prerequisite cannot release dependents. |
 | Worker failure and stale ownership | [coordination tests](../tests/test_coordination.py) | Partial: stale publication is rejected, but claims have no expiry or dead-worker recovery policy. A timeout alone cannot establish that an external effect did not happen. | Epoch/fencing evidence rejects a resumed old owner; explicit reconciliation handles unknown effects. |
-| Shared resource limits | [Budget](../agent/ext/observability.py), [tests](../tests/test_trajectory.py) | Partial: parent-run reported usage plus known summaries. Summaries can run before hooks; children and previous processes are outside its scope. | Atomic reservations across parent, summaries and children; settle/release/unknown outcomes cannot oversubscribe the declared scope. |
+| Shared resource limits | [Budget](../agent/ext/observability.py), [PR #37](https://github.com/fishmingyu/agent-infra-cookbook/pull/37) | Partial on baseline main. PR #37 adds persistent atomic reservations for parent, summary, child and retry dispatch, with unknown-usage recovery. Native decision client binding remains open. | Merge #31 then #37; bind native decisions and evaluate every client in the declared scope. Estimated reservations are not a hard billing ceiling. |
 | Cross-process traces | [Trace](../agent/ext/observability.py) | Partial: run-local preparation metadata and a configuration hash; no span/trace identity or parent carrier. Chord's source documents a distinct telemetry schema and carrier seam. | Correlate parent, worker and retry attempts without conflating shared-work links with parentage; bound untrusted carriers and keep IDs out of metric labels. |
 | Reversible extension lifetime | [hooks](../agent/loop.py), [MCP shutdown](../agent/mcp/server.py) | Partial: Python composition and explicit cleanup, without a plugin mount/unmount graph. DSH treats registrations as owned effects; Pi documents extension lifecycle hooks. | Unload during work removes future registrations and cleans owned resources exactly once. Only add this when an example needs dynamic unloading. |
 | Learned orchestration | [subagent example](../examples/10_subagents.py) | Absent: scripted delegation does not reproduce a trained swarm orchestrator such as PARL. | A declared live-model evaluation compares topology, outcomes, latency and total spend under equal limits. Training claims require a separate training experiment. |
@@ -64,6 +64,9 @@ recommendation. Each item has a separate owning layer and a testable stopping po
 2. **Reservations with a declared scope.** Model and summary dispatch need the
    same admission interface as child work. Persist reservation IDs if they survive
    a process. Distinguish reported, estimated, reserved and unknown usage.
+   [PR #37](https://github.com/fishmingyu/agent-infra-cookbook/pull/37) supplies the
+   reviewed chat/summary/child/retry slice; native decision binding remains a
+   separate acceptance requirement.
 3. **A composed swarm scheduler.** Join verified readiness with worker-bound
    claims and revision-safe publication. Add cancellation and stale-owner fencing
    before distributing work across processes. See the [swarm design](agent-swarms.md).
@@ -78,6 +81,14 @@ recommendation. Each item has a separate owning layer and a testable stopping po
    receives it. Add dynamic plugin machinery only for a concrete lifecycle need.
 
 ## Keep the comparison current
+
+[PR #31](https://github.com/fishmingyu/agent-infra-cookbook/pull/31) now composes
+background and prefix summaries and has passed independent review and hosted
+tests. [PR #37](https://github.com/fishmingyu/agent-infra-cookbook/pull/37) adds a
+shared token ledger, per-HTTP-attempt observation, real process contention and
+crash tests, plus an interactive allowance/admission/dispatch figure. Both are
+pending merges. Neither the ledger nor a stable prefix proves provider cache
+hits, and neither supplies a hard billing ceiling or native decision admission.
 
 The first refresh found nine Pi commits after `c5d3978`, through `5131354`.
 The four originally cited contract files were unchanged in that delta. Review

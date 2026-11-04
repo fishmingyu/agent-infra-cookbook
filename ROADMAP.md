@@ -104,10 +104,10 @@ Pi Durable and DSH contracts. The [swarm guide](docs/agent-swarms.md) describes
 the target composition without claiming it already exists.
 
 - [x] Pin reviewed upstream sources and provide an offline display / explicit network change checker
-- [ ] Compose the background and prefix summary PRs around the same complete immutable request snapshot
+- [ ] Merge [PR #31](https://github.com/fishmingyu/agent-infra-cookbook/pull/31), which composes the background and prefix summaries around the same complete immutable request snapshot
 - [ ] Persist general task phases and sleep deadlines, with injected-clock and real process-restart tests
 - [ ] Journal child admission, activation outcomes and accepted follow-up messages before dispatch
-- [ ] Reserve and reconcile model, summary, decision and child usage within an explicit shared budget scope
+- [ ] Reserve and reconcile model, summary, decision and child usage within an explicit shared budget scope: chat/summary/child/retry implementation in [PR #37](https://github.com/fishmingyu/agent-infra-cookbook/pull/37); native decision binding remains open
 - [ ] Compose verified dependency readiness with worker claims, cancellation and stale-owner fencing
 - [ ] Persist effective request evidence and failed model attempts for reconstruction after restart
 - [ ] Correlate parent/child/retry traces across processes, with bounded carriers and links for shared work
