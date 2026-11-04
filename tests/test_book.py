@@ -1,4 +1,4 @@
-"""Book packaging preserves reference links while the browser course teaches the runtime contracts."""
+"""The book builds with the standard library, its links resolve, and the course points at real files."""
 
 import json
 from pathlib import Path
@@ -7,42 +7,97 @@ import subprocess
 
 import pytest
 
-from scripts import build_book
+from scripts import book_markdown, build_book
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_learning_packaging_preserves_the_introduction_anchors_and_nested_source_links(tmp_path, monkeypatch):
-    book = tmp_path / "book"
-    html = book / "html"
-    learn = book / "learn"
-    (html / "docs").mkdir(parents=True)
-    (html / "source" / "agent").mkdir(parents=True)
-    learn.mkdir()
-    (html / "index.html").write_text('<main><h1 id="quickstart">Original introduction</h1></main>')
-    (html / "docs" / "chapter.html").write_text(
-        '<main><a href="../index.html#quickstart">Setup</a></main>')
-    (html / "source" / "agent" / "index.html").write_text('<main>Source directory</main>')
-    (html / "searchindex-test.js").write_text(
-        'const urls=["index.html#quickstart","source/agent/index.html"];')
-    (html / "toc-test.js").write_text(
-        '<a href="index.html">Introduction</a><a href="source/agent/index.html">Source</a>')
-    (learn / "index.html").write_text('<main id="main">Learning path<a href="reference.html">Reference</a></main>')
-    (learn / "app.mjs").write_text('// course entry')
-    monkeypatch.setattr(build_book, "BOOK", book)
-    monkeypatch.setattr(build_book, "HTML", html)
+SAMPLE = """# Title with `code`
 
-    build_book.install_learning()
-    build_book.check()
+Intro with **bold**, *em*, `a | b`, a [link](other.md#part) and <tag> & co.
+It continues on a second line.
 
-    assert 'id="quickstart"' in (html / "reference.html").read_text()
-    assert 'href="../reference.html#quickstart"' in (html / "docs" / "chapter.html").read_text()
-    assert 'href="../index.html"' in (html / "docs" / "chapter.html").read_text()
-    assert 'href="../../index.html"' in (html / "source" / "agent" / "index.html").read_text()
-    assert '"reference.html#quickstart"' in (html / "searchindex-test.js").read_text()
-    assert '"source/agent/index.html"' in (html / "searchindex-test.js").read_text()
-    assert 'href="reference.html"' in (html / "toc-test.js").read_text()
-    assert 'href="source/agent/index.html"' in (html / "toc-test.js").read_text()
+## Title with `code`
+
+| Left | Right |
+| :--- | ---: |
+| `x \\| y` | [doc](other.md) |
+
+1. First item
+   continues here.
+2. Second item
+
+   A second paragraph.
+
+- [x] Done
+- [ ] Open
+
+```python
+def f():  # note
+    return "s"
+```
+"""
+
+
+def test_markdown_renders_the_subset_the_docs_use():
+    doc = book_markdown.render(SAMPLE, link=lambda url: url.replace(".md", ".html"))
+
+    assert [(h.level, h.id) for h in doc.headings] == [(1, "title-with-code"), (2, "title-with-code-1")]
+    assert doc.title == "Title with code"
+    assert ("<strong>bold</strong>, <em>em</em>, <code>a | b</code>, a "
+            '<a href="other.html#part">link</a> and &lt;tag&gt; &amp; co.') in doc.html
+    assert '<th style="text-align:left">Left</th><th style="text-align:right">Right</th>' in doc.html
+    assert '<td style="text-align:left"><code>x | y</code></td>' in doc.html
+    assert ("<ol><li>First item continues here.</li>"
+            "<li><p>Second item</p><p>A second paragraph.</p></li></ol>") in doc.html
+    assert '<li class="task"><input type="checkbox" disabled checked> Done</li>' in doc.html
+    assert '<li class="task"><input type="checkbox" disabled> Open</li>' in doc.html
+    assert '<span class="tok-kw">def</span> <span class="tok-def">f</span>():  <span class="tok-com"># note</span>' \
+        in doc.html
+    assert [h.text for h, _ in doc.sections] == ["Title with code", "Title with code"]
+    assert "A second paragraph." in doc.sections[1][1] and "return" not in doc.sections[1][1]
+
+
+def test_python_highlighting_keeps_the_code_and_falls_back_to_plain_text():
+    for code in ('x = f"{y}"  # done', "a < b", 'class A:\n    """Doc."""\n'):
+        assert book_markdown.plain(book_markdown.highlight_python(code)) == code
+    assert '<span class="tok-str">' in book_markdown.highlight_python('x = f"{y}"')
+    assert book_markdown.highlight_python("call(1,\n") == "call(1,\n"  # an unfinished call does not tokenize
+
+
+def test_the_book_builds_with_the_standard_library_and_every_local_link_resolves(tmp_path):
+    out = tmp_path / "html"
+    build_book.build(out)  # ends with check(), which raises on a broken local link, anchor or asset
+
+    assert (out / "index.html").read_text() == (ROOT / "book" / "learn" / "index.html").read_text()
+    assert 'id="quickstart"' in (out / "reference.html").read_text()
+    source = (out / "source" / "agent" / "loop.py.html").read_text()
+    assert 'id="L1"' in source and '<span class="tok-kw">import</span>' in source
+    index = json.loads((out / "search-index.json").read_text())
+    urls = {entry["url"] for entry in index}
+    assert "docs/phase8-durable.html#what-commits-when" in urls
+    assert "index.html#/lesson/loop/0" in urls
+    assert "source/agent/loop.py.html" in urls
+
+
+def test_a_link_to_a_file_without_a_page_fails_the_build():
+    design = ROOT / "docs" / "design.md"
+    link = build_book.linker(design, Path("docs/design.html"), {design: Path("docs/design.html")})
+
+    assert link("design.md#layers") == "design.html#layers"
+    assert link("https://example.com/notes.md") == "https://example.com/notes.md"
+    assert link("#layers") == "#layers"
+    with pytest.raises(ValueError, match="no book page for missing.md"):
+        link("missing.md")
+
+
+def test_the_check_reports_missing_pages_and_anchors(tmp_path):
+    (tmp_path / "a.html").write_text('<a href="b.html#here">b</a><a href="c.html">c</a><a href="b.html#there">b</a>')
+    (tmp_path / "b.html").write_text('<h2 id="there">B</h2>')
+
+    with pytest.raises(ValueError) as error:
+        build_book.check(tmp_path)
+    assert str(error.value).splitlines() == ["a.html: missing anchor b.html#here", "a.html: missing c.html"]
 
 
 def test_learning_questions_link_to_existing_implementation_and_reference_sources():

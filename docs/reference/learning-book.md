@@ -19,27 +19,48 @@ feedback. This reference describes how to maintain the implementation.
 | [scenes.css](../../book/learn/scenes.css) | Figure presentation and the `--fig-*` theme colours, preserved topology, expansion and inspection controls |
 | [app.mjs](../../book/learn/app.mjs) | Routes, accessible controls, experiment playback, feedback, notes, local progress and search |
 | [styles.css](../../book/learn/styles.css) | Responsive workbench layout, themes, focus and reduced-motion presentation |
-| [build_book.py](../../scripts/build_book.py) | The mdBook build, source appendix, course installation and link checks |
+| [build_book.py](../../scripts/build_book.py) | Reference and source pages in the course's frame, their navigation and search index, course installation and link checks |
+| [book_markdown.py](../../scripts/book_markdown.py) | Markdown to HTML for the subset the docs use, with GitHub heading ids, and Python highlighting |
+| [reference.css](../../book/learn/reference.css) | Reference reading column, outline, tables, code, source pages and search results |
+| [reference.mjs](../../book/learn/reference.mjs) | Reference theme switch, contents menu, search and the outline's current section |
 
 The browser course is a presentation layer outside `agent/`. Its experiments
 illustrate runtime contracts without importing or executing the Python package.
-The Python runtime remains standard-library-only. The course needs no frontend
-bundler, remote fonts, image service, API key or JavaScript package installation.
+The Python runtime remains standard-library-only, and so does the build. The
+course needs no frontend bundler, remote fonts, image service, API key or
+JavaScript package installation.
 
 ## Build contract
 
-`python3 scripts/build_book.py build` prepares Markdown and tracked source
-pages, installs the local Mermaid assets and builds mdBook. It then preserves
-the generated introduction as `reference.html` and installs the learning entry
-page as `index.html` with assets under `learn/`.
+`python3 scripts/build_book.py build` installs the learning entry page as
+`index.html` with its assets under `learn/`. The README becomes `reference.html`,
+the roadmap `roadmap.html`, this book's README `building.html`, and each
+`docs/*.md` the same path with `.html`. Each tracked source file becomes
+`source/<path>.html`, and each directory `source/<path>/index.html`.
 
-Links from reference chapters and their search index to the original
-introduction are rewritten to `reference.html`, retaining fragments such as
-`#quickstart`. Nested `source/.../index.html` directory pages keep their names.
-Every reference page gets a relative link back to the learning entry page.
+Each reference page uses the course's header and sidebar. The sidebar lists the
+parts and chapters of `book/SUMMARY.md`, then the source
+browser. Links in the Markdown are resolved against the original file and point
+at the page built from their target, keeping fragments such as `#quickstart`. A
+link to a file without a page fails the build. Heading ids follow GitHub's rule,
+so a fragment that works on GitHub works in the book. Python code is coloured
+with `tokenize`; a snippet that does not tokenize stays plain. A Mermaid block
+is shown as its source with a link to the page on GitHub, which draws it.
+
+The Markdown subset is what the docs use: headings, paragraphs, fenced code,
+tables with alignment, ordered, unordered and task lists whose items continue
+on the following lines, and inline code, links, bold and emphasis. Other syntax
+appears as written; extend [book_markdown.py](../../scripts/book_markdown.py)
+and its test before relying on it.
+
+`search-index.json` holds each section's heading and text, each question's
+title and summary, and each source file's path. A reference page loads it on
+the first search.
 
 The final check covers HTML paths, fragments, local assets and each question's
 reference/source paths. `check` performs the same validation without rebuilding.
+[test_book.py](../../tests/test_book.py) builds the whole book into a temporary
+directory, so the test suite, and with it CI, catches a broken link.
 `serve` reads the generated directory and binds `127.0.0.1:3000` by default;
 `--port` changes the port. Editing sources requires a rebuild, then a refresh.
 
