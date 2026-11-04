@@ -77,6 +77,12 @@ releases its HTTP connection, including when you stop reading early.
 
 ## Boundaries
 
+`Client(on_attempt=...)` admits each physical dispatch, including retries, before
+I/O. The optional [request journal](reference/request-evidence.md) freezes the
+final body for reconstruction and records transport outcomes independently of
+accounting. Observer failures propagate; only actual transport failures can
+trigger automatic retries. Streaming admission remains lazy until iteration.
+
 - The client uses the Chat Completions protocol. Native Anthropic Messages and
   Google GenerateContent endpoints require a different transport.
 - `load_env()` is explicit and reads `.env` from the current directory. Existing

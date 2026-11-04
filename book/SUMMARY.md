@@ -72,6 +72,7 @@
 
 
 - [Shared Model Allowances](../docs/reference/shared-budget.md)
+- [Request Reconstruction and Attempt Evidence](../docs/reference/request-evidence.md)
 - [Interactive Book](../docs/reference/learning-book.md)
 - [Roadmap](../ROADMAP.md)
 - [Build and Preview Locally](README.md)

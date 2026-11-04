@@ -80,6 +80,21 @@ This offline example runs real child agents against authored usage fixtures.
 The [reference](reference/shared-budget.md) covers the receipt states, storage
 failures, explicit host recovery and the limits of estimated admission control.
 
+### Could you reconstruct the request after a restart?
+
+The [request journal](reference/request-evidence.md) captures the final body after
+request hooks and client defaults. It keeps each physical retry in its own
+record within a logical call series, including denied and failed attempts.
+Its body reconstruction preserves JSON values and order; it is a separate audit
+channel rather than model-visible conversation history.
+
+![Final request capture, retries and independent accounting](assets/request-evidence.svg)
+
+Run `uv run python -m examples.33_request_evidence` for a hook-selected request,
+a real local HTTP retry and reconstruction after reopening. Transport completion,
+model-output validity and valid token accounting have separate meanings. A
+recording callback failure never causes a fresh HTTP request.
+
 ## Connect it
 
 ```python
