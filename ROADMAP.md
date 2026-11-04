@@ -70,7 +70,8 @@ Then, extending what Phase 5 started:
 - [x] Current guards and approval on rerun, immutable cached results, atomic batch publication
 - [x] Real subprocess crash tests and an interactive crash-window / recovery decision diagram
 - [x] [Task phases and scheduled resumptions](docs/reference/task-phases.md): JSON checkpoints, persistent deadlines, explicit bounded recovery and host reconciliation
-- [ ] Durable background children, model retry accounting and migrations
+- [x] [Persistent child membership, ordered follow-ups, activation outcomes and parent delivery](docs/reference/children.md), composed with bounded host dispatch and durable conversations
+- [ ] Owned child trees, automatic dispatch, model retry accounting and migrations
 
 ## Phases 9–16: Advanced mechanisms
 
@@ -95,7 +96,8 @@ Each phase doc's Boundaries section says what it leaves out.
 - [x] Text-only native Jev, pplx-decider and OpenAI request/response adapters, separate from generative chat
 - [x] Complete answer-space validation, refusal handling and host-owned probability/margin abstention
 - [x] Offline native-format examples and local HTTP tests; coverage, selective error, Brier and ECE reporting
-- [ ] Interactive decision/calibration experiments, multimodal inputs and held-out live-provider evaluation
+- [x] [Interactive probability and calibration experiment](book/learn/decision-calibration.html): authored gates, coverage/error and reliability plots, traffic reweighting and three native contract inspectors
+- [ ] Multimodal inputs and held-out live-provider evaluation
 - [x] Native decision shared-budget admission and persistent usage accounting, including cancelled and invalid responses
 - [ ] Durable decision outputs, request reconstruction and workflow continuation after restart
 

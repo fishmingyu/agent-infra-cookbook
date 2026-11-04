@@ -99,7 +99,7 @@ questions, a 12-question core route and 11 optional deep dives.
 | [4. Context](docs/phase4-context.md) | Conversation history, storage and compaction | `06_session`, `28_compaction` |
 | [5. Sandbox & safety](docs/phase5-safety.md) | Tool approval, address checks and sandboxed commands | `08_safety` |
 | [5. Evaluation](docs/phase5-evaluation.md) | Versioned tasks, repeated trials, pass rates and usage | `09_eval` |
-| [5. Subagents](docs/phase5-subagents.md) | Background child agents the parent starts, waits for and cancels | `10_subagents` |
+| [5. Subagents](docs/phase5-subagents.md) | Background delegation; persistent child/input identity, activation outcomes and parent delivery | `10_subagents`, `32_durable_children` |
 | [5. MCP client](docs/phase5-mcp.md) | MCP connections, lifecycle and on-demand tool-schema loading | `11_mcp`, `25_mcp_discovery` |
 | [6. Context engineering](docs/phase6-context-engineering.md) | Hooks that shape each request and tool call from the run's context; structured output; long-term memory | `12_context`, `13_output`, `14_memory` |
 | [7. Asynchronous tools](docs/phase7-async-tools.md) | Background execution, first-completion waiting and request-boundary result delivery | `15_async_tools` |
@@ -112,7 +112,7 @@ questions, a 12-question core route and 11 optional deep dives.
 | [14. Agent coordination](docs/phase14-coordination.md) | Bind worker identity, isolate drafts and compare revisions when publishing shared results. | `22_coordination` |
 | [15. Injection & authority](docs/phase15-capabilities.md) | Track untrusted data and enforce trusted identity and argument capabilities at execution. | `23_capabilities` |
 | [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade outcomes, share model allowances and reconstruct final request bodies and attempt evidence | `24_trajectory`, `29_shared_budget`, `33_request_evidence` |
-| [17. Decision models](docs/phase17-decisions.md) | Validate native Jev, pplx and OpenAI decisions; apply abstention and share admission with chat. | `26_decisions`, `30_decision_budget` |
+| [17. Decision models](docs/phase17-decisions.md) | Validate native decisions, share admission with chat and explore a probability/calibration lab | `26_decisions`, `30_decision_budget` |
 
 For the next mechanisms, read the [Pi / DSH gap audit](docs/frontier-harnesses.md)
 and [agent swarm design](docs/agent-swarms.md). They distinguish implemented

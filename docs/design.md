@@ -10,6 +10,13 @@ they do not execute Python tools or provide evidence about a live model. The
 reference book and linked source remain available beside each question. See
 the [book reference](reference/learning-book.md) for packaging and local state.
 
+The [decision probability lab](../book/learn/decision-calibration.html) keeps
+policy selection, labeled evaluation and tool authority separate. Its authored
+fixture drives live threshold/margin gates and diagnostic SVG plots; public
+Python `ChoicePolicy`, `evaluate_choices`, native encoders and parsers pin the
+browser calculations. Protocol selection changes serialization, not simulated
+model quality. Missing denominators remain unmeasured.
+
 ## Layers and ownership
 
 The package is laid out by layer, and each layer imports only from the ones
@@ -47,7 +54,7 @@ tools and its `inbox`.
 | Context | Validated conversation storage, and the view the model is sent, with summaries of older turns | [context/](../agent/context/) |
 | Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events; the `Request` that hooks change and the tool calls they refuse or rewrite | [loop.py](../agent/loop.py) |
 | Runtime | What stays the same between runs, and per run the loop, its session and context control | [runtime.py](../agent/runtime.py) |
-| Extensions | Background subagents and tools; versioned evaluation; memory and discovery; verified plans and programs; durable approvals and phases; worker coordination, capabilities, budgets and request evidence | [ext/](../agent/ext/) |
+| Extensions | Background subagents and tools; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases and child/input journals; worker coordination, capabilities, budgets and request evidence | [ext/](../agent/ext/) |
 | Presentation | Assembling an agent from options, terminal input, commands and event rendering | [cli.py](../agent/cli.py) |
 
 Tool handlers contain task-specific behavior. The loop calls the registry without
@@ -106,6 +113,14 @@ does not recover work automatically; interrupted phases require explicit host
 recovery and original/current replay consent. Version mismatches block dispatch.
 It can compose `DurableSession.submit/resume` without changing the loop, but the
 two journals do not share a transaction or reconstruct lost model attempts.
+
+The [child journal](reference/children.md) separates persistent membership from
+each activation. Accepted inputs queue before host dispatch. Each activation
+uses its `DurableSession`; its outcome and parent outbox entry commit together
+under a revision fence. The parent inbox uses structured notice ids and durable
+session history as acknowledgment evidence. Reads never dispatch work. The host
+owns bounded scheduling, current run context and stopping old invocations before
+recovery; journal fencing cannot stop external effects.
 
 ## Three views of one run
 
@@ -210,6 +225,7 @@ transaction, and neither replays a failed audit write automatically.
 | Recover durable tools | `DurableSession.submit(request_id, prompt)`, then `resume(agent)` | Journal intent and checked results; reuse cached output, retry only replay-safe attempts; preserve input admission and whole history atomically; one owner, no external exactly-once guarantee |
 | Resume a scheduled task phase | `DurableTasks`, host-installed `Workflow`, `Continue` and `Complete` | Persist phase state and deadline; explicit one-phase advance, bounded safe recovery and revision-fenced host reconciliation; no timer daemon or child ownership |
 | Reconstruct final model request bodies | `RequestJournal.observer(...)` as a supported client's `on_attempt` | Persist body and attempt evidence before dispatch; keep physical retries in a logical series; separate transport facts from usage validation and recover without replay |
+| Persist a child's accepted work and results | `ChildJournal`, `ChildDefinition`, bounded host dispatch, `inbox(parent_session)` | Stable membership, ordered inputs and one active input per child; conservative recovery and revisioned outcomes; acknowledge outbox ids after durable parent storage |
 | Change startup settings | Pass constructor arguments or `Agent.from_files()` overrides | Explicit values replace defaults; file loading is opt-in |
 
 The current transport speaks Chat Completions. Supporting another native protocol
