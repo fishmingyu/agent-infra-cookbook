@@ -205,6 +205,22 @@ all without leaving the chat, and exiting cancels them too.
 - A child cannot be sent further messages, the parent cannot hand the
   conversation over, and a child never sees the parent's history.
 
+## Which parts of a child should survive a process restart?
+
+The separate [child journal](reference/children.md) persists membership,
+accepted follow-ups and activation outcomes. It admits work before a bounded
+host dispatch, keeps each child's input queue ordered and resumes its
+`DurableSession`. Outcome and parent outbox insertion commit together;
+structured notice ids acknowledge delivery only after parent session storage.
+Unknown unsafe effects remain uncertain until host reconciliation.
+
+![Child identity, input queue, activations and parent delivery](assets/durable-children.svg)
+
+Run `uv run python -m examples.32_durable_children` for concurrent offline
+children and a follow-up resumed after reopening. The host supplies its
+executor, current context and cancellation. Persistent identity and live
+execution have separate lifetimes; ordinary `Subagents` threads are not restored.
+
 ## Design notes
 
 These projects were read on 2026-10-19 at the commits shown:

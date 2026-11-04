@@ -69,7 +69,9 @@ Then, extending what Phase 5 started:
 - [x] Deduplicated input admission; original/current replay consent and bounded attempt recovery
 - [x] Current guards and approval on rerun, immutable cached results, atomic batch publication
 - [x] Real subprocess crash tests and an interactive crash-window / recovery decision diagram
-- [ ] Generic task phases, durable background children, sleeps, model retry accounting and migrations
+- [x] [Task phases and scheduled resumptions](docs/reference/task-phases.md): JSON checkpoints, persistent deadlines, explicit bounded recovery and host reconciliation
+- [x] [Persistent child membership, ordered follow-ups, activation outcomes and parent delivery](docs/reference/children.md), composed with bounded host dispatch and durable conversations
+- [ ] Owned child trees, automatic dispatch, model retry accounting and migrations
 
 ## Phases 9–16: Advanced mechanisms
 

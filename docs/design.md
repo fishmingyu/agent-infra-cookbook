@@ -47,7 +47,7 @@ tools and its `inbox`.
 | Context | Validated conversation storage, and the view the model is sent, with summaries of older turns | [context/](../agent/context/) |
 | Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events; the `Request` that hooks change and the tool calls they refuse or rewrite | [loop.py](../agent/loop.py) |
 | Runtime | What stays the same between runs, and per run the loop, its session and context control | [runtime.py](../agent/runtime.py) |
-| Extensions | Background subagents and tools; versioned task and environment evaluation; retrieval memory; discovery; verified plans; bounded programs; durable approvals; worker coordination and capabilities | [ext/](../agent/ext/) |
+| Extensions | Background subagents and tools; versioned evaluation; retrieval memory; discovery; verified plans; bounded programs; durable approvals, task phases and child/input journals; worker coordination and capabilities | [ext/](../agent/ext/) |
 | Presentation | Assembling an agent from options, terminal input, commands and event rendering | [cli.py](../agent/cli.py) |
 
 Tool handlers contain task-specific behavior. The loop calls the registry without
@@ -97,6 +97,23 @@ response. Session publication atomically retires the pending checkpoint. A
 recovered dispatch rebuilds current request policy and retains the original
 offered capability boundary. The extension never reaches into loop or session
 private state. External effects remain a separate transaction.
+
+The [phase journal](reference/task-phases.md) lives beside that tool journal in
+the extension layer. It persists JSON phase state, deadlines, revisions and
+results. The host invokes one phase at a time; the callback runs after a durable
+running claim and outside the transaction. A sleep ends the invocation. Reopen
+does not recover work automatically; interrupted phases require explicit host
+recovery and original/current replay consent. Version mismatches block dispatch.
+It can compose `DurableSession.submit/resume` without changing the loop, but the
+two journals do not share a transaction or reconstruct lost model attempts.
+
+The [child journal](reference/children.md) separates persistent membership from
+each activation. Accepted inputs queue before host dispatch. Each activation
+uses its `DurableSession`; its outcome and parent outbox entry commit together
+under a revision fence. The parent inbox uses structured notice ids and durable
+session history as acknowledgment evidence. Reads never dispatch work. The host
+owns bounded scheduling, current run context and stopping old invocations before
+recovery; journal fencing cannot stop external effects.
 
 ## Three views of one run
 
@@ -181,6 +198,8 @@ The checks are in [test_loop.py](../tests/test_loop.py),
 | Delegate to other agents | `Subagent` entries in `Subagents`, connected as `Agent(tools=[*tools, *subagents.tools()], inbox=subagents.finished)` | Give each child what it needs in its task; make shared tools safe to call from several threads; pass `approve` to ask about children's calls from the parent's thread; `close()` when done |
 | Overlap tools with inference | `AsyncTools(tools)`, its `tools()` in the parent registry and `finished` as `Agent.inbox` | Preserve original approval and guards before dispatch; consume task receipts and completion notices separately; filter completions, respect dependencies and close the pool; no native token interruption |
 | Recover durable tools | `DurableSession.submit(request_id, prompt)`, then `resume(agent)` | Journal intent and checked results; reuse cached output, retry only replay-safe attempts; preserve input admission and whole history atomically; one owner, no external exactly-once guarantee |
+| Resume a scheduled task phase | `DurableTasks`, host-installed `Workflow`, `Continue` and `Complete` | Persist phase state and deadline; explicit one-phase advance, bounded safe recovery and revision-fenced host reconciliation; no timer daemon or child ownership |
+| Persist a child's accepted work and results | `ChildJournal`, `ChildDefinition`, bounded host dispatch, `inbox(parent_session)` | Stable membership, ordered inputs and one active input per child; conservative recovery and revisioned outcomes; acknowledge outbox ids after durable parent storage |
 | Change startup settings | Pass constructor arguments or `Agent.from_files()` overrides | Explicit values replace defaults; file loading is opt-in |
 
 The current transport speaks Chat Completions. Supporting another native protocol

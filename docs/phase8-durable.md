@@ -136,7 +136,8 @@ prevent semantic duplicates.
   do not blindly retry a tool after a journal write fails.
 - Only ordinary synchronous tools participate. This does not make `AsyncTools`
   threads or `Subagents` durable; a receipt is not their eventual output.
-- No arbitrary Python-stack continuation, generic task phases, persistent timers,
+- `DurableSession` does not own generic task phases or timers; use the separate
+  [phase journal](reference/task-phases.md) below. No arbitrary Python-stack continuation,
   queued multi-user inputs, forks, migrations or durable
   model retry accounting. Schema equality cannot detect changed handler semantics.
 - Streaming text remains speculative display. Validated tool intents and checked
@@ -146,3 +147,27 @@ prevent semantic duplicates.
   conversation identity and completion filters, and protect its database.
 
 [Phase 13](phase13-approvals.md) adds exact-call persistent approvals to this session.
+
+## Can a task sleep without keeping a process alive?
+
+The separate [phase journal](reference/task-phases.md) adds `Workflow`,
+`Continue`, `Complete` and `DurableTasks`. A phase commits a JSON checkpoint
+and optional wall-clock deadline, then returns. A later process calls `advance`
+when it is due; no sleeping thread or Python stack survives the interval.
+
+![Phase checkpoints, a process-free sleep and recovery decisions](assets/task-phases.svg)
+
+Run `uv run python -m examples.31_task_phases` for an offline agent calculation
+that checkpoints its answer, sleeps and completes after reopening. A crash
+between the conversation answer and phase checkpoint reuses the admitted answer
+without another request. Missing or mismatched definitions block execution.
+Interrupted phases require explicit host recovery, original and current replay
+consent, and an attempt below the limit; other effects remain uncertain until
+the host reconciles them. This adds bounded phase continuation alongside the
+tool journal. Durable child ownership and model-attempt reconstruction remain
+separate work.
+
+[Persistent child admission and outcomes](reference/children.md) compose this
+session with a child/input journal and parent outbox. `submission(request_id)`
+reads a completed input without admitting or executing work. Owned descendant
+trees and failed model-attempt reconstruction remain separate.

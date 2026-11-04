@@ -56,6 +56,8 @@ def prepare() -> None:
         BOOK / "README.md": SOURCE / "building.md",
         **{path: SOURCE / path.relative_to(ROOT) for path in (ROOT / "docs").rglob("*.md")},
     }
+    assets = {path: SOURCE / path.relative_to(ROOT) for path in (ROOT / 'docs' / 'assets').rglob('*')
+              if path.is_file() and not path.is_symlink()}
     tracked = subprocess.check_output(
         ["git", "ls-files", "-z", "--", *CODE_ROOTS], cwd=ROOT
     ).decode().split("\0")
@@ -68,11 +70,15 @@ def prepare() -> None:
     })
     targets = {
         **documents,
+        **assets,
         **{path: SOURCE / "source" / f"{path.relative_to(ROOT)}.md" for path in files},
         **{path: SOURCE / "source" / path.relative_to(ROOT) / "index.md" for path in directories},
     }
     for original, destination in documents.items():
         write(destination, rewrite(original.read_text(encoding="utf-8"), original, destination, targets))
+    for original, destination in assets.items():
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(original, destination)
     for path in files:
         text = path.read_text(encoding="utf-8")
         fence = "`" * max(3, max((len(m[0]) for m in re.finditer(r"`+", text)), default=0) + 1)
