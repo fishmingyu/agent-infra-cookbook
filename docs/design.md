@@ -17,6 +17,12 @@ Python `ChoicePolicy`, `evaluate_choices`, native encoders and parsers pin the
 browser calculations. Protocol selection changes serialization, not simulated
 model quality. Missing denominators remain unmeasured.
 
+The [dispatch replay](../book/learn/swarm-dispatch.html) keeps presentation out
+of the runtime: a generator invokes public Board, Swarm and ChildJournal APIs
+with authored local replies and normalizes the committed checkpoints. The
+browser selects validated edges and no-change probes; it grants no tool
+authority, executes no model call and invents no billing usage.
+
 ## Layers and ownership
 
 The package is laid out by layer, and each layer imports only from the ones
@@ -54,7 +60,7 @@ tools and its `inbox`.
 | Context | Validated conversation storage, immutable branch ancestry, source-bound handoffs, and the model view with summaries of older turns | [context/](../agent/context/) |
 | Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events; the `Request` that hooks change and the tool calls they refuse or rewrite | [loop.py](../agent/loop.py) |
 | Runtime | What stays the same between runs, and per run the loop, its session and context control | [runtime.py](../agent/runtime.py) |
-| Extensions | Background subagents and tools; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals and native decision results; worker coordination, capabilities, budgets, request evidence and durable trace carriers | [ext/](../agent/ext/) |
+| Extensions | Background subagents and tools; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals and native decision results; verified swarm dispatch, worker coordination, capabilities, budgets, request evidence and durable trace carriers | [ext/](../agent/ext/) |
 | Presentation | Assembling an agent from options, terminal input, commands and event rendering | [cli.py](../agent/cli.py) |
 
 Tool handlers contain task-specific behavior. The loop calls the registry without
@@ -146,6 +152,15 @@ untrusted. Resume and compaction use the canonical conversation's meaningful
 tail, so notes neither create a new turn nor hide the latest completed answer.
 Branch-summary usage lives on its explicit job and configured ledger, not an
 unrelated generative Run. Current authority and environment state remain host-owned.
+
+The [swarm dispatch bridge](reference/swarm-dispatch.md) owns fixed persistent
+worker reservations and dispatch identities. It consumes public Board readiness,
+claim/publication receipts and ChildJournal admission/activation. Each cross-log
+handoff is recoverable without a distributed transaction. Model context contains
+frozen task/dependency evidence; model output cannot grant publication authority.
+The Board alone verifies and releases dependencies. Cancellation/expiry do not
+free slots; started work needs explicit recovery after its owner stops. Replay
+intersects enclosing task, frozen dispatch and original/current child consent.
 
 ## Three views of one run
 
@@ -264,6 +279,7 @@ transaction, and neither replays a failed audit write automatically.
 | Preserve native decision results | `DecisionJournal`, `DecisionDefinition` and native complete-body capture | Freeze input/taxonomy; save raw response before observers; recover under a revision fence without replaying known outputs; keep usage reconciliation and tool authority separate |
 | Persist a child's accepted work and results | `ChildJournal`, `ChildDefinition`, bounded host dispatch, `inbox(parent_session)` | Stable membership, ordered inputs and one active input per child; conservative recovery and revisioned outcomes; acknowledge outbox ids after durable parent storage |
 | Trace cold workers and physical attempts | `TraceJournal`, `TraceHook` and a wrapped `on_attempt` observer | Save parent carriers before new child admission; bind retries to one logical series; keep shared-work links distinct; trace recovery never replays work or settles budgets |
+| Dispatch verified dependent work | `Swarm` over `Board` and `ChildJournal` | Persistent slot capacity, recoverable claim/admission/publication receipts and exact child inputs; join before release, intersect replay consent and keep unknown effects blocked |
 | Change startup settings | Pass constructor arguments or `Agent.from_files()` overrides | Explicit values replace defaults; file loading is opt-in |
 
 The current transport speaks Chat Completions. Supporting another native protocol

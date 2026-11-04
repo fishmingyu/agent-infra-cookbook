@@ -437,3 +437,11 @@ def swarm_chat(task, revision):
             'id': f'swarm-{len(results)}', 'type': 'function', 'function': {
                 'name': name, 'arguments': json.dumps(arguments)}}]}, 'finish_reason': 'tool_calls'}]})
     return respond
+
+
+def swarm_dispatch_chat(messages, **kwargs):
+    """Answer a dispatched source task from its frozen dependency evidence; the host publishes it."""
+    task = json.loads(next(message['content'] for message in messages if message['role'] == 'user'))
+    content = (' + '.join(row['content'] for row in task['dependencies']) if task['dependencies']
+               else {'a': 'Source A', 'b': 'Source B'}[task['task']])
+    return sequence_chat([content])(messages=messages, **kwargs)

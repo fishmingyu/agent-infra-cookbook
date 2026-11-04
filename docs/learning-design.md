@@ -1,5 +1,15 @@
 # Learning through questions
 
+The [durable dispatch replay](../book/learn/swarm-dispatch.html) starts with a
+lost publication return: must the model run again? Learners choose real host
+operation names and inspect three journals, persistent worker capacity and
+dependency readiness. Nine authored branches distinguish saved answers from
+interrupted inference, exact-call approval, verifier rejection, stale ownership
+and task-level replay vetoes. No-change probes explain why an attempted action
+did not advance. Python public-interface traces pin all 100 checkpoints; the
+browser replays them with source/comparison request counters and unmeasured
+billing usage. Back/reset are replay navigation, not undo semantics.
+
 The Agent Lab helps Python developers build a mental model before following a
 runtime's implementation. The entry point asks what makes a model an agent and
 lets the reader advance a proposed tool call into a simulated execution. The

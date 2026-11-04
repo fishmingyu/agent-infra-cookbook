@@ -266,7 +266,8 @@ function home() {
         <p><a href="learn/decision-calibration.html">Probability lab: can a stricter router make more mistakes? →</a></p>
         <p><a href="learn/branch-context.html">Branch lab: which history changes when a saved handoff arrives late? →</a><br>
           <a href="learn/interactive-inputs.html">Input lab: when can a new instruction take effect? →</a></p>
-        <p><a href="learn/swarm-recovery.html">Ownership lab: can a replaced worker still publish? →</a></p>
+        <p><a href="learn/swarm-dispatch.html">Dispatch lab: the artifact survived — must the model run again? →</a><br>
+          <a href="learn/swarm-recovery.html">Ownership lab: can a replaced worker still publish? →</a></p>
         <div class="path-choice" role="group" aria-label="Choose a learning route">
           ${[
             ["core", "Core route", `${core.length} questions · recommended first`],

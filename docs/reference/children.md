@@ -1,5 +1,12 @@
 # Durable children: admission, activations and delivery
 
+An enclosing [swarm dispatcher](swarm-dispatch.md) can call
+`activate(child, expected_input=id)` to bind work to its original queued input;
+it returns blocked if a later follow-up is now at the head. During recovery,
+`allow_replay=False` still collects a saved answer but leaves a lost activation
+uncertain. This lets an enclosing task veto replay even when the child itself
+permits it. Defaults preserve direct ChildJournal use.
+
 A background thread is gone after a restart. Which parts of its task should
 remain? Separate the child's identity and conversation, each accepted input,
 the attempts to execute it, and the outcome sent back to its parent.

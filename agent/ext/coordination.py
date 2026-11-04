@@ -15,6 +15,7 @@ import sqlite3
 import threading
 import time
 from typing import Callable
+import uuid
 
 from agent.errors import Cancelled
 from agent.tools.registry import Tool, cancel_requested
@@ -59,7 +60,19 @@ class Board:
                 PRIMARY KEY (task, revision));
             CREATE TABLE IF NOT EXISTS board_resolutions (
                 task TEXT, revision INTEGER, actor TEXT, retry INTEGER, PRIMARY KEY (task, revision));
+            CREATE TABLE IF NOT EXISTS board_identity (id TEXT PRIMARY KEY);
+            CREATE TABLE IF NOT EXISTS board_claim_receipts (
+                request TEXT PRIMARY KEY, task TEXT, worker TEXT, revision INTEGER);
+            CREATE TABLE IF NOT EXISTS board_publications (
+                task TEXT, claim_revision INTEGER, name TEXT, base_revision INTEGER, revision INTEGER, content TEXT,
+                PRIMARY KEY (task, claim_revision));
         ''')
+        with self._lock, self._db:
+            self._db.execute('BEGIN IMMEDIATE')
+            row = self._db.execute('SELECT id FROM board_identity').fetchone()
+            self.journal_id = row[0] if row else uuid.uuid4().hex
+            if row is None:
+                self._db.execute('INSERT INTO board_identity VALUES (?)', (self.journal_id,))
         for worker in workers:
             self.workspace(worker).mkdir(parents=True, exist_ok=True)
 
@@ -135,17 +148,28 @@ class Board:
         return {'name': name, 'revision': row[0], 'content': row[1]} if row else {
             'name': name, 'revision': 0, 'content': None}
 
-    def claim(self, worker, id, revision):
+    def claim(self, worker, id, revision, *, request_id=None):
         """Take a pending task at the revision the worker last read; returns {id, owner, revision} with the new
         revision, which publish() and release() need. A task that changed since, or is not pending, raises
         ValueError, so of concurrent claims one wins. Dependencies must be completed. A claim and its attempt
         record commit before this method returns; the host may then dispatch work using the returned revision.
+        An optional request_id stores a receipt atomically; repeating the same request returns the original
+        claim, even after it expires. Use check_claim before dispatch; a receipt is historical evidence.
         """
         self.workspace(worker)
         if type(revision) is not int or revision < 0:
             raise ValueError('revision must be a nonnegative integer')
+        if request_id is not None and (not isinstance(request_id, str) or not request_id.strip()):
+            raise ValueError('claim request id must be nonempty text')
         with self._lock, self._db:
             self._db.execute('BEGIN IMMEDIATE')
+            if request_id is not None:
+                previous = self._db.execute('SELECT task, worker, revision FROM board_claim_receipts '
+                                            'WHERE request = ?', (request_id,)).fetchone()
+                if previous is not None:
+                    if previous != (id, worker, revision + 1):
+                        raise ValueError('claim request id already names different work')
+                    return {'id': id, 'owner': worker, 'revision': revision + 1}
             if self._db.execute('''SELECT 1 FROM board_dependencies d JOIN board_tasks r ON r.id = d.required
                                   WHERE d.task = ? AND r.status != 'completed' ''', (id,)).fetchone():
                 raise ValueError('dependencies are not completed')
@@ -156,7 +180,30 @@ class Board:
             deadline = self._deadline()
             self._db.execute('INSERT INTO board_attempts VALUES (?, ?, ?, ?, ?, NULL)',
                              (id, revision + 1, worker, deadline, 'running'))
+            if request_id is not None:
+                self._db.execute('INSERT INTO board_claim_receipts VALUES (?, ?, ?, ?)',
+                                 (request_id, id, worker, revision + 1))
         return {'id': id, 'owner': worker, 'revision': revision + 1}
+
+    def claim_receipt(self, request_id):
+        """The original {id, owner, revision} for a named claim, or None; does not renew or authorize it."""
+        with self._lock:
+            row = self._db.execute('SELECT task, worker, revision FROM board_claim_receipts WHERE request = ?',
+                                   (request_id,)).fetchone()
+        return dict(zip(('id', 'owner', 'revision'), row)) if row else None
+
+    def check_claim(self, worker, id, revision):
+        """Read a current unexpired ownership claim; stale ownership or expiry raises ValueError."""
+        self.workspace(worker)
+        with self._lock:
+            return self._owned(worker, id, revision)
+
+    def publication(self, id, claim_revision):
+        """The immutable publication receipt for a claim, or None, even after later artifact updates."""
+        with self._lock:
+            row = self._db.execute('SELECT name, base_revision, revision, content FROM board_publications '
+                                   'WHERE task = ? AND claim_revision = ?', (id, claim_revision)).fetchone()
+        return dict(zip(('name', 'base_revision', 'revision', 'content'), row)) if row else None
 
     def _now(self):
         value = self.clock()
@@ -252,6 +299,8 @@ class Board:
             self._db.execute("UPDATE board_tasks SET status = 'completed', revision = revision + 1 WHERE id = ?", (id,))
             self._db.execute("UPDATE board_attempts SET status = 'completed' WHERE task = ? AND revision = ?",
                              (id, revision))
+            self._db.execute('INSERT INTO board_publications VALUES (?, ?, ?, ?, ?, ?)',
+                             (id, revision, name, base_revision, base_revision + 1, content))
         return {'id': id, 'artifact': name, 'revision': base_revision + 1}
 
     def release(self, worker, id, revision):

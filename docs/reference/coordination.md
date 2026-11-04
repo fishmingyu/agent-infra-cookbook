@@ -1,5 +1,14 @@
 # Agent coordination reference
 
+`Board.journal_id` identifies the persistent board across reopen. Optional
+`claim(..., request_id=...)` commits a deduplicated historical receipt with its
+claim; `claim_receipt(id)` reads it and `check_claim(worker, task, revision)`
+separately verifies current unexpired authority. `publication(task, claim_revision)`
+retains the exact artifact name, base, published revision and content even after
+later artifact updates. Receipts share their claim/publication transaction.
+The [dispatch bridge](swarm-dispatch.md) uses them to recover lost returns across
+the Board and child journals without repeating a completed model call.
+
 The [phase guide](../phase14-coordination.md) develops the learning question.
 
 ## Interface and state

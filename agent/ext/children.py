@@ -323,12 +323,14 @@ class ChildJournal:
                 'models': list(ran.models) if ran is not None else None,
                 'compactions': list(ran.compactions) if ran is not None else None, 'messages': messages}
 
-    def recover(self, child, revision, *, actor, reason) -> dict:
+    def recover(self, child, revision, *, actor, reason, allow_replay=True) -> dict:
         """After joining the old owner, reuse its saved answer or fence a bounded safe retry; otherwise hold.
 
         The conversation and activation journal are separate transactions. An uncertain revision, including
         cancellation, may also collect a late committed answer but cannot automatically requeue. Missing usage
         stays unknown. No call here starts work, reopens cancellation or resolves a shared budget receipt.
+        An enclosing task policy may set allow_replay=False: saved answers are still collected, while a lost
+        activation stays uncertain even when the child definition itself permits replay.
         """
         self._actor(actor, reason)
         with self._connection() as db:
@@ -351,7 +353,7 @@ class ChildJournal:
                     record = self._record(child, claim, 'completed', admitted['answer'], None, None, session.get_items())
                     record['reconciliation_revision'] = item['revision']
         definition = self.definitions.get(member['name'])
-        safe = (item['status'] == 'active' and definition is not None
+        safe = (allow_replay and item['status'] == 'active' and definition is not None
                 and definition.version == member['version'] and definition.replay_safe
                 and item['replay_safe'] and item['attempts'] < self.max_attempts and not member['cancel_requested'])
         status = 'completed' if record else ('queued' if safe else 'uncertain')

@@ -385,3 +385,12 @@ def test_swarm_scheduling_example_recovers_admission_and_waits_for_verified_depe
         'read-only recovery: pending revision 2\nverified result: Source A + Source B\n'
         'attempt outcomes: expired, completed\neffect recovery: uncertain attempts 1\n'
         'external effect kept: True\n')
+
+
+def test_swarm_dispatch_example_reopens_reserved_slots_and_runs_verified_child_dag(capsys):
+    runpy.run_module('examples.34_swarm_dispatch', run_name='__main__')
+    assert capsys.readouterr().out == (
+        'reserved before dispatch: 2\nchildren before dispatch: 0\n'
+        'slots still held after reopen: 2\nverified task states: completed, completed, completed\n'
+        'dependency result: Source A + Source B\npersistent children: 3\n'
+        'released slots: 3\npublication receipts: 3\n')

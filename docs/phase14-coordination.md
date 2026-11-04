@@ -92,6 +92,27 @@ Read the [scheduling and recovery contract](reference/swarm-scheduling.md) for
 renewal, trusted reconciliation, cancellation and clocks. The host still owns
 dispatch and process cleanup; a task board is not an inbox or a model scheduler.
 
+## A ready task is not a running child
+
+Try the [dispatch and recovery lab](../book/learn/swarm-dispatch.html) before
+reading the mechanism. Choose how to recover a saved answer or publication,
+pause for an exact-call approval, and compare Board readiness with occupied
+worker capacity. The source-request counter is separate from the dependent
+comparison's requests; billing usage stays unmeasured.
+
+Predict what survives if the host stops after claiming a task but before
+creating its child. The [persistent dispatch bridge](reference/swarm-dispatch.md)
+reserves a stable dispatch identity, retains the claim receipt, then admits one
+exact child input. Two ready tasks may execute concurrently; their dependent
+starts only after both candidates pass the Board verifier.
+
+![Dispatch, Board and child commits with recovery boundaries](assets/swarm-dispatch.svg)
+
+Run `uv run python -m examples.34_swarm_dispatch`. It reopens two reserved slots
+before any child starts, then produces a verified join through durable children.
+A paused approval, unknown activation or failed verifier holds its slot and
+blocks dependencies. Cancellation and lease expiry do not prove a worker stopped.
+
 ## Reference and adaptation
 
 The [swarm guide](agent-swarms.md) explains the remaining composition:
@@ -110,7 +131,9 @@ from another system is attributed to this implementation.
 
 Draft directories are not OS isolation and path checks are not a defense against a concurrent hostile filesystem mutator.
 Claims are unleased by default; optional deadlines fence Board publication, not external effects or live processes.
-Recovery and dispatch are explicit host operations. No generic persistent child runtime or shared resource scheduler is supplied.
+Recovery and dispatch are explicit host operations. The dispatch bridge supplies
+single-host persistent worker reservations and child admission; cross-host execution
+ownership, owned descendant trees and learned orchestration remain open.
 
 Keep world-facing validation in tool handlers and backends. A diagram or scripted
 success does not establish live-model reliability. See [runtime design](design.md)
