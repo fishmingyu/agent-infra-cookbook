@@ -1,4 +1,4 @@
-"""Build or serve the local mdBook; fail on missing source links or generated HTML targets."""
+"""Build or serve the book: the Agent Lab, the reference chapters and the source pages. Fail on a broken local link."""
 
 import argparse
 from html.parser import HTMLParser
@@ -10,102 +10,284 @@ import shutil
 import subprocess
 from urllib.parse import unquote, urlsplit, urlunsplit
 
+try:  # imported as scripts.build_book
+    from .book_markdown import escape, highlight_python, render
+except ImportError:  # run as python3 scripts/build_book.py
+    from book_markdown import escape, highlight_python, render
 
 ROOT = Path(__file__).resolve().parents[1]
 BOOK = ROOT / "book"
-SOURCE = BOOK / "src"
 HTML = BOOK / "html"
-LINK = re.compile(r"(!?\[[^\]\n]*\]\()([^\s)]+)(\))")
+NAME = "Agent Infra Cookbook"
+REPOSITORY = "https://github.com/fishmingyu/agent-infra-cookbook"
 CODE_ROOTS = ("agent", "examples", "tests", "config", "evals", "scripts", "book/learn")
-LANGUAGES = {".py": "python", ".json": "json", ".md": "markdown", ".toml": "toml",
-             ".mjs": "javascript", ".js": "javascript", ".css": "css", ".html": "html", ".svg": "xml"}
+SOURCE_SUFFIXES = (".py", ".json", ".md", ".toml", ".mjs", ".js", ".css", ".html", ".svg")
+ICONS = {  # the Agent Lab's icon paths (book/learn/app.mjs)
+    "arrow": "M4 8h12m-5-5 5 5-5 5",
+    "external": "M6 3H3v10h10v-3M9 2h5v5M7 9l7-7",
+    "search": "m11 11 4 4M12 7a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z",
+    "chevron": "m6 3 5 5-5 5",
+    "moon": "M13 10A6 6 0 0 1 6 2a6 6 0 1 0 7 8Z",
+    "sun": "M8 1v1m0 12v1M1 8h1m12 0h1M3 3l1 1m8 8 1 1M3 13l1-1m8-8 1-1M11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
+    "menu": "M2 4h12M2 8h12M2 12h12",
+}
+
+
+# Applies a saved dark theme before the page paints, as the Agent Lab does.
+THEME = ('<script>try{if(JSON.parse(localStorage.getItem("agent-lab-theme-v1"))==="dark")'
+         'document.documentElement.dataset.theme="dark"}catch{}</script>')
+
+
+def icon(name: str, cls: str = "") -> str:
+    return (f'<svg class="icon {cls}" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" '
+            f'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+            f'<path d="{ICONS[name]}"/></svg>')
 
 
 def relative(target: Path, page: Path) -> str:
+    """A link from one output page to another; both are relative to the output directory."""
     return Path(os.path.relpath(target, page.parent)).as_posix()
 
 
-def rewrite(text: str, original: Path, page: Path, targets: dict[Path, Path]) -> str:
-    """Resolve Markdown links against the original file and map them to book pages."""
-    def replace(match: re.Match) -> str:
-        parts = urlsplit(match[2])
-        if parts.scheme or parts.netloc or not parts.path:
-            return match[0]
-        target = (original.parent / unquote(parts.path)).resolve()
-        if target not in targets:
-            raise ValueError(f"{original.relative_to(ROOT)}: no book target for {match[2]}")
-        link = urlunsplit(("", "", relative(targets[target], page), parts.query, parts.fragment))
-        return f"{match[1]}{link}{match[3]}"
-
-    return LINK.sub(replace, text)
-
-
-def write(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
-
-
-def prepare() -> None:
-    """Generate the tutorial and a source appendix from selected project files."""
-    if SOURCE.exists():
-        shutil.rmtree(SOURCE)
-    SOURCE.mkdir()
+def book_pages() -> tuple[dict[Path, Path], dict[Path, Path], dict[Path, Path]]:
+    """Map each document, tracked source file and source directory to its page in the output directory."""
     documents = {
-        ROOT / "README.md": SOURCE / "index.md",
-        ROOT / "ROADMAP.md": SOURCE / "roadmap.md",
-        BOOK / "README.md": SOURCE / "building.md",
-        **{path: SOURCE / path.relative_to(ROOT) for path in (ROOT / "docs").rglob("*.md")},
+        ROOT / "README.md": Path("reference.html"),
+        ROOT / "ROADMAP.md": Path("roadmap.html"),
+        BOOK / "README.md": Path("building.html"),
+        **{path: path.relative_to(ROOT).with_suffix(".html") for path in sorted((ROOT / "docs").rglob("*.md"))},
     }
-    tracked = subprocess.check_output(
-        ["git", "ls-files", "-z", "--", *CODE_ROOTS], cwd=ROOT
-    ).decode().split("\0")
-    files = sorted(
-        ROOT / name for name in tracked
-        if name and Path(name).suffix in LANGUAGES and not (ROOT / name).is_symlink()
-    )
-    directories = sorted({
-        parent for path in files for parent in path.parents if parent != ROOT and ROOT in parent.parents
-    })
-    targets = {
-        **documents,
-        **{path: SOURCE / "source" / f"{path.relative_to(ROOT)}.md" for path in files},
-        **{path: SOURCE / "source" / path.relative_to(ROOT) / "index.md" for path in directories},
-    }
-    document_targets = {**targets, **{path: SOURCE / 'learn' / path.name for path in files
-                        if path.parent == BOOK / 'learn' and path.suffix == '.html' and path.name != 'index.html'}}
-    for original, destination in documents.items():
-        write(destination, rewrite(original.read_text(encoding="utf-8"), original, destination, document_targets))
-    for path in files:
-        text = path.read_text(encoding="utf-8")
-        fence = "`" * max(3, max((len(m[0]) for m in re.finditer(r"`+", text)), default=0) + 1)
-        name = path.relative_to(ROOT).as_posix()
-        write(targets[path], f"# {name}\n\n{fence}{LANGUAGES[path.suffix]}\n{text.rstrip()}\n{fence}\n")
-    for directory in directories:
-        page = targets[directory]
-        children = sorted(path for path in targets if path.parent == directory and path != directory)
-        links = "\n".join(f"- [{path.name}]({relative(targets[path], page)})" for path in children)
-        write(page, f"# {directory.relative_to(ROOT).as_posix()}/\n\n{links}\n")
-    source_index = SOURCE / "source/index.md"
-    links = "\n".join(f"- [{name}/]({name}/index.md)" for name in CODE_ROOTS)
-    write(source_index, f"# Browse the Implementation\n\nRead-only project files from this checkout.\n\n{links}\n")
-    summary = rewrite((BOOK / "SUMMARY.md").read_text(), BOOK / "SUMMARY.md", SOURCE / "SUMMARY.md", targets)
-    summary += "\n# Implementation\n\n- [Browse the Implementation](source/index.md)\n"
+    tracked = subprocess.check_output(["git", "ls-files", "-z", "--", *CODE_ROOTS], cwd=ROOT).decode().split("\0")
+    files = sorted(ROOT / name for name in tracked
+                   if name and Path(name).suffix in SOURCE_SUFFIXES and not (ROOT / name).is_symlink())
+    directories = sorted({parent for path in files for parent in path.parents if ROOT in parent.parents})
+    sources = {path: Path("source") / f"{path.relative_to(ROOT).as_posix()}.html" for path in files}
+    folders = {path: Path("source") / path.relative_to(ROOT) / "index.html" for path in directories}
+    return documents, sources, folders
 
-    def add_directory(directory: Path, depth: int) -> str:
-        page = targets[directory].relative_to(SOURCE).as_posix()
-        entries = f"{'    ' * depth}- [{directory.name}/]({page})\n"
-        for child in sorted(path for path in targets if path.parent == directory):
-            if child.is_dir():
-                entries += add_directory(child, depth + 1)
-            else:
-                page = targets[child].relative_to(SOURCE).as_posix()
-                entries += f"{'    ' * (depth + 1)}- [{child.name}]({page})\n"
-        return entries
 
-    for name in CODE_ROOTS:
-        summary += add_directory(ROOT / name, 1)
-    write(SOURCE / "SUMMARY.md", summary)
-    print(f"Prepared {len(documents)} reading pages and {len(files)} source files.", flush=True)
+def linker(original: Path, page: Path, pages: dict[Path, Path]):
+    """Resolve a Markdown link against its original file and point it at that file's page."""
+    def link(url: str) -> str:
+        parts = urlsplit(url)
+        if parts.scheme or parts.netloc or not parts.path:
+            return url
+        target = (original.parent / unquote(parts.path)).resolve()
+        if target not in pages:
+            raise ValueError(f"{original.relative_to(ROOT)}: no book page for {url}")
+        return urlunsplit(("", "", relative(pages[target], page), parts.query, parts.fragment))
+    return link
+
+
+def navigation(pages: dict[Path, Path]) -> list[tuple[str, list[tuple[str, Path]]]]:
+    """The parts and chapters listed in book/SUMMARY.md, then the source browser."""
+    parts: list[tuple[str, list[tuple[str, Path]]]] = [("", [])]
+    for line in (BOOK / "SUMMARY.md").read_text(encoding="utf-8").splitlines():
+        if heading := re.match(r"#\s+(.+)", line):
+            if heading[1] != "Summary":
+                parts.append((heading[1], []))
+        elif entry := re.match(r"\s*(?:-\s+)?\[([^\]]+)\]\(([^)]+)\)", line):
+            target = (BOOK / entry[2]).resolve()
+            if target not in pages:
+                raise ValueError(f"book/SUMMARY.md: no book page for {entry[2]}")
+            parts[-1][1].append((entry[1], pages[target]))
+    parts.append(("Implementation", [("Browse the implementation", Path("source/index.html"))]))
+    return [part for part in parts if part[1]]
+
+
+def sidebar(nav, path: Path, root: str) -> str:
+    """The book's parts, with the current page's part open."""
+    current = next((part for part, entries in nav if any(target == path for _, target in entries)),
+                   "Implementation" if path.parts[0] == "source" else "")
+    groups = []
+    for part, entries in nav:
+        links = []
+        for name, target in entries:
+            state = ' class="ref-link current" aria-current="page"' if target == path else ' class="ref-link"'
+            links.append(f'<a{state} href="{root}{target.as_posix()}">{escape(name)}</a>')
+        if part:
+            opened = " open" if part == current else ""
+            groups.append(f'<details class="nav-group"{opened}><summary><h2>{escape(part)}</h2>{icon("chevron")}'
+                          f'</summary>{"".join(links)}</details>')
+        else:
+            groups.append(f'<div class="ref-intro">{"".join(links)}</div>')
+    return (f'<aside class="sidebar" aria-label="Reference contents"><nav class="lesson-nav ref-nav">{"".join(groups)}'
+            f'</nav><div class="sidebar-bottom"><a class="sidebar-source" href="{REPOSITORY}">Explore the source '
+            f'{icon("external")}</a></div></aside>')
+
+
+def outline(toc, github: str) -> str:
+    """The right column: this page's sections and its file on GitHub."""
+    parts = []
+    if toc:
+        parts.append("<p>On this page</p>")
+        parts += [f'<a class="toc-{level}" href="#{anchor}">{escape(text)}</a>' for level, anchor, text in toc]
+    if github:
+        parts.append(f'<a class="ref-github" href="{github}">View on GitHub {icon("external")}</a>')
+    return f'<aside class="ref-toc" aria-label="On this page">{"".join(parts)}</aside>' if parts else ""
+
+
+def pager(previous, following, root: str) -> str:
+    links = []
+    for kind, label, entry in (("previous", "Previous", previous), ("next", "Next", following)):
+        if entry:
+            name, target = entry
+            links.append(f'<a class="footer-{kind}" href="{root}{target.as_posix()}"><span>{label}</span>'
+                         f"<strong>{escape(name)}</strong></a>")
+        else:
+            links.append("<span></span>")
+    return f'<footer class="page-footer ref-pager">{"".join(links)}</footer>' if previous or following else ""
+
+
+def topbar(root: str) -> str:
+    """The Agent Lab's header, with Reference as the current tab."""
+    return f"""<header class="topbar">
+<a class="brand" href="{root}index.html" aria-label="The Agent Lab home"><span class="brand-mark">a<span>↗</span></span>
+<span>The Agent Lab<span class="brand-sub">BY AGENT INFRA COOKBOOK</span></span></a>
+<nav class="top-nav" aria-label="Main navigation"><a href="{root}index.html" class="top-link">Learn by doing</a>
+<a href="{root}reference.html" class="top-link active">Reference</a></nav>
+<div class="top-actions">
+<button class="search-button" data-action="search" aria-label="Search the reference">{icon("search")}
+<span>Search the reference</span><kbd>/</kbd></button>
+<button class="icon-button theme-button" data-action="theme" aria-label="Switch between light and dark">
+{icon("moon", "theme-moon")}{icon("sun", "theme-sun")}</button>
+<button class="icon-button mobile-menu" data-action="menu" aria-label="Show the contents" aria-expanded="false">
+{icon("menu")}</button>
+</div>
+</header>"""
+
+
+def page(path: Path, title: str, article: str, nav, crumbs: list[tuple[str, Path | None]],
+         toc=(), around=(None, None), github: str = "") -> str:
+    """A reference page in the Agent Lab's frame: its header, the book's parts and a reading column."""
+    root = "../" * (len(path.parts) - 1)
+    trail = icon("chevron").join(
+        f'<a href="{root}{target.as_posix()}">{escape(name)}</a>' if target not in (None, path)
+        else f"<span>{escape(name)}</span>" for name, target in crumbs)
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{escape(title if title == NAME else f'{title} — {NAME}')}</title>
+<link rel="icon" href="{root}learn/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{root}learn/styles.css">
+<link rel="stylesheet" href="{root}learn/reference.css">
+{THEME}
+<script type="module" src="{root}learn/reference.mjs"></script>
+</head>
+<body data-root="{root}">
+<a class="skip-link" href="#main">Skip to the reference</a>
+{topbar(root)}
+{sidebar(nav, path, root)}
+<main id="main" class="main ref-main" tabindex="-1">
+<div class="ref-layout">
+<article class="ref-article">
+<nav class="lesson-crumbs" aria-label="Breadcrumb">{trail}</nav>
+<div class="prose">
+{article}
+</div>
+{pager(*around, root)}
+</article>
+{outline(toc, github)}
+</div>
+</main>
+<dialog id="search-dialog" aria-labelledby="search-title"></dialog>
+</body>
+</html>
+"""
+
+
+def on_github(name: str, kind: str = "blob") -> str:
+    return f'<a href="{REPOSITORY}/{kind}/main/{name}">View on GitHub {icon("external")}</a>'
+
+
+def source_article(path: Path) -> str:
+    text = path.read_text(encoding="utf-8").rstrip("\n")
+    name = path.relative_to(ROOT).as_posix()
+    code = highlight_python(text) if path.suffix == ".py" else escape(text)
+    count = text.count("\n") + 1
+    gutter = "\n".join(f'<span id="L{n}">{n}</span>' for n in range(1, count + 1))
+    return (f'<h1 class="source-title"><code>{escape(name)}</code></h1>'
+            f'<p class="source-meta"><span>{count} lines, read-only from this checkout</span>{on_github(name)}</p>'
+            f'<div class="source-view"><pre class="source-gutter">{gutter}</pre>'
+            f'<pre class="source-code"><code>{code}</code></pre></div>')
+
+
+def build(out: Path = HTML) -> None:
+    """Write the Agent Lab, every reference and source page and the search index into out, then check its links."""
+    if out.exists():
+        shutil.rmtree(out)
+    (out / "learn").mkdir(parents=True)
+    for path in (BOOK / "learn").iterdir():
+        if path.is_file() and path.name != "index.html":
+            shutil.copy2(path, out / "learn" / path.name)
+    shutil.copy2(BOOK / "learn" / "index.html", out / "index.html")
+
+    documents, sources, folders = book_pages()
+    pages = {**documents, **sources, **folders}
+    # A chapter's link to a standalone experiment opens it; its source page still shows the HTML.
+    experiments = {path: Path("learn") / path.name for path in (BOOK / "learn").glob("*.html")
+                   if path.name != "index.html"}
+    nav = navigation(pages)
+    order = [entry for _, entries in nav for entry in entries]
+    part_of = {target: part for part, entries in nav for _, target in entries}
+    index = []
+
+    def write(path: Path, markup: str) -> None:
+        (out / path).parent.mkdir(parents=True, exist_ok=True)
+        (out / path).write_text(markup, encoding="utf-8")
+
+    for original, target in documents.items():
+        name = original.relative_to(ROOT).as_posix()
+        doc = render(original.read_text(encoding="utf-8"), linker(original, target, {**pages, **experiments}),
+                     f"{REPOSITORY}/blob/main/{name}")
+        title = doc.title or target.stem
+        position = next((i for i, (_, path) in enumerate(order) if path == target), None)
+        around = (None, None) if position is None else (
+            order[position - 1] if position > 0 else None, order[position + 1] if position + 1 < len(order) else None)
+        crumbs = [(NAME, Path("reference.html"))] + (
+            [(part_of[target], None)] if part_of.get(target) else [])
+        toc = [(h.level, h.id, h.text) for h in doc.headings if h.level in (2, 3)]
+        write(target, page(target, title, doc.html, nav, crumbs, toc, around, f"{REPOSITORY}/blob/main/{name}"))
+        for heading, text in doc.sections:
+            anchor = f"#{heading.id}" if heading and heading.level > 1 else ""
+            index.append({"page": title, "section": heading.text if heading and heading.level > 1 else "",
+                          "url": target.as_posix() + anchor, "text": text})
+
+    browse = [("Implementation", Path("source/index.html"))]
+    listed = {**sources, **folders}
+    for original, target in sources.items():
+        name = original.relative_to(ROOT).as_posix()
+        crumbs = browse + [(parent.name, folders[parent]) for parent in reversed(original.parents)
+                           if parent in folders]
+        write(target, page(target, name, source_article(original), nav, crumbs))
+        index.append({"page": "Source", "section": name, "url": target.as_posix(), "text": ""})
+    for directory, target in folders.items():
+        name = directory.relative_to(ROOT).as_posix()
+        children = sorted((path for path in listed if path.parent == directory),
+                          key=lambda path: (path not in folders, path.name))
+        items = "".join(f'<li><a href="{relative(listed[child], target)}">{escape(child.name)}'
+                        f'{"/" if child in folders else ""}</a></li>' for child in children)
+        crumbs = browse + [(parent.name, folders[parent]) for parent in reversed(directory.parents)
+                           if parent in folders]
+        write(target, page(target, f"{name}/", f'<h1 class="source-title"><code>{escape(name)}/</code></h1>'
+                           f'<p class="source-meta">{on_github(name, "tree")}</p><ul class="source-list">{items}</ul>',
+                           nav, crumbs))
+    roots = "".join(f'<li><a href="{name}/index.html">{name}/</a></li>' for name in CODE_ROOTS)
+    write(Path("source/index.html"), page(
+        Path("source/index.html"), "Browse the implementation",
+        f"<h1>Browse the implementation</h1><p>Read-only copies of the project's files from this checkout.</p>"
+        f'<ul class="source-list">{roots}</ul>', nav,
+        [(NAME, Path("reference.html")), ("Implementation", None)], around=(order[-2], None)))
+
+    course = json.loads((BOOK / "learn" / "curriculum.json").read_text(encoding="utf-8"))
+    for number, lesson in enumerate(course["lessons"], 1):
+        index.append({"page": f"Question {number:02}", "section": lesson["title"],
+                      "url": f"index.html#/lesson/{lesson['id']}/0", "text": lesson["summary"]})
+    write(Path("search-index.json"), json.dumps(index, ensure_ascii=False, separators=(",", ":")))
+    print(f"Built {len(documents)} reference pages and {len(sources)} source pages.", flush=True)
+    check(out)
 
 
 class Page(HTMLParser):
@@ -124,9 +306,9 @@ class Page(HTMLParser):
             self.links.append(values[attribute])
 
 
-def check() -> None:
-    """Check local HTML links, anchors and referenced assets in the built book."""
-    pages = {path.resolve(): Page(path) for path in HTML.rglob("*.html")}
+def check(out: Path = HTML) -> None:
+    """Check local links, fragments and assets in the built book, and each question's reference and source pages."""
+    pages = {path.resolve(): Page(path) for path in out.rglob("*.html")}
     failures = []
     checked = 0
     for path, page in pages.items():
@@ -134,22 +316,22 @@ def check() -> None:
             parts = urlsplit(link)
             if parts.scheme or parts.netloc:
                 continue
-            base = HTML if parts.path.startswith("/") else path.parent
+            base = out if parts.path.startswith("/") else path.parent
             target = base / unquote(parts.path).lstrip("/")
             target = target.resolve() if parts.path else path
             if target.is_dir():
                 target /= "index.html"
             checked += 1
             if not target.is_file():
-                failures.append(f"{path.relative_to(HTML)}: missing {link}")
+                failures.append(f"{path.relative_to(out)}: missing {link}")
             elif parts.fragment and target in pages and unquote(parts.fragment) not in pages[target].ids:
-                failures.append(f"{path.relative_to(HTML)}: missing anchor {link}")
-    curriculum = HTML / "learn" / "curriculum.json"
+                failures.append(f"{path.relative_to(out)}: missing anchor {link}")
+    curriculum = out / "learn" / "curriculum.json"
     if curriculum.exists():
         for lesson in json.loads(curriculum.read_text(encoding="utf-8"))["lessons"]:
             for link in (lesson["doc"], f"source/{lesson['source']}.html"):
                 checked += 1
-                if not (HTML / link).is_file():
+                if not (out / link).is_file():
                     failures.append(f"learning question {lesson['id']}: missing {link}")
     if failures:
         raise ValueError("\n".join(failures))
@@ -158,61 +340,14 @@ def check() -> None:
     print(f"Checked {len(pages)} HTML pages and {checked} local links/assets: OK", flush=True)
 
 
-def limit_themes() -> None:
-    """Keep only the built-in Light and Coal themes, labeling Coal as Dark."""
-    for path in HTML.rglob("*.html"):
-        text = re.sub(
-            r'<li role="none"><button[^>]+id="mdbook-theme-(?:default_theme|rust|navy|ayu)">[^<]*</button></li>',
-            "", path.read_text(encoding="utf-8"),
-        )
-        write(path, text.replace('id="mdbook-theme-coal">Coal</button>', 'id="mdbook-theme-coal">Dark</button>'))
-
-
-def install_learning() -> None:
-    """Use the interactive course as the entry page, retaining mdBook's introduction and reference pages."""
-    shutil.copy2(HTML / "index.html", HTML / "reference.html")
-    for path in HTML.rglob("*.html"):
-        def reference_link(match):
-            parts = urlsplit(match[1])
-            if (not parts.scheme and not parts.netloc and parts.path
-                    and (path.parent / parts.path).resolve() == (HTML / "index.html").resolve()):
-                target = urlunsplit(("", "", relative(HTML / "reference.html", path), parts.query, parts.fragment))
-                return f'href="{target}"'
-            return match[0]
-        target = relative(HTML / "index.html", path)
-        text = re.sub(r'href="([^"]*)"', reference_link, path.read_text(encoding="utf-8"))
-        write(path, text.replace("<main>", '<main><a class="learning-return" href="' + target
-                                + '">← Back to the interactive learning path</a>', 1))
-    for path in HTML.glob("searchindex*"):
-        if path.suffix in (".js", ".json"):
-            write(path, path.read_text(encoding="utf-8").replace('"index.html', '"reference.html'))
-    for path in HTML.glob("toc-*.js"):
-        write(path, path.read_text(encoding="utf-8").replace('href="index.html', 'href="reference.html'))
-    destination = HTML / "learn"
-    destination.mkdir(exist_ok=True)
-    for path in (BOOK / "learn").iterdir():
-        if path.is_file() and path.name != "index.html":
-            shutil.copy2(path, destination / path.name)
-    write(HTML / "index.html", (BOOK / "learn" / "index.html").read_text(encoding="utf-8"))
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("build", "serve", "check"))
     parser.add_argument("--port", type=int, default=3000)
     args = parser.parse_args()
-    if args.command == "check":
-        check()
-        return
     if args.command == "build":
-        prepare()
-        subprocess.run(["mdbook-mermaid", "install", str(BOOK)], cwd=ROOT, check=True)
-        init = BOOK / "mermaid-init.js"
-        write(init, init.read_text().replace("['ayu', 'navy', 'coal']", "['coal']")
-              .replace("['light', 'rust']", "['light']"))
-        subprocess.run(["mdbook", "build", str(BOOK)], cwd=ROOT, check=True)
-        limit_themes()
-        install_learning()
+        build()
+    elif args.command == "check":
         check()
     else:
         from functools import partial
