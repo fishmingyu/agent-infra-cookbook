@@ -19,7 +19,7 @@ Read [Phase 17](../phase17-decisions.md) for the teaching path and executable ex
 | `decision_request(provider, model, state, questions)` | Encode the common text-only subset into a native request dict; no network call. Provider is jev, pplx or openai. Empty model, empty questions, duplicate names or unsupported provider raise ValueError. |
 | `parse_decision(text, provider, questions)` | Require every named answer exactly once, the expected type and a consistent full distribution. Return Decision, or raise a shared API/ExtractionError. |
 | `DecisionClient(provider, model, api_key=None, endpoint=None, timeout=30, max_response_bytes=1000000, on_attempt=None)` | Explicit model; provider-specific credential and full endpoint defaults. HTTP(S) only, no embedded credentials or fragments; no redirects. Observer admission before dispatch; timeout bounds individual waits, not total elapsed time. |
-| `client.decide(state, questions, cancel=None)` | One JSON POST with no automatic retry; return Decision. Cancellation is cooperative before/after network I/O. No background thread or session write. |
+| `client.decide(state, questions, cancel=None, on_response=None, on_attempt=None)` | One JSON POST with no automatic retry. Complete-body capture precedes accounting, validation and post-I/O cancellation; both capture and observation are attempted on failure. A per-call observer replaces the configured observer for that invocation; wrappers must delegate it. |
 | `ChoicePolicy(min_probability=0.9, min_margin=0.2, fallback='review')` | Host configuration; select a validated choice only if its top probability and top-minus-runner-up margin pass. Ties and refusals abstain. No tool dispatch or permission change. |
 | `evaluate_choices(samples, policy, bins=10)` | Nonempty labeled `(Answer, truth)` pairs; return counts, coverage, accuracy, selective error, Brier and ECE. Uses answered examples for calibration and all examples for coverage/accuracy. |
 | `estimate_decision_input(body)` | Conservative native-body estimate, repeating shared evidence per question. No assumption of input sharing, tokenization or cache discounts. |
@@ -29,6 +29,12 @@ request is in flight. The parser is the trust boundary for provider output;
 the policy consumes validated Answer objects and does not type-check them again.
 
 ## Canonical result
+
+The [durable decision journal](decision-results.md) admits a frozen native
+request and captures each complete response before callbacks can stop its
+caller. Compatible saved results can be reused without another model request;
+missing responses require explicit bounded recovery. Native raw data retains
+predicate/score label types, refusal, model names and unknown usage.
 
 `Decision` retains the provider-reported `model` name, `answers` keyed by question
 name, the provider's `usage` object or `None`, and `raw` JSON data. Missing usage
@@ -154,7 +160,9 @@ recorded even when a provider's output pricing is zero. See the
 The ledger persists admission and usage state, not complete decision outputs,
 request reconstruction or workflow continuation. After a process crash, recover
 the active receipt as uncertain; do not replay the API call merely because its
-caller died. A durable decision-outcome journal remains separate work.
+caller died. The separate [decision journal](decision-results.md) saves complete
+native response bodies and validates recovered outputs. Its recovery never
+settles or releases a token receipt; accounting reconciliation stays explicit.
 
 ## Evaluation boundaries
 

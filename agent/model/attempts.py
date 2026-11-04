@@ -105,8 +105,13 @@ def record_error(receipt: AttemptReceipt | None, error: BaseException, *, http_s
                         http_status=http_status)
 
 
-def observed_call(dispatch: Callable[[], str], body: dict, observer: AttemptObserver | None, *, status=None) -> str:
-    """Admit, dispatch and record one complete-body request, preserving its raw response."""
+def observed_call(dispatch: Callable[[], str], body: dict, observer: AttemptObserver | None, *, status=None,
+                  on_response: Callable[[str], None] | None = None) -> str:
+    """Admit, dispatch, optionally capture the complete body, then record accounting/transport evidence.
+
+    Capture and observation are both attempted, preserving the first callback failure. A failed capture is
+    not a transport error or permission to retry a paid request. Existing callers omit on_response.
+    """
     receipt = begin_attempt(observer, body)
     try:
         raw = dispatch()
@@ -116,7 +121,16 @@ def observed_call(dispatch: Callable[[], str], body: dict, observer: AttemptObse
             code = error.status
         record_error(receipt, error, http_status=code)
         raise
-    record_response(receipt, raw, http_status=status() if status is not None else None)
+    first = None
+    for callback in (lambda: on_response(raw) if on_response is not None else None,
+                     lambda: record_response(receipt, raw, http_status=status() if status is not None else None)):
+        try:
+            callback()
+        except BaseException as error:
+            if first is None:
+                first = error
+    if first is not None:
+        raise first
     return raw
 
 

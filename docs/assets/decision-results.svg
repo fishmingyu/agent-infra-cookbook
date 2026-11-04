@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="920" viewBox="0 0 1280 920" role="img" aria-labelledby="title desc">
+  <title id="title">Save a native decision response before observation, validation and cancellation can stop its caller</title>
+  <desc id="desc">Immutable admission precedes native HTTP. A complete body returned by transport is captured with its hash before independent usage and outcome callbacks. Only validated results are reusable. After stopping an interrupted owner, parse a saved body without another request. Missing responses require original/current replay consent and bounded attempts, otherwise hold uncertainty. Cancellation stays closed; host policy and tool authority remain separate.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#52674b"/></marker>
+    <style>
+      text{font:16px Inter,system-ui,sans-serif;fill:#28312a}.small{font-size:13px;fill:#66705f}.label{font-size:12px;letter-spacing:1.2px;fill:#66705f}
+      .node{fill:#fffefa;stroke:#a8b39f;stroke-width:1.5}.commit{fill:#edf2e8;stroke:#52674b;stroke-width:1.5}
+      .route{fill:none;stroke:#52674b;stroke-width:1.6;marker-end:url(#arrow)}.recovery{stroke-dasharray:5 5}
+      .hold{fill:#f8efe4;stroke:#d6b99d}.divider{stroke:#d4dacd;stroke-dasharray:4 6}
+    </style>
+  </defs>
+  <rect width="1280" height="920" fill="#fffefa"/>
+  <text class="label" x="35" y="40">NATIVE DECISIONS / A RECEIVED RESPONSE IS A DURABLE BOUNDARY</text>
+  <text x="35" y="82" style="font-size:29px;font-weight:600">The response arrived. Must the model run again?</text>
+  <text class="small" x="35" y="113">Capture and observation are tried independently. A known body, validated result and action grant are separate facts.</text>
+  <path d="M35 137H1245" stroke="#cdd2c3"/>
+  <text class="label" x="35" y="165">NATIVE HTTP · OUTSIDE SQLITE</text>
+  <text class="label" x="450" y="165">DECISION JOURNAL · ONE FILE</text>
+  <text class="label" x="920" y="165">ACCOUNTING / REQUEST EVIDENCE</text>
+  <path class="divider" d="M395 177V590M865 177V590"/>
+  <rect class="commit" x="450" y="190" width="380" height="70" rx="6"/>
+  <text x="470" y="219">Admit identity + claim one attempt</text>
+  <text class="small" x="470" y="242">Freeze taxonomy, native body, policy and limits</text>
+  <path class="route" d="M450 225H400V310H355"/>
+  <rect class="node" x="35" y="290" width="320" height="80" rx="6"/>
+  <text x="55" y="319">POST → complete response body</text>
+  <text class="small" x="55" y="345">A local id is not provider deduplication</text>
+  <path class="route" d="M355 340H445"/>
+  <rect class="commit" x="450" y="290" width="380" height="80" rx="6"/>
+  <text x="470" y="319">Capture immutable raw body + hash</text>
+  <text class="small" x="470" y="345">Job may still be active when this commit survives</text>
+  <path class="route" d="M830 330H885V420H915"/>
+  <rect class="node" x="920" y="400" width="325" height="80" rx="6"/>
+  <text x="940" y="428">Usage + transport outcome</text>
+  <text class="small" x="940" y="452">Separate journal / allowance transactions</text>
+  <text class="small" x="940" y="471">Capture failure does not skip these callbacks</text>
+  <path class="route" d="M920 460H885V545H835"/>
+  <rect class="commit" x="450" y="510" width="380" height="80" rx="6"/>
+  <text x="470" y="539">Validate all answers → publish result</text>
+  <text class="small" x="470" y="565">Recheck cancellation after waiting for the write lock</text>
+  <text class="small" x="35" y="436">Crash after response capture?</text>
+  <text class="small" x="35" y="459">Stop the owner and inspect its saved body.</text>
+  <text class="small" x="35" y="505">Observer or parsing failure can stop the caller.</text>
+  <text class="small" x="35" y="528">A complete saved response remains evidence.</text>
+  <path class="route recovery" d="M35 330H18V610H295V640"/>
+  <path class="route recovery" d="M830 345H850V610H945V640"/>
+  <rect class="hold" x="35" y="645" width="530" height="120" rx="6"/>
+  <text x="55" y="674">No saved response: keep uncertainty explicit</text>
+  <text class="small" x="55" y="701">Bounded replay requires original AND current host consent.</text>
+  <text class="small" x="55" y="725">Stopping a process alone does not reconcile effects or request cost.</text>
+  <text class="small" x="55" y="749">Token reservations need their own recovery and trusted evidence.</text>
+  <rect class="commit" x="640" y="645" width="605" height="120" rx="6"/>
+  <text x="660" y="674">Saved body: validate the original typed evidence</text>
+  <text class="small" x="660" y="701">A known valid response needs no second POST to reproduce its answers.</text>
+  <text class="small" x="660" y="725">Predicate boolean keys and ordinal integer labels retain their types.</text>
+  <text class="small" x="660" y="749">Refusal remains refusal; missing usage remains unknown.</text>
+  <rect class="hold" x="35" y="810" width="1210" height="70" rx="6"/>
+  <text x="55" y="838">A recovered decision proposes a route. Current host policy, capabilities and tool approval still control execution.</text>
+  <text class="small" x="55" y="861">Cancellation does not reopen itself. A provider-reported model name is not serving-build attestation.</text>
+  <text class="label" x="35" y="906">AUTHORED CONTRACT DIAGRAM · THREE NATIVE FORMATS · NO LIVE QUALITY OR PERFORMANCE CLAIM</text>
+</svg>

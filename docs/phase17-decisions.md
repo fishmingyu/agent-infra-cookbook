@@ -6,6 +6,15 @@ probability distribution. The host keeps workflow and authority explicit.
 
 ## Predict before running
 
+A second failure to predict: the provider returned a complete decision, then
+the process stopped before its caller received the result. Must it pay for a
+new decision? The [durable result lesson](reference/decision-results.md) places
+an immutable response commit before accounting, validation and cancellation.
+A saved valid body can be parsed again without another model call; a missing
+response requires separately justified replay.
+
+![Durable native decision response and recovery boundaries](assets/decision-results.svg)
+
 Open the [interactive calibration experiment](../book/learn/decision-calibration.html) from the Agent Lab home page. Predict
 whether raising a threshold always lowers error, then inspect an authored
 probability gate, reliability diagram and coverage/error curve. It uses the
@@ -22,6 +31,10 @@ Neither result authorizes a refund. Routing and action approval have separate
 contracts.
 
 ## Run it offline
+
+The persistence companion is `uv run python -m examples.35_decision_results`.
+It restores Jev, pplx and OpenAI fixtures, recovers an observer failure without
+another HTTP request, and keeps a refused answer's missing usage unknown.
 
 After the [setup](../README.md#quickstart):
 
@@ -212,7 +225,9 @@ or permission to act; the policy and authority boundaries still apply.
 The client supports text, string choices and ordinal score levels. It checks
 whole native responses and bounds response bytes, refuses redirects and makes
 no implicit retries. It does not offer streaming, multimodal inputs, automatic
-question batching or a durable decision-outcome journal. Shared admission and
+question batching. The separate [decision journal](reference/decision-results.md)
+adds immutable admission, raw-response capture and explicit bounded recovery;
+it does not execute the selected workflow. Shared admission and
 usage accounting require an explicit observer bound to the intended scope.
 
 Cancellation is checked before and after I/O; a blocked socket remains bounded

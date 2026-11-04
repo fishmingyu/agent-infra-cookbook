@@ -340,3 +340,11 @@ def test_native_decision_budget_example_shares_chat_usage_and_accounts_cancelled
         'cancelled reply withheld; shared spent=340\n'
         'unknown decision usage blocks chat: True\n'
         'after host reconciliation: 430\n')
+
+
+def test_decision_results_example_restores_native_outputs_without_paid_replay(capsys):
+    runpy.run_module('examples.35_decision_results', run_name='__main__')
+    assert capsys.readouterr().out == (
+        'jev: billing; source requests=1\npplx: billing; source requests=1\nopenai: billing; source requests=1\n'
+        'response saved despite observer failure: True\nrecovered without another request: True\n'
+        'known usage: 320\nrefusal restored: review\nmissing usage stays unknown: True\n')

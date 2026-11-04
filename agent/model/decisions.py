@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 import json
 import math
 import os
-from typing import Iterable
+from typing import Callable, Iterable
 from urllib.parse import urlsplit
 from agent.errors import APIConnectionError, Cancelled, ConfigError, ExtractionError
 from agent.http import USER_AGENT, BoundedRequest, opener, translate_errors
@@ -241,12 +241,18 @@ class DecisionClient:
         self.timeout, self.max_response_bytes = timeout, max_response_bytes
         self.on_attempt = on_attempt
 
-    def decide(self, state: str, questions: Iterable[Question], *, cancel=None) -> Decision:
+    def decide(self, state: str, questions: Iterable[Question], *, cancel=None,
+               on_response: Callable[[str], None] | None = None,
+               on_attempt: AttemptObserver | None = None) -> Decision:
         """Evaluate the questions together; cancellation raises Cancelled and never fabricates an answer.
 
         The returned Decision owns response usage. An observer accounts even a
         cancelled or unusable response independently of generative Run usage.
         Missing or incomplete usage must not be treated as zero by the observer.
+        on_response captures the complete UTF-8 body before accounting, parsing and post-I/O cancellation.
+        Capture and accounting are independent: both run even when one fails, and the first failure propagates.
+        A per-call on_attempt replaces the configured observer for this invocation; wrappers must delegate
+        the configured observer to preserve its allowance/evidence policy. Neither hook changes a shared client.
         """
         questions = list(questions)
         body = decision_request(self.provider, self.model, state, questions)
@@ -279,8 +285,10 @@ class DecisionClient:
             except UnicodeDecodeError:
                 raise ExtractionError('decision response is not UTF-8') from None
 
-        sent = json.loads(request.data) if self.on_attempt is not None else body
-        raw = observed_call(dispatch, sent, observer_series(self.on_attempt), status=lambda: http_status)
+        observer = self.on_attempt if on_attempt is None else on_attempt
+        sent = json.loads(request.data) if observer is not None else body
+        raw = observed_call(dispatch, sent, observer_series(observer), status=lambda: http_status,
+                            on_response=on_response)
         result = parse_decision(raw, self.provider, questions)
         if cancel is not None and cancel.is_set():
             raise Cancelled('cancelled after a decision request; reconcile the billed attempt')
