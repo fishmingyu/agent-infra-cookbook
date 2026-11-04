@@ -359,3 +359,23 @@ def compaction_chat(started, release, requests):
         return json.dumps({"model": "offline", "choices": [{"message": {"role": "assistant", "content": text},
                            "finish_reason": "stop"}], "usage": usage})
     return respond
+
+
+def budget_chat(tokens, answer, *, gate=None):
+    """Authored usage for a real agent loop; an optional event pair holds one request in flight."""
+    def respond(**options):
+        if gate is not None:
+            started, release = gate
+            started.set()
+            if not release.wait(5):
+                raise RuntimeError('offline model request was not released')
+        return json.dumps({'model': 'offline', 'choices': [{'message': {'role': 'assistant', 'content': answer},
+            'finish_reason': 'stop'}], 'usage': {'prompt_tokens': tokens - 1, 'completion_tokens': 1,
+                                               'total_tokens': tokens}})
+    return respond
+
+
+def budget_stream(**options):
+    """Known partial usage followed by a dropped stream, with no terminal event."""
+    return iter(['data: ' + json.dumps({'choices': [{'index': 0, 'delta': {'content': 'partial'}}],
+                                       'usage': {'total_tokens': 30}}), ''])

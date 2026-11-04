@@ -46,6 +46,40 @@ recorded batch during recovery sends no request and is not checked. A stable
 configuration prefix is not evidence of a provider cache hit, and the budget is
 not a hard billing ceiling.
 
+### Can two workers spend the same tokens?
+
+Both read 800 remaining tokens. Each proposes a request estimated at 500.
+Checking each request against its own run permits both to dispatch. A shared
+reservation must decide which request owns those tokens before either can
+consume the same balance.
+
+Open the [shared-budget experiment](../book/learn/shared-budget.html). Predict
+the admission result, then step through the ledger. Change A's result from a
+complete 80-token response to an interrupted stream, an unstarted cancellation
+or a 900-token overrun. The figure separates allowance occupancy, SQLite state
+and actual provider dispatch. Its 48 combinations are checked against the
+Python ledger rather than treated as a model benchmark.
+
+`TokenLedger` supplies the shared scope. Bind `ledger.observer(label)` to
+`Client(on_attempt=...)` or `ScriptedClient(on_attempt=...)`. The model layer
+calls it before each physical attempt, including retries and background summary
+requests; no hook must recognize a summary by its text. Child clients must bind
+the same path, scope and allowance. Different scopes are different budgets.
+
+Complete usage charges actual tokens and returns unused reservations. An
+interrupted stream keeps its known lower bound and freezes admission. Later
+smaller or invalid usage cannot erase that bound. A trusted host reconciles
+unknown usage with evidence and a revision fence; a timer cannot prove zero
+cost. Actual usage can exceed the reservation and is recorded without clipping.
+
+```bash
+uv run python -m examples.29_shared_budget
+```
+
+This offline example runs real child agents against authored usage fixtures.
+The [reference](reference/shared-budget.md) covers the receipt states, storage
+failures, explicit host recovery and the limits of estimated admission control.
+
 ## Connect it
 
 ```python
@@ -71,7 +105,9 @@ from another system is attributed to this implementation.
 
 ## Boundaries
 
-No provider cache control, cache-hit inference, exact tokenizer, hard spending ceiling, global child-agent budget or automatic environment reset is implied. The application supplies reset/observation/graders and model-window configuration. Fixtures are not live model benchmarks.
+No provider cache control, cache-hit inference, exact tokenizer, hard spending ceiling or automatic environment reset is implied.
+A shared allowance requires explicit observer binding for every client; native decision API binding remains separate.
+The application supplies reset/observation/graders and model-window configuration. Fixtures are not live model benchmarks.
 
 Keep world-facing validation in tool handlers and backends. A diagram or scripted
 success does not establish live-model reliability. See [runtime design](design.md)

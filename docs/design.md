@@ -41,7 +41,7 @@ tools and its `inbox`.
 | Layer | Owns | Source |
 | --- | --- | --- |
 | Vocabulary | Error types; conversation entries (`notice`, `compaction`) and how they become chat messages; the shared HTTP opener and error map | [errors.py](../agent/errors.py), [messages.py](../agent/messages.py), [http.py](../agent/http.py) |
-| Model | HTTP requests and retries, response extraction, SSE accumulation, and `respond()`, which turns one request into one `Response` | [model/](../agent/model/) |
+| Model | HTTP requests and retries, per-attempt observation, response extraction, SSE accumulation, and `respond()`, which turns one request into one `Response` | [model/](../agent/model/) |
 | Tools | Schemas, approval, argument decoding and bounded results; the web tools and their address checks; `run_command` and its sandboxes | [tools/](../agent/tools/) |
 | MCP | The protocol client: the handshake, requests matched by id, timeouts, cancellation and restarts; the stdio and Streamable HTTP transports; OAuth; `.mcp.json`; a server's tools as registry tools, kept current, its resources and prompts | [mcp/](../agent/mcp/) |
 | Context | Validated conversation storage, and the view the model is sent, with summaries of older turns | [context/](../agent/context/) |
@@ -223,12 +223,25 @@ start a child run with its own hooks and record when background orchestration is
 | Coordination | Bound workers, independent drafts, task/artifact revision checks and atomic publication/completion |
 | Capabilities | Trusted context chooses authority; argument checks precede effects; provenance is not enforcement |
 | Evaluation | Run-local audit, JSON environment snapshots after cleanup, independent graders and explicit usage estimates |
+| Shared allowance | SQLite scope, atomic pre-dispatch reservations, cumulative usage lower bounds and revision-fenced host reconciliation; [budget.py](../agent/ext/budget.py) |
 
 `Run.audit` contains control metadata separate from context/history. Model-visible
 conversation batches remain complete. Trial records may retain this audit and
 application-observed environment state; grader errors remain errors. A stable
-configuration-prefix hash does not prove provider cache use. Parent-invocation
-budgets include known summary usage, not unresolved children or earlier processes.
+configuration-prefix hash does not prove provider cache use. The run-local
+`Budget` hook includes known summaries but not unresolved children or earlier
+processes. `TokenLedger` instead owns a persistent scope shared by explicitly
+bound clients. The model layer's `on_attempt` callback admits each physical
+dispatch, including retries, without importing budget policy. Raw request
+messages and keys do not enter the ledger. Summary usage is charged when its
+request finishes, independently of later collection into `Run.compactions`.
+
+An unstarted reservation may be released; started or incomplete requests retain
+uncertainty until trusted host reconciliation. Streaming observations persist
+their highest valid lower bound; contradictory reports cannot reduce it. Host
+recovery advances the receipt revision before any new resolution. Receipt
+fencing protects the ledger, not an already running provider. Admission uses
+estimates, so actual usage above a reservation remains recorded in full.
 
 ## Lessons from DSH and Pi
 

@@ -92,6 +92,7 @@ Each phase doc's Boundaries section says what it leaves out.
 ## Next runtime work
 
 - [x] [Compose background and prefix summaries](docs/phase4-context.md#reuse-the-prompt-cache-for-summaries) around the same immutable request snapshot, including fallback usage and cancellation.
-- [ ] Reserve and reconcile model, summary and child-agent usage before dispatch, with an explicit shared budget scope.
+- [x] [Reserve and reconcile model, summary and child-agent usage](docs/reference/shared-budget.md) before dispatch, including HTTP retries, with an explicit shared budget scope.
+- [ ] Bind native decision API clients to the same shared reservation and usage-observation protocol.
 - [ ] Add durable scheduled resumptions and task phases with an injected clock and real process-restart tests.
 - [ ] Journal child-task admission and outcomes so recovery distinguishes known completion from an unknown external effect.
