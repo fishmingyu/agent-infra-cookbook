@@ -122,6 +122,23 @@ or account for a lost model attempt. Existing tool-journal replay rules still
 govern external tools. Label a whole phase replay-safe only when every nested
 effect is safe to revisit or is protected by durable idempotency/reconciliation.
 
+## Dispatch a background phase
+
+The [phase scheduler](phase-scheduler.md) supplies persistent shared worker
+reservations and bounded off-thread dispatch. Its task factory opens a fresh
+connection for each worker. `advance(..., expected_revision=...,
+invocation_id=...)` commits an invocation receipt with the running claim; the
+scheduler uses that receipt to avoid recovering another caller's live phase.
+`journal_id`, `tasks()` and `invocation(task, revision)` provide passive identity
+and inspection. Plain `advance` keeps its existing behavior.
+
+The scheduler's receipt and this journal's phase checkpoint have separate
+transactions. Explicit stopped-owner reconciliation handles the gap without
+resetting attempts or replaying known completed phases. Example 43 composes the
+scheduler with ChildJournal, ModelJournal and TokenLedger to retain a paid answer
+across a failed phase checkpoint. Automatic durable background compaction still
+needs a frozen source job and its publication contract.
+
 ## Scope and evidence
 
 The phase/sleep separation is inspired by the pinned

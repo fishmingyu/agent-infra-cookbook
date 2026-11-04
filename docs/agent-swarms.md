@@ -48,36 +48,38 @@ reproduce that training. The [current Swarm help page](https://www.kimi.com/en/h
 describes a later K2.6 product; keep the historical K2.5 mechanism and current
 product limits separate. No upstream throughput claim is attributed to this cookbook.
 
-## The control plane the cookbook still needs
+## Which control-plane contracts already exist?
 
-This diagram describes the **target composition**, not an implemented scheduler.
-Solid boxes name existing components; dashed boxes name missing contracts.
+[Swarm](reference/swarm-dispatch.md) connects the verified Board DAG to persistent
+ChildJournal inputs. It reserves capacity, records the exact Board claim and
+child input, retains activation outcomes and publishes only through independent
+verification. A lost publication return can be reconciled from its receipt.
 
-```mermaid
-flowchart TD
-    Input[Host: task and success criteria] --> Admit[Missing: durable task admission and shared reservation]
-    Admit --> Plan[Present: Plan dependency eligibility and verification]
-    Plan --> Ready[Missing: composed ready queue and worker dispatch]
-    Ready --> Workers[Present: bounded Subagents with separate histories]
-    Workers --> Board[Present: Board claims, drafts and revision checks]
-    Board --> Verify[Host: independent outcome verification]
-    Verify --> Publish[Present: atomic artifact publication and task completion]
-    Publish --> Plan
-    Workers --> Recovery[Missing: persistent child outcomes and stale-owner fencing]
-    Recovery --> Ready
-    classDef missing stroke-dasharray:6 4,fill:#fff7ed,stroke:#b45309
-    class Admit,Ready,Recovery missing
-```
+![Verified dependencies, worker reservation and durable child publication](assets/swarm-dispatch.svg)
 
-The current [Board](../agent/ext/coordination.py) and
-[Subagents](../agent/ext/subagents.py) supply useful building blocks. They do
-not automatically share task identity or state. [Plan](../agent/ext/planning.py)
-has verified dependency release, but it is not Board's persistent DAG.
+The [dispatch experiment](../book/learn/swarm-dispatch.html) follows these
+boundaries through nine conditions and 100 public-runtime checkpoints.
+[Task-board scheduling](reference/swarm-scheduling.md) supplies revisioned
+claims, optional leases, cancellation and uncertain-effect reconciliation.
+A lease's expiry does not prove that a worker or an external operation stopped.
+
+The [phase scheduler](reference/phase-scheduler.md) adds a different queue:
+checkpointed phases and persisted sleep deadlines. It binds its worker to the
+actual task-side invocation token before recovering a stopped phase. Its
+[experiment](../book/learn/phase-scheduler.html) shows why revision+1 alone cannot
+identify the caller. A sleeping phase uses no worker after settlement.
+
+Keep phase capacity, child/DAG capacity and the shared model allowance in their
+declared resource envelope when composing them. Separate pools do not establish
+one global worker bound. The new phase example runs durable child activations
+inside the same bounded handler threads and reuses known model output; it makes
+no live-model throughput claim.
 
 The reference [DSH Team DAG](https://github.com/deepseek-ai/deepseek-harness/blob/8bd073392eef6f54e921a093b95076248eb08cbb/docs/subsystems/agent-team.md)
 separates task revisions, readiness and advisory write scopes from ordinary
-subagent messaging. In particular, a task update does not itself wake an idle
-agent. A task board and an inbox need an explicit bridge; they are not the same queue.
+subagent messaging. A task board and an inbox retain distinct delivery contracts.
+Cross-host liveness, learned orchestration and equal-total-budget topology
+quality still require their own implementation and evaluation evidence.
 
 ## Specify the durable boundaries before adding workers
 
@@ -130,22 +132,24 @@ Fixtures can pin a scheduler's invariants. They cannot establish model
 decomposition quality, learned orchestration or a real speedup. See
 [outcome evaluation](phase16-trajectory.md) for the existing grader seam.
 
-## Run the current building block
+## Run the current building blocks
 
 ```bash
-uv run python -m examples.22_coordination
+uv run python -m examples.27_swarm_scheduling
+uv run python -m examples.34_swarm_dispatch
+uv run python -m examples.43_phase_scheduler
 ```
 
-Predict whether a slower worker can overwrite artifact revision 1 using
-base revision 0. Then read [the example](../examples/22_coordination.py) and
-[the concurrency tests](../tests/test_coordination.py). The transaction rejects
-the stale publication; the losing task stays running until explicitly released
-or completed. No scheduler silently recovers it.
+Predict whether a stale worker can overwrite a replacement, whether a committed
+artifact needs another model request, and whether a sleeping phase needs a
+thread. Then inspect the separate [lease tests](../tests/test_swarm_leases.py),
+[dispatch tests](../tests/test_swarm_dispatch.py) and
+[scheduler process tests](../tests/test_scheduler_process.py). These offline
+contracts retain uncertainty for missing effects and preserve known results.
 
-Next exercise: kill a claimed worker, restart it after a replacement publishes,
-and demonstrate why both task revision and ownership epoch belong in a future
-scheduler contract. This is an implementation target, not behavior supplied
-by the current Board.
+The next evaluation compares one agent, coordinated specialists and a verified
+DAG on the same versioned tasks and total budget. Protocol tests alone cannot
+establish decomposition quality, a trained orchestration policy or a speedup.
 
 The [gap matrix](frontier-harnesses.md) and
 [source update procedure](frontier-harnesses.md#keep-the-comparison-current)

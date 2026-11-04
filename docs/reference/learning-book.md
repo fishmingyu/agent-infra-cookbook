@@ -120,6 +120,27 @@ are fixture observations, not speed, quality or provider billing measurements.
 The browser only selects records. Prediction edits reset the comparison, and
 the same renderer supplies reference diagrams and SVG downloads.
 
+## Background phase scheduler replay
+
+The [phase scheduler experiment](../../book/learn/phase-scheduler.html) presents
+eight conditions and 23 public-runtime checkpoints. Regenerate the canonical
+records with `uv run python -m scripts.scheduler_learning`; `--check` compares
+the saved data. The generator runs actual DurableTasks and PhaseScheduler APIs,
+controlled worker threads and real SQLite publication failures. Example 43
+adds actual durable child/model/response journals and a shared ledger; model
+dispatch counts stay at two when a phase reuses a committed child answer.
+
+The figure separates task-side claims and atomic invocation tokens from worker
+reservations, local Futures, deadlines and independent model spend. An external
+live invocation demonstrates why matching revision+1 is insufficient. Source
+checkpoint bodies retain digests; invocation ids are aliases. Python storage
+checks the original envelopes before this projection, whose aliased data cannot
+be restored as runnable records. Injected clock values, raw invocation counters
+and thread liveness are fixture observations, not live speed or model-quality
+measurements. Real process death is tested separately in the runtime suite.
+Prediction edits reset the comparison; the same renderer supplies reference
+diagrams and SVG downloads, with horizontal keyboard scrolling on small screens.
+
 ## Files and ownership
 
 | File | Owns |
@@ -134,6 +155,8 @@ the same renderer supplies reference diagrams and SVG downloads.
 | [model_step_learning.py](../../scripts/model_step_learning.py) | Ten executable offline continuation conditions and canonical projected checkpoints |
 | [control-model.mjs](../../book/learn/control-model.mjs) | Runtime cursor, prefix/transcript stages and the independent model, response, history and allowance boundaries |
 | [control_learning.py](../../scripts/control_learning.py) | Seven executable foreground recovery conditions and canonical projected checkpoints |
+| [scheduler-model.mjs](../../book/learn/scheduler-model.mjs) | Task claims, invocation ownership, persistent capacity and host wakeup evidence |
+| [scheduler_learning.py](../../scripts/scheduler_learning.py) | Eight executable scheduling conditions and 23 canonical projected checkpoints |
 | [engineering.mjs](../../book/learn/engineering.mjs) | Authored architecture, sequence, pipeline, lifetime, dependency, state and evidence figures; component shapes, wrapped text, wire labels, the generated legend and the layout geometry the tests check |
 | [scenes.mjs](../../book/learn/scenes.mjs) | Simulation-derived state, mechanism walkthroughs and component inspection |
 | [scenes.css](../../book/learn/scenes.css) | Figure presentation and the `--fig-*` theme colours, preserved topology, expansion and inspection controls |

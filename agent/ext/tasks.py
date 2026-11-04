@@ -18,6 +18,7 @@ import math
 from pathlib import Path
 import sqlite3
 import time
+import uuid
 from typing import Callable, Iterable
 
 
@@ -95,8 +96,19 @@ class DurableTasks:
                 CREATE TABLE IF NOT EXISTS phase_events (
                     task TEXT NOT NULL, revision INTEGER NOT NULL, action TEXT NOT NULL, at REAL NOT NULL,
                     actor TEXT, reason TEXT, PRIMARY KEY (task, revision));
+                CREATE TABLE IF NOT EXISTS phase_identity (
+                    singleton INTEGER PRIMARY KEY CHECK(singleton=1), id TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS phase_invocations (
+                    task TEXT NOT NULL, revision INTEGER NOT NULL, invocation TEXT,
+                    PRIMARY KEY(task,revision));
                 PRAGMA user_version = 1;
             ''')
+            with self._db:
+                self._db.execute('INSERT OR IGNORE INTO phase_identity VALUES (1,?)', (uuid.uuid4().hex,))
+            self.journal_id = self._db.execute('SELECT id FROM phase_identity WHERE singleton=1').fetchone()[0]
+            if (not isinstance(self.journal_id, str) or len(self.journal_id) != 32
+                    or any(c not in '0123456789abcdef' for c in self.journal_id)):
+                raise ValueError('invalid task journal identity')
         except BaseException:
             self._db.close()
             raise
@@ -172,6 +184,10 @@ class DurableTasks:
         return [row[0] for row in self._db.execute("SELECT id FROM phase_tasks WHERE status = 'ready' "
                 "OR (status = 'sleeping' AND until <= ?) ORDER BY rowid", (self._now(),))]
 
+    def tasks(self) -> list[dict]:
+        """Read all task snapshots in admission order; never advance, migrate or recover them."""
+        return [self.get(row[0]) for row in self._db.execute('SELECT id FROM phase_tasks ORDER BY rowid')]
+
     def next_wake(self) -> float | None:
         """Earliest stored sleep deadline, including due sleeps; None when no task sleeps."""
         return self._db.execute("SELECT MIN(until) FROM phase_tasks WHERE status = 'sleeping'").fetchone()[0]
@@ -206,16 +222,33 @@ class DurableTasks:
             raise ValueError('phase must return Continue or Complete')
         return after
 
-    def advance(self, task_id) -> dict:
+    def invocation(self, task_id, revision) -> str | None:
+        """Read a running claim's host identity; None also describes legacy or unlabelled invocations.
+
+        The claim is committed atomically with its started event, before the callback. This is identity
+        evidence, not authentication or proof that the invocation stopped. No task is run or recovered.
+        """
+        row = self._db.execute('SELECT invocation FROM phase_invocations WHERE task=? AND revision=?',
+                               (task_id, revision)).fetchone()
+        value = row[0] if row is not None else None
+        if value is not None and (not isinstance(value, str) or not value):
+            raise ValueError('invalid stored phase invocation identity')
+        return value
+
+    def advance(self, task_id, *, expected_revision=None, invocation_id: str | None = None) -> dict:
         """Run at most one eligible phase and return its committed snapshot; other states return unchanged.
 
         The callback runs outside the transaction. Exceptions, Ctrl+C and result-save failure retain the
         running attempt. A stale completion raises ValueError and cannot overwrite recovery or cancellation.
         Handlers must not close this store or mutate its installed definitions while an invocation is active.
+        expected_revision, when supplied, pins dispatch to that exact checkpoint; a mismatch raises before work.
+        invocation_id labels that running claim in the same transaction, for a scheduler's ownership receipt.
         """
         with self._db:
             self._db.execute('BEGIN IMMEDIATE')
             task = self.get(task_id)
+            if expected_revision is not None and task['revision'] != expected_revision:
+                raise ValueError('task dispatch requires the reserved revision')
             if task['status'] != 'ready' and not (task['status'] == 'sleeping' and task['until'] <= self._now()):
                 return task
             definition = self._definition(task)
@@ -229,6 +262,8 @@ class DurableTasks:
                 return self.get(task_id)
             running = dict(task, status='running', attempts=task['attempts'] + 1, until=None)
             self._save(task, running, 'started')
+            self._db.execute('INSERT INTO phase_invocations VALUES (?,?,?)',
+                             (task_id, running['revision'], invocation_id))
         outcome = definition.phases[running['phase']](_read(_json(running)))
         after = self._transition(running, outcome)
         with self._db:

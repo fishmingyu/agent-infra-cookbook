@@ -120,6 +120,17 @@ recovery and original/current replay consent. Version mismatches block dispatch.
 It can compose `DurableSession.submit/resume` without changing the loop, but the
 two journals do not share a transaction or reconstruct lost model attempts.
 
+The [phase scheduler](reference/phase-scheduler.md) composes that journal through
+public task factories and exact-revision dispatch. Persistent reservations bound
+local worker capacity across connections. `DurableTasks.advance` commits an
+optional invocation identity atomically with the running claim and started
+event; recovery requires that token, not merely revision+1. Every worker opens
+and closes its own task connection. Task checkpoints and scheduler receipts
+have a separate transaction gap; explicit stopped-owner reconciliation collects
+actual progress or uses the task's bounded original/current recovery contract.
+Opening, wake and inspection never run or recover phases. Cancellation commits
+intent before signalling, while local close only signals/joins invocations.
+
 The [child journal](reference/children.md) separates persistent membership from
 each activation. Accepted inputs queue before host dispatch. Each activation
 uses its `DurableSession`; its outcome and parent outbox entry commit together
@@ -287,6 +298,7 @@ transaction, and neither replays a failed audit write automatically.
 | Associate model results with an interrupted input | `ModelJournal.activate_child(...)`, then explicit `recover_child(...)` after stopping the owner | Bind actual Session, full-history point and purpose; freeze body/route/policy; retain bounded physical identities and existing observers; hold unknown work without resolving spend or tool authority |
 | Restore foreground context decisions | `ModelJournal(..., runtime_control=True)` before the first activation | Persist prefix/fallback and logical turn state; revalidate current policy, window and history; keep response, tool and accounting boundaries independent |
 | Resume a scheduled task phase | `DurableTasks`, host-installed `Workflow`, `Continue` and `Complete` | Persist phase state and deadline; explicit one-phase advance, bounded safe recovery and revision-fenced host reconciliation; no timer daemon or child ownership |
+| Dispatch background phases with durable capacity | `PhaseScheduler`, a fresh `open_tasks(cancel)` factory, `poll` and `wake` | Reserve before dispatch; bind the actual running claim with a task-side token; retain cold slots until explicit stopped-owner reconciliation; keep external effects and model spend independent |
 | Reconstruct final model request bodies | `RequestJournal.observer(...)` as a supported client's `on_attempt` | Persist body and attempt evidence before dispatch; keep physical retries in a logical series; separate transport facts from usage validation and recover without replay |
 | Preserve native decision results | `DecisionJournal`, `DecisionDefinition` and native complete-body capture | Freeze input/taxonomy; save raw response before observers; recover under a revision fence without replaying known outputs; keep usage reconciliation and tool authority separate |
 | Persist a child's accepted work and results | `ChildJournal`, `ChildDefinition`, bounded host dispatch, `inbox(parent_session)` | Stable membership, ordered inputs and one active input per child; conservative recovery and revisioned outcomes; acknowledge outbox ids after durable parent storage |
