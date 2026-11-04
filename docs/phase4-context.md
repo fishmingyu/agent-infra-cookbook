@@ -143,9 +143,54 @@ compaction marker, so saving a session preserves its full record.
 See the [observation recipe](recipes/observe-and-store.md) for a run that prints
 the stored entry count and the smaller model context after compaction.
 
+## Keep working while it compacts
+
+A summary is one more model request, and by default the run waits for it. With
+`compact_while_running=True`, reaching `compact_at` starts the summary on
+another thread instead:
+
+```python
+agent = Agent.from_files(compact_at=0.8, compact_while_running=True)  # wait_at=0.9
+```
+
+The summary covers a snapshot of the history. Meanwhile requests keep going with
+the current, full context: the rest of this run, or the next one, which starts
+at once. Before the first request after the summary is ready, or at the end of
+the run, the summary is stored. From then on the model sees it plus every
+message added while it was being made, sent whole. A request waits for it only
+once the context reaches `wait_at` of the window (90% by default); without a
+summary running there, the session is compacted at once as usual. Once a summary
+is stored, the same checks apply again: if what was added meanwhile takes the
+context past either threshold, the next summary follows. In the CLI, pass
+`--compact-while-running`.
+
+`wait_at` leaves room for estimates that fall short of the real token count, so
+that a request the checks let through is not refused as too large. Runs with
+`compact_after_run=False`,
+which subagents and evaluation trials use on a session nothing keeps, compact as
+without the option, so that no summary is paid for and dropped. A summary's
+usage is reported on the run that stores or discards it, which can be a later
+run than the one that started it.
+
+Between runs nothing stores a finished summary on its own: the agent is a
+library, and only the thread that uses the session may write to it. Call
+`agent.apply_pending_compaction(session)` when idle, such as before saving a
+session, to store one that is ready; `wait=True` waits for one still being
+made, as before exiting. The CLI does both, also before `/session` switches
+away, so a saved session holds the summary and a finished summary is not paid
+for and lost. `agent.compact(session)` stores the summary being made, if there
+is one, rather than paying for another.
+
+A summary is stored only if the session still begins with its snapshot and no
+other marker was stored since; otherwise it is discarded. This hides the
+summary's latency but costs one more prompt-cache miss, for the messages added
+meanwhile, and lets the context grow past `compact_at` until it is ready.
+
 ## Boundaries
 
-- Each session supports one synchronous caller.
+- Each session supports one synchronous caller. A summary made while running
+  belongs to the `Agent` that started it and is lost if the process exits
+  before it is stored; its thread is a daemon and does not delay exit.
 - Storage records a tool batch after all its tools finish, or, on Ctrl+C, with
   the finished results and an `Interrupted` result for each other call. A call
   cut short may have partly run; any other failure during a batch leaves its

@@ -185,6 +185,53 @@ need authentication or different fields, supply `context_window`, or
 Without token usage, pre-request checks use estimates and the post-run check is
 skipped.
 
+## Compaction while running
+
+`compact_while_running=True` (default `False`) changes what happens at
+`compact_at`, and `wait_at` (default `0.9`, above `compact_at`) bounds it:
+
+| Size, at a check | No summary running | A summary running |
+| --- | --- | --- |
+| Below `compact_at` | Nothing | Stored if it is ready |
+| From `compact_at` | Start one on another thread | Stored if it is ready; otherwise the request goes on |
+| From `wait_at` | Compact now, as without the option | Wait for it and store it |
+
+The checks are those above: before each model request, after the hooks change
+it, and after the run. The thread summarizes a copy of the session taken when it
+starts and never touches the session, so a `SQLiteSession` connection stays on
+its own thread. A session has at most one such summary at a time; one still
+running when a run ends is stored by a later run, or by
+`agent.apply_pending_compaction(session)` (with `wait=True`, after waiting for
+it), which the caller runs while idle on the thread that uses the session. It
+returns whether a marker was stored and, like `compact()`, does not report the
+summary's usage. `agent.has_pending_compaction(session)` says whether one is
+being made or waits to be stored. The CLI stores a finished one before saving
+after each request, and waits for one before exiting and before `/session`
+switches away; Ctrl+C skips the wait and keeps it pending. A summary stored at
+the end of a run skips that run's threshold check, since its last request
+predates it. `compact()` waits for and stores a summary being made, when it
+still applies, instead of requesting another.
+
+A run with `compact_after_run=False` compacts as without the option: it starts
+no summary that nothing would store after it. Subagents and evaluation trials
+run so on a session they drop. A `KeyboardInterrupt` while a request or
+`apply_pending_compaction` waits leaves the summary pending for a later check.
+
+Before storing, the agent checks that the session still begins with the copy and
+holds no newer marker. Otherwise, for example after `pop_item()` or another
+agent's summary, it is discarded. A stored marker's `keep` adds the messages
+appended after the copy, so the kept part still starts where the summary left
+it, and its `added` counts them, so the view sends them whole instead of fitting
+them into the keep budget (see the format below). The summary's usage joins
+`result.compactions` of the run that stores or discards it, which can be a later
+run than the one that started it, and so counts toward that run's budget.
+
+After a summary is stored, the same checks apply to the new view: the messages
+added while it was made can take it past `wait_at`, which compacts at once, or
+past `compact_at`, which starts the next summary in the background. A summary
+that is paid for but not kept, or that leaves the view over `compact_at` with no
+message added after its copy, is not retried at that window during the run.
+
 ## Compaction format
 
 Sizes are estimated as UTF-8 bytes of the messages' JSON divided by 3; this is
@@ -212,7 +259,10 @@ Compaction appends a marker to the full session history:
 
 `keep` counts the non-marker messages immediately before this marker that are
 still sent; they start at a user message, or at an assistant message when the
-cut fell inside a turn. The model sees one user message holding the summary, the
+cut fell inside a turn. A summary made in the background also has `added`: how
+many of those kept messages arrived while it was made. They start a batch, are
+sent whole like the messages after the marker, and are left out when the rest is
+fitted to the keep budget. A marker without `added` has none. The model sees one user message holding the summary, the
 repeated request in the second case, those kept messages, and everything after
 the marker. Earlier messages remain stored.
 Only the latest marker determines the view; later compaction summarizes the

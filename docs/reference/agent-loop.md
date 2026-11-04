@@ -221,7 +221,7 @@ read-only: they can refer to messages and calls still used by the loop.
 | `reasoning`, `content`, `refusal` | `text` | A text fragment; the response may still fail validation |
 | `tool_call` | `call` | A call with validated structure has been announced; execution has not started |
 | `tool_result` | `message` | The complete batch has executed and `on_messages` has returned |
-| `compacting` | None | The session runtime is about to send an automatic summary request, before a request or after the run; it is not emitted when there is nothing to summarize |
+| `compacting` | None | The session runtime is about to send an automatic summary request, or to wait for one made while running: before a request or after the run; it is not emitted when there is nothing to summarize, nor when a summary starts in the background |
 | `done` | `result` | Successful completion; the Agent wrapper has also finished any automatic compaction |
 
 Within each tool response, the ordering is:

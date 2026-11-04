@@ -597,6 +597,85 @@ def test_automatic_compaction_is_reported(tmp_path, monkeypatch, capsys):
     assert any(m["role"] == "compaction" for m in JSONSession.load(path).get_items())
 
 
+
+@pytest.mark.parametrize("argv, expected", [([], False), (["--compact-while-running"], True)])
+def test_compact_while_running_reaches_the_agent(argv, expected, tmp_path, monkeypatch):
+    import agent.cli as cli
+    created, real = [], cli.Agent
+    monkeypatch.setattr(cli, "Agent", lambda **options: created.append(options) or real(**options))
+    monkeypatch.setattr("sys.stdin", StringIO("/exit\n"))
+    assert main(["--session", str(tmp_path / "conversation.json"), *argv]) == 0
+    assert created and all(options["compact_while_running"] is expected for options in created)
+
+
+OLD_TURN = [{"role": "user", "content": "old " * 6000}, {"role": "assistant", "content": "done " * 200}]
+
+
+def summary_made_while_chatting(monkeypatch):
+    """Answers at 85% of a 20,000-token window, so a summary starts in the background after each request.
+    It can finish only once the chat waits for it, in `apply_pending_compaction(..., wait=True)`.
+    Returns whether each summary request ran on the main thread."""
+    import threading
+    from agent import Agent
+    waiting, threads = threading.Event(), []
+    summary = '{"choices":[{"message":{"role":"assistant","content":"Short summary."},"finish_reason":"stop"}]}'
+    def summarize(**kwargs):
+        threads.append(threading.current_thread() is threading.main_thread())
+        assert waiting.wait(5), "the chat never waited for the summary"
+        return summary
+    monkeypatch.setattr("agent.model.client.chat", summarize)
+    monkeypatch.setattr("agent.model.client.chat_stream", lambda **kwargs: iter(
+        chunks({"content": "ok"}, usage={"prompt_tokens": 17_000, "completion_tokens": 1})))
+    apply = Agent.apply_pending_compaction
+    def apply_and_release(self, session, *, wait=False):
+        if wait:
+            waiting.set()
+        return apply(self, session, wait=wait)
+    monkeypatch.setattr(Agent, "apply_pending_compaction", apply_and_release)
+    return threads
+
+
+def summary_on_exit(tmp_path, monkeypatch):
+    """A JSON chat that sends one message and exits while its summary is still being made."""
+    path = tmp_path / "conversation.json"
+    session = JSONSession()
+    session.add_items(OLD_TURN)
+    session.save(path)
+    threads = summary_made_while_chatting(monkeypatch)
+    monkeypatch.setattr("sys.stdin", StringIO("Hello\n/exit\n"))
+    return path, threads
+
+
+def test_exiting_waits_for_a_summary_made_while_running_and_saves_it(tmp_path, monkeypatch, capsys):
+    path, threads = summary_on_exit(tmp_path, monkeypatch)
+    assert main(["--session", str(path), "--context-window", "20000", "--compact-while-running"]) == 0
+    assert threads == [False]  # one summary, made in the background
+    assert "Finishing the summary of older history" in capsys.readouterr().out
+    assert any(m["role"] == "compaction" for m in JSONSession.load(path).get_items())
+
+
+def test_a_summary_that_cannot_be_stored_on_exit_is_reported(tmp_path, monkeypatch, capsys):
+    path, _ = summary_on_exit(tmp_path, monkeypatch)
+    add_items = JSONSession.add_items
+    def refuse_markers(self, items):
+        if any(item["role"] == "compaction" for item in items):
+            raise ValueError("storage refused it")
+        add_items(self, items)
+    monkeypatch.setattr(JSONSession, "add_items", refuse_markers)
+    assert main(["--session", str(path), "--context-window", "20000", "--compact-while-running"]) == 0
+    assert "the summary was not stored: storage refused it" in capsys.readouterr().err  # reported, not a crash
+
+
+def test_switching_sessions_first_stores_the_summary_of_the_one_it_leaves(tmp_path, monkeypatch, capsys):
+    with SQLiteSession(tmp_path / "sessions.db", "cccc3333") as stored:
+        stored.add_items(OLD_TURN)
+    summary_made_while_chatting(monkeypatch)
+    monkeypatch.setattr("sys.stdin", StringIO("Hello\n/session new\n/exit\n"))
+    assert main(["--session-id", "cccc3333", "--context-window", "20000", "--compact-while-running"]) == 0
+    assert "Finishing the summary of older history" in capsys.readouterr().out
+    with SQLiteSession(tmp_path / "sessions.db", "cccc3333") as left:
+        assert any(m["role"] == "compaction" for m in left.get_items())
+
 def command_reply(line):
     call = {"index": 0, "id": "c1", "type": "function",
             "function": {"name": "run_command", "arguments": json.dumps({"command": line})}}
