@@ -165,9 +165,9 @@ context past either threshold, the next summary follows. In the CLI, pass
 `--compact-while-running`.
 
 `wait_at` leaves room for estimates that fall short of the real token count, so
-that a request the checks let through is not refused as too large. Runs with
-`compact_after_run=False`,
-which subagents and evaluation trials use on a session nothing keeps, compact as
+that a request the checks let through is not refused as too large; one that is
+refused is compacted at once, the wait this option avoids. Runs with
+`compact_after_run=False`, which subagents and evaluation trials use on a session nothing keeps, compact as
 without the option, so that no summary is paid for and dropped. A summary's
 usage is reported on the run that stores or discards it, which can be a later
 run than the one that started it.
@@ -200,10 +200,10 @@ meanwhile, and lets the context grow past `compact_at` until it is ready.
   `cancel` event, which takes effect before the next request or tool call.
 - Compaction needs a session to store its marker; a run without one is sent as
   it is. The size before a request is estimated; the API decides whether it fits.
-  A request it refuses for its size raises
-  `ContextLimitExceeded` and stops the run without a retry; completed batches
-  stay stored. A first message larger than the window has nothing older to
-  summarize. A router's first request is checked against the router's own
+  A request it refuses for its size is compacted and sent once more; refused
+  again, or with nothing to summarize, it raises `ContextLimitExceeded` and
+  stops the run. Completed batches stay stored. A first message larger than the
+  window has nothing older to summarize. A router's first request is checked against the router's own
   listing; later ones use the window of the model that answered.
 - Failed or unhelpful summaries leave the previous context unchanged. They are
   not retried before later model requests at the same window in that run; the

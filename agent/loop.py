@@ -12,7 +12,7 @@ import json
 import threading
 from typing import Callable, Generator, Iterable, Iterator, Protocol, runtime_checkable
 
-from agent.errors import APIError, AgentError, Cancelled, ExtractionError, MaxTurnsExceeded
+from agent.errors import APIError, AgentError, Cancelled, ContextLimitExceeded, ExtractionError, MaxTurnsExceeded
 from agent.messages import model_messages, notice
 from agent.model.client import Client, ModelClient
 from agent.model.output import check_schema, parse_output, response_format
@@ -132,6 +132,11 @@ class Loop:
                          to build the request from again, such as a view compacted
                          for what the hooks added; the rebuilt request is checked
                          again until it returns None to send it as it is
+        overflow(run, error)
+                         a generator called when the API refuses a request as too
+                         large (ContextLimitExceeded): it returns smaller messages
+                         to send that request once more, such as a compacted
+                         view, or None to let the error stop the run
         on_messages(b)   persist each completed batch before it enters Run.messages; errors propagate
         checkpoint       optional ToolCheckpoint; recover pending work, journal intent and checked results
 
@@ -144,7 +149,7 @@ class Loop:
                  max_turns: int = 10,
                  approve: Callable[[dict], bool] | None = None, cancel=None, hooks: Iterable[Hook] = (),
                  context=None, output_schema: dict | None = None, prepare: Callable | None = None,
-                 recheck: Callable | None = None,
+                 recheck: Callable | None = None, overflow: Callable | None = None,
                  inbox: Callable[[], list[dict]] | None = None,
                  on_messages: Callable[[list[dict]], None] | None = None,
                  checkpoint: ToolCheckpoint | None = None, **params):
@@ -157,6 +162,7 @@ class Loop:
         self.max_turns, self.approve, self.cancel = max_turns, approve, cancel
         self.hooks, self.context, self.output_schema = list(hooks), context, output_schema
         self.prepare, self.recheck, self.inbox, self.on_messages = prepare, recheck, inbox, on_messages
+        self.overflow = overflow
         self.checkpoint = checkpoint
         if output_schema is not None:
             check_schema(output_schema)  # a reference the check cannot follow would let any answer pass
@@ -196,7 +202,15 @@ class Loop:
                         self._stop_if_cancelled("while rebuilding a model request")
                         sent = smaller
                         request = self._request(run, smaller)
-                response = yield from self._respond(run, request)
+                try:
+                    response = yield from self._respond(run, request)
+                except ContextLimitExceeded as error:  # sent once more, smaller, if the runtime can make it so
+                    smaller = None if self.overflow is None else (yield from self.overflow(run, error))
+                    if smaller is None:
+                        raise
+                    self._stop_if_cancelled("before a model request")
+                    request = self._request(run, smaller)
+                    response = yield from self._respond(run, request)
                 calls = response.tool_calls
                 if not calls:
                     if self.output_schema is not None:

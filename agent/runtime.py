@@ -16,7 +16,7 @@ from weakref import WeakKeyDictionary
 from agent.context.compaction import (CompactionPlan, compaction_marker, estimate_tokens, model_view, plan_compaction,
                                       summary_output_limit)
 from agent.context.session import Session
-from agent.errors import APIError, AgentError, ConfigError
+from agent.errors import APIError, AgentError, ConfigError, ContextLimitExceeded
 from agent.loop import Hook, Loop, Run, ToolCheckpoint, finish, with_done
 from agent.model.client import DEFAULT_MODEL, Client, ModelClient
 from agent.tools.registry import DEFAULT_TOOLS_PATH, Tool, ToolRegistry
@@ -226,6 +226,7 @@ class Agent:
                     on_messages=session.add_items if session is not None else None,
                     prepare=control.prepare if control is not None else None,
                     recheck=control.recheck if control is not None else None,
+                    overflow=control.overflow if control is not None else None,
                     inbox=self.inbox, hooks=hooks, **options)
         return self._steps(loop, user, session, control, compact_after_run)
 
@@ -348,6 +349,34 @@ class _ContextControl:
         view = self.agent._messages(self.session.get_items(), window)
         if estimate_tokens(view) + self.definitions + self.output + extra >= self.agent.compact_at * window:
             self.gave_up.add(window)
+        return view
+
+    def overflow(self, run: AgentResult, error: ContextLimitExceeded) -> Generator[dict, None, list[dict] | None]:
+        """The loop's `overflow`: compact for a request the API refused as too large; the new view, or None.
+
+        A background summary is stored first, waiting for it if it is still being
+        made; unless that brings the view below `compact_at`, older history is then
+        summarized at once. The window the API reported is used when it gave one.
+        """
+        agent = self.agent
+        if agent.compact_at is None:
+            return None
+        window = error.window or self._answered_window(run)
+        view = None
+        if self.session in agent._background:
+            if not agent._background[self.session].future.done():
+                yield {"type": "compacting"}
+            if self._store_background(run)[0]:
+                view = agent._messages(self.session.get_items(), window)
+        if view is None or (window and estimate_tokens(view) + self.definitions + self.output
+                            >= agent.compact_at * window):
+            plan = self._plan(window)
+            if plan is not None:
+                yield {"type": "compacting"}
+                if self._try(run, window, plan)[0]:
+                    view = agent._messages(self.session.get_items(), window)
+        if view is not None:
+            self.sent = view
         return view
 
     def after_run(self, run: AgentResult) -> Iterator[dict]:

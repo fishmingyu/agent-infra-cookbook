@@ -10,12 +10,14 @@ import pytest
 
 from agent import Agent, JSONSession, RateLimitError, SQLiteSession, Tool
 from agent.context.compaction import SUMMARY_PROMPT, model_view, plan_compaction
+from agent.errors import status_error
 
 BUSY = {"prompt_tokens": 800, "completion_tokens": 50}  # 85% of the window: past compact_at, below wait_at
 FULL = {"prompt_tokens": 960, "completion_tokens": 10}  # 97%: past wait_at
 SMALL = {"prompt_tokens": 100, "completion_tokens": 5}
 SUMMARY_USAGE = {"prompt_tokens": 300, "completion_tokens": 20}
 NUMBERS = {"type": "object", "properties": {"a": {"type": "number"}, "b": {"type": "number"}}}
+TOO_LONG = "maximum context length is 1000 tokens. However, you requested about 1200 tokens"
 
 
 def reply(content=None, calls=None, usage=None):
@@ -350,6 +352,18 @@ def test_a_stored_summary_past_compact_at_starts_another_in_the_background():
     assert model.summary_threads == [False, False] and agent.has_pending_compaction(session)  # the next one runs
     model.allow()
     assert agent.apply_pending_compaction(session, wait=True) and len(markers(session)) == 2
+
+
+# ---- a request the API refuses as too large ----
+
+def test_a_refused_request_uses_the_running_summary_before_making_another():
+    session = JSONSession()
+    model = Model([reply("one " * 200, usage=BUSY), status_error(400, TOO_LONG), reply("two", usage=SMALL)])
+    agent = make_agent()
+    agent.run("old " * 200, session=session, client=model)
+    result, types = run(agent, "next", session, model, streaming=True, on_compacting=model.allow)
+    assert result.content == "two" and result.compacted and model.summaries == 1 and "compacting" in types
+    assert "Short summary." in model.requests[-1][0]["content"]
 
 
 # ---- storing it while the agent is idle ----

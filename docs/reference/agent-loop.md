@@ -77,7 +77,7 @@ returns the JSON body a `chat()` request would, and SSE lines when the run
 streams; `stream=` gives streamed requests their own function. Any object with
 `chat()`, `chat_stream()` and `context_window()`, a `ModelClient`, can stand in.
 
-A runtime plugs into the loop through four hooks:
+A runtime plugs into the loop through five hooks:
 
 - `on_messages(batch)` receives each completed batch for storage; exceptions from
   that callback propagate. The batch is already in `error.run.messages` then, so
@@ -95,6 +95,11 @@ A runtime plugs into the loop through four hooks:
   run through the hooks and recheck again until it returns None, so the size
   baseline records the actual schema selection after compaction. Runtime
   compaction stops retrying a window when it cannot reduce the request enough.
+- `overflow(run, error)` is a generator called when the API refuses a request
+  with `ContextLimitExceeded`: it may yield events and returns smaller messages
+  to send that request once more, through the hooks, or None to raise the error.
+  A request refused again raises. Session runs use it to compact first, at the
+  window the error reports when it states one.
 - `inbox()`, also called before every request, returns entries to add to the
   history first, such as subagent notices; they are handed to `on_messages` as a
   batch. A notice, `{"role": "notice", ...}` from `messages.notice()`, is stored
@@ -221,7 +226,7 @@ read-only: they can refer to messages and calls still used by the loop.
 | `reasoning`, `content`, `refusal` | `text` | A text fragment; the response may still fail validation |
 | `tool_call` | `call` | A call with validated structure has been announced; execution has not started |
 | `tool_result` | `message` | The complete batch has executed and `on_messages` has returned |
-| `compacting` | None | The session runtime is about to send an automatic summary request, or to wait for one made while running: before a request or after the run; it is not emitted when there is nothing to summarize, nor when a summary starts in the background |
+| `compacting` | None | The session runtime is about to send an automatic summary request, or to wait for one made while running: before a request, after one refused as too large, or after the run; it is not emitted when there is nothing to summarize, nor when a summary starts in the background |
 | `done` | `result` | Successful completion; the Agent wrapper has also finished any automatic compaction |
 
 Within each tool response, the ordering is:

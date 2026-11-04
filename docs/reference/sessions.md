@@ -172,9 +172,16 @@ before model requests.
   later model requests in the same run. The check after a successful run is
   independent and may request another summary. When there is nothing older to
   summarize yet, no summary is requested and later requests check again. The
-  request is sent, and the API decides; a refusal for size raises
-  `ContextLimitExceeded` (see the
-  [agent loop reference](agent-loop.md#loop)).
+  request is sent, and the API decides.
+- When the API refuses a request for its size (`ContextLimitExceeded`, see the
+  [agent loop reference](agent-loop.md#loop)), the session is compacted at the
+  window the error states, or else the model's, and the request is sent once
+  more. A summary being made with `compact_while_running` is stored first,
+  waiting for it, and older history is summarized at once only if the view is
+  still past `compact_at`. If nothing could be summarized, or the smaller
+  request is refused too, the error stops the run. This is independent of the
+  windows given up on above. Without automatic compaction, the refusal stops the
+  run at once.
 
 An explicit `context_window` bypasses lookup. Otherwise, the client reads
 `GET /models` and caches context lengths per base URL for the process. An
