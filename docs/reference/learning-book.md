@@ -18,6 +18,25 @@ The [local book setup](../../book/README.md) covers installation and preview.
 The [teaching design](../learning-design.md) owns the instructional sequence and
 feedback. This reference describes how to maintain the implementation.
 
+## Context branch replay
+
+The [branch-context experiment](../../book/learn/branch-context.html) presents ten
+conditions and runtime-derived snapshots. [scripts/branch_learning.py](../../scripts/branch_learning.py)
+invokes public BranchJournal, Agent and TokenLedger interfaces with authored
+ScriptedClient replies and a real fixture tool. Regenerate its canonical JSON
+with `uv run python -m scripts.branch_learning`; `--check` compares the saved data.
+Controlled BaseException exits illustrate response boundaries; real subprocess
+loss and atomic rollback are tested separately.
+
+The browser draws immutable shared prefixes, independent branch tails, the frozen
+source/target points and the captured artifact. It replays these records and
+executes no Python, database or model. The inspector projects journal records;
+identities are aliases, not runnable storage records. Summary invocation counters
+and source effect counts are observed by the fixture; authored usage belongs to
+the handoff-only allowance. No live performance or quality is measured. Prediction
+edits reset the comparison, and SVG exports retain the selected state and scope.
+
+
 ## Files and ownership
 
 | File | Owns |

@@ -653,7 +653,8 @@ def _request(args: argparse.Namespace, agent: Agent, setup: _Setup, prompt: str,
             print("Interrupted; nothing was compacted.", file=sys.stderr)
         else:
             _show_interrupted(display, interrupt)
-            last = next((item for item in reversed(session.get_items()) if item["role"] != "compaction"), None)
+            last = next((item for item in reversed(session.get_items())
+                         if item["role"] not in ("compaction", "branch_summary")), None)
             if last and last["role"] in ("user", "notice", "tool"):
                 print("Interrupted. Completed steps are kept; /resume continues the request.", file=sys.stderr)
             elif last:

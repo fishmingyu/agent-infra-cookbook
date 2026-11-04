@@ -54,6 +54,7 @@
 - [Agent Loop](../docs/reference/agent-loop.md)
 - [Tools and HTTP](../docs/reference/tools.md)
 - [Sessions and Compaction](../docs/reference/sessions.md)
+- [Context Branches and Evidence Handoffs](../docs/reference/branches.md)
 - [Safety and Sandboxes](../docs/reference/safety.md)
 - [Background Tools](../docs/reference/async-tools.md)
 - [Durable Tool Journal](../docs/reference/durable.md)

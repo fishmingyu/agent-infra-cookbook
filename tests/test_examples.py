@@ -356,3 +356,12 @@ def test_tracing_example_restores_cold_child_parent_and_distinct_physical_attemp
     assert capsys.readouterr().out == (
         'restored caller: True\nphysical attempts: 2\nretry siblings: True\nrequest receipts linked: True\n'
         'shared work parents: 0; links: 2\nknown usage: 80\npassive reopen adds requests: 0\n')
+
+
+def test_branch_example_preserves_source_effects_and_reuses_one_paid_handoff(capsys):
+    from importlib import import_module
+    import_module('examples.37_branches').main()
+    assert capsys.readouterr().out == (
+        'shared prefix nodes: 2\nsource tool effects: 1\nchanged target holds publication: True\n'
+        'stored role: branch_summary\nsource branch unchanged: True\nsummary calls: 1; known summary usage: 80\n'
+        'resumed target: Continue the current request.\nsource effects after handoff: 1\n')
