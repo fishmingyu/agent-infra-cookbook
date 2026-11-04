@@ -1,0 +1,48 @@
+name: Docs or lesson error
+description: A phase guide, a reference page or a book lesson says something the code does not do, or a link is broken.
+labels: [documentation]
+body:
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - phase guide (docs/phaseN-*.md)
+        - reference (docs/reference/)
+        - design notes (docs/design.md)
+        - book lesson, lab or diagram (book/)
+        - README or ROADMAP
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of error
+      options:
+        - describes behavior or an API the code does not have
+        - a lab or diagram shows a wrong state or answer
+        - broken link or asset
+        - unclear or missing
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: Location
+      description: The file and line, or the lesson's title.
+      placeholder: docs/phase8-durable.md:66, or "Lesson 12, Debug the trace"
+    validations:
+      required: true
+  - type: textarea
+    id: says
+    attributes:
+      label: What it says
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What the code does
+      description: Point to the code (file:line), or give a short offline script that shows it.
+    validations:
+      required: true

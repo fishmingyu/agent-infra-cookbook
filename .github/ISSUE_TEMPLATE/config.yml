@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Tutorial
+    url: https://github.com/fishmingyu/agent-infra-cookbook#readme
+    about: Each phase has a guide in docs/, and docs/design.md says what each layer owns.
