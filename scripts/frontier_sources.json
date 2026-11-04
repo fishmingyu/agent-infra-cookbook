@@ -5,14 +5,18 @@
     {
       "repository": "earendil-works/pi",
       "branch": "main",
-      "commit": "c5d3978350c7d32db5d8eb28400d4fa851624703",
+      "commit": "51313540a462f5f865e277e4118a3fde76d12f1b",
+      "previous_commit": "c5d3978350c7d32db5d8eb28400d4fa851624703",
+      "review_note": "Reviewed the nine-commit delta on 2026-11-04: the four original contract documents are unchanged; added Chord telemetry source/example evidence and a separate cross-process tracing gap.",
       "documents": [
         "packages/agent/README.md",
         "packages/coding-agent/docs/compaction.md",
         "packages/coding-agent/docs/extensions.md",
-        "packages/durable/README.md"
+        "packages/durable/README.md",
+        "packages/chord/src/telemetry.ts",
+        "packages/chord/test/examples/62-telemetry/main.ts"
       ],
-      "topics": ["steering and follow-up", "branch summaries", "extension ownership", "durable task phases"]
+      "topics": ["steering and follow-up", "branch summaries", "extension ownership", "durable task phases", "Chord cross-process telemetry"]
     },
     {
       "repository": "deepseek-ai/deepseek-harness",

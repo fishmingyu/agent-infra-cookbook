@@ -16,9 +16,10 @@ automatically a contract of the others. These snapshots were inspected:
 
 | Component | Pinned primary source | Relevant responsibility |
 | --- | --- | --- |
-| Pi agent core | [agent README at c5d3978](https://github.com/earendil-works/pi/blob/c5d3978350c7d32db5d8eb28400d4fa851624703/packages/agent/README.md) | Request preparation, tool execution, steering and follow-up queues |
-| Pi coding agent | [compaction at c5d3978](https://github.com/earendil-works/pi/blob/c5d3978350c7d32db5d8eb28400d4fa851624703/packages/coding-agent/docs/compaction.md) | Branch summaries, context reduction and overflow/length recovery |
-| Pi Durable | [durable README at c5d3978](https://github.com/earendil-works/pi/blob/c5d3978350c7d32db5d8eb28400d4fa851624703/packages/durable/README.md) | Persistent task phases, sleep/wake, child ownership and usage state; experimental API |
+| Pi agent core | [agent README at 5131354](https://github.com/earendil-works/pi/blob/51313540a462f5f865e277e4118a3fde76d12f1b/packages/agent/README.md) | Request preparation, tool execution, steering and follow-up queues |
+| Pi coding agent | [compaction at 5131354](https://github.com/earendil-works/pi/blob/51313540a462f5f865e277e4118a3fde76d12f1b/packages/coding-agent/docs/compaction.md) | Branch summaries, context reduction and overflow/length recovery |
+| Pi Durable | [durable README at 5131354](https://github.com/earendil-works/pi/blob/51313540a462f5f865e277e4118a3fde76d12f1b/packages/durable/README.md) | Persistent task phases, sleep/wake, child ownership and usage state; experimental API |
+| Pi's Chord library | [telemetry schema at 5131354](https://github.com/earendil-works/pi/blob/51313540a462f5f865e277e4118a3fde76d12f1b/packages/chord/src/telemetry.ts), [three-host example](https://github.com/earendil-works/pi/blob/51313540a462f5f865e277e4118a3fde76d12f1b/packages/chord/test/examples/62-telemetry/main.ts) | Typed spans, cross-process carriers and linked shared work; keep library contracts separate from product configuration |
 | DeepSeek Harness | [architecture at 8bd0733](https://github.com/deepseek-ai/deepseek-harness/blob/8bd073392eef6f54e921a093b95076248eb08cbb/docs/architecture.md) | Plugin composition, durable events, request reconstruction and provider seams |
 | DSH Teams | [team contract at 8bd0733](https://github.com/deepseek-ai/deepseek-harness/blob/8bd073392eef6f54e921a093b95076248eb08cbb/docs/subsystems/agent-team.md) | Revisioned shared DAG, task policy and readiness, separate from inbox delivery |
 | DSH subagents | [activation contract at 8bd0733](https://github.com/deepseek-ai/deepseek-harness/blob/8bd073392eef6f54e921a093b95076248eb08cbb/docs/subsystems/subagent.md) | Persistent child discovery, live activation ownership and cold resume |
@@ -46,6 +47,7 @@ no such public contract. **PR** means available for review, not part of `main`.
 | Swarm dependency scheduling | [Board](../agent/ext/coordination.py), [Plan](../agent/ext/planning.py) | Partial: Board has revision-safe claims and publications; Plan has verified dependencies. They are separate mechanisms, with no combined worker scheduler. DSH Teams documents a shared DAG. | Two ready workers proceed independently; blocked tasks cannot be claimed; a failed prerequisite cannot release dependents. |
 | Worker failure and stale ownership | [coordination tests](../tests/test_coordination.py) | Partial: stale publication is rejected, but claims have no expiry or dead-worker recovery policy. A timeout alone cannot establish that an external effect did not happen. | Epoch/fencing evidence rejects a resumed old owner; explicit reconciliation handles unknown effects. |
 | Shared resource limits | [Budget](../agent/ext/observability.py), [tests](../tests/test_trajectory.py) | Partial: parent-run reported usage plus known summaries. Summaries can run before hooks; children and previous processes are outside its scope. | Atomic reservations across parent, summaries and children; settle/release/unknown outcomes cannot oversubscribe the declared scope. |
+| Cross-process traces | [Trace](../agent/ext/observability.py) | Partial: run-local preparation metadata and a configuration hash; no span/trace identity or parent carrier. Chord's source documents a distinct telemetry schema and carrier seam. | Correlate parent, worker and retry attempts without conflating shared-work links with parentage; bound untrusted carriers and keep IDs out of metric labels. |
 | Reversible extension lifetime | [hooks](../agent/loop.py), [MCP shutdown](../agent/mcp/server.py) | Partial: Python composition and explicit cleanup, without a plugin mount/unmount graph. DSH treats registrations as owned effects; Pi documents extension lifecycle hooks. | Unload during work removes future registrations and cleans owned resources exactly once. Only add this when an example needs dynamic unloading. |
 | Learned orchestration | [subagent example](../examples/10_subagents.py) | Absent: scripted delegation does not reproduce a trained swarm orchestrator such as PARL. | A declared live-model evaluation compares topology, outcomes, latency and total spend under equal limits. Training claims require a separate training experiment. |
 | Typed decision inference | [Phase 17](phase17-decisions.md), [native client](../agent/model/decisions.py) | Added in this change: text-only predicate/choice/score adapters for Jev, pplx and OpenAI, with validation and abstention. Multimodal support and live calibration remain open. | Local HTTP fixtures validate native contracts; a held-out labeled evaluation is required before choosing production thresholds. |
@@ -76,6 +78,21 @@ recommendation. Each item has a separate owning layer and a testable stopping po
    receives it. Add dynamic plugin machinery only for a concrete lifecycle need.
 
 ## Keep the comparison current
+
+The first refresh found nine Pi commits after `c5d3978`, through `5131354`.
+The four originally cited contract files were unchanged in that delta. Review
+of the new Chord telemetry implementation and three-host example added the
+cross-process tracing row above. Other changes included coding-agent prompt/tree
+navigation exclusion and presentation fixes; they do not establish cookbook
+parity. The source registry records the previous pin and this review scope.
+
+[PR #35](https://github.com/fishmingyu/agent-infra-cookbook/pull/35) now supplies
+an independently reviewed task-board slice: immutable dependencies, journaled
+claims, optional leases, persisted verification requirements and explicit
+uncertain-effect recovery, plus a browser timeline. It is still a PR against
+the baseline, not a merged persistent child runtime or autonomous dispatcher.
+The swarm scheduling rows remain partial until their full stated contracts
+have evidence; lease recovery alone does not supply child conversation admission.
 
 The [source registry](../scripts/frontier_sources.json) records reviewed commits,
 specific documents, dates and the decisions they inform. Run:

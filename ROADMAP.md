@@ -110,5 +110,6 @@ the target composition without claiming it already exists.
 - [ ] Reserve and reconcile model, summary, decision and child usage within an explicit shared budget scope
 - [ ] Compose verified dependency readiness with worker claims, cancellation and stale-owner fencing
 - [ ] Persist effective request evidence and failed model attempts for reconstruction after restart
+- [ ] Correlate parent/child/retry traces across processes, with bounded carriers and links for shared work
 - [ ] Add branch-aware context and separate durable steering/follow-up admission contracts
 - [ ] Evaluate swarm topologies against the same single-agent task set and total resource envelope
