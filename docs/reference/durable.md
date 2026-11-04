@@ -22,6 +22,7 @@ The [phase guide](../phase8-durable.md) explains failure windows and recovery.
 | `saved(call)` | Read a result without admitting work, including during cancellation settlement |
 | `add_items(batch)` | Atomically publish whole history and retire its matching pending checkpoint |
 | `pop_item()`, `clear()` | Refuse independent deletion of durable history; use a new conversation database |
+| `submission(request_id)` | Read a stored prompt, status and answer without admission or execution; unknown ids return `None` |
 | `close()` | Close the owner connection; no implicit execution or task draining |
 
 No function, credential or run context is stored. Reinstall trusted handlers with
@@ -63,6 +64,11 @@ Reference reviewed on 2026-11-02:
 A memo marking intent before an external action provides no proof the action
 happened. The browser and subprocess examples deliberately keep the journal and
 backend transactions separate and show both sides of that gap.
+
+The separate [child journal](children.md) persists membership, follow-up admission,
+activation outcomes and a parent outbox. It uses one `DurableSession` per child
+and looks up final answers with `submission`; the journals have separate
+transactions. It does not restore live threads or a descendant ownership graph.
 
 ## Verification
 
