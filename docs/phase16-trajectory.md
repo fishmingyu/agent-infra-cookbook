@@ -46,6 +46,55 @@ recorded batch during recovery sends no request and is not checked. A stable
 configuration prefix is not evidence of a provider cache hit, and the budget is
 not a hard billing ceiling.
 
+### Can two workers spend the same tokens?
+
+Both read 800 remaining tokens. Each proposes a request estimated at 500.
+Checking each request against its own run permits both to dispatch. A shared
+reservation must decide which request owns those tokens before either can
+consume the same balance.
+
+Open the [shared-budget experiment](../book/learn/shared-budget.html). Predict
+the admission result, then step through the ledger. Change A's result from a
+complete 80-token response to an interrupted stream, an unstarted cancellation
+or a 900-token overrun. The figure separates allowance occupancy, SQLite state
+and actual provider dispatch. Its 48 combinations are checked against the
+Python ledger rather than treated as a model benchmark.
+
+`TokenLedger` supplies the shared scope. Bind `ledger.observer(label)` to
+`Client(on_attempt=...)` or `ScriptedClient(on_attempt=...)`. The model layer
+calls it before each physical attempt, including retries and background summary
+requests; no hook must recognize a summary by its text. Child clients must bind
+the same path, scope and allowance. Different scopes are different budgets.
+
+Complete usage charges actual tokens and returns unused reservations. An
+interrupted stream keeps its known lower bound and freezes admission. Later
+smaller or invalid usage cannot erase that bound. A trusted host reconciles
+unknown usage with evidence and a revision fence; a timer cannot prove zero
+cost. Actual usage can exceed the reservation and is recorded without clipping.
+
+```bash
+uv run python -m examples.29_shared_budget
+```
+
+This offline example runs real child agents against authored usage fixtures.
+The [reference](reference/shared-budget.md) covers the receipt states, storage
+failures, explicit host recovery and the limits of estimated admission control.
+
+### Could you reconstruct the request after a restart?
+
+The [request journal](reference/request-evidence.md) captures the final body after
+request hooks and client defaults. It keeps each physical retry in its own
+record within a logical call series, including denied and failed attempts.
+Its body reconstruction preserves JSON values and order; it is a separate audit
+channel rather than model-visible conversation history.
+
+![Final request capture, retries and independent accounting](assets/request-evidence.svg)
+
+Run `uv run python -m examples.33_request_evidence` for a hook-selected request,
+a real local HTTP retry and reconstruction after reopening. Transport completion,
+model-output validity and valid token accounting have separate meanings. A
+recording callback failure never causes a fresh HTTP request.
+
 ## Connect it
 
 ```python
@@ -69,9 +118,31 @@ This cookbook's API, examples, fixtures and browser experiments are original tea
 implementations with the explicit limits below; no reported performance improvement
 from another system is attributed to this implementation.
 
+## The worker restarted. Did it lose its caller?
+
+Predict the graph before running the example: a parent admits work and exits;
+a new Python process activates the child; its first HTTP request fails and is
+retried. There is one caller, one new child activation and two sibling HTTP
+attempts. A retry does not become the parent of the next retry.
+
+![Persistent parent carrier, cold activation and sibling HTTP attempts](assets/cross-process-traces.svg)
+
+Run `uv run python -m examples.36_tracing`. The [trace journal](reference/tracing.md)
+saves a bounded parent carrier before new child admission and restores it during
+cold activation. Distinct physical attempts share a series and join request and
+budget evidence by receipt identity. `TraceHook` copies current ids into the
+run's audit; it adds nothing to the conversation or provider headers.
+
+Two callers waiting on one shared operation are links to a new root. Giving the
+operation two parents would conflate separate execution trees. Trace recovery
+marks an unfinished span interrupted after its owner stops; child recovery and
+unknown token reconciliation remain separate host actions.
+
 ## Boundaries
 
-No provider cache control, cache-hit inference, exact tokenizer, hard spending ceiling, global child-agent budget or automatic environment reset is implied. The application supplies reset/observation/graders and model-window configuration. Fixtures are not live model benchmarks.
+No provider cache control, cache-hit inference, exact tokenizer, hard spending ceiling or automatic environment reset is implied.
+A shared allowance requires explicit observer binding for every chat or [native decision client](reference/decisions.md#share-native-decision-admission-with-chat).
+The application supplies reset/observation/graders and model-window configuration. Fixtures are not live model benchmarks.
 
 Keep world-facing validation in tool handlers and backends. A diagram or scripted
 success does not establish live-model reliability. See [runtime design](design.md)

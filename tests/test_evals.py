@@ -199,10 +199,22 @@ def test_usage_totals_show_unknown_when_any_request_omits_a_field(agent):
     full = run_trial(agent, task(), 1, ScriptedClient(scripted(reply("5", usage={"prompt_tokens": 2, "completion_tokens": 1,
                                                                   "cost": 0.5}))))
     partial = run_trial(agent, task(), 2, ScriptedClient(scripted(reply("5", usage={"prompt_tokens": 2}))))
-    assert usage_totals([full]) == {"requests": 1, "summaries": 0, "subagents": 0, "prompt_tokens": 2,
-                                    "completion_tokens": 1, "cost": 0.5}
-    assert usage_totals([full, partial]) == {"requests": 2, "summaries": 0, "subagents": 0, "prompt_tokens": 4,
-                                             "completion_tokens": None, "cost": None}
+    assert usage_totals([full]) == {"requests": 1, "summaries": 0, "subagents": 0, "cached_tokens": None,
+                                    "prompt_tokens": 2, "completion_tokens": 1, "cost": 0.5}
+    assert usage_totals([full, partial]) == {"requests": 2, "summaries": 0, "subagents": 0, "cached_tokens": None,
+                                             "prompt_tokens": 4, "completion_tokens": None, "cost": None}
+
+
+def test_cached_prompt_tokens_are_totalled_when_every_request_reports_them(agent):
+    def cached(tokens):
+        usage = {"prompt_tokens": 100, "completion_tokens": 1, "prompt_tokens_details": {"cached_tokens": tokens}}
+        return run_trial(agent, task(), 1, ScriptedClient(scripted(reply("5", usage=usage))))
+    assert usage_totals([cached(80), cached(0)])["cached_tokens"] == 80
+    uncounted = run_trial(agent, task(), 1, ScriptedClient(scripted(reply("5", usage={"prompt_tokens": 100}))))
+    assert usage_totals([cached(80), uncounted])["cached_tokens"] is None  # unknown, not a partial count
+    report = run_eval(agent, [task()], fixture=lambda task, trial: scripted(reply("5", usage={
+        "prompt_tokens": 100, "completion_tokens": 1, "cost": 0.1, "prompt_tokens_details": {"cached_tokens": 80}})))
+    assert "prompt tokens 100 (cached 80)  completion tokens 1" in format_report(report)
 
 
 @pytest.mark.parametrize("failure", ["choice", "top", "invalid_message"])
@@ -220,7 +232,7 @@ def test_failed_generation_keeps_known_usage_in_report_and_record(agent, tmp_pat
     report = run_eval(agent, [task()], fixture=lambda task, trial: scripted(response), record=path)
     trial = report.tasks[0].trials[0]
     assert trial.outcome == "error"
-    assert usage_totals([trial]) == {"requests": 1, "summaries": 0, "subagents": 0, **usage}
+    assert usage_totals([trial]) == {"requests": 1, "summaries": 0, "subagents": 0, "cached_tokens": None, **usage}
     assert json.loads(path.read_text(encoding="utf-8"))["usage"] == [usage]
     assert "requests 1  prompt tokens 30  completion tokens 10  cost $0.250000" in format_report(report)
 
@@ -371,7 +383,8 @@ def test_each_trial_compacts_in_its_own_session(tmp_path):
         assert trial.outcome == "passed" and trial.compactions == [summary]
         assert [m["role"] for m in trial.messages] == ["user", "assistant", "tool", "assistant"]  # no other trial's
     assert usage_totals(report.tasks[0].trials) == {"requests": 4, "summaries": 2, "subagents": 0,
-                                                    "prompt_tokens": 3100, "completion_tokens": 62, "cost": 5.0}
+                                                    "cached_tokens": None, "prompt_tokens": 3100,
+                                                    "completion_tokens": 62, "cost": 5.0}
     assert "requests 4  summaries 2  prompt tokens 3100" in format_report(report)
     assert [json.loads(line)["compactions"] for line in path.read_text().splitlines()] == [[summary], [summary]]
 
@@ -394,7 +407,7 @@ def test_trials_do_not_summarize_after_the_final_answer():
         return reply("5", usage=usage)
     trial = run_trial(agent, task(prompt="Background. " * 100 + "Compute 2 + 3.", max_turns=1), 1, ScriptedClient(respond))
     assert trial.outcome == "passed" and trial.compactions == []
-    assert usage_totals([trial]) == {"requests": 1, "summaries": 0, "subagents": 0, **usage}
+    assert usage_totals([trial]) == {"requests": 1, "summaries": 0, "subagents": 0, "cached_tokens": None, **usage}
 
 
 def test_a_trials_subagents_are_cancelled_at_its_end_and_their_usage_counts(tmp_path):
@@ -427,8 +440,8 @@ def test_a_trials_subagents_are_cancelled_at_its_end_and_their_usage_counts(tmp_
     report = run_eval(parent, [task()], fixture=lambda t, n: respond, record=path, subagents=subagents)
     trial = report.tasks[0].trials[0]
     assert trial.outcome == "passed" and [child["status"] for child in trial.subagents] == ["cancelled"]
-    assert usage_totals([trial]) == {"requests": 2, "summaries": 0, "subagents": 1, "prompt_tokens": 7,
-                                     "completion_tokens": 3, "cost": 2.5}
+    assert usage_totals([trial]) == {"requests": 2, "summaries": 0, "subagents": 1, "cached_tokens": None,
+                                     "prompt_tokens": 7, "completion_tokens": 3, "cost": 2.5}
     assert "subagents 1" in format_report(report)
     assert json.loads(path.read_text())["subagents"][0]["status"] == "cancelled"
 

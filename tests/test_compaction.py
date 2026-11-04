@@ -913,6 +913,43 @@ def test_without_compaction_the_refused_request_stops_the_run():
     assert stored[-1]["role"] == "tool"  # the completed batches stay stored, ready to compact and resume
 
 
+@pytest.mark.parametrize("streaming", [False, True])
+def test_a_request_refused_as_too_large_is_compacted_and_sent_once_more(streaming):
+    respond, refused, summaries = limited_provider(1000, pages=6)
+    session = JSONSession()
+    # A window far larger than the API's own keeps the checks before requests from compacting in time.
+    agent = reading_agent(compact_at=0.8, context_window=100_000)
+    client = ScriptedClient(respond, stream=as_stream(respond))
+    if streaming:
+        events = list(agent.run_stream("read six pages", session=session, client=client))
+        result = events[-1]["result"]
+        assert "compacting" in [event["type"] for event in events]
+    else:
+        result = agent.run("read six pages", session=session, client=client)
+    assert result.content == "done" and refused and summaries  # refused, compacted at the reported window, resent
+    assert result.compacted and len(result.compactions) == len(summaries)
+    assert [m["role"] for m in session.get_items()].count("tool") == 6  # nothing was lost or repeated
+
+
+def test_a_request_still_too_large_after_compacting_stops_the_run():
+    from agent import ContextLimitExceeded
+    from agent.errors import status_error
+    session = JSONSession()
+    session.add_items(turn("old " * 300, "ok " * 300))
+    sent = []
+
+    def respond(messages, **kwargs):
+        if is_summary_request(messages):
+            return reply("Short summary.")
+        sent.append(messages)
+        raise status_error(400, "maximum context length is 1000 tokens. However, you requested about 5000 tokens")
+
+    with pytest.raises(ContextLimitExceeded) as caught:
+        Agent(model="m", context_window=100_000).run("next", session=session, client=ScriptedClient(respond))
+    assert len(sent) == 2  # sent once more after compacting, then the error stops the run
+    assert caught.value.run.compacted and len(caught.value.run.compactions) == 1
+
+
 def routed_provider(window_tokens, pages, model="x/small"):
     """Like limited_provider, but every response names the model a router picked."""
     respond, refused, summaries = limited_provider(window_tokens, pages)
@@ -969,7 +1006,6 @@ def test_unencodable_tool_metadata_keeps_context_checks_and_the_run_working(sour
 @pytest.mark.parametrize("streaming", [False, True])
 @pytest.mark.parametrize("follow_the_answer", [True, False])
 def test_checks_use_the_window_of_the_model_that_answered(follow_the_answer, streaming, monkeypatch):
-    from agent import ContextLimitExceeded
     windows = {"openrouter/auto": 2_000_000, "x/small": 1000}
     if not follow_the_answer:  # as before: the router's own listing for every request
         windows["x/small"] = 2_000_000
@@ -981,12 +1017,11 @@ def test_checks_use_the_window_of_the_model_that_answered(follow_the_answer, str
         run = lambda: list(agent.run_stream("read six pages", session=JSONSession(), client=ScriptedClient(respond, stream=as_stream(respond), windows=lambda model, **kw: windows.get(model))))[-1]["result"]
     else:
         run = lambda: agent.run("read six pages", session=JSONSession(), client=ScriptedClient(respond, windows=lambda model, **kw: windows.get(model)))
+    assert run().content == "done" and summaries
     if follow_the_answer:
-        assert run().content == "done"
-        assert summaries and refused == []
-    else:
-        with pytest.raises(ContextLimitExceeded):
-            run()
+        assert refused == []
+    else:  # the checks missed it, so the API refused a request: compacted, it was sent again
+        assert refused
 
 
 def test_an_explicit_window_is_never_looked_up(monkeypatch):
@@ -1018,6 +1053,41 @@ def test_a_notice_is_stored_by_its_role_and_sent_as_a_user_message():
 
 
 # ---- what hooks add ----
+
+def test_overflow_retries_update_the_actual_schema_budget_before_the_next_turn():
+    from agent.errors import status_error
+    session = JSONSession()
+    session.add_items([{'role': 'user', 'content': 'old ' * 100},
+                       {'role': 'assistant', 'content': 'done ' * 90}])
+    class Select(Hook):
+        def before_request(self, request):
+            expanded = any('old ' in (m.get('content') or '') or 'activate' in (m.get('content') or '')
+                           for m in request.messages)
+            return replace(request, tools=request.tools.only(['work', 'big'] if expanded else ['work']))
+    requests, summaries = [], []
+    def chat(messages, **kwargs):
+        size = estimate_tokens(messages) + estimate_tokens(kwargs.get('tools', []))
+        usage = {'prompt_tokens': size, 'completion_tokens': 1}
+        if is_summary_request(messages):
+            summaries.append(messages)
+            message = {'role': 'assistant', 'content': 'short'}
+        else:
+            requests.append((size, [t['function']['name'] for t in kwargs['tools']]))
+            if len(requests) == 1:
+                raise status_error(400, 'maximum context length is 1000 tokens. '
+                                   'However, you requested about 1200 tokens')
+            message = ({'role': 'assistant', 'content': None, 'tool_calls': [
+                {'id': 'c', 'type': 'function', 'function': {'name': 'work', 'arguments': '{}'}}]}
+                if len(requests) == 2 else {'role': 'assistant', 'content': 'done'})
+        return json.dumps({'choices': [{'message': message,
+                           'finish_reason': 'tool_calls' if message.get('tool_calls') else 'stop'}], 'usage': usage})
+    agent = Agent(model='m', context_window=1000, compact_at=0.8, hooks=[Select()],
+                  tools=[Tool('work', 'Work', {}, lambda: 'activate ' + 'x' * 1400),
+                         Tool('big', 'Big ' + 'schema ' * 150, {}, lambda: None)], client=ScriptedClient(chat))
+    result = agent.run('Next', session=session, compact_after_run=False)
+    assert result.content == 'done' and len(summaries) == 2 and len(requests) == 3
+    assert requests[1][1] == ['work'] and requests[2][1] == ['work', 'big']
+    assert all(size <= 1000 for size, _ in requests[1:])
 
 def test_deferred_schemas_do_not_trigger_compaction_before_the_discovery_hook(answered):
     from agent.ext.skills import Catalog

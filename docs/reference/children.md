@@ -97,6 +97,14 @@ For parent identity inheritance, capture `contextvars.copy_context()` for the
 executor and pass `context=run_context()` to `activate`. Reopen supplies current
 credentials and context again. Shared tools and clients must support concurrency.
 
+For durable trace parentage, use the [trace journal admission wrappers](tracing.md).
+`admit` and `send` accept `before_admit`, a host metadata callback run only for a
+new input under the admission lock. Failure prevents insertion; a separate trace
+commit may leave an orphan intent. The callback must not dispatch work. Duplicates
+skip it, so later instrumentation cannot invent a historical caller. `activate`
+accepts `expected_input`; a changed queued head returns blocked before dispatch.
+Trace identities never replace current application identity, guards or approvals.
+
 ## The process died. Is the outcome known, or just the attempt?
 
 | Evidence | Host action after stopping the old invocation |

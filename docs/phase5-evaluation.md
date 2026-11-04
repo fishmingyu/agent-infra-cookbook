@@ -47,6 +47,8 @@ The report names its source. A fixture run checks the task file, the checks and
 the report; it says nothing about a model. Omit `--offline` to evaluate the
 configured model; `--trials`, `--tasks` and `--record results.jsonl` change the
 run. The scripted replies carry no usage, so token and cost totals show `?`.
+When every request reports `prompt_tokens_details.cached_tokens`, the prompt
+tokens show how many of them the provider served from its cache.
 
 ## Write a task
 

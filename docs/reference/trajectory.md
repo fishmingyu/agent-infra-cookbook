@@ -29,6 +29,13 @@ recorded batch during recovery sends no request and is not checked. A stable
 configuration prefix is not evidence of a provider cache hit, and the budget is
 not a hard billing ceiling.
 
+For admission shared by parents, summaries, retries and children, use
+[`TokenLedger`](shared-budget.md) at the client's `on_attempt` seam. It reserves
+before I/O and reconciles provider usage independently of when a Run collects
+it. All participating clients must explicitly bind the same persistent scope.
+This complements the routing and model-window checks of the run-local `Budget`
+hook; it does not merge every child's usage into its parent's Run.
+
 ## API
 
 | Call | Contract |
@@ -37,10 +44,17 @@ not a hard billing ceiling.
 | `Trial.audit` | The run's `Run.audit`. Each tool call adds `{"kind": "tool_execution", "call_id", "tool", "failed", "ran"}`. |
 | `Trace()` | Adds `{"kind": "request_preparation", "model", "prefix_sha256", "tools", "estimated_input"}` per model request. |
 | `Budget(max_tokens, reserve_output=256, choose=None, windows=None)` | Adds `{"kind": "budget", "model", "reported_spent", "estimated_input", "reserved_output"}`. Raises `TokenBudgetExceeded` (evaluation: `budget_exceeded`) or `ConfigError` (evaluation: `error`). |
+| `TokenLedger(path, scope, max_tokens).observer(label)` | Persistent shared admission through `Client(on_attempt=...)`; see the [shared allowance reference](shared-budget.md). |
+
+For durable parent/child/retry relationships, compose [TraceJournal and TraceHook](tracing.md).
+The existing `Trace()` remains the request-preparation fingerprint hook; a matching
+fingerprint neither identifies a distributed trace nor measures provider cache hits.
 
 ## Failure and lifetime
 
-No provider cache control, cache-hit inference, exact tokenizer, hard spending ceiling, global child-agent budget or automatic environment reset is implied. The application supplies reset/observation/graders and model-window configuration. Fixtures are not live model benchmarks.
+No provider cache control, cache-hit inference, exact tokenizer, hard spending ceiling or automatic environment reset is implied.
+The Budget hook has run-local scope; a shared ledger needs explicit client binding.
+The application supplies reset/observation/graders and model-window configuration. Fixtures are not live model benchmarks.
 
 Normal tool errors are model feedback. An error that stops the run carries `error.run`;
 run-local audit metadata stays on `Run.audit`, outside model context. Each example uses

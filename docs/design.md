@@ -10,6 +10,13 @@ they do not execute Python tools or provide evidence about a live model. The
 reference book and linked source remain available beside each question. See
 the [book reference](reference/learning-book.md) for packaging and local state.
 
+The [decision probability lab](../book/learn/decision-calibration.html) keeps
+policy selection, labeled evaluation and tool authority separate. Its authored
+fixture drives live threshold/margin gates and diagnostic SVG plots; public
+Python `ChoicePolicy`, `evaluate_choices`, native encoders and parsers pin the
+browser calculations. Protocol selection changes serialization, not simulated
+model quality. Missing denominators remain unmeasured.
+
 The [dispatch replay](../book/learn/swarm-dispatch.html) keeps presentation out
 of the runtime: a generator invokes public Board, Swarm and ChildJournal APIs
 with authored local replies and normalizes the committed checkpoints. The
@@ -28,7 +35,7 @@ flowchart TD
     CLI --> MCP[mcp: stdio and HTTP servers]
     Ext --> Runtime[runtime: Agent]
     Runtime --> Loop[loop]
-    Runtime --> Context[context: session, compaction]
+    Runtime --> Context[context: session, branches, compaction]
     Loop --> Model[model: client, parsing, streaming]
     Loop --> Tools[tools: registry, web, shell]
     MCP --> Tools
@@ -41,19 +48,19 @@ flowchart TD
 
 Arrows show imports and calls. Nothing calls up: the loop learns about storage
 and compaction only through the hooks the runtime passes it (`on_messages`,
-`prepare`, `recheck`, `inbox`, and a session's `checkpoint`), and the runtime learns about subagents only through its
+`prepare`, `recheck`, `overflow`, `inbox`, `inputs`, and a session's `checkpoint`), and the runtime learns about subagents only through its
 tools and its `inbox`.
 
 | Layer | Owns | Source |
 | --- | --- | --- |
-| Vocabulary | Error types; conversation entries (`notice`, `compaction`) and how they become chat messages; the shared HTTP opener and error map | [errors.py](../agent/errors.py), [messages.py](../agent/messages.py), [http.py](../agent/http.py) |
-| Model | HTTP requests and retries, response extraction, SSE accumulation, and `respond()`, which turns one request into one `Response` | [model/](../agent/model/) |
+| Vocabulary | Error types; typed entries (`notice`, `compaction`, `branch_summary`, `input`) and their model projection; the shared HTTP opener and error map | [errors.py](../agent/errors.py), [messages.py](../agent/messages.py), [http.py](../agent/http.py) |
+| Model | HTTP requests and retries, per-attempt observation, response extraction, SSE accumulation, `respond()`, and separate native typed-decision transport and validation | [model/](../agent/model/) |
 | Tools | Schemas, approval, argument decoding and bounded results; the web tools and their address checks; `run_command` and its sandboxes | [tools/](../agent/tools/) |
 | MCP | The protocol client: the handshake, requests matched by id, timeouts, cancellation and restarts; the stdio and Streamable HTTP transports; OAuth; `.mcp.json`; a server's tools as registry tools, kept current, its resources and prompts | [mcp/](../agent/mcp/) |
-| Context | Validated conversation storage, and the view the model is sent, with summaries of older turns | [context/](../agent/context/) |
+| Context | Validated conversation storage, immutable branch ancestry, source-bound handoffs, and the model view with summaries of older turns | [context/](../agent/context/) |
 | Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events; the `Request` that hooks change and the tool calls they refuse or rewrite | [loop.py](../agent/loop.py) |
 | Runtime | What stays the same between runs, and per run the loop, its session and context control | [runtime.py](../agent/runtime.py) |
-| Extensions | Background subagents and tools; versioned evaluation; retrieval memory; discovery; verified plans; bounded programs; durable approvals, task phases and child/input journals; verified swarm dispatch, worker coordination and capabilities | [ext/](../agent/ext/) |
+| Extensions | Background subagents and tools; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals and native decision results; verified swarm dispatch, worker coordination, capabilities, budgets, request evidence and durable trace carriers | [ext/](../agent/ext/) |
 | Presentation | Assembling an agent from options, terminal input, commands and event rendering | [cli.py](../agent/cli.py) |
 
 Tool handlers contain task-specific behavior. The loop calls the registry without
@@ -121,6 +128,31 @@ session history as acknowledgment evidence. Reads never dispatch work. The host
 owns bounded scheduling, current run context and stopping old invocations before
 recovery; journal fencing cannot stop external effects.
 
+The [input journal](reference/interactive-inputs.md) belongs to extensions. It
+persists immutable user admission, selection prefixes, activation epochs and
+history-backed delivery receipts. Its owned DurableSession uses the loop's
+`inputs(phase)` seam: steering before a request, follow-up after a valid final
+answer, always after complete tool recovery. Queue acknowledgment and history
+are separate transactions; exact receipt/prefix reconciliation closes that gap.
+Typed `input` entries start user turns and project without provider metadata.
+Recovery fences queue ownership; hosts must still stop old external execution.
+
+The [branch journal](reference/branches.md) belongs to context. Immutable message
+nodes retain their original batch boundaries; named cursor writes compare a
+pinned head/revision inside the transaction. Branch-summary intents freeze a
+source delta and target point before a host model call. Returned bodies are
+captured before summary validation, while client observers retain their own
+prior admission/accounting responsibilities. Known evidence is recovered without
+replay; a missing body stays uncertain. Atomic publication appends one typed
+`branch_summary` and updates its target cursor and job together.
+
+A branch summary is context metadata, distinct from a compaction marker or a
+user request. Model projection strips its provenance fields and labels the text
+untrusted. Resume and compaction use the canonical conversation's meaningful
+tail, so notes neither create a new turn nor hide the latest completed answer.
+Branch-summary usage lives on its explicit job and configured ledger, not an
+unrelated generative Run. Current authority and environment state remain host-owned.
+
 The [swarm dispatch bridge](reference/swarm-dispatch.md) owns fixed persistent
 worker reservations and dispatch identities. It consumes public Board readiness,
 claim/publication receipts and ChildJournal admission/activation. Each cross-log
@@ -131,6 +163,15 @@ free slots; started work needs explicit recovery after its owner stops. Replay
 intersects enclosing task, frozen dispatch and original/current child consent.
 
 ## Three views of one run
+
+The [decision-result journal](reference/decision-results.md) owns immutable
+decision admission, numbered attempts, raw-response capture and typed-result
+recovery in the extension layer. The native model client supplies complete-body
+capture and per-call observation hooks without importing storage. Capture and
+accounting are independently attempted before semantic validation and post-I/O
+cancellation; final publication rechecks cancellation after acquiring its write
+lock. Job revisions fence late publication while immutable old-attempt responses
+remain inspectable. Result, request and token journals have separate transactions.
 
 | View | Purpose | Lifetime |
 | --- | --- | --- |
@@ -148,6 +189,12 @@ Compaction appends a marker to history. `model_view()` derives the summary and
 retained messages without deleting the stored conversation. The runtime then
 adds its system prompt. Sessions currently omit configuration and failed model
 attempts, so a saved session is not a complete audit of every request.
+
+An automatic summary may reuse a frozen request prefix while running on a
+background thread. Its messages and tool schemas are copied before dispatch;
+only the session's caller stores the resulting marker. Prefix and fallback
+usage belongs to the first collecting run once, and survives a failed store
+without another provider request. A cancelled wait leaves that summary pending.
 
 Run the [observation recipe](recipes/observe-and-store.md) to see these views
 change during the same offline task.
@@ -178,11 +225,14 @@ change during the same offline task.
    a lower layer learns about a higher one only through the hooks it is given.
    A run's record lives on its `Run`; an error that stops a run carries it as
    `error.run` instead of copies of its fields.
-7. **Keep requests transient.** A hook changes what one request sends; the
+7. **Keep request changes separate from history.** A hook changes what one request sends; the
    history, the result and errors hold what happened, and the next request is
    built from them again. Tool hooks change history only as the result of the
    call they refused or rewrote. Hooks observe the current run's cancellation
-   event, including when a child inherited the parent's thread context.
+   event, including when a child inherited the parent's thread context. The loop
+   checks cancellation after request preparation and before dispatch, including
+   an overflow retry. A cancelled summary wait retains even an already finished
+   pending result for later collection.
 
 The checks are in [test_loop.py](../tests/test_loop.py),
 [test_loop_stream.py](../tests/test_loop_stream.py),
@@ -193,14 +243,25 @@ The checks are in [test_loop.py](../tests/test_loop.py),
 
 ## Extension points available today
 
+The [request evidence journal](reference/request-evidence.md) is an opt-in
+extension at the model client's admission seam. It freezes final JSON bodies
+and physical-attempt facts without changing conversation history or the next
+request. The model layer owns optional series/outcome notifications and retries
+only physical transport failures. The extension owns storage, bounded evidence,
+body reconstruction and revisioned host recovery. Accounting and transport
+notifications are both attempted; their independent journals do not share a
+transaction, and neither replays a failed audit write automatically.
+
 | Goal | Use | Contract |
 | --- | --- | --- |
 | Add a tool | `Tool`, `ToolRegistry`, or a trusted `config/tools.json` entry | Validate handler values and define its timeout and effects |
 | Add a storage backend | Subclass `Session` and implement its four methods | Copy returned history, validate batches, and store each batch completely or not at all |
+| Fork model context and transfer evidence | `BranchJournal`, its pinned `BranchSession` handles and explicit summary preparation/publication | Share immutable complete prefixes; preserve source/ancestor and preparation/publication points; no environment rollback or source tool replay |
 | Build another interface | Consume `Agent.run_stream()` or `stream_agent()` | Render progress; let the runtime record session messages |
 | Supply scripted model responses | A `ScriptedClient`, as `Agent(client=...)` or a run's `client=` | Its functions return raw Chat Completions JSON for `chat()` and SSE lines for `chat_stream()` |
 | Send requests elsewhere | Any `ModelClient`: `chat()`, `chat_stream()` and `context_window()` | Return the raw text an OpenAI-compatible API would send |
 | Add news between requests | `Agent(inbox=...)`, returning `notice()` entries | Return each entry once; it is stored before the next request and sent as a user message |
+| Admit steering and later user work | `Loop.inputs(phase)`, supplied per Agent run; [InputJournal](reference/interactive-inputs.md) | One selected input per request; follow-up waits for a valid final answer; no batch splitting or budget reset |
 | Require a person's approval | `needs_approval` on a `Tool`, and `approve=` on a run | Return `True` only for an explicit yes; anything else rejects the call |
 | Change what one request sends | A `Hook` with `before_request()`, as `Agent(hooks=...)` or a run's `hooks=` | Return a request built with `replace()`; never change the lists and dicts it holds |
 | Guard or rewrite tool calls | A `Hook` with `before_tool()` or `after_tool()` | Refuse with a reason the model can act on; keep the tool message's `tool_call_id` |
@@ -214,7 +275,10 @@ The checks are in [test_loop.py](../tests/test_loop.py),
 | Overlap tools with inference | `AsyncTools(tools)`, its `tools()` in the parent registry and `finished` as `Agent.inbox` | Preserve original approval and guards before dispatch; consume task receipts and completion notices separately; filter completions, respect dependencies and close the pool; no native token interruption |
 | Recover durable tools | `DurableSession.submit(request_id, prompt)`, then `resume(agent)` | Journal intent and checked results; reuse cached output, retry only replay-safe attempts; preserve input admission and whole history atomically; one owner, no external exactly-once guarantee |
 | Resume a scheduled task phase | `DurableTasks`, host-installed `Workflow`, `Continue` and `Complete` | Persist phase state and deadline; explicit one-phase advance, bounded safe recovery and revision-fenced host reconciliation; no timer daemon or child ownership |
+| Reconstruct final model request bodies | `RequestJournal.observer(...)` as a supported client's `on_attempt` | Persist body and attempt evidence before dispatch; keep physical retries in a logical series; separate transport facts from usage validation and recover without replay |
+| Preserve native decision results | `DecisionJournal`, `DecisionDefinition` and native complete-body capture | Freeze input/taxonomy; save raw response before observers; recover under a revision fence without replaying known outputs; keep usage reconciliation and tool authority separate |
 | Persist a child's accepted work and results | `ChildJournal`, `ChildDefinition`, bounded host dispatch, `inbox(parent_session)` | Stable membership, ordered inputs and one active input per child; conservative recovery and revisioned outcomes; acknowledge outbox ids after durable parent storage |
+| Trace cold workers and physical attempts | `TraceJournal`, `TraceHook` and a wrapped `on_attempt` observer | Save parent carriers before new child admission; bind retries to one logical series; keep shared-work links distinct; trace recovery never replays work or settles budgets |
 | Dispatch verified dependent work | `Swarm` over `Board` and `ChildJournal` | Persistent slot capacity, recoverable claim/admission/publication receipts and exact child inputs; join before release, intersect replay consent and keep unknown effects blocked |
 | Change startup settings | Pass constructor arguments or `Agent.from_files()` overrides | Explicit values replace defaults; file loading is opt-in |
 
@@ -249,12 +313,51 @@ start a child run with its own hooks and record when background orchestration is
 | Coordination | Bound workers, immutable dependencies, journaled claims and optional leases; persisted verification requirement, explicit uncertain-effect reconciliation and atomic artifact/task/attempt settlement |
 | Capabilities | Trusted context chooses authority; argument checks precede effects; provenance is not enforcement |
 | Evaluation | Run-local audit, JSON environment snapshots after cleanup, independent graders and explicit usage estimates |
+| Decisions | Native closed questions and complete-body hooks in the model layer; host-owned abstention, labeled evaluation and durable response/result journal in extensions; no implicit action authority |
+| Shared allowance | SQLite scope, atomic pre-dispatch reservations, cumulative usage lower bounds and revision-fenced host reconciliation; [budget.py](../agent/ext/budget.py) |
+
+The [trace journal](reference/tracing.md) owns durable span identities, bounded
+parent carriers and shared-work links. Its admission wrappers use a new-input-only
+`ChildJournal.before_admit` callback under the child admission lock; trace storage
+commits first and can retain an orphan intent if child admission fails. Activation
+pins the expected input and restores its original parent without changing current
+authority. The model layer sees only existing attempt observers. Trace, request
+and budget writes remain separate transactions, with independent outcome callbacks.
+Trace recovery fences evidence only, never execution or allowance ownership.
 
 `Run.audit` contains control metadata separate from context/history. Model-visible
 conversation batches remain complete. Trial records may retain this audit and
 application-observed environment state; grader errors remain errors. A stable
-configuration-prefix hash does not prove provider cache use. Parent-invocation
-budgets include known summary usage, not unresolved children or earlier processes.
+configuration-prefix hash does not prove provider cache use. The run-local
+`Budget` hook includes known summaries but not unresolved children or earlier
+processes. `TokenLedger` instead owns a persistent scope shared by explicitly
+bound clients. The model layer's `on_attempt` callback admits each physical
+dispatch, including retries, without importing budget policy. Raw request
+messages and keys do not enter the ledger. Summary usage is charged when its
+request finishes, independently of later collection into `Run.compactions`.
+Native decision clients bind the same observer explicitly. Complete raw usage
+is recorded before answer validation or post-I/O cancellation; a malformed
+answer does not erase token use. A truncated HTTP error excerpt cannot establish
+final usage, even if its prefix is valid JSON. The vocabulary's bounded request
+also limits refused redirect bodies without forwarding credentials.
+
+An unstarted reservation may be released; started or incomplete requests retain
+uncertainty until trusted host reconciliation. Streaming observations persist
+their highest valid lower bound; contradictory reports cannot reduce it. Host
+recovery advances the receipt revision before any new resolution. Receipt
+fencing protects the ledger, not an already running provider. Admission uses
+estimates, so actual usage above a reservation remains recorded in full.
+
+The [decision client](../agent/model/decisions.py) has its own native request and
+result vocabulary. It is not a `ModelClient` pretending a closed decision is a
+generated assistant response. [ChoicePolicy](../agent/ext/decisions.py) consumes
+validated answers and returns a route or explicit review fallback; existing
+capability checks and approval still precede effects. Decision usage stays on
+its `Decision`, separate from generative `Run.usage`; shared admission and token
+accounting live in the bound ledger. The decision journal supplies persistent
+native outputs; request evidence supplies frozen request bodies. Automatic
+workflow restoration, full generative response-attempt transcripts and live
+calibration remain explicit roadmap work.
 
 The [swarm scheduling contract](reference/swarm-scheduling.md) keeps dependency
 readiness and lease recovery in `Board`. A claim commits its attempt before
@@ -290,6 +393,10 @@ references; their packages are not dependencies of this cookbook.
   [Pi compaction, db6497c](https://github.com/earendil-works/pi/blob/db6497c3d9c33258947fd8ae22973ac26278abdb/packages/coding-agent/docs/compaction.md).
 
 ## Criteria for the next phase
+
+The [current gap audit](frontier-harnesses.md) refreshes the upstream comparison
+with pinned 2026-11-04 sources, including Pi Durable and DSH Teams. It separates
+baseline implementation, open summary PRs and missing runtime contracts.
 
 A new capability should identify its owning layer, inputs, outputs, state and
 failure behavior. Its example should run offline, show an expected result, and

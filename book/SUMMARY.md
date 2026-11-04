@@ -21,6 +21,7 @@
 - [10. Plans & verification](../docs/phase10-planning.md)
 - [12. Programmatic tools](../docs/phase12-programmatic.md)
 - [7. Asynchronous Tools](../docs/phase7-async-tools.md)
+- [17. Decision models](../docs/phase17-decisions.md)
 
 # 4. How does it stay safe and recover?
 
@@ -34,6 +35,7 @@
 
 - [5. Subagents](../docs/phase5-subagents.md)
 - [14. Agent coordination](../docs/phase14-coordination.md)
+- [Agent Swarms: Topology, Scheduling and Recovery](../docs/agent-swarms.md)
 
 # 6. Did it actually work?
 
@@ -43,6 +45,7 @@
 # Architecture and Recipes
 
 - [Runtime Design](../docs/design.md)
+- [Pi / DSH Harness Gap Audit](../docs/frontier-harnesses.md)
 - [Observe and Store](../docs/recipes/observe-and-store.md)
 - [Learning Through Questions](../docs/learning-design.md)
 
@@ -51,9 +54,11 @@
 - [Agent Loop](../docs/reference/agent-loop.md)
 - [Tools and HTTP](../docs/reference/tools.md)
 - [Sessions and Compaction](../docs/reference/sessions.md)
+- [Context Branches and Evidence Handoffs](../docs/reference/branches.md)
 - [Safety and Sandboxes](../docs/reference/safety.md)
 - [Background Tools](../docs/reference/async-tools.md)
 - [Durable Tool Journal](../docs/reference/durable.md)
+- [Steering, Follow-up and Durable Input Admission](../docs/reference/interactive-inputs.md)
 - [Durable Phases and Scheduled Resumption](../docs/reference/task-phases.md)
 - [Durable Children, Inputs and Outcomes](../docs/reference/children.md)
 - [Verified Swarm Dispatch and Worker Capacity](../docs/reference/swarm-dispatch.md)
@@ -67,6 +72,13 @@
 - [Swarm Task Admission and Recovery](../docs/reference/swarm-scheduling.md)
 - [Injection & authority](../docs/reference/capabilities.md)
 - [Outcomes & resource evidence](../docs/reference/trajectory.md)
+- [Native Decision Inference](../docs/reference/decisions.md)
+- [Durable Decision Outputs and Recovery](../docs/reference/decision-results.md)
+
+
+- [Shared Model Allowances](../docs/reference/shared-budget.md)
+- [Request Reconstruction and Attempt Evidence](../docs/reference/request-evidence.md)
+- [Cross-Process Traces and Parent Carriers](../docs/reference/tracing.md)
 - [Interactive Book](../docs/reference/learning-book.md)
 - [Roadmap](../ROADMAP.md)
 - [Build and Preview Locally](README.md)

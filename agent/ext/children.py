@@ -184,8 +184,12 @@ class ChildJournal:
         if not isinstance(value, str) or not value.strip():
             raise ValueError('request ids and prompts must be nonempty text')
 
-    def admit(self, request_id, agent, task) -> dict:
-        """Commit a stable child identity and initial input once before any dispatch; do not start it."""
+    def admit(self, request_id, agent, task, *, before_admit=None) -> dict:
+        """Commit a stable child identity/input once; before_admit persists metadata only for a new admission.
+
+        The optional host callback runs under the admission lock before insertion. It must not dispatch work;
+        failure prevents admission. Its separate storage may retain an orphan intent if this transaction fails.
+        """
         self._text(request_id)
         self._text(task)
         with self._connection(True) as db:
@@ -196,6 +200,8 @@ class ChildJournal:
                 child = existing['id']
             else:
                 definition = self.definitions[agent]
+                if before_admit is not None:
+                    before_admit()
                 child = uuid.uuid4().hex
                 db.execute('INSERT INTO child_members(id, request, name, version, task) VALUES (?, ?, ?, ?, ?)',
                            (child, request_id, agent, definition.version, task))
@@ -207,8 +213,8 @@ class ChildJournal:
                             "VALUES (?, ?, ?, 'queued', ?)", (child, request, prompt, int(definition.replay_safe)))
         db.execute("INSERT INTO child_events VALUES (?, 0, 'admitted', NULL, NULL)", (cursor.lastrowid,))
 
-    def send(self, child, request_id, task) -> dict:
-        """Persist a follow-up once, including while active; it waits behind every unfinished earlier input."""
+    def send(self, child, request_id, task, *, before_admit=None) -> dict:
+        """Persist a follow-up once; before_admit has the same new-input-only contract as admit."""
         self._text(request_id)
         self._text(task)
         with self._connection(True) as db:
@@ -221,7 +227,10 @@ class ChildJournal:
             else:
                 if member['cancel_requested']:
                     raise ValueError('child admission is closed after cancellation')
-                self._enqueue(db, child, request_id, task, self._definition(member))
+                definition = self._definition(member)
+                if before_admit is not None:
+                    before_admit()
+                self._enqueue(db, child, request_id, task, definition)
         return self.get(child)
 
     def get(self, child) -> dict:

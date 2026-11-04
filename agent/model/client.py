@@ -28,6 +28,8 @@ from typing import Callable, Iterable, Iterator, Protocol, TypeVar
 
 from agent.errors import APIConnectionError, APIStatusError, ConfigError, ExtractionError
 from agent.http import USER_AGENT, opener, translate_errors
+from agent.model.attempts import (AttemptObserver, AttemptReceipt, begin_attempt, observed_call, observed_lines,
+                                  observed_stream, observer_series, record_error, record_response)
 from agent.model.extract import check_error, parse
 
 DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
@@ -125,6 +127,7 @@ def chat(
     api_key: str | None = None,
     timeout: float = 120,
     max_retries: int = DEFAULT_MAX_RETRIES,
+    on_attempt: AttemptObserver | None = None,
     **params,
 ) -> str:
     """Send one chat request and return the raw response body.
@@ -135,15 +138,25 @@ def chat(
 
     Up to `max_retries` failed attempts are retried (connection failures, 408,
     409, 429 and 5xx); the error of the last attempt is raised.
+    `on_attempt(body)` admits each actual dispatch and returns a receipt for its
+    usage; an admission error prevents I/O. The observer never receives API keys.
     """
     _check_retry_options(max_retries)
     req = _build_request(messages, model, False, base_url, api_key, params)
+    on_attempt = observer_series(on_attempt)
+    status = None
 
-    def attempt() -> str:
+    def dispatch() -> str:
+        nonlocal status
+        status = None
         with translate_errors(), opener.open(req, timeout=timeout) as resp:
+            status = getattr(resp, 'status', None)
             return _decode(resp.read())
 
-    return _with_retries(attempt, max_retries)
+    body = json.loads(req.data) if on_attempt is not None else {}
+    raw, receipt = _with_retries(dispatch, max_retries, on_attempt, body, status=lambda: status)
+    record_response(receipt, raw, http_status=status)
+    return raw
 
 
 _context_windows: dict[str, dict[str, int]] = {}  # base URL -> model id -> tokens
@@ -182,6 +195,7 @@ def chat_stream(
     api_key: str | None = None,
     timeout: float = 120,
     max_retries: int = DEFAULT_MAX_RETRIES,
+    on_attempt: AttemptObserver | None = None,
     **params,
 ) -> Iterator[str]:
     """Send a streaming chat request and return an iterator over the raw SSE lines.
@@ -198,6 +212,8 @@ def chat_stream(
     work as in `chat()`, but only until the stream starts. By default the request
     asks for usage in the final chunk. `stream_options={"include_usage": False}`
     opts out; `stream_options=None` omits the option for endpoints that reject it.
+    `on_attempt` runs when iteration starts and on every open retry. Its receipt
+    observes cumulative usage and finishes on exhaustion, failure or close.
     """
     # Not a generator itself: a generator runs none of its body until the first
     # `next()`, which would delay errors from _build_request to the `for` loop.
@@ -206,17 +222,25 @@ def chat_stream(
         params["stream_options"] = {"include_usage": True, **stream_options}
     req = _build_request(messages, model, True, base_url, api_key, params)
     _check_retry_options(max_retries)
-    return _stream_lines(req, timeout, max_retries)
+    return _stream_lines(req, timeout, max_retries, on_attempt)
 
 
-def _stream_lines(req: urllib.request.Request, timeout: float, max_retries: int) -> Iterator[str]:
-    def attempt():
+def _stream_lines(req: urllib.request.Request, timeout: float, max_retries: int,
+                  on_attempt: AttemptObserver | None = None) -> Iterator[str]:
+    on_attempt = observer_series(on_attempt)
+    body = json.loads(req.data) if on_attempt is not None else {}
+    def dispatch():
         with translate_errors():
             return opener.open(req, timeout=timeout)
 
     # Only opening the stream is retried: once lines have been handed out, sending
     # the request again would repeat text the caller has already shown.
-    with translate_errors(), _with_retries(attempt, max_retries) as resp:
+    response, receipt = _with_retries(dispatch, max_retries, on_attempt, body)
+    yield from observed_lines(_response_lines(response), receipt, http_status=getattr(response, 'status', None))
+
+
+def _response_lines(resp) -> Iterator[str]:
+    with translate_errors(), resp:
         content_type = resp.headers.get_content_type()
         if content_type != "text/event-stream":
             # Not a stream at all: most likely an error reported as plain JSON, or a proxy's HTML page.
@@ -241,13 +265,20 @@ def _check_retry_options(max_retries) -> None:
         raise ValueError("max_retries must be a nonnegative integer")
 
 
-def _with_retries(attempt: Callable[[], T], max_retries: int) -> T:
-    """Call `attempt` until it succeeds, a failure is final, or the retries run out."""
+def _with_retries(dispatch: Callable[[], T], max_retries: int, observer: AttemptObserver | None,
+                  body: dict, *, status=None) -> tuple[T, AttemptReceipt | None]:
+    """Retry only transport failures; admission and observation errors propagate without another dispatch."""
     for retries in range(max_retries + 1):
+        receipt = begin_attempt(observer, body)
         try:
-            return attempt()
-        except (APIConnectionError, APIStatusError) as error:
-            if retries == max_retries or not _should_retry(error):
+            return dispatch(), receipt
+        except BaseException as error:
+            code = status() if status is not None else None
+            if code is None and isinstance(error, APIStatusError):
+                code = error.status
+            record_error(receipt, error, http_status=code)
+            if (not isinstance(error, (APIConnectionError, APIStatusError))
+                    or retries == max_retries or not _should_retry(error)):
                 raise
             delay = _backoff(error, retries)
             log.warning("%s; retrying in %.1fs (%d/%d)", error, delay, retries + 1, max_retries)
@@ -311,20 +342,23 @@ class Client:
     Unset `base_url` and `api_key` are read from the environment when a request
     is sent. A run, its compaction and its subagents all request through a client,
     so their own options are only about the run and the request body.
+    `on_attempt` can bind them to a shared allowance; it observes every physical
+    attempt and keeps summary accounting independent of runtime collection.
     """
 
     def __init__(self, base_url: str | None = None, api_key: str | None = None, *, timeout: float = 120,
-                 max_retries: int = DEFAULT_MAX_RETRIES):
+                 max_retries: int = DEFAULT_MAX_RETRIES, on_attempt: AttemptObserver | None = None):
         _check_retry_options(max_retries)
         self.base_url, self.api_key, self.timeout, self.max_retries = base_url, api_key, timeout, max_retries
+        self.on_attempt = on_attempt
 
     def chat(self, messages: list[dict], model: str, **params) -> str:
         return chat(messages=messages, model=model, base_url=self.base_url, api_key=self.api_key,
-                    timeout=self.timeout, max_retries=self.max_retries, **params)
+                    timeout=self.timeout, max_retries=self.max_retries, on_attempt=self.on_attempt, **params)
 
     def chat_stream(self, messages: list[dict], model: str, **params) -> Iterator[str]:
         return chat_stream(messages=messages, model=model, base_url=self.base_url, api_key=self.api_key,
-                           timeout=self.timeout, max_retries=self.max_retries, **params)
+                           timeout=self.timeout, max_retries=self.max_retries, on_attempt=self.on_attempt, **params)
 
     def context_window(self, model: str) -> int | None:
         return context_window(model, base_url=self.base_url)
@@ -337,18 +371,27 @@ class ScriptedClient:
     JSON body for `chat()`, and SSE lines for `chat_stream()` unless `stream`
     answers those. `windows` maps model ids to the context windows to report, or
     is a function of the model id.
+    `on_attempt` observes each scripted dispatch with the same receipt protocol
+    as Client, including lazy stream admission and incomplete usage on close.
     """
 
     def __init__(self, respond: Callable, *, stream: Callable | None = None,
-                 windows: dict[str, int] | Callable[[str], int | None] | None = None):
+                 windows: dict[str, int] | Callable[[str], int | None] | None = None,
+                 on_attempt: AttemptObserver | None = None):
         self._chat, self._stream = respond, stream if stream is not None else respond
         self._windows = windows if callable(windows) else dict(windows or {}).get
+        self.on_attempt = on_attempt
 
     def chat(self, messages: list[dict], model: str, **params) -> str:
-        return self._chat(messages=messages, model=model, **params)
+        body = {**params, "messages": messages, "model": model, "stream": False}
+        return observed_call(lambda: self._chat(messages=messages, model=model, **params), body,
+                             observer_series(self.on_attempt))
 
     def chat_stream(self, messages: list[dict], model: str, **params) -> Iterator[str]:
-        return self._stream(messages=messages, model=model, **params)
+        if self.on_attempt is None:
+            return self._stream(messages=messages, model=model, **params)
+        body = {**params, "messages": messages, "model": model, "stream": True}
+        return observed_stream(lambda: self._stream(messages=messages, model=model, **params), body, self.on_attempt)
 
     def context_window(self, model: str) -> int | None:
         return self._windows(model)

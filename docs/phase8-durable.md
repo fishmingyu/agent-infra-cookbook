@@ -86,6 +86,29 @@ conversation batches. Ctrl+C preserves already checked results, including a resu
 whose per-call commit just finished, and records cancellation feedback for the
 remaining calls under the ordinary loop contract.
 
+## Change direction without splitting a tool batch
+
+“Keep this answer brief” should affect the current task. “Summarize the final
+result” should wait. A background notice cannot express that distinction.
+
+The [input journal](reference/interactive-inputs.md) persists both kinds before
+dispatch. Steering joins before an ordinary request; follow-up joins after a
+valid final answer, with steering priority. A typed history receipt confirms
+each selection. Failed saves and save-before-ack restarts cannot silently drop
+or duplicate delivery. The full current tool batch always commits first.
+
+Try the [input experiment](../book/learn/interactive-inputs.html), then run:
+
+```bash
+uv run python -m examples.38_interactive_inputs
+```
+
+The journal owns a separate DurableSession conversation. An activation shares
+one request cap across inputs; exhausted later work stays queued. Cancellation
+stops active execution without clearing that queue. Process loss requires
+explicit recovery of the exact activation epoch. Reopen supplies current tool
+policy, approval, context and shared model allowance again.
+
 ## Recovery decisions
 
 | Stored knowledge | Action |
@@ -127,6 +150,11 @@ A model can still propose a new call later, so recovery policy alone does not
 prevent semantic duplicates.
 
 ## Boundaries
+
+For the larger task-phase, sleep/wake and child-ownership design documented by
+Pi Durable, see the [pinned harness comparison](frontier-harnesses.md).
+This phase's tool checkpoint is one part of that design; it does not supply
+a general persistent task scheduler.
 
 - One owner and one conversation per dedicated database. There is no multi-worker
   lease, cross-process scheduling or concurrent-owner fencing.

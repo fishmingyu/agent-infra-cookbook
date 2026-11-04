@@ -143,9 +143,155 @@ compaction marker, so saving a session preserves its full record.
 See the [observation recipe](recipes/observe-and-store.md) for a run that prints
 the stored entry count and the smaller model context after compaction.
 
+## Keep working while it compacts
+
+A summary is one more model request, and by default the run waits for it. With
+`compact_while_running=True`, reaching `compact_at` starts the summary on
+another thread instead:
+
+```python
+agent = Agent.from_files(compact_at=0.8, compact_while_running=True)  # wait_at=0.9
+```
+
+The summary covers a snapshot of the history. Meanwhile requests keep going with
+the current, full context: the rest of this run, or the next one, which starts
+at once. Before the first request after the summary is ready, or at the end of
+the run, the summary is stored. From then on the model sees it plus every
+message added while it was being made, sent whole. A request waits for it only
+once the context reaches `wait_at` of the window (90% by default); without a
+summary running there, the session is compacted at once as usual. Once a summary
+is stored, the same checks apply again: if what was added meanwhile takes the
+context past either threshold, the next summary follows. In the CLI, pass
+`--compact-while-running`.
+
+`wait_at` leaves room for estimates that fall short of the real token count, so
+that a request the checks let through is not refused as too large; one that is
+refused is compacted at once, the wait this option avoids. Runs with
+`compact_after_run=False`, which subagents and evaluation trials use on a session nothing keeps, compact as
+without the option, so that no summary is paid for and dropped. A summary's
+usage is reported on the run that stores or discards it, which can be a later
+run than the one that started it.
+
+Between runs nothing stores a finished summary on its own: the agent is a
+library, and only the thread that uses the session may write to it. Call
+`agent.apply_pending_compaction(session)` when idle, such as before saving a
+session, to store one that is ready; `wait=True` waits for one still being
+made, as before exiting. The CLI does both, also before `/session` switches
+away, so a saved session holds the summary and a finished summary is not paid
+for and lost. `agent.compact(session)` stores the summary being made, if there
+is one, rather than paying for another.
+
+While a run waits for a background summary, its `cancel` event ends that wait
+with `Cancelled`. The summary request continues; it stays pending and can be
+stored by a later run or `apply_pending_compaction`, without paying for it again.
+
+If storage fails while applying a finished summary, the error propagates and
+the result remains pending. Retry after storage recovers; the model is not
+called again. Its usage is reported once, on the run that first collects it,
+including a run stopped by that storage error.
+
+A summary is stored only if the session still begins with its snapshot and no
+other marker was stored since; otherwise it is discarded. This hides the
+summary's latency but costs one more prompt-cache miss, for the messages added
+meanwhile, and lets the context grow past `compact_at` until it is ready.
+
+## Reuse the prompt cache for summaries
+
+A summary is requested by default as a transcript under its own system prompt.
+Its first token already differs from the conversation's, so a provider's prompt
+cache serves none of it, though compaction runs when the conversation is
+longest. With `summarize_with_prefix=True`, an automatic summary instead resends
+the run's last request as it went out, with the same system prompt and tools,
+then the messages added since and the instruction last:
+
+```python
+agent = Agent.from_files(summarize_with_prefix=True)
+```
+
+A provider that caches prompt prefixes, as OpenAI and DeepSeek do on their own,
+then reads most of the request from its cache. Without such a cache it costs
+more than the transcript, which shortens tool results, so the option is off by
+default. The summary is requested from the model of that last request; a
+manual `compact()`, a request too large to leave room for the summary, or a
+reply that calls a tool or is no summary falls back to the transcript. At
+`compact_at=0.8` the prefix fits only windows over about 41,000 tokens. In the
+CLI, pass `--summarize-with-prefix`. Evaluation reports show the cached prompt
+tokens when every request reports them.
+
+The prefix form requires the original conversation messages to remain unchanged
+and in order in the hooked request. Hooks may insert reminders or change the
+system prompt. If a hook filters, rewrites or reorders history, the transcript
+form is used so the summary sees every message its marker will replace.
+
+Both options can be enabled together:
+
+```python
+agent = Agent.from_files(compact_while_running=True, summarize_with_prefix=True)
+```
+
+The runtime freezes the last accepted request's messages, tool definitions and
+model before another request can change them. The background summary uses this
+prefix plus the session snapshot, and falls back to a transcript of that same
+snapshot when necessary. It never reads the session from its worker thread.
+Messages added while either summary request runs stay whole after the marker.
+Both responses' usage is reported once, on the first collecting run, even if
+storage fails. Cancelling a wait leaves the pending summary available for a
+later run; it does not cancel the provider request.
+
+Run the [offline overlap example](../examples/28_compaction.py):
+
+```bash
+uv run python -m examples.28_compaction
+```
+
+It holds a summary with an event while a second turn finishes, then stores the
+result while idle. The example demonstrates prefix preservation; it does not
+measure provider cache hits. As with manual compaction, idle application does
+not attach summary usage to a run.
+
+## Leave an exploration without losing its evidence
+
+The cache branch and barrier branch share a baseline, then append different
+observations. Which history should change when the cache branch's handoff is
+ready? What if a new constraint arrived on the target in the meantime?
+
+Open the [branch-context experiment](../book/learn/branch-context.html). Predict
+publication, retention or refusal, then step through public Python snapshots.
+Its ten conditions cover an unchanged target, explicit descendant adoption,
+rewinding, cancellation, captured-response recovery, missing evidence, source
+advancement, reuse and an invalid fork inside a tool batch.
+
+![Independent branches, frozen handoff and explicit adoption](assets/branch-context.svg)
+
+`BranchJournal` stores immutable ancestry and named cursors. A fork references a
+complete committed prefix; later appends do not modify other branches. Each
+`BranchSession` pins its head and revision. A stale writer refreshes explicitly.
+Cursor rewind and clear retain the archived nodes and do not undo filesystem
+changes or source tool effects.
+
+Run the [always-offline example](../examples/37_branches.py):
+
+```bash
+uv run python -m examples.37_branches
+```
+
+It runs a real fixture tool on the source branch, captures one authored handoff,
+holds publication when the target changes, and explicitly adopts onto a later
+descendant. Reopening reuses the paid artifact; resuming the target does not
+repeat the source tool. The reported usage is authored fixture data.
+
+A branch handoff is a distinct `branch_summary` entry with its source head,
+common ancestor, preparation point and actual publication point. It adds context
+without cutting target history or starting a new user turn. Linear compaction
+continues to use its own `compaction` marker. Both preserve full stored history.
+The [branch reference](reference/branches.md) explains atomic publication,
+known-response recovery, cancellation, input budgets and independent accounting.
+
 ## Boundaries
 
-- Each session supports one synchronous caller.
+- Each session handle supports one synchronous caller. A background linear
+  compaction belongs to the `Agent` that started it and is lost if the process exits
+  before it is stored; its thread is a daemon and does not delay exit.
 - Storage records a tool batch after all its tools finish, or, on Ctrl+C, with
   the finished results and an `Interrupted` result for each other call. A call
   cut short may have partly run; any other failure during a batch leaves its
@@ -155,12 +301,12 @@ the stored entry count and the smaller model context after compaction.
   `cancel` event, which takes effect before the next request or tool call.
 - Compaction needs a session to store its marker; a run without one is sent as
   it is. The size before a request is estimated; the API decides whether it fits.
-  A request it refuses for its size raises
-  `ContextLimitExceeded` and stops the run without a retry; completed batches
-  stay stored. A first message larger than the window has nothing older to
-  summarize. A router's first request is checked against the router's own
+  A request it refuses for its size is compacted and sent once more; refused
+  again, or with nothing to summarize, it raises `ContextLimitExceeded` and
+  stops the run. Completed batches stay stored. A first message larger than the
+  window has nothing older to summarize. A router's first request is checked against the router's own
   listing; later ones use the window of the model that answered.
-- Failed or unhelpful summaries leave the previous context unchanged. They are
+- Failed or unhelpful linear compactions leave the previous context unchanged. They are
   not retried before later model requests at the same window in that run; the
   independent post-run check may try again.
 

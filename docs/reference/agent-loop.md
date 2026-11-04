@@ -1,5 +1,13 @@
 # Agent loop reference
 
+`inputs(phase)` is an optional run callback for admitted user work. `request`
+polls before an ordinary request, after pending tool recovery; `idle` polls after
+a valid final answer commits. Supply at most one input, steering first and
+follow-up only at idle. A selected input is stored before dispatch and yields
+an `input` progress event. It shares the same `max_turns`; no idle poll runs
+after the last allowed response. See the [durable input journal](interactive-inputs.md)
+for selection, history acknowledgment, cancellation and restart contracts.
+
 For the walkthrough, start with [Phase 3: Agent Loop](../phase3-agent-loop.md).
 
 ## Loop
@@ -50,7 +58,10 @@ when the model answers. Any exception, including one from a request hook, or
   During tool calls, an interrupt first records the interrupted batch, as
   [sessions](sessions.md#recording-and-recovery) describes. `cancel`, a
   `threading.Event`, stops a run from another thread the same way and raises
-  `Cancelled`.
+  `Cancelled`. It is checked again after request preparation, immediately before
+  model dispatch, including an overflow retry. A hook or summary wait that sees
+  cancellation cannot proceed to a new model request; an HTTP request already
+  in flight still ends by its client timeout.
 - `error.run.usage` has one entry per response received, including a response
   that then failed its checks (a refusal, a truncated answer, or calls on the
   last permitted turn), plus usage retained in an error's `partial` response. A
@@ -77,7 +88,7 @@ returns the JSON body a `chat()` request would, and SSE lines when the run
 streams; `stream=` gives streamed requests their own function. Any object with
 `chat()`, `chat_stream()` and `context_window()`, a `ModelClient`, can stand in.
 
-A runtime plugs into the loop through four hooks:
+A runtime plugs into the loop through five hooks:
 
 - `on_messages(batch)` receives each completed batch for storage; exceptions from
   that callback propagate. The batch is already in `error.run.messages` then, so
@@ -95,6 +106,13 @@ A runtime plugs into the loop through four hooks:
   run through the hooks and recheck again until it returns None, so the size
   baseline records the actual schema selection after compaction. Runtime
   compaction stops retrying a window when it cannot reduce the request enough.
+- `overflow(run, error)` is a generator called when the API refuses a request
+  with `ContextLimitExceeded`: it may yield events and returns smaller messages
+  to send that request once more, through the hooks, or None to raise the error.
+  The rebuilt request goes through hooks and `recheck` before that retry, so its
+  actual selected schemas become the next turn's budget baseline. A request
+  refused again raises. Session runs use it to compact first, at the
+  window the error reports when it states one.
 - `inbox()`, also called before every request, returns entries to add to the
   history first, such as subagent notices; they are handed to `on_messages` as a
   batch. A notice, `{"role": "notice", ...}` from `messages.notice()`, is stored
@@ -158,7 +176,9 @@ except in a thread started with a copy of a tool's context variables, which
 keeps that tool's context: a subagent's child runs with the context of the run
 whose call spawned it, unless `Subagents(..., context=...)` sets one. An
 exception from `before_request` propagates and stops the run before that
-request, without `error.run`. Streaming and synchronous runs call the hooks at
+request; `error.run` keeps the responses and completed batches already recorded.
+A subagent copies that run's `turns`, usage and messages into its final record
+even when a hook, API failure or cancellation stops it. Streaming and synchronous runs call the hooks at
 the same points. See [Phase 6](../phase6-context-engineering.md) for examples.
 
 ## Streaming
@@ -221,7 +241,7 @@ read-only: they can refer to messages and calls still used by the loop.
 | `reasoning`, `content`, `refusal` | `text` | A text fragment; the response may still fail validation |
 | `tool_call` | `call` | A call with validated structure has been announced; execution has not started |
 | `tool_result` | `message` | The complete batch has executed and `on_messages` has returned |
-| `compacting` | None | The session runtime is about to send an automatic summary request, before a request or after the run; it is not emitted when there is nothing to summarize |
+| `compacting` | None | The session runtime is about to send an automatic summary request, or to wait for one made while running: before a request, after one refused as too large, or after the run; it is not emitted when there is nothing to summarize, nor when a summary starts in the background |
 | `done` | `result` | Successful completion; the Agent wrapper has also finished any automatic compaction |
 
 Within each tool response, the ordering is:

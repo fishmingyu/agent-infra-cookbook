@@ -1,6 +1,6 @@
 # Roadmap
 
-Phases 1–16 are implemented with the boundaries in their phase guides.
+Phases 1–17 are implemented with the boundaries in their phase guides.
 
 ## [Phase 1: Talk to the Model](docs/phase1-model.md)
 
@@ -27,6 +27,7 @@ Phases 1–16 are implemented with the boundaries in their phase guides.
 - [x] Conversation history
 - [x] Context window management
 - [x] Session save & resume
+- [x] [Immutable context branches and source-bound handoffs](docs/reference/branches.md), with pinned revisions, complete-batch forks and captured summary recovery; review branch, pending merge
 
 ## Phase 5: Composition & Extensions
 
@@ -97,3 +98,42 @@ phase/reference documentation, and an interactive question with an authored engi
 ## Limits
 
 Each phase doc's Boundaries section says what it leaves out.
+
+## [Phase 17: Decision models](docs/phase17-decisions.md)
+
+- [x] Text-only native Jev, pplx-decider and OpenAI request/response adapters, separate from generative chat
+- [x] Complete answer-space validation, refusal handling and host-owned probability/margin abstention
+- [x] Offline native-format examples and local HTTP tests; coverage, selective error, Brier and ECE reporting
+- [x] [Interactive probability and calibration experiment](book/learn/decision-calibration.html): authored gates, coverage/error and reliability plots, traffic reweighting and three native contract inspectors
+- [ ] Multimodal inputs and held-out live-provider evaluation
+- [x] Native decision shared-budget admission and persistent usage accounting, including cancelled and invalid responses
+- [x] [Durable decision outputs and frozen request reconstruction](docs/reference/decision-results.md): typed results, refusal/usage preservation, immutable attempt capture and bounded explicit recovery
+- [ ] Automatic workflow continuation and owned descendants
+
+## Frontier harness and swarm work
+
+The [evidence-based gap matrix](docs/frontier-harnesses.md) compares pinned Pi,
+Pi Durable and DSH contracts. The [swarm guide](docs/agent-swarms.md) describes
+the target composition without claiming it already exists.
+
+- [x] Pin reviewed upstream sources and provide an offline display / explicit network change checker
+- [ ] Merge [PR #31](https://github.com/fishmingyu/agent-infra-cookbook/pull/31), which composes the background and prefix summaries around the same complete immutable request snapshot
+- [ ] Persist general task phases and sleep deadlines, with injected-clock and real process-restart tests
+- [ ] Journal child admission, activation outcomes and accepted follow-up messages before dispatch
+- [x] Reserve and reconcile model, summary, decision and child usage within an explicit shared budget scope: [PR #37](https://github.com/fishmingyu/agent-infra-cookbook/pull/37) plus the native decision observer in this change; both remain pending merges
+- [ ] Compose verified dependency readiness with worker claims, cancellation and stale-owner fencing
+- [x] [Persist final request bodies and physical-attempt evidence](docs/reference/request-evidence.md), including failed retries, with explicit reconstruction after restart
+- [ ] Persist complete response-attempt streams and reconstruct workflow execution after restart
+- [x] [Correlate parent/child/retry traces across processes](docs/reference/tracing.md), with bounded carriers, persisted admission parents, exact request receipts and links for shared work; review branch, pending merge
+- [x] [Add branch-aware context](docs/reference/branches.md), typed handoff provenance and an interactive runtime-derived replay; review branch, pending merge
+- [x] [Separate durable steering/follow-up admission](docs/reference/interactive-inputs.md), with request/idle delivery points, immutable selection and history receipt recovery; review branch, pending merge
+- [ ] Evaluate swarm topologies against the same single-agent task set and total resource envelope
+
+
+## Next runtime work
+
+- [x] [Compose background and prefix summaries](docs/phase4-context.md#reuse-the-prompt-cache-for-summaries) around the same immutable request snapshot, including fallback usage and cancellation.
+- [x] [Reserve and reconcile model, summary and child-agent usage](docs/reference/shared-budget.md) before dispatch, including HTTP retries, with an explicit shared budget scope.
+- [x] [Bind native decision API clients](docs/reference/decisions.md#share-native-decision-admission-with-chat) to the same shared reservation and usage-observation protocol.
+- [ ] Add durable scheduled resumptions and task phases with an injected clock and real process-restart tests.
+- [ ] Journal child-task admission and outcomes so recovery distinguishes known completion from an unknown external effect.
