@@ -109,6 +109,12 @@ function segmented(options, selected, data, locked, label, caption = "") {
       .join("")}</div>`;
 }
 
+// Lane names over the bands. A narrow screen repeats them in each band, which scrolls on its own.
+const laneNames = (p, cls = "") =>
+  `<svg class="${cls}" viewBox="0 0 ${WIDE} 30" aria-hidden="true">${p.lanes
+    .map((name, i) => `<text class="pr-lane-name" x="${LANES[i]}" y="20" text-anchor="middle">${escape(name)}</text>`)
+    .join("")}</svg>`;
+
 function turnsSurface(lesson, prediction, locked) {
   const p = lesson.predict;
   const turns = prediction.turns
@@ -138,15 +144,13 @@ function turnsSurface(lesson, prediction, locked) {
           }</div>`;
       return `<div class="pr-turn${turn.given ? " is-given" : ""}">
         <div class="pr-turn-side"><span class="pr-caps">REQUEST #${i + 1}</span>${controls}</div>
-        ${turnFigure(lesson, turn, i, !turn.given)}</div>`;
+        <div class="pr-scroll">${laneNames(p, "pr-band-lanes")}${turnFigure(lesson, turn, i, !turn.given)}</div></div>`;
     })
     .join("");
   const final = prediction.turns.findIndex((turn) => turn.reply === "final");
   const calls = prediction.turns.reduce((n, turn) => n + (turn.reply === "tools" ? turn.calls.length : 0), 0);
   const count = prediction.turns.length;
-  return `<div class="pr-turn pr-lanes"><div></div><svg viewBox="0 0 ${WIDE} 30" aria-hidden="true">${p.lanes
-    .map((name, i) => `<text class="pr-lane-name" x="${LANES[i]}" y="20" text-anchor="middle">${escape(name)}</text>`)
-    .join("")}</svg></div>${turns}
+  return `<div class="pr-turn pr-lanes"><div></div>${laneNames(p)}</div>${turns}
     ${
       locked
         ? ""
