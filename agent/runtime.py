@@ -332,6 +332,7 @@ class _ContextControl:
         None to fall back to the transcript form.
 
         It falls back when the view no longer extends what that request was built from,
+        when request hooks omitted or rewrote any of that history,
         when the request and a summary would not fit the window, or when the reply is no
         summary: a tool call, an unfinished or refused answer, or an API error. Its usage
         joins `run.compactions` either way. Returns as `_try`.
@@ -340,6 +341,10 @@ class _ContextControl:
         view = self.agent._messages(self.session.get_items(), window)
         if view[:len(sent)] != sent:  # compacted, or rebuilt for another window, since that request
             return None
+        history = sent[1:] if sent and sent[0]["role"] == "system" else sent
+        remaining = iter(request.messages)
+        if not all(any(message == original for message in remaining) for original in history):
+            return None  # a filtering or rewriting hook omitted history this marker would replace
         messages = prefix_summary_request(request.chat_messages(), view[len(sent):], len(plan.view) - plan.split)
         definitions = request.tools.definitions()
         cap = summary_max_tokens(window, estimate_tokens(messages) + estimate_tokens(definitions))

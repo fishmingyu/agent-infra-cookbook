@@ -259,7 +259,8 @@ a provider's prompt cache can serve the prefix; other request parameters are
 left out, as for the transcript. The same cap rules apply to the whole request.
 The transcript form is used instead when there is no last request (a manual
 `compact()`), when the view no longer extends the one that request was built
-from, or when the prefix leaves the summary less than 8,192 tokens or a quarter
+from, when request hooks filter, rewrite or reorder any original history, or
+when the prefix leaves the summary less than 8,192 tokens or a quarter
 of the window. It is also requested after a prefix reply that calls a tool,
 does not finish, is refused or empty, or fails with an API error; such a reply
 is paid for, and its usage is listed too. A summary that does not shorten the

@@ -166,6 +166,11 @@ reply that calls a tool or is no summary falls back to the transcript. At
 CLI, pass `--summarize-with-prefix`. Evaluation reports show the cached prompt
 tokens when every request reports them.
 
+The prefix form requires the original conversation messages to remain unchanged
+and in order in the hooked request. Hooks may insert reminders or change the
+system prompt. If a hook filters, rewrites or reorders history, the transcript
+form is used so the summary sees every message its marker will replace.
+
 ## Boundaries
 
 - Each session supports one synchronous caller.

@@ -5,7 +5,7 @@ import json
 import pytest
 
 from agent import Agent, Hook, JSONSession, Tool
-from agent.context.compaction import SUMMARY_PROMPT
+from agent.context.compaction import SUMMARY_PROMPT, estimate_tokens, model_view
 from agent.errors import status_error
 from agent.model.client import ScriptedClient
 
@@ -130,6 +130,43 @@ def test_the_summary_resends_the_request_as_the_hooks_changed_it():
     agent(hooks=[Reminder()]).run("first " * 100, session=JSONSession(), client=ScriptedClient(provider.respond))
     (summary,) = provider.summary_requests()
     assert summary["messages"][0] == {"role": "system", "content": "Be brief.\nRemember the budget."}
+
+
+@pytest.mark.parametrize('prefix', [False, True])
+def test_filtered_requests_cannot_replace_history_the_summary_never_received(prefix):
+    from dataclasses import replace
+    class CurrentOnly(Hook):
+        def before_request(self, request):
+            return replace(request, messages=request.messages[-1:])
+    session = JSONSession()
+    session.add_items([{'role': 'user', 'content': 'Favorite color GREEN. ' + 'old ' * 600},
+                       {'role': 'assistant', 'content': 'ack ' * 100}])
+    summaries = []
+    def respond(messages, **options):
+        text = json.dumps(messages)
+        if is_prefix_summary(messages) or is_transcript_summary(messages):
+            summaries.append(messages)
+            return reply('Favorite color GREEN; task answered.' if 'GREEN' in text else 'Task answered.',
+                         usage={'prompt_tokens': estimate_tokens(messages), 'completion_tokens': 10})
+        answer = 'answer ' * 250
+        return reply(answer, usage={'prompt_tokens': estimate_tokens(messages),
+                     'completion_tokens': estimate_tokens([{'role': 'assistant', 'content': answer}])})
+    agent(hooks=[CurrentOnly()], tools=[], context_window=2000, compact_at=0.4,
+          summarize_with_prefix=prefix).run('current ' * 100, session=session, client=ScriptedClient(respond))
+    assert len(summaries) == 2 and all(is_transcript_summary(messages) for messages in summaries)
+    assert all('GREEN' in json.dumps(messages) for messages in summaries)
+    assert 'GREEN' in json.dumps(model_view(session.get_items(), 2000))
+
+
+def test_additive_message_hooks_still_allow_prefix_reuse():
+    from dataclasses import replace
+    class Reminder(Hook):
+        def before_request(self, request):
+            return replace(request, messages=[{'role': 'user', 'content': 'Note.'}, *request.messages])
+    provider = Provider([reply('one ' * 100, usage={'prompt_tokens': 400, 'completion_tokens': 200})])
+    agent(hooks=[Reminder()]).run('first ' * 100, session=JSONSession(), client=ScriptedClient(provider.respond))
+    summary, = provider.summary_requests()
+    assert is_prefix_summary(summary['messages']) and summary['messages'][1]['content'] == 'Note.'
 
 
 def test_off_by_default_and_for_manual_compaction_the_transcript_is_sent():
