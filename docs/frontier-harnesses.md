@@ -66,7 +66,8 @@ recommendation. Each item has a separate owning layer and a testable stopping po
    a process. Distinguish reported, estimated, reserved and unknown usage.
    [PR #37](https://github.com/fishmingyu/agent-infra-cookbook/pull/37) supplies the
    reviewed chat/summary/child/retry slice. This change adds native decision
-   binding; full decision outputs and request reconstruction remain separate.
+   binding; this branch also adds durable native outputs and frozen request reconstruction.
+   Automatic workflow restoration remains separate.
 3. **A composed swarm scheduler.** Join verified readiness with worker-bound
    claims and revision-safe publication. Add cancellation and stale-owner fencing
    before distributing work across processes. See the [swarm design](agent-swarms.md).
@@ -89,7 +90,11 @@ shared token ledger, per-HTTP-attempt observation, real process contention and
 crash tests, plus an interactive allowance/admission/dispatch figure. Both are
 pending merges. Neither the ledger nor a stable prefix proves provider cache
 hits or supplies a hard billing ceiling. The native adapters in this change now
-bind the same allowance; durable decision outputs remain open.
+bind the same allowance. The [decision-result journal](reference/decision-results.md)
+now adds immutable native responses, refusal/usage retention and bounded explicit
+recovery under original/current consent. Real HTTP process-loss tests distinguish
+saved results from missing responses. Token reconciliation, automatic workflow
+restoration, full generative response transcripts and live calibration remain open.
 
 The first refresh found nine Pi commits after `c5d3978`, through `5131354`.
 The four originally cited contract files were unchanged in that delta. Review

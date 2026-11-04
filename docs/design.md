@@ -54,7 +54,7 @@ tools and its `inbox`.
 | Context | Validated conversation storage, and the view the model is sent, with summaries of older turns | [context/](../agent/context/) |
 | Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events; the `Request` that hooks change and the tool calls they refuse or rewrite | [loop.py](../agent/loop.py) |
 | Runtime | What stays the same between runs, and per run the loop, its session and context control | [runtime.py](../agent/runtime.py) |
-| Extensions | Background subagents and tools; versioned evaluation; memory and discovery; verified plans and programs; durable approvals and phases; worker coordination, capabilities, budgets and request evidence | [ext/](../agent/ext/) |
+| Extensions | Background subagents and tools; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases and native decision results; worker coordination, capabilities, budgets and request evidence | [ext/](../agent/ext/) |
 | Presentation | Assembling an agent from options, terminal input, commands and event rendering | [cli.py](../agent/cli.py) |
 
 Tool handlers contain task-specific behavior. The loop calls the registry without
@@ -115,6 +115,15 @@ It can compose `DurableSession.submit/resume` without changing the loop, but the
 two journals do not share a transaction or reconstruct lost model attempts.
 
 ## Three views of one run
+
+The [decision-result journal](reference/decision-results.md) owns immutable
+decision admission, numbered attempts, raw-response capture and typed-result
+recovery in the extension layer. The native model client supplies complete-body
+capture and per-call observation hooks without importing storage. Capture and
+accounting are independently attempted before semantic validation and post-I/O
+cancellation; final publication rechecks cancellation after acquiring its write
+lock. Job revisions fence late publication while immutable old-attempt responses
+remain inspectable. Result, request and token journals have separate transactions.
 
 | View | Purpose | Lifetime |
 | --- | --- | --- |
@@ -217,6 +226,7 @@ transaction, and neither replays a failed audit write automatically.
 | Recover durable tools | `DurableSession.submit(request_id, prompt)`, then `resume(agent)` | Journal intent and checked results; reuse cached output, retry only replay-safe attempts; preserve input admission and whole history atomically; one owner, no external exactly-once guarantee |
 | Resume a scheduled task phase | `DurableTasks`, host-installed `Workflow`, `Continue` and `Complete` | Persist phase state and deadline; explicit one-phase advance, bounded safe recovery and revision-fenced host reconciliation; no timer daemon or child ownership |
 | Reconstruct final model request bodies | `RequestJournal.observer(...)` as a supported client's `on_attempt` | Persist body and attempt evidence before dispatch; keep physical retries in a logical series; separate transport facts from usage validation and recover without replay |
+| Preserve native decision results | `DecisionJournal`, `DecisionDefinition` and native complete-body capture | Freeze input/taxonomy; save raw response before observers; recover under a revision fence without replaying known outputs; keep usage reconciliation and tool authority separate |
 | Change startup settings | Pass constructor arguments or `Agent.from_files()` overrides | Explicit values replace defaults; file loading is opt-in |
 
 The current transport speaks Chat Completions. Supporting another native protocol
@@ -250,7 +260,7 @@ start a child run with its own hooks and record when background orchestration is
 | Coordination | Bound workers, independent drafts, task/artifact revision checks and atomic publication/completion |
 | Capabilities | Trusted context chooses authority; argument checks precede effects; provenance is not enforcement |
 | Evaluation | Run-local audit, JSON environment snapshots after cleanup, independent graders and explicit usage estimates |
-| Decisions | Native text-only closed questions in the model layer; host-owned choice abstention and labeled evaluation in the extension layer; no implicit dispatch or grant of authority |
+| Decisions | Native closed questions and complete-body hooks in the model layer; host-owned abstention, labeled evaluation and durable response/result journal in extensions; no implicit action authority |
 | Shared allowance | SQLite scope, atomic pre-dispatch reservations, cumulative usage lower bounds and revision-fenced host reconciliation; [budget.py](../agent/ext/budget.py) |
 
 `Run.audit` contains control metadata separate from context/history. Model-visible
@@ -282,8 +292,10 @@ generated assistant response. [ChoicePolicy](../agent/ext/decisions.py) consumes
 validated answers and returns a route or explicit review fallback; existing
 capability checks and approval still precede effects. Decision usage stays on
 its `Decision`, separate from generative `Run.usage`; shared admission and token
-accounting live in the bound ledger. Durable decision results, full request
-reconstruction and live calibration remain explicit roadmap work.
+accounting live in the bound ledger. The decision journal supplies persistent
+native outputs; request evidence supplies frozen request bodies. Automatic
+workflow restoration, full generative response-attempt transcripts and live
+calibration remain explicit roadmap work.
 
 ## Lessons from DSH and Pi
 

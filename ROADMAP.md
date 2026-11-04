@@ -98,7 +98,8 @@ Each phase doc's Boundaries section says what it leaves out.
 - [x] [Interactive probability and calibration experiment](book/learn/decision-calibration.html): authored gates, coverage/error and reliability plots, traffic reweighting and three native contract inspectors
 - [ ] Multimodal inputs and held-out live-provider evaluation
 - [x] Native decision shared-budget admission and persistent usage accounting, including cancelled and invalid responses
-- [ ] Durable decision outputs, request reconstruction and workflow continuation after restart
+- [x] [Durable decision outputs and frozen request reconstruction](docs/reference/decision-results.md): typed results, refusal/usage preservation, immutable attempt capture and bounded explicit recovery
+- [ ] Automatic workflow continuation, owned descendants and durable cross-process trace propagation
 
 ## Frontier harness and swarm work
 

@@ -68,6 +68,7 @@
 - [Injection & authority](../docs/reference/capabilities.md)
 - [Outcomes & resource evidence](../docs/reference/trajectory.md)
 - [Native Decision Inference](../docs/reference/decisions.md)
+- [Durable Decision Outputs and Recovery](../docs/reference/decision-results.md)
 
 
 - [Shared Model Allowances](../docs/reference/shared-budget.md)
