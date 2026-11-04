@@ -6,6 +6,10 @@ For the walkthrough, start with [Phase 4: Context](../phase4-context.md).
 
 `Session` defines four operations:
 
+Session objects need no hash or equality implementation. Pending background
+summaries are associated with a session's identity and released when that
+session is no longer owned by its caller.
+
 | Method | Behavior |
 | --- | --- |
 | `get_items()` | Return an independent copy of the full history, including nested parts and reasoning metadata |
@@ -172,9 +176,16 @@ before model requests.
   later model requests in the same run. The check after a successful run is
   independent and may request another summary. When there is nothing older to
   summarize yet, no summary is requested and later requests check again. The
-  request is sent, and the API decides; a refusal for size raises
-  `ContextLimitExceeded` (see the
-  [agent loop reference](agent-loop.md#loop)).
+  request is sent, and the API decides.
+- When the API refuses a request for its size (`ContextLimitExceeded`, see the
+  [agent loop reference](agent-loop.md#loop)), the session is compacted at the
+  window the error states, or else the model's, and the request is sent once
+  more. A summary being made with `compact_while_running` is stored first,
+  waiting for it, and older history is summarized at once only if the view is
+  still past `compact_at`. If nothing could be summarized, or the smaller
+  request is refused too, the error stops the run. This is independent of the
+  windows given up on above. Without automatic compaction, the refusal stops the
+  run at once.
 
 An explicit `context_window` bypasses lookup. Otherwise, the client reads
 `GET /models` and caches context lengths per base URL for the process. An
@@ -184,6 +195,62 @@ need authentication or different fields, supply `context_window`, or
 `--context-window` in the CLI. Unknown windows skip automatic compaction.
 Without token usage, pre-request checks use estimates and the post-run check is
 skipped.
+
+## Compaction while running
+
+`compact_while_running=True` (default `False`) changes what happens at
+`compact_at`, and `wait_at` (default `0.9`, above `compact_at`) bounds it:
+
+| Size, at a check | No summary running | A summary running |
+| --- | --- | --- |
+| Below `compact_at` | Nothing | Stored if it is ready |
+| From `compact_at` | Start one on another thread | Stored if it is ready; otherwise the request goes on |
+| From `wait_at` | Compact now, as without the option | Wait for it and store it |
+
+The checks are those above: before each model request, after the hooks change
+it, and after the run. The thread summarizes a copy of the session taken when it
+starts and never touches the session, so a `SQLiteSession` connection stays on
+its own thread. A session has at most one such summary at a time; one still
+running when a run ends is stored by a later run, or by
+`agent.apply_pending_compaction(session)` (with `wait=True`, after waiting for
+it), which the caller runs while idle on the thread that uses the session. It
+returns whether a marker was stored and, like `compact()`, does not report the
+summary's usage. `agent.has_pending_compaction(session)` says whether one is
+being made or waits to be stored. The CLI stores a finished one before saving
+after each request, and waits for one before exiting and before `/session`
+switches away; Ctrl+C skips the wait and keeps it pending. A summary stored at
+the end of a run skips that run's threshold check, since its last request
+predates it. `compact()` waits for and stores a summary being made, when it
+still applies, instead of requesting another.
+
+A run with `compact_after_run=False` compacts as without the option: it starts
+no summary that nothing would store after it. Subagents and evaluation trials
+run so on a session they drop. A `KeyboardInterrupt` while a request or
+`apply_pending_compaction` waits leaves the summary pending for a later check.
+Setting a run's `cancel` event also interrupts its wait, raising `Cancelled`
+with the current run attached. It does not stop or discard the summary request;
+the session owner can store its result later through the same pending entry.
+
+An error writing the marker leaves the finished result pending. A later retry
+reuses it without a second summary request. Usage is attached once to the run
+that first collected it, including `error.run` on a failed store; it is not
+counted again by the run that successfully stores it. Explicit idle application
+still does not return usage, as described above.
+
+Before storing, the agent checks that the session still begins with the copy and
+holds no newer marker. Otherwise, for example after `pop_item()` or another
+agent's summary, it is discarded. A stored marker's `keep` adds the messages
+appended after the copy, so the kept part still starts where the summary left
+it, and its `added` counts them, so the view sends them whole instead of fitting
+them into the keep budget (see the format below). The summary's usage joins
+`result.compactions` of the run that stores or discards it, which can be a later
+run than the one that started it, and so counts toward that run's budget.
+
+After a summary is stored, the same checks apply to the new view: the messages
+added while it was made can take it past `wait_at`, which compacts at once, or
+past `compact_at`, which starts the next summary in the background. A summary
+that is paid for but not kept, or that leaves the view over `compact_at` with no
+message added after its copy, is not retried at that window during the run.
 
 ## Compaction format
 
@@ -212,7 +279,10 @@ Compaction appends a marker to the full session history:
 
 `keep` counts the non-marker messages immediately before this marker that are
 still sent; they start at a user message, or at an assistant message when the
-cut fell inside a turn. The model sees one user message holding the summary, the
+cut fell inside a turn. A summary made in the background also has `added`: how
+many of those kept messages arrived while it was made. They start a batch, are
+sent whole like the messages after the marker, and are left out when the rest is
+fitted to the keep budget. A marker without `added` has none. The model sees one user message holding the summary, the
 repeated request in the second case, those kept messages, and everything after
 the marker. Earlier messages remain stored.
 Only the latest marker determines the view; later compaction summarizes the
@@ -231,8 +301,9 @@ Automatic compaction before a request can cut the turn in progress, and
 Automatic summaries inherit connection settings (`base_url`, `api_key`,
 `timeout`, `max_retries`), excluding business output formats, stop sequences, tool
 choices and streaming options. Manual `compact()` accepts explicit summary
-parameters. Streaming runs yield `{"type": "compacting"}` before each automatic
-summary request, whether before a request or after the run, and emit `done` last.
+parameters. Streaming runs yield `{"type": "compacting"}` before blocking on
+automatic compaction or an unfinished background summary, and emit `done` last.
+Starting a background summary does not block or emit that event.
 
 The summary request uses a plain-text transcript that keeps the first and last
 1,000 characters of each tool result and of each call's arguments. By default,
@@ -276,6 +347,18 @@ session run's `APIError` or `AgentError` carries the same record as `error.run`,
 `compactions` included. Example task totals include both. The
 summary is an additional model request and can incur cost even when it is
 discarded.
+
+With both `compact_while_running` and `summarize_with_prefix`, the last accepted
+request's wire messages, model and tool schemas are copied on the session's
+thread. A background request uses that frozen prefix with the snapshot taken at
+dispatch. Prefix fallback uses the same snapshot and cannot include messages
+that arrived later. Neither request accesses the session from the worker.
+Later messages are preserved by the marker's `added` field. All known usage
+from the prefix attempt and any transcript fallback joins the first collecting
+run once, including when fallback fails or writing the marker fails. Cancelling
+the wait retains both attempts for later collection; retrying a failed store
+does not send either request again. Explicit idle application does not return
+usage. See [the offline example](../../examples/28_compaction.py).
 
 
 For intent and per-call result recovery across process death, see

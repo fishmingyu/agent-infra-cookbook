@@ -275,3 +275,13 @@ def test_mcp_discovery_example_defers_a_large_catalog_and_executes_the_selected_
         'First request: find_tools, mcp__example__word_count\nRare schema loaded: True\n'
         'Backend reply: DONE\nAnswer: DONE\n'
         'Cache hits: not measured; this adapter changes the request tools array.\n')
+
+
+def test_compaction_example_keeps_working_while_a_frozen_prefix_is_summarized(capsys):
+    runpy.run_module('examples.28_compaction', run_name='__main__')
+    assert capsys.readouterr().out == (
+        'second answer while summary pending: second answer\n'
+        'stored while idle: True\n'
+        'summary kept first request prefix: True\n'
+        'later messages kept whole: 2\n'
+        'cache hits: not measured; idle application does not report summary usage on a run.\n')

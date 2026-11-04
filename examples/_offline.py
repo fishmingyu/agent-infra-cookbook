@@ -336,3 +336,26 @@ def sequence_chat(steps):
         return json.dumps({'model': 'offline', 'choices': [{'message': message,
             'finish_reason': 'tool_calls' if message.get('tool_calls') else 'stop'}]})
     return respond
+
+
+def compaction_chat(started, release, requests):
+    """Hold an authored summary while the real runtime completes a second conversation turn."""
+    from agent.context.compaction import SUMMARY_PROMPT
+
+    turns = iter([("one " * 100, {"prompt_tokens": 400, "completion_tokens": 200}),
+                  ("second answer", {"prompt_tokens": 10, "completion_tokens": 2})])
+
+    def respond(messages, **options):
+        requests.append(json.loads(json.dumps({"messages": messages, **options})))
+        is_prefix = messages[-1]["content"].startswith("Stop working on the task for this one reply")
+        is_transcript = messages[0] == {"role": "system", "content": SUMMARY_PROMPT}
+        if is_prefix or is_transcript:
+            started.set()
+            if not release.wait(5):
+                raise RuntimeError("offline summary was not released")
+            text, usage = "Short summary.", {"prompt_tokens": 7, "completion_tokens": 2}
+        else:
+            text, usage = next(turns)
+        return json.dumps({"model": "offline", "choices": [{"message": {"role": "assistant", "content": text},
+                           "finish_reason": "stop"}], "usage": usage})
+    return respond

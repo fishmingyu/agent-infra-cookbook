@@ -35,7 +35,7 @@ flowchart TD
 
 Arrows show imports and calls. Nothing calls up: the loop learns about storage
 and compaction only through the hooks the runtime passes it (`on_messages`,
-`prepare`, `recheck`, `inbox`, and a session's `checkpoint`), and the runtime learns about subagents only through its
+`prepare`, `recheck`, `overflow`, `inbox`, and a session's `checkpoint`), and the runtime learns about subagents only through its
 tools and its `inbox`.
 
 | Layer | Owns | Source |
@@ -117,6 +117,12 @@ retained messages without deleting the stored conversation. The runtime then
 adds its system prompt. Sessions currently omit configuration and failed model
 attempts, so a saved session is not a complete audit of every request.
 
+An automatic summary may reuse a frozen request prefix while running on a
+background thread. Its messages and tool schemas are copied before dispatch;
+only the session's caller stores the resulting marker. Prefix and fallback
+usage belongs to the first collecting run once, and survives a failed store
+without another provider request. A cancelled wait leaves that summary pending.
+
 Run the [observation recipe](recipes/observe-and-store.md) to see these views
 change during the same offline task.
 
@@ -150,7 +156,10 @@ change during the same offline task.
    history, the result and errors hold what happened, and the next request is
    built from them again. Tool hooks change history only as the result of the
    call they refused or rewrote. Hooks observe the current run's cancellation
-   event, including when a child inherited the parent's thread context.
+   event, including when a child inherited the parent's thread context. The loop
+   checks cancellation after request preparation and before dispatch, including
+   an overflow retry. A cancelled summary wait retains even an already finished
+   pending result for later collection.
 
 The checks are in [test_loop.py](../tests/test_loop.py),
 [test_loop_stream.py](../tests/test_loop_stream.py),
