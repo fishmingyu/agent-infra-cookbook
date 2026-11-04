@@ -73,10 +73,11 @@ Then, extending what Phase 5 started:
 - [x] [Task phases and scheduled resumptions](docs/reference/task-phases.md): JSON checkpoints, persistent deadlines, explicit bounded recovery and host reconciliation
 - [x] [Persistent child membership, ordered follow-ups, activation outcomes and parent delivery](docs/reference/children.md), composed with bounded host dispatch and durable conversations
 - [x] [Generative response capture and exact-request offline replay](docs/reference/response-records.md): complete JSON, timed SSE, independent allowance state and explicit stopped-owner recovery; review branch
-- [x] [Automatic model-step association for cold child inputs](docs/reference/model-steps.md): full-history/purpose identity, actual Session binding, known-result reuse, bounded physical retries and current admission; local feature, review pending
+- [x] [Automatic model-step association for cold child inputs](docs/reference/model-steps.md): full-history/purpose identity, actual Session binding, known-result reuse, bounded physical retries and current admission; PR #49, review branch
+- [x] [Foreground context recovery](docs/reference/context-recovery.md): frozen prefix/fallback plans, original turn budget, current policy, control/history reconciliation and seven-condition interactive replay; review branch
 - [x] [Verified DAG dispatch to durable child inputs with persistent worker capacity](docs/reference/swarm-dispatch.md)
 - [x] [Interactive dispatch/recovery replay](book/learn/swarm-dispatch.html): nine authored cases, 100 public-runtime checkpoints, no-change probes and exportable mechanism diagrams
-- [ ] Owned child trees (PR #46), cross-host execution ownership, full scheduler/control-state reconstruction and migrations
+- [ ] Owned child trees (PR #46), cross-host ownership, background/arbitrary hook state, full scheduler reconstruction and migrations
 
 ## Phases 9–16: Advanced mechanisms
 
@@ -126,8 +127,9 @@ the target composition without claiming it already exists.
 - [x] [Compose verified dependency readiness with worker claims, cancellation and stale-owner fencing](docs/reference/swarm-dispatch.md)
 - [x] [Persist final request bodies and physical-attempt evidence](docs/reference/request-evidence.md), including failed retries, with explicit reconstruction after restart
 - [x] [Persist complete response-attempt streams](docs/reference/response-records.md); PR #48, review pending
-- [x] [Associate model steps and automatically resume known output for cold child inputs](docs/reference/model-steps.md); local feature, review pending
-- [ ] Reconstruct full workflow scheduler/control state after restart, including context-prefix/fallback decisions
+- [x] [Associate model steps and automatically resume known output for cold child inputs](docs/reference/model-steps.md); PR #49, review branch
+- [x] [Restore foreground prefix/fallback and generation-turn checkpoints](docs/reference/context-recovery.md); review branch
+- [ ] Reconstruct remaining background, arbitrary hook and full workflow scheduler state
 - [x] [Correlate parent/child/retry traces across processes](docs/reference/tracing.md), with bounded carriers, persisted admission parents, exact request receipts and links for shared work
 - [x] [Add branch-aware context](docs/reference/branches.md), typed handoff provenance and an interactive runtime-derived replay
 - [x] [Separate durable steering/follow-up admission](docs/reference/interactive-inputs.md), with request/idle delivery points, immutable selection and history receipt recovery

@@ -31,6 +31,46 @@ def model_step_chat(messages, **kwargs):
         'usage': {'prompt_tokens': 3, 'completion_tokens': 4, 'total_tokens': 7}})
 
 
+def control_recovery_chat(messages, **options):
+    """Three actual page reads force a prefix refusal and transcript fallback before the final answer."""
+    from agent.context.compaction import SUMMARY_PROMPT
+
+    prefix = messages[-1]['role'] == 'user' and messages[-1]['content'].startswith(
+        'Stop working on the task for this one reply')
+    transcript = messages[0] == {'role': 'system', 'content': SUMMARY_PROMPT}
+    kind = 'prefix' if prefix else 'transcript' if transcript else 'generation'
+    if prefix:
+        message = {'role': 'assistant', 'content': 'No summary.', 'refusal': 'Fixture prefix refusal'}
+        tokens, stop = 10, 'stop'
+    elif transcript:
+        message = {'role': 'assistant', 'content': 'Read pages a, b and c. Their evidence is retained.'}
+        tokens, stop = 15, 'stop'
+    else:
+        latest = next((m for m in reversed(messages) if m['role'] == 'tool'), None)
+        last = latest['tool_call_id'] if latest is not None else None
+        try:
+            feedback = json.loads(latest['content']) if latest is not None else None
+        except ValueError:
+            feedback = None
+        if isinstance(feedback, dict) and 'error' in feedback:
+            return json.dumps({'model': 'offline-control', 'fixture_kind': kind, 'choices': [
+                {'message': {'role': 'assistant', 'content': 'A page read was interrupted; inspect the backend.'},
+                 'finish_reason': 'stop'}],
+                'usage': {'prompt_tokens': 20_005, 'completion_tokens': 5, 'total_tokens': 20_010}})
+        if last == 'c':
+            message = {'role': 'assistant', 'content': 'All three pages checked.'}
+            tokens, stop = 20_010, 'stop'
+        else:
+            name = {None: 'a', 'a': 'b', 'b': 'c'}[last]
+            message = {'role': 'assistant', 'content': None, 'tool_calls': [
+                {'id': name, 'type': 'function', 'function': {
+                    'name': 'read_page', 'arguments': json.dumps({'name': name})}}]}
+            tokens, stop = {None: 1010, 'a': 15_010, 'b': 30_010}[last], 'tool_calls'
+    return json.dumps({'model': 'offline-control', 'fixture_kind': kind,
+                       'choices': [{'message': message, 'finish_reason': stop}],
+                       'usage': {'prompt_tokens': tokens - 5, 'completion_tokens': 5, 'total_tokens': tokens}})
+
+
 def interactive_chat(requests):
     """Authored replies for queued input; use real tool results and retain the actual request order."""
     def answer(messages, **options):

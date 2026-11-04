@@ -18,6 +18,7 @@ from threading import Event, Lock
 from uuid import uuid4
 
 from agent.errors import AgentError, APIStatusError, Cancelled, ConfigError
+from agent.ext.model_control import ModelControls, ModelControlOwner
 from agent.ext.responses import ResponseJournal
 from agent.model.client import ModelOrigin, chat_body
 
@@ -55,9 +56,11 @@ class ModelJournal:
     Use one coordinating host and stop/join old invocations before recovery. Paths and scope are frozen.
     max_attempts bounds physical admissions per logical step across restarts and intersects the original cap.
     Opening and reading never repair, replay, recover, run a model, or settle another journal's reservation.
+    runtime_control opts new inputs into foreground context checkpoints before their first activation.
     """
 
-    def __init__(self, path, responses: ResponseJournal, *, scope: str, max_attempts=3, max_body_bytes=2_000_000):
+    def __init__(self, path, responses: ResponseJournal, *, scope: str, max_attempts=3, max_body_bytes=2_000_000,
+                 runtime_control=False, max_control_bytes=8_000_000):
         self._text(scope)
         if any(type(n) is not int or n < 1 for n in (max_attempts, max_body_bytes)):
             raise ValueError('model-step attempt and storage limits must be positive integers')
@@ -66,7 +69,8 @@ class ModelJournal:
         self.responses, self.scope = responses, scope
         self.max_attempts, self.max_body_bytes = max_attempts, max_body_bytes
         with self._connection(True) as db:
-            if db.execute('PRAGMA user_version').fetchone()[0] not in (0, 1):
+            version = db.execute('PRAGMA user_version').fetchone()[0]
+            if version not in (0, 1, 2):
                 raise ValueError('unsupported model-step journal version')
             db.execute('''CREATE TABLE IF NOT EXISTS model_owner (
                 scope TEXT NOT NULL, response_path TEXT NOT NULL, response_scope TEXT NOT NULL)''')
@@ -90,7 +94,8 @@ class ModelJournal:
             db.execute('''CREATE TABLE IF NOT EXISTS model_events (
                 step TEXT NOT NULL, revision INTEGER NOT NULL, event TEXT NOT NULL, actor TEXT, reason TEXT,
                 PRIMARY KEY(step,revision))''')
-            db.execute('PRAGMA user_version = 1')
+            db.execute(f'PRAGMA user_version = {max(1, version)}')
+        self.control_store = ModelControls(self.path, scope=scope, enabled=runtime_control, max_bytes=max_control_bytes)
 
     @contextmanager
     def _connection(self, write=False):
@@ -134,6 +139,7 @@ class ModelJournal:
         expected = options.pop('expected_input', item['id'])
         if expected != item['id']:
             return children.activate(child, expected_input=expected, **options)
+        self.control_store.admit_input(self._owner(children, child, item), item)
         running = Event()
         running.set()
         @contextmanager
@@ -197,6 +203,17 @@ class ModelJournal:
             return [dict(row) for row in db.execute(
                 'SELECT * FROM model_events WHERE step = ? ORDER BY revision', (id,))]
 
+    def controls(self, children, child, *, input_id=None) -> list[dict]:
+        """Read versioned control snapshots for accepted inputs; do not restore, repair, dispatch or settle usage."""
+        children.get(child)
+        with self._connection() as db:
+            owners = []
+            for (owner,) in db.execute('SELECT owner FROM model_control_inputs ORDER BY rowid'):
+                identity = _read(owner)
+                if identity[:2] == [children.journal_id, child] and (input_id is None or identity[2] == input_id):
+                    owners.append(owner)
+        return [record for owner in owners for record in self.control_store.records(owner)]
+
     def _change(self, db, row, state, event, *, actor=None, reason=None, **fields):
         keys = {'state': state, **fields}
         changed = db.execute('UPDATE model_steps SET revision = revision + 1, ' +
@@ -215,6 +232,10 @@ class ModelJournal:
             raise ValueError('model history and request exceed their storage contract')
         point = _digest(history)
         with self._connection(True) as db:
+            def capture(row, cached):
+                state = origin.control() if origin.control is not None else None
+                self.control_store.capture(db, binding.control_owner(), state, row['id'])
+                return row, cached
             saved = db.execute('''SELECT id FROM model_steps
                 WHERE owner = ? AND purpose = ? AND point = ? AND ordinal = ?''',
                 (binding.owner, origin.purpose, point, ordinal)).fetchone()
@@ -224,13 +245,13 @@ class ModelJournal:
                         or row['policy_version'] != binding.policy_version):
                     raise ModelRecoveryRequired('the model request or declared route/policy changed at a saved point')
                 if row['state'] == 'known':
-                    return row, True
+                    return capture(row, True)
                 if row['state'] != 'retry' or (row['retry_kind'] == 'safe' and not binding.replay_safe):
                     raise ModelRecoveryRequired('stop and recover the unfinished model step before dispatch')
                 count = db.execute('SELECT COUNT(*) FROM model_attempts WHERE step = ?', (row['id'],)).fetchone()[0]
                 self._change(db, row, 'active', 'resumed', child_revision=binding.item['revision'],
                              retry_kind=None, attempt_start=count + 1)
-                return self._row(db, row['id']), False
+                return capture(self._row(db, row['id']), False)
             blocked = db.execute("SELECT 1 FROM model_steps WHERE owner = ? AND state IN ('active','held') LIMIT 1",
                                  (binding.owner,)).fetchone()
             if blocked is not None:
@@ -242,7 +263,7 @@ class ModelJournal:
                  binding.target, binding.policy_version, int(binding.replay_safe), self.max_attempts,
                  binding.item['revision']))
             db.execute("INSERT INTO model_events VALUES (?, 0, 'prepared', NULL, NULL)", (id,))
-            return self._row(db, id), False
+            return capture(self._row(db, id), False)
 
     def _reserve(self, binding, step):
         binding.check()
@@ -420,6 +441,20 @@ class _Binding:
             self.counters[key] = value
         return value
 
+    def control_owner(self):
+        return ModelControlOwner(self.owner, self.session, self.item['revision'], self.target,
+                                 self.policy_version, self.check,
+                                 lambda: self.journal.steps(self.children, self.child, input_id=self.item['id']),
+                                 self.counter_snapshot, self.restore_counters)
+
+    def counter_snapshot(self):
+        with self.lock:
+            return [[*key, value] for key, value in sorted(self.counters.items())]
+
+    def restore_counters(self, values):
+        with self.lock:
+            self.counters = {tuple(item[:2]): item[2] for item in values}
+
 
 @dataclass(frozen=True)
 class _PhysicalObserver:
@@ -456,6 +491,12 @@ class _ModelClient:
         if origin.owner is not self.binding.session:
             raise ConfigError('a model binding cannot be used by another Session')
         return _ModelClient(self.binding, origin)
+
+    def control_checkpoint(self, session, configuration):
+        """Bind optional context control to this exact active Session and immutable runtime configuration."""
+        if session is not self.binding.session:
+            raise ConfigError('runtime control belongs to another Session')
+        return self.binding.journal.control_store.checkpoint(self.binding.control_owner(), configuration)
 
     def _start(self, messages, model, stream, params):
         binding, origin = self.binding, self.origin

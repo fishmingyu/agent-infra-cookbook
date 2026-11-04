@@ -167,11 +167,13 @@ This extension resumes durable child inputs through the ordinary runtime. A root
 workflow can be expressed as a child input owned by its host. It does not restore
 Python stacks, credentials, custom client objects, a cross-host scheduler,
 background workers or every context-control decision. In particular, ephemeral
-prefix-summary/fallback state may reconstruct a different request after restart;
+prefix-summary/fallback state in the default mode may reconstruct a different request after restart;
 that mismatch holds instead of claiming the old result matches. Branch/input
-journals and native decision results retain their separate contracts. Full
-scheduler/control-state reconstruction, migrations and cross-host ownership
-remain open work.
+journals and native decision results retain their separate contracts. Opt-in
+[foreground context checkpoints](context-recovery.md) add saved prefixes,
+summary fallback stages, windows and the accepted input's remaining generation
+turns. Full scheduler reconstruction, arbitrary hook/background state,
+migrations and cross-host ownership remain open work.
 
 Pi Durable's pinned [conversation and recovery contract](https://github.com/earendil-works/pi/blob/51313540a462f5f865e277e4118a3fde76d12f1b/packages/durable/README.md)
 uses durable conversations, model attempts, safe tools and bounded retries as

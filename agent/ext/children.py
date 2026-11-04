@@ -274,9 +274,13 @@ class ChildJournal:
         client_scope(session, configured_client) may return a context manager binding model recovery to the
         actual owned Session. Its scope ends immediately when Agent.resume returns or fails, before outcome
         storage. It is entered only for an unanswered input, preserving any configured client override.
+        inputs, when supplied, selects request-time steering only. New questions after a final answer use
+        send() and their own accepted input; the idle selector is left unconsumed.
         """
         if set(options) & {'session', 'checkpoint', 'max_turns', 'approve', 'compact_after_run'}:
             raise ValueError('the child journal owns session, checkpoint, turns, approval and compaction options')
+        if (inputs := options.get('inputs')) is not None:
+            options = dict(options, inputs=lambda phase: inputs(phase) if phase == 'request' else [])
         with self._connection(True) as db:
             member = self._member(db, child)
             item = self._head(db, child)

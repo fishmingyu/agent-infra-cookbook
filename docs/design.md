@@ -285,6 +285,7 @@ transaction, and neither replays a failed audit write automatically.
 | Overlap tools with inference | `AsyncTools(tools)`, its `tools()` in the parent registry and `finished` as `Agent.inbox` | Preserve original approval and guards before dispatch; consume task receipts and completion notices separately; filter completions, respect dependencies and close the pool; no native token interruption |
 | Recover durable tools | `DurableSession.submit(request_id, prompt)`, then `resume(agent)` | Journal intent and checked results; reuse cached output, retry only replay-safe attempts; preserve input admission and whole history atomically; one owner, no external exactly-once guarantee |
 | Associate model results with an interrupted input | `ModelJournal.activate_child(...)`, then explicit `recover_child(...)` after stopping the owner | Bind actual Session, full-history point and purpose; freeze body/route/policy; retain bounded physical identities and existing observers; hold unknown work without resolving spend or tool authority |
+| Restore foreground context decisions | `ModelJournal(..., runtime_control=True)` before the first activation | Persist prefix/fallback and logical turn state; revalidate current policy, window and history; keep response, tool and accounting boundaries independent |
 | Resume a scheduled task phase | `DurableTasks`, host-installed `Workflow`, `Continue` and `Complete` | Persist phase state and deadline; explicit one-phase advance, bounded safe recovery and revision-fenced host reconciliation; no timer daemon or child ownership |
 | Reconstruct final model request bodies | `RequestJournal.observer(...)` as a supported client's `on_attempt` | Persist body and attempt evidence before dispatch; keep physical retries in a logical series; separate transport facts from usage validation and recover without replay |
 | Preserve native decision results | `DecisionJournal`, `DecisionDefinition` and native complete-body capture | Freeze input/taxonomy; save raw response before observers; recover under a revision fence without replaying known outputs; keep usage reconciliation and tool authority separate |
@@ -436,7 +437,26 @@ input. It uses the client's public `with_observer` seam to wrap current admissio
 without changing shared clients. Complete stored output is parsed again through
 the ordinary runtime. A changed effective request holds at the saved point;
 unknown prior model work blocks fresh dispatch for that input. Physical attempt
-caps survive restarts and intersect current limits. Full scheduler and ephemeral
-context-control reconstruction, environment restoration and cross-host ownership
-remain separate work. `Run.audit` records model dispatch/replay metadata, while
+caps survive restarts and intersect current limits. Full scheduler, background
+and arbitrary hook state, environment restoration and cross-host ownership
+retain separate contracts. `Run.audit` records model dispatch/replay metadata, while
 Run usage describes the consumed result and the independent ledger owns spend.
+
+The [context checkpoint contract](reference/context-recovery.md) belongs to
+`context/control.py`; its SQLite owner is the model-step extension. The runtime
+supplies versioned state through `ModelOrigin.control`, and model-step admission
+stores that state and its logical model position in one transaction. A mode
+intent precedes first activation. Restore verifies configuration, history,
+occurrence positions and complete assistant publication before assigning the
+Loop its remaining generation-turn budget. The optional client factory binds
+this checkpoint to the actual Session, never a serialized run context.
+
+`Loop.prepare_request` rebuilds current policy without dispatch. `continuing`
+defers input selection/inbox delivery for an already prepared generation;
+`on_response` commits newly received metadata before tools; `on_history` runs
+after whole-batch publication and Run.messages update. Their storage failures
+stop the run, including overflow recovery. The runtime restores frozen
+prefix/fallback plans and preserves later notices or a newer marker. Actual Run
+metrics remain invocation-local; its audit exposes the durable logical position.
+Child activations leave idle follow-ups queued for a new `ChildJournal.send`
+input, preserving one conversation answer and outcome per accepted input.

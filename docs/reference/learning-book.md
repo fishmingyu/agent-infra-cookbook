@@ -99,6 +99,27 @@ can coexist with unsettled usage, and identical wire prompts still belong to
 different accepted inputs. The browser selects saved records and executes no
 Python. The same renderer generates its reference figure and SVG downloads.
 
+## Foreground context recovery replay
+
+The [context recovery experiment](../../book/learn/context-recovery.html) contains
+seven conditions and 22 checkpoints from public Agent, ChildJournal, ModelJournal,
+ResponseJournal and TokenLedger APIs. Generate them with
+`uv run python -m scripts.control_learning`; `--check` compares the canonical data.
+The primary sequence captures live dispatch, failed publication, recovery and
+completion boundaries in example 42. Other cases exercise current hooks,
+provider windows, fresh notices, exact prepared requests, cumulative turns and
+late mode activation. Actual SQLite failures interrupt storage; real process
+death remains in the runtime tests.
+
+The diagram shows atomic model/control admission, independent response capture,
+whole history and allowance. Its summary cursor distinguishes prefix from
+transcript occurrence two. Large message text is explicitly excerpted with full
+item digests and original text byte counts; identifiers are aliases, so inspector
+data cannot be restored as runtime records. Physical dispatch and tool counters
+are fixture observations, not speed, quality or provider billing measurements.
+The browser only selects records. Prediction edits reset the comparison, and
+the same renderer supplies reference diagrams and SVG downloads.
+
 ## Files and ownership
 
 | File | Owns |
@@ -111,6 +132,8 @@ Python. The same renderer generates its reference figure and SVG downloads.
 | [durable-model.mjs](../../book/learn/durable-model.mjs) | Five crash boundaries, conservative replay, result reuse and independent backend idempotency |
 | [model-step-model.mjs](../../book/learn/model-step-model.mjs) | Durable input/history identities, logical-to-physical bindings and recovery owners from public runtime records |
 | [model_step_learning.py](../../scripts/model_step_learning.py) | Ten executable offline continuation conditions and canonical projected checkpoints |
+| [control-model.mjs](../../book/learn/control-model.mjs) | Runtime cursor, prefix/transcript stages and the independent model, response, history and allowance boundaries |
+| [control_learning.py](../../scripts/control_learning.py) | Seven executable foreground recovery conditions and canonical projected checkpoints |
 | [engineering.mjs](../../book/learn/engineering.mjs) | Authored architecture, sequence, pipeline, lifetime, dependency, state and evidence figures; component shapes, wrapped text, wire labels, the generated legend and the layout geometry the tests check |
 | [scenes.mjs](../../book/learn/scenes.mjs) | Simulation-derived state, mechanism walkthroughs and component inspection |
 | [scenes.css](../../book/learn/scenes.css) | Figure presentation and the `--fig-*` theme colours, preserved topology, expansion and inspection controls |

@@ -362,18 +362,20 @@ class ModelOrigin:
 
     Summary snapshots are frozen before entering a worker. An optional audit callback records control
     metadata on the actual Run. This descriptor never joins the provider request body.
+    An optional control callback supplies the foreground runtime's pre-dispatch checkpoint.
     """
 
     owner: object
     purpose: str
     snapshot: Callable[[], object]
     audit: Callable[[dict], None] | None = None
+    control: Callable[[], dict] | None = None
 
 
-def origin_client(client: ModelClient, owner, purpose: str, snapshot: Callable, audit=None) -> ModelClient:
+def origin_client(client: ModelClient, owner, purpose: str, snapshot: Callable, audit=None, control=None) -> ModelClient:
     """Bind an optional host client extension to a runtime origin; ordinary clients pass through unchanged."""
     bind = getattr(client, 'with_origin', None)
-    return bind(ModelOrigin(owner, purpose, snapshot, audit)) if bind is not None else client
+    return bind(ModelOrigin(owner, purpose, snapshot, audit, control)) if bind is not None else client
 
 
 class Client:

@@ -80,6 +80,7 @@
 - [Request Reconstruction and Attempt Evidence](../docs/reference/request-evidence.md)
 - [Generative Responses and Exact-Request Replay](../docs/reference/response-records.md)
 - [Model Steps and Cold Input Continuation](../docs/reference/model-steps.md)
+- [Context Decisions and Remaining Turns After Restart](../docs/reference/context-recovery.md)
 
 
 - [Cross-Process Traces and Parent Carriers](../docs/reference/tracing.md)

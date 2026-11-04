@@ -310,6 +310,21 @@ known-response recovery, cancellation, input budgets and independent accounting.
   not retried before later model requests at the same window in that run; the
   independent post-run check may try again.
 
+## Which context decision survives a restart?
+
+A saved answer does not record whether its runtime was using a prefix summary,
+falling back to a transcript or skipping an unhelpful summary at that window.
+The [context recovery reference](reference/context-recovery.md) adds opt-in
+foreground checkpoints to durable child inputs. Example 42 kills an actual
+SQLite write after the transcript arrives, reopens its exact fallback stage and
+finishes with one prefix dispatch, one transcript dispatch and three page reads.
+The accepted input retains its remaining generation turns. Current request
+policy and provider windows are revalidated; unknown usage remains independent.
+
+Open the [recovery experiment](../book/learn/context-recovery.html) to predict
+which summary stage resumes and inspect the separate durable stores. Then change
+the current request policy or provider window and explain why restore holds.
+
 See the [session reference](reference/sessions.md) for validation, storage
 formats, recovery and compaction rules. Read [session.py](../agent/context/session.py),
 [runtime.py](../agent/runtime.py) and [compaction.py](../agent/context/compaction.py) for

@@ -34,6 +34,22 @@
   "scoped_reviews": [
     {
       "repository": "earendil-works/pi",
+      "commit": "55d3fda7a434e768268796c5b5dced74189c6adf",
+      "reviewed_on": "2026-11-04",
+      "scope": "SQLite grouped commit check-state, ordered prefix refusal, table-batched writes, copy-source flush and storage-failure boundaries",
+      "documents": [
+        "packages/durable/docs/spec.md",
+        "packages/durable/src/storage/sqlite/commit.ts",
+        "packages/durable/src/storage/sqlite/rows.ts",
+        "packages/durable/src/storage/sqlite/statements.ts",
+        "packages/durable/src/storage/sqlite/storage.ts",
+        "packages/durable/test/sqlite-commit.test.ts",
+        "packages/durable/test/sqlite-storage.test.ts"
+      ],
+      "note": "Scoped review of the commit/checkBatch paths, row/statement helpers, specification delta and relevant randomized/statement/failure tests; upstream TypeScript suite not executed. Seven commits beyond the previously observed 707888e. Broader Pi/DSH pins unchanged; this does not claim full scheduler parity or a local performance result."
+    },
+    {
+      "repository": "earendil-works/pi",
       "commit": "51313540a462f5f865e277e4118a3fde76d12f1b",
       "reviewed_on": "2026-11-04",
       "scope": "durable model-attempt association with actual conversation points and bounded original/current replay consent",
