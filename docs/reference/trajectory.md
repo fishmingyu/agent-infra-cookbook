@@ -46,6 +46,10 @@ hook; it does not merge every child's usage into its parent's Run.
 | `Budget(max_tokens, reserve_output=256, choose=None, windows=None)` | Adds `{"kind": "budget", "model", "reported_spent", "estimated_input", "reserved_output"}`. Raises `TokenBudgetExceeded` (evaluation: `budget_exceeded`) or `ConfigError` (evaluation: `error`). |
 | `TokenLedger(path, scope, max_tokens).observer(label)` | Persistent shared admission through `Client(on_attempt=...)`; see the [shared allowance reference](shared-budget.md). |
 
+For durable parent/child/retry relationships, compose [TraceJournal and TraceHook](tracing.md).
+The existing `Trace()` remains the request-preparation fingerprint hook; a matching
+fingerprint neither identifies a distributed trace nor measures provider cache hits.
+
 ## Failure and lifetime
 
 No provider cache control, cache-hit inference, exact tokenizer, hard spending ceiling or automatic environment reset is implied.
