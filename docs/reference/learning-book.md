@@ -9,6 +9,11 @@ interfaces, and SVG exports include axes, labels and scope descriptions.
 Chapter links to experiment HTML pages open the running experiment; the source
 appendix retains a separate view of the underlying HTML and JavaScript.
 
+Authored figures in `docs/assets/` are copied as assets during the reference
+build. Relative Markdown image links retain their image targets; they do not
+become source-code pages. This supports inspectable and exportable SVG principle
+diagrams alongside the browser experiments.
+
 The [local book setup](../../book/README.md) covers installation and preview.
 The [teaching design](../learning-design.md) owns the instructional sequence and
 feedback. This reference describes how to maintain the implementation.
@@ -45,7 +50,9 @@ JavaScript package installation.
 `index.html` with its assets under `learn/`. The README becomes `reference.html`,
 the roadmap `roadmap.html`, this book's README `building.html`, and each
 `docs/*.md` the same path with `.html`. Each tracked source file becomes
-`source/<path>.html`, and each directory `source/<path>/index.html`.
+`source/<path>.html`, and each directory `source/<path>/index.html`. Files in
+`docs/assets/` are copied to the same paths, so a chapter's images keep their
+relative targets.
 
 Each reference page uses the course's header and sidebar. The sidebar lists the
 parts and chapters of `book/SUMMARY.md`, then the source
@@ -58,8 +65,8 @@ is shown as its source with a link to the page on GitHub, which draws it.
 
 The Markdown subset is what the docs use: headings, paragraphs, fenced code,
 tables with alignment, ordered, unordered and task lists whose items continue
-on the following lines, and inline code, links, bold and emphasis. Other syntax
-appears as written; extend [book_markdown.py](../../scripts/book_markdown.py)
+on the following lines, and inline code, images, links, bold and emphasis.
+Other syntax appears as written; extend [book_markdown.py](../../scripts/book_markdown.py)
 and its test before relying on it.
 
 `search-index.json` holds each section's heading and text, each question's

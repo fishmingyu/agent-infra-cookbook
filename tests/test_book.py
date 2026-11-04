@@ -17,6 +17,8 @@ SAMPLE = """# Title with `code`
 Intro with **bold**, *em*, `a | b`, a [link](other.md#part) and <tag> & co.
 It continues on a second line.
 
+![A figure](assets/figure.svg)
+
 ## Title with `code`
 
 | Left | Right |
@@ -46,6 +48,7 @@ def test_markdown_renders_the_subset_the_docs_use():
     assert doc.title == "Title with code"
     assert ("<strong>bold</strong>, <em>em</em>, <code>a | b</code>, a "
             '<a href="other.html#part">link</a> and &lt;tag&gt; &amp; co.') in doc.html
+    assert '<p><img src="assets/figure.svg" alt="A figure"></p>' in doc.html
     assert '<th style="text-align:left">Left</th><th style="text-align:right">Right</th>' in doc.html
     assert '<td style="text-align:left"><code>x | y</code></td>' in doc.html
     assert ("<ol><li>First item continues here.</li>"
@@ -76,6 +79,8 @@ def test_the_book_builds_with_the_standard_library_and_every_local_link_resolves
     # A chapter opens a standalone experiment; the source appendix keeps its HTML.
     assert 'href="../learn/decision-calibration.html"' in (out / "docs" / "phase17-decisions.html").read_text()
     assert (out / "source" / "book" / "learn" / "decision-calibration.html.html").exists()
+    # A figure keeps its place beside the chapter; check() above confirmed the copy exists.
+    assert '<img src="assets/task-phases.svg"' in (out / "docs" / "phase8-durable.html").read_text()
     index = json.loads((out / "search-index.json").read_text())
     urls = {entry["url"] for entry in index}
     assert "docs/phase8-durable.html#what-commits-when" in urls

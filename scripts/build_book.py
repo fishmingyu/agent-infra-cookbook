@@ -223,6 +223,12 @@ def build(out: Path = HTML) -> None:
         if path.is_file() and path.name != "index.html":
             shutil.copy2(path, out / "learn" / path.name)
     shutil.copy2(BOOK / "learn" / "index.html", out / "index.html")
+    # Figures in docs/assets keep their place next to the chapters that show them.
+    assets = {path: path.relative_to(ROOT) for path in sorted((ROOT / "docs" / "assets").rglob("*"))
+              if path.is_file() and not path.is_symlink()}
+    for path, target in assets.items():
+        (out / target).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, out / target)
 
     documents, sources, folders = book_pages()
     pages = {**documents, **sources, **folders}
@@ -240,7 +246,7 @@ def build(out: Path = HTML) -> None:
 
     for original, target in documents.items():
         name = original.relative_to(ROOT).as_posix()
-        doc = render(original.read_text(encoding="utf-8"), linker(original, target, {**pages, **experiments}),
+        doc = render(original.read_text(encoding="utf-8"), linker(original, target, {**pages, **experiments, **assets}),
                      f"{REPOSITORY}/blob/main/{name}")
         title = doc.title or target.stem
         position = next((i for i, (_, path) in enumerate(order) if path == target), None)
