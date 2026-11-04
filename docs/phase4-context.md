@@ -249,10 +249,48 @@ result while idle. The example demonstrates prefix preservation; it does not
 measure provider cache hits. As with manual compaction, idle application does
 not attach summary usage to a run.
 
+## Leave an exploration without losing its evidence
+
+The cache branch and barrier branch share a baseline, then append different
+observations. Which history should change when the cache branch's handoff is
+ready? What if a new constraint arrived on the target in the meantime?
+
+Open the [branch-context experiment](../book/learn/branch-context.html). Predict
+publication, retention or refusal, then step through public Python snapshots.
+Its ten conditions cover an unchanged target, explicit descendant adoption,
+rewinding, cancellation, captured-response recovery, missing evidence, source
+advancement, reuse and an invalid fork inside a tool batch.
+
+![Independent branches, frozen handoff and explicit adoption](assets/branch-context.svg)
+
+`BranchJournal` stores immutable ancestry and named cursors. A fork references a
+complete committed prefix; later appends do not modify other branches. Each
+`BranchSession` pins its head and revision. A stale writer refreshes explicitly.
+Cursor rewind and clear retain the archived nodes and do not undo filesystem
+changes or source tool effects.
+
+Run the [always-offline example](../examples/37_branches.py):
+
+```bash
+uv run python -m examples.37_branches
+```
+
+It runs a real fixture tool on the source branch, captures one authored handoff,
+holds publication when the target changes, and explicitly adopts onto a later
+descendant. Reopening reuses the paid artifact; resuming the target does not
+repeat the source tool. The reported usage is authored fixture data.
+
+A branch handoff is a distinct `branch_summary` entry with its source head,
+common ancestor, preparation point and actual publication point. It adds context
+without cutting target history or starting a new user turn. Linear compaction
+continues to use its own `compaction` marker. Both preserve full stored history.
+The [branch reference](reference/branches.md) explains atomic publication,
+known-response recovery, cancellation, input budgets and independent accounting.
+
 ## Boundaries
 
-- Each session supports one synchronous caller. A summary made while running
-  belongs to the `Agent` that started it and is lost if the process exits
+- Each session handle supports one synchronous caller. A background linear
+  compaction belongs to the `Agent` that started it and is lost if the process exits
   before it is stored; its thread is a daemon and does not delay exit.
 - Storage records a tool batch after all its tools finish, or, on Ctrl+C, with
   the finished results and an `Interrupted` result for each other call. A call
@@ -268,7 +306,7 @@ not attach summary usage to a run.
   stops the run. Completed batches stay stored. A first message larger than the
   window has nothing older to summarize. A router's first request is checked against the router's own
   listing; later ones use the window of the model that answered.
-- Failed or unhelpful summaries leave the previous context unchanged. They are
+- Failed or unhelpful linear compactions leave the previous context unchanged. They are
   not retried before later model requests at the same window in that run; the
   independent post-run check may try again.
 

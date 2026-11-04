@@ -635,7 +635,7 @@ UNANSWERED = "[No answer was given to the request above: it was interrupted or f
 
 
 def _check_resumable(session: Session) -> None:
-    stored = [item for item in session.get_items() if item["role"] != "compaction"]
+    stored = [item for item in session.get_items() if item["role"] not in ("compaction", "branch_summary")]
     if not stored or stored[-1]["role"] not in ("user", "notice", "tool"):
         raise ValueError("session has no unfinished request to resume")
 

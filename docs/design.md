@@ -29,7 +29,7 @@ flowchart TD
     CLI --> MCP[mcp: stdio and HTTP servers]
     Ext --> Runtime[runtime: Agent]
     Runtime --> Loop[loop]
-    Runtime --> Context[context: session, compaction]
+    Runtime --> Context[context: session, branches, compaction]
     Loop --> Model[model: client, parsing, streaming]
     Loop --> Tools[tools: registry, web, shell]
     MCP --> Tools
@@ -51,7 +51,7 @@ tools and its `inbox`.
 | Model | HTTP requests and retries, per-attempt observation, response extraction, SSE accumulation, `respond()`, and separate native typed-decision transport and validation | [model/](../agent/model/) |
 | Tools | Schemas, approval, argument decoding and bounded results; the web tools and their address checks; `run_command` and its sandboxes | [tools/](../agent/tools/) |
 | MCP | The protocol client: the handshake, requests matched by id, timeouts, cancellation and restarts; the stdio and Streamable HTTP transports; OAuth; `.mcp.json`; a server's tools as registry tools, kept current, its resources and prompts | [mcp/](../agent/mcp/) |
-| Context | Validated conversation storage, and the view the model is sent, with summaries of older turns | [context/](../agent/context/) |
+| Context | Validated conversation storage, immutable branch ancestry, source-bound handoffs, and the model view with summaries of older turns | [context/](../agent/context/) |
 | Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events; the `Request` that hooks change and the tool calls they refuse or rewrite | [loop.py](../agent/loop.py) |
 | Runtime | What stays the same between runs, and per run the loop, its session and context control | [runtime.py](../agent/runtime.py) |
 | Extensions | Background subagents and tools; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals and native decision results; worker coordination, capabilities, budgets, request evidence and durable trace carriers | [ext/](../agent/ext/) |
@@ -121,6 +121,22 @@ under a revision fence. The parent inbox uses structured notice ids and durable
 session history as acknowledgment evidence. Reads never dispatch work. The host
 owns bounded scheduling, current run context and stopping old invocations before
 recovery; journal fencing cannot stop external effects.
+
+The [branch journal](reference/branches.md) belongs to context. Immutable message
+nodes retain their original batch boundaries; named cursor writes compare a
+pinned head/revision inside the transaction. Branch-summary intents freeze a
+source delta and target point before a host model call. Returned bodies are
+captured before summary validation, while client observers retain their own
+prior admission/accounting responsibilities. Known evidence is recovered without
+replay; a missing body stays uncertain. Atomic publication appends one typed
+`branch_summary` and updates its target cursor and job together.
+
+A branch summary is context metadata, distinct from a compaction marker or a
+user request. Model projection strips its provenance fields and labels the text
+untrusted. Resume and compaction use the canonical conversation's meaningful
+tail, so notes neither create a new turn nor hide the latest completed answer.
+Branch-summary usage lives on its explicit job and configured ledger, not an
+unrelated generative Run. Current authority and environment state remain host-owned.
 
 ## Three views of one run
 
@@ -216,6 +232,7 @@ transaction, and neither replays a failed audit write automatically.
 | --- | --- | --- |
 | Add a tool | `Tool`, `ToolRegistry`, or a trusted `config/tools.json` entry | Validate handler values and define its timeout and effects |
 | Add a storage backend | Subclass `Session` and implement its four methods | Copy returned history, validate batches, and store each batch completely or not at all |
+| Fork model context and transfer evidence | `BranchJournal`, its pinned `BranchSession` handles and explicit summary preparation/publication | Share immutable complete prefixes; preserve source/ancestor and preparation/publication points; no environment rollback or source tool replay |
 | Build another interface | Consume `Agent.run_stream()` or `stream_agent()` | Render progress; let the runtime record session messages |
 | Supply scripted model responses | A `ScriptedClient`, as `Agent(client=...)` or a run's `client=` | Its functions return raw Chat Completions JSON for `chat()` and SSE lines for `chat_stream()` |
 | Send requests elsewhere | Any `ModelClient`: `chat()`, `chat_stream()` and `context_window()` | Return the raw text an OpenAI-compatible API would send |

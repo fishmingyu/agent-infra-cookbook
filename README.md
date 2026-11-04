@@ -96,7 +96,7 @@ questions, a 12-question core route and 11 optional deep dives.
 | [1. Talk to the model](docs/phase1-model.md) | HTTP requests, response parsing and streaming | `01_chat`, `02_stream` |
 | [2. Tools](docs/phase2-tools.md) | Function schemas and tool execution | `03_tools` |
 | [3. Agent loop](docs/phase3-agent-loop.md) | Tool feedback, stop conditions and streaming | `04_agent_loop`, `05_web_tools` |
-| [4. Context](docs/phase4-context.md) | Conversation history, storage and compaction | `06_session`, `28_compaction` |
+| [4. Context](docs/phase4-context.md) | Keep sessions, fork immutable histories and adopt source-bound branch handoffs | `06_session`, `37_branches` |
 | [5. Sandbox & safety](docs/phase5-safety.md) | Tool approval, address checks and sandboxed commands | `08_safety` |
 | [5. Evaluation](docs/phase5-evaluation.md) | Versioned tasks, repeated trials, pass rates and usage | `09_eval` |
 | [5. Subagents](docs/phase5-subagents.md) | Background delegation; persistent child/input identity, activation outcomes and parent delivery | `10_subagents`, `32_durable_children` |

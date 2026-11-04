@@ -129,7 +129,7 @@ def _fitted(messages: list[dict], tokens: int) -> list[dict]:
             else message for message in messages]
 
 
-def split_point(view: list[dict], synthetic: int = 0, window: int | None = None) -> int:
+def split_point(view: list[dict], synthetic: int = 0, window: int | None = None, *, answered: bool | None = None) -> int:
     """Index where the kept part of `view` starts; 0 means there is nothing worth summarizing.
 
     `synthetic` leading messages came from an earlier marker. The kept part is the
@@ -137,6 +137,8 @@ def split_point(view: list[dict], synthetic: int = 0, window: int | None = None)
     When no whole turn fits, an answered conversation is summarized entirely; an
     unfinished one is cut inside its current turn at the earliest assistant message
     whose remainder fits, or at its last batch, so a tool call stays with its results.
+    answered may preserve the canonical history's state when a synthetic summary hides its last answer.
+    Branch-summary context does not turn an answered request into unfinished work.
     """
     keep_tokens, _ = budgets(window)
     if len(view) <= synthetic:
@@ -146,7 +148,9 @@ def split_point(view: list[dict], synthetic: int = 0, window: int | None = None)
         tail[index] = tail[index + 1] + estimate_tokens([view[index]])
     users = [i for i in range(synthetic, len(view)) if is_request(view[i])]
     fitting = [i for i in users if tail[i] <= keep_tokens]
-    answered = view[-1]["role"] == "assistant" and not view[-1].get("tool_calls")
+    if answered is None:
+        last = next((item for item in reversed(view) if item['role'] != 'branch_summary'), None)
+        answered = last is not None and last['role'] == 'assistant' and not last.get('tool_calls')
     if fitting:
         split = fitting[0]
     elif answered:
@@ -232,7 +236,9 @@ def plan_compaction(items: list[dict], window: int | None = None, *,
     (the system prompt, tool definitions and the next request's output cap).
     """
     view, synthetic = _view(items, window)
-    split = split_point(view, synthetic, window)
+    last = next((item for item in reversed(items) if item['role'] not in ('compaction', 'branch_summary')), None)
+    answered = last is not None and last['role'] == 'assistant' and not last.get('tool_calls')
+    split = split_point(view, synthetic, window, answered=answered)
     if split == 0:
         return None
     room = SUMMARY_MAX_TOKENS

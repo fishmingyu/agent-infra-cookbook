@@ -27,6 +27,7 @@ Phases 1–17 are implemented with the boundaries in their phase guides.
 - [x] Conversation history
 - [x] Context window management
 - [x] Session save & resume
+- [x] [Immutable context branches and source-bound handoffs](docs/reference/branches.md), with pinned revisions, complete-batch forks and captured summary recovery; review branch, pending merge
 
 ## Phase 5: Composition & Extensions
 
@@ -117,7 +118,8 @@ the target composition without claiming it already exists.
 - [x] [Persist final request bodies and physical-attempt evidence](docs/reference/request-evidence.md), including failed retries, with explicit reconstruction after restart
 - [ ] Persist complete response-attempt streams and reconstruct workflow execution after restart
 - [x] [Correlate parent/child/retry traces across processes](docs/reference/tracing.md), with bounded carriers, persisted admission parents, exact request receipts and links for shared work; review branch, pending merge
-- [ ] Add branch-aware context and separate durable steering/follow-up admission contracts
+- [x] [Add branch-aware context](docs/reference/branches.md), typed handoff provenance and an interactive runtime-derived replay; review branch, pending merge
+- [ ] Separate durable steering/follow-up admission contracts
 - [ ] Evaluate swarm topologies against the same single-agent task set and total resource envelope
 
 

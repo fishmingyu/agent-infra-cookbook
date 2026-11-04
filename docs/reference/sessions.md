@@ -366,3 +366,24 @@ For intent and per-call result recovery across process death, see
 conversation returned by `get_items()`. Use `submit()` and `resume(agent)` to
 wire admission deduplication and the matching loop checkpoint. It does not
 restore `AsyncTools` threads or make external effects atomic with SQLite.
+
+
+## Immutable branches and context handoffs
+
+[BranchJournal and BranchSession](branches.md) implement named cursors over
+immutable history nodes. They share complete prefixes, append whole batches,
+retain old nodes on cursor moves and reject stale writers until explicit refresh.
+The four-method Session interface remains the same; this backend uses a dedicated
+journal and is installed through Python rather than a new CLI backend option.
+
+The separate `branch_summary` role records notes from another immutable source,
+including its source, common ancestor and preparation/publication points. It is
+projected as untrusted user context with provenance outside provider message
+fields. `is_request` stays false; a trailing handoff does not create unfinished
+work for `resume`. Existing compaction includes these notes while determining
+answered state from canonical conversation entries.
+
+JSONSession and SQLiteSession can load/snapshot this role too. Context markers
+cannot interrupt a partial undo's unanswered tool batch. Custom backends can
+reuse `validate_history` from [session.py](../../agent/context/session.py) after
+decoding finite JSON; it validates roles and complete tool-result batches.
