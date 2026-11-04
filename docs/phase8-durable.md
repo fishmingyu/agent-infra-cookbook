@@ -171,3 +171,8 @@ consent, and an attempt below the limit; other effects remain uncertain until
 the host reconciles them. This adds bounded phase continuation alongside the
 tool journal. Durable child ownership and model-attempt reconstruction remain
 separate work.
+
+[Persistent child admission and outcomes](reference/children.md) compose this
+session with a child/input journal and parent outbox. `submission(request_id)`
+reads a completed input without admitting or executing work. Owned descendant
+trees and failed model-attempt reconstruction remain separate.

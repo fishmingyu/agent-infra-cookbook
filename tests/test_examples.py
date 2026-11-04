@@ -28,6 +28,14 @@ def test_request_evidence_example_reconstructs_hook_selection_and_groups_physica
         'reconstructed model: routed-model', 'selected tools: lookup', 'policy version: read-only-v2', 'shared spent: 80']
 
 
+def test_durable_children_example_reports_saved_followups_and_parent_acknowledgment(capsys):
+    from importlib import import_module
+    import_module('examples.32_durable_children').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'admitted before dispatch: queued', 'accepted inputs: 2', 'first answers: 5, 5', 'reopened ready: 1',
+        'follow-up answer: 8', 'parent notices: 3', 'after parent save: 0', 'known outcomes: completed, completed']
+
+
 def test_offline_arithmetic_uses_real_results_for_dependent_calls():
     calls = []
     def adjusted_add(a, b):
