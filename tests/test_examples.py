@@ -12,6 +12,16 @@ from agent.model.client import ScriptedClient
 from examples._offline import arithmetic_chat, session_chat
 
 
+def test_interactive_inputs_example_keeps_selection_and_distinct_delivery_points(capsys):
+    from importlib import import_module
+    import_module('examples.38_interactive_inputs').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'first delivery: root', 'requests before reopen: 0',
+        'request order: Read both sources -> Keep the answer brief -> Summarize the answer',
+        'tool effects: A, B', 'input receipts: root, steer, follow', 'answer: Summary: A + B',
+        'idle activation: None']
+
+
 def test_durable_task_phases_example_parks_and_resumes_the_agent_answer(capsys):
     from importlib import import_module
     import_module('examples.31_task_phases').main()

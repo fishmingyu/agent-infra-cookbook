@@ -1,5 +1,13 @@
 # Agent loop reference
 
+`inputs(phase)` is an optional run callback for admitted user work. `request`
+polls before an ordinary request, after pending tool recovery; `idle` polls after
+a valid final answer commits. Supply at most one input, steering first and
+follow-up only at idle. A selected input is stored before dispatch and yields
+an `input` progress event. It shares the same `max_turns`; no idle poll runs
+after the last allowed response. See the [durable input journal](interactive-inputs.md)
+for selection, history acknowledgment, cancellation and restart contracts.
+
 For the walkthrough, start with [Phase 3: Agent Loop](../phase3-agent-loop.md).
 
 ## Loop

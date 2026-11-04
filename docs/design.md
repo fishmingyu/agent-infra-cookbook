@@ -42,12 +42,12 @@ flowchart TD
 
 Arrows show imports and calls. Nothing calls up: the loop learns about storage
 and compaction only through the hooks the runtime passes it (`on_messages`,
-`prepare`, `recheck`, `overflow`, `inbox`, and a session's `checkpoint`), and the runtime learns about subagents only through its
+`prepare`, `recheck`, `overflow`, `inbox`, `inputs`, and a session's `checkpoint`), and the runtime learns about subagents only through its
 tools and its `inbox`.
 
 | Layer | Owns | Source |
 | --- | --- | --- |
-| Vocabulary | Error types; conversation entries (`notice`, `compaction`) and how they become chat messages; the shared HTTP opener and error map | [errors.py](../agent/errors.py), [messages.py](../agent/messages.py), [http.py](../agent/http.py) |
+| Vocabulary | Error types; typed entries (`notice`, `compaction`, `branch_summary`, `input`) and their model projection; the shared HTTP opener and error map | [errors.py](../agent/errors.py), [messages.py](../agent/messages.py), [http.py](../agent/http.py) |
 | Model | HTTP requests and retries, per-attempt observation, response extraction, SSE accumulation, `respond()`, and separate native typed-decision transport and validation | [model/](../agent/model/) |
 | Tools | Schemas, approval, argument decoding and bounded results; the web tools and their address checks; `run_command` and its sandboxes | [tools/](../agent/tools/) |
 | MCP | The protocol client: the handshake, requests matched by id, timeouts, cancellation and restarts; the stdio and Streamable HTTP transports; OAuth; `.mcp.json`; a server's tools as registry tools, kept current, its resources and prompts | [mcp/](../agent/mcp/) |
@@ -121,6 +121,15 @@ under a revision fence. The parent inbox uses structured notice ids and durable
 session history as acknowledgment evidence. Reads never dispatch work. The host
 owns bounded scheduling, current run context and stopping old invocations before
 recovery; journal fencing cannot stop external effects.
+
+The [input journal](reference/interactive-inputs.md) belongs to extensions. It
+persists immutable user admission, selection prefixes, activation epochs and
+history-backed delivery receipts. Its owned DurableSession uses the loop's
+`inputs(phase)` seam: steering before a request, follow-up after a valid final
+answer, always after complete tool recovery. Queue acknowledgment and history
+are separate transactions; exact receipt/prefix reconciliation closes that gap.
+Typed `input` entries start user turns and project without provider metadata.
+Recovery fences queue ownership; hosts must still stop old external execution.
 
 The [branch journal](reference/branches.md) belongs to context. Immutable message
 nodes retain their original batch boundaries; named cursor writes compare a
@@ -237,6 +246,7 @@ transaction, and neither replays a failed audit write automatically.
 | Supply scripted model responses | A `ScriptedClient`, as `Agent(client=...)` or a run's `client=` | Its functions return raw Chat Completions JSON for `chat()` and SSE lines for `chat_stream()` |
 | Send requests elsewhere | Any `ModelClient`: `chat()`, `chat_stream()` and `context_window()` | Return the raw text an OpenAI-compatible API would send |
 | Add news between requests | `Agent(inbox=...)`, returning `notice()` entries | Return each entry once; it is stored before the next request and sent as a user message |
+| Admit steering and later user work | `Loop.inputs(phase)`, supplied per Agent run; [InputJournal](reference/interactive-inputs.md) | One selected input per request; follow-up waits for a valid final answer; no batch splitting or budget reset |
 | Require a person's approval | `needs_approval` on a `Tool`, and `approve=` on a run | Return `True` only for an explicit yes; anything else rejects the call |
 | Change what one request sends | A `Hook` with `before_request()`, as `Agent(hooks=...)` or a run's `hooks=` | Return a request built with `replace()`; never change the lists and dicts it holds |
 | Guard or rewrite tool calls | A `Hook` with `before_tool()` or `after_tool()` | Refuse with a reason the model can act on; keep the tool message's `tool_call_id` |

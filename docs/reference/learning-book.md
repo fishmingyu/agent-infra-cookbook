@@ -37,6 +37,26 @@ the handoff-only allowance. No live performance or quality is measured. Predicti
 edits reset the comparison, and SVG exports retain the selected state and scope.
 
 
+## Steering and follow-up replay
+
+The [input experiment](../../book/learn/interactive-inputs.html) compares six
+conditions and 41 public-runtime snapshots. Generate them with
+`uv run python -m scripts.input_learning`; `--check` verifies the saved fixture.
+The generator calls InputJournal, DurableSession and Agent with authored replies
+and actual local tools. A real SQLite trigger demonstrates a failed history
+save. A clean pause shows save-before-ack state; subprocess death is tested
+separately. Projection replaces opaque journal ids and omits randomized digests.
+
+The SVG shows the persistent queue, request/idle gates and complete stored
+batches. Counters observe scripted invocation starts and fixture tool effects;
+they do not estimate provider quality, speed or billing. Browser controls select
+records, never dispatch Python. Prediction edits reset the comparison; SVG
+exports retain the scenario, exact step and offline scope.
+
+The [static principle figure](../assets/interactive-inputs.svg) is generated
+from the final normal snapshot with the same `inputFigure` renderer. Regenerate
+it after the JSON using Node's module loader; tests compare it with that output.
+
 ## Files and ownership
 
 | File | Owns |

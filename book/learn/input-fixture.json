@@ -1,0 +1,2403 @@
+{
+  "version": 1,
+  "scope": "Public offline runtime; authored model replies; real SQLite history and fixture tools.",
+  "cases": [
+    {
+      "key": "normal",
+      "title": "Steer during two tool calls",
+      "intro": "Both tools finish before steering. The follow-up waits for an answer.",
+      "outcome": "follow_up",
+      "feedback": "The steering input follows the complete tool batch; the follow-up follows the valid answer.",
+      "frames": [
+        {
+          "case_title": "Steer during two tool calls",
+          "action": "Admission commits",
+          "explanation": "The accepted input is queued. No request or tool has started.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "queued",
+              "before_count": null
+            }
+          ],
+          "history": [],
+          "requests": [],
+          "effects": [],
+          "active_epoch": null,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Steer during two tool calls",
+          "action": "Model request starts",
+          "explanation": "This is an observed scripted invocation, not a live provider call.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "selected",
+              "before_count": 0
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            }
+          ],
+          "requests": [
+            "Read both sources"
+          ],
+          "effects": [],
+          "active_epoch": 1,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Steer during two tool calls",
+          "action": "Input arrives during a tool",
+          "explanation": "The running batch stays intact. Admission does not inject input yet.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "selected",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "queued",
+              "before_count": null
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "queued",
+              "before_count": null
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            }
+          ],
+          "requests": [
+            "Read both sources"
+          ],
+          "effects": [
+            "A"
+          ],
+          "active_epoch": 1,
+          "pending_tools": [
+            "read_a",
+            "read_b"
+          ]
+        },
+        {
+          "case_title": "Steer during two tool calls",
+          "action": "Second tool runs",
+          "explanation": "Both tools belong to one assistant batch. No user input splits it.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "selected",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "queued",
+              "before_count": null
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "queued",
+              "before_count": null
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            }
+          ],
+          "requests": [
+            "Read both sources"
+          ],
+          "effects": [
+            "A",
+            "B"
+          ],
+          "active_epoch": 1,
+          "pending_tools": [
+            "read_a",
+            "read_b"
+          ]
+        },
+        {
+          "case_title": "Steer during two tool calls",
+          "action": "Model request starts",
+          "explanation": "This is an observed scripted invocation, not a live provider call.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "delivered",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "selected",
+              "before_count": 4
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "queued",
+              "before_count": null
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            },
+            {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "read_a",
+                  "type": "function",
+                  "function": {
+                    "name": "read_a",
+                    "arguments": "{}"
+                  }
+                },
+                {
+                  "id": "read_b",
+                  "type": "function",
+                  "function": {
+                    "name": "read_b",
+                    "arguments": "{}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_a",
+              "content": "A"
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_b",
+              "content": "B"
+            },
+            {
+              "role": "input",
+              "content": "Keep the answer brief",
+              "mode": "steering",
+              "journal_id": "learning-journal",
+              "input_id": 2,
+              "request_id": "steer"
+            }
+          ],
+          "requests": [
+            "Read both sources",
+            "Keep the answer brief"
+          ],
+          "effects": [
+            "A",
+            "B"
+          ],
+          "active_epoch": 1,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Steer during two tool calls",
+          "action": "Model request starts",
+          "explanation": "This is an observed scripted invocation, not a live provider call.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "delivered",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "delivered",
+              "before_count": 4
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "selected",
+              "before_count": 6
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            },
+            {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "read_a",
+                  "type": "function",
+                  "function": {
+                    "name": "read_a",
+                    "arguments": "{}"
+                  }
+                },
+                {
+                  "id": "read_b",
+                  "type": "function",
+                  "function": {
+                    "name": "read_b",
+                    "arguments": "{}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_a",
+              "content": "A"
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_b",
+              "content": "B"
+            },
+            {
+              "role": "input",
+              "content": "Keep the answer brief",
+              "mode": "steering",
+              "journal_id": "learning-journal",
+              "input_id": 2,
+              "request_id": "steer"
+            },
+            {
+              "role": "assistant",
+              "content": "Brief answer: A + B"
+            },
+            {
+              "role": "input",
+              "content": "Summarize the answer",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 3,
+              "request_id": "follow"
+            }
+          ],
+          "requests": [
+            "Read both sources",
+            "Keep the answer brief",
+            "Summarize the answer"
+          ],
+          "effects": [
+            "A",
+            "B"
+          ],
+          "active_epoch": 1,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Steer during two tool calls",
+          "action": "Activation ends",
+          "explanation": "Final answer: Summary: A + B. The queue retains exact delivery receipts.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "delivered",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "delivered",
+              "before_count": 4
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "delivered",
+              "before_count": 6
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            },
+            {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "read_a",
+                  "type": "function",
+                  "function": {
+                    "name": "read_a",
+                    "arguments": "{}"
+                  }
+                },
+                {
+                  "id": "read_b",
+                  "type": "function",
+                  "function": {
+                    "name": "read_b",
+                    "arguments": "{}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_a",
+              "content": "A"
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_b",
+              "content": "B"
+            },
+            {
+              "role": "input",
+              "content": "Keep the answer brief",
+              "mode": "steering",
+              "journal_id": "learning-journal",
+              "input_id": 2,
+              "request_id": "steer"
+            },
+            {
+              "role": "assistant",
+              "content": "Brief answer: A + B"
+            },
+            {
+              "role": "input",
+              "content": "Summarize the answer",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 3,
+              "request_id": "follow"
+            },
+            {
+              "role": "assistant",
+              "content": "Summary: A + B"
+            }
+          ],
+          "requests": [
+            "Read both sources",
+            "Keep the answer brief",
+            "Summarize the answer"
+          ],
+          "effects": [
+            "A",
+            "B"
+          ],
+          "active_epoch": null,
+          "pending_tools": []
+        }
+      ]
+    },
+    {
+      "key": "budget",
+      "title": "Only two requests remain",
+      "intro": "One tool request and one steered answer exhaust this activation.",
+      "outcome": "queued",
+      "feedback": "The follow-up stays queued. Selecting it requires another explicit activation and budget.",
+      "frames": [
+        {
+          "case_title": "Only two requests remain",
+          "action": "Admission commits",
+          "explanation": "The accepted input is queued. No request or tool has started.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "queued",
+              "before_count": null
+            }
+          ],
+          "history": [],
+          "requests": [],
+          "effects": [],
+          "active_epoch": null,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Only two requests remain",
+          "action": "Model request starts",
+          "explanation": "This is an observed scripted invocation, not a live provider call.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "selected",
+              "before_count": 0
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            }
+          ],
+          "requests": [
+            "Read both sources"
+          ],
+          "effects": [],
+          "active_epoch": 1,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Only two requests remain",
+          "action": "Input arrives during a tool",
+          "explanation": "The running batch stays intact. Admission does not inject input yet.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "selected",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "queued",
+              "before_count": null
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "queued",
+              "before_count": null
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            }
+          ],
+          "requests": [
+            "Read both sources"
+          ],
+          "effects": [
+            "A"
+          ],
+          "active_epoch": 1,
+          "pending_tools": [
+            "read_a",
+            "read_b"
+          ]
+        },
+        {
+          "case_title": "Only two requests remain",
+          "action": "Second tool runs",
+          "explanation": "Both tools belong to one assistant batch. No user input splits it.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "selected",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "queued",
+              "before_count": null
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "queued",
+              "before_count": null
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            }
+          ],
+          "requests": [
+            "Read both sources"
+          ],
+          "effects": [
+            "A",
+            "B"
+          ],
+          "active_epoch": 1,
+          "pending_tools": [
+            "read_a",
+            "read_b"
+          ]
+        },
+        {
+          "case_title": "Only two requests remain",
+          "action": "Model request starts",
+          "explanation": "This is an observed scripted invocation, not a live provider call.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "delivered",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "selected",
+              "before_count": 4
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "queued",
+              "before_count": null
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            },
+            {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "read_a",
+                  "type": "function",
+                  "function": {
+                    "name": "read_a",
+                    "arguments": "{}"
+                  }
+                },
+                {
+                  "id": "read_b",
+                  "type": "function",
+                  "function": {
+                    "name": "read_b",
+                    "arguments": "{}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_a",
+              "content": "A"
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_b",
+              "content": "B"
+            },
+            {
+              "role": "input",
+              "content": "Keep the answer brief",
+              "mode": "steering",
+              "journal_id": "learning-journal",
+              "input_id": 2,
+              "request_id": "steer"
+            }
+          ],
+          "requests": [
+            "Read both sources",
+            "Keep the answer brief"
+          ],
+          "effects": [
+            "A",
+            "B"
+          ],
+          "active_epoch": 1,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Only two requests remain",
+          "action": "Activation ends",
+          "explanation": "Final answer: Brief answer: A + B. The queue retains exact delivery receipts.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "delivered",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "delivered",
+              "before_count": 4
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "queued",
+              "before_count": null
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            },
+            {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "read_a",
+                  "type": "function",
+                  "function": {
+                    "name": "read_a",
+                    "arguments": "{}"
+                  }
+                },
+                {
+                  "id": "read_b",
+                  "type": "function",
+                  "function": {
+                    "name": "read_b",
+                    "arguments": "{}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_a",
+              "content": "A"
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_b",
+              "content": "B"
+            },
+            {
+              "role": "input",
+              "content": "Keep the answer brief",
+              "mode": "steering",
+              "journal_id": "learning-journal",
+              "input_id": 2,
+              "request_id": "steer"
+            },
+            {
+              "role": "assistant",
+              "content": "Brief answer: A + B"
+            }
+          ],
+          "requests": [
+            "Read both sources",
+            "Keep the answer brief"
+          ],
+          "effects": [
+            "A",
+            "B"
+          ],
+          "active_epoch": null,
+          "pending_tools": []
+        }
+      ]
+    },
+    {
+      "key": "cancel_queued",
+      "title": "Cancel the waiting follow-up",
+      "intro": "The host closes the follow-up before it is selected.",
+      "outcome": "cancelled",
+      "feedback": "Only queued input can be cancelled; the current input and steering retain their receipts.",
+      "frames": [
+        {
+          "case_title": "Cancel the waiting follow-up",
+          "action": "Admission commits",
+          "explanation": "The accepted input is queued. No request or tool has started.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "queued",
+              "before_count": null
+            }
+          ],
+          "history": [],
+          "requests": [],
+          "effects": [],
+          "active_epoch": null,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Cancel the waiting follow-up",
+          "action": "Model request starts",
+          "explanation": "This is an observed scripted invocation, not a live provider call.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "selected",
+              "before_count": 0
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            }
+          ],
+          "requests": [
+            "Read both sources"
+          ],
+          "effects": [],
+          "active_epoch": 1,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Cancel the waiting follow-up",
+          "action": "Input arrives during a tool",
+          "explanation": "The running batch stays intact. Admission does not inject input yet.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "selected",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "queued",
+              "before_count": null
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "cancelled",
+              "before_count": null
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            }
+          ],
+          "requests": [
+            "Read both sources"
+          ],
+          "effects": [
+            "A"
+          ],
+          "active_epoch": 1,
+          "pending_tools": [
+            "read_a",
+            "read_b"
+          ]
+        },
+        {
+          "case_title": "Cancel the waiting follow-up",
+          "action": "Second tool runs",
+          "explanation": "Both tools belong to one assistant batch. No user input splits it.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "selected",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "queued",
+              "before_count": null
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "cancelled",
+              "before_count": null
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            }
+          ],
+          "requests": [
+            "Read both sources"
+          ],
+          "effects": [
+            "A",
+            "B"
+          ],
+          "active_epoch": 1,
+          "pending_tools": [
+            "read_a",
+            "read_b"
+          ]
+        },
+        {
+          "case_title": "Cancel the waiting follow-up",
+          "action": "Model request starts",
+          "explanation": "This is an observed scripted invocation, not a live provider call.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "delivered",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "selected",
+              "before_count": 4
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "cancelled",
+              "before_count": null
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            },
+            {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "read_a",
+                  "type": "function",
+                  "function": {
+                    "name": "read_a",
+                    "arguments": "{}"
+                  }
+                },
+                {
+                  "id": "read_b",
+                  "type": "function",
+                  "function": {
+                    "name": "read_b",
+                    "arguments": "{}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_a",
+              "content": "A"
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_b",
+              "content": "B"
+            },
+            {
+              "role": "input",
+              "content": "Keep the answer brief",
+              "mode": "steering",
+              "journal_id": "learning-journal",
+              "input_id": 2,
+              "request_id": "steer"
+            }
+          ],
+          "requests": [
+            "Read both sources",
+            "Keep the answer brief"
+          ],
+          "effects": [
+            "A",
+            "B"
+          ],
+          "active_epoch": 1,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Cancel the waiting follow-up",
+          "action": "Activation ends",
+          "explanation": "Final answer: Brief answer: A + B. The queue retains exact delivery receipts.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "delivered",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "delivered",
+              "before_count": 4
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "cancelled",
+              "before_count": null
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            },
+            {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "read_a",
+                  "type": "function",
+                  "function": {
+                    "name": "read_a",
+                    "arguments": "{}"
+                  }
+                },
+                {
+                  "id": "read_b",
+                  "type": "function",
+                  "function": {
+                    "name": "read_b",
+                    "arguments": "{}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_a",
+              "content": "A"
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_b",
+              "content": "B"
+            },
+            {
+              "role": "input",
+              "content": "Keep the answer brief",
+              "mode": "steering",
+              "journal_id": "learning-journal",
+              "input_id": 2,
+              "request_id": "steer"
+            },
+            {
+              "role": "assistant",
+              "content": "Brief answer: A + B"
+            }
+          ],
+          "requests": [
+            "Read both sources",
+            "Keep the answer brief"
+          ],
+          "effects": [
+            "A",
+            "B"
+          ],
+          "active_epoch": null,
+          "pending_tools": []
+        }
+      ]
+    },
+    {
+      "key": "cancel_run",
+      "title": "Cancel after the first tool",
+      "intro": "The active run stops cooperatively while both later inputs are queued.",
+      "outcome": "queued",
+      "feedback": "The remaining tool gets cancellation feedback. Queued inputs survive for explicit later work.",
+      "frames": [
+        {
+          "case_title": "Cancel after the first tool",
+          "action": "Admission commits",
+          "explanation": "The accepted input is queued. No request or tool has started.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "queued",
+              "before_count": null
+            }
+          ],
+          "history": [],
+          "requests": [],
+          "effects": [],
+          "active_epoch": null,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Cancel after the first tool",
+          "action": "Model request starts",
+          "explanation": "This is an observed scripted invocation, not a live provider call.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "selected",
+              "before_count": 0
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            }
+          ],
+          "requests": [
+            "Read both sources"
+          ],
+          "effects": [],
+          "active_epoch": 1,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Cancel after the first tool",
+          "action": "Input arrives during a tool",
+          "explanation": "The running batch stays intact. Admission does not inject input yet.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "selected",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "queued",
+              "before_count": null
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "queued",
+              "before_count": null
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            }
+          ],
+          "requests": [
+            "Read both sources"
+          ],
+          "effects": [
+            "A"
+          ],
+          "active_epoch": 1,
+          "pending_tools": [
+            "read_a",
+            "read_b"
+          ]
+        },
+        {
+          "case_title": "Cancel after the first tool",
+          "action": "Run cancelled",
+          "explanation": "A complete batch records finished A and cancellation feedback for B. Later inputs stay queued.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "delivered",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "queued",
+              "before_count": null
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "queued",
+              "before_count": null
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            },
+            {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "read_a",
+                  "type": "function",
+                  "function": {
+                    "name": "read_a",
+                    "arguments": "{}"
+                  }
+                },
+                {
+                  "id": "read_b",
+                  "type": "function",
+                  "function": {
+                    "name": "read_b",
+                    "arguments": "{}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_a",
+              "content": "A"
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_b",
+              "content": "{\"error\": {\"type\": \"Cancelled\", \"message\": \"the run was cancelled before this call started; it did not run\"}}"
+            }
+          ],
+          "requests": [
+            "Read both sources"
+          ],
+          "effects": [
+            "A"
+          ],
+          "active_epoch": null,
+          "pending_tools": []
+        }
+      ]
+    },
+    {
+      "key": "reopen",
+      "title": "Pause after history save",
+      "intro": "The initial input is saved, while its queue acknowledgment is still pending.",
+      "outcome": "follow_up",
+      "feedback": "Reopen preserves the same input receipt. The first request runs before another input is selected.",
+      "frames": [
+        {
+          "case_title": "Pause after history save",
+          "action": "Admission commits",
+          "explanation": "The accepted input is queued. No request or tool has started.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "queued",
+              "before_count": null
+            }
+          ],
+          "history": [],
+          "requests": [],
+          "effects": [],
+          "active_epoch": null,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Pause after history save",
+          "action": "History saved; acknowledgment pending",
+          "explanation": "The input is selected in the queue and already present exactly once in durable history.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "selected",
+              "before_count": 0
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            }
+          ],
+          "requests": [],
+          "effects": [],
+          "active_epoch": 1,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Pause after history save",
+          "action": "Reopen after a clean pause",
+          "explanation": "Opening dispatches nothing. The saved receipt remains authoritative.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "delivered",
+              "before_count": 0
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            }
+          ],
+          "requests": [],
+          "effects": [],
+          "active_epoch": null,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Pause after history save",
+          "action": "Model request starts",
+          "explanation": "This is an observed scripted invocation, not a live provider call.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "delivered",
+              "before_count": 0
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            }
+          ],
+          "requests": [
+            "Read both sources"
+          ],
+          "effects": [],
+          "active_epoch": 2,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Pause after history save",
+          "action": "Input arrives during a tool",
+          "explanation": "The running batch stays intact. Admission does not inject input yet.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "delivered",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "queued",
+              "before_count": null
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "queued",
+              "before_count": null
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            }
+          ],
+          "requests": [
+            "Read both sources"
+          ],
+          "effects": [
+            "A"
+          ],
+          "active_epoch": 2,
+          "pending_tools": [
+            "read_a",
+            "read_b"
+          ]
+        },
+        {
+          "case_title": "Pause after history save",
+          "action": "Second tool runs",
+          "explanation": "Both tools belong to one assistant batch. No user input splits it.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "delivered",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "queued",
+              "before_count": null
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "queued",
+              "before_count": null
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            }
+          ],
+          "requests": [
+            "Read both sources"
+          ],
+          "effects": [
+            "A",
+            "B"
+          ],
+          "active_epoch": 2,
+          "pending_tools": [
+            "read_a",
+            "read_b"
+          ]
+        },
+        {
+          "case_title": "Pause after history save",
+          "action": "Model request starts",
+          "explanation": "This is an observed scripted invocation, not a live provider call.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "delivered",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "selected",
+              "before_count": 4
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "queued",
+              "before_count": null
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            },
+            {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "read_a",
+                  "type": "function",
+                  "function": {
+                    "name": "read_a",
+                    "arguments": "{}"
+                  }
+                },
+                {
+                  "id": "read_b",
+                  "type": "function",
+                  "function": {
+                    "name": "read_b",
+                    "arguments": "{}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_a",
+              "content": "A"
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_b",
+              "content": "B"
+            },
+            {
+              "role": "input",
+              "content": "Keep the answer brief",
+              "mode": "steering",
+              "journal_id": "learning-journal",
+              "input_id": 2,
+              "request_id": "steer"
+            }
+          ],
+          "requests": [
+            "Read both sources",
+            "Keep the answer brief"
+          ],
+          "effects": [
+            "A",
+            "B"
+          ],
+          "active_epoch": 2,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Pause after history save",
+          "action": "Model request starts",
+          "explanation": "This is an observed scripted invocation, not a live provider call.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "delivered",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "delivered",
+              "before_count": 4
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "selected",
+              "before_count": 6
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            },
+            {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "read_a",
+                  "type": "function",
+                  "function": {
+                    "name": "read_a",
+                    "arguments": "{}"
+                  }
+                },
+                {
+                  "id": "read_b",
+                  "type": "function",
+                  "function": {
+                    "name": "read_b",
+                    "arguments": "{}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_a",
+              "content": "A"
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_b",
+              "content": "B"
+            },
+            {
+              "role": "input",
+              "content": "Keep the answer brief",
+              "mode": "steering",
+              "journal_id": "learning-journal",
+              "input_id": 2,
+              "request_id": "steer"
+            },
+            {
+              "role": "assistant",
+              "content": "Brief answer: A + B"
+            },
+            {
+              "role": "input",
+              "content": "Summarize the answer",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 3,
+              "request_id": "follow"
+            }
+          ],
+          "requests": [
+            "Read both sources",
+            "Keep the answer brief",
+            "Summarize the answer"
+          ],
+          "effects": [
+            "A",
+            "B"
+          ],
+          "active_epoch": 2,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Pause after history save",
+          "action": "Activation ends",
+          "explanation": "Final answer: Summary: A + B. The queue retains exact delivery receipts.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "delivered",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "delivered",
+              "before_count": 4
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "delivered",
+              "before_count": 6
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            },
+            {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "read_a",
+                  "type": "function",
+                  "function": {
+                    "name": "read_a",
+                    "arguments": "{}"
+                  }
+                },
+                {
+                  "id": "read_b",
+                  "type": "function",
+                  "function": {
+                    "name": "read_b",
+                    "arguments": "{}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_a",
+              "content": "A"
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_b",
+              "content": "B"
+            },
+            {
+              "role": "input",
+              "content": "Keep the answer brief",
+              "mode": "steering",
+              "journal_id": "learning-journal",
+              "input_id": 2,
+              "request_id": "steer"
+            },
+            {
+              "role": "assistant",
+              "content": "Brief answer: A + B"
+            },
+            {
+              "role": "input",
+              "content": "Summarize the answer",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 3,
+              "request_id": "follow"
+            },
+            {
+              "role": "assistant",
+              "content": "Summary: A + B"
+            }
+          ],
+          "requests": [
+            "Read both sources",
+            "Keep the answer brief",
+            "Summarize the answer"
+          ],
+          "effects": [
+            "A",
+            "B"
+          ],
+          "active_epoch": null,
+          "pending_tools": []
+        }
+      ]
+    },
+    {
+      "key": "save_failure",
+      "title": "Selection commits; history save fails",
+      "intro": "A real SQLite trigger rejects the initial history insert.",
+      "outcome": "follow_up",
+      "feedback": "The selection is retained. Restoring storage reuses it against its exact unchanged prefix.",
+      "frames": [
+        {
+          "case_title": "Selection commits; history save fails",
+          "action": "Admission commits",
+          "explanation": "The accepted input is queued. No request or tool has started.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "queued",
+              "before_count": null
+            }
+          ],
+          "history": [],
+          "requests": [],
+          "effects": [],
+          "active_epoch": null,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Selection commits; history save fails",
+          "action": "History save rejected",
+          "explanation": "Selection committed, but history is empty. No model was requested.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "selected",
+              "before_count": 0
+            }
+          ],
+          "history": [],
+          "requests": [],
+          "effects": [],
+          "active_epoch": null,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Selection commits; history save fails",
+          "action": "Storage restored",
+          "explanation": "An explicit activation may reuse the original unpublished selection.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "selected",
+              "before_count": 0
+            }
+          ],
+          "history": [],
+          "requests": [],
+          "effects": [],
+          "active_epoch": null,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Selection commits; history save fails",
+          "action": "Model request starts",
+          "explanation": "This is an observed scripted invocation, not a live provider call.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "selected",
+              "before_count": 0
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            }
+          ],
+          "requests": [
+            "Read both sources"
+          ],
+          "effects": [],
+          "active_epoch": 2,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Selection commits; history save fails",
+          "action": "Input arrives during a tool",
+          "explanation": "The running batch stays intact. Admission does not inject input yet.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "selected",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "queued",
+              "before_count": null
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "queued",
+              "before_count": null
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            }
+          ],
+          "requests": [
+            "Read both sources"
+          ],
+          "effects": [
+            "A"
+          ],
+          "active_epoch": 2,
+          "pending_tools": [
+            "read_a",
+            "read_b"
+          ]
+        },
+        {
+          "case_title": "Selection commits; history save fails",
+          "action": "Second tool runs",
+          "explanation": "Both tools belong to one assistant batch. No user input splits it.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "selected",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "queued",
+              "before_count": null
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "queued",
+              "before_count": null
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            }
+          ],
+          "requests": [
+            "Read both sources"
+          ],
+          "effects": [
+            "A",
+            "B"
+          ],
+          "active_epoch": 2,
+          "pending_tools": [
+            "read_a",
+            "read_b"
+          ]
+        },
+        {
+          "case_title": "Selection commits; history save fails",
+          "action": "Model request starts",
+          "explanation": "This is an observed scripted invocation, not a live provider call.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "delivered",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "selected",
+              "before_count": 4
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "queued",
+              "before_count": null
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            },
+            {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "read_a",
+                  "type": "function",
+                  "function": {
+                    "name": "read_a",
+                    "arguments": "{}"
+                  }
+                },
+                {
+                  "id": "read_b",
+                  "type": "function",
+                  "function": {
+                    "name": "read_b",
+                    "arguments": "{}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_a",
+              "content": "A"
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_b",
+              "content": "B"
+            },
+            {
+              "role": "input",
+              "content": "Keep the answer brief",
+              "mode": "steering",
+              "journal_id": "learning-journal",
+              "input_id": 2,
+              "request_id": "steer"
+            }
+          ],
+          "requests": [
+            "Read both sources",
+            "Keep the answer brief"
+          ],
+          "effects": [
+            "A",
+            "B"
+          ],
+          "active_epoch": 2,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Selection commits; history save fails",
+          "action": "Model request starts",
+          "explanation": "This is an observed scripted invocation, not a live provider call.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "delivered",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "delivered",
+              "before_count": 4
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "selected",
+              "before_count": 6
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            },
+            {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "read_a",
+                  "type": "function",
+                  "function": {
+                    "name": "read_a",
+                    "arguments": "{}"
+                  }
+                },
+                {
+                  "id": "read_b",
+                  "type": "function",
+                  "function": {
+                    "name": "read_b",
+                    "arguments": "{}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_a",
+              "content": "A"
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_b",
+              "content": "B"
+            },
+            {
+              "role": "input",
+              "content": "Keep the answer brief",
+              "mode": "steering",
+              "journal_id": "learning-journal",
+              "input_id": 2,
+              "request_id": "steer"
+            },
+            {
+              "role": "assistant",
+              "content": "Brief answer: A + B"
+            },
+            {
+              "role": "input",
+              "content": "Summarize the answer",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 3,
+              "request_id": "follow"
+            }
+          ],
+          "requests": [
+            "Read both sources",
+            "Keep the answer brief",
+            "Summarize the answer"
+          ],
+          "effects": [
+            "A",
+            "B"
+          ],
+          "active_epoch": 2,
+          "pending_tools": []
+        },
+        {
+          "case_title": "Selection commits; history save fails",
+          "action": "Activation ends",
+          "explanation": "Final answer: Summary: A + B. The queue retains exact delivery receipts.",
+          "inputs": [
+            {
+              "id": 1,
+              "request": "root",
+              "mode": "follow_up",
+              "prompt": "Read both sources",
+              "state": "delivered",
+              "before_count": 0
+            },
+            {
+              "id": 2,
+              "request": "steer",
+              "mode": "steering",
+              "prompt": "Keep the answer brief",
+              "state": "delivered",
+              "before_count": 4
+            },
+            {
+              "id": 3,
+              "request": "follow",
+              "mode": "follow_up",
+              "prompt": "Summarize the answer",
+              "state": "delivered",
+              "before_count": 6
+            }
+          ],
+          "history": [
+            {
+              "role": "input",
+              "content": "Read both sources",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 1,
+              "request_id": "root"
+            },
+            {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "read_a",
+                  "type": "function",
+                  "function": {
+                    "name": "read_a",
+                    "arguments": "{}"
+                  }
+                },
+                {
+                  "id": "read_b",
+                  "type": "function",
+                  "function": {
+                    "name": "read_b",
+                    "arguments": "{}"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_a",
+              "content": "A"
+            },
+            {
+              "role": "tool",
+              "tool_call_id": "read_b",
+              "content": "B"
+            },
+            {
+              "role": "input",
+              "content": "Keep the answer brief",
+              "mode": "steering",
+              "journal_id": "learning-journal",
+              "input_id": 2,
+              "request_id": "steer"
+            },
+            {
+              "role": "assistant",
+              "content": "Brief answer: A + B"
+            },
+            {
+              "role": "input",
+              "content": "Summarize the answer",
+              "mode": "follow_up",
+              "journal_id": "learning-journal",
+              "input_id": 3,
+              "request_id": "follow"
+            },
+            {
+              "role": "assistant",
+              "content": "Summary: A + B"
+            }
+          ],
+          "requests": [
+            "Read both sources",
+            "Keep the answer brief",
+            "Summarize the answer"
+          ],
+          "effects": [
+            "A",
+            "B"
+          ],
+          "active_epoch": null,
+          "pending_tools": []
+        }
+      ]
+    }
+  ]
+}
