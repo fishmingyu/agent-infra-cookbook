@@ -27,7 +27,10 @@ MESSAGES = [{"role": "user", "content": "hi"}]
 @pytest.fixture(autouse=True)
 def single_attempt(monkeypatch):
     """These tests check what one attempt reports; retries are covered in test_retries.py."""
-    monkeypatch.setattr("agent.model.client._with_retries", lambda attempt, max_retries: attempt())
+    from agent.model import client
+    retry = client._with_retries
+    monkeypatch.setattr(client, '_with_retries', lambda dispatch, max_retries, observer, body, *, status=None:
+                        retry(dispatch, 0, observer, body, status=status))
 
 
 @pytest.fixture

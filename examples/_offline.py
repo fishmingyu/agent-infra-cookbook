@@ -8,6 +8,25 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from agent.errors import APIConnectionError
 
 
+def interactive_chat(requests):
+    """Authored replies for queued input; use real tool results and retain the actual request order."""
+    def answer(messages, **options):
+        prompt = next(m['content'] for m in reversed(messages) if m['role'] == 'user')
+        requests.append(prompt)
+        results = [m['content'] for m in messages if m['role'] == 'tool']
+        if not results:
+            message = {'role': 'assistant', 'content': None, 'tool_calls': [
+                {'id': name, 'type': 'function', 'function': {'name': name, 'arguments': '{}'}}
+                for name in ('read_a', 'read_b')]}
+        else:
+            assert len(results) == 2
+            prefix = 'Summary' if prompt == 'Summarize the answer' else 'Brief answer'
+            message = {'role': 'assistant', 'content': prefix + ': ' + ' + '.join(results)}
+        return json.dumps({'model': 'offline', 'choices': [
+            {'message': message, 'finish_reason': 'tool_calls' if message.get('tool_calls') else 'stop'}]})
+    return answer
+
+
 def one_tool_chat(**kwargs):
     return json.dumps({"model": "offline", "choices": [{"index": 0,
         "message": {"role": "assistant", "content": None, "tool_calls": [{
@@ -336,6 +355,68 @@ def sequence_chat(steps):
         return json.dumps({'model': 'offline', 'choices': [{'message': message,
             'finish_reason': 'tool_calls' if message.get('tool_calls') else 'stop'}]})
     return respond
+
+
+def decision_reply(provider, probability):
+    """Native decision fixture for a billing/technical choice; it illustrates protocol and policy, not model quality."""
+    answer = {'type': 'choice', 'choice': 'billing' if probability >= 0.5 else 'technical',
+              'confidence': 0.7, 'probabilities': {'billing': probability, 'technical': 1 - probability}}
+    answers = {'route': answer}
+    if provider == 'openai':
+        answer['probabilities'] = [{'value': key, 'probability': value}
+                                  for key, value in answer['probabilities'].items()]
+        answers = [{'name': 'route', **answer}]
+    return json.dumps({'model': f'{provider}-fixture', 'answers': answers,
+                       'usage': {'input_tokens': 80, 'output_tokens': 0}})
+
+
+def compaction_chat(started, release, requests):
+    """Hold an authored summary while the real runtime completes a second conversation turn."""
+    from agent.context.compaction import SUMMARY_PROMPT
+
+    turns = iter([("one " * 100, {"prompt_tokens": 400, "completion_tokens": 200}),
+                  ("second answer", {"prompt_tokens": 10, "completion_tokens": 2})])
+
+    def respond(messages, **options):
+        requests.append(json.loads(json.dumps({"messages": messages, **options})))
+        is_prefix = messages[-1]["content"].startswith("Stop working on the task for this one reply")
+        is_transcript = messages[0] == {"role": "system", "content": SUMMARY_PROMPT}
+        if is_prefix or is_transcript:
+            started.set()
+            if not release.wait(5):
+                raise RuntimeError("offline summary was not released")
+            text, usage = "Short summary.", {"prompt_tokens": 7, "completion_tokens": 2}
+        else:
+            text, usage = next(turns)
+        return json.dumps({"model": "offline", "choices": [{"message": {"role": "assistant", "content": text},
+                           "finish_reason": "stop"}], "usage": usage})
+    return respond
+
+
+def budget_chat(tokens, answer, *, gate=None):
+    """Authored usage for a real agent loop; an optional event pair holds one request in flight."""
+    def respond(**options):
+        if gate is not None:
+            started, release = gate
+            started.set()
+            if not release.wait(5):
+                raise RuntimeError('offline model request was not released')
+        return json.dumps({'model': 'offline', 'choices': [{'message': {'role': 'assistant', 'content': answer},
+            'finish_reason': 'stop'}], 'usage': {'prompt_tokens': tokens - 1, 'completion_tokens': 1,
+                                               'total_tokens': tokens}})
+    return respond
+
+
+def request_evidence_replies():
+    """A fully accounted transient HTTP error followed by a valid authored chat response."""
+    return [(503, json.dumps({'error': 'temporary fixture failure', 'usage': {'total_tokens': 0}})),
+            (200, budget_chat(80, 'done')())]
+
+
+def budget_stream(**options):
+    """Known partial usage followed by a dropped stream, with no terminal event."""
+    return iter(['data: ' + json.dumps({'choices': [{'index': 0, 'delta': {'content': 'partial'}}],
+                                       'usage': {'total_tokens': 30}}), ''])
 
 
 def swarm_chat(task, revision):

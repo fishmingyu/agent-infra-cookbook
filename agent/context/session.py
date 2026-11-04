@@ -14,12 +14,13 @@ from abc import ABC, abstractmethod
 from copy import deepcopy
 import json
 import os
+import re
 from pathlib import Path
 import sqlite3
 from tempfile import NamedTemporaryFile
 from typing import Callable
 
-from agent.messages import check_tool_calls
+from agent.messages import check_tool_calls, is_request
 
 
 class Session(ABC):
@@ -95,7 +96,7 @@ class JSONSession(Session):
         if not isinstance(data, dict) or type(data.get("version")) is not int or data["version"] != 1:
             raise ValueError("unsupported session format version")
         messages = data.get("messages")
-        _validate_messages(messages)
+        validate_history(messages)
         session = cls()
         session._messages = messages
         return session
@@ -120,7 +121,7 @@ class SQLiteSession(Session):
                     "session_id TEXT NOT NULL, message TEXT NOT NULL)")
                 self._connection.execute(
                     "CREATE INDEX IF NOT EXISTS messages_by_session ON messages (session_id, id)")
-            _validate_messages(self.get_items())
+            validate_history(self.get_items())
         except BaseException:
             self._connection.close()
             raise
@@ -177,27 +178,28 @@ class SQLiteSession(Session):
 
 
 def _has_marker(batch: list[dict]) -> bool:
-    return any(isinstance(item, dict) and item.get("role") == "compaction" for item in batch)
+    return any(isinstance(item, dict) and item.get("role") in ("compaction", "branch_summary", "input")
+               for item in batch)
 
 
 def _validate_batch(batch: list[dict], *, empty: bool, history: Callable[[], list[dict]]) -> None:
     """Check a batch before it is appended to stored history.
 
-    A plain batch is checked on its own. A batch holding a compaction marker refers
-    back to earlier messages, so it is checked with the whole conversation (`history`
-    is called only then).
+    A plain batch is checked on its own. Context markers are checked with the whole
+    conversation: compaction refers to earlier messages, and branch notes must not
+    interrupt a partial undo's unanswered tool batch. `history` is called only then.
     """
     if _has_marker(batch):
-        _validate_messages([*history(), *batch])
+        validate_history([*history(), *batch])
     else:
-        _validate_messages(batch, first=empty)
+        validate_history(batch, first=empty)
 
 
 def _invalid_number(value: str):
     raise ValueError(f"session contains a non-JSON number: {value}")
 
 
-def _validate_messages(messages, *, first: bool = True) -> None:
+def validate_history(messages, *, first: bool = True) -> None:
     """Require conversation roles and contiguous, complete tool-result batches.
 
     `first` means `messages` start a conversation, so they must open with a user
@@ -209,19 +211,24 @@ def _validate_messages(messages, *, first: bool = True) -> None:
     roles: list[str] = []  # roles of the non-marker messages so far
     for index, message in enumerate(messages):
         if not isinstance(message, dict) or message.get("role") not in ("user", "assistant", "tool", "notice",
-                                                                         "compaction"):
-            raise ValueError("session messages require user, assistant, tool, notice or compaction roles")
+                                                                         "compaction", "branch_summary", "input"):
+            raise ValueError("session messages require user, assistant, tool, notice, "
+                             "compaction, branch_summary or input roles")
         role = message["role"]
         if role == "compaction":
             _validate_marker(message, roles, first=first, pending=bool(pending))
             continue
+        if role == "branch_summary":
+            _validate_branch_summary(message)
+        if role == "input":
+            _validate_input(message)
         roles.append(role)
         content = message.get("content")
         if not isinstance(content, (str, list)) and not (role == "assistant" and content is None):
             raise ValueError("message content must be text or a list of parts; only assistants may omit it")
         if role == "notice" and not isinstance(content, str):
             raise ValueError("a notice must be text")
-        if first and index == 0 and role != "user":
+        if first and index == 0 and not is_request(message):
             raise ValueError("session must start with a user message")
         if pending and role != "tool":
             raise ValueError("tool calls must be followed by all their results")
@@ -245,12 +252,16 @@ def _validate_marker(marker: dict, roles: list[str], *, first: bool, pending: bo
 
     The suffix starts at a user message, or at an assistant message when the cut
     fell inside a turn; never at a tool result, which belongs to the call before it.
+    The optional `added` counts the end of that suffix that arrived while a background
+    summary was made; it starts a batch too, so it never starts at a tool result.
     """
-    keep = marker.get("keep")
+    keep, added = marker.get("keep"), marker.get("added", 0)
     if not isinstance(marker.get("summary"), str) or not marker["summary"].strip():
         raise ValueError("a compaction marker needs a nonempty summary")
     if type(keep) is not int or keep < 0:
         raise ValueError("a compaction marker needs a nonnegative keep count")
+    if type(added) is not int or not 0 <= added <= keep:
+        raise ValueError("a compaction marker's added count must lie between 0 and its keep count")
     if pending:
         raise ValueError("tool calls must be followed by all their results")
     if first:  # the whole conversation is known: check what the marker keeps
@@ -258,5 +269,33 @@ def _validate_marker(marker: dict, roles: list[str], *, first: bool, pending: bo
             raise ValueError("session must start with a user message")
         if keep > len(roles) or (keep and roles[-keep] == "tool"):
             raise ValueError("a compaction marker must keep whole batches, not start at a tool result")
-        if keep and roles[-keep] == "assistant" and "user" not in roles[:-keep]:
+        if keep and roles[-keep] == "assistant" and not {"user", "input"}.intersection(roles[:-keep]):
             raise ValueError("a compaction marker inside a turn needs that turn's user request before it")
+        if added and roles[-added] == "tool":
+            raise ValueError("a compaction marker's added messages must start a batch, not a tool result")
+
+
+def _validate_input(message):
+    """Require a persistent queue's typed user input and its exact admission identity."""
+    if (not isinstance(message.get('content'), str) or not message['content'].strip()
+            or message.get('mode') not in ('steering', 'follow_up')
+            or not isinstance(message.get('request_id'), str) or not message['request_id'].strip()
+            or type(message.get('input_id')) is not int or message['input_id'] < 1
+            or not isinstance(message.get('journal_id'), str)
+            or not re.fullmatch(r'[0-9a-f]{32}', message['journal_id'])):
+        raise ValueError('an admitted input needs nonempty text, a queue identity and an explicit mode')
+
+
+def _validate_branch_summary(message):
+    """Require bounded provenance identifiers for cross-branch notes, distinct from linear compaction."""
+    if not isinstance(message.get('content'), str) or not message['content'].strip():
+        raise ValueError('a branch summary needs nonempty text')
+    for key in ('journal_id', 'summary_id', 'source_head', 'ancestor', 'prepared_target', 'published_target'):
+        value = message.get(key)
+        if key in ('ancestor', 'prepared_target', 'published_target') and key in message and value is None:
+            continue
+        if not isinstance(value, str) or not re.fullmatch(r'[0-9a-f]{32}', value):
+            raise ValueError('a branch summary needs explicit node and summary provenance')
+    omitted = message.get('omitted_batches')
+    if type(omitted) is not int or omitted < 0:
+        raise ValueError('a branch summary needs a nonnegative omitted-batch count')

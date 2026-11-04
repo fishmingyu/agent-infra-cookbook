@@ -150,6 +150,19 @@ class DurableSession(Session, ToolCheckpoint):
         """
         return agent.resume(self, checkpoint=self, **options)
 
+    def submission(self, request_id: str) -> dict | None:
+        """Read an admitted input and its final answer without admitting, resuming or executing anything.
+
+        Return {request_id, prompt, status, answer}, or None for an unknown id. A caller can distinguish a
+        committed answer from an interrupted activation without identifying conversation entries by text.
+        """
+        row = self._db.execute('SELECT prompt, answer FROM durable_inputs WHERE request_id = ?',
+                               (request_id,)).fetchone()
+        if row is None:
+            return None
+        return {'request_id': request_id, 'prompt': row[0], 'status': 'pending' if row[1] is None else 'completed',
+                'answer': _read(row[1]) if row[1] is not None else None}
+
     def pending(self) -> dict | None:
         """Return the unpublished {id, message, tools} checkpoint, or None; never execute a tool."""
         row = self._db.execute("SELECT id, message, tools FROM durable_batches WHERE published = 0").fetchone()

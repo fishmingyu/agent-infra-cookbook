@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1060" viewBox="0 0 1280 1060" role="img" aria-labelledby="title desc">
+<title id="title">The worker restarted. Which caller does it belong to?</title>
+<desc id="desc">A caller saves a bounded trace carrier before child admission. A cold worker restores the original parent and records two distinct sibling HTTP attempts, joined by receipt identity to independent request and budget journals. Shared work has a new root with links to two callers. Trace recovery closes evidence without replaying work or settling tokens.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#50684a"/></marker><marker id="link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#a15c35"/></marker></defs>
+<style>
+text{font-family:Arial,Helvetica,sans-serif;fill:#233541;font-size:16px}.eyebrow{font-size:12px;letter-spacing:1.5px;fill:#65746e}.heading{font-size:30px;font-weight:600}.small{font-size:14px;fill:#62716b}.label{font-size:13px;font-weight:600;letter-spacing:.6px}.lane{fill:#f7f8f3;stroke:#dbe1d3}.node{fill:#fffefa;stroke:#91a486;stroke-width:1.4}.strong{fill:#ecf1e7;stroke:#50684a;stroke-width:1.5}.note{fill:#f8eee4;stroke:#ddbea3}.route{fill:none;stroke:#50684a;stroke-width:1.6;marker-end:url(#arrow)}.shared{fill:none;stroke:#a15c35;stroke-width:1.6;stroke-dasharray:6 5;marker-start:url(#link)}
+</style>
+<rect width="1280" height="1060" fill="#fffefa"/>
+<text x="35" y="38" class="eyebrow">CROSS-PROCESS TRACING / IDENTITIES SURVIVE THE INVOCATION</text>
+<text x="35" y="81" class="heading">The worker restarted. Which caller does it belong to?</text>
+<text x="35" y="112" class="small">A relationship graph, not a latency chart. Solid arrows show parentage or evidence flow; dashed arrows are links.</text>
+<rect x="35" y="145" width="360" height="410" rx="10" class="lane"/>
+<rect x="445" y="145" width="410" height="410" rx="10" class="lane"/>
+<rect x="905" y="145" width="340" height="410" rx="10" class="lane"/>
+<text x="57" y="177" class="eyebrow">PROCESS A · CALLER</text>
+<text x="467" y="177" class="eyebrow">PROCESS B · COLD WORKER</text>
+<text x="927" y="177" class="eyebrow">SEPARATE JOURNALS</text>
+<rect x="60" y="207" width="310" height="73" rx="6" class="strong"/>
+<text x="80" y="235">parent.run</text><text x="80" y="260" class="small">trace A · span P</text>
+<rect x="60" y="332" width="310" height="102" rx="6" class="node"/>
+<text x="80" y="360">Save parent carrier, then admit</text>
+<text x="80" y="386" class="small">Version + trace id + span id only</text>
+<text x="80" y="411" class="small">Repeated input keeps its first caller</text>
+<path class="route" d="M 215 280 V 331"/>
+<text x="60" y="478" class="small">The process can exit here.</text>
+<text x="60" y="503" class="small">A queued child and its parent binding persist.</text>
+<text x="60" y="528" class="small">An orphan trace binding starts no work.</text>
+<rect x="470" y="207" width="360" height="73" rx="6" class="strong"/>
+<text x="490" y="235">child.activation · trace A · span C</text>
+<text x="490" y="260" class="small">Restore parent P; pin the exact accepted input</text>
+<path class="route" d="M 370 383 H 417 V 244 H 469"/>
+<rect x="470" y="352" width="165" height="103" rx="6" class="node"/>
+<rect x="665" y="352" width="165" height="103" rx="6" class="node"/>
+<text x="486" y="382">HTTP attempt 1</text><text x="486" y="408" class="small">span H1 · 503</text><text x="486" y="433" class="small">parent C</text>
+<text x="681" y="382">HTTP attempt 2</text><text x="681" y="408" class="small">span H2 · response</text><text x="681" y="433" class="small">parent C</text>
+<path class="route" d="M 550 280 V 351"/><path class="route" d="M 745 280 V 351"/>
+<text x="470" y="492" class="small">One logical series, two physical attempts.</text>
+<text x="470" y="518" class="small">H2 is a sibling of H1, not its child.</text>
+<rect x="930" y="207" width="290" height="94" rx="6" class="node"/>
+<text x="950" y="237">RequestJournal</text><text x="950" y="264" class="small">Exact receipt id joins span ↔ attempt</text><text x="950" y="286" class="small">Body, series and transport evidence</text>
+<rect x="930" y="350" width="290" height="94" rx="6" class="node"/>
+<text x="950" y="380">TokenLedger</text><text x="950" y="407" class="small">Request receipt links its reservation</text><text x="950" y="430" class="small">Actual usage and uncertainty stay here</text>
+<path class="route" d="M 830 398 H 880 V 254 H 929"/><path class="route" d="M 1075 301 V 349"/>
+<text x="930" y="492" class="small">Response ≠ validated answer.</text>
+<text x="930" y="518" class="small">Trace writes cannot skip accounting.</text>
+<rect x="35" y="590" width="1210" height="232" rx="10" class="lane"/>
+<text x="57" y="622" class="eyebrow">SHARED WORK · TWO REQUESTERS DO NOT CREATE TWO PARENTS</text>
+<rect x="65" y="654" width="255" height="57" rx="6" class="node"/><text x="85" y="689">Caller A · trace A · span P</text>
+<rect x="65" y="742" width="255" height="57" rx="6" class="node"/><text x="85" y="777">Caller B · trace B · span Q</text>
+<rect x="570" y="686" width="345" height="86" rx="6" class="strong"/>
+<text x="590" y="716">Shared work · new trace S · span R</text><text x="590" y="746" class="small">parent = none · links = [P, Q]</text>
+<path class="shared" d="M 320 682 H 450 V 707 H 569"/><path class="shared" d="M 320 770 H 450 V 751 H 569"/>
+<text x="963" y="712" class="small">A link records association.</text><text x="963" y="739" class="small">It grants no authority and</text><text x="963" y="766" class="small">does not change the parent.</text>
+<rect x="35" y="861" width="1210" height="135" rx="6" class="note"/>
+<text x="55" y="894">An active span survives a crash. Only the host can mark its evidence interrupted after stopping the owner.</text>
+<text x="55" y="924" class="small">Trace recovery sends no request, retries no child and releases no token reservation. Reconcile each operation in its owning journal.</text>
+<text x="55" y="954" class="small">Carriers are bounded identifiers, not authenticated principals. Across hosts, timestamps alone cannot establish a global execution order.</text>
+<text x="35" y="1035" class="eyebrow">AUTHORED CONTRACT DIAGRAM · REAL OFFLINE SUBPROCESSES AND HTTP · NO LIVE PERFORMANCE OR QUALITY CLAIM</text>
+</svg>

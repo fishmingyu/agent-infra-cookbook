@@ -10,6 +10,7 @@ import shlex
 import sqlite3
 import sys
 import threading
+from typing import Callable
 from uuid import uuid4
 
 from agent import (APIError, Agent, AgentError, AgentResult, ContextLimitExceeded, Hook, JSONSession, Session,
@@ -273,9 +274,11 @@ def _reopen_command(args) -> str:
     return command
 
 
-def _session_command(args, session, words: list[str], subagents: Subagents | None):
+def _session_command(args, session, words: list[str], subagents: Subagents | None,
+                     before_switch: Callable[[Session], None] = lambda session: None):
     """/session lists the database's conversations; /session ID, or the start of one, switches to it,
-    and /session new starts one. Returns the session the chat continues with."""
+    and /session new starts one; `before_switch(session)` runs before the current one closes. Returns the
+    session the chat continues with."""
     if not isinstance(session, SQLiteSession):
         print("/session needs a database; this chat is stored in --session FILE.", file=sys.stderr)
         return session
@@ -311,6 +314,7 @@ def _session_command(args, session, words: list[str], subagents: Subagents | Non
         print("This is the current conversation.")
         return session
     switched = SQLiteSession(args.session_db, target)  # a stored conversation that fails validation raises here
+    before_switch(session)
     session.close()
     args.session_id = target
     print(f"Session: {target} ({len(switched.get_items())} messages)")
@@ -391,6 +395,13 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--context-window", type=_positive_int,
                         help="model context size in tokens: when the API cannot report it, or to fix it "
                              "for a router, whose own listing is used before its first answer")
+    parser.add_argument("--compact-while-running", action="store_true",
+                        help="summarize older history in the background near the context limit, and keep "
+                             "working with the current context until the summary is ready")
+
+    parser.add_argument("--summarize-with-prefix", action="store_true",
+                        help="request summaries of older history as the last request plus an instruction, "
+                             "for providers that cache prompt prefixes")
     parser.add_argument("--sandbox", choices=["auto", "bwrap", "seatbelt", "docker", "none"], default="auto",
                         help="where run_command runs; none asks before every command (default: auto)")
     parser.add_argument("--workspace", type=Path, default=Path("."),
@@ -504,7 +515,8 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
         hooks.append(memory.hook())
         print(f"Memory {args.memory}: {len(memory.facts())} saved; each save needs approval")
     settings = {"model": args.model, "system_prompt": system_prompt, "context_window": args.context_window,
-                "hooks": hooks}
+                "compact_while_running": args.compact_while_running,
+                "summarize_with_prefix": args.summarize_with_prefix, "hooks": hooks}
     if args.subagents:
         child = Agent(tools=tools, **settings)
         setup.subagents = Subagents([Subagent("general", "a copy of you with the same tools, for a separate task",
@@ -542,6 +554,7 @@ def _chat(parser: argparse.ArgumentParser, args: argparse.Namespace, agent: Agen
             line = input("You> ")
         except EOFError:
             print()
+            _store_pending_compaction(args, agent, setup.session)
             return
         finally:
             setup.idle = False
@@ -549,6 +562,7 @@ def _chat(parser: argparse.ArgumentParser, args: argparse.Namespace, agent: Agen
             continue
         command = _command(line)
         if command == "/exit":
+            _store_pending_compaction(args, agent, setup.session)
             return
         if command in (None, "/resume", "/compact"):
             _request(args, agent, setup, line.strip(), command)
@@ -557,10 +571,11 @@ def _chat(parser: argparse.ArgumentParser, args: argparse.Namespace, agent: Agen
             if prompt is not None:
                 _request(args, agent, setup, prompt, None)
         else:
-            _local(parser, args, setup, command)
+            _local(parser, args, agent, setup, command)
 
 
-def _local(parser: argparse.ArgumentParser, args: argparse.Namespace, setup: _Setup, command: str) -> None:
+def _local(parser: argparse.ArgumentParser, args: argparse.Namespace, agent: Agent, setup: _Setup,
+           command: str) -> None:
     """A command that never reaches the model: /help, /cancel, /session, or one this CLI does not know."""
     word, words = command.split()[0], command.split()[1:]
     if command == "/help":
@@ -573,7 +588,8 @@ def _local(parser: argparse.ArgumentParser, args: argparse.Namespace, setup: _Se
             print(f"Cancelled {', '.join(stopped)}." if stopped else "No subagent is running.")
     elif word == "/session":
         try:
-            setup.session = _session_command(args, setup.session, words, setup.subagents)
+            setup.session = _session_command(args, setup.session, words, setup.subagents,
+                                             lambda old: _store_pending_compaction(args, agent, old))
         except (ValueError, sqlite3.Error) as error:
             print(f"Error: {error}", file=sys.stderr)
     elif word in COMMANDS:
@@ -627,6 +643,7 @@ def _request(args: argparse.Namespace, agent: Agent, setup: _Setup, prompt: str,
                 events = agent.run_stream(prompt, session=session, max_turns=args.max_turns, approve=display.approve)
             if display.show(events).compacted:
                 print("(Older history was summarized to stay within the context window.)")
+        agent.apply_pending_compaction(session)  # one that finished during the request, so the save holds it
     except (APIError, AgentError, ValueError, sqlite3.Error) as error:
         print(f"Error: {error}", file=sys.stderr)
         if isinstance(error, ContextLimitExceeded):
@@ -636,8 +653,9 @@ def _request(args: argparse.Namespace, agent: Agent, setup: _Setup, prompt: str,
             print("Interrupted; nothing was compacted.", file=sys.stderr)
         else:
             _show_interrupted(display, interrupt)
-            last = next((item for item in reversed(session.get_items()) if item["role"] != "compaction"), None)
-            if last and last["role"] in ("user", "notice", "tool"):
+            last = next((item for item in reversed(session.get_items())
+                         if item["role"] not in ("compaction", "branch_summary")), None)
+            if last and last["role"] in ("user", "input", "notice", "tool"):
                 print("Interrupted. Completed steps are kept; /resume continues the request.", file=sys.stderr)
             elif last:
                 print("Compaction interrupted. The answer is kept.", file=sys.stderr)
@@ -647,6 +665,25 @@ def _request(args: argparse.Namespace, agent: Agent, setup: _Setup, prompt: str,
         if running:
             print(f"{len(running)} subagent{'s' if len(running) > 1 else ''} still running "
                   f"({', '.join(running)}); /cancel stops them.", file=sys.stderr)
+    _save(args, session)
+
+
+def _store_pending_compaction(args: argparse.Namespace, agent: Agent, session: Session) -> None:
+    """Before leaving `session`, by exiting or switching, wait for a summary of its older history still being
+    made, so that it is kept."""
+    if not agent.has_pending_compaction(session):
+        return
+    try:
+        print("Finishing the summary of older history... (Ctrl+C skips it)", flush=True)
+        if agent.apply_pending_compaction(session, wait=True):
+            _save(args, session)
+    except KeyboardInterrupt:
+        print("\nSkipped.", file=sys.stderr)
+    except (APIError, AgentError, ValueError, sqlite3.Error) as error:
+        print(f"Error: the summary was not stored: {error}", file=sys.stderr)
+
+
+def _save(args: argparse.Namespace, session: Session) -> None:
     if args.session is not None:
         try:
             session.save(args.session)

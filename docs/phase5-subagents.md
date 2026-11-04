@@ -137,6 +137,13 @@ the parent hears of the child, so a run that fails, even after its answer, loses
 none. The examples' task summary adds the children's requests and summaries to
 the parent's.
 
+`turns` comes from the child's `Run.turns` on success, failure and cancellation.
+For example, a child that receives one tool-calling response and is cancelled
+while the tool runs keeps `turns=1`, its usage and the interrupted batch. A
+failure before its first response keeps `turns=0`; a failed request with partial
+usage does not count as another completed response. `on_finish(record)` receives
+the same progress as the record later delivered to the parent.
+
 An evaluation trial given the agent's subagents, `run_eval(..., subagents=...)`,
 closes them when it ends and waits until each has stopped, so none runs into the next trial and every child's final
 usage is known. A model request in progress ends by its timeout, but a tool
@@ -204,6 +211,22 @@ all without leaving the chat, and exiting cancels them too.
   nothing starts a turn on its own.
 - A child cannot be sent further messages, the parent cannot hand the
   conversation over, and a child never sees the parent's history.
+
+## Which parts of a child should survive a process restart?
+
+The separate [child journal](reference/children.md) persists membership,
+accepted follow-ups and activation outcomes. It admits work before a bounded
+host dispatch, keeps each child's input queue ordered and resumes its
+`DurableSession`. Outcome and parent outbox insertion commit together;
+structured notice ids acknowledge delivery only after parent session storage.
+Unknown unsafe effects remain uncertain until host reconciliation.
+
+![Child identity, input queue, activations and parent delivery](assets/durable-children.svg)
+
+Run `uv run python -m examples.32_durable_children` for concurrent offline
+children and a follow-up resumed after reopening. The host supplies its
+executor, current context and cancellation. Persistent identity and live
+execution have separate lifetimes; ordinary `Subagents` threads are not restored.
 
 ## Design notes
 

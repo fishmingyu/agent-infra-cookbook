@@ -12,7 +12,7 @@ import json
 import threading
 from typing import Callable, Generator, Iterable, Iterator, Protocol, runtime_checkable
 
-from agent.errors import APIError, AgentError, Cancelled, ExtractionError, MaxTurnsExceeded
+from agent.errors import APIError, AgentError, Cancelled, ContextLimitExceeded, ExtractionError, MaxTurnsExceeded
 from agent.messages import model_messages, notice
 from agent.model.client import Client, ModelClient
 from agent.model.output import check_schema, parse_output, response_format
@@ -124,6 +124,9 @@ class Loop:
 
         inbox()          entries that arrived from outside the conversation, such as
                          subagent notices; they join the history before each request
+        inputs(phase)    admitted user inputs: steering at "request", or steering/follow-up at "idle"
+                         after a committed valid answer. Return at most one selected input;
+                         selection never splits a tool batch or resets the request budget.
         prepare(run)     a generator called before each request: it may yield events
                          and returns the messages to send, such as a compacted view;
                          hooks change what it returns
@@ -132,6 +135,11 @@ class Loop:
                          to build the request from again, such as a view compacted
                          for what the hooks added; the rebuilt request is checked
                          again until it returns None to send it as it is
+        overflow(run, error)
+                         a generator called when the API refuses a request as too
+                         large (ContextLimitExceeded): it returns smaller messages
+                         to send that request once more, such as a compacted
+                         view, or None to let the error stop the run
         on_messages(b)   persist each completed batch before it enters Run.messages; errors propagate
         checkpoint       optional ToolCheckpoint; recover pending work, journal intent and checked results
 
@@ -144,8 +152,9 @@ class Loop:
                  max_turns: int = 10,
                  approve: Callable[[dict], bool] | None = None, cancel=None, hooks: Iterable[Hook] = (),
                  context=None, output_schema: dict | None = None, prepare: Callable | None = None,
-                 recheck: Callable | None = None,
+                 recheck: Callable | None = None, overflow: Callable | None = None,
                  inbox: Callable[[], list[dict]] | None = None,
+                 inputs: Callable[[str], list[dict]] | None = None,
                  on_messages: Callable[[list[dict]], None] | None = None,
                  checkpoint: ToolCheckpoint | None = None, **params):
         if max_turns < 1:
@@ -157,6 +166,8 @@ class Loop:
         self.max_turns, self.approve, self.cancel = max_turns, approve, cancel
         self.hooks, self.context, self.output_schema = list(hooks), context, output_schema
         self.prepare, self.recheck, self.inbox, self.on_messages = prepare, recheck, inbox, on_messages
+        self.overflow = overflow
+        self.inputs = inputs
         self.checkpoint = checkpoint
         if output_schema is not None:
             check_schema(output_schema)  # a reference the check cannot follow would let any answer pass
@@ -185,8 +196,12 @@ class Loop:
                 batch = self._execute(run, message, message["tool_calls"], request)
                 for result in batch[1:]:
                     yield {"type": "tool_result", "message": result}
+            input_ready = False
             for turn in range(1, self.max_turns + 1):
                 self._stop_if_cancelled("before a model request")
+                if not input_ready:
+                    yield from self._inputs(run, "request")
+                input_ready = False
                 if self.inbox is not None:
                     self._commit(run, self.inbox())
                 sent = model_messages(run.messages) if self.prepare is None else (yield from self.prepare(run))
@@ -196,7 +211,21 @@ class Loop:
                         self._stop_if_cancelled("while rebuilding a model request")
                         sent = smaller
                         request = self._request(run, smaller)
-                response = yield from self._respond(run, request)
+                try:
+                    response = yield from self._respond(run, request)
+                except ContextLimitExceeded as error:  # sent once more, smaller, if the runtime can make it so
+                    smaller = None if self.overflow is None else (yield from self.overflow(run, error))
+                    if smaller is None:
+                        raise
+                    self._stop_if_cancelled("before a model request")
+                    request = self._request(run, smaller)
+                    if self.recheck is not None:
+                        sent = smaller
+                        while (smaller := (yield from self.recheck(run, request, sent))) is not None:
+                            self._stop_if_cancelled("while rebuilding a model request")
+                            sent = smaller
+                            request = self._request(run, smaller)
+                    response = yield from self._respond(run, request)
                 calls = response.tool_calls
                 if not calls:
                     if self.output_schema is not None:
@@ -210,6 +239,10 @@ class Loop:
                                 raise MaxTurnsExceeded(self.max_turns) from error
                             continue
                     self._commit(run, [response.message])
+                    if turn < self.max_turns and (yield from self._inputs(run, "idle")):
+                        run.output = None
+                        input_ready = True
+                        continue
                     run.content, run.reasoning = response.content, response.reasoning
                     return run
                 if turn == self.max_turns:
@@ -224,6 +257,18 @@ class Loop:
         except (Exception, KeyboardInterrupt) as error:
             error.run = run
             raise
+
+    def _inputs(self, run: Run, phase: str) -> Generator[dict, None, bool]:
+        """Commit an input selection before sending it; durable callbacks retain unacknowledged selections."""
+        if self.inputs is None:
+            return False
+        self._stop_if_cancelled("before selecting a user input")
+        entries = self.inputs(phase)
+        self._stop_if_cancelled("before storing a user input")
+        self._commit(run, entries)
+        for entry in entries:
+            yield {"type": "input", "message": entry}
+        return bool(entries)
 
     def _request(self, run: Run, sent: list[dict], *, recovery: bool = False) -> Request:
         """The request for the messages to send, as the hooks change it."""
@@ -241,6 +286,7 @@ class Loop:
         """Request one response, record its usage and model, and reject one the loop cannot use."""
         definitions = request.tools.definitions()
         params = {**request.params, **({"tools": definitions} if definitions else {})}
+        self._stop_if_cancelled("before a model request")
         try:
             response = yield from respond(self.client, request.chat_messages(), request.model, stream=self.stream,
                                           **params)

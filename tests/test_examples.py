@@ -12,6 +12,40 @@ from agent.model.client import ScriptedClient
 from examples._offline import arithmetic_chat, session_chat
 
 
+def test_interactive_inputs_example_keeps_selection_and_distinct_delivery_points(capsys):
+    from importlib import import_module
+    import_module('examples.38_interactive_inputs').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'first delivery: root', 'requests before reopen: 0',
+        'request order: Read both sources -> Keep the answer brief -> Summarize the answer',
+        'tool effects: A, B', 'input receipts: root, steer, follow', 'answer: Summary: A + B',
+        'idle activation: None']
+
+
+def test_durable_task_phases_example_parks_and_resumes_the_agent_answer(capsys):
+    from importlib import import_module
+    import_module('examples.31_task_phases').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'first phase: sleeping', 'next wake: 110.0', 'before deadline: sleeping', 'due: sum', 'answer: 5',
+        'model requests: 2', 'transitions: admitted, started, sleeping, started, completed']
+
+
+def test_request_evidence_example_reconstructs_hook_selection_and_groups_physical_retries(capsys):
+    from importlib import import_module
+    import_module('examples.33_request_evidence').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'physical attempts: 2', 'retry series: 1', 'transport outcomes: error, response',
+        'reconstructed model: routed-model', 'selected tools: lookup', 'policy version: read-only-v2', 'shared spent: 80']
+
+
+def test_durable_children_example_reports_saved_followups_and_parent_acknowledgment(capsys):
+    from importlib import import_module
+    import_module('examples.32_durable_children').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'admitted before dispatch: queued', 'accepted inputs: 2', 'first answers: 5, 5', 'reopened ready: 1',
+        'follow-up answer: 8', 'parent notices: 3', 'after parent save: 0', 'known outcomes: completed, completed']
+
+
 def test_offline_arithmetic_uses_real_results_for_dependent_calls():
     calls = []
     def adjusted_add(a, b):
@@ -275,6 +309,72 @@ def test_mcp_discovery_example_defers_a_large_catalog_and_executes_the_selected_
         'First request: find_tools, mcp__example__word_count\nRare schema loaded: True\n'
         'Backend reply: DONE\nAnswer: DONE\n'
         'Cache hits: not measured; this adapter changes the request tools array.\n')
+
+
+def test_decision_example_normalizes_native_responses_and_abstains_before_the_specialist(capsys):
+    runpy.run_module('examples.26_decisions', run_name='__main__')
+    assert capsys.readouterr().out == (
+        'jev: billing\npplx: billing\nopenai: billing\nambiguous: review\n'
+        'fixture coverage: 0.33; selective error: 0.00\n'
+        'specialist: Check the two ledger entries before requesting a refund.\n'
+        'refund effects: 0; fixture results do not measure a live decision model\n')
+
+
+def test_compaction_example_keeps_working_while_a_frozen_prefix_is_summarized(capsys):
+    runpy.run_module('examples.28_compaction', run_name='__main__')
+    assert capsys.readouterr().out == (
+        'second answer while summary pending: second answer\n'
+        'stored while idle: True\n'
+        'summary kept first request prefix: True\n'
+        'later messages kept whole: 2\n'
+        'cache hits: not measured; idle application does not report summary usage on a run.\n')
+
+
+def test_shared_budget_example_uses_real_child_loops_and_keeps_unknown_cost(capsys):
+    runpy.run_module('examples.29_shared_budget', run_name='__main__')
+    assert capsys.readouterr().out == (
+        'child b blocked before dispatch: True\n'
+        'after child a: 100 spent; 0 held\n'
+        'new child b attempt: completed\n'
+        'stream usage: uncertain\n'
+        'unknown cost blocks otherwise affordable requests: True\n'
+        'after reconciliation: 360 spent; 440 available\n')
+
+
+def test_native_decision_budget_example_shares_chat_usage_and_accounts_cancelled_answers(capsys):
+    runpy.run_module('examples.30_decision_budget', run_name='__main__')
+    assert capsys.readouterr().out == (
+        'jev: billing; shared spent=100\n'
+        'pplx: billing; shared spent=180\n'
+        'openai: billing; shared spent=260\n'
+        'cancelled reply withheld; shared spent=340\n'
+        'unknown decision usage blocks chat: True\n'
+        'after host reconciliation: 430\n')
+
+
+def test_decision_results_example_restores_native_outputs_without_paid_replay(capsys):
+    runpy.run_module('examples.35_decision_results', run_name='__main__')
+    assert capsys.readouterr().out == (
+        'jev: billing; source requests=1\npplx: billing; source requests=1\nopenai: billing; source requests=1\n'
+        'response saved despite observer failure: True\nrecovered without another request: True\n'
+        'known usage: 320\nrefusal restored: review\nmissing usage stays unknown: True\n')
+
+
+def test_tracing_example_restores_cold_child_parent_and_distinct_physical_attempts(capsys):
+    from importlib import import_module
+    import_module('examples.36_tracing').main()
+    assert capsys.readouterr().out == (
+        'restored caller: True\nphysical attempts: 2\nretry siblings: True\nrequest receipts linked: True\n'
+        'shared work parents: 0; links: 2\nknown usage: 80\npassive reopen adds requests: 0\n')
+
+
+def test_branch_example_preserves_source_effects_and_reuses_one_paid_handoff(capsys):
+    from importlib import import_module
+    import_module('examples.37_branches').main()
+    assert capsys.readouterr().out == (
+        'shared prefix nodes: 2\nsource tool effects: 1\nchanged target holds publication: True\n'
+        'stored role: branch_summary\nsource branch unchanged: True\nsummary calls: 1; known summary usage: 80\n'
+        'resumed target: Continue the current request.\nsource effects after handoff: 1\n')
 
 
 def test_swarm_scheduling_example_recovers_admission_and_waits_for_verified_dependencies(monkeypatch, capsys):
