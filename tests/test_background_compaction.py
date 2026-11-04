@@ -10,7 +10,7 @@ import pytest
 
 from agent import Agent, JSONSession, RateLimitError, SQLiteSession, Tool
 from agent.context.compaction import SUMMARY_PROMPT, model_view, plan_compaction
-from agent.errors import status_error
+from agent.errors import Cancelled, status_error
 
 BUSY = {"prompt_tokens": 800, "completion_tokens": 50}  # 85% of the window: past compact_at, below wait_at
 FULL = {"prompt_tokens": 960, "completion_tokens": 10}  # 97%: past wait_at
@@ -322,6 +322,27 @@ def test_an_interrupt_while_waiting_keeps_the_summary_for_a_later_check():
 
 
 # ---- within one run ----
+
+
+def test_cancelling_a_background_summary_wait_keeps_the_result_for_later():
+    session = JSONSession()
+    model = Model([reply('one ' * 200, usage=BUSY), reply('two', usage=SMALL)])
+    agent, cancel = make_agent(), threading.Event()
+    agent.run('old ' * 200, session=session, client=model)
+    assert model.started.wait(5)
+    try:
+        with pytest.raises(Cancelled) as stopped:
+            for event in agent.run_stream('next ' * 250, session=session, client=model, cancel=cancel):
+                if event['type'] == 'compacting':
+                    cancel.set()
+        assert len(model.requests) == 1
+        assert agent.has_pending_compaction(session) and not markers(session)
+        assert stopped.value.run.content is None
+    finally:
+        model.allow()
+        if agent.has_pending_compaction(session):
+            assert agent.apply_pending_compaction(session, wait=True)
+    assert len(markers(session)) == 1
 
 def test_a_growing_run_starts_the_summary_without_stopping():
     def add(a, b):

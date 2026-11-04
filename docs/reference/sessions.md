@@ -227,6 +227,9 @@ A run with `compact_after_run=False` compacts as without the option: it starts
 no summary that nothing would store after it. Subagents and evaluation trials
 run so on a session they drop. A `KeyboardInterrupt` while a request or
 `apply_pending_compaction` waits leaves the summary pending for a later check.
+Setting a run's `cancel` event also interrupts its wait, raising `Cancelled`
+with the current run attached. It does not stop or discard the summary request;
+the session owner can store its result later through the same pending entry.
 
 Before storing, the agent checks that the session still begins with the copy and
 holds no newer marker. Otherwise, for example after `pop_item()` or another

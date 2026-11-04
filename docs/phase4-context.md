@@ -181,6 +181,10 @@ away, so a saved session holds the summary and a finished summary is not paid
 for and lost. `agent.compact(session)` stores the summary being made, if there
 is one, rather than paying for another.
 
+While a run waits for a background summary, its `cancel` event ends that wait
+with `Cancelled`. The summary request continues; it stays pending and can be
+stored by a later run or `apply_pending_compaction`, without paying for it again.
+
 A summary is stored only if the session still begins with its snapshot and no
 other marker was stored since; otherwise it is discarded. This hides the
 summary's latency but costs one more prompt-cache miss, for the messages added

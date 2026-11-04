@@ -5,7 +5,7 @@ prompt and hooks. Each run builds a `Loop` and, with a session, a `_ContextContr
 that the loop calls before every request.
 """
 
-from concurrent.futures import Future
+from concurrent.futures import Future, wait
 from dataclasses import dataclass, field
 import os
 from pathlib import Path
@@ -16,7 +16,7 @@ from weakref import ReferenceType, ref
 from agent.context.compaction import (CompactionPlan, compaction_marker, estimate_tokens, model_view, plan_compaction,
                                       summary_output_limit)
 from agent.context.session import Session
-from agent.errors import APIError, AgentError, ConfigError, ContextLimitExceeded
+from agent.errors import APIError, AgentError, Cancelled, ConfigError, ContextLimitExceeded
 from agent.loop import Hook, Loop, Run, ToolCheckpoint, finish, with_done
 from agent.model.client import DEFAULT_MODEL, Client, ModelClient
 from agent.tools.registry import DEFAULT_TOOLS_PATH, Tool, ToolRegistry
@@ -178,7 +178,7 @@ class Agent:
             return False
         return self._store_pending(session, [])[0]
 
-    def _store_pending(self, session: Session, compactions: list) -> tuple[bool, bool, int]:
+    def _store_pending(self, session: Session, compactions: list, *, cancel=None) -> tuple[bool, bool, int]:
         """Wait for the background summary of `session` and store it if it still applies.
 
         It applies while the session still begins with the snapshot it summarized
@@ -189,6 +189,10 @@ class Agent:
         the snapshot. An interrupt while waiting leaves it pending for a later check.
         """
         pending = self._background[id(session)]
+        while cancel is not None and not pending.future.done():
+            if cancel.is_set():
+                raise Cancelled('cancelled while waiting for background compaction')
+            wait((pending.future,), timeout=0.05)
         try:
             marker, usage = pending.future.result()
         except BaseException as error:
@@ -221,7 +225,8 @@ class Agent:
             options.setdefault("checkpoint", session)
         hooks = list(options.pop("hooks", self.hooks))
         control = (_ContextControl(self, session, client, _output_tokens(options), defer_tools=bool(hooks),
-                                   background=self.compact_while_running and compact_after_run)
+                                   background=self.compact_while_running and compact_after_run,
+                                   cancel=options.get('cancel'))
                    if session is not None else None)
         loop = Loop(self.model, self.tools, stream=stream, client=client,
                     on_messages=session.add_items if session is not None else None,
@@ -265,9 +270,10 @@ class _ContextControl:
     """
 
     def __init__(self, agent: Agent, session: Session, client: ModelClient, output: int = 0, *, defer_tools=False,
-                 background: bool = False):
+                 background: bool = False, cancel=None):
         self.agent, self.session, self.client = agent, session, client
         self.background = background  # compact_while_running, in a run that also checks after it ends
+        self.cancel = cancel
         self.output = output  # the requested output cap: APIs count it toward the context
         self.definitions = 0 if defer_tools else estimate_tokens(agent.tools.definitions())
         self.windows: dict[str, int | None] = {}  # lookups made during this run
@@ -505,7 +511,7 @@ class _ContextControl:
 
     def _store_background(self, run: AgentResult) -> tuple[bool, bool, int]:
         """`Agent._store_pending` for this run's session, recording the summary on the run."""
-        stored, unkept, added = self.agent._store_pending(self.session, run.compactions)
+        stored, unkept, added = self.agent._store_pending(self.session, run.compactions, cancel=self.cancel)
         run.compacted = run.compacted or stored
         return stored, unkept, added
 
