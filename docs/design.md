@@ -54,7 +54,7 @@ tools and its `inbox`.
 | Context | Validated conversation storage, and the view the model is sent, with summaries of older turns | [context/](../agent/context/) |
 | Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events; the `Request` that hooks change and the tool calls they refuse or rewrite | [loop.py](../agent/loop.py) |
 | Runtime | What stays the same between runs, and per run the loop, its session and context control | [runtime.py](../agent/runtime.py) |
-| Extensions | Background subagents and tools; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases and native decision results; worker coordination, capabilities, budgets and request evidence | [ext/](../agent/ext/) |
+| Extensions | Background subagents and tools; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals and native decision results; worker coordination, capabilities, budgets and request evidence | [ext/](../agent/ext/) |
 | Presentation | Assembling an agent from options, terminal input, commands and event rendering | [cli.py](../agent/cli.py) |
 
 Tool handlers contain task-specific behavior. The loop calls the registry without
@@ -113,6 +113,14 @@ does not recover work automatically; interrupted phases require explicit host
 recovery and original/current replay consent. Version mismatches block dispatch.
 It can compose `DurableSession.submit/resume` without changing the loop, but the
 two journals do not share a transaction or reconstruct lost model attempts.
+
+The [child journal](reference/children.md) separates persistent membership from
+each activation. Accepted inputs queue before host dispatch. Each activation
+uses its `DurableSession`; its outcome and parent outbox entry commit together
+under a revision fence. The parent inbox uses structured notice ids and durable
+session history as acknowledgment evidence. Reads never dispatch work. The host
+owns bounded scheduling, current run context and stopping old invocations before
+recovery; journal fencing cannot stop external effects.
 
 ## Three views of one run
 
@@ -227,6 +235,7 @@ transaction, and neither replays a failed audit write automatically.
 | Resume a scheduled task phase | `DurableTasks`, host-installed `Workflow`, `Continue` and `Complete` | Persist phase state and deadline; explicit one-phase advance, bounded safe recovery and revision-fenced host reconciliation; no timer daemon or child ownership |
 | Reconstruct final model request bodies | `RequestJournal.observer(...)` as a supported client's `on_attempt` | Persist body and attempt evidence before dispatch; keep physical retries in a logical series; separate transport facts from usage validation and recover without replay |
 | Preserve native decision results | `DecisionJournal`, `DecisionDefinition` and native complete-body capture | Freeze input/taxonomy; save raw response before observers; recover under a revision fence without replaying known outputs; keep usage reconciliation and tool authority separate |
+| Persist a child's accepted work and results | `ChildJournal`, `ChildDefinition`, bounded host dispatch, `inbox(parent_session)` | Stable membership, ordered inputs and one active input per child; conservative recovery and revisioned outcomes; acknowledge outbox ids after durable parent storage |
 | Change startup settings | Pass constructor arguments or `Agent.from_files()` overrides | Explicit values replace defaults; file loading is opt-in |
 
 The current transport speaks Chat Completions. Supporting another native protocol
