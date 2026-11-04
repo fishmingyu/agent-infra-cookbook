@@ -38,6 +38,7 @@ class _Background:
     snapshot: list[dict]
     future: Future
     owner: ReferenceType[Session]
+    reported: bool = False
 
 
 class Agent:
@@ -172,6 +173,7 @@ class Agent:
         a session or exiting, so that a finished summary is kept rather than lost. Call it from the
         thread that uses the session. A stale, failed or unhelpful summary is discarded. As for `compact()`,
         the summary's usage is not reported.
+        Storage errors propagate and leave the finished summary pending for retry.
         """
         pending = self._background.get(id(session))
         if pending is None or not (wait or pending.future.done()):
@@ -184,7 +186,8 @@ class Agent:
         It applies while the session still begins with the snapshot it summarized
         and no marker was stored since. The marker then also keeps every message
         added meanwhile, counted as `added` so that the view sends them whole. Its
-        usage joins `compactions` either way. Returns whether it was stored, whether
+        usage joins the first collector's `compactions`, even on a storage error;
+        retrying a finished result does not report it again. Returns whether it was stored, whether
         a summary was paid for but not kept, and how many messages were added after
         the snapshot. An interrupt while waiting leaves it pending for a later check.
         """
@@ -204,17 +207,21 @@ class Agent:
             if error.partial is not None and error.partial.get("usage") is not None:
                 compactions.append(error.partial["usage"])
             return False, True, 0
-        del self._background[id(session)]
-        compactions.append(usage)
+        if not pending.reported:
+            compactions.append(usage)
+            pending.reported = True
         if marker is None:
+            del self._background[id(session)]
             return False, True, 0
         items = session.get_items()
         added = items[len(pending.snapshot):]
         if items[:len(pending.snapshot)] != pending.snapshot or any(m["role"] == "compaction" for m in added):
+            del self._background[id(session)]
             return False, False, 0  # stale: another summary or a change to the history came first
         if added:
             marker = {**marker, "keep": marker["keep"] + len(added), "added": len(added)}
         session.add_items([marker])
+        del self._background[id(session)]
         return True, False, len(added)
 
     def _start(self, user: dict | None, session: Session | None, compact_after_run: bool, *, stream: bool,

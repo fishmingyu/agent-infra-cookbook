@@ -444,6 +444,34 @@ def test_a_finished_summary_can_be_stored_between_runs(session):
     assert not agent.apply_pending_compaction(session)  # nothing left
 
 
+def test_a_failed_store_keeps_the_finished_summary_and_accounts_for_it_only_once():
+    class Store(JSONSession):
+        fail = False
+
+        def add_items(self, items):
+            if self.fail and any(item['role'] == 'compaction' for item in items):
+                raise OSError('storage unavailable')
+            return super().add_items(items)
+    session = Store()
+    model = Model([reply('one ' * 200, usage=BUSY), reply('two', usage=SMALL)])
+    agent = make_agent()
+    agent.run('old ' * 200, session=session, client=model)
+    model.allow()
+    finish(agent, session)
+    session.fail = True
+    with pytest.raises(OSError, match='storage unavailable') as stopped:
+        agent.run('next', session=session, client=model)
+    assert agent.has_pending_compaction(session) and not markers(session)
+    assert stopped.value.run.compactions == [SUMMARY_USAGE]
+    assert len(model.requests) == 1
+    session.fail = False
+    result = agent.resume(session, client=model)
+    assert result.content == 'two' and result.compacted and result.compactions == []
+    assert stopped.value.run.compactions == [SUMMARY_USAGE]
+    assert model.summaries == 1 and len(markers(session)) == 1
+    assert not agent.has_pending_compaction(session)
+
+
 def test_waiting_for_a_summary_still_being_made():
     session, model = JSONSession(), Model([reply("one " * 200, usage=BUSY)])
     agent = make_agent()

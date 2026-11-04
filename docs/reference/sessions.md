@@ -231,6 +231,12 @@ Setting a run's `cancel` event also interrupts its wait, raising `Cancelled`
 with the current run attached. It does not stop or discard the summary request;
 the session owner can store its result later through the same pending entry.
 
+An error writing the marker leaves the finished result pending. A later retry
+reuses it without a second summary request. Usage is attached once to the run
+that first collected it, including `error.run` on a failed store; it is not
+counted again by the run that successfully stores it. Explicit idle application
+still does not return usage, as described above.
+
 Before storing, the agent checks that the session still begins with the copy and
 holds no newer marker. Otherwise, for example after `pop_item()` or another
 agent's summary, it is discarded. A stored marker's `keep` adds the messages

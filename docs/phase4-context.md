@@ -185,6 +185,11 @@ While a run waits for a background summary, its `cancel` event ends that wait
 with `Cancelled`. The summary request continues; it stays pending and can be
 stored by a later run or `apply_pending_compaction`, without paying for it again.
 
+If storage fails while applying a finished summary, the error propagates and
+the result remains pending. Retry after storage recovers; the model is not
+called again. Its usage is reported once, on the run that first collects it,
+including a run stopped by that storage error.
+
 A summary is stored only if the session still begins with its snapshot and no
 other marker was stored since; otherwise it is discarded. This hides the
 summary's latency but costs one more prompt-cache miss, for the messages added
