@@ -54,7 +54,7 @@ tools and its `inbox`.
 | Context | Validated conversation storage, and the view the model is sent, with summaries of older turns | [context/](../agent/context/) |
 | Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events; the `Request` that hooks change and the tool calls they refuse or rewrite | [loop.py](../agent/loop.py) |
 | Runtime | What stays the same between runs, and per run the loop, its session and context control | [runtime.py](../agent/runtime.py) |
-| Extensions | Background subagents and tools; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals and native decision results; worker coordination, capabilities, budgets and request evidence | [ext/](../agent/ext/) |
+| Extensions | Background subagents and tools; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals and native decision results; worker coordination, capabilities, budgets, request evidence and durable trace carriers | [ext/](../agent/ext/) |
 | Presentation | Assembling an agent from options, terminal input, commands and event rendering | [cli.py](../agent/cli.py) |
 
 Tool handlers contain task-specific behavior. The loop calls the registry without
@@ -236,6 +236,7 @@ transaction, and neither replays a failed audit write automatically.
 | Reconstruct final model request bodies | `RequestJournal.observer(...)` as a supported client's `on_attempt` | Persist body and attempt evidence before dispatch; keep physical retries in a logical series; separate transport facts from usage validation and recover without replay |
 | Preserve native decision results | `DecisionJournal`, `DecisionDefinition` and native complete-body capture | Freeze input/taxonomy; save raw response before observers; recover under a revision fence without replaying known outputs; keep usage reconciliation and tool authority separate |
 | Persist a child's accepted work and results | `ChildJournal`, `ChildDefinition`, bounded host dispatch, `inbox(parent_session)` | Stable membership, ordered inputs and one active input per child; conservative recovery and revisioned outcomes; acknowledge outbox ids after durable parent storage |
+| Trace cold workers and physical attempts | `TraceJournal`, `TraceHook` and a wrapped `on_attempt` observer | Save parent carriers before new child admission; bind retries to one logical series; keep shared-work links distinct; trace recovery never replays work or settles budgets |
 | Change startup settings | Pass constructor arguments or `Agent.from_files()` overrides | Explicit values replace defaults; file loading is opt-in |
 
 The current transport speaks Chat Completions. Supporting another native protocol
@@ -271,6 +272,15 @@ start a child run with its own hooks and record when background orchestration is
 | Evaluation | Run-local audit, JSON environment snapshots after cleanup, independent graders and explicit usage estimates |
 | Decisions | Native closed questions and complete-body hooks in the model layer; host-owned abstention, labeled evaluation and durable response/result journal in extensions; no implicit action authority |
 | Shared allowance | SQLite scope, atomic pre-dispatch reservations, cumulative usage lower bounds and revision-fenced host reconciliation; [budget.py](../agent/ext/budget.py) |
+
+The [trace journal](reference/tracing.md) owns durable span identities, bounded
+parent carriers and shared-work links. Its admission wrappers use a new-input-only
+`ChildJournal.before_admit` callback under the child admission lock; trace storage
+commits first and can retain an orphan intent if child admission fails. Activation
+pins the expected input and restores its original parent without changing current
+authority. The model layer sees only existing attempt observers. Trace, request
+and budget writes remain separate transactions, with independent outcome callbacks.
+Trace recovery fences evidence only, never execution or allowance ownership.
 
 `Run.audit` contains control metadata separate from context/history. Model-visible
 conversation batches remain complete. Trial records may retain this audit and

@@ -184,8 +184,12 @@ class ChildJournal:
         if not isinstance(value, str) or not value.strip():
             raise ValueError('request ids and prompts must be nonempty text')
 
-    def admit(self, request_id, agent, task) -> dict:
-        """Commit a stable child identity and initial input once before any dispatch; do not start it."""
+    def admit(self, request_id, agent, task, *, before_admit=None) -> dict:
+        """Commit a stable child identity/input once; before_admit persists metadata only for a new admission.
+
+        The optional host callback runs under the admission lock before insertion. It must not dispatch work;
+        failure prevents admission. Its separate storage may retain an orphan intent if this transaction fails.
+        """
         self._text(request_id)
         self._text(task)
         with self._connection(True) as db:
@@ -196,6 +200,8 @@ class ChildJournal:
                 child = existing['id']
             else:
                 definition = self.definitions[agent]
+                if before_admit is not None:
+                    before_admit()
                 child = uuid.uuid4().hex
                 db.execute('INSERT INTO child_members(id, request, name, version, task) VALUES (?, ?, ?, ?, ?)',
                            (child, request_id, agent, definition.version, task))
@@ -207,8 +213,8 @@ class ChildJournal:
                             "VALUES (?, ?, ?, 'queued', ?)", (child, request, prompt, int(definition.replay_safe)))
         db.execute("INSERT INTO child_events VALUES (?, 0, 'admitted', NULL, NULL)", (cursor.lastrowid,))
 
-    def send(self, child, request_id, task) -> dict:
-        """Persist a follow-up once, including while active; it waits behind every unfinished earlier input."""
+    def send(self, child, request_id, task, *, before_admit=None) -> dict:
+        """Persist a follow-up once; before_admit has the same new-input-only contract as admit."""
         self._text(request_id)
         self._text(task)
         with self._connection(True) as db:
@@ -221,7 +227,10 @@ class ChildJournal:
             else:
                 if member['cancel_requested']:
                     raise ValueError('child admission is closed after cancellation')
-                self._enqueue(db, child, request_id, task, self._definition(member))
+                definition = self._definition(member)
+                if before_admit is not None:
+                    before_admit()
+                self._enqueue(db, child, request_id, task, definition)
         return self.get(child)
 
     def get(self, child) -> dict:
@@ -254,12 +263,14 @@ class ChildJournal:
         """Queued candidates with no blocked earlier input; activation rechecks ownership and definitions."""
         return [child['id'] for child in self.children() if child['status'] == 'queued']
 
-    def activate(self, child, **options) -> dict:
+    def activate(self, child, *, expected_input=None, **options) -> dict:
         """Run at most one queued input in this caller's thread and persist its outcome before returning.
 
         Supply the bounded executor and cancel event in the host. Failures with a Run preserve its record;
         an already committed conversation answer is reused with unknown metrics, never fabricated zero usage.
         Storage errors and stale completion propagate. No result is announced before its outcome commit.
+        expected_input, when supplied, must name the queued head; a mismatch returns blocked without running
+        a later follow-up. It lets an external dispatcher bind activation to the input it admitted.
         """
         if set(options) & {'session', 'checkpoint', 'max_turns', 'approve', 'compact_after_run'}:
             raise ValueError('the child journal owns session, checkpoint, turns, approval and compaction options')
@@ -270,6 +281,8 @@ class ChildJournal:
                 return {'id': child, 'status': 'cancel_requested'}
             if item is None or item['status'] != 'queued':
                 return {'id': child, 'status': 'blocked' if item else 'completed'}
+            if expected_input is not None and item['id'] != expected_input:
+                return {'id': child, 'status': 'blocked'}
             definition = self._definition(member)
             if item['attempts'] >= self.max_attempts or (item['attempts'] and not item['approved_retry']
                     and not (item['replay_safe'] and definition.replay_safe)):

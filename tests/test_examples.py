@@ -348,3 +348,11 @@ def test_decision_results_example_restores_native_outputs_without_paid_replay(ca
         'jev: billing; source requests=1\npplx: billing; source requests=1\nopenai: billing; source requests=1\n'
         'response saved despite observer failure: True\nrecovered without another request: True\n'
         'known usage: 320\nrefusal restored: review\nmissing usage stays unknown: True\n')
+
+
+def test_tracing_example_restores_cold_child_parent_and_distinct_physical_attempts(capsys):
+    from importlib import import_module
+    import_module('examples.36_tracing').main()
+    assert capsys.readouterr().out == (
+        'restored caller: True\nphysical attempts: 2\nretry siblings: True\nrequest receipts linked: True\n'
+        'shared work parents: 0; links: 2\nknown usage: 80\npassive reopen adds requests: 0\n')

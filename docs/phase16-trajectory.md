@@ -118,6 +118,26 @@ This cookbook's API, examples, fixtures and browser experiments are original tea
 implementations with the explicit limits below; no reported performance improvement
 from another system is attributed to this implementation.
 
+## The worker restarted. Did it lose its caller?
+
+Predict the graph before running the example: a parent admits work and exits;
+a new Python process activates the child; its first HTTP request fails and is
+retried. There is one caller, one new child activation and two sibling HTTP
+attempts. A retry does not become the parent of the next retry.
+
+![Persistent parent carrier, cold activation and sibling HTTP attempts](assets/cross-process-traces.svg)
+
+Run `uv run python -m examples.36_tracing`. The [trace journal](reference/tracing.md)
+saves a bounded parent carrier before new child admission and restores it during
+cold activation. Distinct physical attempts share a series and join request and
+budget evidence by receipt identity. `TraceHook` copies current ids into the
+run's audit; it adds nothing to the conversation or provider headers.
+
+Two callers waiting on one shared operation are links to a new root. Giving the
+operation two parents would conflate separate execution trees. Trace recovery
+marks an unfinished span interrupted after its owner stops; child recovery and
+unknown token reconciliation remain separate host actions.
+
 ## Boundaries
 
 No provider cache control, cache-hit inference, exact tokenizer, hard spending ceiling or automatic environment reset is implied.

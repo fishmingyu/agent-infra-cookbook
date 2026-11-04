@@ -100,7 +100,7 @@ Each phase doc's Boundaries section says what it leaves out.
 - [ ] Multimodal inputs and held-out live-provider evaluation
 - [x] Native decision shared-budget admission and persistent usage accounting, including cancelled and invalid responses
 - [x] [Durable decision outputs and frozen request reconstruction](docs/reference/decision-results.md): typed results, refusal/usage preservation, immutable attempt capture and bounded explicit recovery
-- [ ] Automatic workflow continuation, owned descendants and durable cross-process trace propagation
+- [ ] Automatic workflow continuation and owned descendants
 
 ## Frontier harness and swarm work
 
@@ -116,7 +116,7 @@ the target composition without claiming it already exists.
 - [ ] Compose verified dependency readiness with worker claims, cancellation and stale-owner fencing
 - [x] [Persist final request bodies and physical-attempt evidence](docs/reference/request-evidence.md), including failed retries, with explicit reconstruction after restart
 - [ ] Persist complete response-attempt streams and reconstruct workflow execution after restart
-- [ ] Correlate parent/child/retry traces across processes, with bounded carriers and links for shared work
+- [x] [Correlate parent/child/retry traces across processes](docs/reference/tracing.md), with bounded carriers, persisted admission parents, exact request receipts and links for shared work; review branch, pending merge
 - [ ] Add branch-aware context and separate durable steering/follow-up admission contracts
 - [ ] Evaluate swarm topologies against the same single-agent task set and total resource envelope
 
