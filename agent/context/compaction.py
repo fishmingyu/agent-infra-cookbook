@@ -12,6 +12,11 @@ The kept messages are the latest whole turns that fit the keep budget. When the
 current turn alone is larger, the cut falls inside it at an assistant message:
 the view then repeats that turn's request after the summary, so the model still
 sees what it is working on, followed by the turn's latest batches.
+
+A summary made in the background is stored after the messages that arrived while
+it was made. Its marker keeps them too and counts them as `added`: they are sent
+whole, like messages after the marker, and only the rest of the kept part is
+fitted to the budget.
 """
 
 from dataclasses import dataclass
@@ -73,8 +78,8 @@ def _view(items: list[dict], window: int | None) -> tuple[list[dict], int]:
     keep_tokens, request_tokens = budgets(window)
     marker = items[last]
     before = [item for item in items[:last] if item["role"] != "compaction"]
-    start = len(before) - marker["keep"]
-    kept = before[start:]
+    start, end = len(before) - marker["keep"], len(before) - marker.get("added", 0)
+    kept, added = before[start:end], before[end:]
     head = [{"role": "user", "content": f"{SUMMARY_PREFIX}\n\n{marker['summary']}"}]
     if kept and not is_request(kept[0]):  # the cut fell inside a turn: repeat its request
         request = next((item for item in reversed(before[:start]) if is_request(item)), None)
@@ -83,7 +88,7 @@ def _view(items: list[dict], window: int | None) -> tuple[list[dict], int]:
         kept = _fitted(kept, keep_tokens)
     elif kept and not any(is_request(item) for item in kept[1:]) and estimate_tokens(kept) > keep_tokens:
         kept = [_shortened(kept[0], request_tokens), *kept[1:]]  # a single kept turn over the budget
-    return [*head, *kept, *items[last + 1:]], len(head)
+    return [*head, *kept, *added, *items[last + 1:]], len(head)
 
 
 def _shortened(message: dict, tokens: int) -> dict:

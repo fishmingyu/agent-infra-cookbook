@@ -104,7 +104,8 @@ class ContextLimitExceeded(AgentError):
     """The API refused a request that is larger than the model's context window.
 
     `requested` and `window` hold the token counts the error message states,
-    or None. The refused request is not retried; the provider's error is the cause.
+    or None. A session run compacts and sends the refused request once more; this is
+    raised when that is not possible or is refused too. The provider's error is the cause.
     """
 
     def __init__(self, message: str, *, requested: int | None = None, window: int | None = None):

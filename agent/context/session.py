@@ -245,12 +245,16 @@ def _validate_marker(marker: dict, roles: list[str], *, first: bool, pending: bo
 
     The suffix starts at a user message, or at an assistant message when the cut
     fell inside a turn; never at a tool result, which belongs to the call before it.
+    The optional `added` counts the end of that suffix that arrived while a background
+    summary was made; it starts a batch too, so it never starts at a tool result.
     """
-    keep = marker.get("keep")
+    keep, added = marker.get("keep"), marker.get("added", 0)
     if not isinstance(marker.get("summary"), str) or not marker["summary"].strip():
         raise ValueError("a compaction marker needs a nonempty summary")
     if type(keep) is not int or keep < 0:
         raise ValueError("a compaction marker needs a nonnegative keep count")
+    if type(added) is not int or not 0 <= added <= keep:
+        raise ValueError("a compaction marker's added count must lie between 0 and its keep count")
     if pending:
         raise ValueError("tool calls must be followed by all their results")
     if first:  # the whole conversation is known: check what the marker keeps
@@ -260,3 +264,5 @@ def _validate_marker(marker: dict, roles: list[str], *, first: bool, pending: bo
             raise ValueError("a compaction marker must keep whole batches, not start at a tool result")
         if keep and roles[-keep] == "assistant" and "user" not in roles[:-keep]:
             raise ValueError("a compaction marker inside a turn needs that turn's user request before it")
+        if added and roles[-added] == "tool":
+            raise ValueError("a compaction marker's added messages must start a batch, not a tool result")
