@@ -60,7 +60,7 @@ tools and its `inbox`.
 | Context | Validated conversation storage, immutable branch ancestry, source-bound handoffs, and the model view with summaries of older turns | [context/](../agent/context/) |
 | Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events; the `Request` that hooks change and the tool calls they refuse or rewrite | [loop.py](../agent/loop.py) |
 | Runtime | What stays the same between runs, and per run the loop, its session and context control | [runtime.py](../agent/runtime.py) |
-| Extensions | Background subagents and tools; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals and native decision results; verified swarm dispatch, worker coordination, capabilities, budgets, request evidence and durable trace carriers | [ext/](../agent/ext/) |
+| Extensions | Background subagents and tools; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals, model steps and native decision results; verified swarm dispatch, worker coordination, capabilities, budgets, request evidence and durable trace carriers | [ext/](../agent/ext/) |
 | Presentation | Assembling an agent from options, terminal input, commands and event rendering | [cli.py](../agent/cli.py) |
 
 Tool handlers contain task-specific behavior. The loop calls the registry without
@@ -127,6 +127,16 @@ under a revision fence. The parent inbox uses structured notice ids and durable
 session history as acknowledgment evidence. Reads never dispatch work. The host
 owns bounded scheduling, current run context and stopping old invocations before
 recovery; journal fencing cannot stop external effects.
+
+The [model-step journal](reference/model-steps.md) correlates an actual accepted
+child input with full-history points, generation/summary purposes and physical
+response receipts. The runtime's optional `ModelOrigin` carries that identity
+through a client factory, never through provider parameters. Summary snapshots
+are frozen before worker dispatch. The child journal's `client_scope` binds the
+current configured client to its actual Session and activation revision, ending
+before outcome publication. Model-step recovery reuses known output or holds
+unknown work; original/current model retry consent and physical attempt limits
+remain distinct from child replay, tool replay and token reconciliation.
 
 The [input journal](reference/interactive-inputs.md) belongs to extensions. It
 persists immutable user admission, selection prefixes, activation epochs and
@@ -274,6 +284,7 @@ transaction, and neither replays a failed audit write automatically.
 | Delegate to other agents | `Subagent` entries in `Subagents`, connected as `Agent(tools=[*tools, *subagents.tools()], inbox=subagents.finished)` | Give each child what it needs in its task; make shared tools safe to call from several threads; pass `approve` to ask about children's calls from the parent's thread; `close()` when done |
 | Overlap tools with inference | `AsyncTools(tools)`, its `tools()` in the parent registry and `finished` as `Agent.inbox` | Preserve original approval and guards before dispatch; consume task receipts and completion notices separately; filter completions, respect dependencies and close the pool; no native token interruption |
 | Recover durable tools | `DurableSession.submit(request_id, prompt)`, then `resume(agent)` | Journal intent and checked results; reuse cached output, retry only replay-safe attempts; preserve input admission and whole history atomically; one owner, no external exactly-once guarantee |
+| Associate model results with an interrupted input | `ModelJournal.activate_child(...)`, then explicit `recover_child(...)` after stopping the owner | Bind actual Session, full-history point and purpose; freeze body/route/policy; retain bounded physical identities and existing observers; hold unknown work without resolving spend or tool authority |
 | Resume a scheduled task phase | `DurableTasks`, host-installed `Workflow`, `Continue` and `Complete` | Persist phase state and deadline; explicit one-phase advance, bounded safe recovery and revision-fenced host reconciliation; no timer daemon or child ownership |
 | Reconstruct final model request bodies | `RequestJournal.observer(...)` as a supported client's `on_attempt` | Persist body and attempt evidence before dispatch; keep physical retries in a logical series; separate transport facts from usage validation and recover without replay |
 | Preserve native decision results | `DecisionJournal`, `DecisionDefinition` and native complete-body capture | Freeze input/taxonomy; save raw response before observers; recover under a revision fence without replaying known outputs; keep usage reconciliation and tool authority separate |
@@ -316,6 +327,7 @@ start a child run with its own hooks and record when background orchestration is
 | Decisions | Native closed questions and complete-body hooks in the model layer; host-owned abstention, labeled evaluation and durable response/result journal in extensions; no implicit action authority |
 | Shared allowance | SQLite scope, atomic pre-dispatch reservations, cumulative usage lower bounds and revision-fenced host reconciliation; [budget.py](../agent/ext/budget.py) |
 | Response evidence | Outermost model observer; raw JSON/timed SSE before parsing; whole-payload and extent checks, complete-only exact-request offline replay, independent accounting and explicit stopped-owner revision recovery; [responses.py](../agent/ext/responses.py) |
+| Model-step continuation | Child/input and actual-Session binding, full-history/purpose identity, physical response linkage and explicit bounded recovery; reuse known output through current guards, keep tool checkpoints/accounting independent; [model_steps.py](../agent/ext/model_steps.py) |
 
 The [trace journal](reference/tracing.md) owns durable span identities, bounded
 parent carriers and shared-work links. Its admission wrappers use a new-input-only
@@ -357,8 +369,9 @@ capability checks and approval still precede effects. Decision usage stays on
 its `Decision`, separate from generative `Run.usage`; shared admission and token
 accounting live in the bound ledger. The decision journal supplies persistent
 native outputs; request evidence supplies frozen request bodies. Automatic
-workflow restoration, full generative response-attempt transcripts and live
-calibration remain explicit roadmap work.
+workflow restoration and live calibration remain explicit roadmap work.
+Generative response capture and model-step association have their own contracts
+below; neither is a native decision workflow adapter.
 
 The [swarm scheduling contract](reference/swarm-scheduling.md) keeps dependency
 readiness and lease recovery in `Board`. A claim commits its attempt before
@@ -417,3 +430,13 @@ HTTP, observed scripted requests and offline replay use the same construction.
 Replay is finite and host-selected, checks the frozen request and has no network
 or accounting fallback. The current loop validates output and guards tool
 calls. It neither restores a workflow automatically nor settles past spend.
+
+`ModelJournal` adds automatic result selection for a recovered durable child
+input. It uses the client's public `with_observer` seam to wrap current admission,
+without changing shared clients. Complete stored output is parsed again through
+the ordinary runtime. A changed effective request holds at the saved point;
+unknown prior model work blocks fresh dispatch for that input. Physical attempt
+caps survive restarts and intersect current limits. Full scheduler and ephemeral
+context-control reconstruction, environment restoration and cross-host ownership
+remain separate work. `Run.audit` records model dispatch/replay metadata, while
+Run usage describes the consumed result and the independent ledger owns spend.

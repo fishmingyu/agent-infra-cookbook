@@ -16,6 +16,21 @@ def response_record_chat(**kwargs):
                        'usage': {'prompt_tokens': 3, 'completion_tokens': 4, 'total_tokens': 7}})
 
 
+def model_step_chat(messages, **kwargs):
+    """Measure once, then answer from the real tool result, including interrupted-effect feedback."""
+    if messages[-1]['role'] == 'tool':
+        result = json.loads(messages[-1]['content'])
+        answer = ('Interrupted; inspect the backend.' if 'error' in result
+                  else f"Measured {result['samples']} samples.")
+        message = {'role': 'assistant', 'content': answer}
+    else:
+        message = {'role': 'assistant', 'content': None, 'tool_calls': [
+            {'id': 'measure-1', 'type': 'function', 'function': {'name': 'measure', 'arguments': '{}'}}]}
+    return json.dumps({'model': 'offline-model-steps', 'choices': [
+        {'message': message, 'finish_reason': 'tool_calls' if message.get('tool_calls') else 'stop'}],
+        'usage': {'prompt_tokens': 3, 'completion_tokens': 4, 'total_tokens': 7}})
+
+
 def interactive_chat(requests):
     """Authored replies for queued input; use real tool results and retain the actual request order."""
     def answer(messages, **options):

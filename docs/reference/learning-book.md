@@ -81,6 +81,24 @@ The [static principle figure](../assets/interactive-inputs.svg) is generated
 from the final normal snapshot with the same `inputFigure` renderer. Regenerate
 it after the JSON using Node's module loader; tests compare it with that output.
 
+## Model-step continuation replay
+
+The [cold-input experiment](../../book/learn/model-steps.html) presents ten
+conditions and 26 checkpoints. Regenerate its canonical records with
+`uv run python -m scripts.model_step_learning`; `--check` compares the fixture.
+The generator invokes public ChildJournal, ModelJournal, ResponseJournal,
+TokenLedger and Agent APIs. Actual SQLite failures and controlled invocation
+stops illustrate cross-journal boundaries; real subprocess death remains in
+the runtime tests.
+
+Its figure follows input/history/purpose identity through frozen requests and
+physical response bindings, then separates current authority, tool checkpoints
+and allowance state. Physical dispatch counters and fixture effect counts are
+observations, not live billing or model-quality measurements. A known result
+can coexist with unsettled usage, and identical wire prompts still belong to
+different accepted inputs. The browser selects saved records and executes no
+Python. The same renderer generates its reference figure and SVG downloads.
+
 ## Files and ownership
 
 | File | Owns |
@@ -91,6 +109,8 @@ it after the JSON using Node's module loader; tests compare it with that output.
 | [predict.mjs](../../book/learn/predict.mjs) | Prediction surfaces, their edits, the comparison with a run, and the debugging trace view |
 | [async-schedule.mjs](../../book/learn/async-schedule.mjs) | Discrete-event schedules for one LLM and concurrent functions under four delivery policies |
 | [durable-model.mjs](../../book/learn/durable-model.mjs) | Five crash boundaries, conservative replay, result reuse and independent backend idempotency |
+| [model-step-model.mjs](../../book/learn/model-step-model.mjs) | Durable input/history identities, logical-to-physical bindings and recovery owners from public runtime records |
+| [model_step_learning.py](../../scripts/model_step_learning.py) | Ten executable offline continuation conditions and canonical projected checkpoints |
 | [engineering.mjs](../../book/learn/engineering.mjs) | Authored architecture, sequence, pipeline, lifetime, dependency, state and evidence figures; component shapes, wrapped text, wire labels, the generated legend and the layout geometry the tests check |
 | [scenes.mjs](../../book/learn/scenes.mjs) | Simulation-derived state, mechanism walkthroughs and component inspection |
 | [scenes.css](../../book/learn/scenes.css) | Figure presentation and the `--fig-*` theme colours, preserved topology, expansion and inspection controls |

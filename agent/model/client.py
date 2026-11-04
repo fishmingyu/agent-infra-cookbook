@@ -13,6 +13,8 @@ Failed requests are retried with exponential backoff, as the OpenAI and
 Anthropic SDKs do. Each retry is logged as a warning on the "agent" logger.
 """
 
+from copy import copy
+from dataclasses import dataclass
 from datetime import datetime, timezone
 import email.utils
 import json
@@ -354,6 +356,26 @@ class ModelClient(Protocol):
     def context_window(self, model: str) -> int | None: ...
 
 
+@dataclass(frozen=True)
+class ModelOrigin:
+    """Runtime-owned request identity: the actual Session, purpose and a snapshot read at dispatch.
+
+    Summary snapshots are frozen before entering a worker. An optional audit callback records control
+    metadata on the actual Run. This descriptor never joins the provider request body.
+    """
+
+    owner: object
+    purpose: str
+    snapshot: Callable[[], object]
+    audit: Callable[[dict], None] | None = None
+
+
+def origin_client(client: ModelClient, owner, purpose: str, snapshot: Callable, audit=None) -> ModelClient:
+    """Bind an optional host client extension to a runtime origin; ordinary clients pass through unchanged."""
+    bind = getattr(client, 'with_origin', None)
+    return bind(ModelOrigin(owner, purpose, snapshot, audit)) if bind is not None else client
+
+
 class Client:
     """Connection settings for an OpenAI-compatible API, and the requests sent with them.
 
@@ -369,6 +391,12 @@ class Client:
         _check_retry_options(max_retries)
         self.base_url, self.api_key, self.timeout, self.max_retries = base_url, api_key, timeout, max_retries
         self.on_attempt = on_attempt
+
+    def with_observer(self, bind: Callable[[AttemptObserver | None], AttemptObserver]):
+        """Return an independent client whose observer wraps the current one, preserving transport policy."""
+        client = copy(self)
+        client.on_attempt = bind(self.on_attempt)
+        return client
 
     def chat(self, messages: list[dict], model: str, **params) -> str:
         return chat(messages=messages, model=model, base_url=self.base_url, api_key=self.api_key,
@@ -399,6 +427,12 @@ class ScriptedClient:
         self._chat, self._stream = respond, stream if stream is not None else respond
         self._windows = windows if callable(windows) else dict(windows or {}).get
         self.on_attempt = on_attempt
+
+    def with_observer(self, bind: Callable[[AttemptObserver | None], AttemptObserver]):
+        """Return an independent scripted client; retain callbacks, windows and the existing observer policy."""
+        client = copy(self)
+        client.on_attempt = bind(self.on_attempt)
+        return client
 
     def chat(self, messages: list[dict], model: str, **params) -> str:
         body = chat_body(messages, model, False, params)

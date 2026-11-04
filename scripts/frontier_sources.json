@@ -1,6 +1,6 @@
 {
   "reviewed_on": "2026-11-04",
-  "cookbook_baseline": "26ed437c489e48217289a2bb46f112d4c8a20c85",
+  "cookbook_baseline": "2cbd7ffcc16ce3655e0d596537bdd954e3057c94",
   "repositories": [
     {
       "repository": "earendil-works/pi",
@@ -32,6 +32,16 @@
     }
   ],
   "scoped_reviews": [
+    {
+      "repository": "earendil-works/pi",
+      "commit": "51313540a462f5f865e277e4118a3fde76d12f1b",
+      "reviewed_on": "2026-11-04",
+      "scope": "durable model-attempt association with actual conversation points and bounded original/current replay consent",
+      "documents": [
+        "packages/durable/README.md"
+      ],
+      "note": "Reuses the pinned conversation/model-attempt/tool-checkpoint contract. This local feature resumes known outputs for child inputs; full scheduler and ephemeral context-control restoration remain open. Broader upstream pins unchanged."
+    },
     {
       "repository": "deepseek-ai/deepseek-harness",
       "commit": "fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159",

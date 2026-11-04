@@ -207,3 +207,24 @@ model boundary: complete JSON bodies and SSE lines survive before conversation
 publication. Example 40 uses an actual SQLite write failure and `Agent.resume`
 to save a known answer without another model call. Partial output remains
 uncertain; host recovery neither authorizes tools nor settles unknown usage.
+
+## Which response should a cold activation use?
+
+The [model-step journal](reference/model-steps.md) associates the accepted child
+input, actual Session, complete-history point and generation/summary purpose
+with its physical response receipts. After explicitly recovering a stopped
+worker, `activate_child` reuses the matching known response automatically.
+A different effective request holds; a missing response requires original/current
+model retry consent or explicit bounded host reconciliation.
+
+```bash
+uv run python -m examples.41_model_steps
+```
+
+This example runs a tool and receives its final model answer before an actual
+SQLite failure stops model-step publication. Cold recovery saves the answer with
+two total model requests, one tool effect and unchanged physical spend. The
+existing tool checkpoint still owns partial batches and interrupted effects;
+the budget still owns uncertain usage. This is durable input continuation,
+with explicit limits on scheduler and context-control reconstruction described
+in the reference, rather than arbitrary stack restoration.
