@@ -1,6 +1,12 @@
 # What is still missing from this harness?
 
 Review date: **2026-11-04**. Cookbook baseline: `26ed437` on `main`.
+The matrix retains that original audit baseline. Main subsequently merged
+#32/#33 (book layout and standard-library reference build), #36 (failed-child
+records), and #30/#31 (background and prefix summaries), reaching `5ce80b7`.
+This review branch incorporates that main revision; those merged changes are
+no longer pending work.
+
 This is a contract comparison, not a model leaderboard or a claim of feature parity.
 The decision-model lesson introduced with this page is identified separately below.
 
@@ -106,12 +112,21 @@ documents and their implementing changes remains pending. These observations
 record drift, not newly reviewed parity. The checker continues to report
 `REVIEW NEEDED` against both unchanged registry pins.
 
+[PR #46](https://github.com/fishmingyu/agent-infra-cookbook/pull/46), after #45,
+adds [owned local descendants and per-input reply destinations](reference/child-tree.md).
+One persistent activation pool covers every depth. Invocation-bound delegation,
+ancestor closure, explicit stopped-owner recovery and saved recipient receipts
+preserve authority and known results. Nine runtime-derived conditions and 36
+checkpoints cover branch switches, later requesters, shared capacity and recovery.
+The branch incorporates main's new book builder while preserving embedded SVGs
+and runnable experiment links. Automatic cold-target wakeup, external execution
+providers and cross-host ownership remain open. It remains outside main.
+
 [PR #31](https://github.com/fishmingyu/agent-infra-cookbook/pull/31) now composes
 background and prefix summaries and has passed independent review and hosted
 tests. [PR #37](https://github.com/fishmingyu/agent-infra-cookbook/pull/37) adds a
 shared token ledger, per-HTTP-attempt observation, real process contention and
-crash tests, plus an interactive allowance/admission/dispatch figure. Both are
-pending merges. Neither the ledger nor a stable prefix proves provider cache
+crash tests, plus an interactive allowance/admission/dispatch figure. #31 is merged; #37 remains pending. Neither the ledger nor a stable prefix proves provider cache
 hits or supplies a hard billing ceiling. The native adapters in this change now
 bind the same allowance. The [decision-result journal](reference/decision-results.md)
 now adds immutable native responses, refusal/usage retention and bounded explicit

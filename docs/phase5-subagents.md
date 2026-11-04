@@ -137,6 +137,13 @@ the parent hears of the child, so a run that fails, even after its answer, loses
 none. The examples' task summary adds the children's requests and summaries to
 the parent's.
 
+`turns` comes from the child's `Run.turns` on success, failure and cancellation.
+For example, a child that receives one tool-calling response and is cancelled
+while the tool runs keeps `turns=1`, its usage and the interrupted batch. A
+failure before its first response keeps `turns=0`; a failed request with partial
+usage does not count as another completed response. `on_finish(record)` receives
+the same progress as the record later delivered to the parent.
+
 An evaluation trial given the agent's subagents, `run_eval(..., subagents=...)`,
 closes them when it ends and waits until each has stopped, so none runs into the next trial and every child's final
 usage is known. A model request in progress ends by its timeout, but a tool

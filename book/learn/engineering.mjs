@@ -20,6 +20,8 @@ const WIDTH = 1200;
 const LINE = 19; // baseline step of block body text
 const LID = 10; // vertical room a store's lid takes from its content
 const TOP = 96; // figures start below this line; the page heading names them
+// Sizes of the small figure text, in figure units. The stylesheet and the layout metrics both read them.
+const SIZE = { caps: 12, tag: 11.5, pill: 11.5, wire: 13, step: 10.5, legend: 13, label: 13.5 };
 
 // Advance widths used for layout. Monospace faces are 0.6em wide; the sans table follows Arial's metrics,
 // widened for the semibold weight the figures use.
@@ -84,19 +86,19 @@ const style = `
   .e-bg{fill:var(--fig-bg,#fffefa)}
   .e-text{fill:var(--fig-ink,#28312a);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
   .e-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-  .e-caps{fill:var(--fig-muted,#66705f);font-size:11px;letter-spacing:1.3px;font-weight:600}
+  .e-caps{fill:var(--fig-muted,#66705f);font-size:${SIZE.caps}px;letter-spacing:1.3px;font-weight:600}
   .e-region{fill:var(--fig-region,#5d6f52);fill-opacity:.075}
   .e-region.is-outside{fill:var(--fig-outside,#8a7a5c);fill-opacity:.1}
   .e-shape{fill:var(--fig-node,#fffefa);stroke:var(--fig-stroke,#cdd2c3);stroke-width:1}
   .e-lid{fill:none;stroke:var(--fig-stroke,#cdd2c3);stroke-width:1}
   .k-external .e-shape{fill:var(--fig-external,#f2f0ea)}
-  .e-tag{fill:var(--fig-muted,#66705f);font-size:10.5px;letter-spacing:1.1px;font-weight:600}
+  .e-tag{fill:var(--fig-muted,#66705f);font-size:${SIZE.tag}px;letter-spacing:1.1px;font-weight:600}
   .e-tag-code{fill:var(--fig-muted,#66705f);font-size:11.5px}
   .e-name{fill:var(--fig-ink,#28312a);font-size:15px;font-weight:600}
   .e-body{fill:var(--fig-body,#525c4e);font-size:12.5px}
   .e-value{font-size:24px;font-weight:700}
   .tone-ok{fill:var(--fig-accent-ink,#314a2a);font-weight:600}.tone-bad{fill:var(--fig-danger,#b0473a)}
-  .tone-muted{fill:var(--fig-faint,#a3aa9c)}
+  .tone-muted{fill:var(--fig-faint,#7f877a)}
   .e-block{cursor:pointer}.e-block:hover .e-shape,.e-block:hover .e-lid{stroke:var(--fig-accent,#47623b)}
   .e-block.is-active .e-shape,.e-block.is-active .e-lid{stroke:var(--fig-accent,#47623b);stroke-width:1.7}
   .e-block.is-blocked .e-shape{stroke:var(--fig-danger,#b0473a);stroke-width:1.4;stroke-dasharray:5 4;
@@ -106,7 +108,7 @@ const style = `
     stroke-width:2.4}
   .e-block.is-blocked[data-selected="true"] .e-shape{fill:var(--fig-danger-pale,#fbefeb);stroke:var(--fig-danger,#b0473a)}
   .e-pill rect{fill:none;stroke:var(--fig-stroke,#cdd2c3)}.e-pill-text{fill:var(--fig-muted,#66705f);
-    font-size:10.5px;letter-spacing:.8px;font-weight:600}
+    font-size:${SIZE.pill}px;letter-spacing:.8px;font-weight:600}
   .e-pill.is-active rect{stroke:var(--fig-accent,#47623b)}
   .e-pill.is-active .e-pill-text{fill:var(--fig-accent-ink,#314a2a)}
   .e-pill.is-blocked rect{stroke:var(--fig-danger,#b0473a)}
@@ -118,31 +120,31 @@ const style = `
   .e-route{fill:none;stroke:var(--fig-line,#959d8f);stroke-width:1.2;stroke-linejoin:round;stroke-linecap:round}
   .e-route.is-active{stroke:var(--fig-accent,#47623b);stroke-width:2}.e-route.is-policy{stroke-dasharray:5 4}
   .e-route.is-reply{stroke-dasharray:1.5 4}.e-route.is-blocked{stroke:var(--fig-danger,#b0473a);stroke-dasharray:4 4}
-  .e-route.is-faint{stroke:var(--fig-faint-line,#dde0d5)}
+  .e-route.is-faint{stroke:var(--fig-faint-line,#cfd4c6)}
   .e-head{fill:var(--fig-line,#959d8f)}.e-head.is-active{fill:var(--fig-accent,#47623b)}
-  .e-head.is-blocked{fill:var(--fig-danger,#b0473a)}.e-head.is-faint{fill:var(--fig-faint-line,#dde0d5)}
+  .e-head.is-blocked{fill:var(--fig-danger,#b0473a)}.e-head.is-faint{fill:var(--fig-faint-line,#cfd4c6)}
   .e-joint{fill:var(--fig-line,#959d8f)}.e-joint.is-active{fill:var(--fig-accent,#47623b)}
-  .e-wire-label{fill:var(--fig-muted,#66705f);font-size:12px}
+  .e-wire-label{fill:var(--fig-muted,#66705f);font-size:${SIZE.wire}px}
   .e-wire-label.is-active{fill:var(--fig-accent-ink,#314a2a);font-weight:500}
-  .e-wire-label.is-blocked{fill:var(--fig-danger,#b0473a)}.e-wire-label.is-faint{fill:var(--fig-faint,#a3aa9c)}
+  .e-wire-label.is-blocked{fill:var(--fig-danger,#b0473a)}.e-wire-label.is-faint{fill:var(--fig-faint,#7f877a)}
   .e-step{fill:var(--fig-bg,#fffefa);stroke:var(--fig-line,#959d8f)}
-  .e-step-text{fill:var(--fig-muted,#66705f);font-size:9.5px;font-weight:700}
+  .e-step-text{fill:var(--fig-muted,#66705f);font-size:${SIZE.step}px;font-weight:700}
   .is-active .e-step{stroke:var(--fig-accent,#47623b)}.is-active .e-step-text{fill:var(--fig-accent-ink,#314a2a)}
-  .is-blocked .e-step{stroke:var(--fig-danger,#b0473a)}.is-faint .e-step{stroke:var(--fig-faint-line,#dde0d5)}
-  .is-faint .e-step-text{fill:var(--fig-faint,#a3aa9c)}
+  .is-blocked .e-step{stroke:var(--fig-danger,#b0473a)}.is-faint .e-step{stroke:var(--fig-faint-line,#cfd4c6)}
+  .is-faint .e-step-text{fill:var(--fig-faint,#7f877a)}
   .e-step.is-crash{stroke:var(--fig-danger,#b0473a)}
   .e-callout-bar{fill:var(--fig-stroke,#cdd2c3)}.e-callout-bar.is-accent{fill:var(--fig-accent,#47623b)}
-  .e-note{fill:var(--fig-ink,#28312a);font-size:13.5px}.e-legend{fill:var(--fig-muted,#66705f);font-size:12px}
+  .e-note{fill:var(--fig-ink,#28312a);font-size:13.5px}.e-legend{fill:var(--fig-muted,#66705f);font-size:${SIZE.legend}px}
   .e-legend-shape{fill:none;stroke:var(--fig-line,#959d8f)}
-  .e-label{fill:var(--fig-muted,#66705f);font-size:12.5px}.e-sub{fill:var(--fig-muted,#66705f)}
-  .e-small{font-size:11.5px;letter-spacing:.4px}.e-muted-text{fill:var(--fig-faint,#a3aa9c)}
+  .e-label{fill:var(--fig-muted,#66705f);font-size:${SIZE.label}px}.e-sub{fill:var(--fig-muted,#66705f)}
+  .e-small{font-size:11.5px;letter-spacing:.4px}.e-muted-text{fill:var(--fig-faint,#7f877a)}
   .e-active-text{fill:var(--fig-accent-ink,#314a2a);font-weight:600}.e-danger-text{fill:var(--fig-danger,#b0473a)}
-  .e-divider{stroke:var(--fig-faint-line,#dde0d5);stroke-width:1}
+  .e-divider{stroke:var(--fig-faint-line,#cfd4c6);stroke-width:1}
   .e-life{stroke:var(--fig-stroke,#cdd2c3);stroke-width:1;stroke-dasharray:2 5}
   .e-band{fill:var(--fig-region,#5d6f52);fill-opacity:.05}
   .e-activation{fill:var(--fig-node,#fffefa);stroke:var(--fig-stroke,#cdd2c3)}
   .e-activation.is-active{fill:var(--fig-accent-pale,#eef3e5);stroke:var(--fig-accent,#47623b)}
-  .e-activation.is-faint{stroke:var(--fig-faint-line,#dde0d5)}
+  .e-activation.is-faint{stroke:var(--fig-faint-line,#cfd4c6)}
   .e-row-highlight{fill:var(--fig-accent,#47623b);fill-opacity:.07}
   .e-ring{fill:none;stroke:var(--fig-accent,#47623b);stroke-width:2.4;stroke-linejoin:round}
   .e-chevron{fill:none;stroke:var(--fig-accent,#47623b);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
@@ -158,7 +160,7 @@ const style = `
   .e-window{fill:none;stroke:var(--fig-ink,#28312a);stroke-width:1.2}
   .e-window.is-blocked{stroke:var(--fig-danger,#b0473a)}
   .e-hatch-line{stroke:#1d2a20;stroke-opacity:.35}
-  .e-chart-grid{stroke:var(--fig-faint-line,#dde0d5);stroke-width:1}
+  .e-chart-grid{stroke:var(--fig-faint-line,#cfd4c6);stroke-width:1}
   .e-critical{fill:none;stroke:var(--fig-ink,#28312a);stroke-width:1.5}
   .e-cell-pass{fill:#e3eed8;stroke:var(--fig-accent,#47623b)}.e-cell-fail{fill:#f8e3dd;stroke:var(--fig-danger,#b0473a)}
   .e-cell-error{fill:none;stroke:var(--fig-line,#959d8f);stroke-dasharray:4 3}
@@ -185,7 +187,7 @@ function text(x, y, lines, cls = "e-body", anchor = "start", step = 21) {
 }
 
 // Free text whose box the layout checks treat like a wire label.
-function caption(x, y, value, cls = "e-label", anchor = "start", size = 12.5, owner = "") {
+function caption(x, y, value, cls = "e-label", anchor = "start", size = SIZE.label, owner = "") {
   const w = sansWidth(value, size);
   const left = anchor === "middle" ? x - w / 2 : anchor === "end" ? x - w : x;
   record("labels", { x: left, y: y - size, w, h: size + 4, text: value, owner });
@@ -196,7 +198,7 @@ function caption(x, y, value, cls = "e-label", anchor = "start", size = 12.5, ow
 function boundary(x, y, w, h, label, outside = false) {
   const title = label.toUpperCase();
   record("groups", { x, y, w, h, label });
-  record("labels", { x: x + 18, y: y + 12, w: sansWidth(title, 11) + title.length * 1.3, h: 14, text: title });
+  record("labels", { x: x + 18, y: y + 12, w: sansWidth(title, SIZE.caps) + title.length * 1.3, h: SIZE.caps + 3, text: title });
   return `<rect class="e-region${outside ? " is-outside" : ""}" x="${x}" y="${y}" width="${w}" height="${h}" rx="12"/>
     ${text(x + 18, y + 24, title, "e-caps")}`;
 }
@@ -271,7 +273,7 @@ function block(id, x, y, w, h, title, body = [], options = {}) {
     width:
       Math.max(
         sansWidth(title, 15) + (value ? sansWidth(value, 24) + 16 : 0),
-        tag ? (codeTag ? monoWidth(tag, 11.5) : sansWidth(tag, 10.5) + tag.length * 1.1) : 0,
+        tag ? (codeTag ? monoWidth(tag, 11.5) : sansWidth(tag, SIZE.tag) + tag.length * 1.1) : 0,
       ) + 32,
   });
   const tspans = lines
@@ -283,7 +285,7 @@ function block(id, x, y, w, h, title, body = [], options = {}) {
     )
     .join("");
   const state = blocked ? "is-blocked" : active ? "is-active" : "";
-  const pill = status ? sansWidth(status, 10.5) + status.length * 0.8 + 16 : 0;
+  const pill = status ? sansWidth(status, SIZE.pill) + status.length * 0.8 + 16 : 0;
   const content = `<g class="e-block k-${kind} ${state}" data-scene-node="${esc(part)}" data-component="${esc(id)}">
     ${shape(kind, x, y, w, h)}
     ${tag ? text(x + 16, top + 22, tag, codeTag ? "e-tag-code e-mono" : "e-tag") : ""}
@@ -362,20 +364,20 @@ function wire(points, label = "", options = {}) {
         ly += 4;
       } else ly += side === "below" ? 17 : -7;
     }
-    const w = sansWidth(label, 12) + (step ? 24 : 0);
+    const w = sansWidth(label, SIZE.wire) + (step ? 26 : 0);
     const left = align === "middle" ? lx - w / 2 : align === "end" ? lx - w : lx;
-    record("labels", { x: left, y: ly - 12, w, h: 16, text: label });
+    record("labels", { x: left, y: ly - SIZE.wire, w, h: SIZE.wire + 4, text: label });
     tag = `<g class="${state}">${
       step
-        ? `<circle class="e-step" cx="${left + 9}" cy="${ly - 4}" r="8.5"/>${text(
-            left + 9,
+        ? `<circle class="e-step" cx="${left + 10}" cy="${ly - 4.5}" r="9.5"/>${text(
+            left + 10,
             ly - 0.6,
             String(step).padStart(2, "0"),
             "e-step-text",
             "middle",
           )}`
         : ""
-    }${text(left + (step ? 24 : 0), ly, label, `e-wire-label ${state}`)}</g>`;
+    }${text(left + (step ? 26 : 0), ly, label, `e-wire-label ${state}`)}</g>`;
   }
   return { path, label: tag, toString: () => path + tag };
 }
@@ -420,7 +422,7 @@ function legend(found, top, activeLabel = "observed path") {
   let x = 35,
     row = 0;
   const parts = items.map(([icon, label]) => {
-    const w = 32 + sansWidth(label, 12) + 24;
+    const w = 32 + sansWidth(label, SIZE.legend) + 24;
     if (x + w > WIDTH - 35) {
       x = 35;
       row += 1;
@@ -656,12 +658,12 @@ function architecture(lessons = []) {
       `<path class="e-ring" d="${ring}"/>${chevron(470, 233, 0)}${chevron(600, 322, 90)}${chevron(470, 403, 180)}
       ${chevron(330, 318, -90)}<circle class="e-pulse" r="4.5"><animateMotion dur="7s" repeatCount="indefinite"
       path="${ring}"/></circle>` +
-      caption(465, 222, "request", "e-wire-label is-active", "middle", 12) +
-      caption(612, 326, "tool_calls", "e-wire-label is-active", "start", 12) +
-      caption(465, 422, "complete batch", "e-wire-label is-active", "middle", 12) +
-      caption(318, 322, "history", "e-wire-label is-active", "end", 12) +
-      caption(40, 82, "INPUTS", "e-caps", "start", 11),
-    front: caption(392, 637, "reruns whole runs and scores each trial", "e-label", "start", 12.5, "eval"),
+      caption(465, 222, "request", "e-wire-label is-active", "middle", SIZE.wire) +
+      caption(612, 326, "tool_calls", "e-wire-label is-active", "start", SIZE.wire) +
+      caption(465, 422, "complete batch", "e-wire-label is-active", "middle", SIZE.wire) +
+      caption(318, 322, "history", "e-wire-label is-active", "end", SIZE.wire) +
+      caption(40, 82, "INPUTS", "e-caps", "start", SIZE.caps),
+    front: caption(392, 637, "reruns whole runs and scores each trial", "e-label", "start", SIZE.label, "eval"),
     behind: true,
   };
 }
@@ -1294,7 +1296,7 @@ function loop(m) {
     const bottom = y - 22;
     const label = `TURN ${i + 1} · REQUEST #${i + 1}`;
     bands.push(`<rect class="e-band" x="30" y="${top}" width="1140" height="${bottom - top}" rx="10"/>`);
-    tabs.push(caption(1150, top + 24, label, "e-caps", "end", 11));
+    tabs.push(caption(1150, top + 24, label, "e-caps", "end", SIZE.caps));
     y = bottom + 14;
   }
   const end = rowY.at(-1) + 34;
@@ -2140,7 +2142,7 @@ function mcp(m) {
       ),
       block(
         "selection",
-        615,
+        620,
         185,
         230,
         150,
@@ -2164,7 +2166,7 @@ function mcp(m) {
       ),
       block(
         "loading",
-        615,
+        620,
         400,
         230,
         170,
@@ -2193,15 +2195,15 @@ function mcp(m) {
       wire(
         [
           [550, 260],
-          [615, 260],
+          [620, 260],
         ],
         "candidates",
         { active: !!m.result },
       ),
       wire(
         [
-          [730, 335],
-          [730, 400],
+          [735, 335],
+          [735, 400],
         ],
         "allowed names",
         { policy: true },
@@ -2216,14 +2218,14 @@ function mcp(m) {
       wire(
         [
           [550, 485],
-          [615, 485],
+          [620, 485],
         ],
         "match",
         { reply: true, active: !!m.result && p.defer && p.found && p.refresh },
       ),
       wire(
         [
-          [845, 485],
+          [850, 485],
           [925, 485],
         ],
         "schemas",
