@@ -250,6 +250,23 @@ requested. Reasoning models spend part of the cap on reasoning. Pass
 it must be a positive integer and fit both estimates too. The two parameters
 are mutually exclusive; an explicit cap keeps its parameter name in the request.
 
+With `summarize_with_prefix=True`, an automatic summary is first requested in
+the prefix form: the run's last request as its hooks built it (system prompt,
+messages and tool definitions), the messages stored since, and a user message
+asking for a summary of all but the kept messages, without tool calls. It goes
+to that request's model with only the tool definitions and the summary cap, so
+a provider's prompt cache can serve the prefix; other request parameters are
+left out, as for the transcript. The same cap rules apply to the whole request.
+The transcript form is used instead when there is no last request (a manual
+`compact()`), when the view no longer extends the one that request was built
+from, or when the prefix leaves the summary less than 8,192 tokens or a quarter
+of the window. It is also requested after a prefix reply that calls a tool,
+does not finish, is refused or empty, or fails with an API error; such a reply
+is paid for, and its usage is listed too. A summary that does not shorten the
+view is not requested again in the other form. Reuse of a provider's cache is
+best effort: it depends on the provider, and an unchanged prefix is necessary,
+not sufficient.
+
 `result.compactions` lists the usage of every summary request made during and
 after the run, in order, whether or not the summary was kept, including the
 usage a failed summary's error reports, and `result.compacted` says whether any

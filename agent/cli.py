@@ -391,6 +391,9 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--context-window", type=_positive_int,
                         help="model context size in tokens: when the API cannot report it, or to fix it "
                              "for a router, whose own listing is used before its first answer")
+    parser.add_argument("--summarize-with-prefix", action="store_true",
+                        help="request summaries of older history as the last request plus an instruction, "
+                             "for providers that cache prompt prefixes")
     parser.add_argument("--sandbox", choices=["auto", "bwrap", "seatbelt", "docker", "none"], default="auto",
                         help="where run_command runs; none asks before every command (default: auto)")
     parser.add_argument("--workspace", type=Path, default=Path("."),
@@ -504,7 +507,7 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
         hooks.append(memory.hook())
         print(f"Memory {args.memory}: {len(memory.facts())} saved; each save needs approval")
     settings = {"model": args.model, "system_prompt": system_prompt, "context_window": args.context_window,
-                "hooks": hooks}
+                "summarize_with_prefix": args.summarize_with_prefix, "hooks": hooks}
     if args.subagents:
         child = Agent(tools=tools, **settings)
         setup.subagents = Subagents([Subagent("general", "a copy of you with the same tools, for a separate task",

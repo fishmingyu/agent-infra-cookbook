@@ -10,12 +10,14 @@ import os
 from pathlib import Path
 from typing import Callable, Generator, Iterable, Iterator
 
-from agent.context.compaction import (CompactionPlan, compaction_marker, estimate_tokens, model_view, plan_compaction,
-                                      summary_output_limit)
+from agent.context.compaction import (SUMMARY_MAX_TOKENS, CompactionPlan, compaction_marker, estimate_tokens,
+                                      marker_from_summary, model_view, plan_compaction, prefix_summary_request,
+                                      summary_max_tokens, summary_output_limit)
 from agent.context.session import Session
 from agent.errors import APIError, AgentError, ConfigError
-from agent.loop import Hook, Loop, Run, ToolCheckpoint, finish, with_done
+from agent.loop import Hook, Loop, Request, Run, ToolCheckpoint, finish, with_done
 from agent.model.client import DEFAULT_MODEL, Client, ModelClient
+from agent.model.extract import extract_response
 from agent.tools.registry import DEFAULT_TOOLS_PATH, Tool, ToolRegistry
 
 DEFAULT_SYSTEM_PROMPT_PATH = Path(__file__).resolve().parent.parent / "config" / "system.md"
@@ -41,6 +43,7 @@ class Agent:
         context_window: int | None = None,
         inbox: Callable[[], list[dict]] | None = None,
         hooks: Iterable[Hook] = (),
+        summarize_with_prefix: bool = False,
     ):
         """`client` sends the requests; the default reads the environment.
         `compact_at` is the share of the context window at which a session is
@@ -48,13 +51,19 @@ class Agent:
         `context_window` overrides the size the API reports for the model.
         `inbox()` returns entries that arrived from outside the conversation, such
         as `Subagents.finished`; they are stored before each model request.
-        `hooks` change each request and tool call of every run; see `Hook`."""
+        `hooks` change each request and tool call of every run; see `Hook`.
+        With `summarize_with_prefix`, an automatic summary resends the run's last
+        request with the instruction after it, so that a provider that caches
+        prompt prefixes reads most of it from its cache; it falls back to a
+        transcript when that does not fit or the reply is no summary. Without a
+        prefix cache, it sends more than a transcript."""
         if compact_at is not None and not 0 < compact_at <= 1:
             raise ValueError("compact_at must be a number in (0, 1] or None")
         if context_window is not None and context_window < 1:
             raise ValueError("context_window must be a positive integer or None")
         self.compact_at = compact_at
         self.context_window = context_window
+        self.summarize_with_prefix = summarize_with_prefix
         self.inbox = inbox
         self.hooks = list(hooks)
         self.tools = tools if isinstance(tools, ToolRegistry) else ToolRegistry(tools)
@@ -185,6 +194,7 @@ class _ContextControl:
         self.gave_up: set[int] = set()  # windows at which compaction stopped helping
         self.sent: list[dict] | None = None  # the last view sent, and the responses received before it
         self.responses = 0
+        self.last: tuple[Request, list[dict]] | None = None  # the last request sent, and the view it was built from
 
     def window(self, model: str | None = None) -> int | None:
         """The context window: the explicit one, else the API's listing for `model`; None when unknown."""
@@ -216,9 +226,17 @@ class _ContextControl:
         self.sent, self.responses = view, len(run.usage)
         return view
 
-    def recheck(self, run: AgentResult, request, sent: list[dict]) -> Generator[dict, None, list[dict] | None]:
+    def recheck(self, run: AgentResult, request: Request, sent: list[dict]) -> Generator[dict, None, list[dict] | None]:
         """The loop's `recheck`, after the hooks changed the request: compact when what they added would
-        take it past `compact_at`, and return the view to build the request from again; None to keep it."""
+        take it past `compact_at`, and return the view to build the request from again; None to keep it,
+        which also keeps it as the last request, the prefix a later summary can resend."""
+        view = yield from self._recheck(run, request, sent)
+        if view is None:
+            self.last = request, sent
+        return view
+
+    def _recheck(self, run: AgentResult, request: Request,
+                 sent: list[dict]) -> Generator[dict, None, list[dict] | None]:
         definitions = estimate_tokens(request.tools.definitions())
         try:
             if self.checked is None or self.checked[0] in self.gave_up:
@@ -293,7 +311,12 @@ class _ContextControl:
         """Compact and record the summary request on the run, also a failed one with known usage.
 
         Returns whether a marker was stored and whether a summary was paid for.
+        With `summarize_with_prefix`, the prefix form is tried first.
         """
+        if self.agent.summarize_with_prefix and self.last is not None:
+            outcome = self._try_prefix(run, window, plan)
+            if outcome is not None:
+                return outcome
         try:
             compacted, usage = self.compact(window, plan=plan)
         except APIError as error:
@@ -303,6 +326,46 @@ class _ContextControl:
         run.compactions.append(usage)
         run.compacted = run.compacted or compacted
         return compacted, True
+
+    def _try_prefix(self, run: AgentResult, window: int, plan: CompactionPlan) -> tuple[bool, bool] | None:
+        """Request the summary as the last request sent, the messages added since and the instruction;
+        None to fall back to the transcript form.
+
+        It falls back when the view no longer extends what that request was built from,
+        when the request and a summary would not fit the window, or when the reply is no
+        summary: a tool call, an unfinished or refused answer, or an API error. Its usage
+        joins `run.compactions` either way. Returns as `_try`.
+        """
+        request, sent = self.last
+        view = self.agent._messages(self.session.get_items(), window)
+        if view[:len(sent)] != sent:  # compacted, or rebuilt for another window, since that request
+            return None
+        messages = prefix_summary_request(request.chat_messages(), view[len(sent):], len(plan.view) - plan.split)
+        definitions = request.tools.definitions()
+        cap = summary_max_tokens(window, estimate_tokens(messages) + estimate_tokens(definitions))
+        if cap is not None and plan.max_tokens is not None:
+            cap = min(cap, plan.max_tokens)  # the summary must also leave room for the view after it
+        if cap is None or cap < min(SUMMARY_MAX_TOKENS, window // 4):
+            return None
+        try:
+            raw = self.client.chat(messages=messages, model=request.model, max_tokens=cap,
+                                   **({"tools": definitions} if definitions else {}))
+            reply = extract_response(raw)
+        except APIError as error:
+            if error.partial is not None and error.partial.get("usage") is not None:
+                run.compactions.append(error.partial["usage"])
+            return None
+        run.compactions.append(reply["usage"])
+        if reply["tool_calls"]:
+            return None  # it went on with the task instead
+        items = self.session.get_items()
+        marker, _ = marker_from_summary(items, plan, raw, window)
+        if marker is None and (reply["finish_reason"] != "stop" or reply["refusal"] or not reply["content"]):
+            return None
+        if marker is not None:
+            self.session.add_items([marker])
+            run.compacted = True
+        return marker is not None, True
 
     def _plan(self, window: int | None, *, max_tokens: int | None = None, extra: int = 0) -> CompactionPlan | None:
         reserve = estimate_tokens(self.agent._messages([], window)) + self.definitions + self.output + extra
