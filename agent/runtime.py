@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 import threading
 from typing import Callable, Generator, Iterable, Iterator
-from weakref import WeakKeyDictionary
+from weakref import ReferenceType, ref
 
 from agent.context.compaction import (CompactionPlan, compaction_marker, estimate_tokens, model_view, plan_compaction,
                                       summary_output_limit)
@@ -37,6 +37,7 @@ class _Background:
     """A summary of `snapshot` being made on another thread, which never touches the session."""
     snapshot: list[dict]
     future: Future
+    owner: ReferenceType[Session]
 
 
 class Agent:
@@ -81,7 +82,7 @@ class Agent:
         self.context_window = context_window
         self.compact_while_running = compact_while_running
         self.wait_at = wait_at
-        self._background: WeakKeyDictionary[Session, _Background] = WeakKeyDictionary()
+        self._background: dict[int, _Background] = {}
         self.inbox = inbox
         self.hooks = list(hooks)
         self.tools = tools if isinstance(tools, ToolRegistry) else ToolRegistry(tools)
@@ -161,7 +162,7 @@ class Agent:
 
     def has_pending_compaction(self, session: Session) -> bool:
         """Whether a summary `compact_while_running` started for `session` is being made or waits to be stored."""
-        return session in self._background
+        return id(session) in self._background
 
     def apply_pending_compaction(self, session: Session, *, wait: bool = False) -> bool:
         """Store the summary `compact_while_running` is making for `session` once it is ready; with `wait`,
@@ -172,7 +173,7 @@ class Agent:
         thread that uses the session. A stale, failed or unhelpful summary is discarded. As for `compact()`,
         the summary's usage is not reported.
         """
-        pending = self._background.get(session)
+        pending = self._background.get(id(session))
         if pending is None or not (wait or pending.future.done()):
             return False
         return self._store_pending(session, [])[0]
@@ -187,19 +188,19 @@ class Agent:
         a summary was paid for but not kept, and how many messages were added after
         the snapshot. An interrupt while waiting leaves it pending for a later check.
         """
-        pending = self._background[session]
+        pending = self._background[id(session)]
         try:
             marker, usage = pending.future.result()
         except BaseException as error:
             if not pending.future.done():  # interrupted while waiting: still pending for a later check
                 raise
-            del self._background[session]
+            del self._background[id(session)]
             if not isinstance(error, APIError):
                 raise
             if error.partial is not None and error.partial.get("usage") is not None:
                 compactions.append(error.partial["usage"])
             return False, True, 0
-        del self._background[session]
+        del self._background[id(session)]
         compactions.append(usage)
         if marker is None:
             return False, True, 0
@@ -363,8 +364,8 @@ class _ContextControl:
             return None
         window = error.window or self._answered_window(run)
         view = None
-        if self.session in agent._background:
-            if not agent._background[self.session].future.done():
+        if id(self.session) in agent._background:
+            if not agent._background[id(self.session)].future.done():
                 yield {"type": "compacting"}
             if self._store_background(run)[0]:
                 view = agent._messages(self.session.get_items(), window)
@@ -384,7 +385,7 @@ class _ContextControl:
 
         A failure leaves the history as it was, since the next request may still fit.
         """
-        pending = self.agent._background.get(self.session)
+        pending = self.agent._background.get(id(self.session))
         if pending is not None and pending.future.done() and self._store_background(run)[0]:
             return  # the last request's usage predates this summary
         usage = (run.usage[-1] if run.usage else None) or {}
@@ -394,7 +395,7 @@ class _ContextControl:
         window = self.window(run.model)  # the model that answered, which a router such as openrouter/auto varies
         if window and self.background:
             if tokens >= self.agent.wait_at * window:
-                if self.session in self.agent._background:  # still being made: wait for it
+                if id(self.session) in self.agent._background:  # still being made: wait for it
                     yield {"type": "compacting"}
                     if self._store_background(run)[0]:
                         return
@@ -402,7 +403,7 @@ class _ContextControl:
                 if plan is not None:
                     yield {"type": "compacting"}
                     self._try(run, window, plan)
-            elif tokens >= self.agent.compact_at * window and self.session not in self.agent._background:
+            elif tokens >= self.agent.compact_at * window and id(self.session) not in self.agent._background:
                 self._start_background(window)
             return
         if window and tokens >= self.agent.compact_at * window:
@@ -462,7 +463,7 @@ class _ContextControl:
         Returns the new view, or None when the request can be sent as it is.
         """
         agent, view = self.agent, None
-        pending = agent._background.get(self.session)
+        pending = agent._background.get(id(self.session))
         if pending is not None and (pending.future.done() or size + extra >= agent.wait_at * window):
             if not pending.future.done():
                 yield {"type": "compacting"}
@@ -474,7 +475,7 @@ class _ContextControl:
                 size = estimate_tokens(view) + self.definitions + self.output
                 if not added and size + extra >= agent.compact_at * window:
                     self.gave_up.add(window)  # nothing came after it, so summarizing again would not help either
-        if self.session in agent._background or window in self.gave_up:
+        if id(self.session) in agent._background or window in self.gave_up:
             return view
         if size + extra >= agent.wait_at * window:
             compacted = yield from self._compact(run, window, extra)
@@ -497,7 +498,9 @@ class _ContextControl:
             except BaseException as error:  # raised again on the thread that stores the result
                 future.set_exception(error)
 
-        self.agent._background[self.session] = _Background(snapshot, future)
+        entries, key = self.agent._background, id(self.session)
+        owner = ref(self.session, lambda _: entries.pop(key, None))
+        entries[key] = _Background(snapshot, future, owner)
         threading.Thread(target=work, name="agent-compaction", daemon=True).start()
 
     def _store_background(self, run: AgentResult) -> tuple[bool, bool, int]:

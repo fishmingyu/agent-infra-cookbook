@@ -98,7 +98,9 @@ A runtime plugs into the loop through five hooks:
 - `overflow(run, error)` is a generator called when the API refuses a request
   with `ContextLimitExceeded`: it may yield events and returns smaller messages
   to send that request once more, through the hooks, or None to raise the error.
-  A request refused again raises. Session runs use it to compact first, at the
+  The rebuilt request goes through hooks and `recheck` before that retry, so its
+  actual selected schemas become the next turn's budget baseline. A request
+  refused again raises. Session runs use it to compact first, at the
   window the error reports when it states one.
 - `inbox()`, also called before every request, returns entries to add to the
   history first, such as subagent notices; they are handed to `on_messages` as a

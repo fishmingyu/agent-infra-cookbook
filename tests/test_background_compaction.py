@@ -108,7 +108,7 @@ def run(agent, prompt, session, model, *, streaming=False, on_compacting=None):
 
 def finish(agent, session):
     """Wait until the background summary of `session` is made; it is not stored yet."""
-    agent._background[session].future.exception(timeout=5)
+    agent._background[id(session)].future.exception(timeout=5)
 
 
 def markers(session):
@@ -149,6 +149,48 @@ def test_off_by_default_the_run_waits_for_its_summary():
     result = make_agent(compact_while_running=False).run("old " * 200, session=session, client=model)
     assert result.compacted and result.compactions == [SUMMARY_USAGE] and len(markers(session)) == 1
     assert model.summary_threads == [True]
+
+
+@pytest.mark.parametrize('background', [False, True])
+def test_sessions_need_no_hash_even_when_background_compaction_is_disabled(background):
+    class Store(JSONSession):
+        __hash__ = None
+
+        def __eq__(self, other):
+            return self is other
+    session = Store()
+    model = Model([reply('one ' * 200, usage=BUSY)])
+    agent = make_agent(compact_while_running=background, compact_at=0.8 if background else None)
+    result = agent.run('old ' * 200, session=session, client=model)
+    assert result.content == 'one ' * 200
+    if background:
+        assert agent.has_pending_compaction(session)
+        model.allow()
+        assert agent.apply_pending_compaction(session, wait=True)
+
+
+def test_equal_sessions_have_independent_background_summaries_and_weak_ownership():
+    import gc
+    from weakref import ref
+    class Store(JSONSession):
+        __hash__ = None
+
+        def __eq__(self, other):
+            return isinstance(other, Store)
+    first, second = Store(), Store()
+    model = Model([reply('one ' * 200, usage=BUSY), reply('two ' * 200, usage=BUSY)])
+    agent = make_agent()
+    agent.run('old ' * 200, session=first, client=model)
+    agent.run('old ' * 200, session=second, client=model)
+    assert len(agent._background) == 2
+    pending = agent._background[id(first)]
+    owner = ref(first)
+    del first
+    gc.collect()
+    assert owner() is None and len(agent._background) == 1
+    model.allow(2)
+    pending.future.exception(timeout=5)
+    assert agent.apply_pending_compaction(second, wait=True)
 
 
 # ---- after a run ----
@@ -385,7 +427,7 @@ def test_waiting_for_a_summary_still_being_made():
     session, model = JSONSession(), Model([reply("one " * 200, usage=BUSY)])
     agent = make_agent()
     agent.run("old " * 200, session=session, client=model)
-    assert not agent._background[session].future.done()  # it cannot finish before it is allowed to
+    assert not agent._background[id(session)].future.done()  # it cannot finish before it is allowed to
     threading.Timer(0.05, model.allow).start()
     assert agent.apply_pending_compaction(session, wait=True) and len(markers(session)) == 1
 

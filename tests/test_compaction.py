@@ -1054,6 +1054,41 @@ def test_a_notice_is_stored_by_its_role_and_sent_as_a_user_message():
 
 # ---- what hooks add ----
 
+def test_overflow_retries_update_the_actual_schema_budget_before_the_next_turn():
+    from agent.errors import status_error
+    session = JSONSession()
+    session.add_items([{'role': 'user', 'content': 'old ' * 100},
+                       {'role': 'assistant', 'content': 'done ' * 90}])
+    class Select(Hook):
+        def before_request(self, request):
+            expanded = any('old ' in (m.get('content') or '') or 'activate' in (m.get('content') or '')
+                           for m in request.messages)
+            return replace(request, tools=request.tools.only(['work', 'big'] if expanded else ['work']))
+    requests, summaries = [], []
+    def chat(messages, **kwargs):
+        size = estimate_tokens(messages) + estimate_tokens(kwargs.get('tools', []))
+        usage = {'prompt_tokens': size, 'completion_tokens': 1}
+        if is_summary_request(messages):
+            summaries.append(messages)
+            message = {'role': 'assistant', 'content': 'short'}
+        else:
+            requests.append((size, [t['function']['name'] for t in kwargs['tools']]))
+            if len(requests) == 1:
+                raise status_error(400, 'maximum context length is 1000 tokens. '
+                                   'However, you requested about 1200 tokens')
+            message = ({'role': 'assistant', 'content': None, 'tool_calls': [
+                {'id': 'c', 'type': 'function', 'function': {'name': 'work', 'arguments': '{}'}}]}
+                if len(requests) == 2 else {'role': 'assistant', 'content': 'done'})
+        return json.dumps({'choices': [{'message': message,
+                           'finish_reason': 'tool_calls' if message.get('tool_calls') else 'stop'}], 'usage': usage})
+    agent = Agent(model='m', context_window=1000, compact_at=0.8, hooks=[Select()],
+                  tools=[Tool('work', 'Work', {}, lambda: 'activate ' + 'x' * 1400),
+                         Tool('big', 'Big ' + 'schema ' * 150, {}, lambda: None)], client=ScriptedClient(chat))
+    result = agent.run('Next', session=session, compact_after_run=False)
+    assert result.content == 'done' and len(summaries) == 2 and len(requests) == 3
+    assert requests[1][1] == ['work'] and requests[2][1] == ['work', 'big']
+    assert all(size <= 1000 for size, _ in requests[1:])
+
 def test_deferred_schemas_do_not_trigger_compaction_before_the_discovery_hook(answered):
     from agent.ext.skills import Catalog
     from examples._offline import sequence_chat

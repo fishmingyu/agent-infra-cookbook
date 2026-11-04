@@ -6,6 +6,10 @@ For the walkthrough, start with [Phase 4: Context](../phase4-context.md).
 
 `Session` defines four operations:
 
+Session objects need no hash or equality implementation. Pending background
+summaries are associated with a session's identity and released when that
+session is no longer owned by its caller.
+
 | Method | Behavior |
 | --- | --- |
 | `get_items()` | Return an independent copy of the full history, including nested parts and reasoning metadata |

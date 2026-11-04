@@ -210,6 +210,12 @@ class Loop:
                         raise
                     self._stop_if_cancelled("before a model request")
                     request = self._request(run, smaller)
+                    if self.recheck is not None:
+                        sent = smaller
+                        while (smaller := (yield from self.recheck(run, request, sent))) is not None:
+                            self._stop_if_cancelled("while rebuilding a model request")
+                            sent = smaller
+                            request = self._request(run, smaller)
                     response = yield from self._respond(run, request)
                 calls = response.tool_calls
                 if not calls:
