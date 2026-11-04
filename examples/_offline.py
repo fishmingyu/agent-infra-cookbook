@@ -417,3 +417,23 @@ def budget_stream(**options):
     """Known partial usage followed by a dropped stream, with no terminal event."""
     return iter(['data: ' + json.dumps({'choices': [{'index': 0, 'delta': {'content': 'partial'}}],
                                        'usage': {'total_tokens': 30}}), ''])
+
+
+def swarm_chat(task, revision):
+    """Read evidence and publish it using the revision the host admitted before starting the model loop."""
+    def respond(messages, **kwargs):
+        results = [json.loads(m['content']) for m in messages if m['role'] == 'tool']
+        if any(isinstance(r, dict) and 'error' in r for r in results):
+            raise RuntimeError('offline swarm tool failed')
+        if not results:
+            name, arguments = 'read_evidence', {}
+        elif len(results) == 1:
+            name, arguments = 'publish_task', {'id': task, 'revision': revision,
+                'name': task, 'base_revision': 0, 'content': results[0]['text']}
+        else:
+            return json.dumps({'choices': [{'message': {'role': 'assistant', 'content': 'Published.'},
+                                           'finish_reason': 'stop'}]})
+        return json.dumps({'choices': [{'message': {'role': 'assistant', 'content': None, 'tool_calls': [{
+            'id': f'swarm-{len(results)}', 'type': 'function', 'function': {
+                'name': name, 'arguments': json.dumps(arguments)}}]}, 'finish_reason': 'tool_calls'}]})
+    return respond

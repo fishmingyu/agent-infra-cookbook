@@ -294,7 +294,7 @@ start a child run with its own hooks and record when background orchestration is
 | Retrieval | Scoped SQLite revisions, provenance, expiry and tombstones before lexical ranking |
 | Programs | Whole supported AST preflight; instruction/call/data budgets; no ambient Python execution |
 | Approvals | Exact-call decision and release of not-started attempt in one journal transaction; trusted host resolution |
-| Coordination | Bound workers, independent drafts, task/artifact revision checks and atomic publication/completion |
+| Coordination | Bound workers, immutable dependencies, journaled claims and optional leases; persisted verification requirement, explicit uncertain-effect reconciliation and atomic artifact/task/attempt settlement |
 | Capabilities | Trusted context chooses authority; argument checks precede effects; provenance is not enforcement |
 | Evaluation | Run-local audit, JSON environment snapshots after cleanup, independent graders and explicit usage estimates |
 | Decisions | Native closed questions and complete-body hooks in the model layer; host-owned abstention, labeled evaluation and durable response/result journal in extensions; no implicit action authority |
@@ -342,6 +342,15 @@ accounting live in the bound ledger. The decision journal supplies persistent
 native outputs; request evidence supplies frozen request bodies. Automatic
 workflow restoration, full generative response-attempt transcripts and live
 calibration remain explicit roadmap work.
+
+The [swarm scheduling contract](reference/swarm-scheduling.md) keeps dependency
+readiness and lease recovery in `Board`. A claim commits its attempt before
+dispatch; publication rechecks ownership/deadline after an independent verifier
+and atomically settles artifact, task and attempt. Expiry advances a revision
+fence, returning unsafe work to an uncertain state until host reconciliation.
+Workers cannot invoke recovery or resolution through their tools. A cancellation
+records the request and fences publication; it does not assert process cleanup.
+The host still owns bounded dispatch, worker lifetimes and each child's Session.
 
 ## Lessons from DSH and Pi
 

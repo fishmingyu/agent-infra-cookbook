@@ -109,7 +109,7 @@ questions, a 12-question core route and 11 optional deep dives.
 | [11. Retrieval memory](docs/phase11-retrieval.md) | Select current scoped evidence before ranking; expiry and deletion do not resurrect history. | `19_retrieval` |
 | [12. Programmatic tools](docs/phase12-programmatic.md) | Move explicit orchestration and data reduction into bounded code while retaining tool policy. | `20_programmatic` |
 | [13. Durable approvals](docs/phase13-approvals.md) | Persist the pending decision and bind it to the exact operation it authorizes. | `21_approvals` |
-| [14. Agent coordination](docs/phase14-coordination.md) | Bind worker identity, isolate drafts and compare revisions when publishing shared results. | `22_coordination` |
+| [14. Agent coordination](docs/phase14-coordination.md) | Bind worker identity, verify dependency release, journal leased claims and fence recovered owners during publication. | `22_coordination`, `27_swarm_scheduling` |
 | [15. Injection & authority](docs/phase15-capabilities.md) | Track untrusted data and enforce trusted identity and argument capabilities at execution. | `23_capabilities` |
 | [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade outcomes, share allowances, reconstruct requests and trace cold workers and retries | `24_trajectory`, `29_shared_budget`, `33_request_evidence`, `36_tracing` |
 | [17. Decision models](docs/phase17-decisions.md) | Validate native decisions, preserve results across restart, share admission and explore calibration. | `26_decisions`, `30_decision_budget`, `35_decision_results` |
@@ -123,6 +123,8 @@ and `09` support `--offline`; the web example uses a local HTTP server.
 `08_safety` is always offline and runs its commands in a temporary directory;
 `10_subagents` and `11_mcp` to `26_decisions` are always offline;
 `11_mcp` and `25_mcp_discovery` start local MCP servers.
+`27_swarm_scheduling` is always offline and terminates real local worker processes
+to demonstrate durable admission and uncertain-effect recovery.
 `28_compaction` and `29_shared_budget` are always offline and demonstrate composed summaries and shared allowances.
 `30_decision_budget` is always offline and sends native requests to a local HTTP
 server, preserving usage when cancellation or validation withholds a decision.
@@ -174,6 +176,8 @@ standalone SVG to inspect the mechanism.
 
 See the [local book setup](book/README.md) to build and open the learning path.
 The [teaching design](docs/learning-design.md) explains the questions and feedback.
+The home page also links a standalone [claim-recovery experiment](docs/reference/swarm-scheduling.md):
+keep the old worker alive while advancing the ownership journal and dependency DAG.
 
 ## Tests
 

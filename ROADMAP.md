@@ -85,6 +85,10 @@ phase/reference documentation, and an interactive question with an authored engi
 - [x] [Phase 12: Programmatic tool calling](docs/phase12-programmatic.md) — bounded code interpreter, guarded inner calls, intermediate-data reduction
 - [x] [Phase 13: Durable approvals](docs/phase13-approvals.md) — persisted pending decisions, exact-call binding, explicit trusted resolution
 - [x] [Phase 14: Agent coordination](docs/phase14-coordination.md) — bound worker identities, isolated drafts, claims, revision-safe publishing and mail
+- [x] [Durable swarm admission](docs/reference/swarm-scheduling.md) — immutable dependencies, persisted claim attempts, optional leases, verification and ownership fencing
+- [x] Replay-safe expiry recovery versus uncertain effects, explicit host resolution, cancellation records and real process-loss tests
+- [x] Question-driven ownership timeline and dependency diagram, checked against Python transitions and exportable as SVG
+- [ ] Persistent child conversation admission, general task phases/sleeps, shared worker/resource reservations and autonomous dispatch
 - [x] [Phase 15: Injection and capabilities](docs/phase15-capabilities.md) — trusted per-identity tool/argument policy and untrusted-data provenance
 - [x] [Phase 16: Trajectory and environment evaluation](docs/phase16-trajectory.md) — actual outcomes, traces, token budgets and model routing (no cache-hit measurement)
 

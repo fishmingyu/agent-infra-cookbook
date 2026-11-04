@@ -3376,7 +3376,7 @@
       "hints": [
         "The canonical artifact changed after Bo's read. Bo must inspect and publish against its current revision.",
         "A rejected stale write changes neither the artifact nor task completion. A correct merge produces revision 2.",
-        "Draft directories are not OS isolation and path checks are not a defense against a concurrent hostile filesystem mutator. Claims have no expiry, cross-process task scheduler or automatic dead-worker recovery. Release and merge explicitly."
+        "Draft directories are not OS isolation. Claims are unleased by default; optional deadlines fence Board publication and host recovery distinguishes replay-safe work from uncertain effects. See the standalone recovery experiment on the home page. Dispatch, process cleanup and child histories remain separate host responsibilities."
       ],
       "recall": {
         "prompt": "Explain the mechanism and the boundary it preserves.",

@@ -51,6 +51,47 @@ Read the [implementation](../agent/ext/coordination.py) and
 [contract reference](reference/coordination.md). The owning layer is `agent/ext/`;
 it uses the public runtime, registry and hook interfaces and adds no runtime dependency.
 
+## What if the owner disappears?
+
+The Agent Lab home page links a new experiment: **The lease expired. Did the
+worker stop?** Predict whether expiry proves process death, then move a shared
+timeline through admission, expiry, recovery, reassignment and publication.
+Keep the old worker alive and inspect the ownership fence. Toggle replay safety
+to see the task remain uncertain; reject the new candidate to keep its dependent
+comparison blocked. The diagram exports as a standalone SVG.
+
+The Python example exercises the corresponding durable boundaries:
+
+```bash
+uv run python -m examples.27_swarm_scheduling
+```
+
+```text
+initial ready: a, b
+admitted attempts after crash: 1
+read-only recovery: pending revision 2
+verified result: Source A + Source B
+attempt outcomes: expired, completed
+effect recovery: uncertain attempts 1
+external effect kept: True
+```
+
+Two worker loops read separate evidence in a bounded executor. The comparison
+is claimable only after both sources publish verified artifacts. A separate
+subprocess terminates after admission; reopening the board retains its attempt.
+An unsafe external-effect case remains uncertain instead of dispatching again.
+The model replies are scripted; they establish the mechanism, not live swarm quality.
+
+`Board(..., lease_seconds=30, verify=...)` opts into expiring claims and host
+verification. Dependencies in `add(..., needs=...)` must already exist. This
+makes the graph acyclic without introducing a mutable planning engine. A claim
+commits its attempt before returning; publication settles artifact, task and
+attempt together. Recovery advances the task revision, which fences old owners.
+
+Read the [scheduling and recovery contract](reference/swarm-scheduling.md) for
+renewal, trusted reconciliation, cancellation and clocks. The host still owns
+dispatch and process cleanup; a task board is not an inbox or a model scheduler.
+
 ## Reference and adaptation
 
 The [swarm guide](agent-swarms.md) explains the remaining composition:
@@ -67,7 +108,9 @@ from another system is attributed to this implementation.
 
 ## Boundaries
 
-Draft directories are not OS isolation and path checks are not a defense against a concurrent hostile filesystem mutator. Claims have no expiry, cross-process task scheduler or automatic dead-worker recovery. Release and merge explicitly.
+Draft directories are not OS isolation and path checks are not a defense against a concurrent hostile filesystem mutator.
+Claims are unleased by default; optional deadlines fence Board publication, not external effects or live processes.
+Recovery and dispatch are explicit host operations. No generic persistent child runtime or shared resource scheduler is supplied.
 
 Keep world-facing validation in tool handlers and backends. A diagram or scripted
 success does not establish live-model reliability. See [runtime design](design.md)

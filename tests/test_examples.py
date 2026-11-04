@@ -375,3 +375,13 @@ def test_branch_example_preserves_source_effects_and_reuses_one_paid_handoff(cap
         'shared prefix nodes: 2\nsource tool effects: 1\nchanged target holds publication: True\n'
         'stored role: branch_summary\nsource branch unchanged: True\nsummary calls: 1; known summary usage: 80\n'
         'resumed target: Continue the current request.\nsource effects after handoff: 1\n')
+
+
+def test_swarm_scheduling_example_recovers_admission_and_waits_for_verified_dependencies(monkeypatch, capsys):
+    monkeypatch.setattr('sys.argv', ['examples.27_swarm_scheduling'])
+    runpy.run_module('examples.27_swarm_scheduling', run_name='__main__')
+    assert capsys.readouterr().out == (
+        'initial ready: a, b\nadmitted attempts after crash: 1\n'
+        'read-only recovery: pending revision 2\nverified result: Source A + Source B\n'
+        'attempt outcomes: expired, completed\neffect recovery: uncertain attempts 1\n'
+        'external effect kept: True\n')
