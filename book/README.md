@@ -28,18 +28,16 @@ execute Python or shell tools, or write to the runtime's memory store. Progress,
 theme preference and optional explanation notes stay in the current browser;
 sample memory facts last only in the current tab. No account is needed.
 
-The complete mdBook remains available through **Reference**, at `reference.html`.
-The original README, roadmap and docs are its source; generated source pages
-let readers follow links to the actual implementation. Reference pages link
-back to the interactive learning path. The reference uses the same six subject
-areas; its Phase labels retain the implementation order. The
-[routes and reference map](../docs/learning-path.md) explain the correspondence.
+The complete reference is under **Reference**, at `reference.html`, in the same
+frame as the course. The original README, roadmap and docs are its source;
+generated source pages let readers follow links to the actual implementation.
+Each page has an outline of its sections, a search across chapters, questions
+and source files, and links to the previous and next chapter. The reference uses
+the same six subject areas; its Phase labels retain the implementation order.
+The [routes and reference map](../docs/learning-path.md) explain the
+correspondence.
 
-Install mdBook **0.5.4** and mdbook-mermaid **0.17.1** from their official
-releases, and put both binaries on PATH. The build generates the Mermaid browser
-assets locally with `mdbook-mermaid install book`; they are ignored by Git.
-
-From the repository root:
+The build needs only Python 3.10 or later. From the repository root:
 
 ```bash
 python3 scripts/build_book.py build
@@ -59,10 +57,9 @@ ssh -N -o ExitOnForwardFailure=yes -L 18765:127.0.0.1:3000 user@server
 Then open `http://127.0.0.1:18765/` on your computer. A different local port
 avoids a collision with a service already using your computer's port 3000.
 
-The build prepares `book/src`, builds mdBook into `book/html`, preserves the
-reference introduction, and installs the interactive entry page and its local
-assets. It checks generated links, fragments, assets and curriculum source links.
-The generated directories are ignored by Git. Only tracked text files under
+The build writes the course, the reference chapters, the source pages and a
+search index into `book/html`, which Git ignores. It then checks generated links,
+fragments, assets and curriculum source links. Only tracked text files under
 `agent`, `examples`, `tests`, `config`, `evals`, `scripts` and `book/learn` are
 included as source pages. Environment files, session databases and private
 agent configuration are excluded.
@@ -78,5 +75,5 @@ node --test tests/book_learning.test.mjs
 Read the [teaching design](../docs/learning-design.md) and
 [maintenance reference](../docs/reference/learning-book.md) before adding a question.
 
-This setup performs no deployment. A future project Pages build should set
-`MDBOOK_OUTPUT__HTML__SITE_URL=/agent-infra-cookbook/` before building.
+This setup performs no deployment. Every link in the output is relative, so
+`book/html` can be served from any path, such as a project Pages site.

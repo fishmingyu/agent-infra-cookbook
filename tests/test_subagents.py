@@ -127,6 +127,56 @@ def test_a_failed_child_reports_its_error_and_usage():
     report = subagents.wait("agent-1", timeout=5)
     assert report["status"] == "failed" and report["error"].startswith("MaxTurnsExceeded")
     assert subagents.delivered[0]["usage"] == [usage]
+    assert subagents.delivered[0]["turns"] == 1
+
+
+@pytest.mark.parametrize("failure_type", ["api", "partial", "hook"])
+def test_a_failed_child_keeps_completed_turns_in_its_callback_and_delivered_record(failure_type):
+    from agent import Hook
+    from agent.errors import APIConnectionError
+
+    usage = {"prompt_tokens": 3, "completion_tokens": 2}
+    callback_records = []
+
+    class Stop(Hook):
+        def before_request(self, request):
+            if failure_type == "hook" and request.run.turns:
+                raise RuntimeError("hook stopped the child")
+            return request
+
+    def respond(messages, **params):
+        if messages[-1]["role"] == "tool":
+            failure = APIConnectionError("connection lost")
+            if failure_type == "partial":
+                failure.partial = {"usage": {"prompt_tokens": 5}}
+            raise failure
+        return reply(calls=[("missing", {})], usage=usage)
+
+    child = Agent(model="child", hooks=[Stop()])
+    subagents = Subagents([Subagent("general", "d", child)], client=ScriptedClient(respond),
+                          on_finish=callback_records.append)
+    subagents.spawn("general", "T")
+    assert subagents.wait("agent-1", timeout=5)["status"] == "failed"
+    [record] = subagents.delivered
+    assert callback_records == [record]
+    assert record["turns"] == 1
+    assert record["usage"] == [usage] + ([{"prompt_tokens": 5}] if failure_type == "partial" else [])
+    assert [message["role"] for message in record["messages"]] == ["user", "assistant", "tool"]
+
+
+def test_a_child_that_fails_before_its_first_request_keeps_zero_turns():
+    from agent import Hook
+
+    class Stop(Hook):
+        def before_request(self, request):
+            raise ValueError("cannot prepare the first request")
+
+    child = Agent(model="child", hooks=[Stop()])
+    subagents = Subagents([Subagent("general", "d", child)], client=ScriptedClient(scripted()))
+    subagents.spawn("general", "T")
+    assert subagents.wait("agent-1", timeout=5)["status"] == "failed"
+    [record] = subagents.delivered
+    assert record["turns"] == 0 and record["usage"] == []
 
 
 def test_a_child_runs_with_its_parents_context():
@@ -194,6 +244,7 @@ def test_each_way_to_stop_a_child_cancels_it_and_reports_it_once(stop):
         reported = subagents.close()
     [record] = reported
     assert record["status"] == "cancelled" and subagents.running() == [] == subagents.unreported()
+    assert subagents.delivered[0]["turns"] == 1
     assert subagents.close() == []
     if stop == "cancel_agent":
         assert results(record["messages"])["long"] == "stopped early"  # the tool saw the cancel and returned
