@@ -96,8 +96,10 @@ common subset, not every image, JSON, localization or cache feature of these API
 The authoritative references are [TypeSafe System One](https://docs.typesafe.ai/api/system-one),
 [Perplexity Decisions](https://docs.perplexity.ai/api-reference/decisions-post)
 and [OpenAI Decisions](https://developers.openai.com/api/reference/resources/decisions/methods/create).
-Model aliases and preview capabilities change; choose and record the actual
-model build used for evaluation rather than assuming an alias stays fixed.
+Record the requested model and provider-reported name. A returned name can echo
+the request and does not prove the serving build: Perplexity documents this
+explicitly, including possible replacement of retired version IDs. Keep serving
+version evidence when the provider supplies it, and mark it unknown otherwise.
 
 ## Connect it
 
@@ -122,6 +124,32 @@ route = ChoicePolicy(min_probability=0.9, min_margin=0.2).select(result.answers[
 This snippet is a live configuration example, not part of the offline example.
 `TYPESAFE_API_KEY`, `PERPLEXITY_API_KEY` and `OPENAI_API_KEY` belong to their own
 providers; the decision client never reuses `OPENROUTER_API_KEY`.
+
+## Who pays when a cancelled decision finishes?
+
+A decision request has already reached the provider. The host cancels while
+waiting, then receives a complete response with 80 input tokens. The result must
+not release a workflow, but cancellation cannot turn those tokens into zero.
+
+`DecisionClient(on_attempt=ledger.observer(...))` shares the same persistent
+allowance as budgeted chat, summaries and child clients. It admits before HTTP
+and records complete response usage before answer validation or post-I/O
+cancellation. An invalid answer still costs its reported tokens. Missing or
+invalid usage freezes the scope rather than restoring its reservation.
+
+```bash
+uv run python -m examples.30_decision_budget
+```
+
+This always-offline example uses a local HTTP server for all three native
+protocols and a real chat run in the same scope. It then withholds a cancelled
+decision and shows an unknown decision cost preventing a new chat request.
+The token counts are authored fixtures, not vendor measurements.
+
+Use `estimate_decision_input` as a conservative profile when input may be
+repeated for each question. It assumes no sharing and does not add unsupported
+output-cap fields to a native request. Read the [admission and recovery contract](reference/decisions.md#share-native-decision-admission-with-chat)
+and explore the [shared-allowance diagram](../book/learn/shared-budget.html).
 
 ## Calibrate the policy, then test it again
 
@@ -171,12 +199,14 @@ turn untrusted page text into a capability or satisfy a person's approval.
 The client supports text, string choices and ordinal score levels. It checks
 whole native responses and bounds response bytes, refuses redirects and makes
 no implicit retries. It does not offer streaming, multimodal inputs, automatic
-question batching, shared request budgets or durable decision-attempt records.
+question batching or a durable decision-outcome journal. Shared admission and
+usage accounting require an explicit observer bound to the intended scope.
 
 Cancellation is checked before and after I/O; a blocked socket remains bounded
 by its network timeout. A cancelled request may still be billed. Callers must
-account for decision attempts separately from `Run.usage`; the current parent
-`Budget` hook does not reserve or reconcile these calls.
+account for decision attempts separately from `Run.usage`; the run-local
+`Budget` hook does not reserve these calls. The client's shared-ledger observer
+does so before dispatch, without inserting native answers into chat history.
 
 Next: inspect the [wire and failure contracts](reference/decisions.md),
 [swarm composition](agent-swarms.md) and [remaining harness gaps](frontier-harnesses.md).

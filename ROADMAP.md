@@ -95,7 +95,8 @@ Each phase doc's Boundaries section says what it leaves out.
 - [x] Complete answer-space validation, refusal handling and host-owned probability/margin abstention
 - [x] Offline native-format examples and local HTTP tests; coverage, selective error, Brier and ECE reporting
 - [ ] Interactive decision/calibration experiments, multimodal inputs and held-out live-provider evaluation
-- [ ] Durable decision-attempt accounting and shared-budget admission
+- [x] Native decision shared-budget admission and persistent usage accounting, including cancelled and invalid responses
+- [ ] Durable decision outputs, request reconstruction and workflow continuation after restart
 
 ## Frontier harness and swarm work
 
@@ -107,9 +108,18 @@ the target composition without claiming it already exists.
 - [ ] Merge [PR #31](https://github.com/fishmingyu/agent-infra-cookbook/pull/31), which composes the background and prefix summaries around the same complete immutable request snapshot
 - [ ] Persist general task phases and sleep deadlines, with injected-clock and real process-restart tests
 - [ ] Journal child admission, activation outcomes and accepted follow-up messages before dispatch
-- [ ] Reserve and reconcile model, summary, decision and child usage within an explicit shared budget scope: chat/summary/child/retry implementation in [PR #37](https://github.com/fishmingyu/agent-infra-cookbook/pull/37); native decision binding remains open
+- [x] Reserve and reconcile model, summary, decision and child usage within an explicit shared budget scope: [PR #37](https://github.com/fishmingyu/agent-infra-cookbook/pull/37) plus the native decision observer in this change; both remain pending merges
 - [ ] Compose verified dependency readiness with worker claims, cancellation and stale-owner fencing
 - [ ] Persist effective request evidence and failed model attempts for reconstruction after restart
 - [ ] Correlate parent/child/retry traces across processes, with bounded carriers and links for shared work
 - [ ] Add branch-aware context and separate durable steering/follow-up admission contracts
 - [ ] Evaluate swarm topologies against the same single-agent task set and total resource envelope
+
+
+## Next runtime work
+
+- [x] [Compose background and prefix summaries](docs/phase4-context.md#reuse-the-prompt-cache-for-summaries) around the same immutable request snapshot, including fallback usage and cancellation.
+- [x] [Reserve and reconcile model, summary and child-agent usage](docs/reference/shared-budget.md) before dispatch, including HTTP retries, with an explicit shared budget scope.
+- [x] [Bind native decision API clients](docs/reference/decisions.md#share-native-decision-admission-with-chat) to the same shared reservation and usage-observation protocol.
+- [ ] Add durable scheduled resumptions and task phases with an injected clock and real process-restart tests.
+- [ ] Journal child-task admission and outcomes so recovery distinguishes known completion from an unknown external effect.

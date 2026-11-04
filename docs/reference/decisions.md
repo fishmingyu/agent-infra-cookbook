@@ -12,10 +12,11 @@ Read [Phase 17](../phase17-decisions.md) for the teaching path and executable ex
 | `Question(name, kind, instructions, choices={}, levels=())` | Trusted question configuration. Kind is predicate, choice or score. Choice needs at least two named options; score needs at least two distinct ordered levels. Names must be unique within a request. |
 | `decision_request(provider, model, state, questions)` | Encode the common text-only subset into a native request dict; no network call. Provider is jev, pplx or openai. Empty model, empty questions, duplicate names or unsupported provider raise ValueError. |
 | `parse_decision(text, provider, questions)` | Require every named answer exactly once, the expected type and a consistent full distribution. Return Decision, or raise a shared API/ExtractionError. |
-| `DecisionClient(provider, model, api_key=None, endpoint=None, timeout=30, max_response_bytes=1000000)` | Explicit model; provider-specific credential and full endpoint defaults. HTTP(S) only, no embedded credentials or fragments; no redirects. Timeout bounds individual network waits, not total elapsed time. |
+| `DecisionClient(provider, model, api_key=None, endpoint=None, timeout=30, max_response_bytes=1000000, on_attempt=None)` | Explicit model; provider-specific credential and full endpoint defaults. HTTP(S) only, no embedded credentials or fragments; no redirects. Observer admission before dispatch; timeout bounds individual waits, not total elapsed time. |
 | `client.decide(state, questions, cancel=None)` | One JSON POST with no automatic retry; return Decision. Cancellation is cooperative before/after network I/O. No background thread or session write. |
 | `ChoicePolicy(min_probability=0.9, min_margin=0.2, fallback='review')` | Host configuration; select a validated choice only if its top probability and top-minus-runner-up margin pass. Ties and refusals abstain. No tool dispatch or permission change. |
 | `evaluate_choices(samples, policy, bins=10)` | Nonempty labeled `(Answer, truth)` pairs; return counts, coverage, accuracy, selective error, Brier and ECE. Uses answered examples for calibration and all examples for coverage/accuracy. |
+| `estimate_decision_input(body)` | Conservative native-body estimate, repeating shared evidence per question. No assumption of input sharing, tokenization or cache discounts. |
 
 Question objects and caller-owned configuration must remain unchanged while a
 request is in flight. The parser is the trust boundary for provider output;
@@ -23,11 +24,17 @@ the policy consumes validated Answer objects and does not type-check them again.
 
 ## Canonical result
 
-`Decision` retains the actual answering `model`, `answers` keyed by question
+`Decision` retains the provider-reported `model` name, `answers` keyed by question
 name, the provider's `usage` object or `None`, and `raw` JSON data. Missing usage
 means unknown. Cache read/write tokens inside input usage must not be added a
 second time to a provider's total. This module does not normalize billing units
 or inject decision usage into a generative `Run`.
+
+A returned name is not an attestation of the serving build. Perplexity's
+[model-name contract](https://docs.perplexity.ai/docs/decisions/quickstart#model-names)
+states that it echoes the requested name, and that retired version IDs may
+route to replacement models. Record requested configuration and provider-reported
+names separately from any independently verified serving-version evidence.
 
 Each Answer has `name`, `kind`, `value`, `probabilities`, optional `confidence`
 and `refused`. Predicate value is a float `P(true)`; choice value is a string;
@@ -94,9 +101,54 @@ ExtractionError. When a parsed response has usage but invalid answers,
 
 A cancellation before dispatch sends nothing. A cancellation observed after
 the request prevents the result from releasing a workflow. It cannot establish
-whether the provider billed the attempt. There is no implicit retry, durable
-attempt ledger or exactly-once API guarantee. Host applications must decide
-how to persist, reconcile and retry such attempts.
+whether the provider billed the attempt. There is no implicit retry or
+exactly-once API guarantee. A configured observer records any complete usage
+before post-I/O cancellation withholds the result. It retains uncertainty when
+the body cannot be read or usage is missing or invalid.
+Cancellation is checked again after admission, immediately before HTTP. If that
+check stops a request whose reservation was already marked active, the ledger
+retains uncertainty for explicit host reconciliation. It does not invent a
+provider zero-usage response.
+Bounded or incompletely framed HTTP error bodies keep their original excerpt,
+with explicit partial usage; a parseable prefix cannot release the reservation.
+
+## Share native decision admission with chat
+
+```python
+from agent.ext.budget import TokenLedger
+from agent.ext.decisions import estimate_decision_input
+from agent.model.decisions import DecisionClient
+
+ledger = TokenLedger('tokens.db', 'support-job', 50_000)
+client = DecisionClient('pplx', 'pplx-decider-v1.2', on_attempt=ledger.observer(
+    'pplx/route', estimate=estimate_decision_input, reserve_output=32,
+))
+```
+
+Bind chat, summary and child clients to this same ledger scope. A separate
+DecisionClient has a separate observer binding; passing a budgeted chat client
+to Agent does not cover an unrelated decision call automatically.
+
+The callback sees a copy of the native body, without credentials. Admission
+failure prevents HTTP. Each admitted request is accounted once even when its
+answers fail validation or a cancelled response is withheld. Valid usage in an
+HTTP error body is charged; an unreadable response, missing usage or invalid
+counts retain uncertainty. That uncertainty prevents the next chat or decision
+request from using the same scope until trusted host reconciliation.
+
+`estimate_decision_input` repeats the entire input and each question separately.
+This is intentionally conservative: Perplexity documents repeated input for
+independent Flash questions and split question groups; shared input can be
+counted less often on other paths. The estimate does not infer grouping, cache
+discounts, provider tokenization or currency. `reserve_output` is an extra
+estimate, not a wire output-cap field. Actual input and output token counts are
+recorded even when a provider's output pricing is zero. See the
+[shared-ledger contract](shared-budget.md) and [offline HTTP example](../../examples/30_decision_budget.py).
+
+The ledger persists admission and usage state, not complete decision outputs,
+request reconstruction or workflow continuation. After a process crash, recover
+the active receipt as uncertain; do not replay the API call merely because its
+caller died. A durable decision-outcome journal remains separate work.
 
 ## Evaluation boundaries
 

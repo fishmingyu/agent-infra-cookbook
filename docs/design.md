@@ -35,13 +35,13 @@ flowchart TD
 
 Arrows show imports and calls. Nothing calls up: the loop learns about storage
 and compaction only through the hooks the runtime passes it (`on_messages`,
-`prepare`, `recheck`, `inbox`, and a session's `checkpoint`), and the runtime learns about subagents only through its
+`prepare`, `recheck`, `overflow`, `inbox`, and a session's `checkpoint`), and the runtime learns about subagents only through its
 tools and its `inbox`.
 
 | Layer | Owns | Source |
 | --- | --- | --- |
 | Vocabulary | Error types; conversation entries (`notice`, `compaction`) and how they become chat messages; the shared HTTP opener and error map | [errors.py](../agent/errors.py), [messages.py](../agent/messages.py), [http.py](../agent/http.py) |
-| Model | HTTP requests and retries, response extraction, SSE accumulation, `respond()`, and separate native typed-decision transport and validation | [model/](../agent/model/) |
+| Model | HTTP requests and retries, per-attempt observation, response extraction, SSE accumulation, `respond()`, and separate native typed-decision transport and validation | [model/](../agent/model/) |
 | Tools | Schemas, approval, argument decoding and bounded results; the web tools and their address checks; `run_command` and its sandboxes | [tools/](../agent/tools/) |
 | MCP | The protocol client: the handshake, requests matched by id, timeouts, cancellation and restarts; the stdio and Streamable HTTP transports; OAuth; `.mcp.json`; a server's tools as registry tools, kept current, its resources and prompts | [mcp/](../agent/mcp/) |
 | Context | Validated conversation storage, and the view the model is sent, with summaries of older turns | [context/](../agent/context/) |
@@ -117,6 +117,12 @@ retained messages without deleting the stored conversation. The runtime then
 adds its system prompt. Sessions currently omit configuration and failed model
 attempts, so a saved session is not a complete audit of every request.
 
+An automatic summary may reuse a frozen request prefix while running on a
+background thread. Its messages and tool schemas are copied before dispatch;
+only the session's caller stores the resulting marker. Prefix and fallback
+usage belongs to the first collecting run once, and survives a failed store
+without another provider request. A cancelled wait leaves that summary pending.
+
 Run the [observation recipe](recipes/observe-and-store.md) to see these views
 change during the same offline task.
 
@@ -150,7 +156,10 @@ change during the same offline task.
    history, the result and errors hold what happened, and the next request is
    built from them again. Tool hooks change history only as the result of the
    call they refused or rewrote. Hooks observe the current run's cancellation
-   event, including when a child inherited the parent's thread context.
+   event, including when a child inherited the parent's thread context. The loop
+   checks cancellation after request preparation and before dispatch, including
+   an overflow retry. A cancelled summary wait retains even an already finished
+   pending result for later collection.
 
 The checks are in [test_loop.py](../tests/test_loop.py),
 [test_loop_stream.py](../tests/test_loop_stream.py),
@@ -215,20 +224,39 @@ start a child run with its own hooks and record when background orchestration is
 | Capabilities | Trusted context chooses authority; argument checks precede effects; provenance is not enforcement |
 | Evaluation | Run-local audit, JSON environment snapshots after cleanup, independent graders and explicit usage estimates |
 | Decisions | Native text-only closed questions in the model layer; host-owned choice abstention and labeled evaluation in the extension layer; no implicit dispatch or grant of authority |
+| Shared allowance | SQLite scope, atomic pre-dispatch reservations, cumulative usage lower bounds and revision-fenced host reconciliation; [budget.py](../agent/ext/budget.py) |
 
 `Run.audit` contains control metadata separate from context/history. Model-visible
 conversation batches remain complete. Trial records may retain this audit and
 application-observed environment state; grader errors remain errors. A stable
-configuration-prefix hash does not prove provider cache use. Parent-invocation
-budgets include known summary usage, not unresolved children or earlier processes.
+configuration-prefix hash does not prove provider cache use. The run-local
+`Budget` hook includes known summaries but not unresolved children or earlier
+processes. `TokenLedger` instead owns a persistent scope shared by explicitly
+bound clients. The model layer's `on_attempt` callback admits each physical
+dispatch, including retries, without importing budget policy. Raw request
+messages and keys do not enter the ledger. Summary usage is charged when its
+request finishes, independently of later collection into `Run.compactions`.
+Native decision clients bind the same observer explicitly. Complete raw usage
+is recorded before answer validation or post-I/O cancellation; a malformed
+answer does not erase token use. A truncated HTTP error excerpt cannot establish
+final usage, even if its prefix is valid JSON. The vocabulary's bounded request
+also limits refused redirect bodies without forwarding credentials.
+
+An unstarted reservation may be released; started or incomplete requests retain
+uncertainty until trusted host reconciliation. Streaming observations persist
+their highest valid lower bound; contradictory reports cannot reduce it. Host
+recovery advances the receipt revision before any new resolution. Receipt
+fencing protects the ledger, not an already running provider. Admission uses
+estimates, so actual usage above a reservation remains recorded in full.
 
 The [decision client](../agent/model/decisions.py) has its own native request and
 result vocabulary. It is not a `ModelClient` pretending a closed decision is a
 generated assistant response. [ChoicePolicy](../agent/ext/decisions.py) consumes
 validated answers and returns a route or explicit review fallback; existing
 capability checks and approval still precede effects. Decision usage stays on
-its `Decision`, separate from generative `Run.usage`. Durable attempt recording,
-shared reservations and live calibration remain explicit roadmap work.
+its `Decision`, separate from generative `Run.usage`; shared admission and token
+accounting live in the bound ledger. Durable decision results, full request
+reconstruction and live calibration remain explicit roadmap work.
 
 ## Lessons from DSH and Pi
 

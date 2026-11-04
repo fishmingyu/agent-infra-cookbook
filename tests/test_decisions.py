@@ -2,12 +2,17 @@
 
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import subprocess
+import sys
 import threading
 
 import pytest
 
-from agent.errors import APIStatusError, AuthenticationError, Cancelled, ConfigError, ExtractionError, RateLimitError
-from agent.ext.decisions import ChoicePolicy, evaluate_choices
+from agent import Agent, ScriptedClient
+from agent.errors import (APIStatusError, AuthenticationError, Cancelled, ConfigError, ExtractionError, RateLimitError,
+                          TokenBudgetExceeded)
+from agent.ext.budget import TokenLedger
+from agent.ext.decisions import ChoicePolicy, estimate_decision_input, evaluate_choices
 from agent.model.decisions import DecisionClient, Question, decision_request, parse_decision
 
 
@@ -168,9 +173,12 @@ def decision_server():
             self.send_response(state['status'])
             for key, value in state['headers'].items():
                 self.send_header(key, value)
-            self.send_header('Content-Length', str(len(state['body'])))
+            self.send_header('Content-Length', str(state.get('content_length', len(state['body']))))
             self.end_headers()
-            self.wfile.write(state['body'])
+            try:
+                self.wfile.write(state['body'])
+            except BrokenPipeError:
+                pass  # a crash test deliberately kills a client while the response is held
 
         def log_message(self, *args):
             pass
@@ -243,3 +251,264 @@ def test_cancelled_inflight_decision_cannot_release_an_action(decision_server):
     with pytest.raises(Cancelled):
         DecisionClient('openai', 'm', api_key='k', endpoint=endpoint).decide('x', QUESTIONS, cancel=cancel)
     assert len(server['requests']) == 1
+
+
+@pytest.mark.parametrize('provider', ['jev', 'pplx', 'openai'])
+def test_native_decisions_and_chat_charge_one_scope_without_rewriting_the_payload(decision_server, tmp_path, provider):
+    from examples._offline import budget_chat
+    endpoint, server = decision_server
+    data = reply(provider)
+    data['usage'] = {'input_tokens': 80, 'output_tokens': 3, 'input_tokens_details': {'cached_tokens': 40}}
+    server['body'] = json.dumps(data).encode()
+    ledger = TokenLedger(tmp_path / 'tokens.db', 'job', 2000)
+    parent = Agent(model='chat', client=ScriptedClient(budget_chat(20, 'Ready.'),
+                   on_attempt=ledger.observer('parent', estimate=lambda body: 0)))
+    parent.run('Prepare.', max_tokens=100)
+    result = DecisionClient(provider, 'requested-model', endpoint=endpoint, api_key='provider-secret',
+        on_attempt=ledger.observer(provider, estimate=estimate_decision_input)).decide('Duplicate charge.', QUESTIONS)
+    assert result.usage == data['usage']
+    assert ledger.snapshot()['spent'] == 103 and ledger.snapshot()['held'] == 0
+    assert [row['label'] for row in ledger.attempts()] == ['parent', provider]
+    assert server['requests'][0][2] == decision_request(provider, 'requested-model', 'Duplicate charge.', QUESTIONS)
+    assert 'provider-secret' not in json.dumps(ledger.attempts()) + json.dumps(ledger.events())
+
+
+@pytest.mark.parametrize('provider', ['jev', 'pplx', 'openai'])
+def test_native_admission_failure_prevents_http_and_creates_no_attempt(decision_server, tmp_path, provider):
+    endpoint, server = decision_server
+    ledger = TokenLedger(tmp_path / 'tokens.db', 'job', 10)
+    client = DecisionClient(provider, 'm', endpoint=endpoint, api_key='k', on_attempt=ledger.observer(provider))
+    with pytest.raises(TokenBudgetExceeded):
+        client.decide('text', QUESTIONS)
+    assert server['requests'] == [] and ledger.attempts() == []
+
+
+@pytest.mark.parametrize('provider', ['jev', 'pplx', 'openai'])
+def test_native_pre_cancel_does_not_admit_but_post_io_cancel_keeps_complete_usage(decision_server, tmp_path, provider):
+    endpoint, server = decision_server
+    server['body'] = json.dumps(reply(provider)).encode()
+    ledger = TokenLedger(tmp_path / 'tokens.db', 'job', 2000)
+    client = DecisionClient(provider, 'm', endpoint=endpoint, api_key='k', on_attempt=ledger.observer(provider))
+    cancel = threading.Event()
+    cancel.set()
+    with pytest.raises(Cancelled):
+        client.decide('text', QUESTIONS, cancel=cancel)
+    assert server['requests'] == [] and ledger.attempts() == []
+    cancel.clear()
+    server['on_request'] = cancel.set
+    with pytest.raises(Cancelled):
+        client.decide('text', QUESTIONS, cancel=cancel)
+    assert len(server['requests']) == 1 and ledger.snapshot()['spent'] == 80
+    assert ledger.snapshot()['held'] == 0 and ledger.attempts()[0]['state'] == 'settled'
+
+
+@pytest.mark.parametrize('provider', ['jev', 'pplx', 'openai'])
+def test_invalid_native_answers_still_charge_complete_usage(decision_server, tmp_path, provider):
+    endpoint, server = decision_server
+    data = reply(provider)
+    data['answers'] = [] if provider == 'openai' else {}
+    server['body'] = json.dumps(data).encode()
+    ledger = TokenLedger(tmp_path / 'tokens.db', 'job', 2000)
+    client = DecisionClient(provider, 'm', endpoint=endpoint, api_key='k', on_attempt=ledger.observer(provider))
+    with pytest.raises(ExtractionError) as failed:
+        client.decide('text', QUESTIONS)
+    assert failed.value.partial == {'usage': data['usage']}
+    assert ledger.snapshot()['spent'] == 80 and ledger.snapshot()['held'] == 0
+
+
+@pytest.mark.parametrize('provider', ['jev', 'pplx', 'openai'])
+@pytest.mark.parametrize('usage', [None, {'input_tokens': True, 'output_tokens': 0}])
+def test_unknown_native_usage_blocks_a_subsequent_chat_request(decision_server, tmp_path, provider, usage):
+    endpoint, server = decision_server
+    data = reply(provider)
+    data['usage'] = usage
+    server['body'] = json.dumps(data).encode()
+    ledger = TokenLedger(tmp_path / 'tokens.db', 'job', 2000)
+    result = DecisionClient(provider, 'm', endpoint=endpoint, api_key='k',
+                            on_attempt=ledger.observer(provider)).decide('text', QUESTIONS)
+    assert result.answers['route'].value == 'billing' and result.usage == usage
+    assert ledger.snapshot()['uncertain'] == 1 and ledger.snapshot()['held'] > 0
+    chat = ScriptedClient(lambda **params: pytest.fail('uncertain usage must prevent dispatch'),
+                          on_attempt=ledger.observer('parent'))
+    with pytest.raises(ConfigError, match='unresolved'):
+        Agent(model='chat', client=chat).run('continue')
+
+
+@pytest.mark.parametrize('provider', ['jev', 'pplx', 'openai'])
+@pytest.mark.parametrize('usage', [None, {'input_tokens': 7, 'output_tokens': 1}])
+def test_native_http_error_usage_is_accounted_without_implicit_retry(decision_server, tmp_path, provider, usage):
+    endpoint, server = decision_server
+    server.update(status=503, body=json.dumps({'error': {'message': 'busy'}, 'usage': usage}).encode())
+    ledger = TokenLedger(tmp_path / 'tokens.db', 'job', 2000)
+    client = DecisionClient(provider, 'm', endpoint=endpoint, api_key='k', on_attempt=ledger.observer(provider))
+    with pytest.raises(APIStatusError):
+        client.decide('text', QUESTIONS)
+    assert len(server['requests']) == 1
+    row, = ledger.attempts()
+    assert row['state'] == ('settled' if usage else 'uncertain')
+    assert ledger.snapshot()['spent'] == (8 if usage else 0)
+
+
+@pytest.mark.parametrize('body,limit', [(b'bad json', 100), (b'\xff', 100), (b'x' * 101, 100),
+    (b'{"usage":{"input_tokens":900,"input_tokens":0,"output_tokens":0}}', 100)])
+def test_unreadable_native_usage_retains_a_reservation(decision_server, tmp_path, body, limit):
+    endpoint, server = decision_server
+    server['body'] = body
+    ledger = TokenLedger(tmp_path / 'tokens.db', 'job', 2000)
+    client = DecisionClient('openai', 'm', endpoint=endpoint, api_key='k', max_response_bytes=limit,
+                            on_attempt=ledger.observer('decision'))
+    with pytest.raises(ExtractionError):
+        client.decide('text', QUESTIONS)
+    assert ledger.snapshot()['uncertain'] == 1 and ledger.snapshot()['held'] > 0
+
+
+def test_refused_native_answer_is_not_a_free_request(decision_server, tmp_path):
+    endpoint, server = decision_server
+    data = reply('openai')
+    data['answers'][1] = {'name': 'route', 'type': 'refusal'}
+    server['body'] = json.dumps(data).encode()
+    ledger = TokenLedger(tmp_path / 'tokens.db', 'job', 2000)
+    result = DecisionClient('openai', 'm', endpoint=endpoint, api_key='k',
+                            on_attempt=ledger.observer('decision')).decide('text', QUESTIONS)
+    assert ChoicePolicy().select(result.answers['route']) == 'review'
+    assert ledger.snapshot()['spent'] == 80 and ledger.snapshot()['held'] == 0
+
+
+@pytest.mark.parametrize('provider', ['jev', 'pplx', 'openai'])
+def test_decision_input_estimate_includes_each_questions_repeated_evidence(provider):
+    short = decision_request(provider, 'm', 'tiny state', QUESTIONS)
+    long = decision_request(provider, 'm', 'large state ' * 100, QUESTIONS)
+    one = decision_request(provider, 'm', 'large state ' * 100, QUESTIONS[:1])
+    assert estimate_decision_input(long) > estimate_decision_input(short)
+    assert estimate_decision_input(long) > 2 * estimate_decision_input(one)
+
+
+@pytest.mark.parametrize('provider', ['jev', 'pplx', 'openai'])
+def test_inflight_native_reservation_blocks_a_concurrent_chat_dispatch(decision_server, tmp_path, provider):
+    from examples._offline import budget_chat
+    endpoint, server = decision_server
+    server['body'] = json.dumps(reply(provider)).encode()
+    started, release, results = threading.Event(), threading.Event(), []
+
+    def hold():
+        started.set()
+        assert release.wait(5)
+
+    server['on_request'] = hold
+    ledger = TokenLedger(tmp_path / 'tokens.db', 'job', 800)
+    native = DecisionClient(provider, 'm', endpoint=endpoint, api_key='k',
+                            on_attempt=ledger.observer(provider, estimate=lambda body: 0, reserve_output=500))
+    worker = threading.Thread(target=lambda: results.append(native.decide('text', QUESTIONS)))
+    worker.start()
+    parent = Agent(model='chat', client=ScriptedClient(budget_chat(20, 'Done.'),
+                   on_attempt=ledger.observer('parent', estimate=lambda body: 0)))
+    try:
+        assert started.wait(5) and ledger.snapshot()['held'] == 500
+        with pytest.raises(TokenBudgetExceeded):
+            parent.run('work', max_tokens=500)
+    finally:
+        release.set()
+        worker.join(5)
+    assert not worker.is_alive() and len(results) == 1
+    parent.run('work', max_tokens=500)
+    assert ledger.snapshot()['spent'] == 100 and ledger.snapshot()['held'] == 0
+
+
+def test_native_process_crash_keeps_the_admitted_attempt_uncertain(decision_server, tmp_path):
+    endpoint, server = decision_server
+    started, release = threading.Event(), threading.Event()
+
+    def hold():
+        started.set()
+        assert release.wait(10)
+
+    server['on_request'] = hold
+    ledger = TokenLedger(tmp_path / 'tokens.db', 'job', 1000)
+    program = '''
+import sys
+from agent.ext.budget import TokenLedger
+from agent.model.decisions import DecisionClient, Question
+ledger = TokenLedger(sys.argv[1], 'job', 1000)
+client = DecisionClient('openai', 'm', endpoint=sys.argv[2], api_key='fixture',
+                        on_attempt=ledger.observer('child'))
+client.decide('text', [Question('route', 'choice', 'Route?', choices={'a':'A','b':'B'})])
+'''
+    worker = subprocess.Popen([sys.executable, '-c', program, ledger.path, endpoint],
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        assert started.wait(5)
+        worker.kill()
+        worker.communicate(timeout=5)
+        row, = ledger.attempts()
+        assert row['state'] == 'active' and ledger.snapshot()['held'] > 0
+        ledger.recover(row['id'], row['revision'], actor='host', reason='process died while awaiting decision')
+        with pytest.raises(ConfigError, match='unresolved'):
+            ledger.reserve(1, label='retry')
+    finally:
+        release.set()
+        if worker.poll() is None:
+            worker.kill()
+            worker.communicate(timeout=5)
+
+
+@pytest.mark.parametrize('trailing', [b'', b'not-part-of-the-json' * 50], ids=['complete', 'truncated'])
+def test_bounded_http_error_prefix_cannot_fabricate_complete_zero_usage(decision_server, tmp_path, trailing):
+    endpoint, server = decision_server
+    prefix = b'{"usage":{"input_tokens":0,"output_tokens":0}}'
+    server.update(status=503, body=prefix + trailing)
+    ledger = TokenLedger(tmp_path / 'tokens.db', 'job', 2000)
+    client = DecisionClient('openai', 'm', endpoint=endpoint, api_key='k', max_response_bytes=len(prefix),
+                            on_attempt=ledger.observer('decision'))
+    with pytest.raises(APIStatusError) as failed:
+        client.decide('text', QUESTIONS)
+    assert failed.value.status == 503 and len(failed.value.body.encode()) <= len(prefix)
+    row, = ledger.attempts()
+    assert row['state'] == ('uncertain' if trailing else 'settled')
+    assert ledger.snapshot()['uncertain'] == int(bool(trailing))
+    assert bool(ledger.snapshot()['held']) is bool(trailing)
+
+
+@pytest.mark.parametrize('provider', ['jev', 'pplx', 'openai'])
+def test_cancellation_during_native_admission_prevents_http(decision_server, tmp_path, provider):
+    endpoint, server = decision_server
+    server['body'] = json.dumps(reply(provider)).encode()
+    ledger = TokenLedger(tmp_path / 'tokens.db', 'job', 2000)
+    cancel = threading.Event()
+    admit = ledger.observer(provider)
+
+    def observer(body):
+        receipt = admit(body)
+        cancel.set()  # a host admission callback may block long enough for cancellation
+        return receipt
+
+    client = DecisionClient(provider, 'm', endpoint=endpoint, api_key='k', on_attempt=observer)
+    with pytest.raises(Cancelled):
+        client.decide('text', QUESTIONS, cancel=cancel)
+    assert server['requests'] == [] and ledger.snapshot()['spent'] == 0
+    assert ledger.snapshot()['uncertain'] == 1
+
+
+def test_a_redirect_body_cannot_bypass_the_native_response_limit(decision_server, tmp_path):
+    endpoint, server = decision_server
+    server.update(status=307, body=b'x' * 10000, headers={'Location': endpoint + '/unexpected'})
+    ledger = TokenLedger(tmp_path / 'tokens.db', 'job', 2000)
+    client = DecisionClient('openai', 'm', endpoint=endpoint, api_key='k', max_response_bytes=10,
+                            on_attempt=ledger.observer('decision'))
+    with pytest.raises(APIStatusError) as failed:
+        client.decide('text', QUESTIONS)
+    assert failed.value.status == 307 and failed.value.body == 'x' * 10
+    assert len(server['requests']) == 1 and ledger.snapshot()['uncertain'] == 1
+
+
+@pytest.mark.parametrize('status', [200, 503])
+def test_incomplete_http_framing_cannot_claim_complete_native_usage(decision_server, tmp_path, status):
+    from agent.errors import APIConnectionError
+    endpoint, server = decision_server
+    body = json.dumps(reply('openai')).encode() if status == 200 else b'{"usage":{"input_tokens":0,"output_tokens":0}}'
+    server.update(status=status, body=body, content_length=len(body) + 100)
+    ledger = TokenLedger(tmp_path / 'tokens.db', 'job', 2000)
+    client = DecisionClient('openai', 'm', endpoint=endpoint, api_key='k', max_response_bytes=len(body) + 200,
+                            on_attempt=ledger.observer('decision'))
+    with pytest.raises(APIConnectionError if status == 200 else APIStatusError):
+        client.decide('text', QUESTIONS)
+    assert ledger.snapshot()['uncertain'] == 1 and ledger.snapshot()['held'] > 0

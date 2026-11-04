@@ -284,3 +284,35 @@ def test_decision_example_normalizes_native_responses_and_abstains_before_the_sp
         'fixture coverage: 0.33; selective error: 0.00\n'
         'specialist: Check the two ledger entries before requesting a refund.\n'
         'refund effects: 0; fixture results do not measure a live decision model\n')
+
+
+def test_compaction_example_keeps_working_while_a_frozen_prefix_is_summarized(capsys):
+    runpy.run_module('examples.28_compaction', run_name='__main__')
+    assert capsys.readouterr().out == (
+        'second answer while summary pending: second answer\n'
+        'stored while idle: True\n'
+        'summary kept first request prefix: True\n'
+        'later messages kept whole: 2\n'
+        'cache hits: not measured; idle application does not report summary usage on a run.\n')
+
+
+def test_shared_budget_example_uses_real_child_loops_and_keeps_unknown_cost(capsys):
+    runpy.run_module('examples.29_shared_budget', run_name='__main__')
+    assert capsys.readouterr().out == (
+        'child b blocked before dispatch: True\n'
+        'after child a: 100 spent; 0 held\n'
+        'new child b attempt: completed\n'
+        'stream usage: uncertain\n'
+        'unknown cost blocks otherwise affordable requests: True\n'
+        'after reconciliation: 360 spent; 440 available\n')
+
+
+def test_native_decision_budget_example_shares_chat_usage_and_accounts_cancelled_answers(capsys):
+    runpy.run_module('examples.30_decision_budget', run_name='__main__')
+    assert capsys.readouterr().out == (
+        'jev: billing; shared spent=100\n'
+        'pplx: billing; shared spent=180\n'
+        'openai: billing; shared spent=260\n'
+        'cancelled reply withheld; shared spent=340\n'
+        'unknown decision usage blocks chat: True\n'
+        'after host reconciliation: 430\n')

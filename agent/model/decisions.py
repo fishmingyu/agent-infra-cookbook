@@ -11,10 +11,9 @@ import math
 import os
 from typing import Iterable
 from urllib.parse import urlsplit
-from urllib.request import Request
-
-from agent.errors import Cancelled, ConfigError, ExtractionError
-from agent.http import USER_AGENT, opener, translate_errors
+from agent.errors import APIConnectionError, Cancelled, ConfigError, ExtractionError
+from agent.http import USER_AGENT, BoundedRequest, opener, translate_errors
+from agent.model.attempts import AttemptObserver, observed_call
 from agent.model.extract import check_error
 
 
@@ -62,7 +61,7 @@ class Answer:
 
 @dataclass
 class Decision:
-    """All answers keyed by their question names, actual model identity, unmodified usage and raw provider data."""
+    """Named answers, provider-reported model name, unmodified usage and raw data; not build attestation."""
 
     model: str
     answers: dict[str, Answer]
@@ -218,14 +217,18 @@ def parse_decision(text: str, provider: str, questions: Iterable[Question]) -> D
 class DecisionClient:
     """Send one text-only decision request over HTTP; no automatic retries or streaming.
 
-    `provider` is jev, pplx or openai; `model` is explicit so a pinned evaluation stays pinned.
+    `provider` is jev, pplx or openai; `model` records the requested configuration.
+    Serving-version guarantees depend on the provider; a returned name may only echo the requested alias.
     `endpoint` overrides the full URL, including its path. Authentication uses the provider's environment
     variable unless `api_key` is given. Redirects are refused. API/parse failures use shared APIError types.
     A cancel event is checked before and after I/O; it cannot abort a blocked socket before its timeout.
+    `on_attempt` admits the native body before dispatch and records response usage
+    before answer validation or post-I/O cancellation. It sees no authentication key.
     """
 
     def __init__(self, provider: str, model: str, *, api_key: str | None = None, endpoint: str | None = None,
-                 timeout: float = 30, max_response_bytes: int = 1_000_000):
+                 timeout: float = 30, max_response_bytes: int = 1_000_000,
+                 on_attempt: AttemptObserver | None = None):
         if provider not in PROVIDERS:
             raise ValueError('unknown decision provider')
         if not model or not math.isfinite(timeout) or timeout <= 0 or max_response_bytes < 1:
@@ -236,12 +239,14 @@ class DecisionClient:
         if url.scheme not in ('http', 'https') or not url.netloc or url.username or url.password or url.fragment:
             raise ConfigError('decision endpoint must be an HTTP(S) URL without credentials or a fragment')
         self.timeout, self.max_response_bytes = timeout, max_response_bytes
+        self.on_attempt = on_attempt
 
     def decide(self, state: str, questions: Iterable[Question], *, cancel=None) -> Decision:
         """Evaluate the questions together; cancellation raises Cancelled and never fabricates an answer.
 
-        The returned Decision owns response usage. A cancelled response may still have been billed;
-        the application must reconcile such attempts separately from generative Run usage.
+        The returned Decision owns response usage. An observer accounts even a
+        cancelled or unusable response independently of generative Run usage.
+        Missing or incomplete usage must not be treated as zero by the observer.
         """
         questions = list(questions)
         body = decision_request(self.provider, self.model, state, questions)
@@ -250,16 +255,29 @@ class DecisionClient:
             raise ConfigError(f'{PROVIDERS[self.provider][1]} is not set')
         if cancel is not None and cancel.is_set():
             raise Cancelled('cancelled before a decision request')
-        request = Request(self.endpoint, data=json.dumps(body, allow_nan=False).encode(), method='POST',
+        request = BoundedRequest(self.endpoint, data=json.dumps(body, allow_nan=False).encode(), method='POST',
+            max_error_bytes=self.max_response_bytes,
             headers={'Authorization': f'Bearer {key}', 'Content-Type': 'application/json', 'User-Agent': USER_AGENT})
-        with translate_errors(max_error_bytes=self.max_response_bytes), opener.open(request, timeout=self.timeout) as r:
-            raw = r.read(self.max_response_bytes + 1)
-        if len(raw) > self.max_response_bytes:
-            raise ExtractionError('decision response exceeds the byte limit')
-        try:
-            result = parse_decision(raw.decode('utf-8'), self.provider, questions)
-        except UnicodeDecodeError:
-            raise ExtractionError('decision response is not UTF-8') from None
+        def dispatch():
+            if cancel is not None and cancel.is_set():
+                raise Cancelled('cancelled before decision I/O after admission; reconcile the reservation')
+            with (
+                translate_errors(max_error_bytes=self.max_response_bytes),
+                opener.open(request, timeout=self.timeout) as r,
+            ):
+                raw = r.read(self.max_response_bytes + 1)
+                remaining = r.length
+            if len(raw) > self.max_response_bytes:
+                raise ExtractionError('decision response exceeds the byte limit')
+            if remaining:
+                raise APIConnectionError('decision response ended before its promised Content-Length')
+            try:
+                return raw.decode('utf-8')
+            except UnicodeDecodeError:
+                raise ExtractionError('decision response is not UTF-8') from None
+
+        raw = observed_call(dispatch, body, self.on_attempt)
+        result = parse_decision(raw, self.provider, questions)
         if cancel is not None and cancel.is_set():
             raise Cancelled('cancelled after a decision request; reconcile the billed attempt')
         return result

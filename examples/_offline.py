@@ -349,3 +349,46 @@ def decision_reply(provider, probability):
         answers = [{'name': 'route', **answer}]
     return json.dumps({'model': f'{provider}-fixture', 'answers': answers,
                        'usage': {'input_tokens': 80, 'output_tokens': 0}})
+
+
+def compaction_chat(started, release, requests):
+    """Hold an authored summary while the real runtime completes a second conversation turn."""
+    from agent.context.compaction import SUMMARY_PROMPT
+
+    turns = iter([("one " * 100, {"prompt_tokens": 400, "completion_tokens": 200}),
+                  ("second answer", {"prompt_tokens": 10, "completion_tokens": 2})])
+
+    def respond(messages, **options):
+        requests.append(json.loads(json.dumps({"messages": messages, **options})))
+        is_prefix = messages[-1]["content"].startswith("Stop working on the task for this one reply")
+        is_transcript = messages[0] == {"role": "system", "content": SUMMARY_PROMPT}
+        if is_prefix or is_transcript:
+            started.set()
+            if not release.wait(5):
+                raise RuntimeError("offline summary was not released")
+            text, usage = "Short summary.", {"prompt_tokens": 7, "completion_tokens": 2}
+        else:
+            text, usage = next(turns)
+        return json.dumps({"model": "offline", "choices": [{"message": {"role": "assistant", "content": text},
+                           "finish_reason": "stop"}], "usage": usage})
+    return respond
+
+
+def budget_chat(tokens, answer, *, gate=None):
+    """Authored usage for a real agent loop; an optional event pair holds one request in flight."""
+    def respond(**options):
+        if gate is not None:
+            started, release = gate
+            started.set()
+            if not release.wait(5):
+                raise RuntimeError('offline model request was not released')
+        return json.dumps({'model': 'offline', 'choices': [{'message': {'role': 'assistant', 'content': answer},
+            'finish_reason': 'stop'}], 'usage': {'prompt_tokens': tokens - 1, 'completion_tokens': 1,
+                                               'total_tokens': tokens}})
+    return respond
+
+
+def budget_stream(**options):
+    """Known partial usage followed by a dropped stream, with no terminal event."""
+    return iter(['data: ' + json.dumps({'choices': [{'index': 0, 'delta': {'content': 'partial'}}],
+                                       'usage': {'total_tokens': 30}}), ''])

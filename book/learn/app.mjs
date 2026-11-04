@@ -259,6 +259,7 @@ function home() {
           Trace the interfaces, follow the feedback, and understand who owns each decision.<br />Then change a condition
           and test your prediction.
         </p>
+        <p><a href="learn/shared-budget.html">New experiment: can two workers spend the same tokens? →</a></p>
         <div class="path-choice" role="group" aria-label="Choose a learning route">
           ${[
             ["core", "Core route", `${core.length} questions · recommended first`],

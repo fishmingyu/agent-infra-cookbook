@@ -7,7 +7,22 @@ Policy evaluation does not execute handlers. Apply ordinary capability checks an
 from dataclasses import dataclass
 import math
 
+from agent.context.compaction import estimate_tokens
 from agent.model.decisions import Answer
+
+
+def estimate_decision_input(body: dict) -> int:
+    """Estimate native text input conservatively by repeating shared evidence for each question.
+
+    Accept a native decision request produced by decision_request(). Perplexity
+    may charge repeated state for independent questions or groups; this estimate
+    assumes no input sharing for any provider. It is not a provider tokenizer,
+    an output cap, a cache discount or a currency estimate.
+    """
+    questions = body['questions']
+    parts = ({name: question} for name, question in questions.items()) if isinstance(questions, dict) else (
+        [question] for question in questions)
+    return sum(estimate_tokens([{**body, 'questions': part}]) for part in parts)
 
 
 @dataclass(frozen=True)
