@@ -28,8 +28,8 @@ from typing import Callable, Iterable, Iterator, Protocol, TypeVar
 
 from agent.errors import APIConnectionError, APIStatusError, ConfigError, ExtractionError
 from agent.http import USER_AGENT, opener, translate_errors
-from agent.model.attempts import (AttemptObserver, begin_attempt, observed_call, observed_lines, observed_stream,
-                                  record_error)
+from agent.model.attempts import (AttemptObserver, AttemptReceipt, begin_attempt, observed_call, observed_lines,
+                                  observed_stream, observer_series, record_error, record_response)
 from agent.model.extract import check_error, parse
 
 DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
@@ -143,16 +143,20 @@ def chat(
     """
     _check_retry_options(max_retries)
     req = _build_request(messages, model, False, base_url, api_key, params)
+    on_attempt = observer_series(on_attempt)
+    status = None
 
     def dispatch() -> str:
+        nonlocal status
+        status = None
         with translate_errors(), opener.open(req, timeout=timeout) as resp:
+            status = getattr(resp, 'status', None)
             return _decode(resp.read())
 
     body = json.loads(req.data) if on_attempt is not None else {}
-    def attempt() -> str:
-        return observed_call(dispatch, body, on_attempt)
-
-    return _with_retries(attempt, max_retries)
+    raw, receipt = _with_retries(dispatch, max_retries, on_attempt, body, status=lambda: status)
+    record_response(receipt, raw, http_status=status)
+    return raw
 
 
 _context_windows: dict[str, dict[str, int]] = {}  # base URL -> model id -> tokens
@@ -223,21 +227,16 @@ def chat_stream(
 
 def _stream_lines(req: urllib.request.Request, timeout: float, max_retries: int,
                   on_attempt: AttemptObserver | None = None) -> Iterator[str]:
+    on_attempt = observer_series(on_attempt)
     body = json.loads(req.data) if on_attempt is not None else {}
-    def attempt():
-        receipt = begin_attempt(on_attempt, body)
-        try:
-            with translate_errors():
-                response = opener.open(req, timeout=timeout)
-        except BaseException as error:
-            record_error(receipt, error)
-            raise
-        return response, receipt
+    def dispatch():
+        with translate_errors():
+            return opener.open(req, timeout=timeout)
 
     # Only opening the stream is retried: once lines have been handed out, sending
     # the request again would repeat text the caller has already shown.
-    response, receipt = _with_retries(attempt, max_retries)
-    yield from observed_lines(_response_lines(response), receipt)
+    response, receipt = _with_retries(dispatch, max_retries, on_attempt, body)
+    yield from observed_lines(_response_lines(response), receipt, http_status=getattr(response, 'status', None))
 
 
 def _response_lines(resp) -> Iterator[str]:
@@ -266,13 +265,20 @@ def _check_retry_options(max_retries) -> None:
         raise ValueError("max_retries must be a nonnegative integer")
 
 
-def _with_retries(attempt: Callable[[], T], max_retries: int) -> T:
-    """Call `attempt` until it succeeds, a failure is final, or the retries run out."""
+def _with_retries(dispatch: Callable[[], T], max_retries: int, observer: AttemptObserver | None,
+                  body: dict, *, status=None) -> tuple[T, AttemptReceipt | None]:
+    """Retry only transport failures; admission and observation errors propagate without another dispatch."""
     for retries in range(max_retries + 1):
+        receipt = begin_attempt(observer, body)
         try:
-            return attempt()
-        except (APIConnectionError, APIStatusError) as error:
-            if retries == max_retries or not _should_retry(error):
+            return dispatch(), receipt
+        except BaseException as error:
+            code = status() if status is not None else None
+            if code is None and isinstance(error, APIStatusError):
+                code = error.status
+            record_error(receipt, error, http_status=code)
+            if (not isinstance(error, (APIConnectionError, APIStatusError))
+                    or retries == max_retries or not _should_retry(error)):
                 raise
             delay = _backoff(error, retries)
             log.warning("%s; retrying in %.1fs (%d/%d)", error, delay, retries + 1, max_retries)
@@ -378,7 +384,8 @@ class ScriptedClient:
 
     def chat(self, messages: list[dict], model: str, **params) -> str:
         body = {**params, "messages": messages, "model": model, "stream": False}
-        return observed_call(lambda: self._chat(messages=messages, model=model, **params), body, self.on_attempt)
+        return observed_call(lambda: self._chat(messages=messages, model=model, **params), body,
+                             observer_series(self.on_attempt))
 
     def chat_stream(self, messages: list[dict], model: str, **params) -> Iterator[str]:
         if self.on_attempt is None:

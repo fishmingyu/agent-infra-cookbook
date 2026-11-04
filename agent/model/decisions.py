@@ -13,7 +13,7 @@ from typing import Iterable
 from urllib.parse import urlsplit
 from agent.errors import APIConnectionError, Cancelled, ConfigError, ExtractionError
 from agent.http import USER_AGENT, BoundedRequest, opener, translate_errors
-from agent.model.attempts import AttemptObserver, observed_call
+from agent.model.attempts import AttemptObserver, observed_call, observer_series
 from agent.model.extract import check_error
 
 
@@ -258,13 +258,16 @@ class DecisionClient:
         request = BoundedRequest(self.endpoint, data=json.dumps(body, allow_nan=False).encode(), method='POST',
             max_error_bytes=self.max_response_bytes,
             headers={'Authorization': f'Bearer {key}', 'Content-Type': 'application/json', 'User-Agent': USER_AGENT})
+        http_status = None
         def dispatch():
+            nonlocal http_status
             if cancel is not None and cancel.is_set():
                 raise Cancelled('cancelled before decision I/O after admission; reconcile the reservation')
             with (
                 translate_errors(max_error_bytes=self.max_response_bytes),
                 opener.open(request, timeout=self.timeout) as r,
             ):
+                http_status = getattr(r, 'status', None)
                 raw = r.read(self.max_response_bytes + 1)
                 remaining = r.length
             if len(raw) > self.max_response_bytes:
@@ -276,7 +279,8 @@ class DecisionClient:
             except UnicodeDecodeError:
                 raise ExtractionError('decision response is not UTF-8') from None
 
-        raw = observed_call(dispatch, body, self.on_attempt)
+        sent = json.loads(request.data) if self.on_attempt is not None else body
+        raw = observed_call(dispatch, sent, observer_series(self.on_attempt), status=lambda: http_status)
         result = parse_decision(raw, self.provider, questions)
         if cancel is not None and cancel.is_set():
             raise Cancelled('cancelled after a decision request; reconcile the billed attempt')

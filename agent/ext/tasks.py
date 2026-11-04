@@ -1,0 +1,296 @@
+"""Durable phase checkpoints and sleeping tasks, driven explicitly by a trusted host.
+
+Each advance commits a running attempt before calling one phase, then atomically saves its next checkpoint
+or result. A sleep stores a wall-clock deadline and returns without a waiting thread. Opening and reading
+never run or recover work. After an owner stops, recover fences its receipt and retries only phases that
+were replay-safe at entry and remain so now, within max_attempts. Other interrupted phases become uncertain;
+only a host resolution can advance them. Cancellation fences journal writes, not external effects.
+
+Definitions and credentials are supplied again on reopen. Version mismatches block execution; migrations,
+child ownership, model-attempt accounting and automatic dispatch belong to separate mechanisms. Use one
+coordinating host per database; stop an old invocation before recovery. SQLite transactions fence stale
+checkpoint writes but cannot roll back a handler's external action or restore its Python stack.
+"""
+
+from dataclasses import dataclass, field
+import json
+import math
+from pathlib import Path
+import sqlite3
+import time
+from typing import Callable, Iterable
+
+
+@dataclass(frozen=True)
+class Continue:
+    """Enter phase with JSON state; until parks it until that finite wall-clock time, in seconds."""
+    phase: str
+    state: object
+    until: float | None = None
+
+
+@dataclass(frozen=True)
+class Complete:
+    """Finish with a JSON result; no further phase is invoked."""
+    result: object
+
+
+@dataclass(frozen=True)
+class Workflow:
+    """Host-installed handlers receive a task snapshot and return Continue or Complete.
+
+    Change version when checkpoint interpretation changes. replay_safe covers every effect in each named
+    phase, including nested tools. A handler's exception leaves a running attempt for explicit recovery.
+    """
+    name: str
+    version: int
+    phases: dict[str, Callable]
+    replay_safe: frozenset[str] = field(default_factory=frozenset)
+
+
+def _json(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, allow_nan=False)
+
+
+def _read(text):
+    def invalid(value):
+        raise ValueError(f"task checkpoint contains non-JSON number: {value}")
+    return json.loads(text, parse_constant=invalid)
+
+
+class DurableTasks:
+    """SQLite phases with immutable admission, revisioned transitions and explicit host recovery.
+
+    clock returns finite epoch seconds comparable across reopenings. max_attempts bounds started attempts
+    at the current checkpoint; a committed Continue resets it. No method waits for a deadline. ready and
+    next_wake are advisory reads; advance rechecks phase, installed version and deadline before invocation.
+    Storage failures propagate; stop the owner and reopen before further work. No exception is augmented.
+    """
+
+    def __init__(self, path: str | Path, workflows: Iterable[Workflow], *, clock=time.time, max_attempts=3):
+        if type(max_attempts) is not int or max_attempts < 1:
+            raise ValueError('max_attempts must be a positive integer')
+        self.workflows = {}
+        for workflow in workflows:
+            if (not workflow.name or workflow.name in self.workflows or type(workflow.version) is not int
+                    or workflow.version < 1 or not workflow.phases
+                    or any(not name or not callable(handler) for name, handler in workflow.phases.items())
+                    or not set(workflow.replay_safe) <= workflow.phases.keys()):
+                raise ValueError('workflows need distinct names, positive versions and known replay-safe phases')
+            self.workflows[workflow.name] = workflow
+        self.clock, self.max_attempts = clock, max_attempts
+        self._db = sqlite3.connect(path)
+        self._db.row_factory = sqlite3.Row
+        try:
+            self._db.execute('PRAGMA journal_mode = WAL')
+            self._db.execute('PRAGMA synchronous = FULL')
+            if self._db.execute('PRAGMA user_version').fetchone()[0] not in (0, 1):
+                raise ValueError('unsupported task database version')
+            self._db.executescript('''
+                CREATE TABLE IF NOT EXISTS phase_tasks (
+                    id TEXT PRIMARY KEY, admission TEXT NOT NULL, workflow TEXT NOT NULL, version INTEGER NOT NULL,
+                    phase TEXT NOT NULL, state TEXT NOT NULL, status TEXT NOT NULL,
+                    revision INTEGER NOT NULL, attempts INTEGER NOT NULL, replay_safe INTEGER NOT NULL,
+                    until REAL, result TEXT);
+                CREATE TABLE IF NOT EXISTS phase_events (
+                    task TEXT NOT NULL, revision INTEGER NOT NULL, action TEXT NOT NULL, at REAL NOT NULL,
+                    actor TEXT, reason TEXT, PRIMARY KEY (task, revision));
+                PRAGMA user_version = 1;
+            ''')
+        except BaseException:
+            self._db.close()
+            raise
+
+    def _now(self):
+        now = self.clock()
+        if not math.isfinite(now):
+            raise ValueError('clock must return a finite time')
+        return now
+
+    def _definition(self, task):
+        definition = self.workflows.get(task['workflow'])
+        if definition is None or definition.version != task['version'] or task['phase'] not in definition.phases:
+            raise ValueError('install the matching workflow version and phase before advancing')
+        return definition
+
+    def _replay_safe(self, task):
+        definition = self.workflows.get(task['workflow'])
+        return (task['replay_safe'] and definition is not None and definition.version == task['version']
+                and task['phase'] in definition.replay_safe)
+
+    def _event(self, task, action, actor=None, reason=None):
+        self._db.execute('INSERT INTO phase_events VALUES (?, ?, ?, ?, ?, ?)',
+                         (task['id'], task['revision'], action, self._now(), actor, reason))
+
+    def get(self, task_id):
+        """Return an independent JSON task snapshot, or raise KeyError for an unknown id."""
+        row = self._db.execute('SELECT * FROM phase_tasks WHERE id = ?', (task_id,)).fetchone()
+        if row is None:
+            raise KeyError(task_id)
+        task = dict(row)
+        del task['admission']
+        for key in ('state', 'result'):
+            task[key] = _read(task[key]) if task[key] is not None else None
+        if (task['status'] not in ('ready', 'running', 'sleeping', 'completed', 'uncertain', 'cancelled')
+                or task['replay_safe'] not in (0, 1)
+                or any(type(task[key]) is not int or task[key] < 0 for key in ('revision', 'attempts'))
+                or type(task['version']) is not int or task['version'] < 1
+                or not isinstance(task['phase'], str) or not task['phase']
+                or (task['until'] is not None and not math.isfinite(task['until']))
+                or (task['status'] == 'sleeping') != (task['until'] is not None)):
+            raise ValueError('invalid stored task checkpoint')
+        task['replay_safe'] = bool(task['replay_safe'])
+        return task
+
+    def submit(self, task_id: str, workflow: str, phase: str, state) -> dict:
+        """Admit once by id and normalized JSON input; conflicting reuse raises ValueError without mutation.
+
+        The installed definition supplies the immutable version and initial replay consent. This is input
+        deduplication, not a backend idempotency key. A repeat returns current progress without executing it.
+        """
+        if not isinstance(task_id, str) or not task_id.strip():
+            raise ValueError('task id must be nonempty text')
+        definition = self.workflows[workflow]
+        if phase not in definition.phases:
+            raise ValueError('unknown initial phase')
+        admission = _json([workflow, definition.version, phase, state])
+        with self._db:
+            self._db.execute('BEGIN IMMEDIATE')
+            row = self._db.execute('SELECT admission FROM phase_tasks WHERE id = ?', (task_id,)).fetchone()
+            if row is not None:
+                if row[0] != admission:
+                    raise ValueError('task id already admitted different input or version')
+            else:
+                self._db.execute('INSERT INTO phase_tasks VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                                 (task_id, admission, workflow, definition.version, phase, _json(state),
+                                  'ready', 0, 0, int(phase in definition.replay_safe), None, None))
+                self._event(self.get(task_id), 'admitted')
+        return self.get(task_id)
+
+    def ready(self) -> list[str]:
+        """Candidate ids in admission order; missing or mismatched definitions still block advance."""
+        return [row[0] for row in self._db.execute("SELECT id FROM phase_tasks WHERE status = 'ready' "
+                "OR (status = 'sleeping' AND until <= ?) ORDER BY rowid", (self._now(),))]
+
+    def next_wake(self) -> float | None:
+        """Earliest stored sleep deadline, including due sleeps; None when no task sleeps."""
+        return self._db.execute("SELECT MIN(until) FROM phase_tasks WHERE status = 'sleeping'").fetchone()[0]
+
+    def _save(self, before, after, action, actor=None, reason=None):
+        after['revision'] = before['revision'] + 1
+        changed = self._db.execute('''UPDATE phase_tasks SET phase = ?, state = ?, status = ?, revision = ?,
+            attempts = ?, replay_safe = ?, until = ?, result = ? WHERE id = ? AND revision = ? AND status = ?''',
+            (after['phase'], _json(after['state']), after['status'], after['revision'], after['attempts'],
+             int(after['replay_safe']), after['until'], _json(after['result']), before['id'], before['revision'],
+             before['status'])).rowcount
+        if not changed:
+            raise ValueError('stale task revision')
+        self._event(after, action, actor, reason)
+
+    def _transition(self, task, outcome):
+        after = dict(task)
+        if isinstance(outcome, Complete):
+            after.update(status='completed', result=outcome.result, until=None)
+        elif isinstance(outcome, Continue):
+            definition = self._definition(task)
+            if outcome.phase not in definition.phases:
+                raise ValueError('unknown next phase')
+            if outcome.until is not None and not math.isfinite(outcome.until):
+                raise ValueError('sleep deadline must be finite')
+            if outcome.phase == task['phase'] and _json(outcome.state) == _json(task['state']):
+                raise ValueError('a continuation must change the phase or state')
+            after.update(phase=outcome.phase, state=outcome.state, attempts=0,
+                         replay_safe=outcome.phase in definition.replay_safe, until=outcome.until,
+                         status='ready' if outcome.until is None else 'sleeping')
+        else:
+            raise ValueError('phase must return Continue or Complete')
+        return after
+
+    def advance(self, task_id) -> dict:
+        """Run at most one eligible phase and return its committed snapshot; other states return unchanged.
+
+        The callback runs outside the transaction. Exceptions, Ctrl+C and result-save failure retain the
+        running attempt. A stale completion raises ValueError and cannot overwrite recovery or cancellation.
+        Handlers must not close this store or mutate its installed definitions while an invocation is active.
+        """
+        with self._db:
+            self._db.execute('BEGIN IMMEDIATE')
+            task = self.get(task_id)
+            if task['status'] != 'ready' and not (task['status'] == 'sleeping' and task['until'] <= self._now()):
+                return task
+            definition = self._definition(task)
+            if task['attempts'] and not self._replay_safe(task):
+                after = dict(task, status='uncertain', until=None)
+                self._save(task, after, 'replay_revoked')
+                return self.get(task_id)
+            if task['attempts'] >= self.max_attempts:
+                after = dict(task, status='uncertain', until=None)
+                self._save(task, after, 'attempt_limit')
+                return self.get(task_id)
+            running = dict(task, status='running', attempts=task['attempts'] + 1, until=None)
+            self._save(task, running, 'started')
+        outcome = definition.phases[running['phase']](_read(_json(running)))
+        after = self._transition(running, outcome)
+        with self._db:
+            self._db.execute('BEGIN IMMEDIATE')
+            self._save(running, after, after['status'])
+        return self.get(task_id)
+
+    def recover(self, task_id, revision, *, actor: str, reason: str) -> dict:
+        """After stopping the old owner, fence a running attempt and either retry or retain uncertainty.
+
+        Both original and currently installed replay consent are required, as is an attempt below the limit.
+        A mismatched/missing definition retains uncertainty. An old invocation cannot commit afterwards.
+        """
+        self._actor(actor, reason)
+        with self._db:
+            self._db.execute('BEGIN IMMEDIATE')
+            task = self.get(task_id)
+            if task['status'] != 'running' or task['revision'] != revision:
+                raise ValueError('recovery requires the current running revision')
+            safe = self._replay_safe(task) and task['attempts'] < self.max_attempts
+            after = dict(task, status='ready' if safe else 'uncertain')
+            self._save(task, after, 'recovered' if safe else 'uncertain', actor, reason)
+        return self.get(task_id)
+
+    def resolve(self, task_id, revision, outcome, *, actor: str, reason: str) -> dict:
+        """Record a host's reconciled outcome for an uncertain revision; never invoke the phase."""
+        self._actor(actor, reason)
+        with self._db:
+            self._db.execute('BEGIN IMMEDIATE')
+            task = self.get(task_id)
+            if task['status'] != 'uncertain' or task['revision'] != revision:
+                raise ValueError('resolution requires the current uncertain revision')
+            self._save(task, self._transition(task, outcome), 'resolved', actor, reason)
+        return self.get(task_id)
+
+    def cancel(self, task_id, revision, *, actor: str, reason: str) -> dict:
+        """Fence further progress; the host must separately stop and reconcile any active external work."""
+        self._actor(actor, reason)
+        with self._db:
+            self._db.execute('BEGIN IMMEDIATE')
+            task = self.get(task_id)
+            if task['revision'] != revision or task['status'] in ('completed', 'cancelled'):
+                raise ValueError('cancellation requires a current nonterminal revision')
+            self._save(task, dict(task, status='cancelled', until=None), 'cancel_requested', actor, reason)
+        return self.get(task_id)
+
+    @staticmethod
+    def _actor(actor, reason):
+        if not isinstance(actor, str) or not actor.strip() or not isinstance(reason, str) or not reason.strip():
+            raise ValueError('host actor and reason must be nonempty text')
+
+    def events(self, task_id) -> list[dict]:
+        """Read committed transition evidence in revision order; actor names are trusted host assertions."""
+        return [dict(row) for row in self._db.execute('SELECT revision, action, at, actor, reason FROM phase_events '
+                'WHERE task = ? ORDER BY revision', (task_id,))]
+
+    def close(self):
+        """Close storage without executing, cancelling or recovering any task."""
+        self._db.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()

@@ -69,7 +69,8 @@ Then, extending what Phase 5 started:
 - [x] Deduplicated input admission; original/current replay consent and bounded attempt recovery
 - [x] Current guards and approval on rerun, immutable cached results, atomic batch publication
 - [x] Real subprocess crash tests and an interactive crash-window / recovery decision diagram
-- [ ] Generic task phases, durable background children, sleeps, model retry accounting and migrations
+- [x] [Task phases and scheduled resumptions](docs/reference/task-phases.md): JSON checkpoints, persistent deadlines, explicit bounded recovery and host reconciliation
+- [ ] Durable background children, model retry accounting and migrations
 
 ## Phases 9–16: Advanced mechanisms
 
@@ -110,7 +111,8 @@ the target composition without claiming it already exists.
 - [ ] Journal child admission, activation outcomes and accepted follow-up messages before dispatch
 - [x] Reserve and reconcile model, summary, decision and child usage within an explicit shared budget scope: [PR #37](https://github.com/fishmingyu/agent-infra-cookbook/pull/37) plus the native decision observer in this change; both remain pending merges
 - [ ] Compose verified dependency readiness with worker claims, cancellation and stale-owner fencing
-- [ ] Persist effective request evidence and failed model attempts for reconstruction after restart
+- [x] [Persist final request bodies and physical-attempt evidence](docs/reference/request-evidence.md), including failed retries, with explicit reconstruction after restart
+- [ ] Persist complete response-attempt streams and reconstruct workflow execution after restart
 - [ ] Correlate parent/child/retry traces across processes, with bounded carriers and links for shared work
 - [ ] Add branch-aware context and separate durable steering/follow-up admission contracts
 - [ ] Evaluate swarm topologies against the same single-agent task set and total resource envelope

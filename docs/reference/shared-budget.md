@@ -103,3 +103,12 @@ background prefix summaries, two-thread and two-process contention, process
 crashes, a live fenced worker, storage rollback and streaming usage regressions.
 The implementation is [budget.py](../../agent/ext/budget.py), using the lower
 layer's [attempt observation seam](../../agent/model/attempts.py).
+
+## Keep request evidence beside accounting
+
+[RequestJournal](request-evidence.md) can wrap `ledger.observer(...)` through its
+`admit=` option. It stores full final bodies in its own opt-in database and links
+the accounting receipt id when one is available. Usage and transport callbacks
+are both attempted even if one component fails. Closed request evidence can
+coexist with an unresolved accounting receipt; recovery remains separate.
+Callback errors never cause an HTTP retry of a request that already succeeded.

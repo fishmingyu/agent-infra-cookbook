@@ -103,7 +103,7 @@ questions, a 12-question core route and 11 optional deep dives.
 | [5. MCP client](docs/phase5-mcp.md) | MCP connections, lifecycle and on-demand tool-schema loading | `11_mcp`, `25_mcp_discovery` |
 | [6. Context engineering](docs/phase6-context-engineering.md) | Hooks that shape each request and tool call from the run's context; structured output; long-term memory | `12_context`, `13_output`, `14_memory` |
 | [7. Asynchronous tools](docs/phase7-async-tools.md) | Background execution, first-completion waiting and request-boundary result delivery | `15_async_tools` |
-| [8. Durable execution](docs/phase8-durable.md) | Persist tool intent, reuse results, control replay and deduplicate input admission | `16_durable` |
+| [8. Durable execution](docs/phase8-durable.md) | Journal tools and inputs; checkpoint task phases and resume persistent sleeps | `16_durable`, `31_task_phases` |
 | [9. Skills & discovery](docs/phase9-skills.md) | Discover relevant context on demand, then intersect it with current authority. | `17_skills` |
 | [10. Plans & verification](docs/phase10-planning.md) | Verification releases dependencies; a revision invalidates only the affected subgraph. | `18_planning` |
 | [11. Retrieval memory](docs/phase11-retrieval.md) | Select current scoped evidence before ranking; expiry and deletion do not resurrect history. | `19_retrieval` |
@@ -111,7 +111,7 @@ questions, a 12-question core route and 11 optional deep dives.
 | [13. Durable approvals](docs/phase13-approvals.md) | Persist the pending decision and bind it to the exact operation it authorizes. | `21_approvals` |
 | [14. Agent coordination](docs/phase14-coordination.md) | Bind worker identity, isolate drafts and compare revisions when publishing shared results. | `22_coordination` |
 | [15. Injection & authority](docs/phase15-capabilities.md) | Track untrusted data and enforce trusted identity and argument capabilities at execution. | `23_capabilities` |
-| [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade actual outcomes, retain trajectory evidence and reserve shared model allowances before dispatch. | `24_trajectory`, `29_shared_budget` |
+| [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade outcomes, share model allowances and reconstruct final request bodies and attempt evidence | `24_trajectory`, `29_shared_budget`, `33_request_evidence` |
 | [17. Decision models](docs/phase17-decisions.md) | Validate native Jev, pplx and OpenAI decisions; apply abstention and share admission with chat. | `26_decisions`, `30_decision_budget` |
 
 For the next mechanisms, read the [Pi / DSH gap audit](docs/frontier-harnesses.md)

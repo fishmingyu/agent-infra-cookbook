@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="790" viewBox="0 0 1200 790" role="img" aria-labelledby="title desc">
+  <title id="title">What did the model actually receive?</title>
+  <desc id="desc">The final client body includes hook-selected instructions, schemas and parameters. Request admission stores it before wire dispatch. Each retry is a separate record within one logical call series. After a reply, request evidence and token accounting are independent: a known response can be captured even if the budget write fails. Callback failure stops the call without sending another request. Reconstruction only reads the stored JSON body.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 8 4 0 8" fill="none" stroke="#53667b" stroke-width="1.3"/></marker>
+    <style>
+      text{font-family:Inter,Arial,sans-serif;fill:#172c42}.title{font-size:28px;font-weight:700}.body{font-size:16px}.label{font-size:13px;font-weight:700;letter-spacing:1px;fill:#50657b}.mono{font-family:ui-monospace,Consolas,monospace;font-size:15px}.small{font-size:14px;fill:#50657b}.bold{font-size:18px;font-weight:700}.line{stroke:#53667b;stroke-width:1.6;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="1200" height="790" rx="20" fill="#f5f8fb"/>
+  <text x="40" y="43" class="label">REQUEST EVIDENCE / PHYSICAL ATTEMPTS AND RECONSTRUCTION</text>
+  <text x="40" y="83" class="title">What did the model actually receive?</text>
+  <text x="40" y="112" class="body">Capture the final JSON body before dispatch. Keep retry identity, transport facts and accounting separate.</text>
+
+  <rect x="40" y="143" width="325" height="254" rx="14" fill="#fff" stroke="#d3dde6"/>
+  <text x="60" y="174" class="label">AFTER HOOKS + CLIENT DEFAULTS</text>
+  <text x="60" y="209" class="bold">Final request body</text>
+  <g class="mono"><text x="60" y="240">model: routed-model</text><text x="60" y="267">system: read-only policy</text><text x="60" y="294">tools: [lookup]</text><text x="60" y="321">temperature: 0</text><text x="60" y="348">max_tokens: 64</text></g>
+  <text x="60" y="378" class="small">Headers and credentials stay in the client.</text>
+
+  <rect x="395" y="143" width="370" height="254" rx="14" fill="#fff" stroke="#d3dde6"/>
+  <text x="415" y="174" class="label">SQLITE / BEFORE EACH SEND</text>
+  <text x="415" y="209" class="bold">Logical call series S42</text>
+  <rect x="415" y="229" width="330" height="52" rx="8" fill="#fff0e8" stroke="#c38261"/>
+  <text x="433" y="260" class="mono">attempt 1 · separate body + id</text>
+  <rect x="415" y="298" width="330" height="52" rx="8" fill="#e2f3ec" stroke="#519d81"/>
+  <text x="433" y="329" class="mono">attempt 2 · separate body + id</text>
+  <text x="415" y="378" class="small">Identical bodies do not deduplicate execution.</text>
+
+  <rect x="795" y="143" width="365" height="254" rx="14" fill="#fff" stroke="#d3dde6"/>
+  <text x="815" y="174" class="label">TRANSPORT / AFTER ADMISSION</text>
+  <text x="815" y="209" class="bold">Admission commit permits I/O.</text>
+  <rect x="815" y="229" width="325" height="52" rx="8" fill="#fff0e8" stroke="#c38261"/>
+  <text x="833" y="260" class="body">HTTP 503 · reported usage 0</text>
+  <rect x="815" y="298" width="325" height="52" rx="8" fill="#e2f3ec" stroke="#519d81"/>
+  <text x="833" y="329" class="body">HTTP 200 · reported usage 80</text>
+  <text x="815" y="378" class="small">Only dispatch/open failures may trigger retry.</text>
+  <path d="M367 267H392" class="line"/>
+  <path d="M767 255H792" class="line"/><path d="M767 324H792" class="line"/>
+
+  <rect x="40" y="419" width="1120" height="235" rx="14" fill="#fff" stroke="#d3dde6"/>
+  <text x="60" y="451" class="label">FAULT EXPERIMENT / THE REPLY ARRIVES, THEN ACCOUNTING STORAGE FAILS</text>
+  <rect x="60" y="474" width="512" height="130" rx="10" fill="#e2f3ec" stroke="#519d81"/>
+  <text x="80" y="504" class="bold">RequestJournal still captures transport.</text>
+  <text x="80" y="532" class="mono">state: closed · outcome: response</text>
+  <text x="80" y="558" class="mono">http_status: 200 · raw usage: 80</text>
+  <text x="80" y="584" class="small">A received body can still fail later answer validation.</text>
+  <rect x="600" y="474" width="540" height="130" rx="10" fill="#fff4d9" stroke="#bd9445"/>
+  <text x="620" y="504" class="bold">TokenLedger retains its unfinished receipt.</text>
+  <text x="620" y="532" class="mono">state: active · accounting write failed</text>
+  <text x="620" y="558" class="body">Host reconciliation belongs to this ledger.</text>
+  <text x="620" y="584" class="small">The other journal cannot silently release its reservation.</text>
+  <text x="60" y="635" class="small">Notify both components, preserve the first callback error, and stop this call without a fresh HTTP request.</text>
+
+  <rect x="40" y="677" width="1120" height="68" rx="12" fill="#e5efff" stroke="#6494d4"/>
+  <text x="60" y="704" class="bold">reconstruct(id) reads the stored body and checks its digest.</text>
+  <text x="60" y="730" class="body">It does not resend work. After owner loss, revision fences retain uncertainty about an admitted request.</text>
+  <text x="40" y="775" class="small">Stored JSON preserves values and order. It is not a copy of HTTP bytes, a credential bundle or a provider-cache attestation.</text>
+</svg>

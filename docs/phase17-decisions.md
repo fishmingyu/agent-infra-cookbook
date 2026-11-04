@@ -196,6 +196,12 @@ turn untrusted page text into a capability or satisfy a person's approval.
 
 ## Boundaries
 
+The optional [request journal](reference/request-evidence.md) uses the same
+`on_attempt` seam for all three native adapters. It preserves the final native
+body before dispatch and records transport evidence even when later answer
+validation rejects the response. A recorded response is not a valid decision
+or permission to act; the policy and authority boundaries still apply.
+
 The client supports text, string choices and ordinal score levels. It checks
 whole native responses and bounds response bytes, refuses redirects and makes
 no implicit retries. It does not offer streaming, multimodal inputs, automatic

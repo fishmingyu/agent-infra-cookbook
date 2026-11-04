@@ -12,6 +12,22 @@ from agent.model.client import ScriptedClient
 from examples._offline import arithmetic_chat, session_chat
 
 
+def test_durable_task_phases_example_parks_and_resumes_the_agent_answer(capsys):
+    from importlib import import_module
+    import_module('examples.31_task_phases').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'first phase: sleeping', 'next wake: 110.0', 'before deadline: sleeping', 'due: sum', 'answer: 5',
+        'model requests: 2', 'transitions: admitted, started, sleeping, started, completed']
+
+
+def test_request_evidence_example_reconstructs_hook_selection_and_groups_physical_retries(capsys):
+    from importlib import import_module
+    import_module('examples.33_request_evidence').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'physical attempts: 2', 'retry series: 1', 'transport outcomes: error, response',
+        'reconstructed model: routed-model', 'selected tools: lookup', 'policy version: read-only-v2', 'shared spent: 80']
+
+
 def test_offline_arithmetic_uses_real_results_for_dependent_calls():
     calls = []
     def adjusted_add(a, b):

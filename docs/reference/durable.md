@@ -55,9 +55,10 @@ Reference reviewed on 2026-11-02:
 | Intent before effect; checked result before publication | Tool journal plus whole-batch history transaction |
 | Explicit safe replay | Original and current trusted name sets, with bounded attempts |
 | Stable input request id | Deduplicated admission and final answer lookup |
-| Generic tasks and ownership graph | Future work; no restored thread or child task |
+| Generic phase checkpoints and sleeps | Separate [phase journal](task-phases.md); explicit host advance and recovery |
+| Ownership graph | Future work; no restored thread or child task |
 | Durable model attempts and streaming transcript | Future work; partial generation is speculative |
-| Forks, watches, documents, sleeping tasks and migrations | Future work |
+| Forks, watches, documents and migrations | Future work |
 
 A memo marking intent before an external action provides no proof the action
 happened. The browser and subprocess examples deliberately keep the journal and

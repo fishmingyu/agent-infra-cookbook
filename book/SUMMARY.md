@@ -57,6 +57,7 @@
 - [Safety and Sandboxes](../docs/reference/safety.md)
 - [Background Tools](../docs/reference/async-tools.md)
 - [Durable Tool Journal](../docs/reference/durable.md)
+- [Durable Phases and Scheduled Resumption](../docs/reference/task-phases.md)
 - [Skills & discovery](../docs/reference/skills.md)
 - [Tool Discovery and Context Loading](../docs/reference/tool-discovery.md)
 - [Plans & verification](../docs/reference/planning.md)
@@ -70,6 +71,7 @@
 
 
 - [Shared Model Allowances](../docs/reference/shared-budget.md)
+- [Request Reconstruction and Attempt Evidence](../docs/reference/request-evidence.md)
 - [Interactive Book](../docs/reference/learning-book.md)
 - [Roadmap](../ROADMAP.md)
 - [Build and Preview Locally](README.md)

@@ -388,6 +388,12 @@ def budget_chat(tokens, answer, *, gate=None):
     return respond
 
 
+def request_evidence_replies():
+    """A fully accounted transient HTTP error followed by a valid authored chat response."""
+    return [(503, json.dumps({'error': 'temporary fixture failure', 'usage': {'total_tokens': 0}})),
+            (200, budget_chat(80, 'done')())]
+
+
 def budget_stream(**options):
     """Known partial usage followed by a dropped stream, with no terminal event."""
     return iter(['data: ' + json.dumps({'choices': [{'index': 0, 'delta': {'content': 'partial'}}],
