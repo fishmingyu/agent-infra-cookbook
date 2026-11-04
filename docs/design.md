@@ -10,6 +10,12 @@ they do not execute Python tools or provide evidence about a live model. The
 reference book and linked source remain available beside each question. See
 the [book reference](reference/learning-book.md) for packaging and local state.
 
+The [dispatch replay](../book/learn/swarm-dispatch.html) keeps presentation out
+of the runtime: a generator invokes public Board, Swarm and ChildJournal APIs
+with authored local replies and normalizes the committed checkpoints. The
+browser selects validated edges and no-change probes; it grants no tool
+authority, executes no model call and invents no billing usage.
+
 ## Layers and ownership
 
 The package is laid out by layer, and each layer imports only from the ones

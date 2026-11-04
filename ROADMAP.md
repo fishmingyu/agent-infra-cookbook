@@ -72,6 +72,7 @@ Then, extending what Phase 5 started:
 - [x] [Task phases and scheduled resumptions](docs/reference/task-phases.md): JSON checkpoints, persistent deadlines, explicit bounded recovery and host reconciliation
 - [x] [Persistent child membership, ordered follow-ups, activation outcomes and parent delivery](docs/reference/children.md), composed with bounded host dispatch and durable conversations
 - [x] [Verified DAG dispatch to durable child inputs with persistent worker capacity](docs/reference/swarm-dispatch.md)
+- [x] [Interactive dispatch/recovery replay](book/learn/swarm-dispatch.html): nine authored cases, 100 public-runtime checkpoints, no-change probes and exportable mechanism diagrams
 - [ ] Owned child trees, cross-host execution ownership, model retry accounting and migrations
 
 ## Phases 9–16: Advanced mechanisms

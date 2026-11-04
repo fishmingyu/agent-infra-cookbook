@@ -109,7 +109,7 @@ questions, a 12-question core route and 11 optional deep dives.
 | [11. Retrieval memory](docs/phase11-retrieval.md) | Select current scoped evidence before ranking; expiry and deletion do not resurrect history. | `19_retrieval` |
 | [12. Programmatic tools](docs/phase12-programmatic.md) | Move explicit orchestration and data reduction into bounded code while retaining tool policy. | `20_programmatic` |
 | [13. Durable approvals](docs/phase13-approvals.md) | Persist the pending decision and bind it to the exact operation it authorizes. | `21_approvals` |
-| [14. Agent coordination](docs/phase14-coordination.md) | Verify dependency release, fence owners and dispatch durable children through persistent worker reservations. | `22_coordination`, `27_swarm_scheduling`, `34_swarm_dispatch` |
+| [14. Agent coordination](docs/phase14-coordination.md) | Dispatch verified dependent work through persistent worker slots; choose recovery actions in the interactive replay. | `22_coordination`, `27_swarm_scheduling`, `34_swarm_dispatch` |
 | [15. Injection & authority](docs/phase15-capabilities.md) | Track untrusted data and enforce trusted identity and argument capabilities at execution. | `23_capabilities` |
 | [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade actual outcomes, retain trajectory evidence and keep resource measurements explicit. | `24_trajectory` |
 

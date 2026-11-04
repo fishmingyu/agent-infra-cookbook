@@ -5,6 +5,14 @@ owns a single-host dispatch journal and a fixed worker capacity. Register a
 Board task with its child definition and artifact name, then explicitly run the
 ready queue. Reading or reopening a journal never starts or recovers work.
 
+Open the [interactive dispatch replay](../../book/learn/swarm-dispatch.html).
+Predict whether a lost publication return requires a new source request, then
+choose host actions across nine failures and pauses. One hundred recorded
+checkpoints and their no-change probes are regenerated from public Python
+interfaces. The browser selects those authored states; it runs no database,
+model, thread or external tool. Fault injection in the generator is separate
+from the real process-loss tests described below.
+
 Predict: the Board committed a verified artifact, but the process died before
 releasing its dispatch slot. Should the next host call the model again? Follow
 the publication receipt in this diagram before reading the recovery rules.

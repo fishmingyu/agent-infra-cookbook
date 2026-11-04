@@ -259,7 +259,8 @@ function home() {
           Trace the interfaces, follow the feedback, and understand who owns each decision.<br />Then change a condition
           and test your prediction.
         </p>
-        <p><a href="learn/swarm-recovery.html">New experiment: can a replaced worker still publish? →</a></p>
+        <p><a href="learn/swarm-dispatch.html">Dispatch lab: the artifact survived — must the model run again? →</a><br>
+          <a href="learn/swarm-recovery.html">Ownership lab: can a replaced worker still publish? →</a></p>
         <div class="path-choice" role="group" aria-label="Choose a learning route">
           ${[
             ["core", "Core route", `${core.length} questions · recommended first`],

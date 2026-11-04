@@ -94,6 +94,12 @@ dispatch and process cleanup; a task board is not an inbox or a model scheduler.
 
 ## A ready task is not a running child
 
+Try the [dispatch and recovery lab](../book/learn/swarm-dispatch.html) before
+reading the mechanism. Choose how to recover a saved answer or publication,
+pause for an exact-call approval, and compare Board readiness with occupied
+worker capacity. The source-request counter is separate from the dependent
+comparison's requests; billing usage stays unmeasured.
+
 Predict what survives if the host stops after claiming a task but before
 creating its child. The [persistent dispatch bridge](reference/swarm-dispatch.md)
 reserves a stable dispatch identity, retains the claim receipt, then admits one
