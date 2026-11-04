@@ -226,6 +226,9 @@ def build(out: Path = HTML) -> None:
 
     documents, sources, folders = book_pages()
     pages = {**documents, **sources, **folders}
+    # A chapter's link to a standalone experiment opens it; its source page still shows the HTML.
+    experiments = {path: Path("learn") / path.name for path in (BOOK / "learn").glob("*.html")
+                   if path.name != "index.html"}
     nav = navigation(pages)
     order = [entry for _, entries in nav for entry in entries]
     part_of = {target: part for part, entries in nav for _, target in entries}
@@ -237,7 +240,7 @@ def build(out: Path = HTML) -> None:
 
     for original, target in documents.items():
         name = original.relative_to(ROOT).as_posix()
-        doc = render(original.read_text(encoding="utf-8"), linker(original, target, pages),
+        doc = render(original.read_text(encoding="utf-8"), linker(original, target, {**pages, **experiments}),
                      f"{REPOSITORY}/blob/main/{name}")
         title = doc.title or target.stem
         position = next((i for i, (_, path) in enumerate(order) if path == target), None)

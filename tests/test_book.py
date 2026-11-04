@@ -73,6 +73,9 @@ def test_the_book_builds_with_the_standard_library_and_every_local_link_resolves
     assert 'id="quickstart"' in (out / "reference.html").read_text()
     source = (out / "source" / "agent" / "loop.py.html").read_text()
     assert 'id="L1"' in source and '<span class="tok-kw">import</span>' in source
+    # A chapter opens a standalone experiment; the source appendix keeps its HTML.
+    assert 'href="../learn/decision-calibration.html"' in (out / "docs" / "phase17-decisions.html").read_text()
+    assert (out / "source" / "book" / "learn" / "decision-calibration.html.html").exists()
     index = json.loads((out / "search-index.json").read_text())
     urls = {entry["url"] for entry in index}
     assert "docs/phase8-durable.html#what-commits-when" in urls

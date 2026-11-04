@@ -58,10 +58,13 @@ def record_error(receipt: AttemptReceipt | None, error: BaseException) -> None:
     """Record a failed dispatch; only a complete HTTP error body can report final usage."""
     if receipt is None:
         return
+    partial = getattr(error, 'partial', None)
+    if partial is not None:
+        receipt.record(partial.get('usage'), complete=False)
+        return
     usage = response_usage(error.body) if isinstance(error, APIStatusError) else None
     complete = usage is not None
     if usage is None:
-        partial = getattr(error, "partial", None)
         usage, complete = (partial or {}).get("usage"), False
     receipt.record(usage, complete=complete)
 

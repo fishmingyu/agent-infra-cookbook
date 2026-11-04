@@ -1,0 +1,44 @@
+{
+  "reviewed_on": "2026-11-04",
+  "cookbook_baseline": "26ed437c489e48217289a2bb46f112d4c8a20c85",
+  "repositories": [
+    {
+      "repository": "earendil-works/pi",
+      "branch": "main",
+      "commit": "51313540a462f5f865e277e4118a3fde76d12f1b",
+      "previous_commit": "c5d3978350c7d32db5d8eb28400d4fa851624703",
+      "review_note": "Reviewed the nine-commit delta on 2026-11-04: the four original contract documents are unchanged; added Chord telemetry source/example evidence and a separate cross-process tracing gap.",
+      "documents": [
+        "packages/agent/README.md",
+        "packages/coding-agent/docs/compaction.md",
+        "packages/coding-agent/docs/extensions.md",
+        "packages/durable/README.md",
+        "packages/chord/src/telemetry.ts",
+        "packages/chord/test/examples/62-telemetry/main.ts"
+      ],
+      "topics": ["steering and follow-up", "branch summaries", "extension ownership", "durable task phases", "Chord cross-process telemetry"]
+    },
+    {
+      "repository": "deepseek-ai/deepseek-harness",
+      "branch": "master",
+      "commit": "8bd073392eef6f54e921a093b95076248eb08cbb",
+      "documents": [
+        "docs/architecture.md",
+        "docs/subsystems/agent-team.md",
+        "docs/subsystems/subagent.md",
+        "docs/subsystems/llm-streaming.md"
+      ],
+      "topics": ["request reconstruction", "reversible registrations", "task DAG", "child activation and cold resume"]
+    }
+  ],
+  "manual_review": [
+    {"topic": "Jev", "url": "https://docs.typesafe.ai/api/system-one"},
+    {"topic": "Jev model identities", "url": "https://docs.typesafe.ai/models"},
+    {"topic": "pplx-decider", "url": "https://docs.perplexity.ai/docs/decisions/quickstart"},
+    {"topic": "OpenAI Decisions", "url": "https://developers.openai.com/api/reference/resources/decisions/methods/create"},
+    {"topic": "research agents", "url": "https://www.anthropic.com/research/multi-agent-research-system"},
+    {"topic": "PARL mechanism", "url": "https://www.kimi.com/en/blog/kimi-k2-5"},
+    {"topic": "current Kimi swarm", "url": "https://www.kimi.com/en/help/agent/agent-swarm"},
+    {"topic": "topology evaluation", "url": "https://arxiv.org/abs/2512.08296v3"}
+  ]
+}

@@ -338,6 +338,19 @@ def sequence_chat(steps):
     return respond
 
 
+def decision_reply(provider, probability):
+    """Native decision fixture for a billing/technical choice; it illustrates protocol and policy, not model quality."""
+    answer = {'type': 'choice', 'choice': 'billing' if probability >= 0.5 else 'technical',
+              'confidence': 0.7, 'probabilities': {'billing': probability, 'technical': 1 - probability}}
+    answers = {'route': answer}
+    if provider == 'openai':
+        answer['probabilities'] = [{'value': key, 'probability': value}
+                                  for key, value in answer['probabilities'].items()]
+        answers = [{'name': 'route', **answer}]
+    return json.dumps({'model': f'{provider}-fixture', 'answers': answers,
+                       'usage': {'input_tokens': 80, 'output_tokens': 0}})
+
+
 def compaction_chat(started, release, requests):
     """Hold an authored summary while the real runtime completes a second conversation turn."""
     from agent.context.compaction import SUMMARY_PROMPT

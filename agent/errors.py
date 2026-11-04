@@ -27,6 +27,8 @@ class APIError(Exception):
     `partial` holds response fields recovered before parsing or streaming failed;
     when no answer could be parsed, it may contain only usage. An error that stops
     a run carries that run, with its history and usage so far, as `run`.
+    Explicit partial usage, including None for a truncated HTTP error excerpt,
+    is not a complete accounting record even when the body prefix parses as JSON.
     """
 
     partial: dict | None = None

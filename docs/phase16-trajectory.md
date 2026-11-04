@@ -106,7 +106,7 @@ from another system is attributed to this implementation.
 ## Boundaries
 
 No provider cache control, cache-hit inference, exact tokenizer, hard spending ceiling or automatic environment reset is implied.
-A shared allowance requires explicit observer binding for every client; native decision API binding remains separate.
+A shared allowance requires explicit observer binding for every chat or [native decision client](reference/decisions.md#share-native-decision-admission-with-chat).
 The application supplies reset/observation/graders and model-window configuration. Fixtures are not live model benchmarks.
 
 Keep world-facing validation in tool handlers and backends. A diagram or scripted

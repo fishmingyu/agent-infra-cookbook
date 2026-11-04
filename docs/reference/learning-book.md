@@ -1,5 +1,14 @@
 # Interactive book reference
 
+The [decision calibration lab](../../book/learn/decision-calibration.html)
+adds a prediction, live probability/margin controls, coverage/error and
+reliability diagrams, weighted traffic and native Jev/pplx/OpenAI payload
+inspectors. All probabilities are authored teaching data; no API request is
+made. Its 3,636 policy configurations are compared with public Python decision
+interfaces, and SVG exports include axes, labels and scope descriptions.
+Chapter links to experiment HTML pages open the running experiment; the source
+appendix retains a separate view of the underlying HTML and JavaScript.
+
 The [local book setup](../../book/README.md) covers installation and preview.
 The [teaching design](../learning-design.md) owns the instructional sequence and
 feedback. This reference describes how to maintain the implementation.

@@ -112,15 +112,20 @@ questions, a 12-question core route and 11 optional deep dives.
 | [14. Agent coordination](docs/phase14-coordination.md) | Bind worker identity, isolate drafts and compare revisions when publishing shared results. | `22_coordination` |
 | [15. Injection & authority](docs/phase15-capabilities.md) | Track untrusted data and enforce trusted identity and argument capabilities at execution. | `23_capabilities` |
 | [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade actual outcomes, retain trajectory evidence and reserve shared model allowances before dispatch. | `24_trajectory`, `29_shared_budget` |
+| [17. Decision models](docs/phase17-decisions.md) | Validate native decisions, share admission with chat and explore a probability/calibration lab | `26_decisions`, `30_decision_budget` |
+
+For the next mechanisms, read the [Pi / DSH gap audit](docs/frontier-harnesses.md)
+and [agent swarm design](docs/agent-swarms.md). They distinguish implemented
+contracts, open pull requests and work that still needs an implementation.
 
 Run an example with `uv run python -m examples.<name>`. Examples `03`–`06`
 and `09` support `--offline`; the web example uses a local HTTP server.
 `08_safety` is always offline and runs its commands in a temporary directory;
-`10_subagents` and `11_mcp` to `25_mcp_discovery` are always offline;
-`11_mcp` and `25_mcp_discovery` start local MCP servers. `28_compaction` is also
-always offline and shows background summaries with a frozen request prefix.
-`29_shared_budget` is always offline and shares one persistent allowance between
-parent and child model requests, including uncertain stream usage.
+`10_subagents` and `11_mcp` to `26_decisions` are always offline;
+`11_mcp` and `25_mcp_discovery` start local MCP servers.
+`28_compaction` and `29_shared_budget` are always offline and demonstrate composed summaries and shared allowances.
+`30_decision_budget` is always offline and sends native requests to a local HTTP
+server, preserving usage when cancellation or validation withholds a decision.
 
 ## How the code is organized
 

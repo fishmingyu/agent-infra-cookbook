@@ -35,8 +35,9 @@ Token estimates can be wrong. Actual usage above its reservation is recorded in
 full, even above the allowance; later admission stops. This is admission control
 over a declared scope, not an exact tokenizer or a hard provider billing ceiling.
 Provider retries hidden inside an unrelated custom client are outside this
-observer's contract. Native decision clients need their own observer binding;
-the chat observer does not implicitly cover another API.
+observer's contract. Native `DecisionClient(on_attempt=...)` uses the same
+receipt protocol with its own explicit binding; a chat observer does not
+implicitly cover another API. See [native admission](decisions.md#share-native-decision-admission-with-chat).
 
 ## API
 
@@ -55,7 +56,7 @@ print(ledger.snapshot())
 | Call | Contract |
 | --- | --- |
 | `TokenLedger(path, scope, max_tokens)` | Persist one immutable allowance. Operations open independent SQLite connections. |
-| `observer(label, reserve_output=256, estimate=estimate_input)` | Callback for `Client(on_attempt=...)` or `ScriptedClient(on_attempt=...)`. Every admitted physical attempt has its own receipt. |
+| `observer(label, reserve_output=256, estimate=estimate_input)` | Callback for `Client`, `ScriptedClient` or native `DecisionClient` via `on_attempt`. Every admitted physical attempt has its own receipt. |
 | `reserve(tokens, label=..., model='')` | Atomically hold tokens; `TokenBudgetExceeded` for insufficient capacity, `ConfigError` for unresolved usage. Return a revision-bound `Reservation`. |
 | `Reservation.start()` | Commit that dispatch may begin. Recovery or release invalidates an older receipt. |
 | `Reservation.release()` | Return only an unstarted reservation. It cannot release an active or uncertain attempt. |

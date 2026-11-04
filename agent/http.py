@@ -10,18 +10,36 @@ from agent.errors import APIConnectionError, APITimeoutError, status_error
 USER_AGENT = "agent-infra-cookbook/0.1.0"
 
 
+class BoundedRequest(urllib.request.Request):
+    """A request with a local error-body limit, including refused redirects; no extra HTTP header is sent."""
+
+    def __init__(self, *args, max_error_bytes: int, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.max_error_bytes = max_error_bytes
+
+
+def _error_body(response, limit: int | None) -> tuple[str, bool]:
+    raw = response.read() if limit is None else response.read(limit + 1)
+    remaining = getattr(response, 'length', getattr(getattr(response, 'fp', None), 'length', None))
+    complete = not remaining and (limit is None or len(raw) <= limit)
+    return (raw if limit is None else raw[:limit]).decode('utf-8', errors='replace'), complete
+
+
 class _NoRedirects(urllib.request.HTTPRedirectHandler):
     """Refuse all redirects to avoid forwarding Authorization or changing the request method."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         try:
-            body = fp.read().decode("utf-8", errors="replace")
+            body, complete = _error_body(fp, getattr(req, 'max_error_bytes', None))
         except (OSError, http.client.HTTPException):
-            body = ""
+            body, complete = '', False
         finally:
             fp.close()
-        raise status_error(code, body, f"API request was redirected to {newurl}; check the base URL. "
+        error = status_error(code, body, f"API request was redirected to {newurl}; check the base URL. "
                                         "Redirects are not followed, so the API key is never sent elsewhere.")
+        if not complete:
+            error.partial = {'usage': None}
+        raise error
 
     http_error_308 = urllib.request.HTTPRedirectHandler.http_error_302  # Python 3.10 lacks a 308 handler
 
@@ -35,18 +53,22 @@ def translate_errors(*, max_error_bytes: int | None = None):
 
     HTTPError is a URLError, and URLError and TimeoutError are OSErrors,
     so the more specific exceptions must be handled first.
+    A truncated or incomplete body is retained as an excerpt with explicit
+    partial usage, so a parseable prefix cannot establish final usage.
     """
     try:
         yield
     except urllib.error.HTTPError as e:
         try:
-            raw = e.read() if max_error_bytes is None else e.read(max_error_bytes)
-            body = raw.decode("utf-8", errors="replace")
+            body, complete = _error_body(e, max_error_bytes)
         except (OSError, http.client.HTTPException):
-            body = ""  # the error body itself could not be read; the status code is still useful
+            body, complete = '', False  # the status code is useful even without the error body
         finally:
             e.close()  # the exception we raise still refers to `e`; do not let it hold the connection
-        raise status_error(e.code, body, headers=e.headers) from None
+        error = status_error(e.code, body, headers=e.headers)
+        if not complete:
+            error.partial = {'usage': None}
+        raise error from None
     except urllib.error.URLError as e:
         if isinstance(e.reason, TimeoutError):
             raise APITimeoutError(f"connect timed out: {e.reason}") from e

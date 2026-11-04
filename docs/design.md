@@ -10,6 +10,13 @@ they do not execute Python tools or provide evidence about a live model. The
 reference book and linked source remain available beside each question. See
 the [book reference](reference/learning-book.md) for packaging and local state.
 
+The [decision probability lab](../book/learn/decision-calibration.html) keeps
+policy selection, labeled evaluation and tool authority separate. Its authored
+fixture drives live threshold/margin gates and diagnostic SVG plots; public
+Python `ChoicePolicy`, `evaluate_choices`, native encoders and parsers pin the
+browser calculations. Protocol selection changes serialization, not simulated
+model quality. Missing denominators remain unmeasured.
+
 ## Layers and ownership
 
 The package is laid out by layer, and each layer imports only from the ones
@@ -41,7 +48,7 @@ tools and its `inbox`.
 | Layer | Owns | Source |
 | --- | --- | --- |
 | Vocabulary | Error types; conversation entries (`notice`, `compaction`) and how they become chat messages; the shared HTTP opener and error map | [errors.py](../agent/errors.py), [messages.py](../agent/messages.py), [http.py](../agent/http.py) |
-| Model | HTTP requests and retries, per-attempt observation, response extraction, SSE accumulation, and `respond()`, which turns one request into one `Response` | [model/](../agent/model/) |
+| Model | HTTP requests and retries, per-attempt observation, response extraction, SSE accumulation, `respond()`, and separate native typed-decision transport and validation | [model/](../agent/model/) |
 | Tools | Schemas, approval, argument decoding and bounded results; the web tools and their address checks; `run_command` and its sandboxes | [tools/](../agent/tools/) |
 | MCP | The protocol client: the handshake, requests matched by id, timeouts, cancellation and restarts; the stdio and Streamable HTTP transports; OAuth; `.mcp.json`; a server's tools as registry tools, kept current, its resources and prompts | [mcp/](../agent/mcp/) |
 | Context | Validated conversation storage, and the view the model is sent, with summaries of older turns | [context/](../agent/context/) |
@@ -223,6 +230,7 @@ start a child run with its own hooks and record when background orchestration is
 | Coordination | Bound workers, independent drafts, task/artifact revision checks and atomic publication/completion |
 | Capabilities | Trusted context chooses authority; argument checks precede effects; provenance is not enforcement |
 | Evaluation | Run-local audit, JSON environment snapshots after cleanup, independent graders and explicit usage estimates |
+| Decisions | Native text-only closed questions in the model layer; host-owned choice abstention and labeled evaluation in the extension layer; no implicit dispatch or grant of authority |
 | Shared allowance | SQLite scope, atomic pre-dispatch reservations, cumulative usage lower bounds and revision-fenced host reconciliation; [budget.py](../agent/ext/budget.py) |
 
 `Run.audit` contains control metadata separate from context/history. Model-visible
@@ -235,6 +243,11 @@ bound clients. The model layer's `on_attempt` callback admits each physical
 dispatch, including retries, without importing budget policy. Raw request
 messages and keys do not enter the ledger. Summary usage is charged when its
 request finishes, independently of later collection into `Run.compactions`.
+Native decision clients bind the same observer explicitly. Complete raw usage
+is recorded before answer validation or post-I/O cancellation; a malformed
+answer does not erase token use. A truncated HTTP error excerpt cannot establish
+final usage, even if its prefix is valid JSON. The vocabulary's bounded request
+also limits refused redirect bodies without forwarding credentials.
 
 An unstarted reservation may be released; started or incomplete requests retain
 uncertainty until trusted host reconciliation. Streaming observations persist
@@ -242,6 +255,15 @@ their highest valid lower bound; contradictory reports cannot reduce it. Host
 recovery advances the receipt revision before any new resolution. Receipt
 fencing protects the ledger, not an already running provider. Admission uses
 estimates, so actual usage above a reservation remains recorded in full.
+
+The [decision client](../agent/model/decisions.py) has its own native request and
+result vocabulary. It is not a `ModelClient` pretending a closed decision is a
+generated assistant response. [ChoicePolicy](../agent/ext/decisions.py) consumes
+validated answers and returns a route or explicit review fallback; existing
+capability checks and approval still precede effects. Decision usage stays on
+its `Decision`, separate from generative `Run.usage`; shared admission and token
+accounting live in the bound ledger. Durable decision results, full request
+reconstruction and live calibration remain explicit roadmap work.
 
 ## Lessons from DSH and Pi
 
@@ -268,6 +290,10 @@ references; their packages are not dependencies of this cookbook.
   [Pi compaction, db6497c](https://github.com/earendil-works/pi/blob/db6497c3d9c33258947fd8ae22973ac26278abdb/packages/coding-agent/docs/compaction.md).
 
 ## Criteria for the next phase
+
+The [current gap audit](frontier-harnesses.md) refreshes the upstream comparison
+with pinned 2026-11-04 sources, including Pi Durable and DSH Teams. It separates
+baseline implementation, open summary PRs and missing runtime contracts.
 
 A new capability should identify its owning layer, inputs, outputs, state and
 failure behavior. Its example should run offline, show an expected result, and

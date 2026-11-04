@@ -263,6 +263,7 @@ function home() {
           and test your prediction.
         </p>
         <p><a href="learn/shared-budget.html">New experiment: can two workers spend the same tokens? →</a></p>
+        <p><a href="learn/decision-calibration.html">Probability lab: can a stricter router make more mistakes? →</a></p>
         <div class="path-choice" role="group" aria-label="Choose a learning route">
           ${[
             ["core", "Core route", `${core.length} questions · recommended first`],

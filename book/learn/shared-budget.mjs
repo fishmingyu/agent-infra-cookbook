@@ -87,7 +87,7 @@ export function budgetFigure(s) {
     </style>
     <rect width="1200" height="700" fill="var(--paper,#fffefa)"/>
     ${text(32, 44, 'Every dispatch needs its own reservation', 'title')}
-    ${text(32, 76, 'ONE SHARED SCOPE · PARENT / SUMMARY / CHILD REQUESTS', 'small')}
+    ${text(32, 76, 'ONE SHARED SCOPE · CHAT / SUMMARY / NATIVE DECISION / CHILD', 'small')}
     <rect x="32" y="112" width="1136" height="38" rx="4" class="region"/>
     <rect x="32" y="112" width="${width(spent)}" height="38" class="spent"/>
     <rect x="${32 + width(spent)}" y="112" width="${width(held)}" height="38" class="held"/>
