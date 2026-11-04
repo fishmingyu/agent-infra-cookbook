@@ -147,7 +147,7 @@ function header() {
     >
     <nav class="top-nav" aria-label="Main navigation">
       <a href="#/" class="top-link active">Learn by doing</a>
-      <a href="reference.html" class="top-link">Reference ${icon("external")}</a>
+      <a href="reference.html" class="top-link">Reference</a>
     </nav>
     <div class="top-actions">
       <button class="search-button" data-action="search" aria-label="Search the course">
@@ -360,7 +360,7 @@ function home() {
     </section>
     <footer class="page-footer">
       <span>Understand the system. Then make it yours.</span
-      ><a href="reference.html">The complete reference ${icon("external")}</a>
+      ><a href="reference.html">The complete reference ${icon("arrow")}</a>
     </footer>
   </main>`;
 }
@@ -503,7 +503,7 @@ function lessonPage(lesson) {
                 </div>
                 <pre><code>${highlight(lesson.code)}</code></pre>
                 <a href="${linkSource(lesson.source)}" class="code-source"
-                  >Read the real implementation <span>${escape(lesson.source)} ${icon("external")}</span></a
+                  >Read the real implementation <span>${escape(lesson.source)} ${icon("arrow")}</span></a
                 >
               </div>
               <div class="step-bottom">
@@ -527,8 +527,8 @@ function lessonPage(lesson) {
           <h3>${icon("book")} The reference</h3>
           <p>${escape(lesson.referenceLabel)}, in the order the runtime was built.</p>
           <div class="more-links">
-            <a href="${lesson.doc}">Read the reference ${icon("external")}</a
-            ><a href="${linkSource(lesson.source)}">Follow the Python ${icon("external")}</a>
+            <a href="${lesson.doc}">Read the reference ${icon("arrow")}</a
+            ><a href="${linkSource(lesson.source)}">Follow the Python ${icon("arrow")}</a>
           </div>
         </div>
         <div class="more-item">
@@ -539,7 +539,7 @@ function lessonPage(lesson) {
               : "From the repository root. The offline example needs no API key."}
           </p>
           <code>${escape(lesson.example)}</code>
-          <div class="more-links"><a href="reference.html#quickstart">Setup instructions ${icon("external")}</a></div>
+          <div class="more-links"><a href="reference.html#quickstart">Setup instructions ${icon("arrow")}</a></div>
         </div>
         <div class="more-item">
           <h3>${icon("dots")} Your report assistant</h3>
