@@ -17,6 +17,11 @@ A summary made in the background is stored after the messages that arrived while
 it was made. Its marker keeps them too and counts them as `added`: they are sent
 whole, like messages after the marker, and only the rest of the kept part is
 fitted to the budget.
+
+A summary is requested in one of two forms. The transcript form sends the older
+part as plain text under its own system prompt. The prefix form sends the last
+request as it went out, the messages added since, and the instruction last, so a
+provider that caches prompt prefixes reads most of it from its cache.
 """
 
 from dataclasses import dataclass
@@ -28,6 +33,15 @@ from agent.messages import is_request, model_messages, truncate_middle
 
 SUMMARY_PROMPT = """You are compacting a conversation so that it can continue within a limited context window.
 Write a handoff summary for the assistant that will continue it. Include:
+- the user's goals, requests and stated preferences or constraints
+- decisions made and results obtained so far, including important tool results
+- facts, data and references needed to continue
+- what remains to be done
+Be concise and structured. Write only the summary."""
+
+PREFIX_INSTRUCTION = """Stop working on the task for this one reply: do not call tools, and do not answer \
+the latest request. The conversation above is about to be shortened. {kept}
+Write a handoff summary of what comes before them, for yourself to continue from. Include:
 - the user's goals, requests and stated preferences or constraints
 - decisions made and results obtained so far, including important tool results
 - facts, data and references needed to continue
@@ -257,6 +271,15 @@ def plan_compaction(items: list[dict], window: int | None = None, *,
         if not window:
             break
     return None
+
+
+def prefix_summary_request(sent: list[dict], added: list[dict], kept: int) -> list[dict]:
+    """The messages of a summary request in the prefix form: `sent`, the messages of the last request as it
+    went out, then the `added` messages since and the instruction. `kept` messages of the view stay after
+    the summary, so the instruction asks for what comes before them."""
+    keeping = (f"Its last {kept} messages will stay as they are, after your summary." if kept
+               else "All of it will be replaced by your summary.")
+    return [*sent, *added, {"role": "user", "content": PREFIX_INSTRUCTION.format(kept=keeping)}]
 
 
 def marker_from_summary(items: list[dict], plan: CompactionPlan, raw: str,

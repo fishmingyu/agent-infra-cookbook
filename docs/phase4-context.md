@@ -195,6 +195,60 @@ other marker was stored since; otherwise it is discarded. This hides the
 summary's latency but costs one more prompt-cache miss, for the messages added
 meanwhile, and lets the context grow past `compact_at` until it is ready.
 
+## Reuse the prompt cache for summaries
+
+A summary is requested by default as a transcript under its own system prompt.
+Its first token already differs from the conversation's, so a provider's prompt
+cache serves none of it, though compaction runs when the conversation is
+longest. With `summarize_with_prefix=True`, an automatic summary instead resends
+the run's last request as it went out, with the same system prompt and tools,
+then the messages added since and the instruction last:
+
+```python
+agent = Agent.from_files(summarize_with_prefix=True)
+```
+
+A provider that caches prompt prefixes, as OpenAI and DeepSeek do on their own,
+then reads most of the request from its cache. Without such a cache it costs
+more than the transcript, which shortens tool results, so the option is off by
+default. The summary is requested from the model of that last request; a
+manual `compact()`, a request too large to leave room for the summary, or a
+reply that calls a tool or is no summary falls back to the transcript. At
+`compact_at=0.8` the prefix fits only windows over about 41,000 tokens. In the
+CLI, pass `--summarize-with-prefix`. Evaluation reports show the cached prompt
+tokens when every request reports them.
+
+The prefix form requires the original conversation messages to remain unchanged
+and in order in the hooked request. Hooks may insert reminders or change the
+system prompt. If a hook filters, rewrites or reorders history, the transcript
+form is used so the summary sees every message its marker will replace.
+
+Both options can be enabled together:
+
+```python
+agent = Agent.from_files(compact_while_running=True, summarize_with_prefix=True)
+```
+
+The runtime freezes the last accepted request's messages, tool definitions and
+model before another request can change them. The background summary uses this
+prefix plus the session snapshot, and falls back to a transcript of that same
+snapshot when necessary. It never reads the session from its worker thread.
+Messages added while either summary request runs stay whole after the marker.
+Both responses' usage is reported once, on the first collecting run, even if
+storage fails. Cancelling a wait leaves the pending summary available for a
+later run; it does not cancel the provider request.
+
+Run the [offline overlap example](../examples/28_compaction.py):
+
+```bash
+uv run python -m examples.28_compaction
+```
+
+It holds a summary with an event while a second turn finishes, then stores the
+result while idle. The example demonstrates prefix preservation; it does not
+measure provider cache hits. As with manual compaction, idle application does
+not attach summary usage to a run.
+
 ## Boundaries
 
 - Each session supports one synchronous caller. A summary made while running

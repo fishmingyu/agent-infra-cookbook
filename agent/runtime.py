@@ -6,6 +6,7 @@ that the loop calls before every request.
 """
 
 from concurrent.futures import Future, wait
+from copy import deepcopy
 from dataclasses import dataclass, field
 import os
 from pathlib import Path
@@ -13,12 +14,14 @@ import threading
 from typing import Callable, Generator, Iterable, Iterator
 from weakref import ReferenceType, ref
 
-from agent.context.compaction import (CompactionPlan, compaction_marker, estimate_tokens, model_view, plan_compaction,
-                                      summary_output_limit)
+from agent.context.compaction import (SUMMARY_MAX_TOKENS, CompactionPlan, compaction_marker, estimate_tokens,
+                                      marker_from_summary, model_view, plan_compaction, prefix_summary_request,
+                                      summary_max_tokens, summary_output_limit)
 from agent.context.session import Session
 from agent.errors import APIError, AgentError, Cancelled, ConfigError, ContextLimitExceeded
-from agent.loop import Hook, Loop, Run, ToolCheckpoint, finish, with_done
+from agent.loop import Hook, Loop, Request, Run, ToolCheckpoint, finish, with_done
 from agent.model.client import DEFAULT_MODEL, Client, ModelClient
+from agent.model.extract import extract_response
 from agent.tools.registry import DEFAULT_TOOLS_PATH, Tool, ToolRegistry
 
 DEFAULT_SYSTEM_PROMPT_PATH = Path(__file__).resolve().parent.parent / "config" / "system.md"
@@ -38,6 +41,7 @@ class _Background:
     snapshot: list[dict]
     future: Future
     owner: ReferenceType[Session]
+    usage: list[dict | None] = field(default_factory=list)
     reported: bool = False
 
 
@@ -55,6 +59,7 @@ class Agent:
         hooks: Iterable[Hook] = (),
         compact_while_running: bool = False,
         wait_at: float = 0.9,
+        summarize_with_prefix: bool = False,
     ):
         """`client` sends the requests; the default reads the environment.
         `compact_at` is the share of the context window at which a session is
@@ -70,7 +75,15 @@ class Agent:
         it is ready, keeping what was added meanwhile. A request waits for it only
         from `wait_at` of the window, which must lie above `compact_at`. Runs with
         `compact_after_run=False`, such as subagents and evaluation trials, whose
-        session may not outlive them, compact as without it."""
+        session may not outlive them, compact as without it.
+
+        With `summarize_with_prefix`, an automatic summary resends the run's last
+        request with the instruction after it, so that a provider that caches
+        prompt prefixes reads most of it from its cache; it falls back to a
+        transcript when that does not fit or the reply is no summary. Without a
+        prefix cache, it sends more than a transcript. With both options, the
+        background request uses a frozen prefix and session snapshot; fallback
+        usage is collected with it, and cancellation leaves it pending."""
         if compact_at is not None and not 0 < compact_at <= 1:
             raise ValueError("compact_at must be a number in (0, 1] or None")
         if context_window is not None and context_window < 1:
@@ -84,6 +97,8 @@ class Agent:
         self.compact_while_running = compact_while_running
         self.wait_at = wait_at
         self._background: dict[int, _Background] = {}
+
+        self.summarize_with_prefix = summarize_with_prefix
         self.inbox = inbox
         self.hooks = list(hooks)
         self.tools = tools if isinstance(tools, ToolRegistry) else ToolRegistry(tools)
@@ -192,23 +207,24 @@ class Agent:
         the snapshot. An interrupt while waiting leaves it pending for a later check.
         """
         pending = self._background[id(session)]
-        while cancel is not None and not pending.future.done():
+        while cancel is not None:
             if cancel.is_set():
                 raise Cancelled('cancelled while waiting for background compaction')
+            if pending.future.done():
+                break
             wait((pending.future,), timeout=0.05)
         try:
-            marker, usage = pending.future.result()
+            marker = pending.future.result()
         except BaseException as error:
             if not pending.future.done():  # interrupted while waiting: still pending for a later check
                 raise
             del self._background[id(session)]
+            compactions.extend(pending.usage)
             if not isinstance(error, APIError):
                 raise
-            if error.partial is not None and error.partial.get("usage") is not None:
-                compactions.append(error.partial["usage"])
             return False, True, 0
         if not pending.reported:
-            compactions.append(usage)
+            compactions.extend(pending.usage)
             pending.reported = True
         if marker is None:
             del self._background[id(session)]
@@ -287,6 +303,7 @@ class _ContextControl:
         self.gave_up: set[int] = set()  # windows at which compaction stopped helping
         self.sent: list[dict] | None = None  # the last view sent, and the responses received before it
         self.responses = 0
+        self.last: tuple[dict, list[dict]] | None = None  # the last request's wire prefix and original view
 
     def window(self, model: str | None = None) -> int | None:
         """The context window: the explicit one, else the API's listing for `model`; None when unknown."""
@@ -324,9 +341,20 @@ class _ContextControl:
         self.sent, self.responses = view, len(run.usage)
         return view
 
-    def recheck(self, run: AgentResult, request, sent: list[dict]) -> Generator[dict, None, list[dict] | None]:
+    def recheck(self, run: AgentResult, request: Request, sent: list[dict]) -> Generator[dict, None, list[dict] | None]:
         """The loop's `recheck`, after the hooks changed the request: compact when what they added would
-        take it past `compact_at`, and return the view to build the request from again; None to keep it."""
+        take it past `compact_at`, and return the view to build the request from again; None to keep it,
+        which also keeps it as the last request, the prefix a later summary can resend."""
+        view = yield from self._recheck(run, request, sent)
+        if view is None and self.agent.summarize_with_prefix:
+            definitions = request.tools.definitions()
+            prefix = {"messages": request.chat_messages(), "model": request.model,
+                      **({"tools": definitions} if definitions else {})}
+            self.last = deepcopy(prefix), deepcopy(sent)
+        return view
+
+    def _recheck(self, run: AgentResult, request: Request,
+                 sent: list[dict]) -> Generator[dict, None, list[dict] | None]:
         definitions = estimate_tokens(request.tools.definitions())
         try:
             if self.checked is None or self.checked[0] in self.gave_up:
@@ -448,16 +476,46 @@ class _ContextControl:
         """Compact and record the summary request on the run, also a failed one with known usage.
 
         Returns whether a marker was stored and whether a summary was paid for.
+        With `summarize_with_prefix`, the prefix form is tried first.
         """
+        items = self.session.get_items()
+        prefix = self._prefix_options(window, plan, items)
         try:
-            compacted, usage = self.compact(window, plan=plan)
-        except APIError as error:
-            if error.partial is not None and error.partial.get("usage") is not None:
-                run.compactions.append(error.partial["usage"])
+            marker = _request_summary(items, self.agent.model, self.client.chat, window, plan, prefix,
+                                      run.compactions)
+        except APIError:
             return False, True
-        run.compactions.append(usage)
-        run.compacted = run.compacted or compacted
-        return compacted, True
+        if marker is not None:
+            self.session.add_items([marker])
+            run.compacted = True
+        return marker is not None, True
+
+    def _prefix_options(self, window: int, plan: CompactionPlan, items: list[dict]) -> dict | None:
+        """Build a summary request from the frozen last request and this snapshot; None for a transcript.
+
+        It falls back when the view no longer extends what that request was built from,
+        when request hooks omitted or rewrote any of that history,
+        or when the request and a summary would not fit the window. No session access
+        or hooks are needed by the thread that sends the returned request.
+        """
+        if not self.agent.summarize_with_prefix or self.last is None:
+            return None
+        request, sent = self.last
+        view = self.agent._messages(items, window)
+        if view[:len(sent)] != sent:  # compacted, or rebuilt for another window, since that request
+            return None
+        history = sent[1:] if sent and sent[0]["role"] == "system" else sent
+        remaining = iter(request["messages"])
+        if not all(any(message == original for message in remaining) for original in history):
+            return None  # a filtering or rewriting hook omitted history this marker would replace
+        messages = prefix_summary_request(request["messages"], view[len(sent):], len(plan.view) - plan.split)
+        definitions = request.get("tools", [])
+        cap = summary_max_tokens(window, estimate_tokens(messages) + estimate_tokens(definitions))
+        if cap is not None and plan.max_tokens is not None:
+            cap = min(cap, plan.max_tokens)  # the summary must also leave room for the view after it
+        if cap is None or cap < min(SUMMARY_MAX_TOKENS, window // 4):
+            return None
+        return {**request, "messages": messages, "max_tokens": cap}
 
     def _plan(self, window: int | None, *, max_tokens: int | None = None, extra: int = 0,
               items: list[dict] | None = None) -> CompactionPlan | None:
@@ -504,16 +562,18 @@ class _ContextControl:
         if plan is None:
             return
         model, chat, future = self.agent.model, self.client.chat, Future()
+        prefix = self._prefix_options(window, plan, snapshot)
+        usage = []
 
         def work() -> None:
             try:
-                future.set_result(compaction_marker(snapshot, model, chat, window=window, plan=plan))
+                future.set_result(_request_summary(snapshot, model, chat, window, plan, prefix, usage))
             except BaseException as error:  # raised again on the thread that stores the result
                 future.set_exception(error)
 
         entries, key = self.agent._background, id(self.session)
         owner = ref(self.session, lambda _: entries.pop(key, None))
-        entries[key] = _Background(snapshot, future, owner)
+        entries[key] = _Background(snapshot, future, owner, usage)
         threading.Thread(target=work, name="agent-compaction", daemon=True).start()
 
     def _store_background(self, run: AgentResult) -> tuple[bool, bool, int]:
@@ -530,6 +590,36 @@ class _ContextControl:
             if reported:
                 return reported + estimate_tokens(view[len(self.sent):])
         return estimate_tokens(view) + self.definitions
+
+
+def _request_summary(items: list[dict], model: str, chat: Callable, window: int, plan: CompactionPlan,
+                     prefix: dict | None, usage: list) -> dict | None:
+    """Produce a marker from a snapshot, trying its optional prefix before a transcript.
+
+    Append every summary response's usage, including known partial usage on API
+    errors. A prefix API error or unusable reply falls back; a transcript error
+    propagates. This function touches neither the session nor the collecting run.
+    """
+    if prefix is not None:
+        try:
+            raw = chat(**prefix)
+            reply = extract_response(raw)
+        except APIError as error:
+            if error.partial is not None and error.partial.get("usage") is not None:
+                usage.append(error.partial["usage"])
+        else:
+            usage.append(reply["usage"])
+            if not reply["tool_calls"] and reply["finish_reason"] == "stop" and not reply["refusal"]:
+                if (reply["content"] or "").strip():
+                    return marker_from_summary(items, plan, raw, window)[0]
+    try:
+        marker, reported = compaction_marker(items, model, chat, window=window, plan=plan)
+    except APIError as error:
+        if error.partial is not None and error.partial.get("usage") is not None:
+            usage.append(error.partial["usage"])
+        raise
+    usage.append(reported)
+    return marker
 
 
 def load_system_prompt(path: str | Path | None = None) -> str:

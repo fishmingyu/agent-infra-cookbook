@@ -301,8 +301,9 @@ Automatic compaction before a request can cut the turn in progress, and
 Automatic summaries inherit connection settings (`base_url`, `api_key`,
 `timeout`, `max_retries`), excluding business output formats, stop sequences, tool
 choices and streaming options. Manual `compact()` accepts explicit summary
-parameters. Streaming runs yield `{"type": "compacting"}` before each automatic
-summary request, whether before a request or after the run, and emit `done` last.
+parameters. Streaming runs yield `{"type": "compacting"}` before blocking on
+automatic compaction or an unfinished background summary, and emit `done` last.
+Starting a background summary does not block or emit that event.
 
 The summary request uses a plain-text transcript that keeps the first and last
 1,000 characters of each tool result and of each call's arguments. By default,
@@ -320,6 +321,24 @@ requested. Reasoning models spend part of the cap on reasoning. Pass
 it must be a positive integer and fit both estimates too. The two parameters
 are mutually exclusive; an explicit cap keeps its parameter name in the request.
 
+With `summarize_with_prefix=True`, an automatic summary is first requested in
+the prefix form: the run's last request as its hooks built it (system prompt,
+messages and tool definitions), the messages stored since, and a user message
+asking for a summary of all but the kept messages, without tool calls. It goes
+to that request's model with only the tool definitions and the summary cap, so
+a provider's prompt cache can serve the prefix; other request parameters are
+left out, as for the transcript. The same cap rules apply to the whole request.
+The transcript form is used instead when there is no last request (a manual
+`compact()`), when the view no longer extends the one that request was built
+from, when request hooks filter, rewrite or reorder any original history, or
+when the prefix leaves the summary less than 8,192 tokens or a quarter
+of the window. It is also requested after a prefix reply that calls a tool,
+does not finish, is refused or empty, or fails with an API error; such a reply
+is paid for, and its usage is listed too. A summary that does not shorten the
+view is not requested again in the other form. Reuse of a provider's cache is
+best effort: it depends on the provider, and an unchanged prefix is necessary,
+not sufficient.
+
 `result.compactions` lists the usage of every summary request made during and
 after the run, in order, whether or not the summary was kept, including the
 usage a failed summary's error reports, and `result.compacted` says whether any
@@ -328,6 +347,18 @@ session run's `APIError` or `AgentError` carries the same record as `error.run`,
 `compactions` included. Example task totals include both. The
 summary is an additional model request and can incur cost even when it is
 discarded.
+
+With both `compact_while_running` and `summarize_with_prefix`, the last accepted
+request's wire messages, model and tool schemas are copied on the session's
+thread. A background request uses that frozen prefix with the snapshot taken at
+dispatch. Prefix fallback uses the same snapshot and cannot include messages
+that arrived later. Neither request accesses the session from the worker.
+Later messages are preserved by the marker's `added` field. All known usage
+from the prefix attempt and any transcript fallback joins the first collecting
+run once, including when fallback fails or writing the marker fails. Cancelling
+the wait retains both attempts for later collection; retrying a failed store
+does not send either request again. Explicit idle application does not return
+usage. See [the offline example](../../examples/28_compaction.py).
 
 
 For intent and per-call result recovery across process death, see

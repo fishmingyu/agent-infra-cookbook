@@ -398,6 +398,10 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--compact-while-running", action="store_true",
                         help="summarize older history in the background near the context limit, and keep "
                              "working with the current context until the summary is ready")
+
+    parser.add_argument("--summarize-with-prefix", action="store_true",
+                        help="request summaries of older history as the last request plus an instruction, "
+                             "for providers that cache prompt prefixes")
     parser.add_argument("--sandbox", choices=["auto", "bwrap", "seatbelt", "docker", "none"], default="auto",
                         help="where run_command runs; none asks before every command (default: auto)")
     parser.add_argument("--workspace", type=Path, default=Path("."),
@@ -511,7 +515,8 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
         hooks.append(memory.hook())
         print(f"Memory {args.memory}: {len(memory.facts())} saved; each save needs approval")
     settings = {"model": args.model, "system_prompt": system_prompt, "context_window": args.context_window,
-                "compact_while_running": args.compact_while_running, "hooks": hooks}
+                "compact_while_running": args.compact_while_running,
+                "summarize_with_prefix": args.summarize_with_prefix, "hooks": hooks}
     if args.subagents:
         child = Agent(tools=tools, **settings)
         setup.subagents = Subagents([Subagent("general", "a copy of you with the same tools, for a separate task",

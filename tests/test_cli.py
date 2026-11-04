@@ -598,14 +598,20 @@ def test_automatic_compaction_is_reported(tmp_path, monkeypatch, capsys):
 
 
 
-@pytest.mark.parametrize("argv, expected", [([], False), (["--compact-while-running"], True)])
-def test_compact_while_running_reaches_the_agent(argv, expected, tmp_path, monkeypatch):
+@pytest.mark.parametrize("background", [False, True])
+@pytest.mark.parametrize("prefix", [False, True])
+@pytest.mark.parametrize("subagents", [False, True])
+def test_summary_options_reach_parent_and_child_agents(background, prefix, subagents, tmp_path, monkeypatch):
     import agent.cli as cli
     created, real = [], cli.Agent
     monkeypatch.setattr(cli, "Agent", lambda **options: created.append(options) or real(**options))
     monkeypatch.setattr("sys.stdin", StringIO("/exit\n"))
+    argv = (["--compact-while-running"] if background else []) + (["--summarize-with-prefix"] if prefix else [])
+    argv += ["--subagents"] if subagents else []
     assert main(["--session", str(tmp_path / "conversation.json"), *argv]) == 0
-    assert created and all(options["compact_while_running"] is expected for options in created)
+    assert len(created) == (2 if subagents else 1)
+    assert all(options["compact_while_running"] is background for options in created)
+    assert all(options["summarize_with_prefix"] is prefix for options in created)
 
 
 OLD_TURN = [{"role": "user", "content": "old " * 6000}, {"role": "assistant", "content": "done " * 200}]

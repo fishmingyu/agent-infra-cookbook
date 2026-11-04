@@ -261,6 +261,7 @@ class Loop:
         """Request one response, record its usage and model, and reject one the loop cannot use."""
         definitions = request.tools.definitions()
         params = {**request.params, **({"tools": definitions} if definitions else {})}
+        self._stop_if_cancelled("before a model request")
         try:
             response = yield from respond(self.client, request.chat_messages(), request.model, stream=self.stream,
                                           **params)

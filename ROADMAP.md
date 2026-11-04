@@ -91,7 +91,7 @@ Each phase doc's Boundaries section says what it leaves out.
 
 ## Next runtime work
 
-- [ ] Compose background and prefix summaries around the same immutable request snapshot, including fallback usage and cancellation.
+- [x] [Compose background and prefix summaries](docs/phase4-context.md#reuse-the-prompt-cache-for-summaries) around the same immutable request snapshot, including fallback usage and cancellation.
 - [ ] Reserve and reconcile model, summary and child-agent usage before dispatch, with an explicit shared budget scope.
 - [ ] Add durable scheduled resumptions and task phases with an injected clock and real process-restart tests.
 - [ ] Journal child-task admission and outcomes so recovery distinguishes known completion from an unknown external effect.

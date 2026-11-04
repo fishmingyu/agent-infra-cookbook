@@ -50,7 +50,10 @@ when the model answers. Any exception, including one from a request hook, or
   During tool calls, an interrupt first records the interrupted batch, as
   [sessions](sessions.md#recording-and-recovery) describes. `cancel`, a
   `threading.Event`, stops a run from another thread the same way and raises
-  `Cancelled`.
+  `Cancelled`. It is checked again after request preparation, immediately before
+  model dispatch, including an overflow retry. A hook or summary wait that sees
+  cancellation cannot proceed to a new model request; an HTTP request already
+  in flight still ends by its client timeout.
 - `error.run.usage` has one entry per response received, including a response
   that then failed its checks (a refusal, a truncated answer, or calls on the
   last permitted turn), plus usage retained in an error's `partial` response. A
