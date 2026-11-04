@@ -21,6 +21,7 @@ from tempfile import NamedTemporaryFile
 from typing import Callable
 
 from agent.messages import check_tool_calls, is_request
+from agent.context.publication import CompactionPublications, check_compaction_receipt
 
 
 class Session(ABC):
@@ -159,6 +160,35 @@ class SQLiteSession(Session):
             "JOIN messages ON messages.id = counts.first ORDER BY counts.last DESC")
         return [(id, count, json.loads(text, parse_constant=_invalid_number)) for id, count, text in rows]
 
+    def compaction_identity(self) -> dict:
+        """Allocate/read persistent source identity for summary jobs; change no conversation history."""
+        with self._connection:
+            self._connection.execute('BEGIN IMMEDIATE')
+            return CompactionPublications(self._connection, 'sqlite', self.session_id, create=True).identity
+
+    def compaction_receipt(self, journal_id: str, job_id: str) -> dict | None:
+        """Read a published/discarded job receipt; a removed or changed published marker raises ValueError."""
+        with self._connection:
+            self._connection.execute('BEGIN')
+            return CompactionPublications(self._connection, 'sqlite', self.session_id).get(
+                journal_id, job_id, self.get_items)
+
+    def publish_compaction(self, journal_id: str, job_id: str, snapshot: list[dict], marker: dict,
+                           *, source_identity: dict) -> dict:
+        """Atomically append a source-bound marker and receipt, or record stale/superseded disposition.
+
+        Later whole batches are retained. A repeated job reuses its immutable receipt; changed intent or
+        removed history raises ValueError. Call on this Session's coordinating thread, never a worker.
+        """
+        with self._connection:
+            self._connection.execute('BEGIN IMMEDIATE')
+            store = CompactionPublications(self._connection, 'sqlite', self.session_id, create=True)
+            def append(items):
+                self._connection.executemany('INSERT INTO messages(session_id,message) VALUES (?,?)',
+                    [(self.session_id, json.dumps(item, ensure_ascii=False, allow_nan=False)) for item in items])
+            return store.publish(journal_id, job_id, snapshot, marker, source_identity=source_identity,
+                                 history=self.get_items, append=append, validate=validate_history)
+
     def _is_empty(self) -> bool:
         return self._connection.execute(
             "SELECT 1 FROM messages WHERE session_id = ? LIMIT 1", (self.session_id,)).fetchone() is None
@@ -262,6 +292,8 @@ def _validate_marker(marker: dict, roles: list[str], *, first: bool, pending: bo
         raise ValueError("a compaction marker needs a nonnegative keep count")
     if type(added) is not int or not 0 <= added <= keep:
         raise ValueError("a compaction marker's added count must lie between 0 and its keep count")
+    if 'receipt' in marker:
+        check_compaction_receipt(marker['receipt'])
     if pending:
         raise ValueError("tool calls must be followed by all their results")
     if first:  # the whole conversation is known: check what the marker keeps

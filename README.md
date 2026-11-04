@@ -103,7 +103,7 @@ questions, a 12-question core route and 11 optional deep dives.
 | [5. MCP client](docs/phase5-mcp.md) | MCP connections, lifecycle and on-demand tool-schema loading | `11_mcp`, `25_mcp_discovery` |
 | [6. Context engineering](docs/phase6-context-engineering.md) | Hooks that shape each request and tool call from the run's context; structured output; long-term memory | `12_context`, `13_output`, `14_memory` |
 | [7. Asynchronous tools](docs/phase7-async-tools.md) | Background execution, first-completion waiting and request-boundary result delivery | `15_async_tools` |
-| [8. Durable execution](docs/phase8-durable.md) | Journal tools, preserve model/context decisions and dispatch durable phases with shared worker capacity | `16_durable`, `31_task_phases`, `38_interactive_inputs`, `41_model_steps`, `43_phase_scheduler` |
+| [8. Durable execution](docs/phase8-durable.md) | Journal tools, preserve model/context decisions, schedule background phases and publish source-bound summaries | `16_durable`, `31_task_phases`, `38_interactive_inputs`, `41_model_steps`, `43_phase_scheduler`, `44_compaction_jobs` |
 | [9. Skills & discovery](docs/phase9-skills.md) | Discover relevant context on demand, then intersect it with current authority. | `17_skills` |
 | [10. Plans & verification](docs/phase10-planning.md) | Verification releases dependencies; a revision invalidates only the affected subgraph. | `18_planning` |
 | [11. Retrieval memory](docs/phase11-retrieval.md) | Select current scoped evidence before ranking; expiry and deletion do not resurrect history. | `19_retrieval` |
@@ -178,6 +178,11 @@ See the [local book setup](book/README.md) to build and open the learning path.
 The [teaching design](docs/learning-design.md) explains the questions and feedback.
 The home page also links a standalone [claim-recovery experiment](docs/reference/swarm-scheduling.md):
 keep the old worker alive while advancing the ownership journal and dependency DAG.
+
+The [durable summary lab](book/learn/compaction-jobs.html) adds 11 conditions and
+40 actual-runtime records: reuse known output, advance a frozen transcript
+fallback, or hold missing evidence and authority. Its source, job and model
+figures expose the publication/checkpoint gap and independent physical spend.
 
 ## Tests
 

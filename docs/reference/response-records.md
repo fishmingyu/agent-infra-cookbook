@@ -32,6 +32,11 @@ sequence, time and text; reads verify the complete chain and extent. JSON bodies
 and requests have their own digests. File ownership is the trust boundary: these
 hashes cannot resist someone rewriting both the evidence and its hashes.
 
+The stable public `journal_id` identifies this store across reopen. A composing
+job can reject an unrelated replacement at the same path. It does not certify
+that independently restored component archives represent the same point in
+time; preserve their association and use a consistent backup procedure.
+
 The transport remains in `agent/model/`. Its receipt may implement
 `response(raw, error_status=None, complete=True, content_type=None)` and `line(raw)`.
 Existing accounting-only observers receive no model output. Capture and usage

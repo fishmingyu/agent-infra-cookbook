@@ -58,6 +58,19 @@ workflow, different version or missing phase blocks invocation without mutation.
 Opening, `get`, `events`, `ready` and `next_wake` never execute or recover work.
 There is no automatic migration of a checkpoint to a new handler contract.
 
+An initialized store reopens without schema writes, so a current host guard may
+read it while another connection holds the task write fence. `retry` explicitly
+requeues a reconciled uncertain phase while preserving its started-attempt count,
+original/current replay consent and cap. It does not authorize a nested model
+retry or settle an external effect.
+
+`guard_running(id, revision, invocation_id=...)` holds the exact running claim's
+write fence during a short external publication. `cancel(..., before_commit=...)`
+can check that external receipt before committing cancellation. These callbacks
+must not mutate the task or dispatch models/tools under the fence. The external
+commit and later task checkpoint remain separate transactions; see
+[durable summary publication](compaction-jobs.md) for that composition.
+
 ## What wakes a sleeping task?
 
 `clock` returns finite wall-clock seconds, defaulting to `time.time`. All owners

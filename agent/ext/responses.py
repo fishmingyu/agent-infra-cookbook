@@ -82,6 +82,13 @@ class ResponseJournal:
                 db.execute('INSERT INTO response_owner VALUES (?)', (scope,))
             elif owner['scope'] != scope:
                 raise ValueError('response journal belongs to another scope')
+            db.execute('''CREATE TABLE IF NOT EXISTS response_identity (
+                singleton INTEGER PRIMARY KEY CHECK(singleton=1), id TEXT NOT NULL)''')
+            db.execute('INSERT OR IGNORE INTO response_identity VALUES (1,?)', (uuid4().hex,))
+            self.journal_id = db.execute('SELECT id FROM response_identity WHERE singleton=1').fetchone()[0]
+            if (not isinstance(self.journal_id, str) or len(self.journal_id) != 32
+                    or any(c not in '0123456789abcdef' for c in self.journal_id)):
+                raise ValueError('invalid response journal identity')
             db.execute(
                 '''CREATE TABLE IF NOT EXISTS response_attempts (
                 id TEXT PRIMARY KEY, label TEXT NOT NULL, target TEXT NOT NULL, policy_version TEXT NOT NULL,

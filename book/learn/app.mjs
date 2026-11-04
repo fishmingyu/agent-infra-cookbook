@@ -271,6 +271,7 @@ function home() {
         <p><a href="learn/model-steps.html">Model lab: where does a cold workflow resume? →</a><br>
           <a href="learn/context-recovery.html">Context lab: which decision survived restart? →</a></p>
         <p><a href="learn/phase-scheduler.html">Scheduler lab: who owns the phase after restart? →</a></p>
+        <p><a href="learn/compaction-jobs.html">Summary lab: the source committed — why is the job still running? →</a></p>
         <div class="path-choice" role="group" aria-label="Choose a learning route">
           ${[
             ["core", "Core route", `${core.length} questions · recommended first`],

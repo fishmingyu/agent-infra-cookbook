@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The summary finished. What survived? · The Agent Lab</title>
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="shared-budget.css"><link rel="stylesheet" href="response-records.css">
+<style>.compaction-figure svg{min-width:1120px}</style>
+<script type="module" src="compaction-jobs-ui.mjs"></script>
+</head>
+<body>
+<main class="budget-app">
+<header><a href="../index.html">← The Agent Lab</a><p class="eyebrow">BACKGROUND SUMMARIES / SOURCE OWNERSHIP / RECOVERY</p>
+<h1>The summary finished.<br>What survived?</h1>
+<p class="intro">Your assistant keeps answering while a summary runs. The summary is written back, then the process
+loses its final checkpoint. Predict which work can continue, and follow the source, job and model evidence.</p></header>
+<section class="control-panel" aria-label="Predict and inspect">
+<label for="scenario">Change the recovery condition</label><select id="scenario" disabled></select>
+<fieldset id="prediction" disabled><legend id="decision-question">Loading the runtime record…</legend>
+<label><input type="radio" name="prediction" value="collect"> Reuse the known result owned by this job</label>
+<label><input type="radio" name="prediction" value="fallback"> Run the frozen transcript fallback</label>
+<label><input type="radio" name="prediction" value="hold"> Stop: this summary cannot publish now</label>
+</fieldset>
+<div class="buttons"><button id="run" disabled>Check my prediction</button>
+<button id="skip" disabled>Explore the record</button></div>
+<p id="feedback" role="status"></p><p id="load-error" role="alert"></p>
+</section>
+<section aria-label="Background summary replay">
+<div class="buttons"><button id="back" disabled>Previous</button><button id="next" disabled>Next boundary</button>
+<button id="download" disabled>Download SVG</button></div>
+<label for="stage">Recorded boundary <span id="step">—</span></label>
+<input id="stage" type="range" min="0" max="0" value="0" disabled>
+<div class="metrics"><p>Physical model dispatches <strong id="calls">—</strong></p>
+<p>Source markers <strong id="markers">—</strong></p><p>Source disposition <strong id="publication">—</strong></p></div>
+<p class="scope">Actual public offline Python journals, controlled workers and real SQLite failures.
+Replies and token counts are authored fixtures. Response ids are aliases; frozen request bodies are hashed.
+Controls select saved records. Scroll across the figure on a small screen.</p>
+<div id="diagram" class="diagram compaction-figure" role="region" tabindex="0" aria-live="polite"
+aria-label="Source history, durable summary stages and paid response evidence; scroll horizontally on small screens"></div>
+<details><summary>Inspect source ancestry, frozen request digests, child/model records and separate usage</summary>
+<pre id="evidence"></pre></details>
+</section>
+<section class="control-panel" id="debug"><h2>Find the unsafe shortcut</h2>
+<p>The source receipt is present, but the job still says running. Which rule can spend tokens twice?</p>
+<button data-line="0">Stop and join the old owner, then verify its source publication receipt.</button>
+<button data-line="1">If the Future disappeared, generate the summary again and append its text.</button>
+<button data-line="2">Keep unknown paid output and uncertain usage separate from task replay consent.</button>
+<p id="debug-feedback" role="status"></p></section>
+<footer><a href="../docs/reference/compaction-jobs.html">Read the durable summary contract →</a>
+<a href="phase-scheduler.html">Explore worker capacity and invocation ownership →</a>
+<a href="context-recovery.html">Explore foreground summary recovery →</a>
+<p>This service provides explicit background jobs and coordinator publication. Automatic runtime integration,
+arbitrary hook state, cross-host ownership and live cache/latency measurements remain separate work.</p></footer>
+</main>
+</body></html>

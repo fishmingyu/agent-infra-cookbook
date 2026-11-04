@@ -61,6 +61,7 @@
 - [Steering, Follow-up and Durable Input Admission](../docs/reference/interactive-inputs.md)
 - [Durable Phases and Scheduled Resumption](../docs/reference/task-phases.md)
 - [Background Phase Scheduling and Invocation Ownership](../docs/reference/phase-scheduler.md)
+- [Durable Background Summaries and Source Publication](../docs/reference/compaction-jobs.md)
 - [Durable Children, Inputs and Outcomes](../docs/reference/children.md)
 - [Verified Swarm Dispatch and Worker Capacity](../docs/reference/swarm-dispatch.md)
 - [Skills & discovery](../docs/reference/skills.md)

@@ -10,6 +10,13 @@ The host stops the old invocation, reinstalls current configuration and explicit
 recovers its revision. A subsequent activation automatically finds a complete
 result at the same history point. It does not require a host-selected response id.
 
+The stable `journal_id` lets a composing job bind this exact store across reopen.
+`known_response(step_id)` passively checks the logical attempt, physical receipt,
+complete output, frozen request and declared target/policy before returning the
+response record. It returns None for unknown work and grants no replay, tool or
+accounting permission. [Background summary jobs](compaction-jobs.md) use it when
+collecting an already-owned summary artifact.
+
 [Open the recovery experiment](../../book/learn/model-steps.html), predict the
 next action and inspect the actual logical/physical bindings at each boundary.
 

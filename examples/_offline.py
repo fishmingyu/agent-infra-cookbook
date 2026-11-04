@@ -508,3 +508,14 @@ def swarm_dispatch_chat(messages, **kwargs):
     content = (' + '.join(row['content'] for row in task['dependencies']) if task['dependencies']
                else {'a': 'Source A', 'b': 'Source B'}[task['task']])
     return sequence_chat([content])(messages=messages, **kwargs)
+
+
+def summary_job_chat(messages, **options):
+    """Refuse an authored prefix summary, then return a useful transcript summary; each costs seven fixture tokens."""
+    prefix = messages[-1]['content'].startswith('Stop working on the task for this one reply')
+    message = {'role': 'assistant', 'content': 'Cannot summarize this prefix.' if prefix else
+               'The old experiment measured the samples. Continue by explaining its result.'}
+    if prefix:
+        message['refusal'] = 'Use the transcript form.'
+    return json.dumps({'model': 'offline', 'choices': [{'message': message, 'finish_reason': 'stop'}],
+                       'usage': {'prompt_tokens': 3, 'completion_tokens': 4, 'total_tokens': 7}})

@@ -365,3 +365,53 @@ def test_worker_setup_failure_holds_that_task_until_host_reconciliation(tmp_path
         assert len(scheduler.attempts()) == 2
         scheduler.poll()
         assert scheduler.local() == []  # durable receipts remain; finished Futures do not accumulate
+
+
+def test_host_only_publication_phase_is_not_dispatched_by_a_worker(tmp_path):
+    calls = []
+    def publish(task):
+        assert current_thread() is main_thread()
+        calls.append('publish')
+        return Complete(42)
+    def factory(cancel):
+        return DurableTasks(tmp_path / 'tasks.sqlite', [Workflow('demo', 1,
+            {'run': lambda task: Continue('publish', {}), 'publish': publish})])
+    submit(factory, 'a')
+    with PhaseScheduler(tmp_path / 'scheduler.sqlite', factory, scope='lesson', workers=1,
+                        eligible=lambda task: task['phase'] != 'publish') as scheduler:
+        scheduler.poll()
+        scheduler.wait(10)
+        assert scheduler.poll() == [] and calls == []
+        assert scheduler.wake()['blocked'] == [{'task': 'a', 'reason': 'host_policy'}]
+        assert not scheduler.wake()['active']
+        with factory(Event()) as tasks:
+            assert tasks.advance('a', invocation_id='host-publication')['result'] == 42
+        assert calls == ['publish']
+
+
+def test_host_eligibility_is_rechecked_before_a_reserved_worker_claims_the_phase(tmp_path, monkeypatch):
+    gate, waiting, calls, allowed = Event(), Event(), [], [True]
+    original = ThreadPoolExecutor.submit
+    def deferred(pool, function, *args):
+        def work():
+            waiting.set()
+            assert gate.wait(10)
+            return function(*args)
+        return original(pool, work)
+    monkeypatch.setattr(ThreadPoolExecutor, 'submit', deferred)
+    factory, initial, _ = setup(tmp_path, lambda task, cancel: calls.append('run') or Complete(42))
+    submit(factory, 'a')
+    initial.close()
+    with PhaseScheduler(tmp_path / 'scheduler.sqlite', factory, scope='lesson', workers=1,
+                        eligible=lambda task: allowed[0]) as scheduler:
+        try:
+            scheduler.poll()
+            assert waiting.wait(10)
+            allowed[0] = False
+            gate.set()
+            scheduler.wait(10)
+            assert calls == [] and scheduler.wake()['blocked'] == [{'task': 'a', 'reason': 'host_policy'}]
+            with factory(Event()) as tasks:
+                assert tasks.get('a')['status'] == 'ready' and tasks.get('a')['attempts'] == 0
+        finally:
+            gate.set()

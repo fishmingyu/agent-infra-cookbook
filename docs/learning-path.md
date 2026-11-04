@@ -5,6 +5,13 @@ For current research and the next runtime contracts, use the
 [decision-model series](phase17-decisions.md). These add reading and executable
 Python experiments; they are not counted as completed browser questions below.
 
+For background context work, use the standalone
+[durable summary experiment](../book/learn/compaction-jobs.html): predict reuse,
+transcript fallback or a hold, then inspect 11 conditions and 40 actual-runtime
+records. The source, child/model evidence and task completion stay visibly
+separate. It extends the recovery route without changing the 23 course-question
+ids or saved progress.
+
 Follow one report assistant through six questions: it reads expenses, prepares a
 draft, requests approval and checks the saved result. Each browser lab isolates
 one mechanism. The report assistant is a shared design exercise; the labs and
