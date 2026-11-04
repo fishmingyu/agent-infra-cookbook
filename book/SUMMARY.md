@@ -58,6 +58,7 @@
 - [Safety and Sandboxes](../docs/reference/safety.md)
 - [Background Tools](../docs/reference/async-tools.md)
 - [Durable Tool Journal](../docs/reference/durable.md)
+- [Steering, Follow-up and Durable Input Admission](../docs/reference/interactive-inputs.md)
 - [Durable Phases and Scheduled Resumption](../docs/reference/task-phases.md)
 - [Durable Children, Inputs and Outcomes](../docs/reference/children.md)
 - [Skills & discovery](../docs/reference/skills.md)

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The user changed direction. When can it take effect? — Agent Lab</title>
+<link rel="icon" href="mark.svg" type="image/svg+xml"><link rel="stylesheet" href="branch-context.css">
+<script type="module" src="input-ui.mjs"></script></head><body>
+<a class="skip" href="#main">Skip to the experiment</a>
+<header><a href="../index.html">← The Agent Lab</a><span>CONTROL / DURABLE USER INPUT</span></header>
+<main id="main"><div class="eyebrow">STEERING · FOLLOW-UP · COMPLETE BATCHES · DURABLE RECEIPTS</div>
+<h1>The user changed direction.<br>When can it take effect?</h1>
+<p class="intro">A two-tool batch is already running. “Keep it brief” changes this task;
+“summarize the answer” asks for later work. Follow their different delivery points.</p>
+<section aria-labelledby="predict-title"><h2 id="predict-title">01 / Predict the later work</h2>
+<label for="scenario">Choose a condition<select id="scenario" disabled></select></label><p id="condition" class="condition"></p>
+<fieldset id="prediction"><legend>What happens to the follow-up by the final checkpoint?</legend>
+<label><input type="radio" name="guess" value="follow_up"> It receives a request after the current valid answer.</label>
+<label><input type="radio" name="guess" value="queued"> It remains queued for an explicit later activation.</label>
+<label><input type="radio" name="guess" value="cancelled"> Its admission is cancelled before selection.</label></fieldset>
+<button id="run" disabled>Trace the delivery</button><button id="skip" class="secondary" disabled>Explore without a prediction</button>
+<p id="feedback" class="feedback" aria-live="polite"></p><p id="load-error" class="feedback" role="status"></p></section>
+<section aria-labelledby="trace-title"><h2 id="trace-title">02 / Follow the two gates</h2>
+<div class="time"><button id="back" class="secondary" aria-label="Previous input step" disabled>←</button>
+<label for="stage">Recorded step <output id="step-name">Loading fixture</output></label><input id="stage" type="range" min="0" max="0" value="0" disabled>
+<button id="next" class="secondary" aria-label="Next input step" disabled>→</button></div>
+<figure><div id="diagram" class="diagram" tabindex="0" role="region" aria-label="Scrollable admission queue, delivery gates and durable history"></div>
+<figcaption id="explanation" aria-live="polite"></figcaption></figure>
+<div class="evidence"><p><span>Scripted invocations started</span><strong id="calls">—</strong></p>
+<p><span>Fixture tool effects recorded</span><strong id="effects">—</strong></p>
+<p><span>Inputs still queued</span><strong id="queued">—</strong></p><button id="download" class="secondary" disabled>Download SVG</button></div>
+<details><summary>Inspect the exact queue and conversation snapshot</summary><pre id="evidence"></pre></details>
+<p class="scope">These snapshots come from public Python InputJournal, DurableSession and Agent APIs.
+All model replies are authored. The tools and SQLite writes run offline during fixture generation;
+the browser replays their JSON. A clean pause illustrates save-before-ack; real process-death tests are separate.</p></section>
+<section class="understand" aria-labelledby="understand-title"><h2 id="understand-title">03 / Separate admission from execution</h2>
+<div><h3>Steering adjusts current work</h3><p>It joins before the next request, after the whole current tool batch.
+It cannot interrupt a provider token stream or stop an already running external effect.</p></div>
+<div><h3>Follow-up waits for a valid answer</h3><p>At the idle boundary, steering has priority. Later work uses
+the same request budget, and stays queued when no further request is available.</p></div>
+<div><h3>Selection is a durable claim</h3><p>A selected input cannot be cancelled as though it never existed.
+The history receipt acknowledges delivery; a missing receipt is reusable only against its original unchanged prefix.</p></div></section>
+<section aria-labelledby="debug-title"><h2 id="debug-title">04 / Find the first unsupported step</h2>
+<p>Admission and selection committed, but history rejected the input insert.</p>
+<div id="debug" class="debug"><button data-line="0">1 · Keep the accepted selection and its original history digest.</button>
+<button data-line="1">2 · Mark the input delivered even though no history receipt exists.</button>
+<button data-line="2">3 · Start another model request from the incomplete delivery.</button></div>
+<p id="debug-feedback" class="feedback" aria-live="polite"></p></section>
+<footer><a href="../docs/reference/interactive-inputs.html">Read the admission contract →</a>
+<a href="../source/agent/ext/inputs.py.html">Inspect the Python journal</a>
+<a href="../source/examples/38_interactive_inputs.py.html">Run the offline example</a></footer></main></body></html>

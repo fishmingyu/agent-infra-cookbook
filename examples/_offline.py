@@ -8,6 +8,25 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from agent.errors import APIConnectionError
 
 
+def interactive_chat(requests):
+    """Authored replies for queued input; use real tool results and retain the actual request order."""
+    def answer(messages, **options):
+        prompt = next(m['content'] for m in reversed(messages) if m['role'] == 'user')
+        requests.append(prompt)
+        results = [m['content'] for m in messages if m['role'] == 'tool']
+        if not results:
+            message = {'role': 'assistant', 'content': None, 'tool_calls': [
+                {'id': name, 'type': 'function', 'function': {'name': name, 'arguments': '{}'}}
+                for name in ('read_a', 'read_b')]}
+        else:
+            assert len(results) == 2
+            prefix = 'Summary' if prompt == 'Summarize the answer' else 'Brief answer'
+            message = {'role': 'assistant', 'content': prefix + ': ' + ' + '.join(results)}
+        return json.dumps({'model': 'offline', 'choices': [
+            {'message': message, 'finish_reason': 'tool_calls' if message.get('tool_calls') else 'stop'}]})
+    return answer
+
+
 def one_tool_chat(**kwargs):
     return json.dumps({"model": "offline", "choices": [{"index": 0,
         "message": {"role": "assistant", "content": None, "tool_calls": [{

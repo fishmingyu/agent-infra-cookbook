@@ -1,5 +1,12 @@
 # Session reference
 
+An admitted user request can use the stored `input` role, with explicit queue,
+request and mode identity. It starts a user turn and projects as an ordinary
+provider user message, stripping admission fields. Unlike `notice` and
+`branch_summary`, it is actual user work. See [interactive input admission](interactive-inputs.md).
+Session validation permits it at the start and rejects it inside an unfinished
+tool batch, including during a partial undo.
+
 For the walkthrough, start with [Phase 4: Context](../phase4-context.md).
 
 ## Storage protocol

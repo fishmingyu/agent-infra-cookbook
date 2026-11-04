@@ -41,7 +41,7 @@ no such public contract. **PR** means available for review, not part of `main`.
 | Context reduction | [compaction](../agent/context/compaction.py), [branches](reference/branches.md) | Present for linear history on baseline main. This review branch adds immutable context forks, pinned cursors, source-bound branch summaries and explicit descendant adoption. Terminal tree navigation, automatic cumulative file tracking and environment snapshots remain outside it. | Fork at a complete boundary, append independently, recover a saved handoff without another request, and retain source/ancestor plus actual publication lineage. |
 | Background summaries | [PR #30](https://github.com/fishmingyu/agent-infra-cookbook/pull/30) | PR: snapshot summary, overflow retry, cancellation while waiting and failed-store reuse. Not on baseline `main`. | Full integration tests with schema-changing hooks and durable sessions after merge. |
 | Prefix summary reuse | [PR #31](https://github.com/fishmingyu/agent-infra-cookbook/pull/31) | PR: a frozen eligible prefix composes with background snapshots, fallback usage and cancellation. Hooks that omit history use a transcript. Provider cache hits remain unmeasured. | Merge #30 then #31; record actual cached-token usage, not hash stability. |
-| Interactive steering | [inbox seam](../agent/loop.py), [subagents](../agent/ext/subagents.py) | Partial: notices enter before requests, but there is no user-input admission queue distinguishing steering from follow-up work. Pi documents both. | Queue IDs survive recovery; steering and follow-up have distinct delivery points; no interrupt splits a tool batch. |
+| Interactive steering | [input journal](reference/interactive-inputs.md), [loop seam](../agent/loop.py) | Partial on baseline main. This review branch persists distinct steering/follow-up admission, prefix-bound selection, typed history receipts and explicit epoch recovery. Child-specific steering, CLI queue controls and batching modes remain open. | Queue IDs survive process loss; request/idle delivery points stay distinct; complete tool batches and one activation budget are preserved. |
 | Durable task phases | [DurableSession](../agent/ext/durable.py), [crash tests](../tests/test_durable.py) | Partial: tool checkpoints and input deduplication exist. General phases, persistent sleeps, model-attempt recovery and schema migration do not. Pi Durable documents these responsibilities. | Real process death at each transition; an injected clock resumes a due phase without keeping a sleeping thread. |
 | Child execution recovery | [Subagents](../agent/ext/subagents.py) | Partial: bounded background threads, separate histories and approvals. Child membership, accepted follow-ups and activation outcomes are not a persistent scheduler. | Journal admission before dispatch; restart without duplicating an accepted child; identify uncertain external effects. |
 | Swarm dependency scheduling | [Board](../agent/ext/coordination.py), [Plan](../agent/ext/planning.py) | Partial: Board has revision-safe claims and publications; Plan has verified dependencies. They are separate mechanisms, with no combined worker scheduler. DSH Teams documents a shared DAG. | Two ready workers proceed independently; blocked tasks cannot be claimed; a failed prerequisite cannot release dependents. |
@@ -82,6 +82,20 @@ recommendation. Each item has a separate owning layer and a testable stopping po
    receives it. Add dynamic plugin machinery only for a concrete lifecycle need.
 
 ## Keep the comparison current
+
+The input-admission review rechecked repository HEADs on 2026-11-04. Pi was
+observed at [707888e](https://github.com/earendil-works/pi/compare/51313540a462f5f865e277e4118a3fde76d12f1b...707888ece685778881c40d232880c5a0b93a12f1),
+32 commits beyond the registry pin. The complete returned 293-file comparison
+leaves the agent queue README/loop and the compaction, extension and durable
+README contracts unchanged. New branch UI/ownership and Chord telemetry changes
+still need their own scoped audit; this does not advance the reviewed pin.
+DSH was observed at [fcc0ad4](https://github.com/deepseek-ai/deepseek-harness/compare/8bd073392eef6f54e921a093b95076248eb08cbb...fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159),
+260 commits ahead. GitHub returned only 250 commit records and 300 file records;
+absence from that list cannot prove a contract unchanged. Team/subagent docs and
+retry-input persistence changes are listed. Fetching the complete relevant
+documents and their implementing changes remains pending. These observations
+record drift, not newly reviewed parity. The checker continues to report
+`REVIEW NEEDED` against both unchanged registry pins.
 
 [PR #31](https://github.com/fishmingyu/agent-infra-cookbook/pull/31) now composes
 background and prefix summaries and has passed independent review and hosted

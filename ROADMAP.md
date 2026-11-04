@@ -119,7 +119,7 @@ the target composition without claiming it already exists.
 - [ ] Persist complete response-attempt streams and reconstruct workflow execution after restart
 - [x] [Correlate parent/child/retry traces across processes](docs/reference/tracing.md), with bounded carriers, persisted admission parents, exact request receipts and links for shared work; review branch, pending merge
 - [x] [Add branch-aware context](docs/reference/branches.md), typed handoff provenance and an interactive runtime-derived replay; review branch, pending merge
-- [ ] Separate durable steering/follow-up admission contracts
+- [x] [Separate durable steering/follow-up admission](docs/reference/interactive-inputs.md), with request/idle delivery points, immutable selection and history receipt recovery; review branch, pending merge
 - [ ] Evaluate swarm topologies against the same single-agent task set and total resource envelope
 
 

@@ -20,7 +20,7 @@ import sqlite3
 from tempfile import NamedTemporaryFile
 from typing import Callable
 
-from agent.messages import check_tool_calls
+from agent.messages import check_tool_calls, is_request
 
 
 class Session(ABC):
@@ -178,7 +178,8 @@ class SQLiteSession(Session):
 
 
 def _has_marker(batch: list[dict]) -> bool:
-    return any(isinstance(item, dict) and item.get("role") in ("compaction", "branch_summary") for item in batch)
+    return any(isinstance(item, dict) and item.get("role") in ("compaction", "branch_summary", "input")
+               for item in batch)
 
 
 def _validate_batch(batch: list[dict], *, empty: bool, history: Callable[[], list[dict]]) -> None:
@@ -210,22 +211,24 @@ def validate_history(messages, *, first: bool = True) -> None:
     roles: list[str] = []  # roles of the non-marker messages so far
     for index, message in enumerate(messages):
         if not isinstance(message, dict) or message.get("role") not in ("user", "assistant", "tool", "notice",
-                                                                         "compaction", "branch_summary"):
+                                                                         "compaction", "branch_summary", "input"):
             raise ValueError("session messages require user, assistant, tool, notice, "
-                             "compaction or branch_summary roles")
+                             "compaction, branch_summary or input roles")
         role = message["role"]
         if role == "compaction":
             _validate_marker(message, roles, first=first, pending=bool(pending))
             continue
         if role == "branch_summary":
             _validate_branch_summary(message)
+        if role == "input":
+            _validate_input(message)
         roles.append(role)
         content = message.get("content")
         if not isinstance(content, (str, list)) and not (role == "assistant" and content is None):
             raise ValueError("message content must be text or a list of parts; only assistants may omit it")
         if role == "notice" and not isinstance(content, str):
             raise ValueError("a notice must be text")
-        if first and index == 0 and role != "user":
+        if first and index == 0 and not is_request(message):
             raise ValueError("session must start with a user message")
         if pending and role != "tool":
             raise ValueError("tool calls must be followed by all their results")
@@ -266,10 +269,21 @@ def _validate_marker(marker: dict, roles: list[str], *, first: bool, pending: bo
             raise ValueError("session must start with a user message")
         if keep > len(roles) or (keep and roles[-keep] == "tool"):
             raise ValueError("a compaction marker must keep whole batches, not start at a tool result")
-        if keep and roles[-keep] == "assistant" and "user" not in roles[:-keep]:
+        if keep and roles[-keep] == "assistant" and not {"user", "input"}.intersection(roles[:-keep]):
             raise ValueError("a compaction marker inside a turn needs that turn's user request before it")
         if added and roles[-added] == "tool":
             raise ValueError("a compaction marker's added messages must start a batch, not a tool result")
+
+
+def _validate_input(message):
+    """Require a persistent queue's typed user input and its exact admission identity."""
+    if (not isinstance(message.get('content'), str) or not message['content'].strip()
+            or message.get('mode') not in ('steering', 'follow_up')
+            or not isinstance(message.get('request_id'), str) or not message['request_id'].strip()
+            or type(message.get('input_id')) is not int or message['input_id'] < 1
+            or not isinstance(message.get('journal_id'), str)
+            or not re.fullmatch(r'[0-9a-f]{32}', message['journal_id'])):
+        raise ValueError('an admitted input needs nonempty text, a queue identity and an explicit mode')
 
 
 def _validate_branch_summary(message):
