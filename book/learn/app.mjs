@@ -147,7 +147,7 @@ function header() {
     >
     <nav class="top-nav" aria-label="Main navigation">
       <a href="#/" class="top-link active">Learn by doing</a>
-      <a href="reference.html" class="top-link">Reference ${icon("external")}</a>
+      <a href="reference.html" class="top-link">Reference</a>
     </nav>
     <div class="top-actions">
       <button class="search-button" data-action="search" aria-label="Search the course">
@@ -172,8 +172,12 @@ function header() {
   </header>`;
 }
 
+// Sidebar stages the reader opened or closed. Other stages are open on the home page; a lesson opens only its own.
+const stageChoices = new Map();
+
 function sidebar() {
   const { completed: count, total } = pathProgress(lessons, progress);
+  const current = route.id ? lessons.find((lesson) => lesson.id === route.id).group : null;
   return html`<aside class="sidebar" aria-label="Learning path">
     <div class="sidebar-head">
       <span class="eyebrow">YOUR WORKBENCH</span>
@@ -185,8 +189,12 @@ function sidebar() {
       ${curriculum.groups
         .map(
           (group) =>
-            html`<div class="nav-group">
-              <h2>${escape(group.label)}</h2>
+            html`<details
+              class="nav-group"
+              data-stage="${group.id}"
+              ${(stageChoices.get(group.id) ?? (!current || group.id === current)) ? "open" : ""}
+            >
+              <summary><h2>${escape(group.label)}</h2>${icon("chevron")}</summary>
               ${lessons
                 .filter((lesson) => lesson.group === group.id)
                 .map((lesson) => {
@@ -205,7 +213,7 @@ function sidebar() {
                   >`;
                 })
                 .join("")}
-            </div>`,
+            </details>`,
         )
         .join("")}
     </nav>
@@ -242,13 +250,8 @@ function home() {
   const start = resume || pathLessons(lessons, progress.path)[0];
   const core = pathLessons(lessons, "core");
   return html`<main id="main" class="main home-main" tabindex="-1">
-    <div class="page-eyebrow">
-      <span class="status-dot"></span> A FIELD GUIDE FOR THE CURIOUS BUILDER
-      <span class="edition">01 / THE RUNTIME</span>
-    </div>
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <div class="small-tag">REQUESTS · EXECUTION · STATE · CONTROL</div>
         <h1 id="hero-title">
           What makes a model<br /><span>an agent?</span
           ><svg class="title-swoosh" viewBox="0 0 230 16" aria-hidden="true">
@@ -288,31 +291,24 @@ function home() {
       </div>
       ${renderRuntimeMap(lessons)}
     </section>
-    <section class="learning-intro">
-      <div>
-        <span class="eyebrow">LEARNING, BY A DIFFERENT ROUTE</span>
-        <h2>
-          Follow the questions.<br />
-          Find the moving parts.
-        </h2>
-      </div>
-      <p>
-        Each experiment starts with a situation you can reason about. Try an idea, inspect the result, then connect it
-        to a small piece of Python.
+    <section class="how-it-works" aria-labelledby="how-title">
+      <h2 id="how-title">How each question works</h2>
+      <ol class="method-steps">
+        ${[
+          ["Predict", "Build your answer in a figure and lock it."],
+          ["Experiment", "Change one condition and let the run check your prediction."],
+          ["Understand", "Step through the mechanism and a small piece of Python."],
+          ["Apply", "Debug a trace, then explain it in your own words."],
+        ]
+          .map(([name, detail], i) => html`<li><b>${i + 1}</b><strong>${name}</strong><span>${detail}</span></li>`)
+          .join("")}
+      </ol>
+      <p class="project-line">
+        One report assistant runs through the six stages: it reads expenses, prepares a draft, requests approval and
+        verifies the saved result. Each lab isolates one mechanism; each stage asks how it applies to
+        the assistant.
+        <a href="docs/learning-path.html">Routes and reference map ${icon("arrow")}</a>
       </p>
-      <div class="method-strip">
-        <span><b>01</b> Predict</span><i>→</i><span><b>02</b> Experiment</span><i>→</i><span><b>03</b> Understand</span
-        ><i>→</i><span><b>04</b> Apply</span>
-      </div>
-    </section>
-    <section class="project-thread" aria-labelledby="project-title">
-      <span class="eyebrow">ONE ASSISTANT · SIX STAGES</span>
-      <h2 id="project-title">From an expense lookup to a report you can trust.</h2>
-      <p>
-        Follow a report assistant that reads expenses, prepares a draft, requests approval and verifies the saved
-        result. Each lab isolates one mechanism; each stage asks how it applies to the same assistant.
-      </p>
-      <a href="docs/learning-path.html">See the routes and reference map ${icon("arrow")}</a>
     </section>
     <section class="path-section" aria-labelledby="path-title">
       <div class="section-heading">
@@ -334,9 +330,7 @@ function home() {
                 <div>
                   <h3>${escape(group.question)}</h3>
                   <p>${escape(group.description)}</p>
-                  <p class="stage-milestone">
-                    <span class="eyebrow">YOUR REPORT ASSISTANT</span>${escape(group.milestone)}
-                  </p>
+                  <p class="stage-milestone"><span>Report assistant</span>${escape(group.milestone)}</p>
                   ${!lessons.some((lesson) => lesson.group === group.id && lesson.path === "core")
                     ? '<span class="stage-optional">Optional stage</span>'
                     : ""}
@@ -354,7 +348,7 @@ function home() {
                       <div class="path-row-copy">
                         <h4>${escape(lesson.title)}</h4>
                         <p>${escape(lesson.summary)}</p>
-                        <span class="path-tier">${lesson.path === "core" ? "Core" : "Optional deep dive"}</span>
+                        ${lesson.path === "core" ? "" : '<span class="path-tier">Deep dive</span>'}
                       </div>
                       <span class="path-duration">~${lesson.minutes} min</span>${icon("arrow", "path-arrow")}</a
                     >`;
@@ -367,7 +361,7 @@ function home() {
     </section>
     <footer class="page-footer">
       <span>Understand the system. Then make it yours.</span
-      ><a href="reference.html">The complete reference ${icon("external")}</a>
+      ><a href="reference.html">The complete reference ${icon("arrow")}</a>
     </footer>
   </main>`;
 }
@@ -416,37 +410,28 @@ function lessonPage(lesson) {
   const group = curriculum.groups.find((item) => item.id === lesson.group);
   const complete = progress.completed.includes(lesson.id);
   const next = nextLesson(lessons, lesson, progress.path);
+  const before = lesson.prerequisites
+    .map((id) => html`<a href="#/lesson/${id}/0">${escape(lessons.find((item) => item.id === id).short)}</a>`)
+    .join('<span aria-hidden="true">, </span>');
   return html`<main id="main" class="main lesson-main" tabindex="-1">
-    <div class="lesson-breadcrumb">
-      <a href="#/">Learning path</a>${icon("chevron")}<span
-        >Stage ${curriculum.groups.indexOf(group) + 1} · ${escape(group.label)}</span
-      ><span class="lesson-time">${icon("clock")} ~${lesson.minutes} min</span>
-    </div>
-    <div class="lesson-heading">
-      <span class="eyebrow"
-        >QUESTION ${number} <span class="eyebrow-divider">/</span> ${escape(lesson.short.toUpperCase())}</span
-      >
+    <header class="lesson-heading">
+      <nav class="lesson-crumbs" aria-label="Breadcrumb">
+        <a href="#/">Learning path</a>${icon("chevron")}<span
+          >Stage ${curriculum.groups.indexOf(group) + 1} · ${escape(group.label)}</span
+        >
+      </nav>
       <h1>${escape(lesson.title)}</h1>
-      <p>${escape(lesson.summary)}</p>
-    </div>
-    <section class="lesson-route" aria-label="Where this question fits">
-      <span class="route-badge">${lesson.path === "core" ? "Core question" : "Optional deep dive"}</span>
-      <p>
-        <strong>Before this:</strong> ${lesson.prerequisites.length
-          ? lesson.prerequisites
-              .map((id) => {
-                const before = lessons.find((item) => item.id === id);
-                return html`<a href="#/lesson/${id}/0">${escape(before.short)}</a>`;
-              })
-              .join('<span aria-hidden="true"> · </span>')
-          : "Start here. No earlier question is needed."}
+      <p class="lesson-summary">${escape(lesson.summary)}</p>
+      <p class="lesson-meta">
+        <span>Question ${number}</span><span>${lesson.path === "core" ? "Core route" : "Optional deep dive"}</span
+        ><span>${icon("clock")} ~${lesson.minutes} min</span
+        ><span>${before ? html`After ${before}` : "No earlier question needed"}</span>${complete
+          ? html`<span class="lesson-done"
+              >${icon("check")} Completed${progress.firstTry[lesson.id] ? " on the first try" : ""}</span
+            >`
+          : ""}
       </p>
-      <p>
-        <strong>Next on your ${progress.path === "core" ? "core route" : "full course"}:</strong> ${next
-          ? html`<a href="#/lesson/${next.id}/0">${escape(next.short)} ${icon("arrow")}</a>`
-          : html`<a href="#/">Review your route ${icon("arrow")}</a>`}
-      </p>
-    </section>
+    </header>
     <nav class="step-nav" aria-label="Lesson steps">
       ${steps
         .map(
@@ -519,7 +504,7 @@ function lessonPage(lesson) {
                 </div>
                 <pre><code>${highlight(lesson.code)}</code></pre>
                 <a href="${linkSource(lesson.source)}" class="code-source"
-                  >Read the real implementation <span>${escape(lesson.source)} ${icon("external")}</span></a
+                  >Read the real implementation <span>${escape(lesson.source)} ${icon("arrow")}</span></a
                 >
               </div>
               <div class="step-bottom">
@@ -535,51 +520,44 @@ function lessonPage(lesson) {
                 </div>`}`
           : ""}
       </div>
-      <aside class="lesson-aside">
-        <div class="project-note">
-          <span class="eyebrow">YOUR REPORT ASSISTANT</span>
-          <p>${escape(lesson.project)}</p>
-          <a href="docs/learning-path.html">The six-stage project ${icon("arrow")}</a>
-        </div>
-        <div class="aside-note">
-          <span class="tiny-icon">↗</span
-          ><span class="eyebrow">${route.step === 0 ? "WHAT YOU’LL INVESTIGATE" : "BY THE END"}</span>
-          <p>${escape(route.step === 0 ? lesson.summary : lesson.takeaway)}</p>
-          <div class="aside-rule"></div>
-          <span class="eyebrow">${route.step === 0 ? "START WITH YOUR INSTINCT" : "A GOOD QUESTION TO ASK"}</span>
-          <p class="aside-question">
-            ${escape(
-              route.step === 0
-                ? "Lock a prediction before you run anything. The experiment checks it, condition by condition."
-                : lesson.hints[0],
-            )}
-          </p>
-        </div>
-        <div class="reference-note">
-          <span class="eyebrow">WHEN YOU WANT THE DETAILS</span>
-          <p class="reference-phase">${escape(lesson.referenceLabel)} · implementation order</p>
-          <a href="${lesson.doc}">${icon("book")} Read the reference ${icon("external")}</a
-          ><a href="${linkSource(lesson.source)}">${icon("code")} Follow the Python ${icon("external")}</a>
-          <details>
-            <summary>Run the real example</summary>
-            <p>
-              ${lesson.id === "messages"
-                ? "This introductory example needs a configured model API key."
-                : "From the repository root. The offline example needs no API key."}
-            </p>
-            <code>${escape(lesson.example)}</code
-            ><a href="reference.html#quickstart">Setup instructions ${icon("external")}</a>
-          </details>
-        </div>
-        ${complete
-          ? html`<div class="completed-note">
-              ${icon("check")} Trace debugged${progress.firstTry[lesson.id] ? " on the first try" : ""}
-            </div>`
-          : ""}
-      </aside>
     </div>
+    <section class="lesson-more" aria-labelledby="lesson-more-title">
+      <h2 id="lesson-more-title">Go deeper</h2>
+      <div class="more-grid">
+        <div class="more-item">
+          <h3>${icon("book")} The reference</h3>
+          <p>${escape(lesson.referenceLabel)}, in the order the runtime was built.</p>
+          <div class="more-links">
+            <a href="${lesson.doc}">Read the reference ${icon("arrow")}</a
+            ><a href="${linkSource(lesson.source)}">Follow the Python ${icon("arrow")}</a>
+          </div>
+        </div>
+        <div class="more-item">
+          <h3>${icon("play")} Run the real example</h3>
+          <p>
+            ${lesson.id === "messages"
+              ? "This introductory example needs a configured model API key."
+              : "From the repository root. The offline example needs no API key."}
+          </p>
+          <code>${escape(lesson.example)}</code>
+          <div class="more-links"><a href="reference.html#quickstart">Setup instructions ${icon("arrow")}</a></div>
+        </div>
+        <div class="more-item">
+          <h3>${icon("dots")} Your report assistant</h3>
+          <p>${escape(lesson.project)}</p>
+          <div class="more-links"><a href="docs/learning-path.html">The six-stage project ${icon("arrow")}</a></div>
+        </div>
+      </div>
+    </section>
     <footer class="page-footer">
-      <a href="#/">← All questions</a><span>Small steps. A clearer mental model.</span>
+      <a href="#/">← All questions</a>${next
+        ? html`<a class="footer-next" href="#/lesson/${next.id}/0"
+            ><span>Next on your ${progress.path === "core" ? "core route" : "full course"}</span
+            ><strong>${escape(next.title)} ${icon("arrow")}</strong></a
+          >`
+        : html`<a class="footer-next" href="#/"
+            ><span>Route complete</span><strong>Review your route ${icon("arrow")}</strong></a
+          >`}
     </footer>
   </main>`;
 }
@@ -1504,6 +1482,12 @@ document.addEventListener("keydown", (event) => {
     document.body.classList.remove("menu-open");
     document.querySelector(".mobile-menu")?.setAttribute("aria-expanded", "false");
   }
+});
+
+// A click on a stage heading records the state it toggles to. Rendering also toggles details, so "toggle" can't.
+document.addEventListener("click", (event) => {
+  const stage = event.target.closest?.("details.nav-group > summary")?.parentElement;
+  if (stage) stageChoices.set(stage.dataset.stage, !stage.open);
 });
 
 window.addEventListener("hashchange", () => {

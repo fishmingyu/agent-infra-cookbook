@@ -78,7 +78,7 @@ class _Child:
 
     def record(self) -> dict:
         """What the caller keeps: the report, the task, and the child's turns, usage, summary usage
-        and messages, unabridged."""
+        and messages, unabridged, including the run's progress when it failed or was cancelled."""
         return {**self.report(), "task": self.task, "turns": self.turns, "usage": list(self.usage),
                 "compactions": list(self.compactions), "messages": list(self.messages)}
 
@@ -272,13 +272,13 @@ class Subagents:
 
     def _run(self, child: _Child) -> None:
         agent = self._specs[child.name].agent
-        status, answer, error, turns, ran = "failed", None, None, 0, None
+        status, answer, error, ran = "failed", None, None, None
         try:
             # The thread started with a copy of the spawning call's variables: run_context() is the parent's.
             options = {"context": run_context(), **self.params}
             ran = agent.run(child.task, session=JSONSession(), compact_after_run=False, max_turns=self.max_turns,
                             cancel=child.cancel, approve=self._asker(child) if self.approve else None, **options)
-            status, answer, turns = "completed", ran.content, ran.turns
+            status, answer = "completed", ran.content
         except Cancelled as stopped:
             status, error, ran = "cancelled", str(stopped), stopped.run
         except (APIError, AgentError) as failure:
@@ -287,8 +287,9 @@ class Subagents:
             error = f"{type(failure).__name__}: {failure}"
             ran = getattr(failure, "run", None)
         with self._lock:
-            child.status, child.answer, child.error, child.turns = status, answer, error, turns
+            child.status, child.answer, child.error = status, answer, error
             if ran is not None:
+                child.turns = ran.turns
                 child.usage, child.compactions = list(ran.usage), list(ran.compactions)
                 child.messages = list(ran.messages)
             record = child.record()
