@@ -63,6 +63,7 @@
 - [Agent coordination](../docs/reference/coordination.md)
 - [Injection & authority](../docs/reference/capabilities.md)
 - [Outcomes & resource evidence](../docs/reference/trajectory.md)
+- [Shared Model Allowances](../docs/reference/shared-budget.md)
 - [Interactive Book](../docs/reference/learning-book.md)
 - [Roadmap](../ROADMAP.md)
 - [Build and Preview Locally](README.md)

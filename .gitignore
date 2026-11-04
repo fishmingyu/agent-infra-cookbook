@@ -8,6 +8,8 @@ build/
 .env
 /sessions.db
 /sessions.db-journal
+/tokens.db
+/tokens.db-journal
 /book/src/
 /book/html/
 /book/mermaid.min.js

@@ -89,7 +89,7 @@ class MaxTurnsExceeded(AgentError):
 
 
 class TokenBudgetExceeded(AgentError):
-    """The next model request could take the run past its token budget; see `agent.ext.observability.Budget`."""
+    """A model request does not fit its run-local Budget or its shared TokenLedger allowance."""
 
 
 class Cancelled(AgentError):

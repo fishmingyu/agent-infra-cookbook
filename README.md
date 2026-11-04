@@ -111,7 +111,7 @@ questions, a 12-question core route and 11 optional deep dives.
 | [13. Durable approvals](docs/phase13-approvals.md) | Persist the pending decision and bind it to the exact operation it authorizes. | `21_approvals` |
 | [14. Agent coordination](docs/phase14-coordination.md) | Bind worker identity, isolate drafts and compare revisions when publishing shared results. | `22_coordination` |
 | [15. Injection & authority](docs/phase15-capabilities.md) | Track untrusted data and enforce trusted identity and argument capabilities at execution. | `23_capabilities` |
-| [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade actual outcomes, retain trajectory evidence and keep resource measurements explicit. | `24_trajectory` |
+| [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade actual outcomes, retain trajectory evidence and reserve shared model allowances before dispatch. | `24_trajectory`, `29_shared_budget` |
 
 Run an example with `uv run python -m examples.<name>`. Examples `03`–`06`
 and `09` support `--offline`; the web example uses a local HTTP server.
@@ -119,6 +119,8 @@ and `09` support `--offline`; the web example uses a local HTTP server.
 `10_subagents` and `11_mcp` to `25_mcp_discovery` are always offline;
 `11_mcp` and `25_mcp_discovery` start local MCP servers. `28_compaction` is also
 always offline and shows background summaries with a frozen request prefix.
+`29_shared_budget` is always offline and shares one persistent allowance between
+parent and child model requests, including uncertain stream usage.
 
 ## How the code is organized
 
