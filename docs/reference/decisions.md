@@ -1,5 +1,11 @@
 # Decision inference contracts
 
+The [interactive probability lab](../../book/learn/decision-calibration.html)
+uses authored labeled tickets to explore policy coverage, selective error,
+multiclass Brier and top-label ECE. It compares native JSON shapes for the same
+fixture, not vendor quality. Its calculations and payloads are checked against
+the public Python encoders, parsers and policy evaluation.
+
 Native typed-decision clients live in [agent/model/decisions.py](../../agent/model/decisions.py).
 Host policy and offline probability evaluation live in
 [agent/ext/decisions.py](../../agent/ext/decisions.py).

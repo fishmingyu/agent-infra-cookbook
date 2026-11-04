@@ -10,6 +10,13 @@ they do not execute Python tools or provide evidence about a live model. The
 reference book and linked source remain available beside each question. See
 the [book reference](reference/learning-book.md) for packaging and local state.
 
+The [decision probability lab](../book/learn/decision-calibration.html) keeps
+policy selection, labeled evaluation and tool authority separate. Its authored
+fixture drives live threshold/margin gates and diagnostic SVG plots; public
+Python `ChoicePolicy`, `evaluate_choices`, native encoders and parsers pin the
+browser calculations. Protocol selection changes serialization, not simulated
+model quality. Missing denominators remain unmeasured.
+
 ## Layers and ownership
 
 The package is laid out by layer, and each layer imports only from the ones

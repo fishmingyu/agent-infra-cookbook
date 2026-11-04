@@ -1,0 +1,23 @@
+{
+  "description": "Authored teaching data, not recorded provider outputs or a model benchmark.",
+  "question": {
+    "name": "route",
+    "instructions": "Which support queue should handle this ticket?",
+    "choices": {"billing": "Charges, invoices and refunds", "technical": "Product errors and outages", "other": "Requests outside these categories"}
+  },
+  "models": {"jev": "jev-1.14.0", "pplx": "pplx-decider-v1.2", "openai": "gpt-6-luna"},
+  "samples": [
+    {"id": "01", "text": "My card was charged twice for one invoice.", "truth": "billing", "probabilities": {"billing": 0.95, "technical": 0.03, "other": 0.02}, "confidence": 0.71},
+    {"id": "02", "text": "Every CSV export returns an error.", "truth": "technical", "probabilities": {"billing": 0.04, "technical": 0.92, "other": 0.04}, "confidence": 0.65},
+    {"id": "03", "text": "Who handles partnership proposals?", "truth": "other", "probabilities": {"billing": 0.1, "technical": 0.12, "other": 0.78}, "confidence": 0.58},
+    {"id": "04", "text": "Please explain the line items on my upgrade invoice.", "truth": "billing", "probabilities": {"billing": 0.68, "technical": 0.22, "other": 0.1}, "confidence": 0.4},
+    {"id": "05", "text": "The billing page crashes before I can open an invoice.", "truth": "technical", "probabilities": {"billing": 0.52, "technical": 0.4, "other": 0.08}, "confidence": 0.07, "difficult": true},
+    {"id": "06", "text": "I need a refund for a duplicate payment.", "truth": "billing", "probabilities": {"billing": 0.86, "technical": 0.07, "other": 0.07}, "confidence": 0.69},
+    {"id": "07", "text": "Login fails with an unexpected server error.", "truth": "technical", "probabilities": {"billing": 0.09, "technical": 0.74, "other": 0.17}, "confidence": 0.5},
+    {"id": "08", "text": "May I interview someone about your company?", "truth": "other", "probabilities": {"billing": 0.15, "technical": 0.2, "other": 0.65}, "confidence": 0.4},
+    {"id": "09", "text": "My invoice is fine. It is the export feature that crashes.", "truth": "technical", "probabilities": {"billing": 0.98, "technical": 0.01, "other": 0.01}, "confidence": 0.88, "difficult": true},
+    {"id": "10", "text": "Can someone help with an unusual account request?", "truth": "other", "probabilities": {"billing": 0.4, "technical": 0.4, "other": 0.2}, "confidence": 0.01},
+    {"id": "11", "text": "The app freezes while loading the dashboard.", "truth": "technical", "probabilities": {"billing": 0.22, "technical": 0.6, "other": 0.18}, "confidence": 0.25},
+    {"id": "12", "text": "No usable decision is available for this case.", "truth": "other", "refused": true, "application_abstention": true}
+  ]
+}
