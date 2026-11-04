@@ -71,8 +71,10 @@ def prepare() -> None:
         **{path: SOURCE / "source" / f"{path.relative_to(ROOT)}.md" for path in files},
         **{path: SOURCE / "source" / path.relative_to(ROOT) / "index.md" for path in directories},
     }
+    document_targets = {**targets, **{path: SOURCE / 'learn' / path.name for path in files
+                        if path.parent == BOOK / 'learn' and path.suffix == '.html' and path.name != 'index.html'}}
     for original, destination in documents.items():
-        write(destination, rewrite(original.read_text(encoding="utf-8"), original, destination, targets))
+        write(destination, rewrite(original.read_text(encoding="utf-8"), original, destination, document_targets))
     for path in files:
         text = path.read_text(encoding="utf-8")
         fence = "`" * max(3, max((len(m[0]) for m in re.finditer(r"`+", text)), default=0) + 1)

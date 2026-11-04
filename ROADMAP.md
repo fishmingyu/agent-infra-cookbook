@@ -94,7 +94,8 @@ Each phase doc's Boundaries section says what it leaves out.
 - [x] Text-only native Jev, pplx-decider and OpenAI request/response adapters, separate from generative chat
 - [x] Complete answer-space validation, refusal handling and host-owned probability/margin abstention
 - [x] Offline native-format examples and local HTTP tests; coverage, selective error, Brier and ECE reporting
-- [ ] Interactive decision/calibration experiments, multimodal inputs and held-out live-provider evaluation
+- [x] [Interactive probability and calibration experiment](book/learn/decision-calibration.html): authored gates, coverage/error and reliability plots, traffic reweighting and three native contract inspectors
+- [ ] Multimodal inputs and held-out live-provider evaluation
 - [x] Native decision shared-budget admission and persistent usage accounting, including cancelled and invalid responses
 - [ ] Durable decision outputs, request reconstruction and workflow continuation after restart
 

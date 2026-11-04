@@ -12,6 +12,25 @@ from scripts import build_book
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_chapter_links_open_runnable_experiments_while_source_appendix_keeps_the_html(tmp_path, monkeypatch):
+    root = tmp_path
+    (root / 'docs').mkdir()
+    (root / 'book' / 'learn').mkdir(parents=True)
+    for name in ('README.md', 'ROADMAP.md', 'book/README.md', 'book/SUMMARY.md'):
+        (root / name).write_text('# Test\n')
+    (root / 'docs' / 'chapter.md').write_text('[Open](../book/learn/demo.html#main)\n')
+    (root / 'book' / 'learn' / 'demo.html').write_text('<main id="main">Experiment</main>')
+    monkeypatch.setattr(build_book, 'ROOT', root)
+    monkeypatch.setattr(build_book, 'BOOK', root / 'book')
+    monkeypatch.setattr(build_book, 'SOURCE', root / 'book' / 'src')
+    monkeypatch.setattr(build_book, 'CODE_ROOTS', ('book/learn',))
+    monkeypatch.setattr(build_book.subprocess, 'check_output', lambda *a, **kw: b'book/learn/demo.html\0')
+    build_book.prepare()
+    source = root / 'book' / 'src'
+    assert (source / 'docs' / 'chapter.md').read_text() == '[Open](../learn/demo.html#main)\n'
+    assert '<main id="main">Experiment</main>' in (source / 'source/book/learn/demo.html.md').read_text()
+
+
 def test_learning_packaging_preserves_the_introduction_anchors_and_nested_source_links(tmp_path, monkeypatch):
     book = tmp_path / "book"
     html = book / "html"

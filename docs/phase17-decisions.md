@@ -6,6 +6,13 @@ probability distribution. The host keeps workflow and authority explicit.
 
 ## Predict before running
 
+Open the [interactive calibration experiment](../book/learn/decision-calibration.html) from the Agent Lab home page. Predict
+whether raising a threshold always lowers error, then inspect an authored
+probability gate, reliability diagram and coverage/error curve. It uses the
+same labeled fixture for all three protocol inspectors; it compares contracts,
+not vendor quality. Python conformance checks pin the browser metrics and native
+payloads to the runtime's public decision interfaces.
+
 A model returns `billing: 0.52`, `technical: 0.48`. The label is valid and its
 JSON parses. Should the host dispatch a billing agent automatically?
 
