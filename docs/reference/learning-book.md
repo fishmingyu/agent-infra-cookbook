@@ -87,6 +87,19 @@ Understand and Apply. `#/` opens the learning path. An unknown route falls back
 to the path. A search dialog finds questions without navigating away; Escape
 closes it. The mobile menu closes when navigating to a question.
 
+A question page is one column. Under the title, one line gives the question
+number, its route, the expected minutes and the suggested prerequisites. The
+four step tabs stay at the top while the page scrolls. After the step, "Go
+deeper" links the reference chapter and the Python source, the runnable
+example and the question's place in the report assistant. The footer links the
+next question on the selected route. Inside a question, the sidebar opens only
+the current stage; a stage the reader opens or closes keeps that state while
+they move between questions.
+
+Every font size in `styles.css` and `scenes.css` is one of seven steps defined
+on `:root`, `--text-xs` (12px) to `--text-2xl` (28px). Only display headings
+keep their own sizes.
+
 The home page selects `core` (the default) or `full`. Resume and completion links
 follow that route. Progress counts only its members, while all 23 questions stay
 visible and directly accessible. A core-route completion can switch to the full
@@ -203,6 +216,10 @@ extreme settings, and fails when body text needs more room than its component,
 a component straddles a boundary or overlaps another, or a label covers a
 component, another label or the edge of the canvas. Widths are estimated from
 font metrics, so a figure still needs a look in a browser after a layout change.
+The sizes of the small figure text (region names, tags, status pills, wire
+labels, step numbers, legend entries and captions) live in one table, `SIZE`
+in `engineering.mjs`. The figure stylesheet and the width estimates both read
+it, so changing a size reruns the same checks.
 
 Before shipping UI changes, build the book and exercise prediction feedback,
 all experiment controls, transfer answers, notes, reload persistence, search,
