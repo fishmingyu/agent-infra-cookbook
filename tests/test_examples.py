@@ -275,3 +275,12 @@ def test_mcp_discovery_example_defers_a_large_catalog_and_executes_the_selected_
         'First request: find_tools, mcp__example__word_count\nRare schema loaded: True\n'
         'Backend reply: DONE\nAnswer: DONE\n'
         'Cache hits: not measured; this adapter changes the request tools array.\n')
+
+
+def test_decision_example_normalizes_native_responses_and_abstains_before_the_specialist(capsys):
+    runpy.run_module('examples.26_decisions', run_name='__main__')
+    assert capsys.readouterr().out == (
+        'jev: billing\npplx: billing\nopenai: billing\nambiguous: review\n'
+        'fixture coverage: 0.33; selective error: 0.00\n'
+        'specialist: Check the two ledger entries before requesting a refund.\n'
+        'refund effects: 0; fixture results do not measure a live decision model\n')

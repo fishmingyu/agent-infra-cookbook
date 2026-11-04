@@ -1,6 +1,6 @@
 # Roadmap
 
-Phases 1–16 are implemented with the boundaries in their phase guides.
+Phases 1–17 are implemented with the boundaries in their phase guides.
 
 ## [Phase 1: Talk to the Model](docs/phase1-model.md)
 
@@ -88,3 +88,27 @@ phase/reference documentation, and an interactive question with an authored engi
 ## Limits
 
 Each phase doc's Boundaries section says what it leaves out.
+
+## [Phase 17: Decision models](docs/phase17-decisions.md)
+
+- [x] Text-only native Jev, pplx-decider and OpenAI request/response adapters, separate from generative chat
+- [x] Complete answer-space validation, refusal handling and host-owned probability/margin abstention
+- [x] Offline native-format examples and local HTTP tests; coverage, selective error, Brier and ECE reporting
+- [ ] Interactive decision/calibration experiments, multimodal inputs and held-out live-provider evaluation
+- [ ] Durable decision-attempt accounting and shared-budget admission
+
+## Frontier harness and swarm work
+
+The [evidence-based gap matrix](docs/frontier-harnesses.md) compares pinned Pi,
+Pi Durable and DSH contracts. The [swarm guide](docs/agent-swarms.md) describes
+the target composition without claiming it already exists.
+
+- [x] Pin reviewed upstream sources and provide an offline display / explicit network change checker
+- [ ] Compose the background and prefix summary PRs around the same complete immutable request snapshot
+- [ ] Persist general task phases and sleep deadlines, with injected-clock and real process-restart tests
+- [ ] Journal child admission, activation outcomes and accepted follow-up messages before dispatch
+- [ ] Reserve and reconcile model, summary, decision and child usage within an explicit shared budget scope
+- [ ] Compose verified dependency readiness with worker claims, cancellation and stale-owner fencing
+- [ ] Persist effective request evidence and failed model attempts for reconstruction after restart
+- [ ] Add branch-aware context and separate durable steering/follow-up admission contracts
+- [ ] Evaluate swarm topologies against the same single-agent task set and total resource envelope

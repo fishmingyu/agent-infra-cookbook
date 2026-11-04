@@ -41,7 +41,7 @@ tools and its `inbox`.
 | Layer | Owns | Source |
 | --- | --- | --- |
 | Vocabulary | Error types; conversation entries (`notice`, `compaction`) and how they become chat messages; the shared HTTP opener and error map | [errors.py](../agent/errors.py), [messages.py](../agent/messages.py), [http.py](../agent/http.py) |
-| Model | HTTP requests and retries, response extraction, SSE accumulation, and `respond()`, which turns one request into one `Response` | [model/](../agent/model/) |
+| Model | HTTP requests and retries, response extraction, SSE accumulation, `respond()`, and separate native typed-decision transport and validation | [model/](../agent/model/) |
 | Tools | Schemas, approval, argument decoding and bounded results; the web tools and their address checks; `run_command` and its sandboxes | [tools/](../agent/tools/) |
 | MCP | The protocol client: the handshake, requests matched by id, timeouts, cancellation and restarts; the stdio and Streamable HTTP transports; OAuth; `.mcp.json`; a server's tools as registry tools, kept current, its resources and prompts | [mcp/](../agent/mcp/) |
 | Context | Validated conversation storage, and the view the model is sent, with summaries of older turns | [context/](../agent/context/) |
@@ -214,12 +214,21 @@ start a child run with its own hooks and record when background orchestration is
 | Coordination | Bound workers, independent drafts, task/artifact revision checks and atomic publication/completion |
 | Capabilities | Trusted context chooses authority; argument checks precede effects; provenance is not enforcement |
 | Evaluation | Run-local audit, JSON environment snapshots after cleanup, independent graders and explicit usage estimates |
+| Decisions | Native text-only closed questions in the model layer; host-owned choice abstention and labeled evaluation in the extension layer; no implicit dispatch or grant of authority |
 
 `Run.audit` contains control metadata separate from context/history. Model-visible
 conversation batches remain complete. Trial records may retain this audit and
 application-observed environment state; grader errors remain errors. A stable
 configuration-prefix hash does not prove provider cache use. Parent-invocation
 budgets include known summary usage, not unresolved children or earlier processes.
+
+The [decision client](../agent/model/decisions.py) has its own native request and
+result vocabulary. It is not a `ModelClient` pretending a closed decision is a
+generated assistant response. [ChoicePolicy](../agent/ext/decisions.py) consumes
+validated answers and returns a route or explicit review fallback; existing
+capability checks and approval still precede effects. Decision usage stays on
+its `Decision`, separate from generative `Run.usage`. Durable attempt recording,
+shared reservations and live calibration remain explicit roadmap work.
 
 ## Lessons from DSH and Pi
 
@@ -246,6 +255,10 @@ references; their packages are not dependencies of this cookbook.
   [Pi compaction, db6497c](https://github.com/earendil-works/pi/blob/db6497c3d9c33258947fd8ae22973ac26278abdb/packages/coding-agent/docs/compaction.md).
 
 ## Criteria for the next phase
+
+The [current gap audit](frontier-harnesses.md) refreshes the upstream comparison
+with pinned 2026-11-04 sources, including Pi Durable and DSH Teams. It separates
+baseline implementation, open summary PRs and missing runtime contracts.
 
 A new capability should identify its owning layer, inputs, outputs, state and
 failure behavior. Its example should run offline, show an expected result, and
