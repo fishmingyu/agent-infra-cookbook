@@ -1,0 +1,105 @@
+# Shared model budget reference
+
+The [phase guide](../phase16-trajectory.md) starts with the question: can two
+workers spend the same remaining tokens?
+
+## Scope and contract
+
+`TokenLedger(path, scope, max_tokens)` owns one persistent token allowance. Every
+parent, summary and child client that binds its observer to that scope shares
+the same reservations. SQLite transactions serialize admission across threads
+and processes. Reopening a scope requires the same limit; a new scope is a new
+allowance, not a continuation of the old one.
+
+Before dispatch, reserve estimated input plus the requested output cap, then
+mark the reservation started. Known usage settles the attempt and releases its
+unused reservation. A reservation cancelled before start can be released. An
+active attempt cannot be released merely because its caller stopped waiting.
+
+Missing, invalid or incomplete usage makes an attempt uncertain and freezes new
+admission for the scope. Known partial usage is retained as a lower bound. A
+contradictory report freezes admission even while its stream is still active. A
+trusted host must reconcile it from external evidence, with an actor and reason;
+neither a timeout nor a failed connection proves zero cost. Recovery fences a
+lost worker's receipt so a late completion cannot overwrite that resolution.
+
+The native client's observer runs for each HTTP attempt, including retries.
+Known reported usage on a failed HTTP response is charged before another attempt
+can reserve. Unknown usage prevents that retry. A stream reserves only when
+iteration starts; closing it before its terminal usage retains uncertainty.
+Completed reservations survive process exit. Unfinished ones are not reclaimed
+by a timer: host recovery releases an unstarted reservation or marks a started
+one uncertain. The ledger stores counts and labels, not prompts or tool results.
+
+Token estimates can be wrong. Actual usage above its reservation is recorded in
+full, even above the allowance; later admission stops. This is admission control
+over a declared scope, not an exact tokenizer or a hard provider billing ceiling.
+Provider retries hidden inside an unrelated custom client are outside this
+observer's contract. Native `DecisionClient(on_attempt=...)` uses the same
+receipt protocol with its own explicit binding; a chat observer does not
+implicitly cover another API. See [native admission](decisions.md#share-native-decision-admission-with-chat).
+
+## API
+
+```python
+from agent import Agent, Client
+from agent.ext.budget import TokenLedger
+
+ledger = TokenLedger('tokens.db', 'job-41', 50_000)
+client = Client(on_attempt=ledger.observer('parent+summaries'))
+parent = Agent(client=client)
+# Bind child clients to the same ledger, or pass this client to Subagents.
+result = parent.run('Inspect the repository.', max_tokens=1000)
+print(ledger.snapshot())
+```
+
+| Call | Contract |
+| --- | --- |
+| `TokenLedger(path, scope, max_tokens)` | Persist one immutable allowance. Operations open independent SQLite connections. |
+| `observer(label, reserve_output=256, estimate=estimate_input)` | Callback for `Client`, `ScriptedClient` or native `DecisionClient` via `on_attempt`. Every admitted physical attempt has its own receipt. |
+| `reserve(tokens, label=..., model='')` | Atomically hold tokens; `TokenBudgetExceeded` for insufficient capacity, `ConfigError` for unresolved usage. Return a revision-bound `Reservation`. |
+| `Reservation.start()` | Commit that dispatch may begin. Recovery or release invalidates an older receipt. |
+| `Reservation.release()` | Return only an unstarted reservation. It cannot release an active or uncertain attempt. |
+| `Reservation.record(usage, complete=True)` | Atomically observe and finish a single response. Validate total or prompt/completion or input/output counts. |
+| `Reservation.observe(usage)` / `finish(complete=True)` | Streaming: persist every usage lower bound; only a complete, consistent sequence settles. Decreasing/invalid later reports cannot erase an earlier bound. |
+| `recover(id, revision, actor=..., reason=...)` | Trusted host: fence a lost owner, releasing an unstarted reservation or making an active one uncertain. |
+| `resolve(id, revision, tokens, actor=..., reason=...)` | Trusted host: settle uncertainty using external evidence. The count cannot erase a known usage lower bound. |
+| `snapshot()` / `attempts()` / `events()` | Atomic scope totals, attempt records and committed transition evidence. No prompt, key, tool output or assistant text is stored. |
+
+The default input estimate includes outgoing messages, tools and output schemas.
+It excludes the requested output cap and adds that cap separately. When a
+request has no explicit cap, `reserve_output` is an estimate; it does not add a
+cap to the wire request. `estimate(body)` may supply a model-specific estimate.
+The callback sees a copy of the actual request body, without connection keys.
+Cached tokens are not subtracted from reported total tokens.
+
+`Client` calls its observer on every retry, after local request construction
+and before network I/O. An admission exception prevents that attempt entirely.
+`ScriptedClient` supplies the same seam for offline tests. Custom clients must
+explicitly honor this protocol; wrapping a client that hides its own requests
+does not give visibility into those requests.
+
+The existing run-local `Budget` hook remains useful for model routing and
+window checks. A ledger does not add shared usage to each child's `Run` or
+double-count a summary when the runtime later collects it. Create or reopen the
+scope deliberately across evaluation trials; the ledger is not reset with a Run.
+
+## Recovery and verification
+
+SQLite failures propagate and roll back the affected transition. An admitted
+request may have happened even if storing its usage fails, so host recovery
+retains uncertainty. A live old worker may still complete externally; a receipt
+fence protects ledger writes and does not cancel the provider's computation.
+
+Run [the offline example](../../examples/29_shared_budget.py) with
+`uv run python -m examples.29_shared_budget`. It uses real child loops, a shared
+client observer and an interrupted stream. The authored [browser experiment](../../book/learn/shared-budget.html)
+separates token occupancy, atomic admission and actual model dispatch. Its 48
+state combinations are compared against public ledger operations in
+[test_budget_learning.py](../../tests/test_budget_learning.py).
+
+[Contract tests](../../tests/test_shared_budget.py) exercise local HTTP retries,
+background prefix summaries, two-thread and two-process contention, process
+crashes, a live fenced worker, storage rollback and streaming usage regressions.
+The implementation is [budget.py](../../agent/ext/budget.py), using the lower
+layer's [attempt observation seam](../../agent/model/attempts.py).

@@ -288,6 +288,8 @@ def usage_totals(trials: Iterable[Trial]) -> dict:
     for name in ("prompt_tokens", "completion_tokens", "cost"):
         values = [(entry or {}).get(name) for entry in entries]
         totals[name] = sum(values) if all(type(value) in (int, float) for value in values) else None
+    cached = [((entry or {}).get("prompt_tokens_details") or {}).get("cached_tokens") for entry in entries]
+    totals["cached_tokens"] = sum(cached) if cached and all(type(value) is int for value in cached) else None
     return totals
 
 
@@ -327,8 +329,9 @@ def format_report(report: EvalReport) -> str:
             f"  requests {totals['requests']}"
             + (f"  summaries {totals['summaries']}" if totals["summaries"] else "")
             + (f"  subagents {totals['subagents']}" if totals["subagents"] else "")
-            + f"  prompt tokens {number(totals['prompt_tokens'])}  "
-            f"completion tokens {number(totals['completion_tokens'])}  cost {number(totals['cost'], '${:.6f}')}",
+            + f"  prompt tokens {number(totals['prompt_tokens'])}"
+            + (f" (cached {totals['cached_tokens']})" if totals["cached_tokens"] else "")
+            + f"  completion tokens {number(totals['completion_tokens'])}  cost {number(totals['cost'], '${:.6f}')}",
         ]
         for trial in task.trials:
             if trial.outcome != "passed":

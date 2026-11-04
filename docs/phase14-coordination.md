@@ -53,6 +53,13 @@ it uses the public runtime, registry and hook interfaces and adds no runtime dep
 
 ## Reference and adaptation
 
+The [swarm guide](agent-swarms.md) explains the remaining composition:
+verified dependency readiness, worker dispatch, durable child outcomes and
+stale-owner fencing. The current Board has no automatic scheduler. The pinned
+[DSH Team contract](https://github.com/deepseek-ai/deepseek-harness/blob/8bd073392eef6f54e921a093b95076248eb08cbb/docs/subsystems/agent-team.md)
+is a concrete reference for a revisioned DAG whose task updates remain separate
+from subagent inbox delivery.
+
 [Primary reference](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents) supplies context for the mechanism.
 This cookbook's API, examples, fixtures and browser experiments are original teaching
 implementations with the explicit limits below; no reported performance improvement

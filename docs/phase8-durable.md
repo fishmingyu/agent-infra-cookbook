@@ -128,6 +128,11 @@ prevent semantic duplicates.
 
 ## Boundaries
 
+For the larger task-phase, sleep/wake and child-ownership design documented by
+Pi Durable, see the [pinned harness comparison](frontier-harnesses.md).
+This phase's tool checkpoint is one part of that design; it does not supply
+a general persistent task scheduler.
+
 - One owner and one conversation per dedicated database. There is no multi-worker
   lease, cross-process scheduling or concurrent-owner fencing.
 - SQLite uses WAL and `synchronous=FULL`; crash tests cover process death. Durability

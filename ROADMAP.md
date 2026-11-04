@@ -1,6 +1,6 @@
 # Roadmap
 
-Phases 1–16 are implemented with the boundaries in their phase guides.
+Phases 1–17 are implemented with the boundaries in their phase guides.
 
 ## [Phase 1: Talk to the Model](docs/phase1-model.md)
 
@@ -89,3 +89,39 @@ phase/reference documentation, and an interactive question with an authored engi
 ## Limits
 
 Each phase doc's Boundaries section says what it leaves out.
+
+## [Phase 17: Decision models](docs/phase17-decisions.md)
+
+- [x] Text-only native Jev, pplx-decider and OpenAI request/response adapters, separate from generative chat
+- [x] Complete answer-space validation, refusal handling and host-owned probability/margin abstention
+- [x] Offline native-format examples and local HTTP tests; coverage, selective error, Brier and ECE reporting
+- [x] [Interactive probability and calibration experiment](book/learn/decision-calibration.html): authored gates, coverage/error and reliability plots, traffic reweighting and three native contract inspectors
+- [ ] Multimodal inputs and held-out live-provider evaluation
+- [x] Native decision shared-budget admission and persistent usage accounting, including cancelled and invalid responses
+- [ ] Durable decision outputs, request reconstruction and workflow continuation after restart
+
+## Frontier harness and swarm work
+
+The [evidence-based gap matrix](docs/frontier-harnesses.md) compares pinned Pi,
+Pi Durable and DSH contracts. The [swarm guide](docs/agent-swarms.md) describes
+the target composition without claiming it already exists.
+
+- [x] Pin reviewed upstream sources and provide an offline display / explicit network change checker
+- [ ] Merge [PR #31](https://github.com/fishmingyu/agent-infra-cookbook/pull/31), which composes the background and prefix summaries around the same complete immutable request snapshot
+- [ ] Persist general task phases and sleep deadlines, with injected-clock and real process-restart tests
+- [ ] Journal child admission, activation outcomes and accepted follow-up messages before dispatch
+- [x] Reserve and reconcile model, summary, decision and child usage within an explicit shared budget scope: [PR #37](https://github.com/fishmingyu/agent-infra-cookbook/pull/37) plus the native decision observer in this change; both remain pending merges
+- [ ] Compose verified dependency readiness with worker claims, cancellation and stale-owner fencing
+- [ ] Persist effective request evidence and failed model attempts for reconstruction after restart
+- [ ] Correlate parent/child/retry traces across processes, with bounded carriers and links for shared work
+- [ ] Add branch-aware context and separate durable steering/follow-up admission contracts
+- [ ] Evaluate swarm topologies against the same single-agent task set and total resource envelope
+
+
+## Next runtime work
+
+- [x] [Compose background and prefix summaries](docs/phase4-context.md#reuse-the-prompt-cache-for-summaries) around the same immutable request snapshot, including fallback usage and cancellation.
+- [x] [Reserve and reconcile model, summary and child-agent usage](docs/reference/shared-budget.md) before dispatch, including HTTP retries, with an explicit shared budget scope.
+- [x] [Bind native decision API clients](docs/reference/decisions.md#share-native-decision-admission-with-chat) to the same shared reservation and usage-observation protocol.
+- [ ] Add durable scheduled resumptions and task phases with an injected clock and real process-restart tests.
+- [ ] Journal child-task admission and outcomes so recovery distinguishes known completion from an unknown external effect.

@@ -1,5 +1,10 @@
 # Your learning route
 
+For current research and the next runtime contracts, use the
+[Pi / DSH gap audit](frontier-harnesses.md), [swarm guide](agent-swarms.md) and
+[decision-model series](phase17-decisions.md). These add reading and executable
+Python experiments; they are not counted as completed browser questions below.
+
 Follow one report assistant through six questions: it reads expenses, prepares a
 draft, requests approval and checks the saved result. Each browser lab isolates
 one mechanism. The report assistant is a shared design exercise; the labs and

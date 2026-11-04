@@ -96,7 +96,7 @@ questions, a 12-question core route and 11 optional deep dives.
 | [1. Talk to the model](docs/phase1-model.md) | HTTP requests, response parsing and streaming | `01_chat`, `02_stream` |
 | [2. Tools](docs/phase2-tools.md) | Function schemas and tool execution | `03_tools` |
 | [3. Agent loop](docs/phase3-agent-loop.md) | Tool feedback, stop conditions and streaming | `04_agent_loop`, `05_web_tools` |
-| [4. Context](docs/phase4-context.md) | Conversation history, storage and compaction | `06_session` |
+| [4. Context](docs/phase4-context.md) | Conversation history, storage and compaction | `06_session`, `28_compaction` |
 | [5. Sandbox & safety](docs/phase5-safety.md) | Tool approval, address checks and sandboxed commands | `08_safety` |
 | [5. Evaluation](docs/phase5-evaluation.md) | Versioned tasks, repeated trials, pass rates and usage | `09_eval` |
 | [5. Subagents](docs/phase5-subagents.md) | Background child agents the parent starts, waits for and cancels | `10_subagents` |
@@ -111,13 +111,21 @@ questions, a 12-question core route and 11 optional deep dives.
 | [13. Durable approvals](docs/phase13-approvals.md) | Persist the pending decision and bind it to the exact operation it authorizes. | `21_approvals` |
 | [14. Agent coordination](docs/phase14-coordination.md) | Bind worker identity, isolate drafts and compare revisions when publishing shared results. | `22_coordination` |
 | [15. Injection & authority](docs/phase15-capabilities.md) | Track untrusted data and enforce trusted identity and argument capabilities at execution. | `23_capabilities` |
-| [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade actual outcomes, retain trajectory evidence and keep resource measurements explicit. | `24_trajectory` |
+| [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade actual outcomes, retain trajectory evidence and reserve shared model allowances before dispatch. | `24_trajectory`, `29_shared_budget` |
+| [17. Decision models](docs/phase17-decisions.md) | Validate native decisions, share admission with chat and explore a probability/calibration lab | `26_decisions`, `30_decision_budget` |
+
+For the next mechanisms, read the [Pi / DSH gap audit](docs/frontier-harnesses.md)
+and [agent swarm design](docs/agent-swarms.md). They distinguish implemented
+contracts, open pull requests and work that still needs an implementation.
 
 Run an example with `uv run python -m examples.<name>`. Examples `03`–`06`
 and `09` support `--offline`; the web example uses a local HTTP server.
 `08_safety` is always offline and runs its commands in a temporary directory;
-`10_subagents` and `11_mcp` to `25_mcp_discovery` are always offline;
+`10_subagents` and `11_mcp` to `26_decisions` are always offline;
 `11_mcp` and `25_mcp_discovery` start local MCP servers.
+`28_compaction` and `29_shared_budget` are always offline and demonstrate composed summaries and shared allowances.
+`30_decision_budget` is always offline and sends native requests to a local HTTP
+server, preserving usage when cancellation or validation withholds a decision.
 
 ## How the code is organized
 

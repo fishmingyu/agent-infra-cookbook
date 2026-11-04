@@ -21,6 +21,7 @@
 - [10. Plans & verification](../docs/phase10-planning.md)
 - [12. Programmatic tools](../docs/phase12-programmatic.md)
 - [7. Asynchronous Tools](../docs/phase7-async-tools.md)
+- [17. Decision models](../docs/phase17-decisions.md)
 
 # 4. How does it stay safe and recover?
 
@@ -34,6 +35,7 @@
 
 - [5. Subagents](../docs/phase5-subagents.md)
 - [14. Agent coordination](../docs/phase14-coordination.md)
+- [Agent Swarms: Topology, Scheduling and Recovery](../docs/agent-swarms.md)
 
 # 6. Did it actually work?
 
@@ -43,6 +45,7 @@
 # Architecture and Recipes
 
 - [Runtime Design](../docs/design.md)
+- [Pi / DSH Harness Gap Audit](../docs/frontier-harnesses.md)
 - [Observe and Store](../docs/recipes/observe-and-store.md)
 - [Learning Through Questions](../docs/learning-design.md)
 
@@ -64,6 +67,10 @@
 - [Agent coordination](../docs/reference/coordination.md)
 - [Injection & authority](../docs/reference/capabilities.md)
 - [Outcomes & resource evidence](../docs/reference/trajectory.md)
+- [Native Decision Inference](../docs/reference/decisions.md)
+
+
+- [Shared Model Allowances](../docs/reference/shared-budget.md)
 - [Interactive Book](../docs/reference/learning-book.md)
 - [Roadmap](../ROADMAP.md)
 - [Build and Preview Locally](README.md)
