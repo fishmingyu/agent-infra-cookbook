@@ -158,7 +158,9 @@ except in a thread started with a copy of a tool's context variables, which
 keeps that tool's context: a subagent's child runs with the context of the run
 whose call spawned it, unless `Subagents(..., context=...)` sets one. An
 exception from `before_request` propagates and stops the run before that
-request, without `error.run`. Streaming and synchronous runs call the hooks at
+request; `error.run` keeps the responses and completed batches already recorded.
+A subagent copies that run's `turns`, usage and messages into its final record
+even when a hook, API failure or cancellation stops it. Streaming and synchronous runs call the hooks at
 the same points. See [Phase 6](../phase6-context-engineering.md) for examples.
 
 ## Streaming
