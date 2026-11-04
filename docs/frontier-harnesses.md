@@ -121,13 +121,16 @@ checkpoints cover branch switches, later requesters, shared capacity and recover
 The branch incorporates main's new book builder while preserving embedded SVGs
 and runnable experiment links. Automatic cold-target wakeup, external execution
 providers and cross-host ownership remain open. It remains outside main.
+Its review target is #45's `feat/durable-inputs` branch so the descendant change
+can be assessed separately while earlier pull requests continue to merge.
 
 [PR #31](https://github.com/fishmingyu/agent-infra-cookbook/pull/31) now composes
 background and prefix summaries and has passed independent review and hosted
 tests. [PR #37](https://github.com/fishmingyu/agent-infra-cookbook/pull/37) adds a
 shared token ledger, per-HTTP-attempt observation, real process contention and
-crash tests, plus an interactive allowance/admission/dispatch figure. #31 is merged; #37 remains pending. Neither the ledger nor a stable prefix proves provider cache
-hits or supplies a hard billing ceiling. The native adapters in this change now
+crash tests, plus an interactive allowance/admission/dispatch figure. #31 is
+merged; #37 remains pending at that checkpoint. Neither the ledger nor a stable
+prefix proves provider cache hits or supplies a hard billing ceiling. The native adapters in this change now
 bind the same allowance. The [decision-result journal](reference/decision-results.md)
 now adds immutable native responses, refusal/usage retention and bounded explicit
 recovery under original/current consent. Real HTTP process-loss tests distinguish
