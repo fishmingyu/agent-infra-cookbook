@@ -71,7 +71,8 @@ Then, extending what Phase 5 started:
 - [x] Real subprocess crash tests and an interactive crash-window / recovery decision diagram
 - [x] [Task phases and scheduled resumptions](docs/reference/task-phases.md): JSON checkpoints, persistent deadlines, explicit bounded recovery and host reconciliation
 - [x] [Persistent child membership, ordered follow-ups, activation outcomes and parent delivery](docs/reference/children.md), composed with bounded host dispatch and durable conversations
-- [ ] Owned child trees, automatic dispatch, model retry accounting and migrations
+- [x] [Verified DAG dispatch to durable child inputs with persistent worker capacity](docs/reference/swarm-dispatch.md)
+- [ ] Owned child trees, cross-host execution ownership, model retry accounting and migrations
 
 ## Phases 9–16: Advanced mechanisms
 
@@ -87,7 +88,8 @@ phase/reference documentation, and an interactive question with an authored engi
 - [x] [Durable swarm admission](docs/reference/swarm-scheduling.md) — immutable dependencies, persisted claim attempts, optional leases, verification and ownership fencing
 - [x] Replay-safe expiry recovery versus uncertain effects, explicit host resolution, cancellation records and real process-loss tests
 - [x] Question-driven ownership timeline and dependency diagram, checked against Python transitions and exportable as SVG
-- [ ] Persistent child conversation admission, general task phases/sleeps, shared worker/resource reservations and autonomous dispatch
+- [x] Persistent child conversation admission, general task phases/sleeps and verified ready-queue dispatch with shared worker reservations
+- [ ] Cross-host ownership, owned descendant trees, learned orchestration and topology evaluation under equal model allowances
 - [x] [Phase 15: Injection and capabilities](docs/phase15-capabilities.md) — trusted per-identity tool/argument policy and untrusted-data provenance
 - [x] [Phase 16: Trajectory and environment evaluation](docs/phase16-trajectory.md) — actual outcomes, traces, token budgets and model routing (no cache-hit measurement)
 

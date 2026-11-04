@@ -56,6 +56,7 @@
 - [Durable Tool Journal](../docs/reference/durable.md)
 - [Durable Phases and Scheduled Resumption](../docs/reference/task-phases.md)
 - [Durable Children, Inputs and Outcomes](../docs/reference/children.md)
+- [Verified Swarm Dispatch and Worker Capacity](../docs/reference/swarm-dispatch.md)
 - [Skills & discovery](../docs/reference/skills.md)
 - [Tool Discovery and Context Loading](../docs/reference/tool-discovery.md)
 - [Plans & verification](../docs/reference/planning.md)

@@ -254,12 +254,14 @@ class ChildJournal:
         """Queued candidates with no blocked earlier input; activation rechecks ownership and definitions."""
         return [child['id'] for child in self.children() if child['status'] == 'queued']
 
-    def activate(self, child, **options) -> dict:
+    def activate(self, child, *, expected_input=None, **options) -> dict:
         """Run at most one queued input in this caller's thread and persist its outcome before returning.
 
         Supply the bounded executor and cancel event in the host. Failures with a Run preserve its record;
         an already committed conversation answer is reused with unknown metrics, never fabricated zero usage.
         Storage errors and stale completion propagate. No result is announced before its outcome commit.
+        expected_input, when supplied, must name the queued head; a mismatch returns blocked without running
+        a later follow-up. It lets an external dispatcher bind activation to the input it admitted.
         """
         if set(options) & {'session', 'checkpoint', 'max_turns', 'approve', 'compact_after_run'}:
             raise ValueError('the child journal owns session, checkpoint, turns, approval and compaction options')
@@ -270,6 +272,8 @@ class ChildJournal:
                 return {'id': child, 'status': 'cancel_requested'}
             if item is None or item['status'] != 'queued':
                 return {'id': child, 'status': 'blocked' if item else 'completed'}
+            if expected_input is not None and item['id'] != expected_input:
+                return {'id': child, 'status': 'blocked'}
             definition = self._definition(member)
             if item['attempts'] >= self.max_attempts or (item['attempts'] and not item['approved_retry']
                     and not (item['replay_safe'] and definition.replay_safe)):
@@ -310,12 +314,14 @@ class ChildJournal:
                 'models': list(ran.models) if ran is not None else None,
                 'compactions': list(ran.compactions) if ran is not None else None, 'messages': messages}
 
-    def recover(self, child, revision, *, actor, reason) -> dict:
+    def recover(self, child, revision, *, actor, reason, allow_replay=True) -> dict:
         """After joining the old owner, reuse its saved answer or fence a bounded safe retry; otherwise hold.
 
         The conversation and activation journal are separate transactions. An uncertain revision, including
         cancellation, may also collect a late committed answer but cannot automatically requeue. Missing usage
         stays unknown. No call here starts work, reopens cancellation or resolves a shared budget receipt.
+        An enclosing task policy may set allow_replay=False: saved answers are still collected, while a lost
+        activation stays uncertain even when the child definition itself permits replay.
         """
         self._actor(actor, reason)
         with self._connection() as db:
@@ -338,7 +344,7 @@ class ChildJournal:
                     record = self._record(child, claim, 'completed', admitted['answer'], None, None, session.get_items())
                     record['reconciliation_revision'] = item['revision']
         definition = self.definitions.get(member['name'])
-        safe = (item['status'] == 'active' and definition is not None
+        safe = (allow_replay and item['status'] == 'active' and definition is not None
                 and definition.version == member['version'] and definition.replay_safe
                 and item['replay_safe'] and item['attempts'] < self.max_attempts and not member['cancel_requested'])
         status = 'completed' if record else ('queued' if safe else 'uncertain')

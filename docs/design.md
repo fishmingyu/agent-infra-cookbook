@@ -47,7 +47,7 @@ tools and its `inbox`.
 | Context | Validated conversation storage, and the view the model is sent, with summaries of older turns | [context/](../agent/context/) |
 | Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events; the `Request` that hooks change and the tool calls they refuse or rewrite | [loop.py](../agent/loop.py) |
 | Runtime | What stays the same between runs, and per run the loop, its session and context control | [runtime.py](../agent/runtime.py) |
-| Extensions | Background subagents and tools; versioned evaluation; retrieval memory; discovery; verified plans; bounded programs; durable approvals, task phases and child/input journals; worker coordination and capabilities | [ext/](../agent/ext/) |
+| Extensions | Background subagents and tools; versioned evaluation; retrieval memory; discovery; verified plans; bounded programs; durable approvals, task phases and child/input journals; verified swarm dispatch, worker coordination and capabilities | [ext/](../agent/ext/) |
 | Presentation | Assembling an agent from options, terminal input, commands and event rendering | [cli.py](../agent/cli.py) |
 
 Tool handlers contain task-specific behavior. The loop calls the registry without
@@ -114,6 +114,15 @@ under a revision fence. The parent inbox uses structured notice ids and durable
 session history as acknowledgment evidence. Reads never dispatch work. The host
 owns bounded scheduling, current run context and stopping old invocations before
 recovery; journal fencing cannot stop external effects.
+
+The [swarm dispatch bridge](reference/swarm-dispatch.md) owns fixed persistent
+worker reservations and dispatch identities. It consumes public Board readiness,
+claim/publication receipts and ChildJournal admission/activation. Each cross-log
+handoff is recoverable without a distributed transaction. Model context contains
+frozen task/dependency evidence; model output cannot grant publication authority.
+The Board alone verifies and releases dependencies. Cancellation/expiry do not
+free slots; started work needs explicit recovery after its owner stops. Replay
+intersects enclosing task, frozen dispatch and original/current child consent.
 
 ## Three views of one run
 
@@ -200,6 +209,7 @@ The checks are in [test_loop.py](../tests/test_loop.py),
 | Recover durable tools | `DurableSession.submit(request_id, prompt)`, then `resume(agent)` | Journal intent and checked results; reuse cached output, retry only replay-safe attempts; preserve input admission and whole history atomically; one owner, no external exactly-once guarantee |
 | Resume a scheduled task phase | `DurableTasks`, host-installed `Workflow`, `Continue` and `Complete` | Persist phase state and deadline; explicit one-phase advance, bounded safe recovery and revision-fenced host reconciliation; no timer daemon or child ownership |
 | Persist a child's accepted work and results | `ChildJournal`, `ChildDefinition`, bounded host dispatch, `inbox(parent_session)` | Stable membership, ordered inputs and one active input per child; conservative recovery and revisioned outcomes; acknowledge outbox ids after durable parent storage |
+| Dispatch verified dependent work | `Swarm` over `Board` and `ChildJournal` | Persistent slot capacity, recoverable claim/admission/publication receipts and exact child inputs; join before release, intersect replay consent and keep unknown effects blocked |
 | Change startup settings | Pass constructor arguments or `Agent.from_files()` overrides | Explicit values replace defaults; file loading is opt-in |
 
 The current transport speaks Chat Completions. Supporting another native protocol
