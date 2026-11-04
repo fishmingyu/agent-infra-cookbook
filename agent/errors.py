@@ -88,8 +88,16 @@ class MaxTurnsExceeded(AgentError):
         self.pending_calls = pending_calls if pending_calls is not None else []
 
 
+class TokenBudgetExceeded(AgentError):
+    """The next model request could take the run past its token budget; see `agent.ext.observability.Budget`."""
+
+
 class Cancelled(AgentError):
     """The run's `cancel` event was set, as another thread does to stop it; see `run_agent()`."""
+
+
+class Paused(AgentError):
+    """Durable work awaits a trusted external decision; inspect its session and resume after resolution."""
 
 
 class ContextLimitExceeded(AgentError):

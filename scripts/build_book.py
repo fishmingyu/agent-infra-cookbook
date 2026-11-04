@@ -2,6 +2,7 @@
 
 import argparse
 from html.parser import HTMLParser
+import json
 import os
 from pathlib import Path
 import re
@@ -15,8 +16,9 @@ BOOK = ROOT / "book"
 SOURCE = BOOK / "src"
 HTML = BOOK / "html"
 LINK = re.compile(r"(!?\[[^\]\n]*\]\()([^\s)]+)(\))")
-CODE_ROOTS = ("agent", "examples", "tests", "config", "evals")
-LANGUAGES = {".py": "python", ".json": "json", ".md": "markdown", ".toml": "toml"}
+CODE_ROOTS = ("agent", "examples", "tests", "config", "evals", "scripts", "book/learn")
+LANGUAGES = {".py": "python", ".json": "json", ".md": "markdown", ".toml": "toml",
+             ".mjs": "javascript", ".js": "javascript", ".css": "css", ".html": "html", ".svg": "xml"}
 
 
 def relative(target: Path, page: Path) -> str:
@@ -140,6 +142,13 @@ def check() -> None:
                 failures.append(f"{path.relative_to(HTML)}: missing {link}")
             elif parts.fragment and target in pages and unquote(parts.fragment) not in pages[target].ids:
                 failures.append(f"{path.relative_to(HTML)}: missing anchor {link}")
+    curriculum = HTML / "learn" / "curriculum.json"
+    if curriculum.exists():
+        for lesson in json.loads(curriculum.read_text(encoding="utf-8"))["lessons"]:
+            for link in (lesson["doc"], f"source/{lesson['source']}.html"):
+                checked += 1
+                if not (HTML / link).is_file():
+                    failures.append(f"learning question {lesson['id']}: missing {link}")
     if failures:
         raise ValueError("\n".join(failures))
     if not pages:
@@ -155,6 +164,34 @@ def limit_themes() -> None:
             "", path.read_text(encoding="utf-8"),
         )
         write(path, text.replace('id="mdbook-theme-coal">Coal</button>', 'id="mdbook-theme-coal">Dark</button>'))
+
+
+def install_learning() -> None:
+    """Use the interactive course as the entry page, retaining mdBook's introduction and reference pages."""
+    shutil.copy2(HTML / "index.html", HTML / "reference.html")
+    for path in HTML.rglob("*.html"):
+        def reference_link(match):
+            parts = urlsplit(match[1])
+            if (not parts.scheme and not parts.netloc and parts.path
+                    and (path.parent / parts.path).resolve() == (HTML / "index.html").resolve()):
+                target = urlunsplit(("", "", relative(HTML / "reference.html", path), parts.query, parts.fragment))
+                return f'href="{target}"'
+            return match[0]
+        target = relative(HTML / "index.html", path)
+        text = re.sub(r'href="([^"]*)"', reference_link, path.read_text(encoding="utf-8"))
+        write(path, text.replace("<main>", '<main><a class="learning-return" href="' + target
+                                + '">← Back to the interactive learning path</a>', 1))
+    for path in HTML.glob("searchindex*"):
+        if path.suffix in (".js", ".json"):
+            write(path, path.read_text(encoding="utf-8").replace('"index.html', '"reference.html'))
+    for path in HTML.glob("toc-*.js"):
+        write(path, path.read_text(encoding="utf-8").replace('href="index.html', 'href="reference.html'))
+    destination = HTML / "learn"
+    destination.mkdir(exist_ok=True)
+    for path in (BOOK / "learn").iterdir():
+        if path.is_file() and path.name != "index.html":
+            shutil.copy2(path, destination / path.name)
+    write(HTML / "index.html", (BOOK / "learn" / "index.html").read_text(encoding="utf-8"))
 
 
 def main() -> None:
@@ -173,6 +210,7 @@ def main() -> None:
               .replace("['light', 'rust']", "['light']"))
         subprocess.run(["mdbook", "build", str(BOOK)], cwd=ROOT, check=True)
         limit_themes()
+        install_learning()
         check()
     else:
         from functools import partial

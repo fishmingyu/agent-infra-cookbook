@@ -247,3 +247,92 @@ def subagent_chats():
             b_done.set()
 
     return parent_chat, child, on_finish
+
+
+def async_tools_chat():
+    """Use real asynchronous results to schedule dependencies; wait for any result when nothing is ready."""
+    from agent.ext.async_tools import NOTIFICATION
+
+    counter = 0
+
+    def respond(messages, **kwargs):
+        nonlocal counter
+        counter += 1
+        submitted = {call["function"]["name"] for message in messages
+                     for call in message.get("tool_calls", [])}
+        completed = {}
+        for message in messages:
+            reports = []
+            if message["role"] == "user" and message.get("content", "").startswith(NOTIFICATION):
+                reports = [json.loads(message["content"][len(NOTIFICATION):])]
+            elif message["role"] == "tool":
+                reports = json.loads(message["content"]).get("completed", [])
+            for report in reports:
+                if report["status"] != "completed":
+                    raise RuntimeError(f"offline background task did not complete: {report}")
+                value = json.loads(report["content"])
+                if isinstance(value, dict) and "error" in value:
+                    raise RuntimeError(f"offline background tool failed: {value}")
+                completed[report["tool"]] = value
+
+        def call(name, **arguments):
+            return {"id": f"{name}-{counter}", "type": "function", "function": {
+                "name": name, "arguments": json.dumps(arguments),
+            }}
+
+        if "read_html" not in submitted:
+            calls = [call("read_html"), call("read_xls"), call("read_style")]
+        elif "read_xls" in completed and "fetch_contacts" not in submitted:
+            calls = [call("fetch_contacts", rows=completed["read_xls"])]
+        elif "read_html" in completed and "save_pdf" not in submitted:
+            calls = [call("save_pdf", html=completed["read_html"])]
+        elif {"save_pdf", "fetch_contacts", "read_style"} <= completed.keys() and "send" not in submitted:
+            calls = [call("send", pdf=completed["save_pdf"], contacts=completed["fetch_contacts"],
+                          style=completed["read_style"])]
+        elif "send" in completed:
+            calls = []
+        else:
+            calls = [call("wait_tasks", timeout=2)]
+        message = {"role": "assistant", "content": None, "tool_calls": calls} if calls else {
+            "role": "assistant", "content": completed["send"]["answer"],
+        }
+        return json.dumps({"model": "offline", "choices": [{"index": 0, "message": message,
+            "finish_reason": "tool_calls" if calls else "stop"}]})
+
+    return respond
+
+
+def durable_chat(messages, **kwargs):
+    """Use a saved tool result after recovery; never turn an ambiguous effect into a blind new call."""
+    def reply(text=None, calls=()):
+        message = {"role": "assistant", "content": text}
+        if calls:
+            message["tool_calls"] = [{"id": "order-call", "type": "function", "function": {
+                "name": name, "arguments": json.dumps(arguments)}} for name, arguments in calls]
+        return json.dumps({"model": "offline", "choices": [{"message": message,
+            "finish_reason": "tool_calls" if calls else "stop"}]})
+
+    results = [message for message in messages if message['role'] == 'tool']
+    if not results:
+        return reply(calls=[('record_order', {'operation_id': 'order-41'})])
+    result = json.loads(results[-1]['content'])
+    if 'error' in result:
+        return reply(result['error']['type'] + '; inspect the backend.')
+    return reply('Recorded order #41.')
+
+
+def sequence_chat(steps):
+    """Script a sequence of tool batches and final text; handlers still execute through the real runtime."""
+    steps = iter(steps)
+    request = 0
+    def respond(**kwargs):
+        nonlocal request
+        request += 1
+        step = next(steps)
+        message = {'role': 'assistant', 'content': step if isinstance(step, str) else None}
+        if not isinstance(step, str):
+            message['tool_calls'] = [{'id': f'call-{request}-{i}', 'type': 'function', 'function': {
+                'name': name, 'arguments': json.dumps(arguments)}} for i, (name, arguments) in enumerate(step)]
+        return json.dumps({'model': 'offline', 'choices': [{'message': message,
+            'finish_reason': 'tool_calls' if message.get('tool_calls') else 'stop'}]})
+    return respond

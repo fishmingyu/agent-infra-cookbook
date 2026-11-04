@@ -15,6 +15,7 @@ from uuid import uuid4
 from agent import (APIError, Agent, AgentError, AgentResult, ContextLimitExceeded, Hook, JSONSession, Session,
                    SQLiteSession, ToolRegistry, load_env)
 from agent.ext.memory import Memory
+from agent.ext.skills import Catalog
 from agent.ext.subagents import Subagent, Subagents
 from agent.model import DEFAULT_MODEL, Client, extract_response
 from agent.runtime import load_system_prompt
@@ -408,6 +409,10 @@ def _parser() -> argparse.ArgumentParser:
                              "({\"mcpServers\": {...}}, as in .mcp.json) and offer their tools, kept current when "
                              "a server's list changes, and their resources; each tool call needs approval unless a "
                              "server is trusted")
+    parser.add_argument("--mcp-tool-search", action=argparse.BooleanOptionalAction, default=True,
+                        help="discover MCP tool schemas on demand (default); --no-mcp-tool-search loads all upfront")
+    parser.add_argument("--mcp-always", action="append", default=[], metavar="NAME",
+                        help="keep this qualified MCP tool name loaded without search; repeatable; requires --mcp")
     parser.add_argument("--memory", type=Path, metavar="FILE",
                         help="keep facts between conversations in FILE: the agent saves them with remember, "
                              "after you approve each, drops them with forget, and sees them in every request")
@@ -422,6 +427,10 @@ def _parser() -> argparse.ArgumentParser:
 
 def _parse(parser: argparse.ArgumentParser, argv: list[str] | None) -> argparse.Namespace:
     args = parser.parse_args(argv)
+    if args.mcp_always and args.mcp is None:
+        parser.error("--mcp-always requires --mcp")
+    if args.mcp_always and not args.mcp_tool_search:
+        parser.error("--mcp-always requires MCP tool search")
     if args.session is not None and args.session_id is not None:
         parser.error("--session-id cannot be used with --session")
     if args.session is None:
@@ -480,6 +489,11 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
         setup.mcp = McpServers.from_file(args.mcp, elicit=_elicit, sample=_sampler(args.model), roots=roots).start()
         tools += [*setup.mcp.tools(), *setup.mcp.resource_tools()]
         hooks.append(_McpTools(setup.mcp))
+        if args.mcp_tool_search:
+            catalog = Catalog(setup.mcp.tools, always=args.mcp_always)
+            tools.append(catalog.search_tool())
+            hooks.append(catalog.hook())
+            print(f"MCP tool schemas: on demand; {len(catalog.always)} always loaded")
         for server in setup.mcp.servers:
             counts = ", ".join(_count(found, kind) for found, kind in (
                 (server.tools, "tool"), (server.resources, "resource"), (server.prompts, "prompt")))

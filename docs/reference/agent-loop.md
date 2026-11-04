@@ -80,7 +80,9 @@ streams; `stream=` gives streamed requests their own function. Any object with
 A runtime plugs into the loop through four hooks:
 
 - `on_messages(batch)` receives each completed batch for storage; exceptions from
-  that callback propagate.
+  that callback propagate. The batch is already in `error.run.messages` then, so
+  the results of tools that ran are not lost; with a `checkpoint`, the batch
+  enters the run only after storing it, and the journal keeps the results instead.
 - `prepare(run)` is a generator called before every request: it may yield events
   and returns the messages to send. `run.models` names the model of each response
   so far, which a router can vary. Session runs use it to send a compacted view,
@@ -89,7 +91,10 @@ A runtime plugs into the loop through four hooks:
 - `recheck(run, request, sent)` is a generator called after the hooks built the
   request from `sent`: it may yield events and returns new messages to build
   the request from again, or None to send it. Session runs use it to compact
-  when what the hooks added takes the request past `compact_at`.
+  when what the hooks added takes the request past `compact_at`. Rebuilt requests
+  run through the hooks and recheck again until it returns None, so the size
+  baseline records the actual schema selection after compaction. Runtime
+  compaction stops retrying a window when it cannot reduce the request enough.
 - `inbox()`, also called before every request, returns entries to add to the
   history first, such as subagent notices; they are handed to `on_messages` as a
   batch. A notice, `{"role": "notice", ...}` from `messages.notice()`, is stored
@@ -268,3 +273,37 @@ The library does not read `.env`; callers invoke `load_env()` explicitly.
 An explicit `model` overrides `OPENROUTER_MODEL`, which overrides the shared
 default model. `Agent.run()` starts a fresh task; `run_agent()` accepts a history.
 File-loading failures raise `ConfigError` with the relevant file path once.
+
+
+## Tool checkpoints
+
+`Loop(checkpoint=...)` accepts the public `ToolCheckpoint` protocol from
+[loop.py](../../agent/loop.py). It is opt-in; [DurableSession](durable.md) wires
+it with matching session storage. Before announcements, `begin` stores a
+validated tool intent. `claim` commits an attempt or returns a saved result;
+`record` stores filtered output per call. `saved` protects already recorded
+results while settling cancellation. `on_messages` publishes only complete
+batches and must retire their checkpoint atomically with history.
+
+On restart, the loop recovers the original assistant batch before another model
+request. Dispatch preparation uses current `before_request` policy, intersected
+with the original offered tools; changed definitions stop recovery. This policy
+preparation is not itself a model request. Reruns use current guards, approval
+and context; reused results have already passed output filters. Each invocation
+has its own model budget. Partial model streams are not journaled.
+
+
+## Execution audit
+
+`Run.audit` records, for each tool call, whether it failed and whether its handler
+ran (`False` when the runtime answered for it, as with a refusal), separately
+from bounded message text. The loop executes a call with `perform()`, which keeps a custom registry's
+`execute()` override. A custom registry that reports no execution matching the
+call ID and returned message leaves failure status unknown (`None`), never
+inferred from a truncated error. While a tool runs, `run_guard()` gives the calls
+it makes itself, as a program's, this run's `before_tool` hooks. These guards belong
+to the thread executing that run. A background nested call is refused before
+executor checks or inherited hooks run; a child run can establish its own guards
+and audit in that worker. Hook observations belong on this Run, not on exceptions or shared
+hook instances. Audit entries are not automatically sent to the model or persisted
+in conversation sessions. The evaluation harness can retain them in trial records.

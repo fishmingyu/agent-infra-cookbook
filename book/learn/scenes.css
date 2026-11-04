@@ -1,0 +1,421 @@
+/* Figure colours follow the page theme; engineering.mjs falls back to the light values in an exported SVG. */
+:root {
+  --fig-bg: var(--surface);
+  --fig-ink: var(--ink);
+  --fig-muted: #66705f;
+  --fig-body: #525c4e;
+  --fig-faint: #a3aa9c;
+  --fig-line: #959d8f;
+  --fig-faint-line: #dde0d5;
+  --fig-stroke: #cdd2c3;
+  --fig-node: #fffefa;
+  --fig-external: #f2f0ea;
+  --fig-region: #5d6f52;
+  --fig-outside: #8a7a5c;
+  --fig-accent: var(--green);
+  --fig-accent-ink: var(--green-dark);
+  --fig-accent-pale: #eef3e5;
+  --fig-danger: #b0473a;
+  --fig-danger-pale: #fbefeb;
+}
+:root[data-theme="dark"] {
+  --fig-muted: #aab3a3;
+  --fig-body: #c3cbbd;
+  --fig-faint: #78836f;
+  --fig-line: #84907e;
+  --fig-faint-line: #38443b;
+  --fig-stroke: #4f5d4b;
+  --fig-node: #26302a;
+  --fig-external: #2c312a;
+  --fig-region: #b4cd91;
+  --fig-outside: #e5c48a;
+  --fig-accent-pale: #2f3d2a;
+  --fig-danger: #e9a196;
+  --fig-danger-pale: #3a2824;
+}
+.visual-scene {
+  margin: 0 0 32px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.scene-heading {
+  padding: 23px 25px 19px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.scene-eyebrow {
+  display: block;
+  color: var(--muted);
+  font:
+    11px/1.5 ui-monospace,
+    Consolas,
+    monospace;
+  letter-spacing: 1px;
+}
+.scene-heading h2 {
+  font:
+    500 20px/1.4 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  color: var(--ink);
+  margin: 7px 0 0;
+  letter-spacing: -0.3px;
+}
+.diagram-actions {
+  display: flex;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.diagram-actions button,
+.diagram-dialog-toolbar button {
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  padding: 9px 11px;
+  border-radius: 5px;
+  color: var(--ink);
+  font-size: 11px;
+  min-height: 35px;
+}
+.diagram-actions button:hover {
+  background: var(--green-pale);
+  border-color: var(--green);
+}
+.engineering-viewport {
+  background: var(--fig-bg);
+  overflow: auto;
+  margin: 0 16px;
+  border-radius: 7px;
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: thin;
+}
+.engineering-viewport:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+.engineering-art {
+  width: 100%;
+  height: auto;
+  display: block;
+  min-width: 900px;
+}
+.diagram-pan-hint {
+  margin: 10px 25px 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.7;
+}
+.scene-frames {
+  display: flex;
+  padding: 0 25px 16px;
+  gap: 0;
+}
+.scene-frames button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 10px;
+  background: transparent;
+  border-bottom: 2px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.scene-frames button span {
+  font:
+    10px/1.4 ui-monospace,
+    monospace;
+}
+.scene-frames button[aria-pressed="true"] {
+  border-bottom-color: var(--green);
+  color: var(--green-dark);
+  background: var(--green-pale);
+}
+.scene-caption {
+  padding: 20px 25px 14px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.85;
+}
+.scene-caption > span {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.6px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.scene-parts,
+.scene-time {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 0 25px 14px;
+}
+.scene-parts button,
+.scene-time button {
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  font:
+    11px/1.5 ui-monospace,
+    monospace;
+  padding: 7px 10px;
+  min-height: 33px;
+  background: transparent;
+  color: var(--muted);
+}
+.scene-parts button[aria-pressed="true"],
+.scene-time button[aria-pressed="true"] {
+  background: var(--green-pale);
+  border-color: var(--green);
+  color: var(--green-dark);
+}
+.scene-inspection {
+  margin: 0 25px 20px;
+  padding: 14px 17px;
+  background: var(--sidebar);
+  color: var(--muted);
+  border-left: 2px solid var(--line-strong);
+  font-size: 12px;
+  line-height: 1.85;
+}
+.scene-inspection strong {
+  display: block;
+  color: var(--ink);
+  font-weight: 550;
+  margin-bottom: 4px;
+}
+.scene-time {
+  align-items: center;
+}
+.scene-time > span {
+  color: var(--muted);
+  font-size: 11px;
+  margin-right: 6px;
+}
+.diagram-description {
+  margin: 0 25px 20px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+.diagram-description summary {
+  cursor: pointer;
+}
+.diagram-description p {
+  margin: 11px 0;
+}
+.runtime-map {
+  margin-top: 35px;
+}
+.runtime-map-caption {
+  padding: 16px 25px 20px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.85;
+}
+#live-picture {
+  margin: 0 18px;
+}
+#live-picture .visual-scene {
+  border-radius: 7px;
+  margin-bottom: 0;
+}
+.scene-run-prompt {
+  display: flex;
+  gap: 9px;
+  font-size: 12px;
+  line-height: 1.8;
+  padding: 20px;
+  color: var(--muted);
+  margin: 0;
+}
+.scene-run-prompt .icon {
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+.lesson-body:has(.visual-scene) {
+  display: block;
+}
+.lesson-body:has(.visual-scene) .lesson-aside {
+  display: block;
+  margin-top: 30px;
+}
+.lesson-body:has(.visual-scene) .aside-note {
+  display: none;
+}
+.lesson-body:has(.visual-scene) .reference-note {
+  border-top: 1px solid var(--line);
+  padding: 20px 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 25px;
+}
+.lesson-body:has(.visual-scene) .reference-note > a {
+  margin: 0;
+}
+.lesson-body:has(.visual-scene) .reference-note details {
+  margin: 0;
+}
+.lesson-body:has(.visual-scene) .reference-note code {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.hero {
+  display: block;
+  padding-top: 35px;
+  padding-bottom: 35px;
+}
+.hero-copy {
+  max-width: 850px;
+}
+.hero h1 {
+  font-size: clamp(44px, 4.6vw, 66px);
+  max-width: 780px;
+  margin-bottom: 22px;
+}
+.hero-description {
+  max-width: 660px;
+  font-size: 15px;
+}
+.hero .title-swoosh {
+  display: none;
+}
+#diagram-dialog {
+  width: calc(100vw - 32px);
+  max-width: 1600px;
+  height: calc(100vh - 32px);
+  max-height: none;
+  padding: 0;
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  color: var(--ink);
+}
+#diagram-dialog::backdrop {
+  background: #050c08c9;
+}
+.diagram-dialog-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line-strong);
+}
+.diagram-dialog-toolbar h2 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.diagram-dialog-toolbar > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.diagram-dialog-toolbar output {
+  font-size: 11px;
+  min-width: 35px;
+  text-align: center;
+}
+.diagram-dialog-content {
+  background: var(--fig-bg);
+  overflow: auto;
+  height: calc(100% - 80px);
+  padding: 16px;
+}
+.diagram-dialog-content svg {
+  min-width: 0;
+  width: 100%;
+  max-width: none;
+}
+.diagram-dialog-content .e-block {
+  cursor: default;
+}
+@media (min-width: 1600px) {
+  .engineering-viewport {
+    max-width: 1300px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+@media (max-width: 720px) {
+  .hero {
+    padding-top: 28px;
+  }
+  .hero h1 {
+    font-size: 45px;
+  }
+  .scene-heading {
+    padding: 18px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .scene-heading h2 {
+    font-size: 19px;
+  }
+  .diagram-actions {
+    flex-wrap: wrap;
+  }
+  .engineering-viewport {
+    margin: 0 8px;
+  }
+  .engineering-art {
+    min-width: 850px;
+  }
+  .scene-frames {
+    padding: 0 18px 15px;
+  }
+  .scene-frames button {
+    font-size: 11px;
+    flex-direction: column;
+    gap: 5px;
+    padding: 10px 5px;
+  }
+  .scene-caption {
+    padding: 17px 18px;
+    font-size: 13px;
+  }
+  .scene-parts,
+  .scene-time {
+    padding: 0 18px 15px;
+  }
+  .scene-inspection,
+  .diagram-description {
+    margin-left: 18px;
+    margin-right: 18px;
+  }
+  .diagram-pan-hint {
+    margin-left: 18px;
+    margin-right: 18px;
+  }
+  #live-picture {
+    margin: 0 10px;
+  }
+  .runtime-map-caption {
+    padding: 16px 18px;
+  }
+  .diagram-dialog-toolbar {
+    flex-wrap: wrap;
+    padding: 12px;
+    gap: 10px;
+  }
+  .diagram-dialog-toolbar h2 {
+    font-size: 13px;
+  }
+  .diagram-dialog-content {
+    height: calc(100% - 115px);
+  }
+  #diagram-dialog {
+    width: calc(100vw - 12px);
+    height: calc(100vh - 12px);
+  }
+}

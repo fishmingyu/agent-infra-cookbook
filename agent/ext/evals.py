@@ -13,7 +13,7 @@ import time
 from typing import Callable, Iterable
 
 from agent.model.client import ScriptedClient
-from agent.errors import APIError, AgentError, MaxTurnsExceeded
+from agent.errors import APIError, AgentError, MaxTurnsExceeded, TokenBudgetExceeded
 from agent.context.session import JSONSession
 
 CHECKS = ("equals", "contains", "regex")
@@ -72,6 +72,8 @@ class Trial:
     subagents: list[dict] = field(default_factory=list)  # records of the subagents the trial started
     seconds: float = 0.0
     messages: list[dict] = field(default_factory=list)  # the run's full conversation
+    audit: list[dict] = field(default_factory=list)  # run-local execution and request metadata
+    environment: object = None  # JSON snapshot supplied by the application after execution/cleanup
     pending_calls: list[dict] = field(default_factory=list)  # calls left unexecuted by the budget
 
 
@@ -143,14 +145,19 @@ def check_answer(answer: str, expect: Iterable[dict]) -> list[str]:
     return failed
 
 
-def run_trial(agent, task: EvalTask, trial: int, client=None, subagents=None) -> Trial:
+def run_trial(agent, task: EvalTask, trial: int, client=None, subagents=None, *, observe=None, grade=None) -> Trial:
     """Run one fresh attempt at a task and classify its outcome.
 
     Each trial has its own empty session and compacts before requests, but not
     after the final answer: no later run will use that session. With the agent's
     `subagents`, those still running when the trial ends are cancelled, and the
     trial waits until they stop, so none runs into the next trial and every
-    child's usage counts.
+    child's usage counts. A token budget's stop counts as `budget_exceeded`, like
+    the turn budget's. observe() snapshots JSON environment state after cleanup;
+    grade(record) returns additional failed-check descriptions from the trace and
+    environment. A grader that raises turns a pass into an error, never a pass;
+    another outcome stays, and the grader's error is added to the run's. Grading
+    time is excluded from seconds, which measures agent execution and cleanup.
     """
     params = {"max_turns": task.max_turns, **({"client": client} if client is not None else {})}
     record = Trial(task.id, task.version, trial, "error")
@@ -163,6 +170,9 @@ def run_trial(agent, task: EvalTask, trial: int, client=None, subagents=None) ->
             record.outcome, record.error, record.turns = "budget_exceeded", str(error), task.max_turns
             record.pending_calls = list(error.pending_calls)
             _keep_usage(record, error)
+        except TokenBudgetExceeded as error:
+            record.outcome, record.error = "budget_exceeded", str(error)
+            _keep_usage(record, error)
         except (APIError, AgentError) as error:
             record.outcome = "failed" if isinstance(error, AgentError) else "error"
             record.error = f"{type(error).__name__}: {error}"
@@ -170,6 +180,7 @@ def run_trial(agent, task: EvalTask, trial: int, client=None, subagents=None) ->
         else:
             record.answer, record.turns, record.usage = result.content, result.turns, list(result.usage)
             record.compactions, record.messages = list(result.compactions), list(result.messages)
+            record.audit = list(result.audit)
             record.failed_checks = check_answer(result.content, task.expect)
             record.outcome = "failed" if record.failed_checks else "passed"
     finally:
@@ -177,6 +188,18 @@ def run_trial(agent, task: EvalTask, trial: int, client=None, subagents=None) ->
             subagents.close(wait=None)  # until every child has stopped
             record.subagents = subagents.delivered[reported:]
     record.seconds = time.monotonic() - start
+    try:
+        if observe is not None:
+            record.environment = json.loads(json.dumps(observe(), allow_nan=False))
+        if grade is not None:
+            record.failed_checks.extend(grade(record))
+            if record.failed_checks and record.outcome == "passed":
+                record.outcome = "failed"
+    except Exception as error:  # the outcome is unknown only if the run had passed
+        if record.outcome == "passed":
+            record.outcome = "error"
+        failure = f"outcome grading failed: {type(error).__name__}: {error}"
+        record.error = f"{record.error}; {failure}" if record.error else failure
     return record
 
 
@@ -184,12 +207,13 @@ def _keep_usage(record: Trial, error: APIError | AgentError) -> None:
     if error.run is not None:
         run = error.run
         record.usage, record.messages = list(run.usage), list(run.messages)
+        record.audit = list(run.audit)
         record.compactions = list(run.compactions)
 
 
 def run_eval(agent, tasks: Iterable[EvalTask], *, trials: int = 1,
              fixture: Callable[[EvalTask, int], Callable] | None = None,
-             record: str | Path | None = None, subagents=None) -> EvalReport:
+             record: str | Path | None = None, subagents=None, prepare=None, observe=None, grade=None) -> EvalReport:
     """Run every task `trials` times and summarize the outcomes.
 
     `fixture(task, trial)` returns the scripted replies for one trial, a function
@@ -197,6 +221,9 @@ def run_eval(agent, tasks: Iterable[EvalTask], *, trials: int = 1,
     the agent's model answers. `record` appends one JSON line per finished trial,
     so an interrupted run keeps the trials it completed. `subagents` are the
     agent's, if it has any, whose children each trial cleans up and counts.
+    prepare(task, trial) resets application state before execution. observe/grade
+    extend run_trial with real environment and trajectory checks; fixture trials
+    still measure the harness, not live model quality.
     """
     if type(trials) is not int or trials < 1:
         raise ValueError("trials must be a positive integer")
@@ -211,8 +238,10 @@ def run_eval(agent, tasks: Iterable[EvalTask], *, trials: int = 1,
         for task in tasks:
             summary = TaskSummary(task.id, task.version, task.max_turns, [])
             for number in range(1, trials + 1):
+                if prepare is not None:
+                    prepare(task, number)
                 client = ScriptedClient(fixture(task, number)) if fixture is not None else None
-                trial = run_trial(agent, task, number, client, subagents)
+                trial = run_trial(agent, task, number, client, subagents, observe=observe, grade=grade)
                 summary.trials.append(trial)
                 if file is not None:
                     file.write((_record_line({"source": source, **asdict(trial)}) + "\n").encode("utf-8"))

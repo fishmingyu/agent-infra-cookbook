@@ -1,0 +1,148 @@
+# Phase 8: Durable execution
+
+A worker can die after changing the world and before saving its result. Recover
+from the knowledge actually committed, keeping the original tool intent separate
+from complete conversation history.
+
+## Run it
+
+After the [setup](../README.md#quickstart):
+
+```bash
+uv run python -m examples.16_durable
+```
+
+This offline example starts subprocesses, exits a worker with `os._exit(17)`
+after its external effect, and starts a new process over the same SQLite files.
+A separate toy backend stores an order under a stable idempotency key. No network
+message or real order is sent.
+
+```text
+unsafe recovery: Interrupted; inspect the backend. effects=1; attempts=1
+safe recovery: Recorded order #41. effects=1; attempts=2
+duplicate submission: inputs=1; no new execution
+```
+
+The scripted client demonstrates recovery policy, not a live model's ability to
+reconcile an uncertain effect. The browser experiment models the same five
+boundaries without killing a process: intent, attempt, effect, result, batch.
+
+## The reference: Pi Durable
+
+The design follows [Pi Durable's explanation](https://earendil.com/posts/pi-durable/)
+and its [specification at c856eb0](https://github.com/earendil-works/pi/blob/c856eb0b6ecbe233ab830f3374e992639ceb1c06/packages/durable/docs/spec.md),
+reviewed on 2026-11-02. The portable ideas we adopt are:
+
+- Commit intent before dispatch and commit results before publishing them.
+- Reuse a result already stored for the same durable call.
+- Repeat an interrupted call only under an explicit replay-safe declaration.
+- Deduplicate input admission with a stable request id.
+
+Pi Durable implements these within a generic task state machine, with ownership,
+child tasks, durable waits, conversations, documents and transcript views. This
+chapter implements a smaller synchronous tool journal through the existing loop.
+It is an original standard-library implementation, not a port of that scheduler.
+See the [reference comparison](reference/durable.md#scope-of-the-adaptation).
+
+## Connect the journal
+
+```python
+from agent.ext.durable import DurableSession
+
+with DurableSession("work.sqlite", replay_safe=["record_order"]) as session:
+    admitted = session.submit("job-41", "Record order #41.")
+    if admitted["status"] == "pending":
+        result = session.resume(agent, context=current_identity, approve=ask)
+    else:
+        print(admitted["answer"])
+```
+
+`submit()` atomically stores the user input and admission id. Reusing the id with
+the same content returns that admission, including its answer after completion;
+reusing it with different content raises `ValueError`. This version accepts one
+unfinished input at a time. Opening the database executes nothing. Call `resume()`
+explicitly to continue it, passing current identity and approval again.
+
+`resume()` wires the session and its `ToolCheckpoint` into the ordinary `Agent`.
+Use it rather than `Agent.run()` to retain submission deduplication and checkpoint
+wiring. The application reconstructs the agent and trusted handlers after restart.
+Configuration, credentials, callable objects and run context are not serialized.
+
+## What commits when
+
+1. The submitted input and its `request_id` are committed together.
+2. After a usable model response, the complete assistant tool-call message and
+   offered tool definitions enter the journal before call announcements.
+3. Before a call reaches guards, approval and the handler, an attempt is committed.
+   An attempt means execution *may* have started, not proof that an effect happened.
+4. Each result passes normal `after_tool` filtering and is committed before the
+   next call starts. Results already stored are immutable.
+5. The assistant and all tool results enter conversation history in one transaction
+   with checkpoint publication. A final answer settles admission in its own
+   history transaction. `Run.messages` extends only after storage succeeds.
+
+A partial batch lives only in the journal. `get_items()` always returns complete
+conversation batches. Ctrl+C preserves already checked results, including a result
+whose per-call commit just finished, and records cancellation feedback for the
+remaining calls under the ordinary loop contract.
+
+## Recovery decisions
+
+| Stored knowledge | Action |
+| --- | --- |
+| A checked result exists | Reuse it without calling the handler or repeating its filter |
+| No attempt was admitted | Run the first attempt with current guards and approval |
+| An attempt has no result, and replay is safe | Repeat the original call within the attempt budget |
+| An attempt has no result, and replay is unsafe | Return `Interrupted`, explaining that the effect is unknown |
+| Attempt budget exhausted | Return `RestartLimit`; inspect the backend before deciding |
+
+Safety must have been declared both when the intent was admitted and now. Adding
+consent after an unsafe interruption does not authorize replay; removing consent
+revokes it. `max_attempts=3` bounds attempt admissions, including ones cut off by
+process death or stopped at policy checks. A resumed batch uses a fresh dispatch
+preparation through `before_request`, intersects current tools with the original
+offered set, and stops if an offered definition changed. New attempts then use
+current `before_tool` guards, approval and run context. This preparation is not
+itself a model request.
+
+The original validated response is reused, including replay fields; recovery does
+not ask the model to regenerate those calls. Each resume has a fresh model-request
+budget. Previous process Run usage/model counters are not persisted by this
+journal. An incomplete model request can be repeated from stored conversation,
+but generation attempts and their partial streams are not durable tasks here.
+
+## Three different identities
+
+- `request_id` deduplicates the input's **admission**.
+- Batch id plus call id locate the same **journal task**, even if another response
+  reuses a provider call id.
+- A backend-enforced `operation_id` can deduplicate the **external effect**.
+
+A local intent, memo or checkpoint does not make a remote operation atomic. A
+crash before the effect can leave the same journal state as a crash after it.
+Writing a local "done" flag before the effect can skip work that never happened;
+writing it after the effect can repeat work that did happen. Backend idempotency
+must commit its key and effect atomically; otherwise reconcile external state.
+A model can still propose a new call later, so recovery policy alone does not
+prevent semantic duplicates.
+
+## Boundaries
+
+- One owner and one conversation per dedicated database. There is no multi-worker
+  lease, cross-process scheduling or concurrent-owner fencing.
+- SQLite uses WAL and `synchronous=FULL`; crash tests cover process death. Durability
+  still depends on the filesystem and storage. This is not replication.
+- Storage errors stop the run. Stop that owner and reopen before continuing;
+  do not blindly retry a tool after a journal write fails.
+- Only ordinary synchronous tools participate. This does not make `AsyncTools`
+  threads or `Subagents` durable; a receipt is not their eventual output.
+- No arbitrary Python-stack continuation, generic task phases, persistent timers,
+  queued multi-user inputs, forks, migrations or durable
+  model retry accounting. Schema equality cannot detect changed handler semantics.
+- Streaming text remains speculative display. Validated tool intents and checked
+  results have commit boundaries; partial model text is not persisted as Pi's
+  streaming transcript is.
+- Stored arguments and results may contain sensitive content. Use the same
+  conversation identity and completion filters, and protect its database.
+
+[Phase 13](phase13-approvals.md) adds exact-call persistent approvals to this session.

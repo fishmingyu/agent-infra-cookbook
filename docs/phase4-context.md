@@ -125,6 +125,13 @@ the client reads the API's model catalog; an unknown window skips automatic
 compaction. Without token usage, pre-request checks use estimates and the
 post-run check is skipped.
 
+Request hooks can defer most of a large tool catalog. Automatic context control
+initially estimates schema cost after those hooks select definitions, then uses
+the last selected schema estimate for later turns. A large host catalog alone
+does not trigger a summary request. Manual compaction reserves the configured
+registry because it has no prepared request to filter; see
+[tool context loading](reference/tool-discovery.md).
+
 The model receives a summary plus the latest whole turns that fit 20,000
 tokens, or a quarter of the window if that is smaller. When the current,
 unfinished turn alone is larger, the cut falls inside it: the model sees the

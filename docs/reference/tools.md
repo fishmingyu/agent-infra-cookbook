@@ -114,3 +114,33 @@ ignored; see [Phase 5](../phase5-safety.md#address-checks).
 Fetched pages may contain prompt injection. Treat their contents as source
 material rather than instructions; a system prompt alone does not enforce this
 boundary, and nothing in this cookbook detects it.
+
+
+## Structured execution metadata
+
+`ToolRegistry.perform()` returns a `ToolExecution`: the message, whether the call
+`failed`, whether the handler returned `text`, and whether the content was
+`truncated` to the result limit. Failure status is independent of truncation and
+tells a runtime failure from a normal business object with a field named `error`.
+`execute()` still returns only the tool message and can pass this call's
+`ToolExecution` to `observe(execution)`. `perform()` goes through a subclass's
+`execute()` override, so a custom registry's own policy holds for nested
+executors too. Both preserve approval, guards and output bounds.
+
+Restricted registries, from `only()`, execute through their source, so its
+`execute()` override still holds. A thread-bound `observe_execution` context lets
+exact-signature overrides keep working without an extra keyword. An execution
+is taken as the call's only if it matches both the call ID and the returned
+message, as reported at the time; helper calls and rewritten responses do not
+borrow another execution's status. If none matches, `failed` is None, unknown,
+and verification and programs never treat that as success. Copied contexts in
+background threads cannot update the parent's observation callback.
+
+Nested executors, such as programs and plans, pass `run_context()`,
+`run_cancel()` and `run_guard()` from [loop.py](../../agent/loop.py) to their own
+registry calls. `run_guard(check)` refuses an inner call by the executor's own
+`check`, then by the `before_tool` hooks of the run whose tool is running. A hook
+that only leaves a tool out of a request does not refuse it inside a program; put
+a refusal in `before_tool`. A program stops at a truncated inner result instead
+of computing over part of it, and a plan step whose result was truncated fails
+verification.

@@ -1,6 +1,6 @@
 # Roadmap
 
-Phases 1–6 are implemented.
+Phases 1–16 are implemented with the boundaries in their phase guides.
 
 ## [Phase 1: Talk to the Model](docs/phase1-model.md)
 
@@ -38,6 +38,7 @@ Work in this order, following the [design criteria](docs/design.md#criteria-for-
 - [x] [Cancellation](docs/reference/sessions.md#recording-and-recovery): Ctrl+C stops a request; an interrupted batch keeps finished results and marks the other calls `Interrupted`
 - [x] [Subagents](docs/phase5-subagents.md): background children with separate history, bounded execution and results reported to the parent
 - [x] [MCP client](docs/phase5-mcp.md): stdio and Streamable HTTP servers' tools in the registry, with explicit startup and call timeouts, cancellation and shutdown
+- [x] [On-demand tool context](docs/reference/tool-discovery.md): defer MCP schemas by default in the CLI, keep named common tools resident and discover live catalogs through the function-calling extension
 
 Then, extending what Phase 5 started:
 
@@ -53,6 +54,36 @@ Then, extending what Phase 5 started:
 - [x] [Run context](docs/phase6-context-engineering.md#pass-the-runs-context): who and what a run is for, for hooks, tools and subagents
 - [x] [Structured output](docs/phase6-context-engineering.md#ask-for-structured-output): a final answer that matches a JSON schema, sent back with what is wrong until it does
 - [x] [Long-term memory](docs/phase6-context-engineering.md#keep-facts-between-conversations): facts the model saves and drops, kept per scope in a file and shown to every later request
+
+## [Phase 7: Asynchronous tools](docs/phase7-async-tools.md)
+
+- [x] Background handler execution with original approval and request guards before dispatch
+- [x] First-completion waits and request-boundary notices, preserving complete conversation batches
+- [x] Cooperative task/run cancellation, bounded results, completion redaction and explicit shutdown
+- [x] Dual-resource timing model comparing sequential, batch-parallel, token-level research and API-turn policies
+- [ ] Native token-stream interruption, serving integration and live-model scheduling evaluation
+
+## [Phase 8: Durable execution](docs/phase8-durable.md)
+
+- [x] SQLite tool intents and per-call checked results, separate from complete conversation batches
+- [x] Deduplicated input admission; original/current replay consent and bounded attempt recovery
+- [x] Current guards and approval on rerun, immutable cached results, atomic batch publication
+- [x] Real subprocess crash tests and an interactive crash-window / recovery decision diagram
+- [ ] Generic task phases, durable background children, sleeps, model retry accounting and migrations
+
+## Phases 9–16: Advanced mechanisms
+
+Each item includes a standard-library implementation, offline example, contract tests,
+phase/reference documentation, and an interactive question with an authored engineering figure.
+
+- [x] [Phase 9: Skills and tool discovery](docs/phase9-skills.md) — metadata first, bounded skill reads, request-local tool activation
+- [x] [Phase 10: Plans and verification](docs/phase10-planning.md) — dependency eligibility, independent verification, bounded local replanning
+- [x] [Phase 11: Retrieval memory](docs/phase11-retrieval.md) — scoped ranked search, provenance, revisions, expiry and tombstones
+- [x] [Phase 12: Programmatic tool calling](docs/phase12-programmatic.md) — bounded code interpreter, guarded inner calls, intermediate-data reduction
+- [x] [Phase 13: Durable approvals](docs/phase13-approvals.md) — persisted pending decisions, exact-call binding, explicit trusted resolution
+- [x] [Phase 14: Agent coordination](docs/phase14-coordination.md) — bound worker identities, isolated drafts, claims, revision-safe publishing and mail
+- [x] [Phase 15: Injection and capabilities](docs/phase15-capabilities.md) — trusted per-identity tool/argument policy and untrusted-data provenance
+- [x] [Phase 16: Trajectory and environment evaluation](docs/phase16-trajectory.md) — actual outcomes, traces, token budgets and model routing (no cache-hit measurement)
 
 ## Limits
 

@@ -1019,6 +1019,55 @@ def test_a_notice_is_stored_by_its_role_and_sent_as_a_user_message():
 
 # ---- what hooks add ----
 
+def test_deferred_schemas_do_not_trigger_compaction_before_the_discovery_hook(answered):
+    from agent.ext.skills import Catalog
+    from examples._offline import sequence_chat
+    catalog = Catalog([Tool(f'read_{i}', f'Read {i}. ' + 'metadata ' * 200, {}, lambda: 'ok')
+                       for i in range(100)], limit=1)
+    requests = []
+    script = sequence_chat([[('find_tools', {'query': 'read 97'})], [('read_97', {})], 'done'])
+    def chat(**kwargs):
+        requests.append(kwargs)
+        assert not is_summary_request(kwargs['messages'])
+        return script(**kwargs)
+    agent = Agent(model='offline', tools=catalog.tools(), hooks=[catalog.hook()], context_window=4000,
+                  compact_at=0.8, client=ScriptedClient(chat))
+    result = agent.run('Next', session=answered, compact_after_run=False)
+    assert result.compacted is False and result.compactions == []
+    assert [len(request['tools']) for request in requests] == [2, 3, 3]
+
+
+def test_schema_selection_after_compaction_becomes_the_next_requests_budget_baseline():
+    session = JSONSession()
+    session.add_items([{'role': 'user', 'content': 'old ' * 200},
+                       {'role': 'assistant', 'content': 'done ' * 200}])
+    class Select(Hook):
+        def before_request(self, request):
+            expanded = any('old ' in (m.get('content') or '') or 'activate' in (m.get('content') or '')
+                           for m in request.messages)
+            return replace(request, tools=request.tools.only(['work', 'big'] if expanded else ['work']))
+    ordinary, summaries = [], []
+    def chat(messages, **kwargs):
+        size = estimate_tokens(messages) + estimate_tokens(kwargs.get('tools', []))
+        if is_summary_request(messages):
+            summaries.append(messages)
+            message = {'role': 'assistant', 'content': 'short'}
+        else:
+            ordinary.append((size, [t['function']['name'] for t in kwargs['tools']]))
+            message = ({'role': 'assistant', 'content': None, 'tool_calls': [
+                {'id': 'c', 'type': 'function', 'function': {'name': 'work', 'arguments': '{}'}}]}
+                if len(ordinary) == 1 else {'role': 'assistant', 'content': 'done'})
+        return json.dumps({'choices': [{'message': message,
+                           'finish_reason': 'tool_calls' if message.get('tool_calls') else 'stop'}],
+                           'usage': {'prompt_tokens': size, 'completion_tokens': 1}})
+    agent = Agent(model='m', context_window=1000, compact_at=0.8, hooks=[Select()],
+                  tools=[Tool('work', 'Work', {}, lambda: 'activate ' + 'x' * 1400),
+                         Tool('big', 'Big ' + 'schema ' * 230, {}, lambda: None)], client=ScriptedClient(chat))
+    agent.run('Next', session=session, compact_after_run=False)
+    assert len(summaries) >= 2 and len(ordinary) == 2
+    assert ordinary[0][1] == ['work']
+    assert all(size <= 1000 for size, _ in ordinary)
+
 class Remind(Hook):
     """Add a reminder of `size` bytes at the end of every request."""
 

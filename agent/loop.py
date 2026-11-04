@@ -5,10 +5,12 @@ Both drive one `Loop`, so equivalent responses leave equivalent history. A `Hook
 changes what one request sends, or which tool calls run, without changing history.
 """
 
+import contextvars
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import json
-from typing import Callable, Generator, Iterable, Iterator
+import threading
+from typing import Callable, Generator, Iterable, Iterator, Protocol, runtime_checkable
 
 from agent.errors import APIError, AgentError, Cancelled, ExtractionError, MaxTurnsExceeded
 from agent.messages import model_messages, notice
@@ -28,6 +30,7 @@ class Run:
     content: str | None = None  # the final answer
     reasoning: str | None = None
     output: object = None  # the final answer decoded, when the run has an output schema
+    audit: list[dict] = field(default_factory=list)  # execution metadata and extension observations, not model context
 
     @property
     def turns(self) -> int:
@@ -50,6 +53,7 @@ class Request:
     run: Run  # what the run has done so far
     context: object = None  # what the caller passed as the run's `context`
     system_message: dict | None = field(default=None, repr=False)  # the system message as given, sent unless changed
+    recovery: bool = False  # prepared only to finish a recorded tool batch: no model request is sent
 
     def chat_messages(self) -> list[dict]:
         if self.system_message is not None and self.system_message["content"] == self.system:
@@ -71,7 +75,9 @@ class Hook:
     those you are given, which may be the run's history. `arguments` are the model's,
     decoded but not checked against the schema. A tool hook that raises refuses the
     call, or replaces its result with the error, so the batch is still recorded; an
-    exception from `before_request` stops the run before that request.
+    exception from `before_request` stops the run before that request. Durable
+    recovery also prepares current dispatch policy through before_request before
+    executing a recorded batch; that request has `recovery` set and is never sent.
     """
 
     def before_request(self, request: Request) -> Request:
@@ -82,6 +88,27 @@ class Hook:
 
     def after_tool(self, call: dict, message: dict, request: Request) -> dict:
         return message
+
+
+@runtime_checkable
+class ToolCheckpoint(Protocol):
+    """Journal a validated tool batch separately from complete conversation history.
+
+    begin() stores the assistant and offered definitions before call announcements.
+    claim() returns an already recorded result, or durably marks an attempt before
+    returning None. record() stores the filtered result before the next call, and
+    saved() reads it without claiming an attempt, as settling a cancellation does.
+    pending() returns an unfinished {message, tools} batch after a restart.
+    The on_messages callback must atomically publish the complete batch and retire
+    its pending checkpoint. Streamed text remains speculative progress. An Agent
+    session that is also a checkpoint journals every run that uses it.
+    """
+
+    def pending(self) -> dict | None: ...
+    def begin(self, message: dict, tools: list[dict]) -> None: ...
+    def claim(self, call: dict) -> dict | None: ...
+    def saved(self, call: dict) -> dict | None: ...
+    def record(self, call: dict, message: dict) -> None: ...
 
 
 class Loop:
@@ -103,8 +130,10 @@ class Loop:
         recheck(run, request, sent)
                          a generator called after the hooks: it returns new messages
                          to build the request from again, such as a view compacted
-                         for what the hooks added, or None to send it as it is
-        on_messages(b)   each completed batch, as soon as it exists; its errors propagate
+                         for what the hooks added; the rebuilt request is checked
+                         again until it returns None to send it as it is
+        on_messages(b)   persist each completed batch before it enters Run.messages; errors propagate
+        checkpoint       optional ToolCheckpoint; recover pending work, journal intent and checked results
 
     Requests go through `client`: by default a `Client` that reads the environment,
     or a `ScriptedClient` for offline runs. `params` join the request body, such
@@ -117,7 +146,8 @@ class Loop:
                  context=None, output_schema: dict | None = None, prepare: Callable | None = None,
                  recheck: Callable | None = None,
                  inbox: Callable[[], list[dict]] | None = None,
-                 on_messages: Callable[[list[dict]], None] | None = None, **params):
+                 on_messages: Callable[[list[dict]], None] | None = None,
+                 checkpoint: ToolCheckpoint | None = None, **params):
         if max_turns < 1:
             raise ValueError("max_turns must be a positive integer")  # no request would be made, nor an answer
         if params.get("n", 1) != 1:
@@ -127,6 +157,7 @@ class Loop:
         self.max_turns, self.approve, self.cancel = max_turns, approve, cancel
         self.hooks, self.context, self.output_schema = list(hooks), context, output_schema
         self.prepare, self.recheck, self.inbox, self.on_messages = prepare, recheck, inbox, on_messages
+        self.checkpoint = checkpoint
         if output_schema is not None:
             check_schema(output_schema)  # a reference the check cannot follow would let any answer pass
             params.setdefault("response_format", response_format(output_schema))
@@ -136,6 +167,24 @@ class Loop:
     def run(self, run: Run) -> Generator[dict, None, Run]:
         """Yield the run's events and return it finished; an error that stops it carries it as `run`."""
         try:
+            if self.checkpoint is not None and (pending := self.checkpoint.pending()) is not None:
+                # Rebuild current permissions, retaining the original offered capability boundary.
+                request = self._request(run, model_messages(run.messages), recovery=True)
+                offered = {tool["function"]["name"]: tool for tool in pending["tools"]}
+                names = []
+                for tool in request.tools.definitions():
+                    name = tool["function"]["name"]
+                    if name in offered:
+                        if json.loads(json.dumps(tool)) != offered[name]:  # as stored: a tuple reads back a list
+                            raise ValueError(f"pending tool definition changed: {name}")
+                        names.append(name)
+                request = replace(request, tools=request.tools.only(names))
+                message = pending["message"]
+                for call in message["tool_calls"]:
+                    yield {"type": "tool_call", "call": call}
+                batch = self._execute(run, message, message["tool_calls"], request)
+                for result in batch[1:]:
+                    yield {"type": "tool_result", "message": result}
             for turn in range(1, self.max_turns + 1):
                 self._stop_if_cancelled("before a model request")
                 if self.inbox is not None:
@@ -143,8 +192,9 @@ class Loop:
                 sent = model_messages(run.messages) if self.prepare is None else (yield from self.prepare(run))
                 request = self._request(run, sent)
                 if self.recheck is not None:
-                    smaller = yield from self.recheck(run, request, sent)
-                    if smaller is not None:  # compacted for what the hooks added: build it again
+                    while (smaller := (yield from self.recheck(run, request, sent))) is not None:
+                        self._stop_if_cancelled("while rebuilding a model request")
+                        sent = smaller
                         request = self._request(run, smaller)
                 response = yield from self._respond(run, request)
                 calls = response.tool_calls
@@ -164,6 +214,8 @@ class Loop:
                     return run
                 if turn == self.max_turns:
                     raise MaxTurnsExceeded(self.max_turns, pending_calls=calls)
+                if self.checkpoint is not None:
+                    self.checkpoint.begin(response.message, request.tools.definitions())
                 for call in calls:
                     yield {"type": "tool_call", "call": call}
                 batch = self._execute(run, response.message, calls, request)  # no yield until it is recorded
@@ -173,12 +225,13 @@ class Loop:
             error.run = run
             raise
 
-    def _request(self, run: Run, sent: list[dict]) -> Request:
+    def _request(self, run: Run, sent: list[dict], *, recovery: bool = False) -> Request:
         """The request for the messages to send, as the hooks change it."""
         system, first = "", None
         if sent and sent[0]["role"] == "system" and isinstance(sent[0].get("content"), str):
             system, first, sent = sent[0]["content"], sent[0], sent[1:]
-        request = Request(system, sent, self.tools, self.model, dict(self.params), run, self.context, first)
+        request = Request(system, sent, self.tools, self.model, dict(self.params), run, self.context, first,
+                          recovery)
         with cancellation(self.cancel):
             for hook in self.hooks:
                 request = hook.before_request(request)
@@ -208,10 +261,18 @@ class Loop:
             for call in calls:
                 self._stop_if_cancelled("during a tool batch")
                 with cancellation(self.cancel):
-                    results.append(self._call(call, request))
+                    saved = self.checkpoint.claim(call) if self.checkpoint is not None else None
+                    result = saved if saved is not None else self._call(call, request)
+                    results.append(result)
+                    if self.checkpoint is not None:
+                        self.checkpoint.record(call, result)
         except (KeyboardInterrupt, Cancelled) as error:
             # Record what ran, so a resumed request neither repeats nor forgets it.
-            self._commit(run, [message, *results, *_unfinished(calls[len(results):], error, self._stage)])
+            remaining = calls[len(results):]
+            unfinished = _unfinished(remaining, error, self._stage)
+            if self.checkpoint is not None:
+                unfinished = [self.checkpoint.saved(call) or result for call, result in zip(remaining, unfinished)]
+            self._commit(run, [message, *results, *unfinished])
             raise
         batch = [message, *results]
         self._commit(run, batch)
@@ -219,21 +280,32 @@ class Loop:
 
     def _call(self, call: dict, request: Request) -> dict:
         """Run one call with the tools the request offered, as the hooks allow, and return its message."""
+        def guard(name: str, arguments: dict) -> str | None:
+            try:
+                return next((reason for hook in self.hooks
+                             if (reason := hook.before_tool(name, arguments, request)) is not None), None)
+            except Exception as error:  # a guard that fails lets nothing through
+                return f"the call could not be checked: {type(error).__name__}: {error}"
         def check(name: str, arguments: dict) -> str | None:
             self._stage = "check"  # left set by Ctrl+C, which records that the call did not start
-            try:
-                reason = next((reason for hook in self.hooks
-                               if (reason := hook.before_tool(name, arguments, request)) is not None), None)
-            except Exception as error:  # a guard that fails lets nothing through
-                reason = f"the call could not be checked: {type(error).__name__}: {error}"
+            reason = guard(name, arguments)
             self._stage = None
             return reason
-        message = request.tools.execute(call, self._ask if self.approve is not None else None, self.cancel,
-                                        check=check if self.hooks else None, context=self.context)
+        token = _guard.set((threading.current_thread(), guard) if self.hooks else None)
+        try:
+            execution = request.tools.perform(call, self._ask if self.approve is not None else None, self.cancel,
+                                              check=check if self.hooks else None, context=self.context)
+        finally:
+            _guard.reset(token)
+        recorded = {"kind": "tool_execution", "call_id": call["id"], "tool": call["function"]["name"],
+                    "failed": execution.failed, "ran": execution.ran}
+        request.run.audit.append(recorded)
+        message = execution.message
         for hook in self.hooks:
             try:
                 message = hook.after_tool(call, message, request)
             except Exception as error:  # nor does a rewrite that fails, such as a mask for secrets
+                recorded["filter_failed"] = True
                 message = {"role": "tool", "tool_call_id": call["id"], "content": json.dumps({"error": {
                     "type": type(error).__name__, "message": f"the result could not be checked: {error}"}})}
         return message
@@ -245,14 +317,44 @@ class Loop:
         return answer
 
     def _commit(self, run: Run, batch: list[dict]) -> None:
+        """Add a batch to the run and store it. If storing fails, `error.run` still holds the tools that ran,
+        unless a checkpoint journals them: then the run gets only what was stored, and recovery publishes it."""
         if batch:
-            run.messages.extend(batch)
+            if self.checkpoint is None:
+                run.messages.extend(batch)
             if self.on_messages is not None:
                 self.on_messages(batch)
+            if self.checkpoint is not None:
+                run.messages.extend(batch)
 
     def _stop_if_cancelled(self, when: str) -> None:
         if self.cancel is not None and self.cancel.is_set():
             raise Cancelled(f"the run was cancelled {when}")
+
+
+_guard: contextvars.ContextVar = contextvars.ContextVar("guard", default=None)
+
+
+def run_guard(check: Callable[[str, dict], str | None] | None = None) -> Callable[[str, dict], str | None] | None:
+    """The guard for calls that a running tool makes itself, as a program or a plan does.
+
+    Returns check(name, arguments) -> a reason to refuse, or None: first `check`, the executor's own, then the
+    before_tool hooks of the run whose tool is running, which see the request that made the outer call. Returns
+    None when there is neither. A hook that only leaves a tool out of a request does not refuse it here.
+    Inherited request guards belong to their thread. A call from another thread is refused before any check
+    or hook runs; background orchestration can start a child run with its own hooks and run record.
+    """
+    inherited = _guard.get()
+    if inherited is None:
+        return check
+    owner, parent = inherited
+    def guard(name, arguments):
+        if threading.current_thread() is not owner:
+            return 'nested tool guards belong to another thread; start a child run with its own hooks'
+        if check is not None and (reason := check(name, arguments)) is not None:
+            return reason
+        return parent(name, arguments)
+    return guard
 
 
 def run_agent(messages: list[dict], model: str, tools: ToolRegistry, **options) -> Run:

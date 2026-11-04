@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f6f5f1" />
+    <meta
+      name="description"
+      content="Understand agent infrastructure by asking questions, making predictions, and experimenting."
+    />
+    <title>The Agent Lab — Agent Infra Cookbook</title>
+    <link rel="icon" href="learn/mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="learn/styles.css" />
+    <link rel="stylesheet" href="learn/scenes.css" />
+    <script type="module" src="learn/app.mjs"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main" data-action="skip">Skip to learning content</a>
+    <div id="app">
+      <main id="main" class="boot">
+        <span class="boot-mark">a<span>↗</span></span>
+        <p>Opening your workbench…</p>
+        <a href="reference.html">Open the reference book</a>
+      </main>
+    </div>
+    <noscript
+      ><p class="noscript">
+        The experiments need JavaScript. You can still read the <a href="reference.html">complete reference book</a>.
+      </p></noscript
+    >
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <marker
+          id="pr-arrow"
+          viewBox="0 0 10 10"
+          markerWidth="8"
+          markerHeight="8"
+          refX="9.5"
+          refY="5"
+          orient="auto"
+          markerUnits="userSpaceOnUse"
+        >
+          <path d="M0 1L10 5L0 9Z" fill="#959d8f" />
+        </marker>
+        <marker
+          id="pr-arrow-pred"
+          viewBox="0 0 10 10"
+          markerWidth="9"
+          markerHeight="9"
+          refX="9.5"
+          refY="5"
+          orient="auto"
+          markerUnits="userSpaceOnUse"
+        >
+          <path d="M0 1L10 5L0 9Z" fill="#47623b" />
+        </marker>
+      </defs>
+    </svg>
+    <dialog id="search-dialog" aria-labelledby="search-title"></dialog>
+    <dialog id="reset-dialog" aria-labelledby="reset-title"></dialog>
+    <dialog id="diagram-dialog" aria-labelledby="diagram-title"></dialog>
+  </body>
+</html>

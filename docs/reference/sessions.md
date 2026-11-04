@@ -144,8 +144,11 @@ before model requests.
 
 - Before a request, the size is the previous request's reported prompt and
   completion tokens plus an estimate of the messages added since. Before the
-  first request, and after a compaction, every message and the tool schemas are
-  estimated. Estimates count UTF-8 bytes / 3 (see below). A
+  first request, and after a compaction, messages and schemas are estimated.
+  For hooked runs, the initial schema estimate waits for request selection;
+  subsequent checks retain the last selected estimate instead of the whole host
+  catalog. Manual compaction reserves the configured registry. Estimates count
+  UTF-8 bytes / 3 (see below). A
   `max_tokens` or `max_completion_tokens` given to the run is added, since APIs
   count the requested output toward the context.
 - After the [hooks](../phase6-context-engineering.md) change the request, what
@@ -153,7 +156,10 @@ before model requests.
   along with the change to `max_tokens` or `max_completion_tokens`.
   If the sum passes the threshold, older history is summarized with that much
   kept free, and the request is built again from the new view; the hooks run
-  again on it.
+  again on it. The rebuilt request is checked again: compaction can remove
+  discovery receipts and change its selected schemas. That actual selection
+  becomes the next request's schema estimate. A window where summarization
+  cannot help is not retried during this run.
 - After the run, the size is the last request's reported prompt plus completion
   tokens.
 - The window is that of the model that answered last, so a router that picks a
@@ -252,3 +258,10 @@ session run's `APIError` or `AgentError` carries the same record as `error.run`,
 `compactions` included. Example task totals include both. The
 summary is an additional model request and can incur cost even when it is
 discarded.
+
+
+For intent and per-call result recovery across process death, see
+[DurableSession](durable.md). Its task journal is distinct from the complete
+conversation returned by `get_items()`. Use `submit()` and `resume(agent)` to
+wire admission deduplication and the matching loop checkpoint. It does not
+restore `AsyncTools` threads or make external effects atomic with SQLite.
