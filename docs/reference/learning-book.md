@@ -1,5 +1,10 @@
 # Interactive book reference
 
+Authored figures in `docs/assets/` are copied as assets during the reference
+build. Relative Markdown image links retain their image targets; they do not
+become source-code pages. This supports inspectable and exportable SVG principle
+diagrams alongside the browser experiments.
+
 The [local book setup](../../book/README.md) covers installation and preview.
 The [teaching design](../learning-design.md) owns the instructional sequence and
 feedback. This reference describes how to maintain the implementation.

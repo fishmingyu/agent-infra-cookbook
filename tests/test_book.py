@@ -12,6 +12,29 @@ from scripts import build_book
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_reading_figures_are_copied_as_assets_and_keep_valid_relative_image_targets(tmp_path, monkeypatch):
+    root = tmp_path
+    (root / 'docs' / 'assets').mkdir(parents=True)
+    (root / 'docs' / 'reference').mkdir()
+    (root / 'book').mkdir()
+    for path in ('README.md', 'ROADMAP.md', 'book/README.md', 'book/SUMMARY.md'):
+        (root / path).write_text('# Test\n')
+    (root / 'docs' / 'phase.md').write_text('![Phases](assets/figure.svg)\n')
+    (root / 'docs' / 'reference' / 'tasks.md').write_text('![Phases](../assets/figure.svg)\n')
+    figure = b'<svg xmlns="http://www.w3.org/2000/svg"><title>Phase commits</title></svg>'
+    (root / 'docs' / 'assets' / 'figure.svg').write_bytes(figure)
+    monkeypatch.setattr(build_book, 'ROOT', root)
+    monkeypatch.setattr(build_book, 'BOOK', root / 'book')
+    monkeypatch.setattr(build_book, 'SOURCE', root / 'book' / 'src')
+    monkeypatch.setattr(build_book, 'CODE_ROOTS', ())
+    monkeypatch.setattr(build_book.subprocess, 'check_output', lambda *a, **kw: b'')
+    build_book.prepare()
+    source = root / 'book' / 'src'
+    assert (source / 'docs' / 'assets' / 'figure.svg').read_bytes() == figure
+    assert (source / 'docs' / 'phase.md').read_text() == '![Phases](assets/figure.svg)\n'
+    assert (source / 'docs' / 'reference' / 'tasks.md').read_text() == '![Phases](../assets/figure.svg)\n'
+
+
 def test_learning_packaging_preserves_the_introduction_anchors_and_nested_source_links(tmp_path, monkeypatch):
     book = tmp_path / "book"
     html = book / "html"
