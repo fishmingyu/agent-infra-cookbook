@@ -61,6 +61,7 @@
 - [Programmatic tools](../docs/reference/programmatic.md)
 - [Durable approvals](../docs/reference/approvals.md)
 - [Agent coordination](../docs/reference/coordination.md)
+- [Swarm Task Admission and Recovery](../docs/reference/swarm-scheduling.md)
 - [Injection & authority](../docs/reference/capabilities.md)
 - [Outcomes & resource evidence](../docs/reference/trajectory.md)
 - [Interactive Book](../docs/reference/learning-book.md)

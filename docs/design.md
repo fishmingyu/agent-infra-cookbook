@@ -211,7 +211,7 @@ start a child run with its own hooks and record when background orchestration is
 | Retrieval | Scoped SQLite revisions, provenance, expiry and tombstones before lexical ranking |
 | Programs | Whole supported AST preflight; instruction/call/data budgets; no ambient Python execution |
 | Approvals | Exact-call decision and release of not-started attempt in one journal transaction; trusted host resolution |
-| Coordination | Bound workers, independent drafts, task/artifact revision checks and atomic publication/completion |
+| Coordination | Bound workers, immutable dependencies, journaled claims and optional leases; persisted verification requirement, explicit uncertain-effect reconciliation and atomic artifact/task/attempt settlement |
 | Capabilities | Trusted context chooses authority; argument checks precede effects; provenance is not enforcement |
 | Evaluation | Run-local audit, JSON environment snapshots after cleanup, independent graders and explicit usage estimates |
 
@@ -220,6 +220,15 @@ conversation batches remain complete. Trial records may retain this audit and
 application-observed environment state; grader errors remain errors. A stable
 configuration-prefix hash does not prove provider cache use. Parent-invocation
 budgets include known summary usage, not unresolved children or earlier processes.
+
+The [swarm scheduling contract](reference/swarm-scheduling.md) keeps dependency
+readiness and lease recovery in `Board`. A claim commits its attempt before
+dispatch; publication rechecks ownership/deadline after an independent verifier
+and atomically settles artifact, task and attempt. Expiry advances a revision
+fence, returning unsafe work to an uncertain state until host reconciliation.
+Workers cannot invoke recovery or resolution through their tools. A cancellation
+records the request and fences publication; it does not assert process cleanup.
+The host still owns bounded dispatch, worker lifetimes and each child's Session.
 
 ## Lessons from DSH and Pi
 

@@ -59,6 +59,15 @@ measured outcomes. Every question remains accessible regardless of progress.
 
 ## Engineering figures
 
+The standalone claim-recovery experiment, linked from the home page, extends
+the coordination lesson without changing the 23-question route or progress
+keys. It follows one task across admission, expiry, recovery, reassignment and
+publication. Worker lifetimes occupy separate lanes from the SQLite journal;
+a dependency DAG opens only when completion commits. Prediction, policy controls,
+step navigation, an independent debugging trace and SVG export accompany it.
+Its state vectors are checked against the public Python Board API, not just a
+second JavaScript implementation. It never starts workers in the browser.
+
 A figure must explain a mechanism through real components, interfaces, state
 owners and boundary crossings. Use a system architecture, sequence diagram,
 execution pipeline, dependency DAG or state projection according to the question.

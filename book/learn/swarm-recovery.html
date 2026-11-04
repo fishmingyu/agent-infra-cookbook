@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Can a replaced worker still publish? — Agent Lab</title>
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="swarm-recovery.css">
+  <script type="module" src="swarm-recovery-ui.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the experiment</a>
+  <header><a href="../index.html">← The Agent Lab</a><span>COLLABORATION / RECOVERY</span></header>
+  <main id="main">
+    <div class="eyebrow">ONE TASK · TWO WORKER LIFETIMES</div>
+    <h1>The lease expired.<br>Did the worker stop?</h1>
+    <p class="intro">Ada is still holding claim 1. The host can recover her task and assign it to Bo.
+      Advance the journal and trace which process has authority to publish.</p>
+    <section aria-labelledby="prediction-title">
+      <h2 id="prediction-title">01 / Predict</h2>
+      <fieldset id="prediction"><legend>At time 110, does lease expiry prove Ada’s process stopped?</legend>
+        <label><input type="radio" name="guess" value="stopped"> Yes — the old worker is gone.</label>
+        <label><input type="radio" name="guess" value="alive"> No — it may still be running.</label>
+      </fieldset>
+      <button id="run" disabled>Run the recovery</button><button id="skip" class="secondary">Explore without a prediction</button>
+      <p id="feedback" class="feedback" aria-live="polite"></p>
+    </section>
+    <section aria-labelledby="experiment-title">
+      <h2 id="experiment-title">02 / Follow the mechanism</h2>
+      <div class="controls"><label><input id="safe" type="checkbox" checked> Host declares the whole task replay-safe</label>
+        <label><input id="verified" type="checkbox" checked> Independent verifier accepts candidate content</label>
+        <label><input id="alive" type="checkbox" checked> Ada’s old process is still alive</label></div>
+      <div class="time"><button id="back" class="secondary" aria-label="Previous recovery step">←</button>
+        <label for="stage">Journal step <output id="step-name">Admit</output></label>
+        <input id="stage" type="range" min="0" max="5" step="1" value="0" aria-label="Recovery timeline step" disabled>
+        <button id="next" class="secondary" aria-label="Next recovery step" disabled>→</button></div>
+      <figure><div id="diagram" class="diagram" tabindex="0" role="region" aria-label="Scrollable worker lifetimes and ownership timeline"></div><figcaption id="explanation" aria-live="polite"></figcaption></figure>
+      <div class="evidence"><p><span>Canonical artifact</span><strong id="artifact">revision 0</strong></p>
+        <p><span>Dependent comparison</span><strong id="dependent">blocked</strong></p>
+        <p><span>Old claim may publish</span><strong id="authority">yes</strong></p>
+        <button id="download" class="secondary">Download SVG</button></div>
+      <p class="scope">Deterministic teaching model, checked against Python Board traces. No database, model,
+        worker or external action runs in this browser. Times are illustrative.</p>
+    </section>
+    <section class="understand" aria-labelledby="understand-title">
+      <h2 id="understand-title">03 / Separate the three boundaries</h2>
+      <div><h3>A deadline controls authority</h3><p>Expiry rejects a claim’s publication and renewal. It does not kill the process.</p></div>
+      <div><h3>A revision fences old ownership</h3><p>Recovery advances revision 1 to 2; a new claim receives 3. An old owner cannot regain authority by using the latest artifact revision.</p></div>
+      <div><h3>A replay declaration concerns effects</h3><p>If the whole task cannot safely repeat, recovery stays uncertain until a trusted host reconciles it. A successful verifier releases dependencies only after the atomic publication.</p></div>
+    </section>
+    <section aria-labelledby="apply-title"><h2 id="apply-title">04 / Find the first invalid transition</h2>
+      <p>The task sends an email. Its host policy says <code>replay_safe=False</code>.</p>
+      <div id="debug" class="debug"><button data-line="0">100 · Commit Ada’s claim 1, deadline 110.</button>
+        <button data-line="1">110 · Recover the unsafe task directly to pending.</button>
+        <button data-line="2">110 · Dispatch a replacement worker.</button></div>
+      <p id="debug-feedback" class="feedback" aria-live="polite"></p>
+    </section>
+    <footer><a href="../docs/phase14-coordination.html">Read the contract →</a>
+      <a href="../source/agent/ext/coordination.py.html">Inspect the Python implementation</a>
+      <a href="../source/examples/27_swarm_scheduling.py.html">Run the offline example</a></footer>
+  </main>
+</body>
+</html>

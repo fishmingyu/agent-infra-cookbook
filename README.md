@@ -109,7 +109,7 @@ questions, a 12-question core route and 11 optional deep dives.
 | [11. Retrieval memory](docs/phase11-retrieval.md) | Select current scoped evidence before ranking; expiry and deletion do not resurrect history. | `19_retrieval` |
 | [12. Programmatic tools](docs/phase12-programmatic.md) | Move explicit orchestration and data reduction into bounded code while retaining tool policy. | `20_programmatic` |
 | [13. Durable approvals](docs/phase13-approvals.md) | Persist the pending decision and bind it to the exact operation it authorizes. | `21_approvals` |
-| [14. Agent coordination](docs/phase14-coordination.md) | Bind worker identity, isolate drafts and compare revisions when publishing shared results. | `22_coordination` |
+| [14. Agent coordination](docs/phase14-coordination.md) | Bind worker identity, verify dependency release, journal leased claims and fence recovered owners during publication. | `22_coordination`, `27_swarm_scheduling` |
 | [15. Injection & authority](docs/phase15-capabilities.md) | Track untrusted data and enforce trusted identity and argument capabilities at execution. | `23_capabilities` |
 | [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade actual outcomes, retain trajectory evidence and keep resource measurements explicit. | `24_trajectory` |
 
@@ -118,6 +118,8 @@ and `09` support `--offline`; the web example uses a local HTTP server.
 `08_safety` is always offline and runs its commands in a temporary directory;
 `10_subagents` and `11_mcp` to `25_mcp_discovery` are always offline;
 `11_mcp` and `25_mcp_discovery` start local MCP servers.
+`27_swarm_scheduling` is always offline and terminates real local worker processes
+to demonstrate durable admission and uncertain-effect recovery.
 
 ## How the code is organized
 
@@ -166,6 +168,8 @@ standalone SVG to inspect the mechanism.
 
 See the [local book setup](book/README.md) to build and open the learning path.
 The [teaching design](docs/learning-design.md) explains the questions and feedback.
+The home page also links a standalone [claim-recovery experiment](docs/reference/swarm-scheduling.md):
+keep the old worker alive while advancing the ownership journal and dependency DAG.
 
 ## Tests
 

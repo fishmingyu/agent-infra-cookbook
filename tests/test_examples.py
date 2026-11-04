@@ -275,3 +275,13 @@ def test_mcp_discovery_example_defers_a_large_catalog_and_executes_the_selected_
         'First request: find_tools, mcp__example__word_count\nRare schema loaded: True\n'
         'Backend reply: DONE\nAnswer: DONE\n'
         'Cache hits: not measured; this adapter changes the request tools array.\n')
+
+
+def test_swarm_scheduling_example_recovers_admission_and_waits_for_verified_dependencies(monkeypatch, capsys):
+    monkeypatch.setattr('sys.argv', ['examples.27_swarm_scheduling'])
+    runpy.run_module('examples.27_swarm_scheduling', run_name='__main__')
+    assert capsys.readouterr().out == (
+        'initial ready: a, b\nadmitted attempts after crash: 1\n'
+        'read-only recovery: pending revision 2\nverified result: Source A + Source B\n'
+        'attempt outcomes: expired, completed\neffect recovery: uncertain attempts 1\n'
+        'external effect kept: True\n')
