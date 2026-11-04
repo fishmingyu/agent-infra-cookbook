@@ -58,6 +58,25 @@ The [static principle figure](../assets/interactive-inputs.svg) is generated
 from the final normal snapshot with the same `inputFigure` renderer. Regenerate
 it after the JSON using Node's module loader; tests compare it with that output.
 
+## Owned descendant replay
+
+The [child-tree experiment](../../book/learn/child-tree.html) is the next link
+from the branch-context experiment. Its nine conditions and 36 checkpoints come
+from `uv run python -m scripts.tree_learning`; `--check` compares the saved data.
+Public Tree/Child/Branch APIs perform admission, actual nested model/tool runs,
+subtree closure, target routing, copy rejection and receipt acknowledgment.
+Displayed UI views and model replies are authored fixture inputs. Barrier-driven
+cases record a suspended invocation and join it after the last selected checkpoint.
+Real process death is verified separately in runtime tests.
+
+The authored topology is one root, reviewer and checker. Solid SVG edges encode
+creation ancestry; dashed edges encode each input's frozen reply destination.
+Capacity and outbox panels show projected committed records. Source ids are
+canonical aliases; full transcripts and opaque invocation guards are omitted.
+The browser selects records and exports their standalone SVG, without dispatching
+Python or evaluating live model quality. The static principle figure is rendered
+from the final later-request case by the same pure `treeFigure` function.
+
 ## Files and ownership
 
 | File | Owns |

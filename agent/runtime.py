@@ -256,7 +256,7 @@ class Agent:
                     prepare=control.prepare if control is not None else None,
                     recheck=control.recheck if control is not None else None,
                     overflow=control.overflow if control is not None else None,
-                    inbox=self.inbox, hooks=hooks, **options)
+                    inbox=options.pop('inbox', self.inbox), hooks=hooks, **options)
         return self._steps(loop, user, session, control, compact_after_run)
 
     def _steps(self, loop: Loop, user: dict | None, session: Session | None, control: "_ContextControl | None",

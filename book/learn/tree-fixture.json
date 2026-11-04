@@ -1,0 +1,3552 @@
+{
+  "version": 1,
+  "scope": "Public offline ChildTree/ChildJournal/BranchJournal APIs; authored model replies and UI views.",
+  "cases": [
+    {
+      "key": "switched",
+      "title": "Switch to branch B",
+      "intro": "A asked the reviewer. Only the displayed branch changes.",
+      "question": "May branch B receive the reviewer’s first report?",
+      "outcome": "original",
+      "feedback": "The accepted input retains A as its reply destination. The current UI view grants no routing authority.",
+      "frames": [
+        {
+          "case_title": "Switch to branch B",
+          "action": "A admits reviewer input i1",
+          "explanation": "Creation parent is lead; this input fixes branch A as its reply destination.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [],
+          "capacity": 1,
+          "deliveries": [],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [],
+          "effects": [],
+          "error": null
+        },
+        {
+          "case_title": "Switch to branch B",
+          "action": "Reviewer delegates a checker and returns",
+          "explanation": "Ancestry is lead → reviewer → checker. The reviewer’s own slot is released.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer"
+          ],
+          "effects": [],
+          "error": null
+        },
+        {
+          "case_title": "Switch to branch B",
+          "action": "Selected B does not receive A’s answer",
+          "explanation": "The model result stays in A’s destination outbox. Display selection did not retarget the accepted input.",
+          "selected_view": "B",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [
+            {
+              "id": 1,
+              "from": "reviewer",
+              "input": "i1",
+              "target_kind": "branch",
+              "target": "A",
+              "acked": false,
+              "status": "completed",
+              "answer": "Checker admitted; host may dispatch it.",
+              "source": "run",
+              "turns": 2,
+              "usage": [
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                },
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                }
+              ]
+            }
+          ],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer"
+          ],
+          "effects": [],
+          "error": null
+        }
+      ]
+    },
+    {
+      "key": "later_request",
+      "title": "B sends a later request",
+      "intro": "Creation ancestry stays fixed, while B admits a new input.",
+      "question": "May B receive the reviewer’s second report?",
+      "outcome": "proceed",
+      "feedback": "Yes. The second input freezes B as its own destination; the first input still belongs to A.",
+      "frames": [
+        {
+          "case_title": "B sends a later request",
+          "action": "A admits reviewer input i1",
+          "explanation": "Creation parent is lead; this input fixes branch A as its reply destination.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [],
+          "capacity": 1,
+          "deliveries": [],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [],
+          "effects": [],
+          "error": null
+        },
+        {
+          "case_title": "B sends a later request",
+          "action": "Reviewer delegates a checker and returns",
+          "explanation": "Ancestry is lead → reviewer → checker. The reviewer’s own slot is released.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer"
+          ],
+          "effects": [],
+          "error": null
+        },
+        {
+          "case_title": "B sends a later request",
+          "action": "Checker evidence belongs to its requester",
+          "explanation": "Input i2 reports to reviewer, independently of root branch selection.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": false,
+              "status": "completed"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            },
+            {
+              "id": "s2",
+              "member": "reviewer/checker",
+              "input": "i2",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [
+            {
+              "id": 1,
+              "from": "reviewer",
+              "input": "i1",
+              "target_kind": "branch",
+              "target": "A",
+              "acked": false,
+              "status": "completed",
+              "answer": "Checker admitted; host may dispatch it.",
+              "source": "run",
+              "turns": 2,
+              "usage": [
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                },
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                }
+              ]
+            },
+            {
+              "id": 2,
+              "from": "reviewer/checker",
+              "input": "i2",
+              "target_kind": "member",
+              "target": "reviewer",
+              "acked": false,
+              "status": "completed",
+              "answer": "42 samples",
+              "source": "run",
+              "turns": 2,
+              "usage": [
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                },
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                }
+              ]
+            }
+          ],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer",
+            "checker",
+            "checker"
+          ],
+          "effects": [
+            "read_fixture"
+          ],
+          "error": null
+        },
+        {
+          "case_title": "B sends a later request",
+          "action": "B admits a new input i3",
+          "explanation": "The creator stays lead. Only this later input fixes branch B as its destination.",
+          "selected_view": "B",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": false,
+              "status": "completed"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i3",
+              "member": "reviewer",
+              "request": "follow",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "B",
+              "stage": "admitted",
+              "child_input": 2
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            },
+            {
+              "id": "s2",
+              "member": "reviewer/checker",
+              "input": "i2",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [
+            {
+              "id": 1,
+              "from": "reviewer",
+              "input": "i1",
+              "target_kind": "branch",
+              "target": "A",
+              "acked": false,
+              "status": "completed",
+              "answer": "Checker admitted; host may dispatch it.",
+              "source": "run",
+              "turns": 2,
+              "usage": [
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                },
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                }
+              ]
+            },
+            {
+              "id": 2,
+              "from": "reviewer/checker",
+              "input": "i2",
+              "target_kind": "member",
+              "target": "reviewer",
+              "acked": false,
+              "status": "completed",
+              "answer": "42 samples",
+              "source": "run",
+              "turns": 2,
+              "usage": [
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                },
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                }
+              ]
+            }
+          ],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer",
+            "checker",
+            "checker"
+          ],
+          "effects": [
+            "read_fixture"
+          ],
+          "error": null
+        },
+        {
+          "case_title": "B sends a later request",
+          "action": "B receives only its own result",
+          "explanation": "Reviewer consumed the checker’s actual evidence. A’s earlier outcome remains assigned to A.",
+          "selected_view": "B",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": false,
+              "status": "completed"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i3",
+              "member": "reviewer",
+              "request": "follow",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "B",
+              "stage": "admitted",
+              "child_input": 2
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            },
+            {
+              "id": "s2",
+              "member": "reviewer/checker",
+              "input": "i2",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            },
+            {
+              "id": "s3",
+              "member": "reviewer",
+              "input": "i3",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [
+            {
+              "id": 1,
+              "from": "reviewer",
+              "input": "i1",
+              "target_kind": "branch",
+              "target": "A",
+              "acked": false,
+              "status": "completed",
+              "answer": "Checker admitted; host may dispatch it.",
+              "source": "run",
+              "turns": 2,
+              "usage": [
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                },
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                }
+              ]
+            },
+            {
+              "id": 2,
+              "from": "reviewer/checker",
+              "input": "i2",
+              "target_kind": "member",
+              "target": "reviewer",
+              "acked": false,
+              "status": "completed",
+              "answer": "42 samples",
+              "source": "run",
+              "turns": 2,
+              "usage": [
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                },
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                }
+              ]
+            },
+            {
+              "id": 3,
+              "from": "reviewer",
+              "input": "i3",
+              "target_kind": "branch",
+              "target": "B",
+              "acked": true,
+              "status": "completed",
+              "answer": "Confirmed 42 samples",
+              "source": "run",
+              "turns": 1,
+              "usage": [
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                }
+              ]
+            }
+          ],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 1,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer",
+            "checker",
+            "checker",
+            "reviewer"
+          ],
+          "effects": [
+            "read_fixture"
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "key": "inherited",
+      "title": "A saved receipt appears in a fork",
+      "intro": "A new branch inherits a notice already saved in A.",
+      "question": "May the inherited branch acknowledge A’s original delivery?",
+      "outcome": "hold",
+      "feedback": "An inherited notice has A’s destination identity. Only A’s own receipt can acknowledge that outbox row.",
+      "frames": [
+        {
+          "case_title": "A saved receipt appears in a fork",
+          "action": "A admits reviewer input i1",
+          "explanation": "Creation parent is lead; this input fixes branch A as its reply destination.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [],
+          "capacity": 1,
+          "deliveries": [],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [],
+          "effects": [],
+          "error": null
+        },
+        {
+          "case_title": "A saved receipt appears in a fork",
+          "action": "Reviewer delegates a checker and returns",
+          "explanation": "Ancestry is lead → reviewer → checker. The reviewer’s own slot is released.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer"
+          ],
+          "effects": [],
+          "error": null
+        },
+        {
+          "case_title": "A saved receipt appears in a fork",
+          "action": "A’s saved notice is inherited",
+          "explanation": "The original outbox row still awaits A’s acknowledgment.",
+          "selected_view": "Inherited",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [
+            {
+              "id": 1,
+              "from": "reviewer",
+              "input": "i1",
+              "target_kind": "branch",
+              "target": "A",
+              "acked": false,
+              "status": "completed",
+              "answer": "Checker admitted; host may dispatch it.",
+              "source": "run",
+              "turns": 2,
+              "usage": [
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                },
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                }
+              ]
+            }
+          ],
+          "branch_receipts": {
+            "A": {
+              "own": 1,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            },
+            "Inherited": {
+              "own": 0,
+              "inherited": 1
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer"
+          ],
+          "effects": [],
+          "error": null
+        },
+        {
+          "case_title": "A saved receipt appears in a fork",
+          "action": "Inherited view cannot acknowledge A",
+          "explanation": "The inherited receipt retains target A; its presence in another branch changes no ownership.",
+          "selected_view": "Inherited",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [
+            {
+              "id": 1,
+              "from": "reviewer",
+              "input": "i1",
+              "target_kind": "branch",
+              "target": "A",
+              "acked": false,
+              "status": "completed",
+              "answer": "Checker admitted; host may dispatch it.",
+              "source": "run",
+              "turns": 2,
+              "usage": [
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                },
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                }
+              ]
+            }
+          ],
+          "branch_receipts": {
+            "A": {
+              "own": 1,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            },
+            "Inherited": {
+              "own": 0,
+              "inherited": 1
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer"
+          ],
+          "effects": [],
+          "error": null
+        }
+      ]
+    },
+    {
+      "key": "capacity",
+      "title": "The parent occupies the only slot",
+      "intro": "The reviewer admitted a checker and is still answering.",
+      "question": "May the host activate the checker before the reviewer returns?",
+      "outcome": "hold",
+      "feedback": "The entire descendant tree shares one pool. Admission does not create another capacity pool or wait for a slot.",
+      "frames": [
+        {
+          "case_title": "The parent occupies the only slot",
+          "action": "A admits reviewer input i1",
+          "explanation": "Creation parent is lead; this input fixes branch A as its reply destination.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [],
+          "capacity": 1,
+          "deliveries": [],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [],
+          "effects": [],
+          "error": null
+        },
+        {
+          "case_title": "The parent occupies the only slot",
+          "action": "Reviewer still owns the only slot",
+          "explanation": "The checker is already admitted, but has never made a model request.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "active"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 0,
+              "state": "active",
+              "cancelled": false
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer"
+          ],
+          "effects": [],
+          "error": null
+        },
+        {
+          "case_title": "The parent occupies the only slot",
+          "action": "Checker activation is refused",
+          "explanation": "Capacity is shared across depths; no second pool or blocked wait is created.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "active"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 0,
+              "state": "active",
+              "cancelled": false
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer"
+          ],
+          "effects": [],
+          "error": "shared tree activation capacity reached"
+        }
+      ]
+    },
+    {
+      "key": "cancel",
+      "title": "Close the subtree during a response",
+      "intro": "The checker’s final scripted response is in flight.",
+      "question": "Does cancellation immediately free the occupied slot?",
+      "outcome": "hold",
+      "feedback": "The late answer remains known evidence, while the fenced slot stays held until stopped-owner reconciliation.",
+      "frames": [
+        {
+          "case_title": "Close the subtree during a response",
+          "action": "A admits reviewer input i1",
+          "explanation": "Creation parent is lead; this input fixes branch A as its reply destination.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [],
+          "capacity": 1,
+          "deliveries": [],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [],
+          "effects": [],
+          "error": null
+        },
+        {
+          "case_title": "Close the subtree during a response",
+          "action": "Reviewer delegates a checker and returns",
+          "explanation": "Ancestry is lead → reviewer → checker. The reviewer’s own slot is released.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer"
+          ],
+          "effects": [],
+          "error": null
+        },
+        {
+          "case_title": "Close the subtree during a response",
+          "action": "Checker response is in flight",
+          "explanation": "The creator is idle; its descendant owns one slot in the same pool.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": false,
+              "status": "active"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            },
+            {
+              "id": "s2",
+              "member": "reviewer/checker",
+              "input": "i2",
+              "revision": 0,
+              "state": "active",
+              "cancelled": false
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [
+            {
+              "id": 1,
+              "from": "reviewer",
+              "input": "i1",
+              "target_kind": "branch",
+              "target": "A",
+              "acked": false,
+              "status": "completed",
+              "answer": "Checker admitted; host may dispatch it.",
+              "source": "run",
+              "turns": 2,
+              "usage": [
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                },
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                }
+              ]
+            }
+          ],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer",
+            "checker",
+            "checker"
+          ],
+          "effects": [
+            "read_fixture"
+          ],
+          "error": null
+        },
+        {
+          "case_title": "Close the subtree during a response",
+          "action": "Subtree admission closes",
+          "explanation": "Both descendants close and the active slot is fenced; this is not proof of quiescence.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": true,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": true,
+              "status": "active"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            },
+            {
+              "id": "s2",
+              "member": "reviewer/checker",
+              "input": "i2",
+              "revision": 1,
+              "state": "held",
+              "cancelled": true
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [
+            {
+              "id": 1,
+              "from": "reviewer",
+              "input": "i1",
+              "target_kind": "branch",
+              "target": "A",
+              "acked": false,
+              "status": "completed",
+              "answer": "Checker admitted; host may dispatch it.",
+              "source": "run",
+              "turns": 2,
+              "usage": [
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                },
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                }
+              ]
+            }
+          ],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer",
+            "checker",
+            "checker"
+          ],
+          "effects": [
+            "read_fixture"
+          ],
+          "error": null
+        },
+        {
+          "case_title": "Close the subtree during a response",
+          "action": "Known late answer; slot still held",
+          "explanation": "The invocation has joined. Cancellation retained its answer and did not free the slot.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": true,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": true,
+              "status": "completed"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            },
+            {
+              "id": "s2",
+              "member": "reviewer/checker",
+              "input": "i2",
+              "revision": 1,
+              "state": "held",
+              "cancelled": true
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [
+            {
+              "id": 1,
+              "from": "reviewer",
+              "input": "i1",
+              "target_kind": "branch",
+              "target": "A",
+              "acked": false,
+              "status": "completed",
+              "answer": "Checker admitted; host may dispatch it.",
+              "source": "run",
+              "turns": 2,
+              "usage": [
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                },
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                }
+              ]
+            }
+          ],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer",
+            "checker",
+            "checker"
+          ],
+          "effects": [
+            "read_fixture"
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "key": "recover",
+      "title": "Reconcile the stopped invocation",
+      "intro": "The checker returned a saved answer after cancellation; its owner has joined.",
+      "question": "May the host release this exact slot without another model request?",
+      "outcome": "proceed",
+      "feedback": "Exact revision recovery reuses the known answer. It does not reopen the subtree or settle unknown external spend.",
+      "frames": [
+        {
+          "case_title": "Reconcile the stopped invocation",
+          "action": "A admits reviewer input i1",
+          "explanation": "Creation parent is lead; this input fixes branch A as its reply destination.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [],
+          "capacity": 1,
+          "deliveries": [],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [],
+          "effects": [],
+          "error": null
+        },
+        {
+          "case_title": "Reconcile the stopped invocation",
+          "action": "Reviewer delegates a checker and returns",
+          "explanation": "Ancestry is lead → reviewer → checker. The reviewer’s own slot is released.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer"
+          ],
+          "effects": [],
+          "error": null
+        },
+        {
+          "case_title": "Reconcile the stopped invocation",
+          "action": "Checker response is in flight",
+          "explanation": "The creator is idle; its descendant owns one slot in the same pool.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": false,
+              "status": "active"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            },
+            {
+              "id": "s2",
+              "member": "reviewer/checker",
+              "input": "i2",
+              "revision": 0,
+              "state": "active",
+              "cancelled": false
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [
+            {
+              "id": 1,
+              "from": "reviewer",
+              "input": "i1",
+              "target_kind": "branch",
+              "target": "A",
+              "acked": false,
+              "status": "completed",
+              "answer": "Checker admitted; host may dispatch it.",
+              "source": "run",
+              "turns": 2,
+              "usage": [
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                },
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                }
+              ]
+            }
+          ],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer",
+            "checker",
+            "checker"
+          ],
+          "effects": [
+            "read_fixture"
+          ],
+          "error": null
+        },
+        {
+          "case_title": "Reconcile the stopped invocation",
+          "action": "Subtree admission closes",
+          "explanation": "Both descendants close and the active slot is fenced; this is not proof of quiescence.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": true,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": true,
+              "status": "active"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            },
+            {
+              "id": "s2",
+              "member": "reviewer/checker",
+              "input": "i2",
+              "revision": 1,
+              "state": "held",
+              "cancelled": true
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [
+            {
+              "id": 1,
+              "from": "reviewer",
+              "input": "i1",
+              "target_kind": "branch",
+              "target": "A",
+              "acked": false,
+              "status": "completed",
+              "answer": "Checker admitted; host may dispatch it.",
+              "source": "run",
+              "turns": 2,
+              "usage": [
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                },
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                }
+              ]
+            }
+          ],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer",
+            "checker",
+            "checker"
+          ],
+          "effects": [
+            "read_fixture"
+          ],
+          "error": null
+        },
+        {
+          "case_title": "Reconcile the stopped invocation",
+          "action": "Known late answer; slot still held",
+          "explanation": "The invocation has joined. Cancellation retained its answer and did not free the slot.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": true,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": true,
+              "status": "completed"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            },
+            {
+              "id": "s2",
+              "member": "reviewer/checker",
+              "input": "i2",
+              "revision": 1,
+              "state": "held",
+              "cancelled": true
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [
+            {
+              "id": 1,
+              "from": "reviewer",
+              "input": "i1",
+              "target_kind": "branch",
+              "target": "A",
+              "acked": false,
+              "status": "completed",
+              "answer": "Checker admitted; host may dispatch it.",
+              "source": "run",
+              "turns": 2,
+              "usage": [
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                },
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                }
+              ]
+            }
+          ],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer",
+            "checker",
+            "checker"
+          ],
+          "effects": [
+            "read_fixture"
+          ],
+          "error": null
+        },
+        {
+          "case_title": "Reconcile the stopped invocation",
+          "action": "Exact stopped-owner reconciliation",
+          "explanation": "The slot is released without another request. The subtree stays closed and the reply target is unchanged.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": true,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": true,
+              "status": "cancel_requested"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            },
+            {
+              "id": "s2",
+              "member": "reviewer/checker",
+              "input": "i2",
+              "revision": 2,
+              "state": "released",
+              "cancelled": true
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [
+            {
+              "id": 1,
+              "from": "reviewer",
+              "input": "i1",
+              "target_kind": "branch",
+              "target": "A",
+              "acked": false,
+              "status": "completed",
+              "answer": "Checker admitted; host may dispatch it.",
+              "source": "run",
+              "turns": 2,
+              "usage": [
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                },
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                }
+              ]
+            },
+            {
+              "id": 2,
+              "from": "reviewer/checker",
+              "input": "i2",
+              "target_kind": "member",
+              "target": "reviewer",
+              "acked": false,
+              "status": "completed",
+              "answer": "42 samples",
+              "source": "run",
+              "turns": 2,
+              "usage": [
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                },
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                }
+              ]
+            }
+          ],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer",
+            "checker",
+            "checker"
+          ],
+          "effects": [
+            "read_fixture"
+          ],
+          "error": null
+        }
+      ]
+    },
+    {
+      "key": "stale",
+      "title": "Reuse a finished caller’s tool",
+      "intro": "A cached spawn tool belongs to an invocation that already returned.",
+      "question": "May that cached tool create another descendant?",
+      "outcome": "hold",
+      "feedback": "The local invocation scope has ended. A member id or old slot cannot renew that caller’s authority.",
+      "frames": [
+        {
+          "case_title": "Reuse a finished caller’s tool",
+          "action": "A admits reviewer input i1",
+          "explanation": "Creation parent is lead; this input fixes branch A as its reply destination.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [],
+          "capacity": 1,
+          "deliveries": [],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [],
+          "effects": [],
+          "error": null
+        },
+        {
+          "case_title": "Reuse a finished caller’s tool",
+          "action": "Reviewer delegates a checker and returns",
+          "explanation": "Ancestry is lead → reviewer → checker. The reviewer’s own slot is released.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer"
+          ],
+          "effects": [],
+          "error": null
+        },
+        {
+          "case_title": "Reuse a finished caller’s tool",
+          "action": "Finished caller cannot delegate again",
+          "explanation": "The cached tool’s invocation scope ended; a member id does not renew it.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer"
+          ],
+          "effects": [],
+          "error": "stale tree caller activation"
+        }
+      ]
+    },
+    {
+      "key": "repair",
+      "title": "Child admission committed; tree binding failed",
+      "intro": "A real SQLite trigger rejects the cross-journal acknowledgment.",
+      "question": "May explicit repair reuse the reserved child and input identities?",
+      "outcome": "proceed",
+      "feedback": "The prepared intent is stable. Repair finds the same child admission before dispatching anything.",
+      "frames": [
+        {
+          "case_title": "Child admission committed; tree binding failed",
+          "action": "Tree acknowledgment rejected",
+          "explanation": "The child admission already committed; no model request has started.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "prepared",
+              "closed": false,
+              "status": null
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "prepared",
+              "child_input": null
+            }
+          ],
+          "slots": [],
+          "capacity": 1,
+          "deliveries": [],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [],
+          "effects": [],
+          "error": "IntegrityError"
+        },
+        {
+          "case_title": "Child admission committed; tree binding failed",
+          "action": "Repair keeps the reserved identities",
+          "explanation": "One existing child/input is bound, still queued for explicit dispatch.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [],
+          "capacity": 1,
+          "deliveries": [],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [],
+          "effects": [],
+          "error": null
+        },
+        {
+          "case_title": "Child admission committed; tree binding failed",
+          "action": "Reviewer delegates a checker and returns",
+          "explanation": "Ancestry is lead → reviewer → checker. The reviewer’s own slot is released.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer"
+          ],
+          "effects": [],
+          "error": null
+        },
+        {
+          "case_title": "Child admission committed; tree binding failed",
+          "action": "Original child runs after explicit repair",
+          "explanation": "The repaired reviewer keeps input i1 and its destination A; delegation adds one distinct checker.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [
+            {
+              "id": 1,
+              "from": "reviewer",
+              "input": "i1",
+              "target_kind": "branch",
+              "target": "A",
+              "acked": false,
+              "status": "completed",
+              "answer": "Checker admitted; host may dispatch it.",
+              "source": "run",
+              "turns": 2,
+              "usage": [
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                },
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                }
+              ]
+            }
+          ],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer"
+          ],
+          "effects": [],
+          "error": null
+        }
+      ]
+    },
+    {
+      "key": "copied_store",
+      "title": "Copy A’s SQLite database",
+      "intro": "The copied file preserves journal and branch ids.",
+      "question": "May this different file acknowledge the original branch’s report?",
+      "outcome": "hold",
+      "feedback": "Root binding includes actual storage and journal identity. A copy cannot consume the original destination’s report.",
+      "frames": [
+        {
+          "case_title": "Copy A’s SQLite database",
+          "action": "A admits reviewer input i1",
+          "explanation": "Creation parent is lead; this input fixes branch A as its reply destination.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [],
+          "capacity": 1,
+          "deliveries": [],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [],
+          "effects": [],
+          "error": null
+        },
+        {
+          "case_title": "Copy A’s SQLite database",
+          "action": "Reviewer delegates a checker and returns",
+          "explanation": "Ancestry is lead → reviewer → checker. The reviewer’s own slot is released.",
+          "selected_view": "A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer"
+          ],
+          "effects": [],
+          "error": null
+        },
+        {
+          "case_title": "Copy A’s SQLite database",
+          "action": "Copied ids do not identify the owned file",
+          "explanation": "Binding rejects the different database before any acknowledgment; A’s outbox remains pending.",
+          "selected_view": "Copied A",
+          "members": [
+            {
+              "id": "lead",
+              "parent": null,
+              "name": "lead",
+              "definition": null,
+              "depth": 0,
+              "stage": "root",
+              "closed": false,
+              "status": null
+            },
+            {
+              "id": "reviewer",
+              "parent": "lead",
+              "name": "reviewer",
+              "definition": "reviewer",
+              "depth": 1,
+              "stage": "admitted",
+              "closed": false,
+              "status": "completed"
+            },
+            {
+              "id": "reviewer/checker",
+              "parent": "reviewer",
+              "name": "checker",
+              "definition": "checker",
+              "depth": 2,
+              "stage": "admitted",
+              "closed": false,
+              "status": "queued"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "i1",
+              "member": "reviewer",
+              "request": "review",
+              "requester": "lead",
+              "target_kind": "branch",
+              "target": "A",
+              "stage": "admitted",
+              "child_input": 1
+            },
+            {
+              "id": "i2",
+              "member": "reviewer/checker",
+              "request": "check-input",
+              "requester": "reviewer",
+              "target_kind": "member",
+              "target": "reviewer",
+              "stage": "admitted",
+              "child_input": 1
+            }
+          ],
+          "slots": [
+            {
+              "id": "s1",
+              "member": "reviewer",
+              "input": "i1",
+              "revision": 1,
+              "state": "released",
+              "cancelled": false
+            }
+          ],
+          "capacity": 1,
+          "deliveries": [
+            {
+              "id": 1,
+              "from": "reviewer",
+              "input": "i1",
+              "target_kind": "branch",
+              "target": "A",
+              "acked": false,
+              "status": "completed",
+              "answer": "Checker admitted; host may dispatch it.",
+              "source": "run",
+              "turns": 2,
+              "usage": [
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                },
+                {
+                  "completion_tokens": 2,
+                  "prompt_tokens": 5
+                }
+              ]
+            }
+          ],
+          "branch_receipts": {
+            "A": {
+              "own": 0,
+              "inherited": 0
+            },
+            "B": {
+              "own": 0,
+              "inherited": 0
+            }
+          },
+          "requests": [
+            "reviewer",
+            "reviewer"
+          ],
+          "effects": [],
+          "error": "root branch belongs to another journal"
+        }
+      ]
+    }
+  ]
+}

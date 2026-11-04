@@ -56,6 +56,28 @@ def test_duplicate_names_rejected():
         ToolRegistry([ADD, ADD])
 
 
+def test_registry_extension_keeps_execution_policy_limits_and_restricted_visibility():
+    effects = []
+    class Policy(ToolRegistry):
+        def execute(self, call, approve=None, cancel=None, *, check=None, context=None, observe=None):
+            if context != 'permitted':
+                return {'role': 'tool', 'tool_call_id': call['id'], 'content': 'denied by executor'}
+            return super().execute(call, approve, cancel, check=check, context=context, observe=observe)
+    source = Policy([ADD, Tool('hidden', 'hidden', {}, lambda: effects.append('hidden'))], max_result_bytes=8)
+    offered = source.only(['add']).with_tools([Tool('new', 'new', {}, lambda: effects.append('new') or 'x'*30)])
+    assert [tool.name for tool in source] == ['add', 'hidden']
+    assert [tool.name for tool in offered] == ['add', 'new']
+    assert offered.execute(call('new', '{}'))['content'] == 'denied by executor'
+    assert effects == []
+    result = offered.perform(call('new', '{}'), context='permitted')
+    assert result.ran and result.truncated and effects == ['new']
+    hidden = offered.perform(call('hidden', '{}'), context='permitted')
+    assert offered.max_result_bytes == 8 and hidden.failed and hidden.ran is False
+    assert effects == ['new']
+    with pytest.raises(ValueError, match='duplicate'):
+        offered.with_tools([ADD])
+
+
 @pytest.mark.parametrize("field, value", [("name", ""), ("parameters", []), ("function", None)])
 def test_programmatic_registrations_are_validated(field, value):
     spec = {"name": "add", "description": "Add", "parameters": {}, "function": add}

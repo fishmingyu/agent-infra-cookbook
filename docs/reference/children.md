@@ -13,12 +13,27 @@ The [journal](../../agent/ext/children.py) lives in the extension layer. It uses
 The host owns its bounded executor, cancellation events and current run options;
 the journal owns admission, input order, revisioned outcomes and parent delivery.
 
+For nested local agents, the [owned tree composition](child-tree.md) adds
+explicit ancestry, a single activation pool and per-input reply destinations.
+This journal still owns one creator's direct children; opening it alone does
+not grant descendant authority or start a tree scheduler.
+
 ## Does an accepted task mean its worker has started?
 
 No. `admit(request_id, agent, task)` commits membership and the first queued input
 before any dispatch. The same request id and content returns the same child;
 conflicting reuse is refused. A new id can still describe duplicate work.
 Admission ids are not external service idempotency keys.
+
+The optional host `child_id=` accepts an identity already reserved by an earlier
+catalog intent. Duplicate admission checks it as well as task and definition.
+An `inbox_factory(session)` on activation binds a per-run inbox to that exact
+durable recipient; it replaces the Agent's configured inbox and cannot be
+combined with an explicit `inbox` option. The tree composes the configured inbox
+inside its own factory. `history(child)` reads an existing complete conversation
+or returns `None` before its file exists, without creating or executing one.
+If outcome storage fails after the Agent ran, the error carries that actual
+Run; a later answer-only recovery still leaves missing metrics unknown.
 
 `ChildDefinition(name, description, agent, version=1, replay_safe=False,
 replay_safe_tools=...)` supplies host configuration again on reopen. Bump its
@@ -185,7 +200,8 @@ same-child contention, ordered follow-ups, parent save failure, save-before-ack
 restart, exact approvals, consent revocation, bounded reconciliation, stale
 outcome fencing, atomic storage failure and a parent dispatching through tools.
 
-Missing pieces remain explicit: descendant ownership trees, automatic dispatch,
+The [owned tree](child-tree.md) now composes descendant ancestry and branch-bound
+reply ownership with this direct-child journal. Remaining gaps include automatic dispatch,
 cross-host leases, durable steering into active runs, migrations, exact request
 reconstruction and lost model-attempt accounting. A client can independently use
 a shared budget observer; child recovery never resolves unknown budget receipts.

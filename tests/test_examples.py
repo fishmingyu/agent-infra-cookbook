@@ -12,6 +12,16 @@ from agent.model.client import ScriptedClient
 from examples._offline import arithmetic_chat, session_chat
 
 
+def test_child_tree_example_keeps_creation_parent_and_per_input_reply_branch(capsys):
+    from importlib import import_module
+    import_module('examples.39_child_tree').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'creator path: reviewer/checker', 'branch B before asking: 0', 'branch A initial reports: 1',
+        'follow-up answer: Confirmed 42 samples', 'follow-up branch B reports: 1',
+        'branch A additional reports: 0', 'shared activation peak: 1', 'fixture tool effects: 1',
+        'scripted model requests: 5']
+
+
 def test_interactive_inputs_example_keeps_selection_and_distinct_delivery_points(capsys):
     from importlib import import_module
     import_module('examples.38_interactive_inputs').main()

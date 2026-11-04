@@ -109,6 +109,30 @@ stops active execution without clearing that queue. Process loss requires
 explicit recovery of the exact activation epoch. Reopen supplies current tool
 policy, approval, context and shared model allowance again.
 
+## Preserve who created, ran and requested the work
+
+A reviewer can become idle while its checker is still queued. Their creation
+relationship should survive. If root branch A asked for a report, switching to
+B should keep that report assigned to A. A later request from B has its own
+destination.
+
+The [child tree](reference/child-tree.md) adds these contracts through public
+ChildJournal and BranchJournal interfaces. Persistent slots bound activations
+across the whole descendant tree. Input intents freeze reply ownership before
+separate child admission; exact receipts close the delivery gap. Cancellation
+fences descendant admission and invocation authority, retaining held capacity
+until the host stops and reconciles the old owners.
+
+Try [the ownership experiment](../book/learn/child-tree.html) or run:
+
+```bash
+uv run python -m examples.39_child_tree
+```
+
+The example observes one shared active slot, five scripted model requests and
+one real fixture read. It reuses the checker's evidence when B later asks the
+reviewer to continue. No live model quality or speedup is measured.
+
 ## Recovery decisions
 
 | Stored knowledge | Action |
