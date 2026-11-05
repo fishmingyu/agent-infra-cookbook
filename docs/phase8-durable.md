@@ -306,3 +306,25 @@ revisits the phase but reuses that accepted child result, so physical model
 dispatches remain two. The injected clock later makes the finish phases eligible.
 Open the [scheduler experiment](../book/learn/phase-scheduler.html) to inspect
 eight conditions, actual worker liveness and the separate task/receipt stores.
+
+## Can the parent wait without holding the last worker?
+
+Return `Wait(next_phase, state, dependencies)` instead of blocking inside the
+handler. The [owned wait contract](reference/dependency-waits.md) records the
+checkpoint and ordered dependency set in the phase journal. `submit(owner=...)`
+binds actual children at admission. The next explicit host poll selects settled
+outcomes and makes the parent runnable; passive inspection starts no work.
+
+```bash
+uv run python -m examples.46_dependency_waits
+```
+
+Two actual accepted child inputs use one worker and two physical model requests.
+The parent releases the worker while waiting, then collects the saved answers.
+The `ChildTask` bridge retains their original identities across phase recovery;
+it cannot activate a newer follow-up or grant a model retry. A cancelled task
+still needs its invocation-end receipt, and a decided parent result is held
+until owned work settles. Eight actual process-exit boundaries exercise these
+contracts. Open the [dependency experiment](../book/learn/dependency-waits.html)
+to inspect six conditions and 47 records, with exportable owner/wait/capacity
+figures. Full mixed-journal ownership-graph restoration remains separate work.

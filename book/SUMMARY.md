@@ -61,6 +61,7 @@
 - [Steering, Follow-up and Durable Input Admission](../docs/reference/interactive-inputs.md)
 - [Durable Phases and Scheduled Resumption](../docs/reference/task-phases.md)
 - [Background Phase Scheduling and Invocation Ownership](../docs/reference/phase-scheduler.md)
+- [Owned Dependency Waits and Held Parent Outcomes](../docs/reference/dependency-waits.md)
 - [Durable Background Summaries and Source Publication](../docs/reference/compaction-jobs.md)
 - [Automatic Summaries and Foreground Recovery Decisions](../docs/reference/automatic-durable-summaries.md)
 - [Durable Children, Inputs and Outcomes](../docs/reference/children.md)

@@ -141,6 +141,24 @@ measurements. Real process death is tested separately in the runtime suite.
 Prediction edits reset the comparison; the same renderer supplies reference
 diagrams and SVG downloads, with horizontal keyboard scrolling on small screens.
 
+## Owned dependency wait replay
+
+The [owned wait experiment](../../book/learn/dependency-waits.html) adds six
+conditions and 47 actual-runtime records from phase, child, model and token
+journals. `uv run python -m scripts.dependency_learning` regenerates them;
+`--check` compares the saved canonical projection. Actual controlled threads
+and SQLite failures expose cancelled live invocations, missing end receipts,
+known paid child output, held parent results and fail-fast owned joins. Eight
+real process-exit boundaries remain in the runtime tests.
+
+Its figure distinguishes solid immutable owner edges from dashed active waits,
+then shows the only worker, exact accepted input ids, checked invocation ends
+and the independent ledger. Task inspection explains the selected state.
+Predictions, slider changes and exports only navigate saved records. Replies,
+clock values and token counts are fixtures; aliases and selected fields cannot
+be restored as runnable journal archives. The reference and SVG download share
+the same renderer.
+
 ## Files and ownership
 
 | File | Owns |

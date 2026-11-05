@@ -48,7 +48,8 @@ copies. The host protects database files; checkpoints can contain sensitive data
 
 `Workflow(name, version, phases, replay_safe=...)` supplies trusted Python
 callbacks again on every reopen. A callback receives one task snapshot and
-returns `Continue(phase, state, until=None)` or `Complete(result)`. State and
+returns `Continue(phase, state, until=None)`, `Wait(phase, state, on, policy)`,
+`Complete(result)` or `Failed(result)`. State and
 results must be JSON-serializable with finite numbers. A continuation must change
 the phase or state; increment a persisted poll counter when re-entering the same
 phase after a wait. Returning without progress is refused rather than looping.
@@ -57,6 +58,13 @@ Definitions, credentials and active Python objects are not stored. A missing
 workflow, different version or missing phase blocks invocation without mutation.
 Opening, `get`, `events`, `ready` and `next_wake` never execute or recover work.
 There is no automatic migration of a checkpoint to a new handler contract.
+
+[Owned dependency waits](dependency-waits.md) add an immutable `owner` at
+admission, parked `waiting` checkpoints and exact selected dependency outcomes.
+Waits return without retaining a handler. `Complete` and `Failed` decide outcomes;
+they remain `completing` until owned work settles. A cancelled invocation needs
+checked end/join evidence before a dependency can collect it. These records use
+version two; ordinary version-one snapshots keep their existing shape.
 
 An initialized store reopens without schema writes, so a current host guard may
 read it while another connection holds the task write fence. `retry` explicitly

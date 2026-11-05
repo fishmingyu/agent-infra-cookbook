@@ -44,6 +44,8 @@ def _point(task, invocation=None):
     return {**{key: task[key] for key in ('id', 'workflow', 'version', 'phase', 'revision', 'status',
                                          'attempts', 'replay_safe', 'until')},
             'invocation': invocation,
+            **{key: task[key] for key in ('owner', 'cancel_requested', 'outcome_status') if key in task},
+            **({'wait_digest': _digest(task['wait'])} if 'wait' in task else {}),
             **{key + '_digest': _digest(task[key]) for key in ('state', 'result')}}
 
 
@@ -136,7 +138,7 @@ class PhaseScheduler:
                         or value['invocation'] is not None and (not isinstance(value['invocation'], str)
                                                                 or not value['invocation'])
                         or value['status'] not in ('ready', 'sleeping', 'running', 'completed',
-                                                   'cancelled', 'uncertain')
+                                                   'cancelled', 'uncertain', 'waiting', 'completing', 'failed')
                         or not isinstance(value.get('phase'), str) or not value['phase']
                         or not isinstance(value.get('workflow'), str) or not value['workflow']
                         or type(value.get('version')) is not int or value['version'] < 1
@@ -146,6 +148,15 @@ class PhaseScheduler:
                                or any(c not in '0123456789abcdef' for c in value[key])
                                for key in ('state_digest', 'result_digest'))):
                     raise ValueError('invalid stored scheduler checkpoint')
+                if (('wait_digest' in value) != (value['status'] == 'waiting')
+                        or 'wait_digest' in value and (not isinstance(value['wait_digest'], str)
+                            or len(value['wait_digest']) != 64
+                            or any(c not in '0123456789abcdef' for c in value['wait_digest']))
+                        or 'owner' in value and (not isinstance(value['owner'], str) or not value['owner'])
+                        or 'cancel_requested' in value and type(value['cancel_requested']) is not bool
+                        or ('outcome_status' in value) != (value['status'] == 'completing')
+                        or 'outcome_status' in value and value['outcome_status'] not in ('completed', 'failed')):
+                    raise ValueError('invalid stored dependency/ownership checkpoint')
             item[key] = value
         if item['before'] is None:
             raise ValueError('scheduler attempt has no reserved checkpoint')
@@ -199,6 +210,11 @@ class PhaseScheduler:
             setup_failures = {item['task'] for item in previous if item['status'] == 'finished'
                               and item['checkpoint'] is None and item['error'] is not None}
             with self._tasks() as tasks:
+                tasks.reconcile_dependencies()
+                for identity, (_, signal) in self.pending.items():
+                    current = tasks.get(self.get(identity)['task'])
+                    if current['status'] == 'cancelled' or current.get('cancel_requested'):
+                        signal.set()
                 candidates = [tasks.get(id) for id in tasks.ready()]
                 candidates = [task for task in candidates if self._blocked(tasks, task) is None
                               and task['id'] not in setup_failures and self._allowed(task)]
@@ -289,14 +305,29 @@ class PhaseScheduler:
                         or item['checkpoint']['status'] == 'running'
                         and item['checkpoint']['invocation'] == item['id'])]
             with self._tasks() as tasks:
+                if tasks.task_graph_enabled:
+                    for item in attempts:
+                        if item['status'] != 'finished' or item['id'] in recovery:
+                            continue
+                        claim = item['before']['revision'] + 1
+                        if (tasks.get(item['task'])['status'] == 'cancelled'
+                                and tasks.invocation(item['task'], claim) == item['id']
+                                and tasks.invocation_end(item['task'], claim) is None):
+                            recovery.append(item['id'])
                 ready, blocked, deadlines, runnable = set(tasks.ready()), [], [], False
+                dependencies = tasks.dependency_advice()
+                waiting = {item['task']: item['on'] for item in dependencies['blocked']}
                 for task in tasks.tasks():
                     if task['status'] == 'running':
                         invocation = tasks.invocation(task['id'], task['revision'])
                         if not any(item['task'] == task['id'] and item['status'] != 'reconciled'
                                    and item['id'] == invocation for item in attempts):
                             blocked.append({'task': task['id'], 'reason': 'unowned_running'})
-                    if task['status'] not in ('ready', 'sleeping', 'uncertain'):
+                    if task['status'] == 'completing':
+                        if task['id'] not in dependencies['finalize']:
+                            blocked.append({'task': task['id'], 'reason': 'owned_work'})
+                        continue
+                    if task['status'] not in ('ready', 'sleeping', 'uncertain', 'waiting'):
                         continue
                     reason = ('worker_setup' if task['id'] in setup_failures else
                               'uncertain' if task['status'] == 'uncertain' else self._blocked(tasks, task))
@@ -304,13 +335,16 @@ class PhaseScheduler:
                         reason = 'host_policy'
                     if reason:
                         blocked.append({'task': task['id'], 'reason': reason})
+                    elif task['id'] in waiting:
+                        blocked.append({'task': task['id'], 'reason': 'dependencies', 'on': waiting[task['id']]})
                     elif task['id'] in active_tasks:
                         continue
-                    elif task['id'] in ready:
+                    elif task['id'] in ready or task['id'] in dependencies['ready']:
                         runnable = True
                     elif task['status'] == 'sleeping':
                         deadlines.append(task['until'])
-            return {'active': live or bool(free > 0 and runnable),
+            return {'active': live or bool(free > 0 and runnable)
+                              or bool(dependencies['finalize'] or dependencies['cancel']),
                     'at': min(deadlines) if free > 0 and deadlines else None,
                     'blocked': blocked, 'recovery': recovery}
 
@@ -339,6 +373,9 @@ class PhaseScheduler:
                         raise ValueError('another running phase does not belong to this reservation')
                     task = tasks.recover(item['task'], task['revision'], actor=actor, reason=reason,
                                          allow_replay=allow_replay)
+                elif (tasks.task_graph_enabled and tasks.invocation(item['task'], before['revision'] + 1) == attempt):
+                    tasks.joined(item['task'], task['revision'], claim=before['revision'] + 1,
+                                 invocation_id=attempt, actor=actor, reason=reason)
                 checkpoint = _checkpoint(tasks, task)
             self._finish(item, 'reconciled', checkpoint, item['error'], actor=actor, reason=reason)
             return self.get(attempt)
@@ -348,9 +385,10 @@ class PhaseScheduler:
         with self.lock:
             with self._tasks() as tasks:
                 result = tasks.cancel(task, revision, actor=actor, reason=reason, before_commit=before_commit)
-            for id, (_, event) in self.pending.items():
-                if self.get(id)['task'] == task:
-                    event.set()
+                for identity, (_, event) in self.pending.items():
+                    current = tasks.get(self.get(identity)['task'])
+                    if current['status'] == 'cancelled' or current.get('cancel_requested'):
+                        event.set()
             return result
 
     def close(self, *, wait=True):

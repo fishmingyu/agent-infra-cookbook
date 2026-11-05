@@ -7,8 +7,9 @@ were replay-safe at entry and remain so now, within max_attempts. Other interrup
 only a host resolution can advance them. Cancellation fences journal writes, not external effects.
 
 Definitions and credentials are supplied again on reopen. Version mismatches block execution; migrations,
-child ownership, model-attempt accounting and automatic dispatch belong to separate mechanisms. Use one
-coordinating host per database; stop an old invocation before recovery. SQLite transactions fence stale
+model-attempt accounting and automatic dispatch belong to separate mechanisms. Owned admissions and Wait
+use a version-two journal; a parked parent releases its invocation, and decided outcomes wait for owned work.
+Use one coordinating host per database; stop an old invocation before recovery. SQLite transactions fence stale
 checkpoint writes but cannot roll back a handler's external action or restore its Python stack.
 """
 
@@ -22,6 +23,8 @@ import time
 import uuid
 from typing import Callable, Iterable
 
+from agent.ext.task_graph import TaskGraph
+
 
 @dataclass(frozen=True)
 class Continue:
@@ -33,13 +36,32 @@ class Continue:
 
 @dataclass(frozen=True)
 class Complete:
-    """Finish with a JSON result; no further phase is invoked."""
+    """Decide a JSON success result; hold it until owned work settles, without invoking another phase."""
     result: object
 
 
 @dataclass(frozen=True)
+class Failed:
+    """Finish with a known JSON failure result; this is distinct from an interrupted phase invocation."""
+    result: object
+
+
+@dataclass(frozen=True)
+class Wait:
+    """Park at a JSON checkpoint until the named tasks settle, without retaining an invocation.
+
+    Dependencies belong to this task journal. failFast may cancel only actual owned children and still
+    awaits their settlement. A wait receipt preserves their selected results for the resumed phase.
+    """
+    phase: str
+    state: object
+    on: tuple[str, ...]
+    policy: str = 'allSettled'
+
+
+@dataclass(frozen=True)
 class Workflow:
-    """Host-installed handlers receive a task snapshot and return Continue or Complete.
+    """Host-installed handlers receive a task snapshot and return Continue, Wait, Complete or Failed.
 
     Change version when checkpoint interpretation changes. replay_safe covers every effect in each named
     phase, including nested tools. A handler's exception leaves a running attempt for explicit recovery.
@@ -64,7 +86,7 @@ class DurableTasks:
     """SQLite phases with immutable admission, revisioned transitions and explicit host recovery.
 
     clock returns finite epoch seconds comparable across reopenings. max_attempts bounds started attempts
-    at the current checkpoint; a committed Continue resets it. No method waits for a deadline. ready and
+    at the current checkpoint; a changed Continue or Wait resets it. No method waits for a deadline. ready and
     next_wake are advisory reads; advance rechecks phase, installed version and deadline before invocation.
     Storage failures propagate; stop the owner and reopen before further work. No exception is augmented.
     """
@@ -87,11 +109,14 @@ class DurableTasks:
             self._db.execute('PRAGMA journal_mode = WAL')
             self._db.execute('PRAGMA synchronous = FULL')
             version = self._db.execute('PRAGMA user_version').fetchone()[0]
-            if version not in (0, 1):
+            if version not in (0, 1, 2):
                 raise ValueError('unsupported task database version')
             tables = {row[0] for row in self._db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             owner = (self._db.execute('SELECT id FROM phase_identity WHERE singleton=1').fetchone()
                      if 'phase_identity' in tables else None)
+            if version == 2 and (owner is None or not {
+                    'phase_tasks', 'phase_events', 'phase_identity', 'phase_invocations'} <= tables):
+                raise ValueError('incomplete version-two task archive')
             if (version == 0 or owner is None
                     or not {'phase_tasks', 'phase_events', 'phase_identity', 'phase_invocations'} <= tables):
                 schema = '''
@@ -121,6 +146,7 @@ class DurableTasks:
             if (not isinstance(self.journal_id, str) or len(self.journal_id) != 32
                     or any(c not in '0123456789abcdef' for c in self.journal_id)):
                 raise ValueError('invalid task journal identity')
+            self.graph = TaskGraph(self._db, self.journal_id, self.get, self.tasks, self._save)
         except BaseException:
             self._db.close()
             raise
@@ -155,7 +181,8 @@ class DurableTasks:
         del task['admission']
         for key in ('state', 'result'):
             task[key] = _read(task[key]) if task[key] is not None else None
-        if (task['status'] not in ('ready', 'running', 'sleeping', 'completed', 'uncertain', 'cancelled')
+        if (task['status'] not in ('ready', 'running', 'sleeping', 'completed', 'uncertain', 'cancelled',
+                                   'waiting', 'completing', 'failed')
                 or task['replay_safe'] not in (0, 1)
                 or any(type(task[key]) is not int or task[key] < 0 for key in ('revision', 'attempts'))
                 or type(task['version']) is not int or task['version'] < 1
@@ -164,20 +191,22 @@ class DurableTasks:
                 or (task['status'] == 'sleeping') != (task['until'] is not None)):
             raise ValueError('invalid stored task checkpoint')
         task['replay_safe'] = bool(task['replay_safe'])
-        return task
+        return self.graph.project(task)
 
-    def submit(self, task_id: str, workflow: str, phase: str, state) -> dict:
+    def submit(self, task_id: str, workflow: str, phase: str, state, *, owner: str | None = None) -> dict:
         """Admit once by id and normalized JSON input; conflicting reuse raises ValueError without mutation.
 
         The installed definition supplies the immutable version and initial replay consent. This is input
         deduplication, not a backend idempotency key. A repeat returns current progress without executing it.
+        owner binds new work to an existing live parent in this journal; a repeat cannot change that edge.
         """
         if not isinstance(task_id, str) or not task_id.strip():
             raise ValueError('task id must be nonempty text')
         definition = self.workflows[workflow]
         if phase not in definition.phases:
             raise ValueError('unknown initial phase')
-        admission = _json([workflow, definition.version, phase, state])
+        admission = _json([workflow, definition.version, phase, state,
+                           *([{'owner': owner}] if owner is not None else [])])
         with self._db:
             self._db.execute('BEGIN IMMEDIATE')
             row = self._db.execute('SELECT admission FROM phase_tasks WHERE id = ?', (task_id,)).fetchone()
@@ -188,6 +217,8 @@ class DurableTasks:
                 self._db.execute('INSERT INTO phase_tasks VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                                  (task_id, admission, workflow, definition.version, phase, _json(state),
                                   'ready', 0, 0, int(phase in definition.replay_safe), None, None))
+                if owner is not None:
+                    self.graph.admit(task_id, owner)
                 self._event(self.get(task_id), 'admitted')
         return self.get(task_id)
 
@@ -217,21 +248,29 @@ class DurableTasks:
 
     def _transition(self, task, outcome):
         after = dict(task)
-        if isinstance(outcome, Complete):
-            after.update(status='completed', result=outcome.result, until=None)
-        elif isinstance(outcome, Continue):
+        if isinstance(outcome, (Complete, Failed)):
+            if isinstance(outcome, Failed):
+                self.graph.enable()
+            status = 'failed' if isinstance(outcome, Failed) else 'completed'
+            after.update(status=status, result=outcome.result, until=None)
+            after = self.graph.terminal(task, after, status)
+        elif isinstance(outcome, (Continue, Wait)):
             definition = self._definition(task)
             if outcome.phase not in definition.phases:
                 raise ValueError('unknown next phase')
-            if outcome.until is not None and not math.isfinite(outcome.until):
+            until = outcome.until if isinstance(outcome, Continue) else None
+            if until is not None and not math.isfinite(until):
                 raise ValueError('sleep deadline must be finite')
-            if outcome.phase == task['phase'] and _json(outcome.state) == _json(task['state']):
+            if (isinstance(outcome, Continue) and outcome.phase == task['phase']
+                    and _json(outcome.state) == _json(task['state'])):
                 raise ValueError('a continuation must change the phase or state')
             after.update(phase=outcome.phase, state=outcome.state, attempts=0,
-                         replay_safe=outcome.phase in definition.replay_safe, until=outcome.until,
-                         status='ready' if outcome.until is None else 'sleeping')
+                         replay_safe=outcome.phase in definition.replay_safe, until=until,
+                         status='ready' if until is None else 'sleeping')
+            if isinstance(outcome, Wait):
+                after = self.graph.park(task, after, outcome.on, outcome.policy)
         else:
-            raise ValueError('phase must return Continue or Complete')
+            raise ValueError('phase must return Continue, Wait, Complete or Failed')
         return after
 
     def invocation(self, task_id, revision) -> str | None:
@@ -246,6 +285,11 @@ class DurableTasks:
         if value is not None and (not isinstance(value, str) or not value):
             raise ValueError('invalid stored phase invocation identity')
         return value
+
+    def invocation_end(self, task_id, claim) -> dict | None:
+        """Read checked return/raise/join evidence for this claim; absence never acknowledges an owner."""
+        self.get(task_id)
+        return self.graph.end_receipt(task_id, claim)
 
     def advance(self, task_id, *, expected_revision=None, invocation_id: str | None = None) -> dict:
         """Run at most one eligible phase and return its committed snapshot; other states return unchanged.
@@ -276,12 +320,68 @@ class DurableTasks:
             self._save(task, running, 'started')
             self._db.execute('INSERT INTO phase_invocations VALUES (?,?,?)',
                              (task_id, running['revision'], invocation_id))
-        outcome = definition.phases[running['phase']](_read(_json(running)))
-        after = self._transition(running, outcome)
+        try:
+            outcome = definition.phases[running['phase']](_read(_json(running)))
+            with self._db:
+                self._db.execute('BEGIN IMMEDIATE')
+                after = self._transition(running, outcome)
+                self._save(running, after, after['status'])
+        except BaseException as error:
+            try:
+                self._ended(running, 'raised')
+            except BaseException as ending:
+                raise error from ending
+            raise
+        self._ended(running, 'returned')
+        return self.get(task_id)
+
+    def _ended(self, running, kind):
+        if self.graph.enabled:
+            with self._db:
+                self._db.execute('BEGIN IMMEDIATE')
+                self.graph.ended(running['id'], running['revision'], kind=kind)
+
+    def owned_children(self, task_id) -> list[str]:
+        """Read the actual immutable child edges; no task, cancellation or recovery runs."""
+        self.get(task_id)
+        return self.graph.children(task_id)
+
+    @property
+    def task_graph_enabled(self) -> bool:
+        """Whether this journal uses version-two task ownership and dependency records."""
+        return self.graph.enabled
+
+    def settled(self, task_id) -> bool:
+        """Whether a terminal outcome is known and any cancelled invocation/owned work has joined."""
+        return self.graph.settled(task_id)
+
+    def wait_record(self, task_id, revision=None) -> dict | None:
+        """Read the checked dependency specification and immutable outcome selection, if present."""
+        self.get(task_id)
+        return self.graph.wait(task_id, revision)
+
+    def dependency_advice(self) -> dict:
+        """Passive ready-wait/finalization advice and dependency blockers; write and dispatch nothing."""
+        return self.graph.advice()
+
+    def reconcile_dependencies(self) -> list[str]:
+        """Explicitly publish dependency selections and drained owner results; run no handler or recovery."""
+        if not self.graph.enabled:
+            return []
         with self._db:
             self._db.execute('BEGIN IMMEDIATE')
-            self._save(running, after, after['status'])
-        return self.get(task_id)
+            return self.graph.reconcile()
+
+    def joined(self, task_id, revision, *, claim, invocation_id, actor: str, reason: str) -> dict:
+        """After stopping/joining the old owner, acknowledge this exact claim; grant no model/tool retry."""
+        self._actor(actor, reason)
+        with self._db:
+            self._db.execute('BEGIN IMMEDIATE')
+            task = self.get(task_id)
+            if task['revision'] != revision or self.invocation(task_id, claim) != invocation_id:
+                raise ValueError('join requires the exact current task and invocation claim')
+            self.graph.enable()
+            return self.graph.ended(task_id, claim, kind='joined', actor=actor, reason=reason)
 
     def recover(self, task_id, revision, *, actor: str, reason: str, allow_replay=True) -> dict:
         """After stopping the old owner, fence a running attempt and either retry or retain uncertainty.
@@ -296,6 +396,8 @@ class DurableTasks:
             if task['status'] != 'running' or task['revision'] != revision:
                 raise ValueError('recovery requires the current running revision')
             safe = allow_replay and self._replay_safe(task) and task['attempts'] < self.max_attempts
+            if self.graph.enabled:
+                self.graph.ended(task_id, task['revision'], kind='joined', actor=actor, reason=reason)
             after = dict(task, status='ready' if safe else 'uncertain')
             self._save(task, after, 'recovered' if safe else 'uncertain', actor, reason)
         return self.get(task_id)
@@ -349,11 +451,14 @@ class DurableTasks:
         with self._db:
             self._db.execute('BEGIN IMMEDIATE')
             task = self.get(task_id)
-            if task['revision'] != revision or task['status'] in ('completed', 'cancelled'):
+            if task['revision'] != revision or task['status'] in ('completed', 'failed', 'cancelled'):
                 raise ValueError('cancellation requires a current nonterminal revision')
             if before_commit is not None:
                 before_commit(_read(_json(task)))
-            self._save(task, dict(task, status='cancelled', until=None), 'cancel_requested', actor, reason)
+            if self.graph.enabled:
+                self.graph.cancel(task, actor, reason)
+            else:
+                self._save(task, dict(task, status='cancelled', until=None), 'cancel_requested', actor, reason)
         return self.get(task_id)
 
     @staticmethod

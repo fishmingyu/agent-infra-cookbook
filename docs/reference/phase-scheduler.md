@@ -109,6 +109,19 @@ are reported as blocked and consume no slot. Passive reads never migrate or
 recover a task. Queue progress is determined by durable task revisions, not by
 how many times the host calls `poll`.
 
+[Owned waits](dependency-waits.md) add `waiting` and `completing` checkpoints.
+`poll` explicitly reconciles settled selections and held parent outcomes before
+reserving phases. `wake` reports dependency and owned-work blockers; pure journal
+finalization or fail-fast cancellation can require a poll even with no free
+worker. This does not invoke a parent while it waits or re-run a held result.
+
+Version-two tasks expose passive `invocation_end(task, claim)` evidence.
+Cancellation requires that evidence before dependency settlement. If an actual
+worker ends but its end write fails, capacity may be finished while the task
+remains unsettled. `wake().recovery` retains the exact finished reservation for
+explicit stopped-owner reconciliation. The original error, attempts and paid
+child output are preserved; `wake` never fabricates a join.
+
 ## Source and limits
 
 Pi Durable's [scheduler and abort contract](https://github.com/earendil-works/pi/blob/4bb837c960295478224e9879fcd94ac0a09db5ab/packages/durable/docs/spec.md#54-scheduler-abort-and-ownership)
@@ -121,7 +134,10 @@ abort handlers have broader contracts than this explicit Python host scheduler.
 The existing `Agent.compact_while_running` remains a process-local Session
 operation. This scheduler supplies durable phase ownership for background work.
 [Durable summary jobs](compaction-jobs.md) add frozen requests and source-bound
-publication receipts; their automatic runtime adapter remains separate work.
+publication receipts; the [automatic runtime adapter](automatic-durable-summaries.md)
+now connects them to Agent thresholds. [Owned waits](dependency-waits.md) add
+local ownership and dependency selections; full mixed-journal graph restoration
+remains open.
 `eligible(task)` may reserve phases for coordinator-only handling; `poll` and
 worker claim both check it, and `wake` exposes `host_policy` for blocked phases.
 `reconcile(..., allow_replay=False)` can retain task uncertainty while releasing

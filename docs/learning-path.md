@@ -12,6 +12,12 @@ records. The source, child/model evidence and task completion stay visibly
 separate. It extends the recovery route without changing the 23 course-question
 ids or saved progress.
 
+For dependent background work, continue to the
+[owned wait experiment](../book/learn/dependency-waits.html): one worker runs two
+model-backed children because their parent commits a wait and returns. Six
+conditions and 47 public-runtime records distinguish immutable ownership,
+wait dependencies, live capacity, exact child outputs and explicit recovery.
+
 Follow one report assistant through six questions: it reads expenses, prepares a
 draft, requests approval and checks the saved result. Each browser lab isolates
 one mechanism. The report assistant is a shared design exercise; the labs and
