@@ -22,6 +22,8 @@ from typing import Callable
 
 from agent.messages import check_tool_calls, is_request
 
+RATIO_LIMITS = (0.5, 2.0)  # how far reported tokens may move an estimate
+
 
 class Session(ABC):
     """Full conversation history, without system messages, for one synchronous caller."""
@@ -51,12 +53,25 @@ class Session(ABC):
     def clear(self) -> None:
         """Remove every message of this session."""
 
+    def get_context_report(self) -> dict | None:
+        """The tokens the API last reported for this conversation, or None; see `set_context_report`."""
+        return getattr(self, "_context_report", None)
+
+    def set_context_report(self, report: dict) -> None:
+        """Keep the last report: `tokens`, the `entries` it covers, a `digest` of what they were measured with,
+        the estimated `definitions` and `hooked` messages its request carried, and `ratios`, by model, of reported
+        to estimated tokens. It is a hint, not history: a
+        report that no longer matches the conversation is ignored, and a backend that cannot store one should
+        not raise, since that costs only an estimate later. By default it lasts as long as this object."""
+        self._context_report = report
+
 
 class JSONSession(Session):
     """Messages in memory; nothing reaches disk until `save()`."""
 
     def __init__(self):
         self._messages: list[dict] = []
+        self._context_report: dict | None = None
 
     def get_items(self) -> list[dict]:
         return deepcopy(self._messages)
@@ -72,11 +87,14 @@ class JSONSession(Session):
 
     def clear(self) -> None:
         self._messages = []
+        self._context_report = None
 
     def save(self, path: str | Path) -> None:
         """Explicitly save full history; failed writes leave the old file intact."""
         path = Path(path)
-        text = json.dumps({"version": 1, "messages": self._messages},
+        report = self.get_context_report()
+        report = {"context_report": report} if report is not None else {}
+        text = json.dumps({"version": 1, "messages": self._messages, **report},
                           ensure_ascii=False, allow_nan=False, indent=2) + "\n"
         temporary = None
         try:
@@ -99,6 +117,7 @@ class JSONSession(Session):
         validate_history(messages)
         session = cls()
         session._messages = messages
+        session._context_report = checked_report(data.get("context_report"))
         return session
 
 
@@ -166,6 +185,35 @@ class SQLiteSession(Session):
     def clear(self) -> None:
         with self._connection:
             self._connection.execute("DELETE FROM messages WHERE session_id = ?", (self.session_id,))
+        self._context_report = None
+        try:
+            with self._connection:
+                self._connection.execute("DELETE FROM context_reports WHERE session_id = ?", (self.session_id,))
+        except sqlite3.Error:  # no such table yet, or a locked file: a stale report no longer matches anyway
+            pass
+
+    def get_context_report(self) -> dict | None:
+        report = super().get_context_report()
+        if report is not None:
+            return report
+        try:
+            row = self._connection.execute(
+                "SELECT report FROM context_reports WHERE session_id = ?", (self.session_id,)).fetchone()
+            return checked_report(json.loads(row[0], parse_constant=_invalid_number)) if row else None
+        except (sqlite3.Error, ValueError, TypeError, RecursionError):
+            return None
+
+    def set_context_report(self, report: dict) -> None:
+        """Keep the report in memory and, when the file allows it, in its own table."""
+        super().set_context_report(report)
+        try:
+            with self._connection:
+                self._connection.execute(
+                    "CREATE TABLE IF NOT EXISTS context_reports (session_id TEXT PRIMARY KEY, report TEXT NOT NULL)")
+                self._connection.execute("INSERT OR REPLACE INTO context_reports (session_id, report) VALUES (?, ?)",
+                                         (self.session_id, json.dumps(report, allow_nan=False)))
+        except sqlite3.Error:
+            pass
 
     def close(self) -> None:
         self._connection.close()
@@ -175,6 +223,18 @@ class SQLiteSession(Session):
 
     def __exit__(self, *exc_info) -> None:
         self.close()
+
+
+def checked_report(report: object) -> dict | None:
+    """A stored context report as it should be, else None: losing this hint only costs an estimate."""
+    valid = (isinstance(report, dict) and isinstance(report.get("digest"), str)
+             and type(report.get("tokens")) is int and report["tokens"] > 0
+             and type(report.get("entries")) is int and report["entries"] > 0
+             and all(type(report.get(name)) is int for name in ("definitions", "hooked"))
+             and isinstance(report.get("ratios"), dict)
+             and all(type(ratio) in (int, float) and RATIO_LIMITS[0] <= ratio <= RATIO_LIMITS[1]
+                     for ratio in report["ratios"].values()))
+    return report if valid else None
 
 
 def _has_marker(batch: list[dict]) -> bool:

@@ -11,6 +11,14 @@ For the walkthrough, start with [Phase 4: Context](../phase4-context.md).
 
 ## Storage protocol
 
+`get_context_report()` and `set_context_report(report)` keep the tokens the API
+last reported, for [the compaction trigger](#compaction-trigger). Their default
+holds the report as long as the session object, which serves `DurableSession`,
+`BranchSession` and a custom backend; after a restart these estimate until the
+next report. `JSONSession` and `SQLiteSession` also store it, as described below.
+A report that no longer matches is ignored, so a backend need not clear it, and a
+failure in either method costs only estimates: the run goes on.
+
 `Session` defines four operations:
 
 Session objects need no hash or equality implementation. Pending background
@@ -43,6 +51,10 @@ configuration. `max_turns` and `timeout` pass through to the loop and client.
 {"version": 1, "messages": []}
 ```
 
+A `context_report` key is added once the API has reported usage, and a file
+without one still loads. A malformed report is dropped, with estimates used until
+the next one; a non-JSON number anywhere in the file is still refused.
+
 Saving writes UTF-8 JSON with Unicode preserved and non-JSON numbers rejected.
 It writes a temporary file in the destination directory, then replaces the
 snapshot with `os.replace()`. A failed write leaves the previous snapshot intact
@@ -66,7 +78,11 @@ or request options. Supply these through `Agent` when reopening a session.
 conversation order. Opening creates the table if needed and validates the
 selected conversation like `JSONSession.load()`. `conversations()` lists every
 conversation in the file as `(session_id, message count, first message)`, the
-most recently written first.
+most recently written first. A `context_reports(session_id, report)` table,
+created by the first write, holds each conversation's last report. It is written
+before the next request and at the end of a run; a run stopped by an error keeps
+the earlier report. A malformed row, or a file that cannot take the write, costs
+only estimates: the run goes on, with the report in memory.
 
 `add_items()` serializes and validates the batch before inserting all its rows
 in one transaction. The user input is committed before the first model request;
