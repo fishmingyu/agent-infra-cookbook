@@ -412,3 +412,12 @@ def test_model_steps_example_automatically_associates_the_last_response_without_
         'restored answer: Measured 42 samples.\n'
         'history after recovery: user, assistant, tool, assistant\n'
         'model steps: known, known\nshared spent: 14\n')
+
+
+def test_context_recovery_example_reopens_fallback_at_the_transcript_occurrence(capsys):
+    from importlib import import_module
+    import_module('examples.42_context_recovery').main()
+    assert capsys.readouterr().out == (
+        'model dispatches: 6\nprefix dispatches: 1\ntranscript dispatches: 1\npage reads: a, b, c\n'
+        'resumed summary usage: 15\nresumed generation usage: 20010\nshared spent: 66065\n'
+        'answer: All three pages checked.\n')

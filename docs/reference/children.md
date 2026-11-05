@@ -181,6 +181,12 @@ callback failures. Durable outcome storage must be a commit boundary.
 
 ## Scope and evidence
 
+An activation owns one accepted input. An `inputs` callback selects request-time
+steering; its idle selector is left untouched. Admit a question after the final
+answer with `send(child, request_id, prompt)`. Its separate input id keeps the
+saved conversation answer, outcome and eventual reply attached to that question.
+Ordinary Agent runs retain their inline steering/follow-up contract.
+
 The membership/activation separation is informed by the pinned
 [DSH subagent contract](https://github.com/deepseek-ai/deepseek-harness/blob/8bd073392eef6f54e921a093b95076248eb08cbb/docs/subsystems/subagent.md).
 This is a host-driven Python journal, without DSH's manager, tree-wide messaging,
@@ -192,8 +198,11 @@ same-child contention, ordered follow-ups, parent save failure, save-before-ack
 restart, exact approvals, consent revocation, bounded reconciliation, stale
 outcome fencing, atomic storage failure and a parent dispatching through tools.
 
-Missing pieces remain explicit: descendant ownership trees, automatic dispatch,
-cross-host leases, durable steering into active runs, migrations, exact request
-reconstruction and lost model-attempt accounting. A client can independently use
-a shared budget observer; child recovery never resolves unknown budget receipts.
-No Python thread is restored.
+The [model-step journal](model-steps.md) associates retained output with actual
+accepted inputs. Its opt-in [context checkpoints](context-recovery.md) preserve
+foreground prefix/fallback decisions and the input's turn budget. The separate
+[request journal](request-evidence.md) reconstructs frozen wire bodies.
+Owned descendant trees remain in PR #46; cross-host leases, background work,
+arbitrary hook state and migrations still need their own contracts. A client can
+use a shared budget observer; child recovery never resolves unknown receipts or
+recreates a Python thread.

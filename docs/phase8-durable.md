@@ -228,3 +228,23 @@ existing tool checkpoint still owns partial batches and interrupted effects;
 the budget still owns uncertain usage. This is durable input continuation,
 with explicit limits on scheduler and context-control reconstruction described
 in the reference, rather than arbitrary stack restoration.
+
+## Which runtime decision was interrupted?
+
+Enable [foreground context checkpoints](reference/context-recovery.md) before
+the input's first activation with `ModelJournal(..., runtime_control=True)`.
+They preserve prefix/transcript fallback, reported size, selected schemas,
+windows and the accepted input's generation-turn allowance. A prepared request
+is validated before compaction can move it to another history point; new
+steering/inbox entries wait until that prepared result is consumed.
+
+`uv run python -m examples.42_context_recovery` demonstrates reopening a known
+transcript after its logical-step write fails. Restoring this state neither
+settles an unknown token reservation nor repeats an unsafe missing tool result.
+The control reference distinguishes logical turns, current Run metrics and
+physical model attempts, and describes the version-two model store.
+
+Use the [recovery experiment](../book/learn/context-recovery.html) to trace the
+same failure across the model/control transaction and the separate response,
+history and accounting stores. Then change the current request or provider
+window and predict why restoration holds without a fresh dispatch.
