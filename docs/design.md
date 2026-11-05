@@ -131,6 +131,17 @@ actual progress or uses the task's bounded original/current recovery contract.
 Opening, wake and inspection never run or recover phases. Cancellation commits
 intent before signalling, while local close only signals/joins invocations.
 
+[Durable summary jobs](reference/compaction-jobs.md) compose these mechanisms
+in the extension layer. Workers receive a frozen source snapshot, plan and
+prepared prefix/transcript requests, and own separate child/model records. The job store
+commits the actual child/input binding before model activation. Publication runs
+on the source Session's coordinating thread; the context-layer receipt protocol
+commits a typed marker and its source-bound disposition together. The enclosing
+task checkpoint remains separate. A task write fence serializes publication
+against cancellation; known source receipts can be collected after task recovery
+without another model request. Arbitrary hook state and the automatic background
+compaction adapter remain separate work.
+
 The [child journal](reference/children.md) separates persistent membership from
 each activation. Accepted inputs queue before host dispatch. Each activation
 uses its `DurableSession`; its outcome and parent outbox entry commit together
@@ -299,6 +310,7 @@ transaction, and neither replays a failed audit write automatically.
 | Restore foreground context decisions | `ModelJournal(..., runtime_control=True)` before the first activation | Persist prefix/fallback and logical turn state; revalidate current policy, window and history; keep response, tool and accounting boundaries independent |
 | Resume a scheduled task phase | `DurableTasks`, host-installed `Workflow`, `Continue` and `Complete` | Persist phase state and deadline; explicit one-phase advance, bounded safe recovery and revision-fenced host reconciliation; no timer daemon or child ownership |
 | Dispatch background phases with durable capacity | `PhaseScheduler`, a fresh `open_tasks(cancel)` factory, `poll` and `wake` | Reserve before dispatch; bind the actual running claim with a task-side token; retain cold slots until explicit stopped-owner reconciliation; keep external effects and model spend independent |
+| Schedule durable summaries and publish on the source owner | `CompactionJobs.prepare/poll/recover/apply`, source publication protocol | Freeze both stages and actual child/input ownership; retain known model evidence; atomically commit source marker plus receipt under a task cancellation fence; preserve independent accounting |
 | Reconstruct final model request bodies | `RequestJournal.observer(...)` as a supported client's `on_attempt` | Persist body and attempt evidence before dispatch; keep physical retries in a logical series; separate transport facts from usage validation and recover without replay |
 | Preserve native decision results | `DecisionJournal`, `DecisionDefinition` and native complete-body capture | Freeze input/taxonomy; save raw response before observers; recover under a revision fence without replaying known outputs; keep usage reconciliation and tool authority separate |
 | Persist a child's accepted work and results | `ChildJournal`, `ChildDefinition`, bounded host dispatch, `inbox(parent_session)` | Stable membership, ordered inputs and one active input per child; conservative recovery and revisioned outcomes; acknowledge outbox ids after durable parent storage |
@@ -341,6 +353,7 @@ start a child run with its own hooks and record when background orchestration is
 | Shared allowance | SQLite scope, atomic pre-dispatch reservations, cumulative usage lower bounds and revision-fenced host reconciliation; [budget.py](../agent/ext/budget.py) |
 | Response evidence | Outermost model observer; raw JSON/timed SSE before parsing; whole-payload and extent checks, complete-only exact-request offline replay, independent accounting and explicit stopped-owner revision recovery; [responses.py](../agent/ext/responses.py) |
 | Model-step continuation | Child/input and actual-Session binding, full-history/purpose identity, physical response linkage and explicit bounded recovery; reuse known output through current guards, keep tool checkpoints/accounting independent; [model_steps.py](../agent/ext/model_steps.py) |
+| Durable summary publication | Frozen source/model requests, committed child/input binding, coordinator-only source publication and atomic source disposition; the final task checkpoint and physical accounting remain separate; [compaction_jobs.py](../agent/ext/compaction_jobs.py) |
 
 The [trace journal](reference/tracing.md) owns durable span identities, bounded
 parent carriers and shared-work links. Its admission wrappers use a new-input-only

@@ -49,6 +49,24 @@ def allow_model_publication(models):
     with sqlite3.connect(models.path) as db: db.execute('DROP TRIGGER stop')
 
 
+def test_known_response_inspection_checks_the_actual_physical_binding_without_dispatch(tmp_path):
+    calls = []
+    children, responses, models = journals(tmp_path, ScriptedClient(
+        lambda **kwargs: calls.append('model') or response_record_chat()))
+    child = children.admit('one', 'reader', 'Count the first samples')['id']
+    assert activate(models, children, child)['status'] == 'completed'
+    [step] = models.steps(children, child)
+    assert models.known_response(step['id']) == responses.get(step['response_id'])
+    other = children.admit('two', 'reader', 'Count the other samples')['id']
+    assert activate(models, children, other)['status'] == 'completed'
+    [other_step] = models.steps(children, other)
+    with sqlite3.connect(models.path) as db:
+        db.execute('UPDATE model_attempts SET response_id=? WHERE step=?', (other_step['response_id'], step['id']))
+    with pytest.raises(ValueError, match='does not match'):
+        models.known_response(step['id'])
+    assert calls == ['model', 'model']
+
+
 def test_known_response_is_automatically_associated_after_step_publication_failure(tmp_path):
     calls = []
     ledger = TokenLedger(tmp_path / 'tokens.sqlite', 'root', 1000)

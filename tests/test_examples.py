@@ -429,3 +429,12 @@ def test_background_phase_recovery_reuses_the_saved_child_answer_and_persists_it
     assert capsys.readouterr().out == (
         'initial workers: 2\nrecovered phase: ready\npersisted wake: 110.0\nsleeping worker slots: 0\n'
         'physical model dispatches: 2\nshared spent: 14\nanswers: a=42 samples, b=42 samples\n')
+
+
+def test_durable_background_summary_recovers_publication_without_repeating_its_prefix(capsys):
+    from importlib import import_module
+    import_module('examples.44_compaction_jobs').main()
+    assert capsys.readouterr().out == (
+        'physical dispatch order: prefix, foreground, transcript\nforeground answer: 42 samples\n'
+        'summary usage: 14\nforeground usage: 7\nshared spent: 21\npublished markers: 1\n'
+        'retained later entries: 2\n')

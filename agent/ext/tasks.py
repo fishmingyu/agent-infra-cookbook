@@ -13,6 +13,7 @@ checkpoint writes but cannot roll back a handler's external action or restore it
 """
 
 from dataclasses import dataclass, field
+from contextlib import contextmanager
 import json
 import math
 from pathlib import Path
@@ -85,9 +86,15 @@ class DurableTasks:
         try:
             self._db.execute('PRAGMA journal_mode = WAL')
             self._db.execute('PRAGMA synchronous = FULL')
-            if self._db.execute('PRAGMA user_version').fetchone()[0] not in (0, 1):
+            version = self._db.execute('PRAGMA user_version').fetchone()[0]
+            if version not in (0, 1):
                 raise ValueError('unsupported task database version')
-            self._db.executescript('''
+            tables = {row[0] for row in self._db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            owner = (self._db.execute('SELECT id FROM phase_identity WHERE singleton=1').fetchone()
+                     if 'phase_identity' in tables else None)
+            if (version == 0 or owner is None
+                    or not {'phase_tasks', 'phase_events', 'phase_identity', 'phase_invocations'} <= tables):
+                schema = '''
                 CREATE TABLE IF NOT EXISTS phase_tasks (
                     id TEXT PRIMARY KEY, admission TEXT NOT NULL, workflow TEXT NOT NULL, version INTEGER NOT NULL,
                     phase TEXT NOT NULL, state TEXT NOT NULL, status TEXT NOT NULL,
@@ -101,11 +108,16 @@ class DurableTasks:
                 CREATE TABLE IF NOT EXISTS phase_invocations (
                     task TEXT NOT NULL, revision INTEGER NOT NULL, invocation TEXT,
                     PRIMARY KEY(task,revision));
-                PRAGMA user_version = 1;
-            ''')
-            with self._db:
-                self._db.execute('INSERT OR IGNORE INTO phase_identity VALUES (1,?)', (uuid.uuid4().hex,))
-            self.journal_id = self._db.execute('SELECT id FROM phase_identity WHERE singleton=1').fetchone()[0]
+                '''
+                with self._db:
+                    self._db.execute('BEGIN IMMEDIATE')
+                    for statement in schema.split(';'):
+                        if statement.strip():
+                            self._db.execute(statement)
+                    self._db.execute('INSERT OR IGNORE INTO phase_identity VALUES (1,?)', (uuid.uuid4().hex,))
+                    self._db.execute('PRAGMA user_version = 1')
+            owner = self._db.execute('SELECT id FROM phase_identity WHERE singleton=1').fetchone()
+            self.journal_id = owner[0] if owner is not None else None
             if (not isinstance(self.journal_id, str) or len(self.journal_id) != 32
                     or any(c not in '0123456789abcdef' for c in self.journal_id)):
                 raise ValueError('invalid task journal identity')
@@ -271,7 +283,7 @@ class DurableTasks:
             self._save(running, after, after['status'])
         return self.get(task_id)
 
-    def recover(self, task_id, revision, *, actor: str, reason: str) -> dict:
+    def recover(self, task_id, revision, *, actor: str, reason: str, allow_replay=True) -> dict:
         """After stopping the old owner, fence a running attempt and either retry or retain uncertainty.
 
         Both original and currently installed replay consent are required, as is an attempt below the limit.
@@ -283,7 +295,7 @@ class DurableTasks:
             task = self.get(task_id)
             if task['status'] != 'running' or task['revision'] != revision:
                 raise ValueError('recovery requires the current running revision')
-            safe = self._replay_safe(task) and task['attempts'] < self.max_attempts
+            safe = allow_replay and self._replay_safe(task) and task['attempts'] < self.max_attempts
             after = dict(task, status='ready' if safe else 'uncertain')
             self._save(task, after, 'recovered' if safe else 'uncertain', actor, reason)
         return self.get(task_id)
@@ -299,7 +311,39 @@ class DurableTasks:
             self._save(task, self._transition(task, outcome), 'resolved', actor, reason)
         return self.get(task_id)
 
-    def cancel(self, task_id, revision, *, actor: str, reason: str) -> dict:
+    def retry(self, task_id, revision, *, actor: str, reason: str) -> dict:
+        """Requeue an uncertain replay-safe phase without resetting its started-attempt count.
+
+        The stopped owner and underlying effects must already be reconciled. Original/current phase consent
+        and the current attempt limit still apply. This grant invokes no handler or external retry itself.
+        """
+        self._actor(actor, reason)
+        with self._db:
+            self._db.execute('BEGIN IMMEDIATE')
+            task = self.get(task_id)
+            if (task['status'] != 'uncertain' or task['revision'] != revision
+                    or not self._replay_safe(task) or task['attempts'] >= self.max_attempts):
+                raise ValueError('retry requires a current uncertain replay-safe phase below its attempt limit')
+            self._save(task, dict(task, status='ready'), 'host_retry', actor, reason)
+        return self.get(task_id)
+
+    @contextmanager
+    def guard_running(self, task_id, revision, *, invocation_id):
+        """Hold the task's write fence during a short external publication; write no task checkpoint.
+
+        The exact running revision/token must still own it. Cancellation cannot commit until the guard
+        exits. The callback must not advance/cancel this task or dispatch model/tools while holding it.
+        Its external commit and the task's later checkpoint remain separate transactions.
+        """
+        with self._db:
+            self._db.execute('BEGIN IMMEDIATE')
+            task = self.get(task_id)
+            if (task['status'] != 'running' or task['revision'] != revision
+                    or self.invocation(task_id, revision) != invocation_id):
+                raise ValueError('the publication no longer owns its running task invocation')
+            yield task
+
+    def cancel(self, task_id, revision, *, actor: str, reason: str, before_commit=None) -> dict:
         """Fence further progress; the host must separately stop and reconcile any active external work."""
         self._actor(actor, reason)
         with self._db:
@@ -307,6 +351,8 @@ class DurableTasks:
             task = self.get(task_id)
             if task['revision'] != revision or task['status'] in ('completed', 'cancelled'):
                 raise ValueError('cancellation requires a current nonterminal revision')
+            if before_commit is not None:
+                before_commit(_read(_json(task)))
             self._save(task, dict(task, status='cancelled', until=None), 'cancel_requested', actor, reason)
         return self.get(task_id)
 

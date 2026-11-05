@@ -119,7 +119,11 @@ or benchmark parity. Pi's automatic restart, migrations, ownership traversal and
 abort handlers have broader contracts than this explicit Python host scheduler.
 
 The existing `Agent.compact_while_running` remains a process-local Session
-operation. This scheduler supplies durable phase ownership for background work;
-automatic durable background compaction still needs a frozen summary job and
-its source-bound publication receipt. Arbitrary hooks, native provider adapters,
+operation. This scheduler supplies durable phase ownership for background work.
+[Durable summary jobs](compaction-jobs.md) add frozen requests and source-bound
+publication receipts; their automatic runtime adapter remains separate work.
+`eligible(task)` may reserve phases for coordinator-only handling; `poll` and
+worker claim both check it, and `wake` exposes `host_policy` for blocked phases.
+`reconcile(..., allow_replay=False)` can retain task uncertainty while releasing
+a stopped slot, without granting a nested model retry. Arbitrary hooks, native provider adapters,
 cross-host ownership and equal-budget swarm/live-model evaluations remain open.

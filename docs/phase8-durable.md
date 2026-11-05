@@ -249,6 +249,27 @@ same failure across the model/control transaction and the separate response,
 history and accounting stores. Then change the current request or provider
 window and predict why restoration holds without a fresh dispatch.
 
+## Can a background summary outlive its Future?
+
+[Durable summary jobs](reference/compaction-jobs.md) freeze source identity,
+complete history, plan and prepared prefix/transcript requests before scheduling.
+The worker owns a separate child input. The foreground Session stays on its
+coordinating thread; later complete batches remain in the published marker's
+retained tail. The source commits the marker and receipt together, while the
+job's completion checkpoint remains independently recoverable.
+
+Run `uv run python -m examples.44_compaction_jobs`. A foreground answer finishes
+during the background prefix request. After prefix refusal, the frozen transcript
+produces a useful summary; a real SQLite failure then loses task completion
+after publication. Recovery keeps one marker and makes no additional model call.
+Unknown paid output stays held, and cancellation cannot erase an already committed
+source disposition. This supplies explicit background jobs; automatically wiring
+them into `Agent.compact_while_running` remains a separate adapter.
+
+Use the [background summary experiment](../book/learn/compaction-jobs.html) to
+predict the continuation, then inspect its source/job/model owners. Its 40
+records come from actual public offline journals and real SQLite failures.
+
 ## Does a sleeping phase need a sleeping worker?
 
 The [phase scheduler](reference/phase-scheduler.md) persists worker reservations,

@@ -80,6 +80,13 @@ class ModelJournal:
                 db.execute('INSERT INTO model_owner VALUES (?, ?, ?)', expected)
             elif tuple(owner) != expected:
                 raise ValueError('model steps belong to another scope or response store')
+            db.execute('''CREATE TABLE IF NOT EXISTS model_identity (
+                singleton INTEGER PRIMARY KEY CHECK(singleton=1), id TEXT NOT NULL)''')
+            db.execute('INSERT OR IGNORE INTO model_identity VALUES (1,?)', (uuid4().hex,))
+            self.journal_id = db.execute('SELECT id FROM model_identity WHERE singleton=1').fetchone()[0]
+            if (not isinstance(self.journal_id, str) or len(self.journal_id) != 32
+                    or any(c not in '0123456789abcdef' for c in self.journal_id)):
+                raise ValueError('invalid model journal identity')
             db.execute('''CREATE TABLE IF NOT EXISTS model_steps (
                 id TEXT PRIMARY KEY, owner TEXT NOT NULL, purpose TEXT NOT NULL, point TEXT NOT NULL,
                 history TEXT NOT NULL, ordinal INTEGER NOT NULL, request TEXT NOT NULL, request_digest TEXT NOT NULL,
@@ -195,6 +202,21 @@ class ModelJournal:
                 if identity[:2] == [children.journal_id, child] and (input_id is None or identity[2] == input_id):
                     ids.append(id)
         return [self.get(id) for id in ids]
+
+    def known_response(self, id) -> dict | None:
+        """Passively read a known step's checked physical binding; unknown work returns None.
+
+        Validate its latest logical attempt, complete response, frozen body and declared route/policy.
+        No client, recovery, replay, tool authority or accounting action is performed by this inspection.
+        """
+        step = self.get(id)
+        if step['state'] != 'known':
+            return None
+        _, response = self._last(step)
+        if (response is None or response['id'] != step['response_id'] or not response['complete']
+                or response['state'] not in ('closed', 'recovered')):
+            raise ValueError('known model output does not match its complete physical binding')
+        return response
 
     def events(self, id) -> list[dict]:
         """Committed logical transitions and explicit host recovery provenance."""

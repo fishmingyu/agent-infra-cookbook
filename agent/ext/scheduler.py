@@ -9,6 +9,7 @@ One coordinating host owns a scope. No lease, Python stack, credential or extern
 
 from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import contextmanager
+from copy import deepcopy
 from hashlib import sha256
 import json
 import math
@@ -61,10 +62,11 @@ class PhaseScheduler:
     not fabricated handler results. Scheduler errors do not augment exceptions with state.
     """
 
-    def __init__(self, path, open_tasks, *, scope, workers=2):
+    def __init__(self, path, open_tasks, *, scope, workers=2, eligible=None):
         if not isinstance(scope, str) or not scope.strip() or type(workers) is not int or workers < 1:
             raise ValueError('scheduler needs a nonempty scope and a positive worker capacity')
         self.path, self.open_tasks, self.scope, self.workers = Path(path), open_tasks, scope, workers
+        self.eligible = eligible
         self.lock, self.pending, self.closed, self.pool = RLock(), {}, False, None
         with open_tasks(Event()) as tasks:
             self.journal_id = tasks.journal_id
@@ -182,6 +184,9 @@ class PhaseScheduler:
             return 'missing_phase'
         return None
 
+    def _allowed(self, task):
+        return self.eligible is None or self.eligible(deepcopy(task))
+
     def poll(self):
         """Reserve available slots and start exact eligible phases; return their admitted snapshots."""
         with self.lock:
@@ -196,7 +201,7 @@ class PhaseScheduler:
             with self._tasks() as tasks:
                 candidates = [tasks.get(id) for id in tasks.ready()]
                 candidates = [task for task in candidates if self._blocked(tasks, task) is None
-                              and task['id'] not in setup_failures]
+                              and task['id'] not in setup_failures and self._allowed(task)]
             admitted = []
             for task in candidates:
                 before, id = _point(task), uuid.uuid4().hex
@@ -236,7 +241,7 @@ class PhaseScheduler:
         try:
             with self._tasks(cancel) as tasks:
                 try:
-                    if not cancel.is_set():
+                    if not cancel.is_set() and self._allowed(tasks.get(item['task'])):
                         tasks.advance(item['task'], expected_revision=item['before']['revision'],
                                       invocation_id=item['id'])
                 finally:
@@ -295,6 +300,8 @@ class PhaseScheduler:
                         continue
                     reason = ('worker_setup' if task['id'] in setup_failures else
                               'uncertain' if task['status'] == 'uncertain' else self._blocked(tasks, task))
+                    if reason is None and not self._allowed(task):
+                        reason = 'host_policy'
                     if reason:
                         blocked.append({'task': task['id'], 'reason': reason})
                     elif task['id'] in active_tasks:
@@ -307,7 +314,7 @@ class PhaseScheduler:
                     'at': min(deadlines) if free > 0 and deadlines else None,
                     'blocked': blocked, 'recovery': recovery}
 
-    def reconcile(self, attempt, revision, *, actor, reason):
+    def reconcile(self, attempt, revision, *, actor, reason, allow_replay=True):
         """After stopping/joining the owner, reconcile the exact phase without dispatch or budget settlement."""
         if not isinstance(actor, str) or not actor.strip() or not isinstance(reason, str) or not reason.strip():
             raise ValueError('reconciliation needs host actor and reason')
@@ -330,16 +337,17 @@ class PhaseScheduler:
                             or any(current[key] != before[key] for key in
                                    ('workflow', 'version', 'phase', 'state_digest'))):
                         raise ValueError('another running phase does not belong to this reservation')
-                    task = tasks.recover(item['task'], task['revision'], actor=actor, reason=reason)
+                    task = tasks.recover(item['task'], task['revision'], actor=actor, reason=reason,
+                                         allow_replay=allow_replay)
                 checkpoint = _checkpoint(tasks, task)
             self._finish(item, 'reconciled', checkpoint, item['error'], actor=actor, reason=reason)
             return self.get(attempt)
 
-    def cancel(self, task, revision, *, actor, reason):
+    def cancel(self, task, revision, *, actor, reason, before_commit=None):
         """Commit durable task cancellation before signalling its local invocation; retain live capacity."""
         with self.lock:
             with self._tasks() as tasks:
-                result = tasks.cancel(task, revision, actor=actor, reason=reason)
+                result = tasks.cancel(task, revision, actor=actor, reason=reason, before_commit=before_commit)
             for id, (_, event) in self.pending.items():
                 if self.get(id)['task'] == task:
                     event.set()
