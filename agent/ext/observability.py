@@ -37,11 +37,14 @@ class Budget(Hook):
     A request costs the usage reported so far (responses and compaction summaries), plus its estimated input,
     plus its output limit: the request's own `max_tokens` or `max_completion_tokens` when set, else
     `reserve_output`, an estimate that a longer answer can exceed. The request is sent as it is, apart from the
-    model `choose(request)` returns; a configured `windows[model]` must hold the input and output limit too.
+    model `choose(request)` returns; a configured `windows[model]` must hold the input and output limit too, the
+    input as `run.context_ratio` and `run.context_offset` correct its estimate, since a session run knows it from
+    reported tokens. It sees what hooks before it added, so place it after any hook that adds to the request.
 
     Raises TokenBudgetExceeded before a request that does not fit. Raises ConfigError when the budget cannot be
     enforced: a response without reported usage, or a route to a model missing from `windows`. A summary request
-    is sent before hooks run, so it is counted once reported, not stopped in advance. A recovery request, which
+    is sent before hooks run, so it is counted once reported, not stopped in advance; one with no usage at all, as
+    when it is refused, counts for nothing. A recovery request, which
     only finishes a recorded tool batch, is not checked.
     """
 
@@ -58,7 +61,8 @@ class Budget(Hook):
         if request.recovery:
             return request
         spent = 0
-        for usage in [*request.run.usage, *getattr(request.run, 'compactions', [])]:
+        summaries = [usage for usage in getattr(request.run, 'compactions', []) if usage is not None]
+        for usage in [*request.run.usage, *summaries]:
             usage = usage or {}
             total = usage.get('total_tokens')
             if total is None and all(type(usage.get(k)) is int for k in ('prompt_tokens', 'completion_tokens')):
@@ -77,7 +81,8 @@ class Budget(Hook):
         if spent + size + output > self.max_tokens:
             raise TokenBudgetExceeded(f'the next request could exceed the token budget: {spent} reported, '
                                       f'about {size} input and {output} output, of {self.max_tokens}')
-        if self.windows and size + output > self.windows[model]:
+        fitted = round(size * request.run.context_ratio) + request.run.context_offset
+        if self.windows and fitted + output > self.windows[model]:
             raise TokenBudgetExceeded(f'the next request could exceed the window of {model}')
         request.run.audit.append({'kind': 'budget', 'model': model, 'reported_spent': spent,
                                   'estimated_input': size, 'reserved_output': output})

@@ -226,7 +226,8 @@ class CompactionPlan:
 
 
 def plan_compaction(items: list[dict], window: int | None = None, *,
-                    max_tokens: int | None = None, reserve_tokens: int = 0) -> CompactionPlan | None:
+                    max_tokens: int | None = None, reserve_tokens: int = 0,
+                    ratio: float = 1.0) -> CompactionPlan | None:
     """Plan a summary of the older part of `items`; None when there is nothing to summarize or no room.
 
     When the window is known and the summary request would not leave room for the
@@ -234,6 +235,8 @@ def plan_compaction(items: list[dict], window: int | None = None, *,
     summary and a repeated request stay. Stored history is never changed.
     The summary must also leave room for the kept view and `reserve_tokens`
     (the system prompt, tool definitions and the next request's output cap).
+    Whether these fit the window is judged with estimates scaled by `ratio`, the
+    caller's reported tokens per estimated token; the keep budgets stay in estimates.
     """
     view, synthetic = _view(items, window)
     last = next((item for item in reversed(items) if item['role'] not in ('compaction', 'branch_summary')), None)
@@ -244,7 +247,7 @@ def plan_compaction(items: list[dict], window: int | None = None, *,
     room = SUMMARY_MAX_TOKENS
     if window:
         marker = {"role": "compaction", "summary": "", "keep": len(view) - split}
-        room = window - reserve_tokens - estimate_tokens(model_view([*items, marker], window))
+        room = window - reserve_tokens - round(estimate_tokens(model_view([*items, marker], window)) * ratio)
         if room <= 0 or (max_tokens is not None and max_tokens > room):
             return None
     first, rest = view[:min(synthetic, split)], view[min(synthetic, split):split]
@@ -263,7 +266,7 @@ def plan_compaction(items: list[dict], window: int | None = None, *,
         note = f"[... {omitted} earlier messages left out so that this request fits ...]" if omitted else ""
         sizes = [size for size in (head_size, _json_size(note) - 2, suffix[omitted]) if size]
         size = fixed + sum(sizes) + 4 * max(0, len(sizes) - 1)
-        tokens = -(-size // BYTES_PER_TOKEN)
+        tokens = round(-(-size // BYTES_PER_TOKEN) * ratio)
         if max_tokens is not None:  # the caller's cap must fit as it is
             fits = not window or tokens + max_tokens <= window
             cap = None
