@@ -131,6 +131,18 @@ actual progress or uses the task's bounded original/current recovery contract.
 Opening, wake and inspection never run or recover phases. Cancellation commits
 intent before signalling, while local close only signals/joins invocations.
 
+[Owned dependency waits](reference/dependency-waits.md) extend the same phase
+journal with immutable admitted parent edges, parked wait sets, checked
+invocation-end evidence and held terminal outcomes. Waits release their handler;
+the scheduler's explicit poll publishes settled selections before dispatch.
+The selection and next ready checkpoint share one task transaction. Cancellation
+alone is not settlement: actual invocation ends and owned descendants must join.
+An owner-aware cycle check includes both wait and live child edges. `TaskGraph`
+uses its caller's task transaction and read/save hooks; it invokes no handler.
+The `ChildTask` bridge binds real accepted child/model inputs through public
+APIs. Those component journals, phase claims, capacity and spend remain separate;
+this does not restore a complete mixed-journal graph or provide cross-host work.
+
 [Durable summary jobs](reference/compaction-jobs.md) compose these mechanisms
 in the extension layer. Workers receive a frozen source snapshot, plan and
 prepared prefix/transcript requests, and own separate child/model records. The job store
@@ -318,7 +330,8 @@ transaction, and neither replays a failed audit write automatically.
 | Recover durable tools | `DurableSession.submit(request_id, prompt)`, then `resume(agent)` | Journal intent and checked results; reuse cached output, retry only replay-safe attempts; preserve input admission and whole history atomically; one owner, no external exactly-once guarantee |
 | Associate model results with an interrupted input | `ModelJournal.activate_child(...)`, then explicit `recover_child(...)` after stopping the owner | Bind actual Session, full-history point and purpose; freeze body/route/policy; retain bounded physical identities and existing observers; hold unknown work without resolving spend or tool authority |
 | Restore foreground context decisions | `ModelJournal(..., runtime_control=True)` before the first activation | Persist prefix/fallback and logical turn state; revalidate current policy, window and history; keep response, tool and accounting boundaries independent |
-| Resume a scheduled task phase | `DurableTasks`, host-installed `Workflow`, `Continue` and `Complete` | Persist phase state and deadline; explicit one-phase advance, bounded safe recovery and revision-fenced host reconciliation; no timer daemon or child ownership |
+| Resume a scheduled task phase | `DurableTasks`, host-installed `Workflow`, `Continue`, `Complete` and `Failed` | Persist phase state and deadline; explicit one-phase advance, bounded safe recovery and revision-fenced host reconciliation; no timer daemon |
+| Wait for owned or external task dependencies | `submit(owner=...)`, `Wait`, `wait_record`, `reconcile_dependencies`; optional `ChildTask` bridge | Immutable owner edges, exact selected outcomes, owner-aware cycle refusal, held parent results and checked cancellation joins; component recovery and paid attempts remain independent |
 | Dispatch background phases with durable capacity | `PhaseScheduler`, a fresh `open_tasks(cancel)` factory, `poll` and `wake` | Reserve before dispatch; bind the actual running claim with a task-side token; retain cold slots until explicit stopped-owner reconciliation; keep external effects and model spend independent |
 | Schedule durable summaries and publish on the source owner | `CompactionJobs.prepare/poll/recover/apply`, source publication protocol | Freeze both stages and actual child/input ownership; retain known model evidence; atomically commit source marker plus receipt under a task cancellation fence; preserve independent accounting |
 | Reconstruct final model request bodies | `RequestJournal.observer(...)` as a supported client's `on_attempt` | Persist body and attempt evidence before dispatch; keep physical retries in a logical series; separate transport facts from usage validation and recover without replay |

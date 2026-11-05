@@ -12,6 +12,15 @@ from agent.model.client import ScriptedClient
 from examples._offline import arithmetic_chat, session_chat
 
 
+def test_dependency_wait_example_releases_its_only_worker_and_collects_actual_child_inputs(capsys):
+    from importlib import import_module
+    import_module('examples.46_dependency_waits').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'parent checkpoints: waiting, waiting, waiting, completed',
+        'reserved slots after each phase: 0, 0, 0, 0', 'distinct accepted child inputs: 2',
+        'physical model requests: 2', 'shared spent: 14', 'answers: 42 samples; 42 samples']
+
+
 def test_automatic_summary_example_uses_runtime_thresholds_and_collects_one_owned_job(capsys):
     from importlib import import_module
     import_module('examples.45_automatic_summaries').main()
