@@ -123,9 +123,14 @@ idle selector remains unconsumed. This keeps the conversation answer, activation
 outcome and reply destination attached to the same input.
 
 Ordinary clients and non-checkpointed sessions keep their existing behavior.
-The first implementation targets foreground durable child inputs. A root can
-be expressed as a host-owned child input. Background workers, arbitrary Python
-hook state, execution stacks, environment restoration and cross-host scheduling
+A root can be expressed as a host-owned child input. The optional
+[automatic summary driver](automatic-durable-summaries.md) adds version-two
+control state: its frozen driver configuration, actual source/job handle and
+reports-consumed flag commit before background dispatch and source publication.
+The source receipt can close a lost foreground checkpoint only for that owned
+artifact, after any prepared request or tool batch has finished. Original
+version-one foreground states retain their meaning. Arbitrary Python hook
+state, execution stacks, environment restoration and cross-host scheduling
 retain separate ownership contracts; this checkpoint does not recreate them.
 
 `max_control_bytes` bounds each complete snapshot envelope and its configuration.

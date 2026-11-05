@@ -170,7 +170,11 @@ refused is compacted at once, the wait this option avoids. Runs with
 `compact_after_run=False`, which subagents and evaluation trials use on a session nothing keeps, compact as
 without the option, so that no summary is paid for and dropped. A summary's
 usage is reported on the run that stores or discards it, which can be a later
-run than the one that started it.
+run than the one that started it. The optional
+[durable summary adapter](reference/automatic-durable-summaries.md) retains
+its frozen jobs beyond that Session's lifetime, so background work during
+`compact_after_run=False` runs is supported there too. That flag still skips
+the final compaction check. The default transient mode keeps the behavior above.
 
 Between runs nothing stores a finished summary on its own: the agent is a
 library, and only the thread that uses the session may write to it. Call

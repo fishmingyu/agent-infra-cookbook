@@ -139,8 +139,18 @@ on the source Session's coordinating thread; the context-layer receipt protocol
 commits a typed marker and its source-bound disposition together. The enclosing
 task checkpoint remains separate. A task write fence serializes publication
 against cancellation; known source receipts can be collected after task recovery
-without another model request. Arbitrary hook state and the automatic background
-compaction adapter remain separate work.
+without another model request. The optional [automatic adapter](reference/automatic-durable-summaries.md)
+connects Agent thresholds through the context-layer `SummaryDriver` protocol.
+The runtime freezes its actual plan/prefix, records a handle before scheduling,
+and collects on the source thread. Version-two model control preserves that
+handle and report-consumption state; only an exact owned source receipt can
+close the publication/control gap. Prepared generations and pending tool batches
+retain their original history point. Arbitrary hook state remains separate work.
+
+`CompactionJobs.jobs()` discovers checked admissions in order, including
+terminal outcomes, without running current clients/guards or recovering work.
+A host selects the actual source identity before using guarded continuation;
+matching text or a saved result does not grant source publication authority.
 
 The [child journal](reference/children.md) separates persistent membership from
 each activation. Accepted inputs queue before host dispatch. Each activation
@@ -354,6 +364,7 @@ start a child run with its own hooks and record when background orchestration is
 | Response evidence | Outermost model observer; raw JSON/timed SSE before parsing; whole-payload and extent checks, complete-only exact-request offline replay, independent accounting and explicit stopped-owner revision recovery; [responses.py](../agent/ext/responses.py) |
 | Model-step continuation | Child/input and actual-Session binding, full-history/purpose identity, physical response linkage and explicit bounded recovery; reuse known output through current guards, keep tool checkpoints/accounting independent; [model_steps.py](../agent/ext/model_steps.py) |
 | Durable summary publication | Frozen source/model requests, committed child/input binding, coordinator-only source publication and atomic source disposition; the final task checkpoint and physical accounting remain separate; [compaction_jobs.py](../agent/ext/compaction_jobs.py) |
+| Automatic durable summaries | `SummaryDriver` binds runtime thresholds to independently owned jobs; versioned model control saves handles before scheduling and reports before publication; [background.py](../agent/ext/background.py) |
 
 The [trace journal](reference/tracing.md) owns durable span identities, bounded
 parent carriers and shared-work links. Its admission wrappers use a new-input-only

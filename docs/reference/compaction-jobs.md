@@ -54,6 +54,13 @@ establishes prefix eligibility. An oversized prefix selects the transcript
 without dispatching the prefix. Planning uses the existing estimates rather
 than a provider tokenizer.
 
+New version-two jobs preserve each prepared body's model: `model=` selects the
+transcript fallback, while an eligible `prefix_body` can retain a different
+hook-selected model. `client_factory(spec, stage)` must configure the current
+client for `spec['bodies'][stage]['model']`. The worker's Agent and its frozen
+request use that same stage model. Version-one admissions retain their original
+single-model requirement and are read without rewriting their source or bodies.
+
 Preparation binds a caller request id to one source storage identity and a
 complete frozen snapshot. The identity includes the physical database path,
 store id, backend and conversation/branch id. A different conversation with the
@@ -69,6 +76,14 @@ actual child and immutable input identity for that stage. A missing promised
 child, an old child-only archive or a replaced journal holds continuation.
 Protect and back up the composed stores together; this is not an atomic backup
 protocol across independently restored databases.
+
+`jobs()` passively discovers every checked job in admission order, including
+terminal outcomes. It does not configure a client, call a guard, publish on a
+source or advance another ready stage. The returned copies retain the original
+source and request identities even when the current route or policy differs;
+that read grants no permission to continue. A resumed host must select by actual
+source ownership and use the current guarded continuation APIs. Missing or
+corrupt component ownership still fails closed.
 
 Workers execute only prefix or transcript phases. A summary child can send one
 frozen model request and cannot execute tools, including tool calls returned by

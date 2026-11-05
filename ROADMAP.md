@@ -133,7 +133,9 @@ the target composition without claiming it already exists.
 - [x] [Dispatch background phases with durable capacity and invocation ownership](docs/reference/phase-scheduler.md), with real process exits and an eight-condition replay; review branch
 - [x] [Frozen durable background summary jobs and source-bound publication receipts](docs/reference/compaction-jobs.md), with independent model recovery, atomic source disposition and real process exits; local verification branch
 - [x] [Interactive durable summary recovery](book/learn/compaction-jobs.html): 11 conditions, 40 public-runtime records, source/job/model figures and independent spend; local verification branch
-- [ ] Wire durable summary jobs into automatic runtime compaction; reconstruct arbitrary hook and remaining ownership-graph scheduler state
+- [x] [Automatic durable runtime summaries](docs/reference/automatic-durable-summaries.md): Agent thresholds, original foreground turn budgets, exact source receipts and atomic unhelpful decisions; review branch
+- [x] [Interactive automatic summary decisions](book/learn/automatic-summaries.html): six conditions, 52 public-runtime records, independent foreground/summary owners and exportable mechanism figures; review branch
+- [ ] Reconstruct arbitrary hook and remaining ownership-graph scheduler state
 - [x] [Correlate parent/child/retry traces across processes](docs/reference/tracing.md), with bounded carriers, persisted admission parents, exact request receipts and links for shared work
 - [x] [Add branch-aware context](docs/reference/branches.md), typed handoff provenance and an interactive runtime-derived replay
 - [x] [Separate durable steering/follow-up admission](docs/reference/interactive-inputs.md), with request/idle delivery points, immutable selection and history receipt recovery

@@ -3,6 +3,7 @@
 from copy import deepcopy
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from hashlib import sha256
 import json
 import sqlite3
 import subprocess
@@ -12,9 +13,11 @@ from threading import Event, current_thread, main_thread
 import pytest
 
 from agent import JSONSession, SQLiteSession, ScriptedClient
+from agent.context.compaction import plan_compaction
 from agent.errors import APIConnectionError, ConfigError
 from agent.ext.compaction_jobs import CompactionJobs
 from agent.ext.budget import TokenLedger
+from agent.ext.tasks import Complete, DurableTasks, Workflow
 from agent.messages import notice
 
 
@@ -109,6 +112,130 @@ def test_duplicate_id_uses_original_snapshot_but_rejects_changed_intent(tmp_path
             other.add_items(HISTORY)
             with pytest.raises(ValueError, match='different source or options'):
                 jobs.prepare('one', other, model='fixture', window=4000, temperature=0.2)
+
+
+def test_cold_discovery_keeps_owned_progress_and_does_not_dispatch_another_ready_job(tmp_path):
+    calls = []
+    def answer(**kwargs):
+        calls.append('model')
+        return reply()
+    with source(tmp_path) as session, open_jobs(tmp_path, answer, workers=1) as jobs:
+        jobs.prepare('one', session, model='fixture', window=4000)
+        jobs.prepare('two', session, model='fixture', window=4000)
+        first = run_stage(jobs)
+        listed = jobs.jobs()
+        assert [task['id'] for task in listed] == ['one', 'two']
+        assert listed[0] == first and listed[1]['phase'] == 'transcript' and listed[1]['status'] == 'ready'
+        assert calls == ['model'] and session.get_items() == HISTORY
+        listed[0]['state']['spec']['snapshot'][1]['content'] = 'caller changed its returned copy'
+        assert jobs.get('one') == first
+        jobs.apply('one', session)
+        expected = jobs.jobs()
+        assert expected[0]['status'] == 'completed' and expected[1]['status'] == 'ready'
+    def forbidden_factory(spec, stage):
+        pytest.fail('discovery must not configure a model client')
+    def forbidden_guard(event):
+        pytest.fail('discovery must not request new action authority')
+    with CompactionJobs(tmp_path / 'jobs', forbidden_factory, scope='experiment', target='changed route',
+                        policy_version='changed policy', workers=1, guard=forbidden_guard) as reopened:
+        assert reopened.jobs() == expected
+        assert calls == ['model']
+
+
+def test_frozen_admission_preserves_entries_that_arrived_after_the_runtime_planned_its_prefix(tmp_path):
+    sent = []
+    def answer(**body):
+        sent.append(deepcopy(body))
+        return reply()
+    with source(tmp_path) as session, open_jobs(tmp_path, answer) as jobs:
+        frozen = session.get_items()
+        plan = plan_compaction(frozen, 4000)
+        session.add_items([notice('Arrived after the runtime prepared its summary')])
+        admitted = jobs.prepare_frozen('one', session, snapshot=frozen, plan=plan,
+                                       model='fixture', window=4000)
+        assert admitted['state']['spec']['snapshot'] == frozen
+        frozen[1]['content'] = 'caller changed its copy'
+        assert run_stage(jobs)['phase'] == 'publish'
+        published = jobs.apply('one', session)['result']['publication']
+        assert published['marker']['added'] == 1 and published['marker']['keep'] == 2
+        assert sent[0]['messages'] == plan.prompt
+        assert 'Arrived after' not in sent[0]['messages'][-1]['content']
+
+
+@pytest.mark.parametrize('changed', ['history', 'marker', 'plan'])
+def test_invalid_frozen_admission_does_not_configure_or_dispatch_a_model(tmp_path, changed):
+    def forbidden(spec, stage):
+        pytest.fail('an invalid frozen input must fail before client construction')
+    with source(tmp_path) as session, CompactionJobs(tmp_path / 'jobs', forbidden, scope='lesson',
+                                                    target='fixture', policy_version='v1') as jobs:
+        frozen = session.get_items()
+        plan = plan_compaction(frozen, 4000)
+        if changed == 'history':
+            session.clear()
+            session.add_items([HISTORY[0], {'role': 'assistant', 'content': 'Changed evidence'}, HISTORY[2]])
+        elif changed == 'marker':
+            session.add_items([{'role': 'compaction', 'summary': 'A newer summary', 'keep': 1}])
+        else:
+            plan.prompt[-1]['content'] = 'A different plan'
+        with pytest.raises((ValueError, ConfigError), match='(source changed|frozen summary plan)'):
+            jobs.prepare_frozen('one', session, snapshot=frozen, plan=plan, model='fixture', window=4000)
+        assert jobs.jobs() == [] and jobs.responses.attempts() == []
+
+
+def test_prefix_routing_and_transcript_model_are_frozen_independently_across_reopen(tmp_path):
+    calls = []
+    def answer(messages, model, **params):
+        calls.append({'messages': deepcopy(messages), 'model': model, **deepcopy(params)})
+        return reply('No', refusal='Use the transcript') if model == 'routed-prefix' else reply()
+    prepared = prefix(model='routed-prefix', vendor={'opaque': ['preserve', 17]})
+    with source(tmp_path) as session:
+        with open_jobs(tmp_path, answer) as jobs:
+            frozen = jobs.prepare('one', session, model='fixture', window=4000, prefix_body=prepared)
+            assert frozen['state']['spec']['version'] == 2
+            expected = deepcopy(prepared)
+            prepared['model'] = 'later-caller-change'
+            prepared['vendor']['opaque'].append('later')
+            assert run_stage(jobs)['phase'] == 'transcript'
+            assert calls == [{key: value for key, value in expected.items() if key != 'stream'}]
+        with open_jobs(tmp_path, answer) as reopened:
+            assert reopened.get('one')['phase'] == 'transcript'
+            assert run_stage(reopened)['phase'] == 'publish'
+            assert [call['model'] for call in calls] == ['routed-prefix', 'fixture']
+            assert reopened.apply('one', session)['result']['status'] == 'published'
+            assert len(reopened.responses.attempts()) == 2
+
+
+@pytest.mark.parametrize('prefix_model', ['fixture', 'routed-prefix'])
+def test_version_one_single_model_admission_keeps_its_original_meaning(tmp_path, prefix_model):
+    calls = []
+    def answer(**kwargs):
+        calls.append('model')
+        return reply()
+    with source(tmp_path) as session, open_jobs(tmp_path, answer, workers=1) as jobs:
+        prepared = prefix(model=prefix_model)
+        template = jobs.prepare('template', session, model='fixture', window=4000, prefix_body=prepared)
+        jobs.cancel('template', template['revision'], actor='host', reason='only used to construct a legacy fixture')
+        state = deepcopy(template['state'])
+        spec = state['spec']
+        spec.update(version=1, job='legacy')
+        spec['digest'] = sha256(json.dumps({key: value for key, value in spec.items() if key != 'digest'},
+                                          sort_keys=True, ensure_ascii=True, allow_nan=False).encode()).hexdigest()
+        # A public task admission writes the original version-one JSON shape without a migration or model call.
+        phases = {name: lambda task: Complete(None) for name in ('prefix', 'transcript', 'publish')}
+        with DurableTasks(tmp_path / 'jobs' / 'jobs.sqlite', [Workflow(
+                'compaction', 1, phases, frozenset(phases))]) as legacy:
+            legacy.submit('legacy', 'compaction', 'prefix', state)
+        if prefix_model != 'fixture':
+            with pytest.raises(ValueError, match='model'):
+                jobs.get('legacy')
+            assert calls == [] and jobs.responses.attempts() == []
+            return
+        assert jobs.get('legacy')['state']['spec']['version'] == 1
+        assert run_stage(jobs, 'legacy')['phase'] == 'publish'
+        completed = jobs.apply('legacy', session)
+        assert completed['result']['status'] == 'published'
+        assert jobs.prepare('legacy', session, model='fixture', window=4000, prefix_body=prepared) == completed
+        assert jobs.get('legacy')['state']['spec']['version'] == 1
 
 
 @pytest.mark.parametrize('kind', ['refused', 'unfinished', 'empty', 'tool', 'invalid-json'])

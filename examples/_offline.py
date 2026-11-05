@@ -16,6 +16,25 @@ def response_record_chat(**kwargs):
                        'usage': {'prompt_tokens': 3, 'completion_tokens': 4, 'total_tokens': 7}})
 
 
+def automatic_summary_chat(messages, **options):
+    """An authored busy context, one real measurement and a short background summary; no timing claim."""
+    from agent.context.compaction import SUMMARY_PROMPT
+    if messages[0] == {'role': 'system', 'content': SUMMARY_PROMPT}:
+        message, prompt, completion = {'role': 'assistant', 'content': 'Short summary.'}, 300, 20
+    elif messages[-1]['role'] == 'tool':
+        message, prompt, completion = {'role': 'assistant', 'content': messages[-1]['content'] + ' samples.'}, 100, 5
+    elif messages[-1]['content'].startswith('old '):
+        message, prompt, completion = {'role': 'assistant', 'content': 'one ' * 200}, 800, 50
+    else:
+        message = {'role': 'assistant', 'content': None, 'tool_calls': [
+            {'id': 'measure', 'type': 'function', 'function': {'name': 'measure', 'arguments': '{}'}}]}
+        prompt, completion = 100, 5
+    return json.dumps({'choices': [{'message': message,
+                                   'finish_reason': 'tool_calls' if message.get('tool_calls') else 'stop'}],
+                       'usage': {'prompt_tokens': prompt, 'completion_tokens': completion,
+                                 'total_tokens': prompt + completion}})
+
+
 def model_step_chat(messages, **kwargs):
     """Measure once, then answer from the real tool result, including interrupted-effect feedback."""
     if messages[-1]['role'] == 'tool':

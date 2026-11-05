@@ -16,12 +16,13 @@ class ControlCheckpoint(Protocol):
     load's envelope contains state, pending_generation ({view, request} or None), pending_tool and sequence.
     """
 
-    def load(self, history: list[dict]) -> dict | None: ...
+    def identity(self) -> dict: ...
+    def load(self, history: list[dict], *, validate_background=None) -> dict | None: ...
     def save(self, history: list[dict], state: dict) -> None: ...
 
 
 def check_control_state(value: dict) -> dict:
-    """Validate a version-one control record read from storage; raise ValueError on unsupported or broken state."""
+    """Validate a version-one/two control record from storage; raise ValueError on unsupported or broken state."""
     def fail():
         raise ValueError('invalid stored runtime control state')
 
@@ -40,7 +41,17 @@ def check_control_state(value: dict) -> dict:
                 'sent', 'windows', 'gave_up', 'checked', 'last', 'summary', 'ready_request',
                 'logical_turn', 'turn_open', 'overflow_used'}
     if (not isinstance(value, dict) or not required <= value.keys()
-            or type(value['version']) is not int or value['version'] != 1):
+            or type(value['version']) is not int or value['version'] not in (1, 2)):
+        fail()
+    if value['version'] == 2:
+        if 'background_job' not in value:
+            fail()
+        background = value['background_job']
+        if background is not None and (not isinstance(background, dict)
+                or set(background) != {'handle', 'reported'} or not isinstance(background['handle'], dict)
+                or not background['handle'] or type(background['reported']) is not bool):
+            fail()
+    elif 'background_job' in value:
         fail()
     if (not integer(value.get('definitions')) or type(value.get('has_response')) is not bool
             or not integer(value['logical_turn']) or type(value['turn_open']) is not bool

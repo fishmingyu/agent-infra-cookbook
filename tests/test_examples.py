@@ -12,6 +12,15 @@ from agent.model.client import ScriptedClient
 from examples._offline import arithmetic_chat, session_chat
 
 
+def test_automatic_summary_example_uses_runtime_thresholds_and_collects_one_owned_job(capsys):
+    from importlib import import_module
+    import_module('examples.45_automatic_summaries').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'automatically admitted jobs: 1', 'foreground overlapped summary: true',
+        'collected summary reports: 1', 'published markers: 1', 'retained later entries: 3',
+        'physical calls: foreground=3, summary=1', 'pending after reopen: false', 'answer: 5 samples.']
+
+
 def test_response_records_example_recovers_after_history_write_failure_without_another_model_call(capsys):
     from importlib import import_module
     import_module('examples.40_response_records').main()
