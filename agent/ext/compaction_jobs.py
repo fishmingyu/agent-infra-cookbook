@@ -71,7 +71,8 @@ class CompactionJobs:
 
     prepare freezes complete source history and prepared requests. prefix_body, when supplied, is an already
     prepared summary request, including its instruction and output cap; its caller owns prefix eligibility.
-    client_factory(spec, stage) supplies a current ModelClient with the public with_observer seam. guard
+    model selects the transcript; an eligible prefix keeps its own body's model. client_factory(spec, stage)
+    supplies that stage's current ModelClient with the public with_observer seam. guard
     receives an independent event and may return a refusal; modifying that event also refuses the action.
     Use dedicated metadata databases and one coordinating host. JSONSession has no durable publication.
     """
@@ -145,7 +146,8 @@ class CompactionJobs:
         required = {'version', 'job', 'scope', 'target', 'policy_version', 'source', 'snapshot', 'plan',
                     'model', 'window', 'options', 'bodies', 'journals', 'attempt_limit', 'digest'}
         if (not isinstance(spec, dict) or set(spec) != required or type(spec['version']) is not int
-                or spec['version'] != 1 or spec['job'] != task['id']
+                or spec['version'] not in (1, 2) or spec['job'] != task['id']
+                or not isinstance(spec['model'], str) or not spec['model'].strip()
                 or type(spec['attempt_limit']) is not int or spec['attempt_limit'] < 1
                 or spec['digest'] != _digest({key: value for key, value in spec.items() if key != 'digest'})
                 or not isinstance(state.get('reports'), list)
@@ -164,8 +166,9 @@ class CompactionJobs:
                                reserve_tokens=spec['options']['reserve_tokens'])
         if plan is None or asdict(plan) != spec['plan']:
             raise ValueError('frozen summary plan does not match its complete source history')
-        for body in spec['bodies'].values():
-            self._body(body, spec['model'])
+        for stage, body in spec['bodies'].items():
+            expected = spec['model'] if spec['version'] == 1 or stage == 'transcript' else None
+            self._body(body, expected)
         if state.get('artifact') is not None:
             artifact = state['artifact']
             stage = artifact.get('stage')
@@ -193,8 +196,9 @@ class CompactionJobs:
                 'responses': self.responses.journal_id}
 
     @staticmethod
-    def _body(body, model):
-        if (not isinstance(body, dict) or body.get('model') != model or body.get('stream') is not False
+    def _body(body, model=None):
+        if (not isinstance(body, dict) or not isinstance(body.get('model'), str) or not body['model'].strip()
+                or model is not None and body['model'] != model or body.get('stream') is not False
                 or not isinstance(body.get('messages'), list) or not body['messages']):
             raise ValueError('a frozen summary request needs its model, messages and stream=False')
         summary_output_limit(body)
@@ -205,12 +209,38 @@ class CompactionJobs:
         with self._tasks() as tasks:
             return self._check(tasks.get(job))
 
+    def jobs(self) -> list[dict]:
+        """Discover checked jobs in admission order, including terminal work; never dispatch or recover.
+
+        Each result is independent JSON data. The host selects its actual source identity before deciding
+        what to continue; neither a matching prompt nor a completed result grants publication authority.
+        No current client or guard is invoked by this read. Corrupt ownership evidence still fails closed.
+        """
+        with self._tasks() as tasks:
+            return [self._check(task) for task in tasks.tasks()]
+
     def prepare(self, job, source, *, model, window=None, prefix_body=None, reserve_tokens=0, **params):
         """Freeze a job once, or return None when no summary fits; duplicate ids retain the original snapshot.
 
         A complete source history is required. Reusing an id with changed options or source raises ValueError.
+        model names the transcript fallback; a supplied prefix body retains its own model and parameters.
         No summary model or client factory is invoked here, and no marker is appended.
         """
+        return self._prepare(job, source, model=model, window=window, prefix_body=prefix_body,
+                             reserve_tokens=reserve_tokens, params=params)
+
+    def prepare_frozen(self, job, source, *, snapshot, plan: CompactionPlan, model, window,
+                       prefix_body=None, reserve_tokens=0, owner=None, **params):
+        """Admit the caller's exact frozen snapshot/plan; later complete source entries remain outside it.
+
+        The current source must extend that snapshot without a newer compaction, and the plan must match its
+        frozen window/options. Reusing the id with a different freeze raises ValueError. No model is called.
+        """
+        frozen = _read(_json({'snapshot': snapshot, 'plan': asdict(plan), 'owner': owner}))
+        return self._prepare(job, source, model=model, window=window, prefix_body=prefix_body,
+                             reserve_tokens=reserve_tokens, params=params, frozen=frozen)
+
+    def _prepare(self, job, source, *, model, window, prefix_body, reserve_tokens, params, frozen=None):
         if not isinstance(job, str) or not job.strip() or len(job) > 256:
             raise ValueError('summary job id must be nonempty text of at most 256 characters')
         if not isinstance(model, str) or not model.strip():
@@ -221,6 +251,9 @@ class CompactionJobs:
             raise ValueError('reserved tokens must be nonnegative')
         identity = self._source(source)
         options = _read(_json({'params': params, 'prefix_body': prefix_body, 'reserve_tokens': reserve_tokens}))
+        if frozen is not None:
+            options['freeze_digest'] = _digest(frozen)
+            options['runtime_owner'] = deepcopy(frozen['owner'])
         summary_output_limit(params)
         with self._tasks() as tasks:
             try:
@@ -234,23 +267,30 @@ class CompactionJobs:
                     raise ValueError('summary job id already owns different source or options')
                 self._guard('prepare', spec)
                 return existing
-            snapshot = source.get_items()
+            current = source.get_items()
+            validate_history(current)
+            snapshot = current if frozen is None else frozen['snapshot']
             validate_history(snapshot)
+            if frozen is not None and (current[:len(snapshot)] != snapshot or
+                    any(item['role'] == 'compaction' for item in current[len(snapshot):])):
+                raise ConfigError('the source changed or compacted after this summary snapshot was frozen')
             plan = plan_compaction(snapshot, window, max_tokens=summary_output_limit(params),
                                    reserve_tokens=reserve_tokens)
+            if frozen is not None and (plan is None or asdict(plan) != frozen['plan']):
+                raise ValueError('the frozen summary plan does not match its snapshot and options')
             if plan is None:
                 return None
             limits = {'max_tokens': plan.max_tokens} if plan.max_tokens is not None else {}
             bodies = {'transcript': chat_body(plan.prompt, model, False, {**params, **limits})}
             if prefix_body is not None:
-                self._body(prefix_body, model)
+                self._body(prefix_body)
                 output = summary_output_limit(prefix_body)
                 if output is None:
                     raise ValueError('a prepared prefix summary needs its explicit output cap')
                 if window is None or estimate_tokens(prefix_body['messages']) + estimate_tokens(
                         prefix_body.get('tools', [])) + output <= window:
                     bodies['prefix'] = deepcopy(prefix_body)
-            spec = {'version': 1, 'job': job, 'scope': self.scope, 'target': self.target,
+            spec = {'version': 2, 'job': job, 'scope': self.scope, 'target': self.target,
                     'policy_version': self.policy_version, 'source': identity, 'snapshot': snapshot,
                     'plan': asdict(plan), 'model': model, 'window': window, 'options': options, 'bodies': bodies,
                     'journals': self._journals(), 'attempt_limit': self.max_attempts}
@@ -308,7 +348,7 @@ class CompactionJobs:
         prompt = _json({'job': spec['job'], 'stage': stage, 'body': body})
         self._guard('client', spec, body)
         client = self.client_factory(deepcopy(spec), stage)
-        agent = Agent(client=client, model=spec['model'], system_prompt='', tools=[], compact_at=None,
+        agent = Agent(client=client, model=body['model'], system_prompt='', tools=[], compact_at=None,
                       hooks=[_FrozenRequest(self, spec, stage, prompt)])
         children = ChildJournal(self.children.path, [ChildDefinition(
             'summary', 'One frozen summary request without executable tools', agent, replay_safe=True)],

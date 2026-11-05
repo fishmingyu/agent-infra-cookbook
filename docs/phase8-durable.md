@@ -263,12 +263,30 @@ during the background prefix request. After prefix refusal, the frozen transcrip
 produces a useful summary; a real SQLite failure then loses task completion
 after publication. Recovery keeps one marker and makes no additional model call.
 Unknown paid output stays held, and cancellation cannot erase an already committed
-source disposition. This supplies explicit background jobs; automatically wiring
-them into `Agent.compact_while_running` remains a separate adapter.
+source disposition. These are explicit background jobs. The optional
+[automatic adapter](reference/automatic-durable-summaries.md) supplies
+`Agent(summary_driver=DurableSummaries(jobs), compact_while_running=True)`.
+Run `uv run python -m examples.45_automatic_summaries` to let the actual thresholds
+admit and collect a job while foreground work continues. With model control,
+version-two checkpoints retain the source-bound handle and original turn budget;
+they never replace a prepared generation or unfinished tool batch with a summary.
+The [automatic summary experiment](../book/learn/automatic-summaries.html)
+lets you predict six conditions, then inspect 52 actual Agent/control/job
+boundaries, including a lost foreground checkpoint and the atomic unhelpful
+decision. Its exportable figure separates the foreground and summary owners.
 
 Use the [background summary experiment](../book/learn/compaction-jobs.html) to
 predict the continuation, then inspect its source/job/model owners. Its 40
 records come from actual public offline journals and real SQLite failures.
+
+On a cold host, `CompactionJobs.jobs()` discovers checked admissions and their
+current or terminal progress without dispatching any ready job. Select the
+actual source identity before explicitly recovering or applying work.
+
+New summary jobs can retain a hook-selected prefix model separately from the
+configured transcript model. The frozen stage body determines the actual child
+Agent model; reopening does not route either stage to the other model. Original
+version-one single-model admissions keep their prior interpretation.
 
 ## Does a sleeping phase need a sleeping worker?
 

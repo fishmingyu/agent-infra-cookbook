@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from hashlib import sha256
 import json
+from pathlib import Path
 import sqlite3
 from typing import Callable
 
@@ -174,12 +175,20 @@ class ModelControlCheckpoint:
     def __init__(self, store, owner, config):
         self.store, self.owner, self.config = store, owner, config
 
-    def load(self, history):
+    def identity(self):
+        """Stable actual input binding, excluding the activation epoch and current credentials."""
+        self.owner.check()
+        return {'kind': 'model_control', 'path': str(Path(self.store.path).resolve()),
+                'owner': self.owner.id, 'target': self.owner.target, 'policy': self.owner.policy}
+
+    def load(self, history, *, validate_background=None):
         store, owner = self.store, self.owner
         owner.check()
         if not store.enabled:
             raise ConfigError('runtime control capture cannot be disabled for this input')
-        if self.config.get('background') or self.config.get('compact_after_run'):
+        durable = self.config.get('version') == 2 and self.config.get('summary_driver') is not None
+        if (self.config.get('compact_after_run') or self.config.get('background')
+                and not (durable and validate_background is not None)):
             raise ConfigError('durable context control currently owns foreground child activations')
         steps = owner.steps()
         config = _json(self.config)
@@ -211,6 +220,8 @@ class ModelControlCheckpoint:
                 db.execute('UPDATE model_control_inputs SET epoch=? WHERE owner=?', (owner.epoch, owner.id))
                 return None
             latest = store._record(stored)
+            if latest['state']['version'] != self.config['version']:
+                raise ValueError('runtime control state and configuration versions differ')
             initial = db.execute('SELECT * FROM model_controls WHERE owner=? ORDER BY sequence LIMIT 1',
                                  (owner.id,)).fetchone()
             base = store._record(initial)['history']
@@ -218,6 +229,8 @@ class ModelControlCheckpoint:
                 raise ConfigError('runtime control history is no longer an ancestor of this input')
             pending = getattr(owner.session, 'pending', None)
             tool_pending = pending is not None and pending() is not None
+            if tool_pending and any(item['role'] == 'compaction' for item in history[len(latest['history']):]):
+                raise ConfigError('finish the pending tool batch before adopting a background compaction')
             selected, generation, rewind = latest, None, None
             summary = latest['state']['summary']
             if summary is not None:
@@ -237,6 +250,8 @@ class ModelControlCheckpoint:
                     if saved is None:
                         raise ValueError('prepared generation has no atomic runtime control snapshot')
                     selected = store._record(saved)
+                    if selected['state']['version'] != self.config['version']:
+                        raise ValueError('prepared runtime control state and configuration versions differ')
                     if selected['history'] != history or selected['state']['phase'] != 'ready':
                         raise ValueError('prepared generation has an incompatible runtime control point')
                     if _json(selected['state']['ready_request']) != _json(rewind['request']):
@@ -274,7 +289,8 @@ class ModelControlCheckpoint:
                 if any(item['role'] == 'assistant' for item in added):
                     selected['state']['turn_open'] = False
                     selected['state']['phase'] = 'idle'
-                elif added:
+                elif added and not (durable and validate_background is not None and
+                                    validate_background(selected['state'], selected['history'], history)):
                     raise ConfigError('an unfinished model history changed before publication')
             db.execute('UPDATE model_control_inputs SET epoch=? WHERE owner=?', (owner.epoch, owner.id))
         owner.restore(restored)

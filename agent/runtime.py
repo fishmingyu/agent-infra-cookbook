@@ -18,6 +18,7 @@ from weakref import ReferenceType, ref
 from agent.context.compaction import (SUMMARY_MAX_TOKENS, CompactionPlan, compaction_marker, estimate_tokens,
                                       marker_from_summary, model_view, plan_compaction, prefix_summary_request,
                                       summary_max_tokens, summary_output_limit)
+from agent.context.background import SummaryDriver
 from agent.context.session import Session
 from agent.context.control import ControlCheckpoint, check_control_state
 from agent.errors import (APIError, APIStatusError, AgentError, Cancelled, ConfigError,
@@ -32,7 +33,7 @@ DEFAULT_SYSTEM_PROMPT_PATH = Path(__file__).resolve().parent.parent / "config" /
 
 @dataclass
 class AgentResult(Run):
-    """A run of an `Agent`: the loop's record, plus the summary requests made for its session."""
+    """A run of an `Agent`: the loop's record, plus summary work collected for its session."""
 
     compactions: list[dict | None] = field(default_factory=list)  # usage of each summary request, in order
     compacted: bool = False  # a summary was stored during or after the run
@@ -63,6 +64,7 @@ class Agent:
         compact_while_running: bool = False,
         wait_at: float = 0.9,
         summarize_with_prefix: bool = False,
+        summary_driver: SummaryDriver | None = None,
     ):
         """`client` sends the requests; the default reads the environment.
         `compact_at` is the share of the context window at which a session is
@@ -86,7 +88,14 @@ class Agent:
         transcript when that does not fit or the reply is no summary. Without a
         prefix cache, it sends more than a transcript. With both options, the
         background request uses a frozen prefix and session snapshot; fallback
-        usage is collected with it, and cancellation leaves it pending."""
+        usage is collected with it, and cancellation leaves it pending.
+
+        An optional `summary_driver` owns persistent background jobs. It receives
+        frozen inputs through the context-layer protocol; current clients and
+        recovery policy remain with its host. With that driver, background work
+        during a run also supports `compact_after_run=False`. Model-controlled
+        inputs require versioned control capture and collect through their owned
+        runtime; idle manual collection cannot bypass a prepared generation."""
         if compact_at is not None and not 0 < compact_at <= 1:
             raise ValueError("compact_at must be a number in (0, 1] or None")
         if context_window is not None and context_window < 1:
@@ -100,6 +109,8 @@ class Agent:
         self.compact_while_running = compact_while_running
         self.wait_at = wait_at
         self._background: dict[int, _Background] = {}
+        self.summary_driver = summary_driver
+        self._summary_jobs: dict[str, dict] = {}
 
         self.summarize_with_prefix = summarize_with_prefix
         self.inbox = inbox
@@ -138,7 +149,8 @@ class Agent:
         `compact_after_run=False` skips the final compaction check; checks before
         model requests still follow `compact_at`. `options` are those of `Loop`,
         such as `context` for the hooks and tools; a `client` or `hooks` there
-        replaces the agent's for this run, a client for summaries too.
+        replaces the agent's for this run. Transient summaries use that client;
+        a durable summary driver uses its host's separately bound clients.
         """
         return finish(self._start({"role": "user", "content": prompt}, session, compact_after_run, stream=False,
                                   **options))
@@ -181,11 +193,28 @@ class Agent:
 
     def has_pending_compaction(self, session: Session) -> bool:
         """Whether a summary `compact_while_running` started for `session` is being made or waits to be stored."""
+        if self.summary_driver is not None:
+            return self._pending_summary_job(session) is not None
         return id(session) in self._background
+
+    def _summary_key(self, session: Session) -> str:
+        identity = getattr(session, 'compaction_identity', None)
+        if identity is None:
+            raise ConfigError('durable automatic summaries require a persistent compaction source')
+        return json.dumps(identity(), sort_keys=True, ensure_ascii=True, allow_nan=False)
+
+    def _pending_summary_job(self, session: Session) -> dict | None:
+        key = self._summary_key(session)
+        if key not in self._summary_jobs:
+            handle = self.summary_driver.pending(session)
+            if handle is not None:
+                self._summary_jobs[key] = {'handle': handle, 'reported': False}
+        return self._summary_jobs.get(key)
 
     def apply_pending_compaction(self, session: Session, *, wait: bool = False) -> bool:
         """Store the summary `compact_while_running` is making for `session` once it is ready; with `wait`,
-        wait for it first. Returns whether a marker was stored.
+        wait for it first. Returns whether its summary was applied; a durable source receipt may already
+        contain that marker after a failed final checkpoint, without writing a second marker.
 
         Runs store it at their next check anyway; call this when the agent is idle, such as before saving
         a session or exiting, so that a finished summary is kept rather than lost. Call it from the
@@ -193,6 +222,17 @@ class Agent:
         the summary's usage is not reported.
         Storage errors propagate and leave the finished summary pending for retry.
         """
+        if self.summary_driver is not None:
+            pending = self._pending_summary_job(session)
+            if pending is None:
+                return False
+            if self.summary_driver.control_owner(pending['handle']) is not None:
+                raise ConfigError('resume the owning runtime control before collecting its background summary')
+            outcome = self.summary_driver.collect(session, pending['handle'], wait=wait)
+            if outcome is None:
+                return False
+            del self._summary_jobs[self._summary_key(session)]
+            return outcome['applied']
         pending = self._background.get(id(session))
         if pending is None or not (wait or pending.future.done()):
             return False
@@ -251,7 +291,8 @@ class Agent:
             options.setdefault("checkpoint", session)
         hooks = list(options.pop("hooks", self.hooks))
         control = (_ContextControl(self, session, client, _output_tokens(options), defer_tools=bool(hooks),
-                                   background=self.compact_while_running and compact_after_run,
+                                   background=self.compact_while_running and (compact_after_run or
+                                                                            self.summary_driver is not None),
                                    cancel=options.get('cancel'))
                    if session is not None else None)
         loop = Loop(self.model, self.tools, stream=stream, client=client,
@@ -304,7 +345,8 @@ class _ContextControl:
     def __init__(self, agent: Agent, session: Session, client: ModelClient, output: int = 0, *, defer_tools=False,
                  background: bool = False, cancel=None):
         self.agent, self.session, self.client = agent, session, client
-        self.background = background  # compact_while_running, in a run that also checks after it ends
+        self.background = background
+        self.background_job = None
         self.cancel = cancel
         self.output = output  # the requested output cap: APIs count it toward the context
         self.definitions = 0 if defer_tools else estimate_tokens(agent.tools.definitions())
@@ -334,11 +376,14 @@ class _ContextControl:
                   'summarize_with_prefix': self.agent.summarize_with_prefix, 'background': self.background,
                   'compact_after_run': compact_after_run, 'output': self.output,
                   'params': loop.params, 'stream': loop.stream, 'max_turns': loop.max_turns}
+        if self.agent.summary_driver is not None:
+            config.update(version=2, summary_driver=self.agent.summary_driver.configuration())
         self.checkpoint = factory(self.session, config)
         if self.checkpoint is None:
             return
         self.streaming = loop.stream
-        loaded = self.checkpoint.load(self.session.get_items())
+        loaded = (self.checkpoint.load(self.session.get_items(), validate_background=self.validate_background)
+                  if self.agent.summary_driver is not None else self.checkpoint.load(self.session.get_items()))
         if loaded is not None:
             state = check_control_state(loaded['state'])
             for model, previous in state['windows'].items():
@@ -355,6 +400,10 @@ class _ContextControl:
             self.checked = tuple(state['checked']) if state['checked'] is not None else None
             self.last = ((deepcopy(state['last']['request']), deepcopy(state['last']['sent']))
                          if state['last'] is not None else None)
+            self.background_job = deepcopy(state.get('background_job'))
+            if self.background_job is not None:
+                self.agent.summary_driver.status(self.session, self.background_job['handle'])
+                self.agent._summary_jobs[self.agent._summary_key(self.session)] = self.background_job
             self.pending_generation = deepcopy(loaded['pending_generation'])
             self.prefix_checked = self.last is None
             remaining = loop.max_turns - self.logical_turn + int(self.turn_open and not loaded['pending_tool'])
@@ -382,7 +431,9 @@ class _ContextControl:
 
     def snapshot(self) -> dict:
         """Versioned control data; no current run context, credentials or historical Run metrics."""
-        return deepcopy({'version': 1, 'definitions': self.definitions, 'windows': self.windows,
+        return deepcopy({'version': 2 if self.agent.summary_driver is not None else 1,
+                         **({'background_job': self.background_job} if self.agent.summary_driver is not None else {}),
+                         'definitions': self.definitions, 'windows': self.windows,
                          'gave_up': sorted(self.gave_up), 'sent': self.sent, 'reported': self.reported,
                          'has_response': self.has_response, 'answered_model': self.answered_model,
                          'checked': list(self.checked) if self.checked is not None else None,
@@ -390,6 +441,17 @@ class _ContextControl:
                          'summary': self.summary, 'phase': self.phase, 'ready_request': self.ready_request,
                          'logical_turn': self.logical_turn, 'turn_open': self.turn_open,
                          'overflow_used': self.overflow_used})
+
+    def validate_background(self, state: dict, before: list[dict], after: list[dict]) -> bool:
+        """Accept only the exact owned marker in the source-to-control commit gap, with no pending generation."""
+        pending = state.get('background_job')
+        if pending is None or not pending['reported']:
+            return False
+        receipt = self.agent.summary_driver.receipt(self.session, pending['handle'])
+        added = after[len(before):]
+        return (receipt is not None and receipt['status'] == 'published'
+                and receipt['position'] >= len(before) and after[receipt['position']] == receipt['marker']
+                and [item for item in added if item['role'] != 'notice'] == [receipt['marker']])
 
     def save(self) -> None:
         if self.checkpoint is not None:
@@ -576,8 +638,8 @@ class _ContextControl:
             return None
         window = error.window or self._answered_window(run)
         view = None
-        if id(self.session) in agent._background:
-            if not agent._background[id(self.session)].future.done():
+        if self._has_background():
+            if not self._background_ready():
                 yield {"type": "compacting"}
             if self._store_background(run)[0]:
                 view = agent._messages(self.session.get_items(), window)
@@ -603,17 +665,18 @@ class _ContextControl:
 
         A failure leaves the history as it was, since the next request may still fit.
         """
-        pending = self.agent._background.get(id(self.session))
-        if pending is not None and pending.future.done() and self._store_background(run)[0]:
+        if self._has_background() and self._background_ready() and self._store_background(run)[0]:
             return  # the last request's usage predates this summary
         usage = (run.usage[-1] if run.usage else None) or {}
         tokens = _reported_tokens(usage)
         if self.agent.compact_at is None or not tokens:
             return
         window = self.window(run.model)  # the model that answered, which a router such as openrouter/auto varies
+        if self.agent.summary_driver is not None and window in self.gave_up:
+            return
         if window and self.background:
             if tokens >= self.agent.wait_at * window:
-                if id(self.session) in self.agent._background:  # still being made: wait for it
+                if self._has_background():  # still being made: wait for it
                     yield {"type": "compacting"}
                     if self._store_background(run)[0]:
                         return
@@ -621,7 +684,7 @@ class _ContextControl:
                 if plan is not None:
                     yield {"type": "compacting"}
                     self._try(run, window, plan)
-            elif tokens >= self.agent.compact_at * window and id(self.session) not in self.agent._background:
+            elif tokens >= self.agent.compact_at * window and not self._has_background():
                 self._start_background(window)
             return
         if window and tokens >= self.agent.compact_at * window:
@@ -658,6 +721,11 @@ class _ContextControl:
         Returns whether a marker was stored and whether a summary was paid for.
         With `summarize_with_prefix`, the prefix form is tried first.
         """
+        if self.background and self.agent.summary_driver is not None:
+            self._start_background(window, extra)
+            if not self._has_background():
+                return False, False
+            return self._store_background(run)[0], True
         items = self.session.get_items()
         prefix = self._prefix_options(window, plan, items)
         if self.checkpoint is not None:
@@ -800,9 +868,10 @@ class _ContextControl:
         Returns the new view, or None when the request can be sent as it is.
         """
         agent, view = self.agent, None
-        pending = agent._background.get(id(self.session))
-        if pending is not None and (pending.future.done() or size + extra >= agent.wait_at * window):
-            if not pending.future.done():
+        pending = self._has_background()
+        ready = pending and self._background_ready()
+        if pending and (ready or size + extra >= agent.wait_at * window):
+            if not ready:
                 yield {"type": "compacting"}
             stored, unkept, added = self._store_background(run)
             if unkept:  # an unkept summary is not paid for again at this window
@@ -812,7 +881,7 @@ class _ContextControl:
                 size = estimate_tokens(view) + self.definitions + self.output
                 if not added and size + extra >= agent.compact_at * window:
                     self.gave_up.add(window)  # nothing came after it, so summarizing again would not help either
-        if id(self.session) in agent._background or window in self.gave_up:
+        if self._has_background() or window in self.gave_up:
             return view
         if size + extra >= agent.wait_at * window:
             compacted = yield from self._compact(run, window, extra)
@@ -827,9 +896,21 @@ class _ContextControl:
         plan = self._plan(window, extra=extra, items=snapshot)
         if plan is None:
             return
+        prefix = self._prefix_options(window, plan, snapshot)
+        driver = self.agent.summary_driver
+        if driver is not None:
+            owner = self.checkpoint.identity() if self.checkpoint is not None else None
+            reserve = estimate_tokens(self.agent._messages([], window)) + self.definitions + self.output + extra
+            handle = driver.start(self.session, snapshot=snapshot, plan=plan, model=self.agent.model,
+                                  window=window, prefix=prefix, reserve_tokens=reserve, owner=owner)
+            if handle is not None:
+                self.background_job = {'handle': handle, 'reported': False}
+                self.agent._summary_jobs[self.agent._summary_key(self.session)] = self.background_job
+                self.save()
+                driver.schedule(self.session, handle)
+            return
         chat = origin_client(self.client, self.session, 'summary', lambda: snapshot).chat
         model, future = self.agent.model, Future()
-        prefix = self._prefix_options(window, plan, snapshot)
         usage = []
 
         def work() -> None:
@@ -845,9 +926,45 @@ class _ContextControl:
 
     def _store_background(self, run: AgentResult) -> tuple[bool, bool, int]:
         """`Agent._store_pending` for this run's session, recording the summary on the run."""
+        driver = self.agent.summary_driver
+        if driver is not None:
+            pending = self._pending_background_job()
+            def report(reports):
+                if not pending['reported']:
+                    run.compactions.extend(deepcopy(item['reported_usage']) for item in reports)
+                    run.audit.append({'type': 'background_summary_collected', 'handle': deepcopy(pending['handle']),
+                                      'reports': deepcopy(reports)})
+                    pending['reported'] = True
+                    self.save()
+            outcome = driver.collect(self.session, pending['handle'], wait=True, cancel=self.cancel,
+                                     before_publish=report)
+            run.compacted = run.compacted or outcome['stored']
+            del self.agent._summary_jobs[self.agent._summary_key(self.session)]
+            self.background_job = None
+            return outcome['applied'], outcome['unkept'], outcome['added']
         stored, unkept, added = self.agent._store_pending(self.session, run.compactions, cancel=self.cancel)
         run.compacted = run.compacted or stored
         return stored, unkept, added
+
+    def _pending_background_job(self) -> dict | None:
+        if self.background_job is None:
+            self.background_job = self.agent._pending_summary_job(self.session)
+            if self.background_job is not None:
+                self.save()
+        return self.background_job
+
+    def _has_background(self) -> bool:
+        if self.agent.summary_driver is not None:
+            return self._pending_background_job() is not None
+        return id(self.session) in self.agent._background
+
+    def _background_ready(self) -> bool:
+        driver = self.agent.summary_driver
+        if driver is not None:
+            handle = self._pending_background_job()['handle']
+            driver.schedule(self.session, handle)
+            return driver.status(self.session, handle)['ready']
+        return self.agent._background[id(self.session)].future.done()
 
     def _size(self, view: list[dict], usage: list) -> int:
         """Reported tokens of the last request plus estimates of what joined since, else an estimate."""
