@@ -20,7 +20,7 @@ from agent.context.compaction import (SUMMARY_MAX_TOKENS, CompactionPlan, compac
 from agent.context.session import Session
 from agent.errors import APIError, AgentError, Cancelled, ConfigError, ContextLimitExceeded
 from agent.loop import Hook, Loop, Request, Run, ToolCheckpoint, finish, with_done
-from agent.model.client import DEFAULT_MODEL, Client, ModelClient
+from agent.model.client import DEFAULT_MODEL, Client, ModelClient, origin_client
 from agent.model.extract import extract_response
 from agent.tools.registry import DEFAULT_TOOLS_PATH, Tool, ToolRegistry
 
@@ -267,6 +267,8 @@ class Agent:
         window = control.window() if control is not None and self.compact_at is not None else self.context_window
         run = AgentResult(self._messages(conversation, window))
         try:
+            if session is not None:
+                loop.client = origin_client(loop.client, session, 'generation', session.get_items, run.audit.append)
             yield from loop.run(run)
             if control is not None and compact_after_run:
                 yield from control.after_run(run)
@@ -466,7 +468,9 @@ class _ContextControl:
             plan = self._plan(window, max_tokens=summary_output_limit(params))
         if plan is None:
             return False, None
-        marker, usage = compaction_marker(self.session.get_items(), self.agent.model, self.client.chat,
+        items = self.session.get_items()
+        chat = origin_client(self.client, self.session, 'summary', lambda: items).chat
+        marker, usage = compaction_marker(items, self.agent.model, chat,
                                           window=window, plan=plan, **params)
         if marker is not None:
             self.session.add_items([marker])
@@ -480,8 +484,9 @@ class _ContextControl:
         """
         items = self.session.get_items()
         prefix = self._prefix_options(window, plan, items)
+        chat = origin_client(self.client, self.session, 'summary', lambda: items, run.audit.append).chat
         try:
-            marker = _request_summary(items, self.agent.model, self.client.chat, window, plan, prefix,
+            marker = _request_summary(items, self.agent.model, chat, window, plan, prefix,
                                       run.compactions)
         except APIError:
             return False, True
@@ -561,7 +566,8 @@ class _ContextControl:
         plan = self._plan(window, extra=extra, items=snapshot)
         if plan is None:
             return
-        model, chat, future = self.agent.model, self.client.chat, Future()
+        chat = origin_client(self.client, self.session, 'summary', lambda: snapshot).chat
+        model, future = self.agent.model, Future()
         prefix = self._prefix_options(window, plan, snapshot)
         usage = []
 

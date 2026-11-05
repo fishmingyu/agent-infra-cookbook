@@ -132,6 +132,12 @@ have happened. The host must correlate the selected attempts with the actual
 session and its original unanswered request. There is no automatic workflow,
 branch, environment, credential or Python-stack restoration.
 
+For automatic association within a durable child input, compose the
+[model-step journal](model-steps.md). It binds the actual Session, saved-history
+point and request purpose before admission, retains physical receipt identities,
+and reuses complete output after explicit stopped-owner recovery. It still holds
+unknown work and leaves token settlement and tool checkpoints with their owners.
+
 ## Limits and evidence
 
 `max_body_bytes`, `max_response_bytes` and `max_lines` bound new storage. An

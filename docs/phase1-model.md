@@ -83,6 +83,13 @@ final body for reconstruction and records transport outcomes independently of
 accounting. Observer failures propagate; only actual transport failures can
 trigger automatic retries. Streaming admission remains lazy until iteration.
 
+`Client.with_observer(bind)` and `ScriptedClient.with_observer(bind)` return an
+independent client that retains its configured transport and existing observer.
+The optional `with_origin(ModelOrigin)` factory lets the runtime identify the
+actual Session, generation/summary purpose and frozen history snapshot without
+adding provider parameters. The [model-step journal](reference/model-steps.md)
+uses these seams to correlate cold child activations with captured responses.
+
 - The client uses the Chat Completions protocol. Native Anthropic Messages and
   Google GenerateContent endpoints require a different transport.
 - `load_env()` is explicit and reads `.env` from the current directory. Existing

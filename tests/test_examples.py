@@ -402,3 +402,13 @@ def test_swarm_dispatch_example_reopens_reserved_slots_and_runs_verified_child_d
         'slots still held after reopen: 2\nverified task states: completed, completed, completed\n'
         'dependency result: Source A + Source B\npersistent children: 3\n'
         'released slots: 3\npublication receipts: 3\n')
+
+
+def test_model_steps_example_automatically_associates_the_last_response_without_repeating_a_tool(capsys):
+    from importlib import import_module
+    import_module('examples.41_model_steps').main()
+    assert capsys.readouterr().out == (
+        'model requests: 2\ntool effects: 1\nhistory before recovery: user, assistant, tool\n'
+        'restored answer: Measured 42 samples.\n'
+        'history after recovery: user, assistant, tool, assistant\n'
+        'model steps: known, known\nshared spent: 14\n')

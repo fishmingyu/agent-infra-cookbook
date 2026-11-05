@@ -14,7 +14,7 @@ stop old work before recovery. Threads, Python stacks and failed model attempts 
 and credentials remain process-local; stored prompts and results can still contain sensitive text.
 """
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
@@ -263,7 +263,7 @@ class ChildJournal:
         """Queued candidates with no blocked earlier input; activation rechecks ownership and definitions."""
         return [child['id'] for child in self.children() if child['status'] == 'queued']
 
-    def activate(self, child, *, expected_input=None, **options) -> dict:
+    def activate(self, child, *, expected_input=None, client_scope=None, **options) -> dict:
         """Run at most one queued input in this caller's thread and persist its outcome before returning.
 
         Supply the bounded executor and cancel event in the host. Failures with a Run preserve its record;
@@ -271,6 +271,9 @@ class ChildJournal:
         Storage errors and stale completion propagate. No result is announced before its outcome commit.
         expected_input, when supplied, must name the queued head; a mismatch returns blocked without running
         a later follow-up. It lets an external dispatcher bind activation to the input it admitted.
+        client_scope(session, configured_client) may return a context manager binding model recovery to the
+        actual owned Session. Its scope ends immediately when Agent.resume returns or fails, before outcome
+        storage. It is entered only for an unanswered input, preserving any configured client override.
         """
         if set(options) & {'session', 'checkpoint', 'max_turns', 'approve', 'compact_after_run'}:
             raise ValueError('the child journal owns session, checkpoint, turns, approval and compaction options')
@@ -297,19 +300,34 @@ class ChildJournal:
                 if admitted['status'] == 'completed':
                     answer = admitted['answer']
                 else:
-                    ran = session.resume(definition.agent, compact_after_run=False, max_turns=self.max_turns,
-                                         approve=session.approve, **options)
+                    configured = options.get('client')
+                    if configured is None:
+                        configured = definition.agent.client
+                    scope = nullcontext(configured) if client_scope is None else client_scope(session, configured)
+                    with scope as selected:
+                        ran = session.resume(definition.agent, compact_after_run=False, max_turns=self.max_turns,
+                                             approve=session.approve, **dict(options, client=selected))
                     answer = ran.content
                 status = 'completed'
-            except sqlite3.Error:
+            except sqlite3.Error as failure:
+                if ran is not None:
+                    failure.run = ran
                 raise
             except (Exception, KeyboardInterrupt) as failure:
                 status = 'paused' if isinstance(failure, Paused) else (
                     'interrupted' if isinstance(failure, Cancelled) else 'failed')
-                error, ran = f'{type(failure).__name__}: {failure}', getattr(failure, 'run', None)
+                error = f'{type(failure).__name__}: {failure}'
+                failed_run = getattr(failure, 'run', None)
+                if failed_run is not None:
+                    ran = failed_run
             record = self._record(child, item, status, answer, error, ran, session.get_items())
-        with self._connection(True) as db:
-            self._change(db, item, status, status, record=record)
+        try:
+            with self._connection(True) as db:
+                self._change(db, item, status, status, record=record)
+        except BaseException as failure:
+            if ran is not None:
+                failure.run = ran
+            raise
         return record
 
     @staticmethod
