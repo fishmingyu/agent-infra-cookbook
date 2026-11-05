@@ -421,3 +421,11 @@ def test_context_recovery_example_reopens_fallback_at_the_transcript_occurrence(
         'model dispatches: 6\nprefix dispatches: 1\ntranscript dispatches: 1\npage reads: a, b, c\n'
         'resumed summary usage: 15\nresumed generation usage: 20010\nshared spent: 66065\n'
         'answer: All three pages checked.\n')
+
+
+def test_background_phase_recovery_reuses_the_saved_child_answer_and_persists_its_wake(capsys):
+    from importlib import import_module
+    import_module('examples.43_phase_scheduler').main()
+    assert capsys.readouterr().out == (
+        'initial workers: 2\nrecovered phase: ready\npersisted wake: 110.0\nsleeping worker slots: 0\n'
+        'physical model dispatches: 2\nshared spent: 14\nanswers: a=42 samples, b=42 samples\n')

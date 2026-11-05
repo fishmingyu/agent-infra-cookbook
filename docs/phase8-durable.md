@@ -248,3 +248,22 @@ Use the [recovery experiment](../book/learn/context-recovery.html) to trace the
 same failure across the model/control transaction and the separate response,
 history and accounting stores. Then change the current request or provider
 window and predict why restoration holds without a fresh dispatch.
+
+## Does a sleeping phase need a sleeping worker?
+
+The [phase scheduler](reference/phase-scheduler.md) persists worker reservations,
+dispatches exact checkpoints on a bounded local pool and reports durable wakeups.
+A sleeping phase releases its worker after checkpoint and receipt publication.
+On restart, an active reservation stays held until its old owner has stopped and
+been explicitly reconciled. A task-side invocation token identifies which running
+claim actually belongs to that reservation; revision+1 alone is insufficient.
+
+```bash
+uv run python -m examples.43_phase_scheduler
+```
+
+This example loses a sleeping checkpoint after its child answer commits. Recovery
+revisits the phase but reuses that accepted child result, so physical model
+dispatches remain two. The injected clock later makes the finish phases eligible.
+Open the [scheduler experiment](../book/learn/phase-scheduler.html) to inspect
+eight conditions, actual worker liveness and the separate task/receipt stores.

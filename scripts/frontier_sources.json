@@ -34,6 +34,16 @@
   "scoped_reviews": [
     {
       "repository": "earendil-works/pi",
+      "commit": "4bb837c960295478224e9879fcd94ac0a09db5ab",
+      "reviewed_on": "2026-11-04",
+      "scope": "task phase scheduling, committed abort intent, restart limits, persisted sleeps and host wakeups (spec sections 5.4 and 5.6)",
+      "documents": [
+        "packages/durable/docs/spec.md"
+      ],
+      "note": "Scoped specification review only. Fresh HEAD is ten commits beyond 55d3fda; sections 5.4 and 5.6 are byte-identical, while the spec delta only adds the submission(id) read interface. Scheduler implementation, new P2/Chord changes and upstream tests were not audited or executed. Broad repository pins unchanged; no parity or performance claim."
+    },
+    {
+      "repository": "earendil-works/pi",
       "commit": "55d3fda7a434e768268796c5b5dced74189c6adf",
       "reviewed_on": "2026-11-04",
       "scope": "SQLite grouped commit check-state, ordered prefix refusal, table-batched writes, copy-source flush and storage-failure boundaries",
