@@ -59,6 +59,8 @@ REQUEST_TOKENS = 20_000
 REQUEST_SHARE = 0.15
 TRANSCRIPT_TOOL_CHARS = 2000
 SUMMARY_MAX_TOKENS = 8192
+MIN_KEPT_TOKENS = 256  # shortened below this, a message says too little to keep in a summary request
+CUT_MARKER_BYTES = 64  # room for the marker truncate_middle adds
 
 
 def estimate_tokens(messages: list[dict]) -> int:
@@ -231,8 +233,10 @@ def plan_compaction(items: list[dict], window: int | None = None, *,
     """Plan a summary of the older part of `items`; None when there is nothing to summarize or no room.
 
     When the window is known and the summary request would not leave room for the
-    summary, the oldest summarized messages are left out of the request. An earlier
-    summary and a repeated request stay. Stored history is never changed.
+    summary, long messages are cut in the middle to one shared limit; if that would
+    leave too little of each, the oldest are left out first. With nothing left to
+    summarize there is no plan. An earlier summary and a repeated request stay.
+    Stored history is never changed.
     The summary must also leave room for the kept view and `reserve_tokens`
     (the system prompt, tool definitions and the next request's output cap).
     Whether these fit the window is judged with estimates scaled by `ratio`, the
@@ -253,33 +257,83 @@ def plan_compaction(items: list[dict], window: int | None = None, *,
     first, rest = view[:min(synthetic, split)], view[min(synthetic, split):split]
     head = transcript(first)
     parts = [transcript([message]) for message in rest]
-    # JSON string sizes add, including escaped quotes and newlines. Size each
-    # fragment once, then drop prefixes without rendering every suffix again.
-    suffix = [0] * (len(parts) + 1)
+    # JSON string sizes add, including escaped quotes and newlines, so each part is sized once.
+    # floors[i]: what parts[i:] need at least, each whole or cut to MIN_KEPT_TOKENS.
+    lengths = [_json_size(part) - 2 for part in parts]
+    floors = [0] * (len(parts) + 1)
     for index in range(len(parts) - 1, -1, -1):
-        size = _json_size(parts[index]) - 2 if parts[index] else 0
-        suffix[index] = size + suffix[index + 1] + (4 if size and suffix[index + 1] else 0)
+        floors[index] = floors[index + 1] + min(lengths[index], MIN_KEPT_TOKENS * BYTES_PER_TOKEN)
     prompt = [{"role": "system", "content": SUMMARY_PROMPT}, {"role": "user", "content": ""}]
     fixed = sum(_json_size(message) for message in prompt)
     head_size = _json_size(head) - 2 if head else 0
-    for omitted in range(len(rest) + 1):
-        note = f"[... {omitted} earlier messages left out so that this request fits ...]" if omitted else ""
-        sizes = [size for size in (head_size, _json_size(note) - 2, suffix[omitted]) if size]
-        size = fixed + sum(sizes) + 4 * max(0, len(sizes) - 1)
-        tokens = round(-(-size // BYTES_PER_TOKEN) * ratio)
+
+    def fits(tokens: int) -> tuple[bool, int | None]:
+        """Whether a request of `tokens` leaves room for the summary, and the cap to ask for."""
         if max_tokens is not None:  # the caller's cap must fit as it is
-            fits = not window or tokens + max_tokens <= window
-            cap = None
-        else:
-            cap = summary_max_tokens(window, tokens)
-            cap = min(cap, room) if cap is not None else None
-            fits = cap is not None and (not window or cap >= min(SUMMARY_MAX_TOKENS, window // 4, room))
-        if fits:
-            prompt[1]["content"] = "\n\n".join(part for part in [head, note, *parts[omitted:]] if part)
+            return not window or tokens + max_tokens <= window, None
+        cap = summary_max_tokens(window, tokens)
+        cap = min(cap, room) if cap is not None else None
+        return cap is not None and (not window or cap >= min(SUMMARY_MAX_TOKENS, window // 4, room)), cap
+
+    sizes = [size for size in (head_size, *lengths) if size]
+    size = fixed + sum(sizes) + 4 * max(0, len(sizes) - 1)
+    enough, cap = fits(round(-(-size // BYTES_PER_TOKEN) * ratio))
+    if enough:
+        prompt[1]["content"] = "\n\n".join(part for part in [head, *parts] if part)
+        return CompactionPlan(view, split, prompt, cap, 0)
+    if not window:
+        return None
+    limit = window - max_tokens if max_tokens is not None else window - min(SUMMARY_MAX_TOKENS, window // 4, room)
+    for omitted in range(len(rest)):
+        note = f"[... {omitted} earlier messages left out so that this request fits ...]" if omitted else ""
+        room_for_parts = (int(limit / ratio) * BYTES_PER_TOKEN - fixed - head_size - _json_size(note)
+                          - 4 * (len(parts) - omitted + 2))
+        if floors[omitted] > room_for_parts:  # one would be cut under MIN_KEPT_TOKENS: leave out another
+            continue
+        shortened = shortened_parts(parts[omitted:], room_for_parts, lengths[omitted:])
+        if shortened is None:
+            continue
+        prompt[1]["content"] = "\n\n".join(part for part in [head, note, *shortened] if part)
+        size = sum(_json_size(message) for message in prompt) + 4  # the list around them, which a cut has no slack for
+        enough, cap = fits(round(-(-size // BYTES_PER_TOKEN) * ratio))
+        if enough:
             return CompactionPlan(view, split, prompt, cap, omitted)
-        if not window:
-            break
     return None
+
+
+def kept_lengths(lengths: list[int], budget: int) -> list[int]:
+    """How much of each length fits `budget`: the short stay whole, and the long share one limit.
+
+    The limit is what remains for the long ones divided equally, so a shortened length is never below a whole one.
+    """
+    remaining, limit = budget, 0
+    longer = len(lengths)
+    for length in sorted(lengths):
+        limit = remaining // longer
+        if length > limit:
+            return [min(length, limit) for length in lengths]
+        remaining -= length
+        longer -= 1
+    return lengths
+
+
+def shortened_parts(parts: list[str], budget: int, sizes: list[int] | None = None) -> list[str] | None:
+    """`parts` within `budget` bytes of JSON, cut in the middle under one limit; None if that would leave
+    a part under MIN_KEPT_TOKENS, too little to say anything. That happens exactly when the parts, each
+    whole or cut to MIN_KEPT_TOKENS, exceed `budget`. `sizes` are the parts' JSON sizes, when known."""
+    sizes = [_json_size(part) - 2 for part in parts] if sizes is None else sizes
+    kept = kept_lengths(sizes, budget)
+    if any(keep < size and keep < MIN_KEPT_TOKENS * BYTES_PER_TOKEN for size, keep in zip(sizes, kept)):
+        return None
+    shortened = []
+    for part, size, keep in zip(parts, sizes, kept):
+        if keep >= size:
+            shortened.append(part)
+            continue
+        # The limit counts JSON, with its escapes; a cut counts UTF-8 bytes, and its marker comes on top.
+        data = len(part.encode("utf-8", errors="backslashreplace"))
+        shortened.append(truncate_middle(part, max(1, (keep - CUT_MARKER_BYTES) * data // size)))
+    return shortened
 
 
 def prefix_summary_request(sent: list[dict], added: list[dict], kept: int) -> list[dict]:

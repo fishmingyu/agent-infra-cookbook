@@ -352,9 +352,13 @@ request and the resulting model context.
 The latter reserves the system prompt, tool definitions, summary prefix, kept
 messages, repeated request and the run's requested output. When the request
 would leave the summary less than 8,192 tokens, a quarter of the window, or that
-remaining budget, whichever is smaller, its oldest summarized messages are left
-out, and a note says how many; an earlier summary and a repeated request stay.
-Those messages remain stored but are no longer described to the model.
+remaining budget, whichever is smaller, its long messages are cut in the middle
+to one shared limit: what is left for them, divided equally, so a message shorter
+than that stays whole and a cut one is never shorter than a whole one. If that would
+leave a message under 256 tokens, the oldest are left out first, and a note says how
+many; an earlier summary and a repeated request stay. All of this affects only the
+summary request: the messages remain stored, though what was cut or left out is no
+longer described to the model.
 With no room even then, no summary is
 requested. Reasoning models spend part of the cap on reasoning. Pass
 `max_tokens` or `max_completion_tokens` to `compact()` to choose another cap;
