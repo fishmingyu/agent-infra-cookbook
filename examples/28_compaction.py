@@ -11,7 +11,7 @@ from examples._offline import compaction_chat
 
 started, release, requests = threading.Event(), threading.Event(), []
 client = ScriptedClient(compaction_chat(started, release, requests))
-runtime = Agent(model="offline", client=client, context_window=1000, compact_at=0.5,
+runtime = Agent(model="offline", client=client, context_window=1200, compact_at=0.5,
                 compact_while_running=True, summarize_with_prefix=True)
 session = JSONSession()
 try:

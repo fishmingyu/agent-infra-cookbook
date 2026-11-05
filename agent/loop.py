@@ -30,6 +30,8 @@ class Run:
     content: str | None = None  # the final answer
     reasoning: str | None = None
     output: object = None  # the final answer decoded, when the run has an output schema
+    context_ratio: float = 1.0  # a session run's size of a request: its estimate times this, plus the offset
+    context_offset: int = 0
     audit: list[dict] = field(default_factory=list)  # execution metadata and extension observations, not model context
 
     @property

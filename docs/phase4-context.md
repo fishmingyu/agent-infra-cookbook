@@ -122,8 +122,12 @@ agent = Agent.from_files(compact_at=0.8, context_window=128_000)
 Use `compact_at=None` to disable automatic compaction, or
 `agent.compact(session)` to request a summary now. Without an explicit window,
 the client reads the API's model catalog; an unknown window skips automatic
-compaction. Without token usage, pre-request checks use estimates and the
-post-run check is skipped.
+compaction. Sizes come from the tokens the API last reported for the session,
+which `SQLiteSession` stores as it goes and `JSONSession` holds in memory and
+writes on `save()`, plus estimates of the messages since. With no report that
+still matches, as after a compaction, pre-request checks estimate the whole view.
+Estimates are scaled by how the model's last reported request compared with its estimate.
+Without token usage on the last response, the post-run check is skipped.
 
 Request hooks can defer most of a large tool catalog. Automatic context control
 initially estimates schema cost after those hooks select definitions, then uses
@@ -300,7 +304,7 @@ known-response recovery, cancellation, input budgets and independent accounting.
 - Ctrl+C stops a run in the main thread; another thread sets the run's
   `cancel` event, which takes effect before the next request or tool call.
 - Compaction needs a session to store its marker; a run without one is sent as
-  it is. The size before a request is estimated; the API decides whether it fits.
+  it is. The size before a request is partly estimated; the API decides whether it fits.
   A request it refuses for its size is compacted and sent once more; refused
   again, or with nothing to summarize, it raises `ContextLimitExceeded` and
   stops the run. Completed batches stay stored. A first message larger than the

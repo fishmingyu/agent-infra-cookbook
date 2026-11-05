@@ -23,7 +23,10 @@ own `max_tokens` when set, which `Budget` never lowers; otherwise it is
 `reserve_output`, an estimate that a longer answer can exceed. A stop raises
 `TokenBudgetExceeded`, which evaluation counts as `budget_exceeded`. A response
 without usage, or a route to a model missing from `windows`, raises
-`ConfigError`, an evaluation `error`: the budget cannot be enforced. A summary
+`ConfigError`, an evaluation `error`: the budget cannot be enforced. A configured
+`windows[model]` is checked against the size known from reported tokens in a
+session run, and against the whole estimate otherwise; place `Budget` after any
+hook that adds to the request. A summary
 request is counted once reported, not stopped in advance, and finishing a
 recorded batch during recovery sends no request and is not checked. A stable
 configuration prefix is not evidence of a provider cache hit, and the budget is

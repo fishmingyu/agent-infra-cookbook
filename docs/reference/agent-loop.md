@@ -62,6 +62,10 @@ when the model answers. Any exception, including one from a request hook, or
   model dispatch, including an overflow retry. A hook or summary wait that sees
   cancellation cannot proceed to a new model request; an HTTP request already
   in flight still ends by its client timeout.
+- `run.context_ratio` and `run.context_offset` give a request's size as a session
+  run knows it, set before each request: its estimate times the ratio, plus the
+  offset. They are 1 and 0 without a session, and the offset is 0 with no report that
+  matches the history.
 - `error.run.usage` has one entry per response received, including a response
   that then failed its checks (a refusal, a truncated answer, or calls on the
   last permitted turn), plus usage retained in an error's `partial` response. A
@@ -112,7 +116,7 @@ A runtime plugs into the loop through five hooks:
   The rebuilt request goes through hooks and `recheck` before that retry, so its
   actual selected schemas become the next turn's budget baseline. A request
   refused again raises. Session runs use it to compact first, at the
-  window the error reports when it states one.
+  window the error reports when it states one, and keep within it for the rest of the run.
 - `inbox()`, also called before every request, returns entries to add to the
   history first, such as subagent notices; they are handed to `on_messages` as a
   batch. A notice, `{"role": "notice", ...}` from `messages.notice()`, is stored
