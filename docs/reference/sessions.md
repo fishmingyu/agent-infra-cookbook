@@ -176,7 +176,9 @@ before model requests.
   system prompt, the model or the window changes. Messages and schemas are then
   estimated, as in a new session.
 - A response updates the report only if its input tokens look believable: at least
-  40% of the estimate, which catches a provider leaving cached tokens out. Otherwise,
+  40% of the estimate. A smaller count means the provider did not read the request
+  as sent: OpenRouter's context compression silently shortens a request to an
+  endpoint of 8,192 tokens or less (see [Model limits](#model-limits)). Otherwise,
   and when a response has no usage, the earlier report stays the base. Input tokens
   are `prompt_tokens`, or `total_tokens` when only that was reported.
   A hook's messages in the reported request are taken out and estimated anew for
@@ -197,6 +199,8 @@ before model requests.
 - After the [hooks](../phase6-context-engineering.md) change the request, what
   they added in messages and tool schemas is estimated and added to that size,
   along with the change to `max_tokens` or `max_completion_tokens`.
+  When a hook sends the request to another model, its window is used if it is
+  smaller than the one the size was checked against.
   If the sum passes the threshold, older history is summarized with that much
   kept free, and the request is built again from the new view; the hooks run
   again on it. The rebuilt request is checked again: compaction can remove
@@ -205,11 +209,10 @@ before model requests.
   cannot help is not retried during this run.
 - After the run, the size is the last request's reported prompt plus completion
   tokens.
-- The window is that of the model that answered last, so a router that picks a
-  model with a smaller window is checked against that window from its second
-  request on. Before the first answer the configured model's listing is used,
-  which can be larger than the selected model's window. An explicit
-  `context_window` is used throughout.
+- The window is the smaller of the request's model's, after the hooks, and that
+  of the model that answered last, so a router that picks a model with a smaller
+  window is checked against that window from its second request on. An explicit
+  `context_window` is used throughout, for every model.
 - A summary that is requested but not kept, or a compaction that leaves the
   view still over the threshold, is not attempted again at that window before
   later model requests in the same run. The check after a successful run is
@@ -218,7 +221,8 @@ before model requests.
   request is sent, and the API decides.
 - When the API refuses a request for its size (`ContextLimitExceeded`, see the
   [agent loop reference](agent-loop.md#loop)), the session is compacted at the
-  window the error states, or else the model's, and the request is sent once
+  window the error states, or else the smaller of the refused request's model's
+  and the last answering model's, and the request is sent once
   more. A stated window holds for the rest of the run, unless the configured or
   listed window is smaller. A summary being made with `compact_while_running` is stored first,
   waiting for it, and older history is summarized at once only if the view is
@@ -227,14 +231,81 @@ before model requests.
   windows given up on above. Without automatic compaction, the refusal stops the
   run at once.
 
-An explicit `context_window` bypasses lookup. Otherwise, the client reads
-`GET /models` and caches context lengths per base URL for the process. An
-unusable catalog is cached; a network failure can be retried on a later lookup.
-This lookup reads OpenRouter's public `context_length` field. For endpoints that
-need authentication or different fields, supply `context_window`, or
-`--context-window` in the CLI. Unknown windows skip automatic compaction.
-Without token usage on the last response, the post-run check is skipped, and
-pre-request checks go on from the last report, or from estimates if there is none.
+Unknown windows skip automatic compaction. Without token usage on the last
+response, the post-run check is skipped, and pre-request checks go on from the
+last report, or from estimates if there is none.
+
+## Model limits
+
+The client answers what each model allows as a `ModelLimits`: `window` for the
+input and output together, `input` for the input alone, and `output` for the
+largest `max_tokens`, each `None` when unknown. The context checks use the
+smaller of the window and the input limit, since compaction can only shrink the
+input. The runtime asks once per model and run, and each `Request` carries the
+lookup as `limits`, so the check after the hooks uses the window of the model
+the request goes to, even when the agent's own model has none listed. The
+output limit only caps our own summary requests. `Budget` checks only the
+`windows` it is given: it runs among the hooks, before context control could
+compact a request that it would find too large.
+
+`Client` reads `GET /models` once per base URL and caches it for the process.
+An unusable list is cached; a network failure can be retried on a later
+lookup. These fields are read, the first one present winning:
+
+| Limit | Fields |
+| --- | --- |
+| window | `top_provider.context_length` (OpenRouter), `context_length`, `context_window` (DeepSeek), `max_context_length` (LM Studio, Mistral), `max_model_len` (vLLM) |
+| input | `max_input_tokens` (Anthropic), `inputTokenLimit` (Gemini) |
+| output | `top_provider.max_completion_tokens` (OpenRouter), `max_output_tokens`, `max_completion_tokens`, `outputTokenLimit` (Gemini) |
+
+Overrides replace what the list says, field by field: `Client(limits={model:
+tokens or {"context_window", "max_input", "max_output"}})`, or a file in the
+same shape, `{"version": 1, "models": {...}}`, passed as `models_path` to
+`Agent.from_files()` or `--models` to the CLI; config/models.json is read when
+it exists. The list is not read for a model whose window and output are both
+given, and when it cannot be read, the overrides still hold.
+`Agent(context_window=...)` sets one window for every model and skips the
+lookup, so no input or output limit is known with it, an overridden one
+included; `--context-window` does the same in the CLI.
+
+### OpenRouter
+
+Measured on 2026-11-05; OpenRouter's routing and its providers' limits can
+change.
+
+- A model's `context_length` is the largest window any provider lists;
+  `top_provider` holds those of the provider listed first. Of 455 models, 26
+  list a model-wide window larger than the top provider's, up to four times as
+  large (`qwen3.8-27b`: 1,024,000 against 262,144), and 449 list an output
+  limit, 102 of them at about 90% of the window, which looks like a placeholder.
+  The runtime reads `top_provider`, so such models compact earlier than the
+  largest provider would need; an override gives the larger window.
+- A request past the top provider's window, or with `max_tokens` past its
+  output limit, is sent to a provider that lists more instead of being refused.
+  That often fails anyway: in long multi-turn tests, three of six models
+  succeeded; the others hit rate limits (429) or a provider whose real limit is
+  below its listing. DeepInfra refused `deepseek-chat` at 32,768 against
+  163,840 listed, Venice `mistral-small-3.2` at 128,000 against 256,000, and
+  DeepInfra `llama-4-scout` at 131,072 against 327,680, so `top_provider` is not
+  always right either. When no provider lists enough, OpenRouter refuses with
+  the largest window.
+- A provider's refusal or rate limit is not retried with another provider. It
+  can arrive as HTTP 200 with the error in the body; one without a code is read
+  as status 0 and still counts as a refusal for size.
+- Refusals for size come in several wordings. `maximum context length is N
+  tokens. However, you requested about M tokens` gives both. Venice's `you
+  requested N output tokens and your prompt contains M input tokens` gives the
+  request's size only, so the session is compacted for the model's known window.
+  `should not exceed max_num_tokens (N)` gives the real window, N.
+- Without `max_tokens`, Venice still reserved 16,384 output tokens in the
+  window. The checks here count no output when none is requested, so they
+  underestimate such a request.
+- Context compression, on by default for endpoints of 8,192 tokens or less,
+  silently drops the middle of a request that does not fit. The run never sees
+  an error; the reported prompt tokens come out below the estimate, which is
+  why reports under 40% of it are not believed. It is not turned off here; a
+  request can send `plugins=[{"id": "context-compression", "enabled": False}]`
+  to get a refusal instead.
 
 ## Compaction while running
 

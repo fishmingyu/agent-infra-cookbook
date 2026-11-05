@@ -14,7 +14,7 @@ from typing import Callable, Generator, Iterable, Iterator, Protocol, runtime_ch
 
 from agent.errors import APIError, AgentError, Cancelled, ContextLimitExceeded, ExtractionError, MaxTurnsExceeded
 from agent.messages import model_messages, notice
-from agent.model.client import Client, ModelClient
+from agent.model.client import Client, ModelClient, ModelLimits, client_limits
 from agent.model.output import check_schema, parse_output, response_format
 from agent.model.response import Response, respond
 from agent.tools.registry import ToolRegistry, cancellation
@@ -56,6 +56,7 @@ class Request:
     context: object = None  # what the caller passed as the run's `context`
     system_message: dict | None = field(default=None, repr=False)  # the system message as given, sent unless changed
     recovery: bool = False  # prepared only to finish a recorded tool batch: no model request is sent
+    limits: Callable[[str], ModelLimits] | None = field(default=None, repr=False)  # what a model allows; see Loop
 
     def chat_messages(self) -> list[dict]:
         if self.system_message is not None and self.system_message["content"] == self.system:
@@ -144,6 +145,8 @@ class Loop:
                          view, or None to let the error stop the run
         on_messages(b)   persist each completed batch before it enters Run.messages; errors propagate
         checkpoint       optional ToolCheckpoint; recover pending work, journal intent and checked results
+        limits(model)    a model's ModelLimits, which each Request carries for hooks such as Budget;
+                         without it, the client is asked and an unreachable list means unknown limits
 
     Requests go through `client`: by default a `Client` that reads the environment,
     or a `ScriptedClient` for offline runs. `params` join the request body, such
@@ -158,7 +161,8 @@ class Loop:
                  inbox: Callable[[], list[dict]] | None = None,
                  inputs: Callable[[str], list[dict]] | None = None,
                  on_messages: Callable[[list[dict]], None] | None = None,
-                 checkpoint: ToolCheckpoint | None = None, **params):
+                 checkpoint: ToolCheckpoint | None = None,
+                 limits: Callable[[str], ModelLimits] | None = None, **params):
         if max_turns < 1:
             raise ValueError("max_turns must be a positive integer")  # no request would be made, nor an answer
         if params.get("n", 1) != 1:
@@ -171,6 +175,7 @@ class Loop:
         self.overflow = overflow
         self.inputs = inputs
         self.checkpoint = checkpoint
+        self.limits = limits if limits is not None else self._client_limits
         if output_schema is not None:
             check_schema(output_schema)  # a reference the check cannot follow would let any answer pass
             params.setdefault("response_format", response_format(output_schema))
@@ -272,13 +277,19 @@ class Loop:
             yield {"type": "input", "message": entry}
         return bool(entries)
 
+    def _client_limits(self, model: str) -> ModelLimits:
+        try:
+            return client_limits(self.client, model)
+        except APIError:
+            return ModelLimits()
+
     def _request(self, run: Run, sent: list[dict], *, recovery: bool = False) -> Request:
         """The request for the messages to send, as the hooks change it."""
         system, first = "", None
         if sent and sent[0]["role"] == "system" and isinstance(sent[0].get("content"), str):
             system, first, sent = sent[0]["content"], sent[0], sent[1:]
         request = Request(system, sent, self.tools, self.model, dict(self.params), run, self.context, first,
-                          recovery)
+                          recovery, self.limits)
         with cancellation(self.cancel):
             for hook in self.hooks:
                 request = hook.before_request(request)
@@ -292,8 +303,8 @@ class Loop:
         try:
             response = yield from respond(self.client, request.chat_messages(), request.model, stream=self.stream,
                                           **params)
-        except (APIError, KeyboardInterrupt) as error:
-            partial = getattr(error, "partial", None)
+        except (APIError, AgentError, KeyboardInterrupt) as error:  # a refusal's cause is the API error
+            partial = getattr(error, "partial", None) or getattr(error.__cause__, "partial", None)
             if partial and partial.get("usage") is not None:
                 run.usage.append(partial["usage"])
             raise

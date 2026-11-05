@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from agent import Agent, Hook, JSONSession, RateLimitError, SQLiteSession, Tool
-from agent.model.client import context_window
+from agent.model.client import context_window, model_limits
 from agent.context.compaction import SUMMARY_PROMPT, estimate_tokens, model_view, plan_compaction, split_point, transcript
 from agent.model.client import ScriptedClient
 
@@ -540,7 +540,13 @@ def test_a_marker_may_keep_from_inside_a_turn_but_never_from_a_tool_result(sessi
 
 # ---- the context window lookup ----
 
-def test_context_window_is_read_once_per_base_url():
+@pytest.fixture
+def real_lookup(monkeypatch):
+    """The model list lookup itself, which the suite otherwise replaces."""
+    monkeypatch.setattr("agent.model.client.model_limits", model_limits)
+
+
+def test_context_window_is_read_once_per_base_url(real_lookup):
     requests = []
 
     class Models(BaseHTTPRequestHandler):
@@ -568,7 +574,7 @@ def test_context_window_is_read_once_per_base_url():
         server.server_close()
 
 
-def test_an_api_without_a_model_list_is_asked_once():
+def test_an_api_without_a_model_list_is_asked_once(real_lookup):
     requests = []
 
     class NoModels(BaseHTTPRequestHandler):

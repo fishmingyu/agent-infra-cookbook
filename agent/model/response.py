@@ -67,19 +67,32 @@ def _streamed(lines: Iterable[str]) -> Generator[dict, None, Response]:
 
 # How providers word a context overflow, as Pi and LangChain match them; see docs/reference/agent-loop.md.
 _OVERFLOW = re.compile(r"maximum context length is \d+ tokens|context[_ ]length[_ ]exceeded"
-                       r"|exceeds the context window|prompt (?:is )?too long", re.IGNORECASE)
+                       r"|exceeds the context window|prompt (?:is )?too long"
+                       r"|output tokens and your prompt contains \d+ input tokens"
+                       r"|should not exceed max_num_tokens \(\d+\)", re.IGNORECASE)
 _NOT_OVERFLOW = re.compile(r"rate limit|too many requests", re.IGNORECASE)
 _OPENROUTER_COUNTS = re.compile(r"maximum context length is (\d+) tokens\. However, you requested about (\d+) tokens")
+# Some providers behind OpenRouter state the request's size but not the window, others the window alone.
+_REQUEST_COUNTS = re.compile(r"requested (\d+) output tokens and your prompt contains (\d+) input tokens",
+                             re.IGNORECASE)
+_WINDOW_ONLY = re.compile(r"should not exceed max_num_tokens \((\d+)\)", re.IGNORECASE)
 
 
 def context_limit_error(error: APIStatusError) -> ContextLimitExceeded | None:
-    """A ContextLimitExceeded for an API error that reports context overflow, else None."""
+    """A ContextLimitExceeded for an API error that reports context overflow, else None. An error inside
+    a response body without a code has status 0 and counts as one too."""
     text = f"{error.message}\n{error.body}"
-    if error.status not in (400, 413) or not _OVERFLOW.search(text) or _NOT_OVERFLOW.search(text):
+    if error.status not in (0, 400, 413) or not _OVERFLOW.search(text) or _NOT_OVERFLOW.search(text):
         return None
-    counts = _OPENROUTER_COUNTS.search(text)
+    counts, sizes, limit = _OPENROUTER_COUNTS.search(text), _REQUEST_COUNTS.search(text), _WINDOW_ONLY.search(text)
     window, requested = (int(counts[1]), int(counts[2])) if counts else (None, None)
-    detail = f" (about {requested} tokens for a window of {window})" if counts else ""
+    if sizes and not counts:
+        requested = int(sizes[1]) + int(sizes[2])
+    if limit and not counts:
+        window = int(limit[1])
+    detail = (f" (about {requested} tokens for a window of {window})" if requested and window
+              else f" ({requested} tokens requested)" if requested
+              else f" (a window of {window})" if window else "")
     return ContextLimitExceeded(f"the request does not fit the model's context window{detail}: {error.message}",
                                 requested=requested, window=window)
 

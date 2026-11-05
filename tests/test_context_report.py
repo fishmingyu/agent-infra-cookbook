@@ -648,7 +648,7 @@ def test_a_report_and_ratio_belong_to_one_model():
 
 
 @pytest.mark.parametrize("usage", [{"prompt_tokens": 10, "completion_tokens": 1}, {"completion_tokens": 5}, {},
-                                   {"prompt_tokens": 1800, "completion_tokens": 1}])  # the last: 70% cached, left out
+                                   {"prompt_tokens": 1800, "completion_tokens": 1}])  # last: OpenRouter compressed it
 def test_a_report_not_believed_leaves_the_earlier_one_as_the_base(usage):
     judged, answers = Judged(), [usage_reply(prompt_tokens=4500, completion_tokens=1), usage_reply(**usage),
                                  usage_reply(prompt_tokens=9000, completion_tokens=1)]

@@ -18,7 +18,7 @@ from agent import (APIError, Agent, AgentError, AgentResult, ContextLimitExceede
 from agent.ext.memory import Memory
 from agent.ext.skills import Catalog
 from agent.ext.subagents import Subagent, Subagents
-from agent.model import DEFAULT_MODEL, Client, extract_response
+from agent.model import DEFAULT_MODEL, Client, extract_response, read_limits
 from agent.runtime import load_system_prompt
 from agent.tools import DEFAULT_TOOLS_PATH
 from agent.mcp import McpError, McpServers
@@ -392,6 +392,10 @@ def _parser() -> argparse.ArgumentParser:
                         help="conversation to reopen in the database (default: a new ID each start)")
     parser.add_argument("--max-turns", type=_positive_int, default=10,
                         help="maximum model requests per user input (default: 10)")
+    parser.add_argument("--models", type=Path, metavar="FILE",
+                        help="per-model limits that replace what the API lists: {\"version\": 1, \"models\": "
+                             "{id: {\"context_window\", \"max_input\", \"max_output\"}}} "
+                             "(default: config/models.json when it exists)")
     parser.add_argument("--context-window", type=_positive_int,
                         help="model context size in tokens: when the API cannot report it, or to fix it "
                              "for a router, whose own listing is used before its first answer")
@@ -484,6 +488,7 @@ class _Setup:
 def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
     """The agent the options describe: the registered tools, run_command, MCP tools, memory and subagents."""
     system_prompt = load_system_prompt(args.system_prompt)
+    client = Client(limits=read_limits(args.models))
     tools = list(ToolRegistry.from_file(args.tools if args.tools is not None else DEFAULT_TOOLS_PATH))
     if shell_command.AVAILABLE:
         policy = Policy(args.workspace.resolve(), writable=args.write, network=args.network,
@@ -515,6 +520,7 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
         hooks.append(memory.hook())
         print(f"Memory {args.memory}: {len(memory.facts())} saved; each save needs approval")
     settings = {"model": args.model, "system_prompt": system_prompt, "context_window": args.context_window,
+                "client": client,
                 "compact_while_running": args.compact_while_running,
                 "summarize_with_prefix": args.summarize_with_prefix, "hooks": hooks}
     if args.subagents:

@@ -7,7 +7,7 @@ that the loop calls before every request.
 
 from concurrent.futures import Future, wait
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import hashlib
 import json
 import os
@@ -23,12 +23,12 @@ from agent.context.session import RATIO_LIMITS, Session, checked_report
 from agent.errors import APIError, AgentError, Cancelled, ConfigError, ContextLimitExceeded
 from agent.loop import Hook, Loop, Request, Run, ToolCheckpoint, finish, with_done
 from agent.messages import model_messages
-from agent.model.client import DEFAULT_MODEL, Client, ModelClient
+from agent.model.client import DEFAULT_MODEL, Client, ModelClient, ModelLimits, client_limits, read_limits
 from agent.model.extract import extract_response
 from agent.tools.registry import DEFAULT_TOOLS_PATH, Tool, ToolRegistry
 
 DEFAULT_SYSTEM_PROMPT_PATH = Path(__file__).resolve().parent.parent / "config" / "system.md"
-BELIEVED_FROM = 0.4  # reported tokens per estimated token: below this, as when cached tokens are left out, no report
+BELIEVED_FROM = 0.4  # reported per estimated tokens: below this, as when OpenRouter silently compresses, no report
 CALIBRATE_FROM = 1000  # estimated tokens: below this, what a request adds around its messages skews the ratio
 
 
@@ -117,12 +117,18 @@ class Agent:
         tools_path: str | Path | None = None,
         system_prompt_path: str | Path | None = None,
         *,
+        models_path: str | Path | None = None,
         model: str | None = None,
         tools: Iterable[Tool] | ToolRegistry | None = None,
         system_prompt: str | None = None,
         **options,
     ):
-        """Load each missing field once; explicit [] and "" skip its file."""
+        """Load each missing field once; explicit [] and "" skip its file. Without a `client`, the default
+        one gets the model limits in `models_path`, or in config/models.json when that exists."""
+        if options.get("client") is not None and models_path is not None:
+            raise ValueError("models_path configures the default client; give the limits to your client instead")
+        if options.get("client") is None:
+            options["client"] = Client(limits=read_limits(models_path))
         if tools is None:
             tools = ToolRegistry.from_file(tools_path if tools_path is not None else DEFAULT_TOOLS_PATH)
         if system_prompt is None:
@@ -261,8 +267,15 @@ class Agent:
                     prepare=control.prepare if control is not None else None,
                     recheck=control.recheck if control is not None else None,
                     overflow=control.overflow if control is not None else None,
+                    limits=control.limits if control is not None else self._limits_for(client),
                     inbox=self.inbox, hooks=hooks, **options)
         return self._steps(loop, user, session, control, compact_after_run)
+
+    def _limits_for(self, client: ModelClient) -> Callable[[str], ModelLimits]:
+        """A run's lookup of model limits without a session: `context_window` for every model when set."""
+        if self.context_window:
+            return lambda model: ModelLimits(window=self.context_window)
+        return lambda model: _client_limits(client, model)
 
     def _steps(self, loop: Loop, user: dict | None, session: Session | None, control: "_ContextControl | None",
                compact_after_run: bool) -> Generator[dict, None, AgentResult]:
@@ -308,7 +321,7 @@ class _ContextControl:
         self.cancel = cancel
         self.output = output  # the requested output cap: APIs count it toward the context
         self.definitions = 0 if defer_tools else estimate_tokens(agent.tools.definitions())
-        self.windows: dict[str, int | None] = {}  # lookups made during this run
+        self.known: dict[str, ModelLimits] = {}  # limits looked up during this run
         self.gave_up: set[int] = set()  # windows at which compaction stopped helping
         self.stated: int | None = None  # the window a refusal stated, which holds for the rest of the run
         self.responses = 0  # the responses already taken into the session's context report
@@ -323,19 +336,24 @@ class _ContextControl:
         self.last_tokens: int | None = None  # the tokens reported for that request and its reply
         self.last_prompt: int | None = None  # the input tokens among them
 
+    def limits(self, model: str | None = None) -> ModelLimits:
+        """What `model` allows in this run: the client's limits, looked up once, with no more window than a
+        refusal stated. An explicit `context_window` holds for every model and skips the lookup, so no output
+        limit is known with it. The window is the smaller of the window and the input limit, since compaction
+        can only shrink the input. Each limit is None when unknown."""
+        model = model or self.agent.model
+        if self.agent.context_window:
+            found = ModelLimits(window=self.agent.context_window)
+        else:
+            if model not in self.known:
+                self.known[model] = _client_limits(self.client, model)
+            found = self.known[model]
+        window = min((limit for limit in (found.window, found.input) if limit), default=None)
+        return replace(found, window=min(window, self.stated) if window and self.stated else window or self.stated)
+
     def window(self, model: str | None = None) -> int | None:
-        """The context window: the explicit one, else the API's listing for `model`, and no more than a
-        refusal stated; None when unknown."""
-        window = self.agent.context_window
-        if not window:
-            model = model or self.agent.model
-            if model not in self.windows:
-                try:
-                    self.windows[model] = self.client.context_window(model)
-                except APIError:
-                    self.windows[model] = None
-            window = self.windows[model]
-        return min(window, self.stated) if window and self.stated else window or self.stated
+        """The context window `model` has in this run; see `limits`."""
+        return self.limits(model).window
 
     def _answered_window(self, run: AgentResult) -> int | None:
         """The window of the model that last answered: a router can pick one smaller than its own."""
@@ -364,6 +382,8 @@ class _ContextControl:
             if compacted is not None:
                 view, size = compacted, self._measured(run, compacted) + self.output
             self.checked = window, size
+        elif compact_at is not None:  # a hook may still send it to a model whose window is known
+            self.checked = None, size + self.output
         return view
 
     def recheck(self, run: AgentResult, request: Request, sent: list[dict]) -> Generator[dict, None, list[dict] | None]:
@@ -383,19 +403,25 @@ class _ContextControl:
         definitions = estimate_tokens(request.tools.definitions())
         hooked = estimate_tokens(request.chat_messages()) - estimate_tokens(sent)
         try:
-            if self.checked is None or self.checked[0] in self.gave_up:
+            if self.checked is None:
                 return None
             window, size = self.checked
+            routed = self.window(request.model)
+            # a hook sent it to a model with a smaller window, or one known where the agent's model has none
+            narrower = routed is not None and (window is None or routed < window)
+            window = routed if narrower else window
+            if window is None or window in self.gave_up:
+                return None
             added = (self._calibrated(hooked + definitions - self.definitions)
                      + _output_tokens(request.params) - self.output)
-            if added <= 0 or size + added < self.agent.compact_at * window:
+            if (added <= 0 and not narrower) or size + added < self.agent.compact_at * window:
                 return None
             if self.background:
-                view = yield from self._while_running(run, window, size, added)
+                view = yield from self._while_running(run, window, size, max(added, 0))
             else:
-                view = yield from self._compact(run, window, added)
+                view = yield from self._compact(run, window, max(added, 0))
             if view is not None:
-                self.definitions = definitions
+                self.definitions, self.measured_at = definitions, window
                 self.checked = window, self._measured(run, view) + self.output
             return view
         finally:
@@ -430,7 +456,9 @@ class _ContextControl:
         if agent.compact_at is None:
             return None
         self.stated = error.window or self.stated
-        window = self.measured_at = self._answered_window(run)
+        # The refused request's model, or a smaller one a router answered with before.
+        windows = [w for w in (self.window(self.request_model), self._answered_window(run)) if w]
+        window = self.measured_at = min(windows) if windows else None
         view = None
         if id(self.session) in agent._background:
             if not agent._background[id(self.session)].future.done():
@@ -556,6 +584,9 @@ class _ContextControl:
         cap = summary_max_tokens(window, tokens)
         if cap is not None and plan.max_tokens is not None:
             cap = min(cap, plan.max_tokens)  # the summary must also leave room for the view after it
+        allowed = self.limits(request["model"]).output
+        if cap is not None and allowed:
+            cap = min(cap, allowed)
         if cap is None or cap < min(SUMMARY_MAX_TOKENS, window // 4):
             return None
         return {**request, "messages": messages, "max_tokens": cap}
@@ -565,7 +596,11 @@ class _ContextControl:
         reserve = (self._calibrated(estimate_tokens(self.agent._messages([], window)) + self.definitions)
                    + self.output + extra)
         items = self.session.get_items() if items is None else items
-        return plan_compaction(items, window, max_tokens=max_tokens, reserve_tokens=reserve, ratio=self.ratio)
+        plan = plan_compaction(items, window, max_tokens=max_tokens, reserve_tokens=reserve, ratio=self.ratio)
+        allowed = self.limits(self.agent.model).output  # the model that writes a transcript summary
+        if plan is not None and allowed and plan.max_tokens is not None and plan.max_tokens > allowed:
+            plan = replace(plan, max_tokens=allowed)
+        return plan
 
     def _while_running(self, run: AgentResult, window: int, size: int,
                        extra: int = 0) -> Generator[dict, None, list[dict] | None]:
@@ -757,6 +792,14 @@ def _new_request(session: Session, user: dict) -> list[dict]:
     if stored and stored[-1]["role"] in ("user", "input"):
         return [{"role": "user", "content": UNANSWERED}, user]
     return [user]
+
+
+def _client_limits(client: ModelClient, model: str) -> ModelLimits:
+    """What `client` reports for `model`; unknown when its model list cannot be read."""
+    try:
+        return client_limits(client, model)
+    except APIError:
+        return ModelLimits()
 
 
 def _output_tokens(params: dict) -> int:

@@ -122,7 +122,17 @@ agent = Agent.from_files(compact_at=0.8, context_window=128_000)
 Use `compact_at=None` to disable automatic compaction, or
 `agent.compact(session)` to request a summary now. Without an explicit window,
 the client reads the API's model catalog; an unknown window skips automatic
-compaction. Sizes come from the tokens the API last reported for the session,
+compaction. To correct the catalog for some models, give their limits in a
+file, read by `Agent.from_files(models_path=...)` or `--models`, and by default
+from config/models.json when it exists:
+
+```json
+{"version": 1, "models": {"qwen/qwen3-32b": {"context_window": 40960, "max_output": 8192}}}
+```
+
+Each request is checked against the window of the model it goes to, so a hook
+that sends a request to a model with a smaller window compacts first; see
+[Model limits](reference/sessions.md#model-limits). Sizes come from the tokens the API last reported for the session,
 which `SQLiteSession` stores as it goes and `JSONSession` holds in memory and
 writes on `save()`, plus estimates of the messages since. With no report that
 still matches, as after a compaction, pre-request checks estimate the whole view.

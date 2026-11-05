@@ -125,7 +125,7 @@ def test_programming_errors_do_not_append_user_input(params, streaming, open_ses
     session = open_session()
     session.add_items([{"role": "user", "content": "earlier"}, {"role": "assistant", "content": "done"}])
     before = session.get_items()
-    monkeypatch.setattr("agent.model.client.context_window", lambda *a, **k: pytest.fail("unexpected lookup"))
+    monkeypatch.setattr("agent.model.client.model_limits", lambda *a, **k: pytest.fail("unexpected lookup"))
     with pytest.raises((ValueError, TypeError)):
         run = Agent().run_stream if streaming else Agent().run
         run("Task", session=session, client=ScriptedClient(lambda **kw: pytest.fail("unexpected request")), **params)
