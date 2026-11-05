@@ -367,8 +367,9 @@ are mutually exclusive; an explicit cap keeps its parameter name in the request.
 
 With `summarize_with_prefix=True`, an automatic summary is first requested in
 the prefix form: the run's last request as its hooks built it (system prompt,
-messages and tool definitions), the messages stored since, and a user message
-asking for a summary of all but the kept messages, without tool calls. It goes
+messages and tool definitions) up to the first kept message, the messages stored
+since if that message came later, and a user message asking for a summary of all of
+it, without tool calls. Hook messages after the cut are not repeated. It goes
 to that request's model with only the tool definitions and the summary cap, so
 a provider's prompt cache can serve the prefix; other request parameters are
 left out, as for the transcript. The same cap rules apply to the whole request.

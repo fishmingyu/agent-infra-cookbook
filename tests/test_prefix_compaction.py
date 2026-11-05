@@ -94,7 +94,7 @@ def test_after_a_run_the_summary_resends_its_last_request(streaming):
     (turn,), (summary,) = provider.turn_requests(), provider.summary_requests()
     assert summary["messages"][:-1] == [*turn["messages"], {"role": "assistant", "content": "one " * 100}]
     assert summary["tools"] == turn["tools"] and summary["model"] == turn["model"]  # the same prefix, for the cache
-    assert "All of it will be replaced" in summary["messages"][-1]["content"]  # nothing is kept after this one
+    assert "replaced by your summary" in summary["messages"][-1]["content"]  # nothing is kept after this one
     assert result.compacted and result.compactions == [{"prompt_tokens": 7}]
     assert markers(session)[0]["summary"] == "Short summary."
 
@@ -114,10 +114,8 @@ def test_before_a_request_the_summary_resends_the_previous_one_and_what_followed
         "read a, b and c", session=session, client=ScriptedClient(provider.respond))
     turns, (summary,) = provider.turn_requests(), provider.summary_requests()
     previous = turns[2]["messages"]  # the request whose answer, page c, took the context past compact_at
-    added = summary["messages"][len(previous):-1]
-    assert summary["messages"][:len(previous)] == previous
-    assert [m["role"] for m in added] == ["assistant", "tool"] and added[0]["tool_calls"][0]["id"] == "c"
-    assert "Its last" in summary["messages"][-1]["content"]
+    # The batch for page c stays after the summary, so the prefix ends where the previous request ended.
+    assert summary["messages"][:-1] == previous and "replaced by your summary" in summary["messages"][-1]["content"]
     assert result.content == "done" and result.compacted
 
 

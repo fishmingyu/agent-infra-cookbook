@@ -899,6 +899,90 @@ def test_with_nothing_left_to_summarize_there_is_no_summary_request():
     assert plan_compaction(long_turns(9000), 100) is None
 
 
+def test_a_prefix_stops_at_the_cut_with_what_hooks_added_before_it():
+    class Note(Hook):
+        def before_request(self, request):
+            first = {"role": "user", "content": "early note"}
+            return replace(request, messages=[first, *request.messages, {"role": "user", "content": "late note"}])
+
+    def respond(messages, **options):
+        if messages[-1]["content"].startswith("Stop working"):
+            summaries.append(messages)
+            return usage_reply("Short.", prompt_tokens=10, completion_tokens=1)
+        calls = None if summaries else [call(f"c{len(requests)}")]
+        requests.append(messages)
+        return usage_reply(None if calls else "done", calls=calls, completion_tokens=1,
+                           prompt_tokens=estimate_tokens(messages) * 3 // 4)
+
+    summaries, requests = [], []
+    page = Tool("add", "Add.", NUMBERS, lambda a, b: "page " * 3600)  # 6,000 estimated, 4,500 at 0.75
+    agent(52_000, tools=[page], hooks=[Note()], summarize_with_prefix=True).run(
+        "read", session=JSONSession(), client=ScriptedClient(respond), max_turns=20)
+    assert len(summaries) == 1
+    last = requests[-2]  # the request the summary repeats part of
+    roles = [message["role"] for message in summaries[0]]
+    assert summaries[0][:len(summaries[0]) - 1] == last[:len(summaries[0]) - 1]  # an unchanged start, for the cache
+    assert summaries[0][0]["content"] == "early note" and roles.count("tool") < last.count("tool") + 99
+    assert not any(message["content"] == "late note" for message in summaries[0])
+    assert roles.count("tool") < sum(message["role"] == "tool" for message in last)  # the kept batches are not repeated
+
+
+def test_a_refused_request_does_not_stop_the_prefix_when_its_tail_is_the_cause():
+    answers = [usage_reply(None, calls=[call()], prompt_tokens=30_000, completion_tokens=1), None,
+               usage_reply("done", prompt_tokens=100, completion_tokens=1)]
+    sent = []
+
+    def respond(messages, **options):
+        if messages[-1]["content"].startswith("Stop working") or is_summary(messages):
+            sent.append(messages)
+            return usage_reply("Short.", prompt_tokens=10, completion_tokens=1)
+        answer = answers.pop(0)
+        if answer is None:
+            raise status_error(400, "maximum context length is 60000 tokens. However, you requested about 90000 tokens")
+        return answer
+
+    big = Tool("add", "Add.", NUMBERS, lambda a, b: "r" * 120_000)  # cut to the registry's limit, all of it kept
+    runtime = agent(100_000, tools=[big], summarize_with_prefix=True)
+    runtime.run("w " * 60_000, session=JSONSession(), client=ScriptedClient(respond))
+    assert len(sent) == 1 and sent[0][-1]["content"].startswith("Stop working")
+    assert not any(message["role"] == "tool" for message in sent[0])  # the large result stays after the summary
+
+
 def test_how_much_of_a_long_message_stays_is_scaled():
     whole, scaled = plan_compaction(long_turns(30_000), 16_000), plan_compaction(long_turns(30_000), 16_000, ratio=0.5)
     assert len(scaled.prompt[1]["content"]) > 1.8 * len(whole.prompt[1]["content"])
+
+
+def test_a_prefix_with_the_reply_after_it_is_judged_by_the_report():
+    summaries = []
+
+    def respond(messages, **options):
+        if messages[-1]["content"].startswith("Stop working") or is_summary(messages):
+            summaries.append(messages)
+            return usage_reply("Short.", prompt_tokens=10, completion_tokens=1)
+        return usage_reply("done", prompt_tokens=33_000, completion_tokens=1000)
+
+    runtime = agent(42_400, summarize_with_prefix=True)  # 80,000 estimated, 33,000 reported, the ratio held at 0.5
+    runtime.run("w" * 240_000, session=JSONSession(), client=ScriptedClient(respond))
+    # 34,000 and the instruction leave 8,192 for a summary; the scaled whole estimate, about 40,000, would not.
+    assert summaries[0][-1]["content"].startswith("Stop working")
+
+
+def test_a_prefix_cut_inside_the_last_request_counts_only_its_share():
+    summaries, requests = [], []
+
+    def respond(messages, **options):
+        if messages[-1]["content"].startswith("Stop working") or is_summary(messages):
+            summaries.append(messages)
+            return usage_reply("Short.", prompt_tokens=10, completion_tokens=1)
+        calls = None if summaries else [call(f"c{len(requests)}")]
+        requests.append(messages)
+        return usage_reply(None if calls else "done", calls=calls, completion_tokens=1,
+                           prompt_tokens=estimate_tokens(messages) * 3 // 4)
+
+    page = Tool("add", "Add.", NUMBERS, lambda a, b: "page " * 2030)  # about 3,450 estimated, 2,590 at 0.75
+    runtime = agent(30_000, tools=[page], summarize_with_prefix=True)
+    runtime.run("read", session=JSONSession(), client=ScriptedClient(respond), max_turns=20)
+    # The whole last request, about 23,300, would leave under a quarter of the window; its share leaves more.
+    assert summaries[0][-1]["content"].startswith("Stop working")
+

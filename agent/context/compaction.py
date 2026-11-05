@@ -40,8 +40,8 @@ Write a handoff summary for the assistant that will continue it. Include:
 Be concise and structured. Write only the summary."""
 
 PREFIX_INSTRUCTION = """Stop working on the task for this one reply: do not call tools, and do not answer \
-the latest request. The conversation above is about to be shortened. {kept}
-Write a handoff summary of what comes before them, for yourself to continue from. Include:
+the latest request. Everything above is about to be replaced by your summary.
+Write a handoff summary of all of it, for yourself to continue from. Include:
 - the user's goals, requests and stated preferences or constraints
 - decisions made and results obtained so far, including important tool results
 - facts, data and references needed to continue
@@ -336,13 +336,10 @@ def shortened_parts(parts: list[str], budget: int, sizes: list[int] | None = Non
     return shortened
 
 
-def prefix_summary_request(sent: list[dict], added: list[dict], kept: int) -> list[dict]:
-    """The messages of a summary request in the prefix form: `sent`, the messages of the last request as it
-    went out, then the `added` messages since and the instruction. `kept` messages of the view stay after
-    the summary, so the instruction asks for what comes before them."""
-    keeping = (f"Its last {kept} messages will stay as they are, after your summary." if kept
-               else "All of it will be replaced by your summary.")
-    return [*sent, *added, {"role": "user", "content": PREFIX_INSTRUCTION.format(kept=keeping)}]
+def prefix_summary_request(messages: list[dict]) -> list[dict]:
+    """The messages of a summary request in the prefix form: what the summary replaces, as it went out in the
+    last request and was stored since, then the instruction."""
+    return [*messages, {"role": "user", "content": PREFIX_INSTRUCTION}]
 
 
 def marker_from_summary(items: list[dict], plan: CompactionPlan, raw: str,
