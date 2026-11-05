@@ -97,3 +97,10 @@ trigger automatic retries. Streaming admission remains lazy until iteration.
 Read [client.py](../agent/model/client.py) for requests and retries,
 [extract.py](../agent/model/extract.py) for parsing, and [stream.py](../agent/model/stream.py)
 for SSE assembly. The next step is [Phase 2: Tools](phase2-tools.md).
+
+## Keep the response before parsing
+
+An opt-in [response journal](reference/response-records.md) retains the raw JSON
+or ordered SSE lines before parsing or delivery. Accounting, captured output
+and conversation publication remain independent. An exact-request offline
+client can reuse complete known output without another transport request.

@@ -54,7 +54,7 @@ tools and its `inbox`.
 | Layer | Owns | Source |
 | --- | --- | --- |
 | Vocabulary | Error types; typed entries (`notice`, `compaction`, `branch_summary`, `input`) and their model projection; the shared HTTP opener and error map | [errors.py](../agent/errors.py), [messages.py](../agent/messages.py), [http.py](../agent/http.py) |
-| Model | HTTP requests and retries, per-attempt observation, response extraction, SSE accumulation, `respond()`, and separate native typed-decision transport and validation | [model/](../agent/model/) |
+| Model | HTTP requests and retries, per-attempt observation and opt-in raw capture, response extraction, SSE accumulation, `respond()`, and separate native typed-decision transport and validation | [model/](../agent/model/) |
 | Tools | Schemas, approval, argument decoding and bounded results; the web tools and their address checks; `run_command` and its sandboxes | [tools/](../agent/tools/) |
 | MCP | The protocol client: the handshake, requests matched by id, timeouts, cancellation and restarts; the stdio and Streamable HTTP transports; OAuth; `.mcp.json`; a server's tools as registry tools, kept current, its resources and prompts | [mcp/](../agent/mcp/) |
 | Context | Validated conversation storage, immutable branch ancestry, source-bound handoffs, and the model view with summaries of older turns | [context/](../agent/context/) |
@@ -315,6 +315,7 @@ start a child run with its own hooks and record when background orchestration is
 | Evaluation | Run-local audit, JSON environment snapshots after cleanup, independent graders and explicit usage estimates |
 | Decisions | Native closed questions and complete-body hooks in the model layer; host-owned abstention, labeled evaluation and durable response/result journal in extensions; no implicit action authority |
 | Shared allowance | SQLite scope, atomic pre-dispatch reservations, cumulative usage lower bounds and revision-fenced host reconciliation; [budget.py](../agent/ext/budget.py) |
+| Response evidence | Outermost model observer; raw JSON/timed SSE before parsing; whole-payload and extent checks, complete-only exact-request offline replay, independent accounting and explicit stopped-owner revision recovery; [responses.py](../agent/ext/responses.py) |
 
 The [trace journal](reference/tracing.md) owns durable span identities, bounded
 parent carriers and shared-work links. Its admission wrappers use a new-input-only
@@ -407,3 +408,12 @@ The [roadmap](../ROADMAP.md) prioritizes task evaluation and execution boundarie
 before adding subagents and MCP. A task evaluation must report the scenario,
 model or fixture, expected outcome and request budget; passing protocol tests
 alone does not establish live model quality.
+
+Generative response retention belongs to `agent/ext/responses.py`. The model
+layer calls optional receipt capture methods and contains no journal policy.
+Capture errors still offer received usage and terminal facts, preserving the
+first callback failure. `chat_body` owns Chat Completions streaming defaults;
+HTTP, observed scripted requests and offline replay use the same construction.
+Replay is finite and host-selected, checks the frozen request and has no network
+or accounting fallback. The current loop validates output and guards tool
+calls. It neither restores a workflow automatically nor settles past spend.

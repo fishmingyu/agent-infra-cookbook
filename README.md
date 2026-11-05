@@ -111,7 +111,7 @@ questions, a 12-question core route and 11 optional deep dives.
 | [13. Durable approvals](docs/phase13-approvals.md) | Persist the pending decision and bind it to the exact operation it authorizes. | `21_approvals` |
 | [14. Agent coordination](docs/phase14-coordination.md) | Dispatch verified dependent work through persistent worker slots; choose recovery actions in the interactive replay. | `22_coordination`, `27_swarm_scheduling`, `34_swarm_dispatch` |
 | [15. Injection & authority](docs/phase15-capabilities.md) | Track untrusted data and enforce trusted identity and argument capabilities at execution. | `23_capabilities` |
-| [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade outcomes, share allowances, reconstruct requests and trace cold workers and retries | `24_trajectory`, `29_shared_budget`, `33_request_evidence`, `36_tracing` |
+| [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade outcomes, share allowances, retain model responses, reconstruct requests and trace cold workers and retries | `24_trajectory`, `29_shared_budget`, `33_request_evidence`, `36_tracing`, `40_response_records` |
 | [17. Decision models](docs/phase17-decisions.md) | Validate native decisions, preserve results across restart, share admission and explore calibration. | `26_decisions`, `30_decision_budget`, `35_decision_results` |
 
 For the next mechanisms, read the [Pi / DSH gap audit](docs/frontier-harnesses.md)

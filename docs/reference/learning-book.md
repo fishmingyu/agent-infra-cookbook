@@ -348,3 +348,17 @@ Each prediction is checked against an independent model result and each debuggin
 trace has one causal contract violation. Settings are illustrative: no real process,
 backend, permission change, provider cache or model performance is simulated as
 measured evidence. Python examples 17–24 exercise the runtime instead.
+
+## Generative response replay
+
+The [response experiment](../../book/learn/response-records.html) has nine
+conditions and 19 snapshots generated with public APIs by
+[scripts/response_learning.py](../../scripts/response_learning.py). Rebuild with
+`uv run python -m scripts.response_learning`; `--check` compares the saved
+fixture. An actual SQLite history failure and stopped iterator/receipt failures
+show independent capture, publication and allowance state. Real process loss
+is tested separately. Replies and captions are authored. Opaque identities and
+variable callback times are omitted from the fixture; runtime storage retains
+those times. The browser selects recorded checkpoints, displays raw output and
+exports the same SVG mechanism figure as the static reference. It sends no
+model request and measures no provider latency or quality.

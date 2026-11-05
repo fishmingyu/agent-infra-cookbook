@@ -1,0 +1,1008 @@
+{
+  "version": 1,
+  "scope": "Public offline APIs; authored replies; identities projected; local timing omitted.",
+  "cases": [
+    {
+      "key": "history",
+      "title": "Answer known, history missing",
+      "answer": "reuse",
+      "question": "The original invocation has ended. What can the host reuse?",
+      "frames": [
+        {
+          "title": "History save failed",
+          "note": "The body is complete. The user entry survived; the assistant entry did not.",
+          "calls": 1,
+          "effects": 0,
+          "history": [
+            "user"
+          ],
+          "attempts": [
+            {
+              "id": "a1",
+              "state": "closed",
+              "revision": 3,
+              "request": {
+                "model": "offline-response",
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "Count the samples"
+                  }
+                ],
+                "stream": false
+              },
+              "request_digest": "0ae53864aff1",
+              "payload_kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "chunks": [],
+              "bytes": 260,
+              "complete": true,
+              "overflow": false,
+              "outcome": "response",
+              "error_type": null
+            }
+          ],
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "error": null
+        },
+        {
+          "title": "Resume from saved output",
+          "note": "Exact-request replay lets Agent.resume save the answer without another dispatch.",
+          "calls": 1,
+          "effects": 0,
+          "history": [
+            "user",
+            "assistant"
+          ],
+          "attempts": [
+            {
+              "id": "a1",
+              "state": "closed",
+              "revision": 3,
+              "request": {
+                "model": "offline-response",
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "Count the samples"
+                  }
+                ],
+                "stream": false
+              },
+              "request_digest": "0ae53864aff1",
+              "payload_kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "chunks": [],
+              "bytes": 260,
+              "complete": true,
+              "overflow": false,
+              "outcome": "response",
+              "error_type": null
+            }
+          ],
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "error": null
+        }
+      ]
+    },
+    {
+      "key": "partial",
+      "title": "Cut before DONE",
+      "question": "After stopping the old owner and reconciling its receipt, which action is valid?",
+      "answer": "hold",
+      "frames": [
+        {
+          "title": "Owner still active",
+          "note": "Stored lines alone do not authorize concurrent recovery.",
+          "calls": 1,
+          "effects": 0,
+          "history": [],
+          "attempts": [
+            {
+              "id": "a1",
+              "state": "active",
+              "revision": 3,
+              "request": {
+                "stream_options": {
+                  "include_usage": true
+                },
+                "model": "offline-response",
+                "messages": [],
+                "stream": true
+              },
+              "request_digest": "71a5e98ea1fd",
+              "payload_kind": "stream",
+              "payload": null,
+              "chunks": [
+                {
+                  "sequence": 1,
+                  "text": "data: {\"choices\": [{\"index\": 0, \"delta\": {\"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}]}"
+                },
+                {
+                  "sequence": 2,
+                  "text": ""
+                }
+              ],
+              "bytes": 96,
+              "complete": false,
+              "overflow": false,
+              "outcome": null,
+              "error_type": null
+            }
+          ],
+          "budget": {
+            "spent": 0,
+            "held": 257,
+            "uncertain": 0
+          },
+          "error": null
+        },
+        {
+          "title": "Invocation stopped",
+          "note": "A missing terminator stays incomplete.",
+          "calls": 1,
+          "effects": 0,
+          "history": [],
+          "attempts": [
+            {
+              "id": "a1",
+              "state": "closed",
+              "revision": 4,
+              "request": {
+                "stream_options": {
+                  "include_usage": true
+                },
+                "model": "offline-response",
+                "messages": [],
+                "stream": true
+              },
+              "request_digest": "71a5e98ea1fd",
+              "payload_kind": "stream",
+              "payload": null,
+              "chunks": [
+                {
+                  "sequence": 1,
+                  "text": "data: {\"choices\": [{\"index\": 0, \"delta\": {\"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}]}"
+                },
+                {
+                  "sequence": 2,
+                  "text": ""
+                }
+              ],
+              "bytes": 96,
+              "complete": false,
+              "overflow": false,
+              "outcome": "error",
+              "error_type": "GeneratorExit"
+            }
+          ],
+          "budget": {
+            "spent": 0,
+            "held": 257,
+            "uncertain": 1
+          },
+          "error": null
+        },
+        {
+          "title": "Replay held",
+          "note": "Partial lines remain inspectable; no new model request is dispatched.",
+          "calls": 1,
+          "effects": 0,
+          "history": [],
+          "attempts": [
+            {
+              "id": "a1",
+              "state": "closed",
+              "revision": 4,
+              "request": {
+                "stream_options": {
+                  "include_usage": true
+                },
+                "model": "offline-response",
+                "messages": [],
+                "stream": true
+              },
+              "request_digest": "71a5e98ea1fd",
+              "payload_kind": "stream",
+              "payload": null,
+              "chunks": [
+                {
+                  "sequence": 1,
+                  "text": "data: {\"choices\": [{\"index\": 0, \"delta\": {\"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}]}"
+                },
+                {
+                  "sequence": 2,
+                  "text": ""
+                }
+              ],
+              "bytes": 96,
+              "complete": false,
+              "overflow": false,
+              "outcome": "error",
+              "error_type": "GeneratorExit"
+            }
+          ],
+          "budget": {
+            "spent": 0,
+            "held": 257,
+            "uncertain": 1
+          },
+          "error": "response replay needs a complete closed or recovered capture"
+        }
+      ]
+    },
+    {
+      "key": "done",
+      "title": "DONE saved, close failed",
+      "question": "After stopping the old owner and reconciling its receipt, which action is valid?",
+      "answer": "reuse",
+      "frames": [
+        {
+          "title": "Owner still active",
+          "note": "Stored lines alone do not authorize concurrent recovery.",
+          "calls": 1,
+          "effects": 0,
+          "history": [],
+          "attempts": [
+            {
+              "id": "a1",
+              "state": "active",
+              "revision": 6,
+              "request": {
+                "stream_options": {
+                  "include_usage": true
+                },
+                "model": "offline-response",
+                "messages": [],
+                "stream": true
+              },
+              "request_digest": "71a5e98ea1fd",
+              "payload_kind": "stream",
+              "payload": null,
+              "chunks": [
+                {
+                  "sequence": 1,
+                  "text": "data: {\"choices\": [{\"index\": 0, \"delta\": {\"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}]}"
+                },
+                {
+                  "sequence": 2,
+                  "text": ""
+                },
+                {
+                  "sequence": 3,
+                  "text": "data: {\"choices\": [], \"usage\": {\"total_tokens\": 7}}"
+                },
+                {
+                  "sequence": 4,
+                  "text": ""
+                },
+                {
+                  "sequence": 5,
+                  "text": "data: [DONE]"
+                }
+              ],
+              "bytes": 162,
+              "complete": true,
+              "overflow": false,
+              "outcome": null,
+              "error_type": null
+            }
+          ],
+          "budget": {
+            "spent": 0,
+            "held": 257,
+            "uncertain": 0
+          },
+          "error": null
+        },
+        {
+          "title": "Invocation stopped",
+          "note": "The terminator survived, but the terminal receipt write failed.",
+          "calls": 1,
+          "effects": 0,
+          "history": [],
+          "attempts": [
+            {
+              "id": "a1",
+              "state": "active",
+              "revision": 6,
+              "request": {
+                "stream_options": {
+                  "include_usage": true
+                },
+                "model": "offline-response",
+                "messages": [],
+                "stream": true
+              },
+              "request_digest": "71a5e98ea1fd",
+              "payload_kind": "stream",
+              "payload": null,
+              "chunks": [
+                {
+                  "sequence": 1,
+                  "text": "data: {\"choices\": [{\"index\": 0, \"delta\": {\"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}]}"
+                },
+                {
+                  "sequence": 2,
+                  "text": ""
+                },
+                {
+                  "sequence": 3,
+                  "text": "data: {\"choices\": [], \"usage\": {\"total_tokens\": 7}}"
+                },
+                {
+                  "sequence": 4,
+                  "text": ""
+                },
+                {
+                  "sequence": 5,
+                  "text": "data: [DONE]"
+                }
+              ],
+              "bytes": 162,
+              "complete": true,
+              "overflow": false,
+              "outcome": null,
+              "error_type": null
+            }
+          ],
+          "budget": {
+            "spent": 0,
+            "held": 257,
+            "uncertain": 1
+          },
+          "error": null
+        },
+        {
+          "title": "Explicit stopped-owner recovery",
+          "note": "The exact revision is fenced; token spend remains separate.",
+          "calls": 1,
+          "effects": 0,
+          "history": [],
+          "attempts": [
+            {
+              "id": "a1",
+              "state": "recovered",
+              "revision": 7,
+              "request": {
+                "stream_options": {
+                  "include_usage": true
+                },
+                "model": "offline-response",
+                "messages": [],
+                "stream": true
+              },
+              "request_digest": "71a5e98ea1fd",
+              "payload_kind": "stream",
+              "payload": null,
+              "chunks": [
+                {
+                  "sequence": 1,
+                  "text": "data: {\"choices\": [{\"index\": 0, \"delta\": {\"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}]}"
+                },
+                {
+                  "sequence": 2,
+                  "text": ""
+                },
+                {
+                  "sequence": 3,
+                  "text": "data: {\"choices\": [], \"usage\": {\"total_tokens\": 7}}"
+                },
+                {
+                  "sequence": 4,
+                  "text": ""
+                },
+                {
+                  "sequence": 5,
+                  "text": "data: [DONE]"
+                }
+              ],
+              "bytes": 162,
+              "complete": true,
+              "overflow": false,
+              "outcome": null,
+              "error_type": null
+            }
+          ],
+          "budget": {
+            "spent": 0,
+            "held": 257,
+            "uncertain": 1
+          },
+          "error": null
+        },
+        {
+          "title": "Known stream replayed",
+          "note": "Replay preserves all captured lines and does not settle held usage.",
+          "calls": 1,
+          "effects": 0,
+          "history": [],
+          "attempts": [
+            {
+              "id": "a1",
+              "state": "recovered",
+              "revision": 7,
+              "request": {
+                "stream_options": {
+                  "include_usage": true
+                },
+                "model": "offline-response",
+                "messages": [],
+                "stream": true
+              },
+              "request_digest": "71a5e98ea1fd",
+              "payload_kind": "stream",
+              "payload": null,
+              "chunks": [
+                {
+                  "sequence": 1,
+                  "text": "data: {\"choices\": [{\"index\": 0, \"delta\": {\"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}]}"
+                },
+                {
+                  "sequence": 2,
+                  "text": ""
+                },
+                {
+                  "sequence": 3,
+                  "text": "data: {\"choices\": [], \"usage\": {\"total_tokens\": 7}}"
+                },
+                {
+                  "sequence": 4,
+                  "text": ""
+                },
+                {
+                  "sequence": 5,
+                  "text": "data: [DONE]"
+                }
+              ],
+              "bytes": 162,
+              "complete": true,
+              "overflow": false,
+              "outcome": null,
+              "error_type": null
+            }
+          ],
+          "budget": {
+            "spent": 0,
+            "held": 257,
+            "uncertain": 1
+          },
+          "error": null
+        }
+      ]
+    },
+    {
+      "key": "accounting",
+      "title": "Known answer, unsettled allowance",
+      "question": "Can the host read the answer without treating the allowance as settled?",
+      "frames": [
+        {
+          "title": "Observed failure",
+          "note": "Captured response, receipt closure and budget settlement are separate facts.",
+          "calls": 1,
+          "effects": 0,
+          "history": [],
+          "attempts": [
+            {
+              "id": "a1",
+              "state": "closed",
+              "revision": 3,
+              "request": {
+                "model": "offline-response",
+                "messages": [],
+                "stream": false
+              },
+              "request_digest": "dd3e1f2fd166",
+              "payload_kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "chunks": [],
+              "bytes": 260,
+              "complete": true,
+              "overflow": false,
+              "outcome": "response",
+              "error_type": null
+            }
+          ],
+          "budget": {
+            "spent": 0,
+            "held": 257,
+            "uncertain": 0
+          },
+          "error": "RuntimeError"
+        },
+        {
+          "title": "Known body reused",
+          "note": "No transport or accounting callback runs during offline replay.",
+          "calls": 1,
+          "effects": 0,
+          "history": [],
+          "attempts": [
+            {
+              "id": "a1",
+              "state": "closed",
+              "revision": 3,
+              "request": {
+                "model": "offline-response",
+                "messages": [],
+                "stream": false
+              },
+              "request_digest": "dd3e1f2fd166",
+              "payload_kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "chunks": [],
+              "bytes": 260,
+              "complete": true,
+              "overflow": false,
+              "outcome": "response",
+              "error_type": null
+            }
+          ],
+          "budget": {
+            "spent": 0,
+            "held": 257,
+            "uncertain": 0
+          },
+          "error": null
+        }
+      ],
+      "answer": "reuse"
+    },
+    {
+      "key": "changed",
+      "title": "The request changed",
+      "question": "May a different prompt reuse this historical response?",
+      "frames": [
+        {
+          "title": "Response captured",
+          "note": "The original body remains associated with its exact request.",
+          "calls": 1,
+          "effects": 0,
+          "history": [],
+          "attempts": [
+            {
+              "id": "a1",
+              "state": "closed",
+              "revision": 3,
+              "request": {
+                "model": "offline-response",
+                "messages": [],
+                "stream": false
+              },
+              "request_digest": "dd3e1f2fd166",
+              "payload_kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "chunks": [],
+              "bytes": 260,
+              "complete": true,
+              "overflow": false,
+              "outcome": "response",
+              "error_type": null
+            }
+          ],
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "error": null
+        },
+        {
+          "title": "Replay preserves the boundary",
+          "note": "A changed request is rejected; a recorded HTTP error remains that error.",
+          "calls": 1,
+          "effects": 0,
+          "history": [],
+          "attempts": [
+            {
+              "id": "a1",
+              "state": "closed",
+              "revision": 3,
+              "request": {
+                "model": "offline-response",
+                "messages": [],
+                "stream": false
+              },
+              "request_digest": "dd3e1f2fd166",
+              "payload_kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "chunks": [],
+              "bytes": 260,
+              "complete": true,
+              "overflow": false,
+              "outcome": "response",
+              "error_type": null
+            }
+          ],
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "error": "ValueError"
+        }
+      ],
+      "answer": "refuse"
+    },
+    {
+      "key": "overflow",
+      "title": "Capture storage limit",
+      "question": "May an overflowed capture be treated as a complete answer?",
+      "frames": [
+        {
+          "title": "Observed failure",
+          "note": "Captured response, receipt closure and budget settlement are separate facts.",
+          "calls": 1,
+          "effects": 0,
+          "history": [],
+          "attempts": [
+            {
+              "id": "a1",
+              "state": "closed",
+              "revision": 3,
+              "request": {
+                "model": "offline-response",
+                "messages": [],
+                "stream": false
+              },
+              "request_digest": "dd3e1f2fd166",
+              "payload_kind": null,
+              "payload": null,
+              "chunks": [],
+              "bytes": 0,
+              "complete": false,
+              "overflow": true,
+              "outcome": "response",
+              "error_type": null
+            }
+          ],
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "error": "ValueError"
+        }
+      ],
+      "answer": "hold"
+    },
+    {
+      "key": "http_error",
+      "title": "A known HTTP error",
+      "question": "Can offline replay preserve this error without sending another request?",
+      "frames": [
+        {
+          "title": "Observed failure",
+          "note": "Captured response, receipt closure and budget settlement are separate facts.",
+          "calls": 1,
+          "effects": 0,
+          "history": [],
+          "attempts": [
+            {
+              "id": "a1",
+              "state": "closed",
+              "revision": 3,
+              "request": {
+                "model": "offline-response",
+                "messages": [],
+                "stream": false
+              },
+              "request_digest": "dd3e1f2fd166",
+              "payload_kind": "http_error",
+              "payload": "{\"error\":{\"message\":\"busy\"}}",
+              "chunks": [],
+              "bytes": 28,
+              "complete": true,
+              "overflow": false,
+              "outcome": "error",
+              "error_type": "InternalServerError"
+            }
+          ],
+          "budget": {
+            "spent": 0,
+            "held": 257,
+            "uncertain": 1
+          },
+          "error": "InternalServerError"
+        },
+        {
+          "title": "Replay preserves the boundary",
+          "note": "A changed request is rejected; a recorded HTTP error remains that error.",
+          "calls": 1,
+          "effects": 0,
+          "history": [],
+          "attempts": [
+            {
+              "id": "a1",
+              "state": "closed",
+              "revision": 3,
+              "request": {
+                "model": "offline-response",
+                "messages": [],
+                "stream": false
+              },
+              "request_digest": "dd3e1f2fd166",
+              "payload_kind": "http_error",
+              "payload": "{\"error\":{\"message\":\"busy\"}}",
+              "chunks": [],
+              "bytes": 28,
+              "complete": true,
+              "overflow": false,
+              "outcome": "error",
+              "error_type": "InternalServerError"
+            }
+          ],
+          "budget": {
+            "spent": 0,
+            "held": 257,
+            "uncertain": 1
+          },
+          "error": "InternalServerError"
+        }
+      ],
+      "answer": "reuse"
+    },
+    {
+      "key": "guard",
+      "title": "Replay meets current tool policy",
+      "answer": "refuse",
+      "question": "Does a recorded tool call authorize the same effect under a new policy?",
+      "frames": [
+        {
+          "title": "Original allowed call",
+          "note": "The original run saved one fixture and both complete model responses.",
+          "calls": 2,
+          "effects": 1,
+          "history": [
+            "user",
+            "assistant",
+            "tool",
+            "assistant"
+          ],
+          "attempts": [
+            {
+              "id": "a1",
+              "state": "closed",
+              "revision": 3,
+              "request": {
+                "tools": [
+                  {
+                    "type": "function",
+                    "function": {
+                      "name": "save",
+                      "description": "Save a fixture",
+                      "parameters": {}
+                    }
+                  }
+                ],
+                "model": "offline-response",
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "Save the fixture"
+                  }
+                ],
+                "stream": false
+              },
+              "request_digest": "20ed43ba7593",
+              "payload_kind": "response",
+              "payload": "{\"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": null, \"tool_calls\": [{\"id\": \"save-1\", \"type\": \"function\", \"function\": {\"name\": \"save\", \"arguments\": \"{}\"}}]}, \"finish_reason\": \"tool_calls\"}]}",
+              "chunks": [],
+              "bytes": 200,
+              "complete": true,
+              "overflow": false,
+              "outcome": "response",
+              "error_type": null
+            },
+            {
+              "id": "a2",
+              "state": "closed",
+              "revision": 3,
+              "request": {
+                "tools": [
+                  {
+                    "type": "function",
+                    "function": {
+                      "name": "save",
+                      "description": "Save a fixture",
+                      "parameters": {}
+                    }
+                  }
+                ],
+                "model": "offline-response",
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "Save the fixture"
+                  },
+                  {
+                    "role": "assistant",
+                    "content": null,
+                    "tool_calls": [
+                      {
+                        "id": "save-1",
+                        "type": "function",
+                        "function": {
+                          "name": "save",
+                          "arguments": "{}"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "role": "tool",
+                    "tool_call_id": "save-1",
+                    "content": "saved"
+                  }
+                ],
+                "stream": false
+              },
+              "request_digest": "b85ddbd57022",
+              "payload_kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "chunks": [],
+              "bytes": 260,
+              "complete": true,
+              "overflow": false,
+              "outcome": "response",
+              "error_type": null
+            }
+          ],
+          "budget": null,
+          "error": null
+        },
+        {
+          "title": "Current guard refuses the call",
+          "note": "The handler did not run again. Changed tool feedback also blocks the next historical response.",
+          "calls": 2,
+          "effects": 1,
+          "history": [
+            "user",
+            "assistant",
+            "tool"
+          ],
+          "attempts": [
+            {
+              "id": "a1",
+              "state": "closed",
+              "revision": 3,
+              "request": {
+                "tools": [
+                  {
+                    "type": "function",
+                    "function": {
+                      "name": "save",
+                      "description": "Save a fixture",
+                      "parameters": {}
+                    }
+                  }
+                ],
+                "model": "offline-response",
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "Save the fixture"
+                  }
+                ],
+                "stream": false
+              },
+              "request_digest": "20ed43ba7593",
+              "payload_kind": "response",
+              "payload": "{\"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": null, \"tool_calls\": [{\"id\": \"save-1\", \"type\": \"function\", \"function\": {\"name\": \"save\", \"arguments\": \"{}\"}}]}, \"finish_reason\": \"tool_calls\"}]}",
+              "chunks": [],
+              "bytes": 200,
+              "complete": true,
+              "overflow": false,
+              "outcome": "response",
+              "error_type": null
+            },
+            {
+              "id": "a2",
+              "state": "closed",
+              "revision": 3,
+              "request": {
+                "tools": [
+                  {
+                    "type": "function",
+                    "function": {
+                      "name": "save",
+                      "description": "Save a fixture",
+                      "parameters": {}
+                    }
+                  }
+                ],
+                "model": "offline-response",
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "Save the fixture"
+                  },
+                  {
+                    "role": "assistant",
+                    "content": null,
+                    "tool_calls": [
+                      {
+                        "id": "save-1",
+                        "type": "function",
+                        "function": {
+                          "name": "save",
+                          "arguments": "{}"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "role": "tool",
+                    "tool_call_id": "save-1",
+                    "content": "saved"
+                  }
+                ],
+                "stream": false
+              },
+              "request_digest": "b85ddbd57022",
+              "payload_kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "chunks": [],
+              "bytes": 260,
+              "complete": true,
+              "overflow": false,
+              "outcome": "response",
+              "error_type": null
+            }
+          ],
+          "budget": null,
+          "error": "response replay request differs from the captured request"
+        }
+      ]
+    },
+    {
+      "key": "admission",
+      "title": "Admission denied",
+      "question": "Does denied admission establish a reusable model response?",
+      "frames": [
+        {
+          "title": "Observed failure",
+          "note": "Captured response, receipt closure and budget settlement are separate facts.",
+          "calls": 0,
+          "effects": 0,
+          "history": [],
+          "attempts": [
+            {
+              "id": "a1",
+              "state": "denied",
+              "revision": 1,
+              "request": {
+                "model": "offline-response",
+                "messages": [],
+                "stream": false
+              },
+              "request_digest": "dd3e1f2fd166",
+              "payload_kind": null,
+              "payload": null,
+              "chunks": [],
+              "bytes": 0,
+              "complete": false,
+              "overflow": false,
+              "outcome": null,
+              "error_type": "RuntimeError"
+            }
+          ],
+          "budget": {
+            "spent": 0,
+            "held": 0,
+            "uncertain": 0
+          },
+          "error": "RuntimeError"
+        }
+      ],
+      "answer": "hold"
+    }
+  ]
+}

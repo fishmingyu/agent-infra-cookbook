@@ -8,6 +8,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from agent.errors import APIConnectionError
 
 
+def response_record_chat(**kwargs):
+    """A complete authored answer with opaque provider fields retained by response capture."""
+    return json.dumps({'model': 'offline-response', 'provider_metadata': {'fixture': 'retained'},
+                       'choices': [{'index': 0, 'message': {'role': 'assistant', 'content': '42 samples'},
+                                    'finish_reason': 'stop'}],
+                       'usage': {'prompt_tokens': 3, 'completion_tokens': 4, 'total_tokens': 7}})
+
+
 def interactive_chat(requests):
     """Authored replies for queued input; use real tool results and retain the actual request order."""
     def answer(messages, **options):

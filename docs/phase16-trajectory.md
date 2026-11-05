@@ -147,3 +147,12 @@ The application supplies reset/observation/graders and model-window configuratio
 Keep world-facing validation in tool handlers and backends. A diagram or scripted
 success does not establish live-model reliability. See [runtime design](design.md)
 for the layer, run-record and whole-batch contracts that remain in effect.
+
+## Preserve what the model actually returned
+
+The [response journal](reference/response-records.md) complements request facts
+with complete raw JSON, HTTP errors and timed SSE lines. Captures bind physical
+attempts and frozen requests. Known output, application success, conversation
+publication and token settlement are separate evidence. The interactive
+[response lab](../book/learn/response-records.html) lets readers inspect these
+boundaries after actual offline failures and explicit recovery.

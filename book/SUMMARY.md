@@ -78,6 +78,9 @@
 
 - [Shared Model Allowances](../docs/reference/shared-budget.md)
 - [Request Reconstruction and Attempt Evidence](../docs/reference/request-evidence.md)
+- [Generative Responses and Exact-Request Replay](../docs/reference/response-records.md)
+
+
 - [Cross-Process Traces and Parent Carriers](../docs/reference/tracing.md)
 - [Interactive Book](../docs/reference/learning-book.md)
 - [Roadmap](../ROADMAP.md)

@@ -37,6 +37,7 @@ no such public contract. **PR** means available for review, not part of `main`.
 | --- | --- | --- | --- |
 | Whole tool batches | [loop](../agent/loop.py), [tests](../tests/test_loop.py) | Present: validation, checked results and complete conversation batches. Preserve this while adding concurrency. | All call IDs retain results after interruption; synchronous and streaming histories agree. |
 | Canonical request replay | [runtime](../agent/runtime.py), [request journal](reference/request-evidence.md) | Partial on baseline main. This branch adds final JSON bodies, declared policy version, retry identity and failed-attempt transport evidence. Headers, credentials, full response-attempt streams and automatic workflow restoration remain outside it. | Reconstruct body values/order after restart and compare with actual HTTP capture; retain uncertainty for a lost admitted attempt and keep observer failures outside transport retry. |
+| Generative response recovery | [Response journal](reference/response-records.md), [process-loss tests](../tests/test_response_journal.py) | This review branch adds opt-in complete JSON/HTTP errors and timed SSE capture before parsing, exact-request offline replay and explicit stopped-owner recovery. Accounting, current tools and session correlation stay separate. Full workflow restoration and compact production stream storage remain open. | Capture before publication, survive real process death, refuse partial/changed replay, retain unknown usage, and apply current tool guards. |
 | Native model protocols | [client](../agent/model/client.py), [response](../agent/model/response.py) | Partial: generative transport is Chat Completions. Native Responses/Messages modalities, cache controls and replay items have no complete adapter contract. | Provider-specific fixtures for reasoning/tool replay, refusal, cancellation and usage; no dropped opaque data. |
 | Context reduction | [compaction](../agent/context/compaction.py), [branches](reference/branches.md) | Present for linear history on baseline main. This review branch adds immutable context forks, pinned cursors, source-bound branch summaries and explicit descendant adoption. Terminal tree navigation, automatic cumulative file tracking and environment snapshots remain outside it. | Fork at a complete boundary, append independently, recover a saved handoff without another request, and retain source/ancestor plus actual publication lineage. |
 | Background summaries | [PR #30](https://github.com/fishmingyu/agent-infra-cookbook/pull/30) | PR: snapshot summary, overflow retry, cancellation while waiting and failed-store reuse. Not on baseline `main`. | Full integration tests with schema-changing hooks and durable sessions after merge. |
@@ -147,3 +148,16 @@ class taxonomy, language or traffic distribution changes.
 Continue with [agent swarms](agent-swarms.md), [decision models](phase17-decisions.md)
 and the [implementation roadmap](../ROADMAP.md). Passing offline tests proves
 these local contracts; it does not prove live-model quality or a speedup.
+
+## Focused generative response review
+
+This change incorporates main `2cbd7ff`, including task phases, child inputs,
+native decision persistence, shared allowances, traces, input/context branches
+and verified swarm dispatch. The separate
+[response capture contract](reference/response-records.md) addresses raw model
+output and exact-request offline recovery. Its source review read DSH's
+architecture and conversation assembly at `fcc0ad4`; the registry records that
+limited scope without advancing broader Pi or DSH pins. DSH's settled compact
+streams and process-local live stream have a different crash window from this
+per-line SQLite journal. Neither supplies automatic credential, environment,
+branch or external-effect restoration merely by retaining an answer.
