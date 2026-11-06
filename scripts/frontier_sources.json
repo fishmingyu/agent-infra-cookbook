@@ -16,7 +16,13 @@
         "packages/chord/src/telemetry.ts",
         "packages/chord/test/examples/62-telemetry/main.ts"
       ],
-      "topics": ["steering and follow-up", "branch summaries", "extension ownership", "durable task phases", "Chord cross-process telemetry"]
+      "topics": [
+        "steering and follow-up",
+        "branch summaries",
+        "extension ownership",
+        "durable task phases",
+        "Chord cross-process telemetry"
+      ]
     },
     {
       "repository": "deepseek-ai/deepseek-harness",
@@ -28,7 +34,12 @@
         "docs/subsystems/subagent.md",
         "docs/subsystems/llm-streaming.md"
       ],
-      "topics": ["request reconstruction", "reversible registrations", "task DAG", "child activation and cold resume"]
+      "topics": [
+        "request reconstruction",
+        "reversible registrations",
+        "task DAG",
+        "child activation and cold resume"
+      ]
     }
   ],
   "scoped_reviews": [
@@ -100,16 +111,67 @@
         "docs/subsystems/conversation.md"
       ],
       "note": "Scoped documentation review only. Broader registry pin unchanged. Cookbook per-line durable capture has different I/O and hard-loss tradeoffs."
+    },
+    {
+      "repository": "earendil-works/pi",
+      "commit": "707888ece685778881c40d232880c5a0b93a12f1",
+      "reviewed_on": "2026-11-04",
+      "scope": "P2 branch context and per-input subagent report destination",
+      "documents": [
+        "apps/p2/docs/tree.md",
+        "apps/p2/plugins/tree/worker.ts",
+        "apps/p2/plugins/subagents/tools.ts"
+      ],
+      "review_note": "The reporter freezes the requesting conversation. UI branch changes do not retarget it; legacy reporters without a saved parent use a current-main fallback. This ownership review does not approve the newer Chord telemetry delta or advance the broader repository pin."
+    },
+    {
+      "repository": "deepseek-ai/deepseek-harness",
+      "commit": "fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159",
+      "reviewed_on": "2026-11-04",
+      "scope": "Subagent ancestry, live invocation authority, names and shared activation capacity",
+      "documents": [
+        "docs/subsystems/subagent.md",
+        "docs/subsystems/agent-team.md",
+        "packages/subagent/subagent/README.md",
+        "packages/subagent/subagent/src/manager.ts",
+        "packages/subagent/subagent/src/activation.ts",
+        "packages/subagent/subagent/src/catalog.ts"
+      ],
+      "review_note": "The manager separates creation ancestry from exact live root ownership, authorizes resolved ids, and shares a process-local pool. Catalog v3 records sibling names; team owner names are historical display data. This scoped review does not claim the complete 260-commit comparison was returned or audited."
     }
   ],
   "manual_review": [
-    {"topic": "Jev", "url": "https://docs.typesafe.ai/api/system-one"},
-    {"topic": "Jev model identities", "url": "https://docs.typesafe.ai/models"},
-    {"topic": "pplx-decider", "url": "https://docs.perplexity.ai/docs/decisions/quickstart"},
-    {"topic": "OpenAI Decisions", "url": "https://developers.openai.com/api/reference/resources/decisions/methods/create"},
-    {"topic": "research agents", "url": "https://www.anthropic.com/research/multi-agent-research-system"},
-    {"topic": "PARL mechanism", "url": "https://www.kimi.com/en/blog/kimi-k2-5"},
-    {"topic": "current Kimi swarm", "url": "https://www.kimi.com/en/help/agent/agent-swarm"},
-    {"topic": "topology evaluation", "url": "https://arxiv.org/abs/2512.08296v3"}
+    {
+      "topic": "Jev",
+      "url": "https://docs.typesafe.ai/api/system-one"
+    },
+    {
+      "topic": "Jev model identities",
+      "url": "https://docs.typesafe.ai/models"
+    },
+    {
+      "topic": "pplx-decider",
+      "url": "https://docs.perplexity.ai/docs/decisions/quickstart"
+    },
+    {
+      "topic": "OpenAI Decisions",
+      "url": "https://developers.openai.com/api/reference/resources/decisions/methods/create"
+    },
+    {
+      "topic": "research agents",
+      "url": "https://www.anthropic.com/research/multi-agent-research-system"
+    },
+    {
+      "topic": "PARL mechanism",
+      "url": "https://www.kimi.com/en/blog/kimi-k2-5"
+    },
+    {
+      "topic": "current Kimi swarm",
+      "url": "https://www.kimi.com/en/help/agent/agent-swarm"
+    },
+    {
+      "topic": "topology evaluation",
+      "url": "https://arxiv.org/abs/2512.08296v3"
+    }
   ]
 }

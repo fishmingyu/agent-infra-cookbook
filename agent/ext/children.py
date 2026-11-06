@@ -184,25 +184,30 @@ class ChildJournal:
         if not isinstance(value, str) or not value.strip():
             raise ValueError('request ids and prompts must be nonempty text')
 
-    def admit(self, request_id, agent, task, *, before_admit=None) -> dict:
+    def admit(self, request_id, agent, task, *, before_admit=None, child_id=None) -> dict:
         """Commit a stable child identity/input once; before_admit persists metadata only for a new admission.
 
         The optional host callback runs under the admission lock before insertion. It must not dispatch work;
         failure prevents admission. Its separate storage may retain an orphan intent if this transaction fails.
+        A host may reserve child_id before this separate commit; duplicate admission must match that identity.
         """
         self._text(request_id)
         self._text(task)
+        if child_id is not None and (not isinstance(child_id, str) or len(child_id) != 32
+                or any(c not in '0123456789abcdef' for c in child_id)):
+            raise ValueError('a reserved child id must be a lowercase UUID hex identity')
         with self._connection(True) as db:
             existing = db.execute('SELECT * FROM child_members WHERE request = ?', (request_id,)).fetchone()
             if existing is not None:
-                if (existing['name'], existing['task']) != (agent, task):
+                if ((existing['name'], existing['task']) != (agent, task)
+                        or (child_id is not None and existing['id'] != child_id)):
                     raise ValueError('request id already admitted different child work')
                 child = existing['id']
             else:
                 definition = self.definitions[agent]
                 if before_admit is not None:
                     before_admit()
-                child = uuid.uuid4().hex
+                child = child_id if child_id is not None else uuid.uuid4().hex
                 db.execute('INSERT INTO child_members(id, request, name, version, task) VALUES (?, ?, ?, ?, ?)',
                            (child, request_id, agent, definition.version, task))
                 self._enqueue(db, child, request_id, task, definition)
@@ -263,7 +268,7 @@ class ChildJournal:
         """Queued candidates with no blocked earlier input; activation rechecks ownership and definitions."""
         return [child['id'] for child in self.children() if child['status'] == 'queued']
 
-    def activate(self, child, *, expected_input=None, client_scope=None, **options) -> dict:
+    def activate(self, child, *, expected_input=None, inbox_factory=None, client_scope=None, **options) -> dict:
         """Run at most one queued input in this caller's thread and persist its outcome before returning.
 
         Supply the bounded executor and cancel event in the host. Failures with a Run preserve its record;
@@ -271,6 +276,9 @@ class ChildJournal:
         Storage errors and stale completion propagate. No result is announced before its outcome commit.
         expected_input, when supplied, must name the queued head; a mismatch returns blocked without running
         a later follow-up. It lets an external dispatcher bind activation to the input it admitted.
+        inbox_factory(session) binds a per-run inbox to this exact durable recipient. It cannot be combined
+        with an explicit inbox option. The Agent's configured inbox is replaced for this activation.
+
         client_scope(session, configured_client) may return a context manager binding model recovery to the
         actual owned Session. Its scope ends immediately when Agent.resume returns or fails, before outcome
         storage. It is entered only for an unanswered input, preserving any configured client override.
@@ -279,6 +287,8 @@ class ChildJournal:
         """
         if set(options) & {'session', 'checkpoint', 'max_turns', 'approve', 'compact_after_run'}:
             raise ValueError('the child journal owns session, checkpoint, turns, approval and compaction options')
+        if inbox_factory is not None and 'inbox' in options:
+            raise ValueError('pass inbox_factory or inbox, not both')
         if (inputs := options.get('inputs')) is not None:
             options = dict(options, inputs=lambda phase: inputs(phase) if phase == 'request' else [])
         with self._connection(True) as db:
@@ -304,6 +314,8 @@ class ChildJournal:
                 if admitted['status'] == 'completed':
                     answer = admitted['answer']
                 else:
+                    if inbox_factory is not None:
+                        options = dict(options, inbox=inbox_factory(session))
                     configured = options.get('client')
                     if configured is None:
                         configured = definition.agent.client
@@ -422,6 +434,15 @@ class ChildJournal:
                 self._change(db, item, 'uncertain' if item['status'] == 'active' else 'cancelled',
                              'cancel_requested', actor=actor, reason=reason)
         return self.get(child)
+
+    def history(self, child) -> list[dict] | None:
+        """Read complete conversation history, or None if no conversation file exists; never create it."""
+        self.get(child)
+        path = self._path(child)
+        if not path.exists():
+            return None
+        with DurableSession(path) as session:
+            return session.get_items()
 
     def approvals(self, child) -> list[dict]:
         """Read durable pending approvals; opening a child conversation executes nothing."""

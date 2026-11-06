@@ -66,6 +66,9 @@
 - [Automatic Summaries and Foreground Recovery Decisions](../docs/reference/automatic-durable-summaries.md)
 - [Durable Children, Inputs and Outcomes](../docs/reference/children.md)
 - [Verified Swarm Dispatch and Worker Capacity](../docs/reference/swarm-dispatch.md)
+
+
+- [Owned Descendants and Branch-Bound Replies](../docs/reference/child-tree.md)
 - [Skills & discovery](../docs/reference/skills.md)
 - [Tool Discovery and Context Loading](../docs/reference/tool-discovery.md)
 - [Plans & verification](../docs/reference/planning.md)

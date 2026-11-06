@@ -109,6 +109,16 @@ separate concrete capabilities; none follows automatically from the journals.
 
 ## Keep the comparison current
 
+The [ownership reference](reference/child-tree.md#source-scope-and-evidence)
+now records a scoped review of Pi P2 at `707888e` and DSH at `fcc0ad4`. The
+reporter implementation fixes the requesting branch per input. DSH's manager
+checks exact live callers/root instances, keeps creation ancestry and shares
+one activation pool; catalog names locate members without granting authority.
+The source registry's separate `scoped_reviews` lists the documents and code
+read for those mechanisms. It leaves the broader repository pins unchanged:
+unrelated telemetry, UI and persistence changes still require their own audit.
+
+
 The earlier input-admission review observed Pi at
 [707888e](https://github.com/earendil-works/pi/compare/51313540a462f5f865e277e4118a3fde76d12f1b...707888ece685778881c40d232880c5a0b93a12f1),
 32 commits beyond its registry pin. Its complete 293-file comparison left the
@@ -153,6 +163,24 @@ these local contracts; it does not prove live-model quality or a speedup.
 
 ## Focused generative response review
 
+[PR #48](https://github.com/fishmingyu/agent-infra-cookbook/pull/48) adds the
+[response journal and exact-request replay](reference/response-records.md),
+example 40 and the nine-condition/19-checkpoint experiment. The combined local
+preview retains #46's owned descendants and #47's standalone experiment cards.
+These preview additions remain distinct from the audited main baseline.
+
+[PR #49](https://github.com/fishmingyu/agent-infra-cookbook/pull/49) adds
+[model-step association and cold input continuation](reference/model-steps.md),
+example 41 and the ten-condition/26-checkpoint recovery experiment. This combined
+preview includes that reviewed slice alongside #46/#47/#48.
+
+[PR #50](https://github.com/fishmingyu/agent-infra-cookbook/pull/50) adds
+[foreground context recovery](reference/context-recovery.md), example 42 and the
+seven-condition/22-checkpoint experiment. It retains exact prefix/fallback
+positions, original logical turns and the consumed overflow resend. Background
+work, arbitrary hooks, full scheduler and cross-host restoration remain separate
+contracts. All preview additions remain review branches, pending merge.
+
 This change incorporates main `2cbd7ff`, including task phases, child inputs,
 native decision persistence, shared allowances, traces, input/context branches
 and verified swarm dispatch. The separate
@@ -173,3 +201,15 @@ section 5.6 are byte-identical between those two pins and were read for this
 phase dispatcher. The implementation and newer P2/Chord changes were not audited;
 upstream TypeScript tests were not run. The registry records this narrow scope
 without advancing either broader repository pin.
+
+[PR #51](https://github.com/fishmingyu/agent-infra-cookbook/pull/51) adds the
+[phase scheduler](reference/phase-scheduler.md), example 43 and the
+eight-condition/23-checkpoint experiment. This combined preview retains the
+owned descendants, standalone experiment cards and response/model/context
+recovery from #46/#47/#48/#49/#50. These are review branches, pending merge.
+[PR #52](https://github.com/fishmingyu/agent-infra-cookbook/pull/52) adds
+[durable summary jobs](reference/compaction-jobs.md), example 44 and the
+eleven-condition/40-record recovery lab to this preview. The
+[automatic adapter](reference/automatic-durable-summaries.md) now adds Agent
+thresholds, original foreground turn budgets and the six-condition/52-record
+runtime experiment. Ownership-graph restoration and cross-host dispatch remain open.

@@ -78,7 +78,8 @@ Then, extending what Phase 5 started:
 - [x] [Foreground context recovery](docs/reference/context-recovery.md): frozen prefix/fallback plans, original turn budget, current policy, control/history reconciliation and seven-condition interactive replay; review branch
 - [x] [Verified DAG dispatch to durable child inputs with persistent worker capacity](docs/reference/swarm-dispatch.md)
 - [x] [Interactive dispatch/recovery replay](book/learn/swarm-dispatch.html): nine authored cases, 100 public-runtime checkpoints, no-change probes and exportable mechanism diagrams
-- [ ] Owned child trees (PR #46), cross-host ownership, background/arbitrary hook state, full scheduler reconstruction and migrations
+- [x] [Owned local descendant trees](docs/reference/child-tree.md), shared persistent activation capacity, exact invocation authority and branch-bound result delivery; review branch, pending merge
+- [ ] Automatic cold-target wakeup, cross-host ownership, background/arbitrary hook state, full scheduler reconstruction and migrations
 
 ## Phases 9–16: Advanced mechanisms
 
@@ -112,7 +113,8 @@ Each phase doc's Boundaries section says what it leaves out.
 - [ ] Multimodal inputs and held-out live-provider evaluation
 - [x] Native decision shared-budget admission and persistent usage accounting, including cancelled and invalid responses
 - [x] [Durable decision outputs and frozen request reconstruction](docs/reference/decision-results.md): typed results, refusal/usage preservation, immutable attempt capture and bounded explicit recovery
-- [ ] Automatic workflow continuation and owned descendants
+- [x] [Owned descendant composition](docs/reference/child-tree.md) for local durable agents; review branch, pending merge
+- [ ] Automatic workflow continuation and external decision-workflow integration
 
 ## Frontier harness and swarm work
 

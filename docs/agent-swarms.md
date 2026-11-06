@@ -112,6 +112,26 @@ is data, not authority to widen tools. Workspaces isolate drafts by convention;
 the [sandbox](phase5-safety.md) must enforce process filesystem/network access.
 The [capability layer](phase15-capabilities.md) checks actual tool arguments.
 
+## Who owns a descendant after its creator becomes idle?
+
+The [owned child tree](reference/child-tree.md) adds a local durable ownership
+composition on the review branch. Creation parent/root ids stay stable; every
+descendant activation uses the same capacity pool. The caller's invocation
+scope ends when it returns, even if storing its outcome or slot hold fails.
+The host explicitly dispatches queued descendants and reconciles stopped owners.
+
+Each accepted input fixes its own result recipient. A first request from root
+branch A retains A as its target after the UI shows B; a later request from B
+can have a new target. Same-tree peer messages retain the real sender, while
+subtree cancellation requires ancestry authority. Names locate member ids and
+do not grant that authority. An inherited notice cannot acknowledge another
+branch's outbox, and a copied database cannot stand in for the owned store.
+
+Try [the ownership experiment](../book/learn/child-tree.html), then run
+`examples.39_child_tree`. It uses real fixture tools and journal transitions,
+with authored replies. Cross-host leases, external execution backends, automatic
+cold-target wakeup and topology quality evaluation remain separate gaps.
+
 ## Compare topologies with the same job and budget
 
 Use one task set, model/version, tool policy, environment and grading rubric.

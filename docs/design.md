@@ -60,7 +60,7 @@ tools and its `inbox`.
 | Context | Validated conversation storage, immutable branch ancestry, source-bound handoffs, and the model view with summaries of older turns | [context/](../agent/context/) |
 | Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events; the `Request` that hooks change and the tool calls they refuse or rewrite | [loop.py](../agent/loop.py) |
 | Runtime | What stays the same between runs, and per run the loop, its session and context control | [runtime.py](../agent/runtime.py) |
-| Extensions | Background subagents and tools; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals, model steps and native decision results; verified swarm dispatch, worker coordination, capabilities, budgets, request evidence and durable trace carriers | [ext/](../agent/ext/) |
+| Extensions | Background subagents and tools; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals, owned descendants, model steps and native decision results; verified swarm dispatch, worker coordination, capabilities, budgets, request/response evidence and durable trace carriers | [ext/](../agent/ext/) |
 | Presentation | Assembling an agent from options, terminal input, commands and event rendering | [cli.py](../agent/cli.py) |
 
 Tool handlers contain task-specific behavior. The loop calls the registry without
@@ -191,6 +191,16 @@ are separate transactions; exact receipt/prefix reconciliation closes that gap.
 Typed `input` entries start user turns and project without provider metadata.
 Recovery fences queue ownership; hosts must still stop old external execution.
 
+The [child tree](reference/child-tree.md) composes public child/branch journals.
+It owns stable ancestry and names, immutable per-input reply targets, one shared
+persistent activation pool and target-specific delivery receipts. It reserves
+child identities before cross-log admission, binds descendant tools to the
+actual invocation Event and slot revision, and injects tools through
+`ToolRegistry.with_tools` so custom execution policy remains in force. A per-run
+inbox override lets ChildJournal bind delivery to its owned DurableSession.
+Subtree closure fences admission and caller authority; stopped-owner recovery
+reconciles held capacity without inventing usage or external-effect certainty.
+
 The [branch journal](reference/branches.md) belongs to context. Immutable message
 nodes retain their original batch boundaries; named cursor writes compare a
 pinned head/revision inside the transaction. Branch-summary intents freeze a
@@ -309,12 +319,14 @@ transaction, and neither replays a failed audit write automatically.
 | Goal | Use | Contract |
 | --- | --- | --- |
 | Add a tool | `Tool`, `ToolRegistry`, or a trusted `config/tools.json` entry | Validate handler values and define its timeout and effects |
+| Extend a request's tool set | `registry.with_tools(tools)` | Keep the source executor, result limit and restricted visibility; do not replace a custom execution boundary with a plain registry |
 | Add a storage backend | Subclass `Session` and implement its four methods | Copy returned history, validate batches, and store each batch completely or not at all |
 | Fork model context and transfer evidence | `BranchJournal`, its pinned `BranchSession` handles and explicit summary preparation/publication | Share immutable complete prefixes; preserve source/ancestor and preparation/publication points; no environment rollback or source tool replay |
 | Build another interface | Consume `Agent.run_stream()` or `stream_agent()` | Render progress; let the runtime record session messages |
 | Supply scripted model responses | A `ScriptedClient`, as `Agent(client=...)` or a run's `client=` | Its functions return raw Chat Completions JSON for `chat()` and SSE lines for `chat_stream()` |
 | Send requests elsewhere | Any `ModelClient`: `chat()`, `chat_stream()` and `context_window()` | Return the raw text an OpenAI-compatible API would send |
 | Add news between requests | `Agent(inbox=...)`, returning `notice()` entries | Return each entry once; it is stored before the next request and sent as a user message |
+| Own local descendants across branches | [ChildTree](reference/child-tree.md), ChildJournal and BranchJournal | Stable ancestry, shared capacity, current invocation authority and per-input reply destinations; the host owns dispatch and physical-stop recovery |
 | Admit steering and later user work | `Loop.inputs(phase)`, supplied per Agent run; [InputJournal](reference/interactive-inputs.md) | One selected input per request; follow-up waits for a valid final answer; no batch splitting or budget reset |
 | Require a person's approval | `needs_approval` on a `Tool`, and `approve=` on a run | Return `True` only for an explicit yes; anything else rejects the call |
 | Change what one request sends | A `Hook` with `before_request()`, as `Agent(hooks=...)` or a run's `hooks=` | Return a request built with `replace()`; never change the lists and dicts it holds |

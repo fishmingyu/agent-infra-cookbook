@@ -35,6 +35,43 @@ def automatic_summary_chat(messages, **options):
                                  'total_tokens': prompt + completion}})
 
 
+def child_tree_chat(role, requests):
+    """Authored reviewer/checker replies; actual tool JSON and delivered report text carry the evidence."""
+    def answer(messages, **options):
+        requests.append(role)
+        if role == 'checker':
+            results = [json.loads(m['content']) for m in messages if m['role'] == 'tool']
+            if results:
+                message = {'role': 'assistant', 'content': f"{results[-1]['samples']} samples"}
+            else:
+                message = {'role': 'assistant', 'content': None, 'tool_calls': [
+                    {'id': 'read', 'type': 'function', 'function': {'name': 'read_fixture', 'arguments': '{}'}}]}
+        else:
+            reports = []
+            for m in messages:
+                if m['role'] != 'user' or not isinstance(m.get('content'), str):
+                    continue
+                try:
+                    value = json.loads(m['content'].split('\n', 1)[-1])
+                except (ValueError, TypeError):
+                    continue
+                if isinstance(value, dict) and value.get('answer'):
+                    reports.append(value)
+            if reports:
+                message = {'role': 'assistant', 'content': 'Confirmed ' + reports[-1]['answer']}
+            elif any(m['role'] == 'tool' for m in messages):
+                message = {'role': 'assistant', 'content': 'Checker admitted; host may dispatch it.'}
+            else:
+                arguments = {'agent': 'checker', 'task': 'Count the samples',
+                             'request_id': 'check-input', 'name': 'checker'}
+                message = {'role': 'assistant', 'content': None, 'tool_calls': [
+                    {'id': 'delegate', 'type': 'function', 'function': {
+                        'name': 'spawn_agent', 'arguments': json.dumps(arguments)}}]}
+        return json.dumps({'model': 'offline', 'usage': {'prompt_tokens': 5, 'completion_tokens': 2},
+                           'choices': [{'message': message,
+                                        'finish_reason': 'tool_calls' if message.get('tool_calls') else 'stop'}]})
+    return answer
+
 def model_step_chat(messages, **kwargs):
     """Measure once, then answer from the real tool result, including interrupted-effect feedback."""
     if messages[-1]['role'] == 'tool':
