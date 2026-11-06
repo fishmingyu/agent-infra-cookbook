@@ -14,7 +14,7 @@ Anthropic SDKs do. Each retry is logged as a warning on the "agent" logger.
 """
 
 from copy import copy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 import email.utils
 import json
@@ -512,7 +512,10 @@ class Client:
     def limits(self, model: str) -> ModelLimits:
         """The overrides for `model`, with what they leave unknown read from the model list. The list is
         not read when the overrides give the window and the output limit; when it cannot be read, the
-        overrides alone are returned, and with none an APIError is raised."""
+        overrides alone are returned, and with none an APIError is raised. The window is `context_window`'s."""
+        return replace(self._limits(model), window=self.context_window(model))
+
+    def _limits(self, model: str) -> ModelLimits:
         given = self.overrides.get(model, ModelLimits())
         if given.window is not None and given.output is not None:
             return given
@@ -524,7 +527,7 @@ class Client:
             return given
 
     def context_window(self, model: str) -> int | None:
-        return self.limits(model).window
+        return self._limits(model).window
 
 
 class ScriptedClient:
@@ -565,7 +568,8 @@ class ScriptedClient:
         return observed_stream(lambda: self._stream(messages=messages, model=model, **params), body, self.on_attempt)
 
     def limits(self, model: str) -> ModelLimits:
-        return self.overrides.get(model, ModelLimits()).over(ModelLimits(window=self._windows(model)))
+        return replace(self.overrides.get(model, ModelLimits()), window=self.context_window(model))
 
     def context_window(self, model: str) -> int | None:
-        return self.limits(model).window
+        given = self.overrides.get(model, ModelLimits()).window
+        return given if given is not None else self._windows(model)

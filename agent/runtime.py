@@ -424,6 +424,8 @@ class _ContextControl:
                     current = client_limits(self.client, model)
                 except APIError as error:
                     raise ConfigError('cannot revalidate the saved model context window') from error
+                if current.window is None and previous is not None:
+                    raise ConfigError('cannot revalidate the saved model context window')
                 if current.window != previous:
                     raise ConfigError('the saved model context window changed')
                 self.known[model] = current
@@ -878,10 +880,14 @@ class _ContextControl:
             return None
         compacted, requested = self.perform_summary(run)
         window, extra = pending['window'], pending['extra']
-        if pending['source'] == 'recheck':
+        # A request whose summary for what hooks added was not kept goes out as built, at its view's own window.
+        kept = pending['source'] == 'recheck' and not compacted
+        if pending['source'] == 'recheck' and compacted:
             self.measured_at = window
-        view = self.agent._messages(self.session.get_items(), window)
-        measured = self._measured(run, view)
+        view = self.agent._messages(self.session.get_items(), self.measured_at if kept else window)
+        known = (self.checked[1] - self.output + self._calibrated(estimate_tokens(current[len(items):]))
+                 if kept else None)
+        measured = self._measured(run, view, known)
         if pending['source'] == 'overflow':
             if not compacted:
                 self.save()
@@ -902,19 +908,18 @@ class _ContextControl:
                 self._measured(run, view, size - self.output)
         elif pending['after_definitions'] is not None:
             self.definitions = pending['after_definitions']
-            if compacted:
-                self.checked = window, self._measured(run, view) + self.output
+            self.checked = (window if compacted else self.checked[0]), measured + self.output
         return view
 
-    def _prefix_options(self, window: int, plan: CompactionPlan, items: list[dict]) -> dict | None:
+    def _prefix_options(self, window: int | None, plan: CompactionPlan, items: list[dict]) -> dict | None:
         """Build a summary request from the frozen last request and this snapshot; None for a transcript.
 
         It falls back when the view no longer extends what that request was built from,
         when request hooks omitted or rewrote any of that history,
-        or when the request and a summary would not fit the window. No session access
-        or hooks are needed by the thread that sends the returned request.
+        or when the request and a summary would not fit the window, or no window is known to say so.
+        No session access or hooks are needed by the thread that sends the returned request.
         """
-        if not self.agent.summarize_with_prefix or self.last is None:
+        if not self.agent.summarize_with_prefix or self.last is None or not window:
             return None
         request, sent = self.last
         view = self.agent._messages(items, window)
@@ -950,7 +955,7 @@ class _ContextControl:
         allowed = self.limits(request["model"]).output
         if cap is not None and allowed:
             cap = min(cap, allowed)
-        if cap is None or cap < min(SUMMARY_MAX_TOKENS, window // 4):
+        if cap is None or cap < min(SUMMARY_MAX_TOKENS, window // 4, allowed or SUMMARY_MAX_TOKENS):
             return None
         return {**request, "messages": messages, "max_tokens": cap}
 

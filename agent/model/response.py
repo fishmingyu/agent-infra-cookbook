@@ -80,8 +80,9 @@ _WINDOW_ONLY = re.compile(r"should not exceed max_num_tokens \((\d+)\)", re.IGNO
 
 def context_limit_error(error: APIStatusError) -> ContextLimitExceeded | None:
     """A ContextLimitExceeded for an API error that reports context overflow, else None. An error inside
-    a response body without a code has status 0 and counts as one too."""
-    text = f"{error.message}\n{error.body}"
+    a response body without a code has status 0 and counts as one too, by its message: that body can hold
+    what was generated before the failure, and a streamed one never does."""
+    text = error.message if error.status == 0 else f"{error.message}\n{error.body}"
     if error.status not in (0, 400, 413) or not _OVERFLOW.search(text) or _NOT_OVERFLOW.search(text):
         return None
     counts, sizes, limit = _OPENROUTER_COUNTS.search(text), _REQUEST_COUNTS.search(text), _WINDOW_ONLY.search(text)

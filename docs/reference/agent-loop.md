@@ -44,7 +44,9 @@ from providers behind OpenRouter, and not like a rate limit) is raised as
 `requested` and `window` hold the token counts the message states, or None:
 the second wording gives only `requested`, the input plus the output, and the
 third only `window`. The OpenRouter wordings were observed for this cookbook;
-the others follow Pi and LangChain.
+the others follow Pi and LangChain. An error without a code is judged by its
+message alone: the body around it can hold what was generated before a failure,
+which can read like anything, and a stream never shows that text with the error.
 Tool execution failures become feedback so the model can correct a call.
 
 ### The run, and the error that stops it

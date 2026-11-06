@@ -148,7 +148,7 @@ class Loop:
         on_response(run) persist received usage/model metadata before response checks or tool dispatch
         on_history(run)  observe a successfully published complete batch, after Run.messages is current
         checkpoint       optional ToolCheckpoint; recover pending work, journal intent and checked results
-        limits(model)    a model's ModelLimits, which each Request carries for hooks such as Budget;
+        limits(model)    a model's ModelLimits, which each Request carries for a hook choosing where to send it;
                          without it, the client is asked and an unreachable list means unknown limits
 
     Requests go through `client`: by default a `Client` that reads the environment,

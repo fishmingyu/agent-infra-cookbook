@@ -94,7 +94,10 @@ revision and fences late writes from the old receipt. It cannot kill a socket,
 prove an external effect absent or settle unknown token spend.
 
 SSE completeness means the logical `[DONE]` boundary; the normal parser may
-close the HTTP connection there. A missing terminator never becomes a complete
+close the HTTP connection there. A chunk refusing the request for its size counts
+too: the reader stops at it, a replay refuses alike, and the same body sent at once
+is complete. Any other error chunk stays incomplete, so its outcome is for the host
+to recover. A missing terminator never becomes a complete
 tool-call batch. Captured output can be transport-complete and still fail JSON,
 tool-call, refusal or application validation when parsed.
 

@@ -252,7 +252,8 @@ smaller of the window and the input limit, since compaction can only shrink the
 input. The runtime asks once per model and run, and each `Request` carries the
 lookup as `limits`, so the check after the hooks uses the window of the model
 the request goes to, even when the agent's own model has none listed. The
-output limit only caps our own summary requests. `Budget` checks only the
+output limit only caps our own summary requests, also those of a durable job,
+which freezes it with its plan. `Budget` checks only the
 `windows` it is given: it runs among the hooks, before context control could
 compact a request that it would find too large.
 
@@ -462,7 +463,7 @@ The transcript form is used instead when there is no last request (a manual
 `compact()`), when the view no longer extends the one that request was built
 from, when request hooks filter, rewrite or reorder any original history, or
 when the prefix leaves the summary less than 8,192 tokens or a quarter
-of the window. That room is measured from the tokens reported for the last
+of the window, or less than the model's output limit when that is smaller. That room is measured from the tokens reported for the last
 request and its reply, plus estimates of what came after, and from estimates only
 when that request has no report. It is also requested after a prefix reply that calls a tool,
 does not finish, is refused or empty, or fails with an API error; such a reply

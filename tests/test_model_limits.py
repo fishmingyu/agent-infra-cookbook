@@ -9,9 +9,9 @@ import pytest
 
 from agent import Agent, ConfigError, ContextLimitExceeded, Hook, JSONSession, ModelLimits
 from agent.context.compaction import SUMMARY_PROMPT, estimate_tokens
-from agent.errors import APIError, status_error
+from agent.errors import APIError, APIStatusError, status_error
 from agent.ext.observability import Budget
-from agent.model.client import Client, ScriptedClient, model_limits, read_limits
+from agent.model.client import Client, ScriptedClient, client_limits, model_limits, read_limits
 from agent.model.extract import raise_error
 from agent.model.response import context_limit_error
 
@@ -266,6 +266,25 @@ def test_an_error_inside_a_response_body_without_a_code_counts_as_a_refusal():
     assert context_limit_error(raised.value).window == 32768
 
 
+@pytest.mark.parametrize('streaming', [False, True])
+def test_a_failure_partway_is_not_a_refusal_because_of_what_was_generated(streaming):
+    # Sent whole, the body of a failed generation holds the text so far, which can read like anything.
+    failure = {"message": "upstream provider disconnected"}
+    text = "the prompt is too long"
+    whole = {"choices": [{"index": 0, "finish_reason": "error", "error": failure,
+                          "message": {"role": "assistant", "content": text}}]}
+    chunks = [{"choices": [{"index": 0, "delta": {"content": text}}]},
+              {"choices": [{"index": 0, "delta": {}, "finish_reason": "error", "error": failure}]}]
+    lines = [line for chunk in chunks for line in ("data: " + json.dumps(chunk), "")] + ["data: [DONE]", ""]
+    client = ScriptedClient(lambda **_: json.dumps(whole), stream=lambda **_: iter(lines))
+    agent = Agent(model="m", client=client, compact_at=0.8, context_window=4000)
+    with pytest.raises(APIStatusError, match="disconnected"):
+        if streaming:
+            list(agent.run_stream("next", session=long_session()))
+        else:
+            agent.run("next", session=long_session())
+
+
 def test_a_rate_limit_is_not_a_refusal_for_size():
     assert context_limit_error(status_error(400, "rate limit: maximum context length is 1000 tokens")) is None
 
@@ -306,6 +325,17 @@ def test_a_refusal_in_a_response_body_keeps_its_usage():
     with pytest.raises(ContextLimitExceeded) as raised:
         agent.run("q")
     assert raised.value.run.usage == [{"prompt_tokens": 50, "completion_tokens": 0}]
+
+
+@pytest.mark.parametrize('base, options', [(ScriptedClient, {"respond": lambda **_: reply("ok")}),
+                                           (Client, {"limits": {"m": {"max_input": 9000, "max_output": 300}}})],
+                         ids=['scripted', 'client'])
+def test_a_subclass_that_only_overrides_context_window_is_still_asked(model_list, base, options):
+    class Sized(base):
+        def context_window(self, model):
+            return 4000
+    limits = client_limits(Sized(**options), "m")
+    assert limits.window == 4000
 
 
 def test_a_summary_asks_for_no_more_than_the_model_writes():

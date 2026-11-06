@@ -68,7 +68,8 @@ def check_control_state(value: dict) -> dict:
                                              for k, n in windows.items())
             or not isinstance(gave_up, list) or any(not integer(n, 1) for n in gave_up)
             or checked is not None and (not isinstance(checked, list) or len(checked) != 2
-                                         or checked[0] is not None and not integer(checked[0], 1) or not integer(checked[1]))):
+                                         or checked[0] is not None and not integer(checked[0], 1)
+                                         or not integer(checked[1]))):
         fail()
     sizing = value.get('sizing')  # what sizes requests; a record saved before it existed has none
     if sizing is not None and (not isinstance(sizing, dict)

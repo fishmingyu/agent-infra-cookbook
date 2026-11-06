@@ -56,6 +56,8 @@ given: the runtime judged its cap from reported tokens, which an estimate here
 lacks. Planning uses the existing estimates rather than a provider tokenizer,
 scaled by `ratio`, the caller's reported tokens per estimated token. A ratio other
 than 1 is frozen with the job, since checking the plan on every read needs it.
+`prepare_frozen` also takes `output_limit`, the most the summary model accepts, which
+capped the plan's output, and freezes it for the same reason.
 That check derives the plan again, so a store whose jobs were frozen by a different
 planner fails closed on read; there is no migration, as for the other journals.
 

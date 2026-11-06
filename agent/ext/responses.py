@@ -16,10 +16,11 @@ from threading import Lock
 from time import monotonic_ns
 from uuid import uuid4
 
-from agent.errors import APIError, status_error
+from agent.errors import APIError, APIStatusError, status_error
 from agent.model.attempts import observer_series
 from agent.model.client import chat_body, reject_stream_body
-from agent.model.stream import iter_sse_data
+from agent.model.response import context_limit_error
+from agent.model.stream import StreamAccumulator, iter_sse_data
 
 
 def _json(value):
@@ -48,12 +49,25 @@ def _digest(text):
 
 
 def _complete_stream(lines):
+    """Whether captured lines hold a whole stream: to its end, or to a chunk refusing the request for its size.
+    A reader stops at that chunk and a replay refuses alike, so it is known as the same body sent at once is."""
+    last = None
     try:
-        for _ in iter_sse_data(iter(lines)):
+        for last in iter_sse_data(iter(lines)):
             pass
     except APIError:
-        return False
+        return last is not None and _refused_for_size(last)
     return True
+
+
+def _refused_for_size(chunk):
+    try:
+        StreamAccumulator().feed(chunk)
+    except APIStatusError as error:
+        return context_limit_error(error) is not None
+    except APIError:
+        pass
+    return False
 
 
 class ResponseJournal:

@@ -73,7 +73,14 @@ route, policy or history changes require reconciliation instead of silent reuse.
 
 - Preserve selected tool-definition size, model windows, last reported context
   size/model, last source view and frozen eligible request prefix, checked
-  window/size and windows where a summary stopped helping.
+  window/size and windows where a summary stopped helping. A check can hold a size
+  without a window: the agent's own model may list none while a hook
+  [routes](sessions.md#model-limits) the request to one that does.
+- A cold owner reads each saved model's limits again and refuses a window that
+  changed, or that it can no longer read. Input and output limits are not saved, so
+  a new one applies from then on.
+- A summary for what hooks added that is not kept leaves the request as it was built,
+  at the window of its view, whichever window the route asked the summary for.
 - Preserve what [sizes a request](sessions.md#compaction-trigger) in `sizing`: the
   per-model ratios, a window a refusal stated, what hooks added to the last request,
   that request's estimate and the tokens reported for it. A cold owner takes the
