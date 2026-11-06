@@ -31,8 +31,8 @@ from typing import Callable, Iterable, Iterator, Protocol, TypeVar
 
 from agent.errors import APIConnectionError, APIError, APIStatusError, ConfigError, ExtractionError
 from agent.http import USER_AGENT, opener, translate_errors
-from agent.model.attempts import (AttemptObserver, AttemptReceipt, StreamCapture, begin_attempt, observed_call, observed_lines,
-                                  observed_stream, observer_series, record_error, record_response)
+from agent.model.attempts import (AttemptObserver, AttemptReceipt, StreamCapture, begin_attempt, observed_call,
+                                  observed_lines, observed_stream, observer_series, record_error, record_response)
 from agent.model.extract import check_error, parse
 
 DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
@@ -468,7 +468,8 @@ class ModelOrigin:
     control: Callable[[], dict] | None = None
 
 
-def origin_client(client: ModelClient, owner, purpose: str, snapshot: Callable, audit=None, control=None) -> ModelClient:
+def origin_client(client: ModelClient, owner, purpose: str, snapshot: Callable, audit=None,
+                  control=None) -> ModelClient:
     """Bind an optional host client extension to a runtime origin; ordinary clients pass through unchanged."""
     bind = getattr(client, 'with_origin', None)
     return bind(ModelOrigin(owner, purpose, snapshot, audit, control)) if bind is not None else client
