@@ -73,14 +73,14 @@ def check_control_state(value: dict) -> dict:
     sizing = value.get('sizing')  # what sizes requests; a record saved before it existed has none
     if sizing is not None and (not isinstance(sizing, dict)
             or set(sizing) != {'ratios', 'stated', 'hooked', 'request_model', 'request_tokens', 'measured_at',
-                               'last_tokens'}
+                               'last_tokens', 'last_prompt'}
             or not isinstance(sizing['ratios'], dict)
             or any(type(n) not in (int, float) or not RATIO_LIMITS[0] <= n <= RATIO_LIMITS[1]
                    for n in sizing['ratios'].values())
             or type(sizing['hooked']) is not int or not isinstance(sizing['request_model'], str)
             or not integer(sizing['request_tokens'])
             or any(sizing[name] is not None and not integer(sizing[name], 1)
-                   for name in ('stated', 'measured_at', 'last_tokens'))):
+                   for name in ('stated', 'measured_at', 'last_tokens', 'last_prompt'))):
         fail()
     last = value.get('last')
     if last is not None and (not isinstance(last, dict) or not prefix(last.get('request'))

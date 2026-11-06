@@ -41,7 +41,7 @@ def demo(directory, on_stage=None):
                            {'role': 'assistant', 'content': 'Measured evidence. ' * 200},
                            {'role': 'user', 'content': 'Now explain the result'}])
         prefix = {'model': 'fixture', 'stream': False, 'max_tokens': 200,
-                  'messages': prefix_summary_request(session.get_items(), [], 1)}
+                  'messages': prefix_summary_request(session.get_items())}
         with open_jobs() as jobs:
             jobs.prepare('summary-1', session, model='fixture', window=5000, prefix_body=prefix)
             stage('frozen', jobs, session)

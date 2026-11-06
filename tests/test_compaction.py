@@ -191,17 +191,17 @@ def test_summary_length_cap(window, request_tokens, expected):
     assert summary_max_tokens(window, request_tokens) == expected
 
 
-def test_a_summary_request_too_large_for_the_window_leaves_out_the_oldest_messages():
+def test_a_summary_request_too_large_for_the_window_shortens_a_long_message():
     session = JSONSession()
     session.add_items([{"role": "user", "content": "old " * 2000}, {"role": "assistant", "content": "noted"}])
     session.add_items([{"role": "user", "content": "next"}, {"role": "assistant", "content": "ok"}])
     sent = []
     def respond(messages, **options):
         sent.append(messages[1]["content"])
-        assert len(json.dumps(messages).encode()) // 3 + options["max_tokens"] <= 500  # it fits the window
+        assert len(json.dumps(messages).encode()) // 3 + options["max_tokens"] <= 1500  # it fits the window
         return reply("Short.")
-    assert Agent(model="m", context_window=500).compact(session, client=ScriptedClient(respond))
-    assert "earlier messages left out" in sent[0] and "old old" not in sent[0]
+    assert Agent(model="m", context_window=1500).compact(session, client=ScriptedClient(respond))
+    assert "earlier messages left out" not in sent[0] and "old old" in sent[0] and "bytes omitted" in sent[0]
     assert len(session.get_items()) == 5  # the stored history still holds every message
 
 

@@ -135,7 +135,7 @@ def test_a_window_a_refusal_stated_holds_for_a_cold_owner():
 
 @pytest.mark.parametrize('broken', [
     {'ratios': {'m': 9.0}}, {'ratios': 'many'}, {'stated': 0}, {'hooked': 1.5}, {'request_model': None},
-    {'request_tokens': -1}, {'measured_at': 'wide'}, {'last_tokens': 0}, {'extra': 1}])
+    {'request_tokens': -1}, {'measured_at': 'wide'}, {'last_tokens': 0}, {'last_prompt': 0}, {'extra': 1}])
 def test_a_stored_sizing_record_is_checked_where_it_is_read(broken):
     records, session = Records(), JSONSession()
     agent_with(lambda **body: reply('ok', prompt_tokens=10, completion_tokens=2), records).run('hi', session=session)
@@ -476,3 +476,75 @@ def test_budget_limits_spend_by_the_size_it_limits_the_window_by():
     with pytest.raises(TokenBudgetExceeded, match='token budget'):
         agent.run('w ' * 15_000, session=JSONSession())
     assert len(calls) == 1
+
+
+def test_a_lone_surrogate_in_a_long_message_is_cut_like_any_other_text():
+    text = json.loads('"\\ud83d"') + 'w ' * 45_000
+    items = [{'role': 'user', 'content': text}, {'role': 'assistant', 'content': 'ok'},
+             {'role': 'user', 'content': 'now'}, {'role': 'assistant', 'content': 'ok'}]
+    plan = plan_compaction(items, 16_000)
+    assert plan.omitted == 0 and 'bytes omitted' in plan.prompt[1]['content']
+    assert '\\ud83d' in plan.prompt[1]['content']
+    json.dumps(plan.prompt).encode()  # the request can be sent
+
+
+def test_a_prefix_counts_its_reply_by_the_report_and_what_came_after_by_the_ratio():
+    """A tool batch, then a steering input that stays: the prefix repeats the request, its reply and the tool result."""
+    summaries, turns, given, measured = [], [], [], {}
+    def respond(messages, **options):
+        if str(messages[-1].get('content') or '').startswith('Stop working'):
+            summaries.append({'messages': messages, **options})
+            return answer('Short.', prompt_tokens=10, completion_tokens=1)
+        turns.append(1)
+        estimate = estimate_tokens(messages) + estimate_tokens(options.get('tools') or [])
+        if len(turns) == 1:
+            measured.update(estimate=estimate, prompt=estimate * 3 // 4)
+            return answer(None, calls=[read_call()], prompt_tokens=measured['prompt'], completion_tokens=1)
+        return answer('done', prompt_tokens=estimate, completion_tokens=1)
+    def inputs(phase):
+        if phase == 'request' and turns and not given:
+            given.append(1)
+            return [{'role': 'input', 'content': 'steer: also check the footer', 'mode': 'steering',
+                     'request_id': 's1', 'input_id': 1, 'journal_id': '0' * 32}]
+        return []
+    read = Tool('read', 'Read', {'type': 'object', 'properties': {}}, lambda: 'r' * 15_000)
+    window = 20_000
+    agent = Agent(model='m', tools=[read], client=ScriptedClient(respond), context_window=window, compact_at=0.6,
+                  summarize_with_prefix=True)
+    agent.run('w' * 36_000, session=JSONSession(), inputs=inputs, compact_after_run=False)
+    summary = summaries[0]
+    tail = summary['messages'][2:]  # past the request and its reply, which are reported
+    assert [message['role'] for message in tail] == ['tool', 'user']
+    reported = measured['prompt'] + 1
+    expected = reported + round(estimate_tokens(tail) * (measured['prompt'] / measured['estimate']))
+    assert summary['max_tokens'] == window - expected < 8192  # below the ceiling, so the cap shows the size
+
+
+def test_a_request_with_no_usage_does_not_keep_the_last_ones_report():
+    """A prefix is then judged by the estimate of all of it, here including a long reply the last report never saw."""
+    turns, summaries, given = [], [], []
+    def respond(messages, **options):
+        if str(messages[-1].get('content') or '').startswith('Stop working'):
+            summaries.append({'messages': messages, **options})
+            return answer('Short.', prompt_tokens=10, completion_tokens=1)
+        turns.append(1)
+        estimate = estimate_tokens(messages) + estimate_tokens(options.get('tools') or [])
+        if len(turns) == 1:
+            return answer(None, calls=[read_call('c1')], prompt_tokens=estimate, completion_tokens=1)
+        if len(turns) == 2:
+            return answer('r' * 6000, calls=[read_call('c2')])  # reports nothing
+        return answer('done', prompt_tokens=estimate, completion_tokens=1)
+    def inputs(phase):
+        if phase == 'request' and len(turns) == 2 and not given:
+            given.append(1)
+            return [{'role': 'input', 'content': 'steer: also check the footer', 'mode': 'steering',
+                     'request_id': 's1', 'input_id': 1, 'journal_id': '0' * 32}]
+        return []
+    read = Tool('read', 'Read', {'type': 'object', 'properties': {}}, lambda: 'r' * 18_000)
+    window = 24_000
+    agent = Agent(model='m', tools=[read], client=ScriptedClient(respond), context_window=window, compact_at=0.5,
+                  summarize_with_prefix=True)
+    agent.run('w' * 6000, session=JSONSession(), inputs=inputs, compact_after_run=False)
+    summary = summaries[0]
+    whole = estimate_tokens(summary['messages']) + estimate_tokens(summary.get('tools') or [])
+    assert summary['max_tokens'] == window - whole < 8192  # below the ceiling, so the cap shows the size

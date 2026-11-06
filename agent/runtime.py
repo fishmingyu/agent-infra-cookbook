@@ -372,6 +372,7 @@ class _ContextControl:
         self.request_tokens = 0  # the estimate of the last request as the hooks left it
         self.last: tuple[dict, list[dict]] | None = None  # the last request's wire prefix and original view
         self.last_tokens: int | None = None  # the tokens reported for that request and its reply
+        self.last_prompt: int | None = None  # the input tokens among them
         self.checked = None
         self.checkpoint: ControlCheckpoint | None = None
         self.reported, self.answered_model, self.has_response = None, None, False
@@ -465,7 +466,8 @@ class _ContextControl:
                          'overflow_used': self.overflow_used,
                          'sizing': {'ratios': self.ratios, 'stated': self.stated, 'hooked': self.hooked,
                                     'request_model': self.request_model, 'request_tokens': self.request_tokens,
-                                    'measured_at': self.measured_at, 'last_tokens': self.last_tokens}})
+                                    'measured_at': self.measured_at, 'last_tokens': self.last_tokens,
+                                    'last_prompt': self.last_prompt}})
 
     def validate_background(self, state: dict, before: list[dict], after: list[dict]) -> bool:
         """Accept only the exact owned marker in the source-to-control commit gap, with no pending generation."""
@@ -598,7 +600,7 @@ class _ContextControl:
             definitions = request.tools.definitions()
             prefix = {"messages": request.chat_messages(), "model": request.model,
                       **({"tools": definitions} if definitions else {})}
-            self.last, self.last_tokens = (deepcopy(prefix), deepcopy(sent)), None
+            self.last, self.last_tokens, self.last_prompt = (deepcopy(prefix), deepcopy(sent)), None, None
             self.prefix_checked = True
         if view is None:
             self.phase, self.has_response = 'ready', False
@@ -884,18 +886,30 @@ class _ContextControl:
         view = self.agent._messages(items, window)
         if view[:len(sent)] != sent:  # compacted, or rebuilt for another window, since that request
             return None
-        history = sent[1:] if sent and sent[0]["role"] == "system" else sent
-        remaining = iter(request["messages"])
-        if not all(any(message == original for message in remaining) for original in history):
-            return None  # a filtering or rewriting hook omitted history this marker would replace
+        system = 1 if sent and sent[0]["role"] == "system" else 0
+        found, at = [], system
+        for original in sent[system:]:
+            while at < len(request["messages"]) and request["messages"][at] != original:
+                at += 1
+            if at == len(request["messages"]):
+                return None  # a filtering or rewriting hook omitted history this marker would replace
+            found.append(at)
+            at += 1
         if self.checkpoint is not None:
             self.revalidate_prefix()
-        messages = prefix_summary_request(request["messages"], view[len(sent):], len(plan.view) - plan.split)
-        definitions = request.get("tools", [])
-        if self.last_tokens is not None and len(view) > len(sent):  # reported for that request and the reply after it
-            tokens = self.last_tokens + self._calibrated(estimate_tokens(messages[len(request["messages"]) + 1:]))
+        cut = len(view) - (len(plan.view) - plan.split)  # where the kept messages start
+        # Inside the last request, it stops where that message went out, with what hooks added before it.
+        repeated = request["messages"][:found[cut - system]] if cut < len(sent) else request["messages"]
+        since = view[len(sent):cut]
+        messages = prefix_summary_request([*repeated, *since])
+        definitions = estimate_tokens(request.get("tools", []))
+        if since and self.last_tokens is not None:  # reported for that request and the reply after it
+            tokens = self.last_tokens + self._calibrated(estimate_tokens([*since[1:], messages[-1]]))
+        elif not since and self.last_prompt is not None:  # its share of that request's reported tokens
+            share = (estimate_tokens(repeated) + definitions) / (estimate_tokens(request["messages"]) + definitions)
+            tokens = int(self.last_prompt * share) + self._calibrated(estimate_tokens(messages[-1:]))
         else:
-            tokens = self._calibrated(estimate_tokens(messages) + estimate_tokens(definitions))
+            tokens = self._calibrated(estimate_tokens(messages) + definitions)
         cap = summary_max_tokens(window, tokens)
         if cap is not None and plan.max_tokens is not None:
             cap = min(cap, plan.max_tokens)  # the summary must also leave room for the view after it
@@ -1071,6 +1085,7 @@ class _ContextControl:
             self.ratio = max(RATIO_LIMITS[0], min(counted, RATIO_LIMITS[1] * estimated) / estimated)
             self.ratios.update({self.request_model: self.ratio, **({answered: self.ratio} if answered else {})})
         self.last_tokens = _reported_tokens(usage)
+        self.last_prompt = prompt if type(prompt) is int and prompt > 0 else None
         report = {"tokens": self.last_tokens, "entries": covered,
                   "digest": self._digest(items[:covered], self.measured_at),
                   "definitions": self.definitions, "hooked": self.hooked, "ratios": self.ratios}

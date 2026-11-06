@@ -4,11 +4,13 @@ from dataclasses import replace
 import json
 import os
 import threading
+import time
 
 import pytest
 
 from agent import Agent, Hook, JSONSession, SQLiteSession, Tool
-from agent.context.compaction import SUMMARY_PROMPT, estimate_tokens, plan_compaction
+from agent.context.compaction import (SUMMARY_PROMPT, estimate_tokens, kept_lengths, plan_compaction,
+                                      shortened_parts)
 from agent.errors import TokenBudgetExceeded, status_error
 from agent.ext.observability import Budget
 from agent.model.client import ScriptedClient
@@ -839,3 +841,148 @@ def test_a_ratio_from_total_tokens_counts_the_reply():
     reply = "r" * 9000  # 3,000 estimated, as the 6,000 estimated request, scaled by 0.75
     agent().run("w" * 18_000, session=session, client=ScriptedClient(lambda **_: usage_reply(reply, total_tokens=6750)))
     assert session.get_context_report()["ratios"]["m"] == pytest.approx(0.75, abs=0.01)
+
+
+def long_turns(*sizes):
+    """Answered turns of the given estimated tokens, each marked at both ends."""
+    items = []
+    for number, size in enumerate(sizes):
+        items += [{"role": "user", "content": f"START-{number} " + "w " * (size * 3 // 2) + f" END-{number}"},
+                  {"role": "assistant", "content": "ok"}]
+    return items + [{"role": "user", "content": "now"}, {"role": "assistant", "content": "ok"}]
+
+
+def test_a_long_message_keeps_its_two_ends_when_cut():
+    plan = plan_compaction(long_turns(30_000), 16_000)
+    text = plan.prompt[1]["content"]
+    assert plan.omitted == 0 and "START-0" in text and "END-0" in text and "bytes omitted" in text
+
+
+def test_long_messages_share_one_limit_and_short_ones_stay_whole():
+    plan = plan_compaction(long_turns(40_000, 15_000, 100, 5000), 16_000)
+    text = plan.prompt[1]["content"]
+    first, second, third = (text.split(f"START-{n}")[1].split(f"END-{n}")[0] for n in range(3))
+    assert "omitted" not in third and abs(len(first) - len(second)) < 200 and len(second) > len(third)
+    assert plan.omitted == 0
+
+
+def test_a_shortened_length_is_never_below_a_whole_one():
+    assert kept_lengths([40_000, 10_000], 11_000) == [5500, 5500]
+    assert kept_lengths([40_000, 15_000, 500], 11_000) == [5250, 5250, 500]
+    assert kept_lengths([40_000, 4000, 3000], 11_000) == [4000, 4000, 3000]
+    assert kept_lengths([100, 200], 11_000) == [100, 200]
+
+
+@pytest.mark.parametrize("budget", [0, 767, 1500, 1635, 1636, 2000, 9000])
+def test_parts_are_too_short_to_keep_exactly_when_their_floors_exceed_the_budget(budget):
+    parts = ["a" * 100, "b" * 2000, "c" * 5000]
+    floor = 100 + 2 * 256 * 3  # the short part whole, the others at MIN_KEPT_TOKENS
+    assert (shortened_parts(parts, budget) is None) == (floor > budget)
+
+
+def test_a_long_history_is_planned_without_shortening_it_once_per_message_left_out():
+    items = [{"role": role, "content": f"{n} " + "x" * 3000} for n in range(2000) for role in ("user", "assistant")]
+    started = time.perf_counter()
+    plan = plan_compaction([*items, {"role": "user", "content": "last"}], 128_000)
+    assert time.perf_counter() - started < 5  # a pass per message left out took about a minute
+    assert 0 < plan.omitted < 4000 and f"{plan.omitted} earlier messages left out" in plan.prompt[1]["content"]
+
+
+def test_the_oldest_messages_are_left_out_when_the_limit_would_be_too_small():
+    plan = plan_compaction(long_turns(*[2000] * 40), 8000)
+    text = plan.prompt[1]["content"]
+    assert plan.omitted > 0 and f"{plan.omitted} earlier messages left out" in text
+    assert "START-0 " not in text and "START-39" in text
+
+
+def test_with_nothing_left_to_summarize_there_is_no_summary_request():
+    assert plan_compaction(long_turns(9000), 100) is None
+
+
+def test_a_prefix_stops_at_the_cut_with_what_hooks_added_before_it():
+    class Note(Hook):
+        def before_request(self, request):
+            first = {"role": "user", "content": "early note"}
+            return replace(request, messages=[first, *request.messages, {"role": "user", "content": "late note"}])
+
+    def respond(messages, **options):
+        if messages[-1]["content"].startswith("Stop working"):
+            summaries.append(messages)
+            return usage_reply("Short.", prompt_tokens=10, completion_tokens=1)
+        calls = None if summaries else [call(f"c{len(requests)}")]
+        requests.append(messages)
+        return usage_reply(None if calls else "done", calls=calls, completion_tokens=1,
+                           prompt_tokens=estimate_tokens(messages) * 3 // 4)
+
+    summaries, requests = [], []
+    page = Tool("add", "Add.", NUMBERS, lambda a, b: "page " * 3600)  # 6,000 estimated, 4,500 at 0.75
+    agent(52_000, tools=[page], hooks=[Note()], summarize_with_prefix=True).run(
+        "read", session=JSONSession(), client=ScriptedClient(respond), max_turns=20)
+    assert len(summaries) == 1
+    last = requests[-2]  # the request the summary repeats part of
+    roles = [message["role"] for message in summaries[0]]
+    assert summaries[0][:len(summaries[0]) - 1] == last[:len(summaries[0]) - 1]  # an unchanged start, for the cache
+    assert summaries[0][0]["content"] == "early note" and roles.count("tool") < last.count("tool") + 99
+    assert not any(message["content"] == "late note" for message in summaries[0])
+    assert roles.count("tool") < sum(message["role"] == "tool" for message in last)  # the kept batches are not repeated
+
+
+def test_a_refused_request_does_not_stop_the_prefix_when_its_tail_is_the_cause():
+    answers = [usage_reply(None, calls=[call()], prompt_tokens=30_000, completion_tokens=1), None,
+               usage_reply("done", prompt_tokens=100, completion_tokens=1)]
+    sent = []
+
+    def respond(messages, **options):
+        if messages[-1]["content"].startswith("Stop working") or is_summary(messages):
+            sent.append(messages)
+            return usage_reply("Short.", prompt_tokens=10, completion_tokens=1)
+        answer = answers.pop(0)
+        if answer is None:
+            raise status_error(400, "maximum context length is 60000 tokens. However, you requested about 90000 tokens")
+        return answer
+
+    big = Tool("add", "Add.", NUMBERS, lambda a, b: "r" * 120_000)  # cut to the registry's limit, all of it kept
+    runtime = agent(100_000, tools=[big], summarize_with_prefix=True)
+    runtime.run("w " * 60_000, session=JSONSession(), client=ScriptedClient(respond))
+    assert len(sent) == 1 and sent[0][-1]["content"].startswith("Stop working")
+    assert not any(message["role"] == "tool" for message in sent[0])  # the large result stays after the summary
+
+
+def test_how_much_of_a_long_message_stays_is_scaled():
+    whole, scaled = plan_compaction(long_turns(30_000), 16_000), plan_compaction(long_turns(30_000), 16_000, ratio=0.5)
+    assert len(scaled.prompt[1]["content"]) > 1.8 * len(whole.prompt[1]["content"])
+
+
+def test_a_prefix_with_the_reply_after_it_is_judged_by_the_report():
+    summaries = []
+
+    def respond(messages, **options):
+        if messages[-1]["content"].startswith("Stop working") or is_summary(messages):
+            summaries.append(messages)
+            return usage_reply("Short.", prompt_tokens=10, completion_tokens=1)
+        return usage_reply("done", prompt_tokens=33_000, completion_tokens=1000)
+
+    runtime = agent(42_400, summarize_with_prefix=True)  # 80,000 estimated, 33,000 reported, the ratio held at 0.5
+    runtime.run("w" * 240_000, session=JSONSession(), client=ScriptedClient(respond))
+    # 34,000 and the instruction leave 8,192 for a summary; the scaled whole estimate, about 40,000, would not.
+    assert summaries[0][-1]["content"].startswith("Stop working")
+
+
+def test_a_prefix_cut_inside_the_last_request_counts_only_its_share():
+    summaries, requests = [], []
+
+    def respond(messages, **options):
+        if messages[-1]["content"].startswith("Stop working") or is_summary(messages):
+            summaries.append(messages)
+            return usage_reply("Short.", prompt_tokens=10, completion_tokens=1)
+        calls = None if summaries else [call(f"c{len(requests)}")]
+        requests.append(messages)
+        return usage_reply(None if calls else "done", calls=calls, completion_tokens=1,
+                           prompt_tokens=estimate_tokens(messages) * 3 // 4)
+
+    page = Tool("add", "Add.", NUMBERS, lambda a, b: "page " * 2030)  # about 3,450 estimated, 2,590 at 0.75
+    runtime = agent(30_000, tools=[page], summarize_with_prefix=True)
+    runtime.run("read", session=JSONSession(), client=ScriptedClient(respond), max_turns=20)
+    # The whole last request, about 23,300, would leave under a quarter of the window; its share leaves more.
+    assert summaries[0][-1]["content"].startswith("Stop working")
+

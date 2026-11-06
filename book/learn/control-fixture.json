@@ -1528,33 +1528,10 @@
                     "tool_call_id": "b"
                   },
                   {
-                    "role": "assistant",
-                    "content": null,
-                    "text_bytes": null,
-                    "sha256": "3852ab158d11d79d4781e059843467a917302f3b361efbfb68e5ce5129fb05bf",
-                    "tool_calls": [
-                      {
-                        "function": {
-                          "arguments": "{\"name\": \"c\"}",
-                          "name": "read_page"
-                        },
-                        "id": "c",
-                        "type": "function"
-                      }
-                    ]
-                  },
-                  {
-                    "role": "tool",
-                    "content": "c: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
-                    "text_bytes": 30003,
-                    "sha256": "bf105ee79c48946c18a49e3f190bc6b478e732c248e19fd8b895455d4d672623",
-                    "tool_call_id": "c"
-                  },
-                  {
                     "role": "user",
-                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. The conv",
-                    "text_bytes": 575,
-                    "sha256": "b574ba6bee43a4bd6cedb9cbf559d706053981a1e7ede0e3f7445d9c5b17587d"
+                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. Everythi",
+                    "text_bytes": 508,
+                    "sha256": "bde5975a52d3de3527fb0da7f1f7c95dedea878a539512f42866d95a905c9039"
                   }
                 ],
                 "model": "fixture",
@@ -1578,7 +1555,7 @@
                     "type": "function"
                   }
                 ],
-                "sha256": "ebe59a0b95cec6c755f9642e42357445356bd17cb95a92f29b43f392f3b411e1"
+                "sha256": "85772d0a5ea7b73582267558b4a42dd632ff3934980b3c81b1d45ddf38c75a40"
               },
               "plan": {
                 "max_tokens": 8192,
@@ -2044,33 +2021,10 @@
                     "tool_call_id": "b"
                   },
                   {
-                    "role": "assistant",
-                    "content": null,
-                    "text_bytes": null,
-                    "sha256": "3852ab158d11d79d4781e059843467a917302f3b361efbfb68e5ce5129fb05bf",
-                    "tool_calls": [
-                      {
-                        "function": {
-                          "arguments": "{\"name\": \"c\"}",
-                          "name": "read_page"
-                        },
-                        "id": "c",
-                        "type": "function"
-                      }
-                    ]
-                  },
-                  {
-                    "role": "tool",
-                    "content": "c: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
-                    "text_bytes": 30003,
-                    "sha256": "bf105ee79c48946c18a49e3f190bc6b478e732c248e19fd8b895455d4d672623",
-                    "tool_call_id": "c"
-                  },
-                  {
                     "role": "user",
-                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. The conv",
-                    "text_bytes": 575,
-                    "sha256": "b574ba6bee43a4bd6cedb9cbf559d706053981a1e7ede0e3f7445d9c5b17587d"
+                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. Everythi",
+                    "text_bytes": 508,
+                    "sha256": "bde5975a52d3de3527fb0da7f1f7c95dedea878a539512f42866d95a905c9039"
                   }
                 ],
                 "model": "fixture",
@@ -2095,7 +2049,7 @@
                     "type": "function"
                   }
                 ],
-                "sha256": "4f9d0465aba9edab09995579c0d4f7cf522274732766547f9e207efa92a1420d"
+                "sha256": "279cc103edee781adb942595d34210db51764e55b65e01a8743b5850b3e1d32f"
               },
               "response": null,
               "history": [
@@ -2621,33 +2575,10 @@
                     "tool_call_id": "b"
                   },
                   {
-                    "role": "assistant",
-                    "content": null,
-                    "text_bytes": null,
-                    "sha256": "3852ab158d11d79d4781e059843467a917302f3b361efbfb68e5ce5129fb05bf",
-                    "tool_calls": [
-                      {
-                        "function": {
-                          "arguments": "{\"name\": \"c\"}",
-                          "name": "read_page"
-                        },
-                        "id": "c",
-                        "type": "function"
-                      }
-                    ]
-                  },
-                  {
-                    "role": "tool",
-                    "content": "c: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
-                    "text_bytes": 30003,
-                    "sha256": "bf105ee79c48946c18a49e3f190bc6b478e732c248e19fd8b895455d4d672623",
-                    "tool_call_id": "c"
-                  },
-                  {
                     "role": "user",
-                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. The conv",
-                    "text_bytes": 575,
-                    "sha256": "b574ba6bee43a4bd6cedb9cbf559d706053981a1e7ede0e3f7445d9c5b17587d"
+                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. Everythi",
+                    "text_bytes": 508,
+                    "sha256": "bde5975a52d3de3527fb0da7f1f7c95dedea878a539512f42866d95a905c9039"
                   }
                 ],
                 "model": "fixture",
@@ -2671,7 +2602,7 @@
                     "type": "function"
                   }
                 ],
-                "sha256": "ebe59a0b95cec6c755f9642e42357445356bd17cb95a92f29b43f392f3b411e1"
+                "sha256": "85772d0a5ea7b73582267558b4a42dd632ff3934980b3c81b1d45ddf38c75a40"
               },
               "plan": {
                 "max_tokens": 8192,
@@ -3137,33 +3068,10 @@
                     "tool_call_id": "b"
                   },
                   {
-                    "role": "assistant",
-                    "content": null,
-                    "text_bytes": null,
-                    "sha256": "3852ab158d11d79d4781e059843467a917302f3b361efbfb68e5ce5129fb05bf",
-                    "tool_calls": [
-                      {
-                        "function": {
-                          "arguments": "{\"name\": \"c\"}",
-                          "name": "read_page"
-                        },
-                        "id": "c",
-                        "type": "function"
-                      }
-                    ]
-                  },
-                  {
-                    "role": "tool",
-                    "content": "c: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
-                    "text_bytes": 30003,
-                    "sha256": "bf105ee79c48946c18a49e3f190bc6b478e732c248e19fd8b895455d4d672623",
-                    "tool_call_id": "c"
-                  },
-                  {
                     "role": "user",
-                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. The conv",
-                    "text_bytes": 575,
-                    "sha256": "b574ba6bee43a4bd6cedb9cbf559d706053981a1e7ede0e3f7445d9c5b17587d"
+                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. Everythi",
+                    "text_bytes": 508,
+                    "sha256": "bde5975a52d3de3527fb0da7f1f7c95dedea878a539512f42866d95a905c9039"
                   }
                 ],
                 "model": "fixture",
@@ -3188,7 +3096,7 @@
                     "type": "function"
                   }
                 ],
-                "sha256": "4f9d0465aba9edab09995579c0d4f7cf522274732766547f9e207efa92a1420d"
+                "sha256": "279cc103edee781adb942595d34210db51764e55b65e01a8743b5850b3e1d32f"
               },
               "response": "r4",
               "history": [
@@ -3824,33 +3732,10 @@
                     "tool_call_id": "b"
                   },
                   {
-                    "role": "assistant",
-                    "content": null,
-                    "text_bytes": null,
-                    "sha256": "3852ab158d11d79d4781e059843467a917302f3b361efbfb68e5ce5129fb05bf",
-                    "tool_calls": [
-                      {
-                        "function": {
-                          "arguments": "{\"name\": \"c\"}",
-                          "name": "read_page"
-                        },
-                        "id": "c",
-                        "type": "function"
-                      }
-                    ]
-                  },
-                  {
-                    "role": "tool",
-                    "content": "c: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
-                    "text_bytes": 30003,
-                    "sha256": "bf105ee79c48946c18a49e3f190bc6b478e732c248e19fd8b895455d4d672623",
-                    "tool_call_id": "c"
-                  },
-                  {
                     "role": "user",
-                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. The conv",
-                    "text_bytes": 575,
-                    "sha256": "b574ba6bee43a4bd6cedb9cbf559d706053981a1e7ede0e3f7445d9c5b17587d"
+                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. Everythi",
+                    "text_bytes": 508,
+                    "sha256": "bde5975a52d3de3527fb0da7f1f7c95dedea878a539512f42866d95a905c9039"
                   }
                 ],
                 "model": "fixture",
@@ -3874,7 +3759,7 @@
                     "type": "function"
                   }
                 ],
-                "sha256": "ebe59a0b95cec6c755f9642e42357445356bd17cb95a92f29b43f392f3b411e1"
+                "sha256": "85772d0a5ea7b73582267558b4a42dd632ff3934980b3c81b1d45ddf38c75a40"
               },
               "plan": {
                 "max_tokens": 8192,
@@ -4340,33 +4225,10 @@
                     "tool_call_id": "b"
                   },
                   {
-                    "role": "assistant",
-                    "content": null,
-                    "text_bytes": null,
-                    "sha256": "3852ab158d11d79d4781e059843467a917302f3b361efbfb68e5ce5129fb05bf",
-                    "tool_calls": [
-                      {
-                        "function": {
-                          "arguments": "{\"name\": \"c\"}",
-                          "name": "read_page"
-                        },
-                        "id": "c",
-                        "type": "function"
-                      }
-                    ]
-                  },
-                  {
-                    "role": "tool",
-                    "content": "c: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
-                    "text_bytes": 30003,
-                    "sha256": "bf105ee79c48946c18a49e3f190bc6b478e732c248e19fd8b895455d4d672623",
-                    "tool_call_id": "c"
-                  },
-                  {
                     "role": "user",
-                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. The conv",
-                    "text_bytes": 575,
-                    "sha256": "b574ba6bee43a4bd6cedb9cbf559d706053981a1e7ede0e3f7445d9c5b17587d"
+                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. Everythi",
+                    "text_bytes": 508,
+                    "sha256": "bde5975a52d3de3527fb0da7f1f7c95dedea878a539512f42866d95a905c9039"
                   }
                 ],
                 "model": "fixture",
@@ -4391,7 +4253,7 @@
                     "type": "function"
                   }
                 ],
-                "sha256": "4f9d0465aba9edab09995579c0d4f7cf522274732766547f9e207efa92a1420d"
+                "sha256": "279cc103edee781adb942595d34210db51764e55b65e01a8743b5850b3e1d32f"
               },
               "response": "r4",
               "history": [
@@ -5027,33 +4889,10 @@
                     "tool_call_id": "b"
                   },
                   {
-                    "role": "assistant",
-                    "content": null,
-                    "text_bytes": null,
-                    "sha256": "3852ab158d11d79d4781e059843467a917302f3b361efbfb68e5ce5129fb05bf",
-                    "tool_calls": [
-                      {
-                        "function": {
-                          "arguments": "{\"name\": \"c\"}",
-                          "name": "read_page"
-                        },
-                        "id": "c",
-                        "type": "function"
-                      }
-                    ]
-                  },
-                  {
-                    "role": "tool",
-                    "content": "c: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
-                    "text_bytes": 30003,
-                    "sha256": "bf105ee79c48946c18a49e3f190bc6b478e732c248e19fd8b895455d4d672623",
-                    "tool_call_id": "c"
-                  },
-                  {
                     "role": "user",
-                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. The conv",
-                    "text_bytes": 575,
-                    "sha256": "b574ba6bee43a4bd6cedb9cbf559d706053981a1e7ede0e3f7445d9c5b17587d"
+                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. Everythi",
+                    "text_bytes": 508,
+                    "sha256": "bde5975a52d3de3527fb0da7f1f7c95dedea878a539512f42866d95a905c9039"
                   }
                 ],
                 "model": "fixture",
@@ -5077,7 +4916,7 @@
                     "type": "function"
                   }
                 ],
-                "sha256": "ebe59a0b95cec6c755f9642e42357445356bd17cb95a92f29b43f392f3b411e1"
+                "sha256": "85772d0a5ea7b73582267558b4a42dd632ff3934980b3c81b1d45ddf38c75a40"
               },
               "plan": {
                 "max_tokens": 8192,
@@ -5543,33 +5382,10 @@
                     "tool_call_id": "b"
                   },
                   {
-                    "role": "assistant",
-                    "content": null,
-                    "text_bytes": null,
-                    "sha256": "3852ab158d11d79d4781e059843467a917302f3b361efbfb68e5ce5129fb05bf",
-                    "tool_calls": [
-                      {
-                        "function": {
-                          "arguments": "{\"name\": \"c\"}",
-                          "name": "read_page"
-                        },
-                        "id": "c",
-                        "type": "function"
-                      }
-                    ]
-                  },
-                  {
-                    "role": "tool",
-                    "content": "c: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
-                    "text_bytes": 30003,
-                    "sha256": "bf105ee79c48946c18a49e3f190bc6b478e732c248e19fd8b895455d4d672623",
-                    "tool_call_id": "c"
-                  },
-                  {
                     "role": "user",
-                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. The conv",
-                    "text_bytes": 575,
-                    "sha256": "b574ba6bee43a4bd6cedb9cbf559d706053981a1e7ede0e3f7445d9c5b17587d"
+                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. Everythi",
+                    "text_bytes": 508,
+                    "sha256": "bde5975a52d3de3527fb0da7f1f7c95dedea878a539512f42866d95a905c9039"
                   }
                 ],
                 "model": "fixture",
@@ -5594,7 +5410,7 @@
                     "type": "function"
                   }
                 ],
-                "sha256": "4f9d0465aba9edab09995579c0d4f7cf522274732766547f9e207efa92a1420d"
+                "sha256": "279cc103edee781adb942595d34210db51764e55b65e01a8743b5850b3e1d32f"
               },
               "response": "r4",
               "history": [
@@ -6439,33 +6255,10 @@
                     "tool_call_id": "b"
                   },
                   {
-                    "role": "assistant",
-                    "content": null,
-                    "text_bytes": null,
-                    "sha256": "3852ab158d11d79d4781e059843467a917302f3b361efbfb68e5ce5129fb05bf",
-                    "tool_calls": [
-                      {
-                        "function": {
-                          "arguments": "{\"name\": \"c\"}",
-                          "name": "read_page"
-                        },
-                        "id": "c",
-                        "type": "function"
-                      }
-                    ]
-                  },
-                  {
-                    "role": "tool",
-                    "content": "c: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
-                    "text_bytes": 30003,
-                    "sha256": "bf105ee79c48946c18a49e3f190bc6b478e732c248e19fd8b895455d4d672623",
-                    "tool_call_id": "c"
-                  },
-                  {
                     "role": "user",
-                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. The conv",
-                    "text_bytes": 575,
-                    "sha256": "b574ba6bee43a4bd6cedb9cbf559d706053981a1e7ede0e3f7445d9c5b17587d"
+                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. Everythi",
+                    "text_bytes": 508,
+                    "sha256": "bde5975a52d3de3527fb0da7f1f7c95dedea878a539512f42866d95a905c9039"
                   }
                 ],
                 "model": "fixture",
@@ -6490,7 +6283,7 @@
                     "type": "function"
                   }
                 ],
-                "sha256": "4f9d0465aba9edab09995579c0d4f7cf522274732766547f9e207efa92a1420d"
+                "sha256": "279cc103edee781adb942595d34210db51764e55b65e01a8743b5850b3e1d32f"
               },
               "response": "r4",
               "history": [
@@ -7500,33 +7293,10 @@
                     "tool_call_id": "b"
                   },
                   {
-                    "role": "assistant",
-                    "content": null,
-                    "text_bytes": null,
-                    "sha256": "3852ab158d11d79d4781e059843467a917302f3b361efbfb68e5ce5129fb05bf",
-                    "tool_calls": [
-                      {
-                        "function": {
-                          "arguments": "{\"name\": \"c\"}",
-                          "name": "read_page"
-                        },
-                        "id": "c",
-                        "type": "function"
-                      }
-                    ]
-                  },
-                  {
-                    "role": "tool",
-                    "content": "c: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
-                    "text_bytes": 30003,
-                    "sha256": "bf105ee79c48946c18a49e3f190bc6b478e732c248e19fd8b895455d4d672623",
-                    "tool_call_id": "c"
-                  },
-                  {
                     "role": "user",
-                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. The conv",
-                    "text_bytes": 575,
-                    "sha256": "b574ba6bee43a4bd6cedb9cbf559d706053981a1e7ede0e3f7445d9c5b17587d"
+                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. Everythi",
+                    "text_bytes": 508,
+                    "sha256": "bde5975a52d3de3527fb0da7f1f7c95dedea878a539512f42866d95a905c9039"
                   }
                 ],
                 "model": "fixture",
@@ -7551,7 +7321,7 @@
                     "type": "function"
                   }
                 ],
-                "sha256": "4f9d0465aba9edab09995579c0d4f7cf522274732766547f9e207efa92a1420d"
+                "sha256": "279cc103edee781adb942595d34210db51764e55b65e01a8743b5850b3e1d32f"
               },
               "response": "r4",
               "history": [
@@ -8386,33 +8156,10 @@
                     "tool_call_id": "b"
                   },
                   {
-                    "role": "assistant",
-                    "content": null,
-                    "text_bytes": null,
-                    "sha256": "3852ab158d11d79d4781e059843467a917302f3b361efbfb68e5ce5129fb05bf",
-                    "tool_calls": [
-                      {
-                        "function": {
-                          "arguments": "{\"name\": \"c\"}",
-                          "name": "read_page"
-                        },
-                        "id": "c",
-                        "type": "function"
-                      }
-                    ]
-                  },
-                  {
-                    "role": "tool",
-                    "content": "c: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
-                    "text_bytes": 30003,
-                    "sha256": "bf105ee79c48946c18a49e3f190bc6b478e732c248e19fd8b895455d4d672623",
-                    "tool_call_id": "c"
-                  },
-                  {
                     "role": "user",
-                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. The conv",
-                    "text_bytes": 575,
-                    "sha256": "b574ba6bee43a4bd6cedb9cbf559d706053981a1e7ede0e3f7445d9c5b17587d"
+                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. Everythi",
+                    "text_bytes": 508,
+                    "sha256": "bde5975a52d3de3527fb0da7f1f7c95dedea878a539512f42866d95a905c9039"
                   }
                 ],
                 "model": "fixture",
@@ -8436,7 +8183,7 @@
                     "type": "function"
                   }
                 ],
-                "sha256": "6197a58661845c424f05daccccfeb1b989f9df3d4a1921590d945d615b3ef07a"
+                "sha256": "6037776bf219ab35c1ca89cfef8e45c5b0fc38598df9037a2add53ee7084ac75"
               },
               "plan": {
                 "max_tokens": 8192,
@@ -8926,33 +8673,10 @@
                     "tool_call_id": "b"
                   },
                   {
-                    "role": "assistant",
-                    "content": null,
-                    "text_bytes": null,
-                    "sha256": "3852ab158d11d79d4781e059843467a917302f3b361efbfb68e5ce5129fb05bf",
-                    "tool_calls": [
-                      {
-                        "function": {
-                          "arguments": "{\"name\": \"c\"}",
-                          "name": "read_page"
-                        },
-                        "id": "c",
-                        "type": "function"
-                      }
-                    ]
-                  },
-                  {
-                    "role": "tool",
-                    "content": "c: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
-                    "text_bytes": 30003,
-                    "sha256": "bf105ee79c48946c18a49e3f190bc6b478e732c248e19fd8b895455d4d672623",
-                    "tool_call_id": "c"
-                  },
-                  {
                     "role": "user",
-                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. The conv",
-                    "text_bytes": 575,
-                    "sha256": "b574ba6bee43a4bd6cedb9cbf559d706053981a1e7ede0e3f7445d9c5b17587d"
+                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. Everythi",
+                    "text_bytes": 508,
+                    "sha256": "bde5975a52d3de3527fb0da7f1f7c95dedea878a539512f42866d95a905c9039"
                   }
                 ],
                 "model": "fixture",
@@ -8977,7 +8701,7 @@
                     "type": "function"
                   }
                 ],
-                "sha256": "949edf31e42ce76d5bf59cbcd0270753112d33a5274d5205c8d3819a36169e74"
+                "sha256": "a10d5c0ae416c4ebb580c430d8c35bb3bd1b131434b773e4d438a2a47f1a24d8"
               },
               "response": null,
               "history": [
@@ -9516,33 +9240,10 @@
                     "tool_call_id": "b"
                   },
                   {
-                    "role": "assistant",
-                    "content": null,
-                    "text_bytes": null,
-                    "sha256": "3852ab158d11d79d4781e059843467a917302f3b361efbfb68e5ce5129fb05bf",
-                    "tool_calls": [
-                      {
-                        "function": {
-                          "arguments": "{\"name\": \"c\"}",
-                          "name": "read_page"
-                        },
-                        "id": "c",
-                        "type": "function"
-                      }
-                    ]
-                  },
-                  {
-                    "role": "tool",
-                    "content": "c: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
-                    "text_bytes": 30003,
-                    "sha256": "bf105ee79c48946c18a49e3f190bc6b478e732c248e19fd8b895455d4d672623",
-                    "tool_call_id": "c"
-                  },
-                  {
                     "role": "user",
-                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. The conv",
-                    "text_bytes": 575,
-                    "sha256": "b574ba6bee43a4bd6cedb9cbf559d706053981a1e7ede0e3f7445d9c5b17587d"
+                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. Everythi",
+                    "text_bytes": 508,
+                    "sha256": "bde5975a52d3de3527fb0da7f1f7c95dedea878a539512f42866d95a905c9039"
                   }
                 ],
                 "model": "fixture",
@@ -9566,7 +9267,7 @@
                     "type": "function"
                   }
                 ],
-                "sha256": "6197a58661845c424f05daccccfeb1b989f9df3d4a1921590d945d615b3ef07a"
+                "sha256": "6037776bf219ab35c1ca89cfef8e45c5b0fc38598df9037a2add53ee7084ac75"
               },
               "plan": {
                 "max_tokens": 8192,
@@ -10056,33 +9757,10 @@
                     "tool_call_id": "b"
                   },
                   {
-                    "role": "assistant",
-                    "content": null,
-                    "text_bytes": null,
-                    "sha256": "3852ab158d11d79d4781e059843467a917302f3b361efbfb68e5ce5129fb05bf",
-                    "tool_calls": [
-                      {
-                        "function": {
-                          "arguments": "{\"name\": \"c\"}",
-                          "name": "read_page"
-                        },
-                        "id": "c",
-                        "type": "function"
-                      }
-                    ]
-                  },
-                  {
-                    "role": "tool",
-                    "content": "c: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
-                    "text_bytes": 30003,
-                    "sha256": "bf105ee79c48946c18a49e3f190bc6b478e732c248e19fd8b895455d4d672623",
-                    "tool_call_id": "c"
-                  },
-                  {
                     "role": "user",
-                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. The conv",
-                    "text_bytes": 575,
-                    "sha256": "b574ba6bee43a4bd6cedb9cbf559d706053981a1e7ede0e3f7445d9c5b17587d"
+                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. Everythi",
+                    "text_bytes": 508,
+                    "sha256": "bde5975a52d3de3527fb0da7f1f7c95dedea878a539512f42866d95a905c9039"
                   }
                 ],
                 "model": "fixture",
@@ -10107,7 +9785,7 @@
                     "type": "function"
                   }
                 ],
-                "sha256": "949edf31e42ce76d5bf59cbcd0270753112d33a5274d5205c8d3819a36169e74"
+                "sha256": "a10d5c0ae416c4ebb580c430d8c35bb3bd1b131434b773e4d438a2a47f1a24d8"
               },
               "response": "r4",
               "history": [
@@ -10664,33 +10342,10 @@
                     "tool_call_id": "b"
                   },
                   {
-                    "role": "assistant",
-                    "content": null,
-                    "text_bytes": null,
-                    "sha256": "3852ab158d11d79d4781e059843467a917302f3b361efbfb68e5ce5129fb05bf",
-                    "tool_calls": [
-                      {
-                        "function": {
-                          "arguments": "{\"name\": \"c\"}",
-                          "name": "read_page"
-                        },
-                        "id": "c",
-                        "type": "function"
-                      }
-                    ]
-                  },
-                  {
-                    "role": "tool",
-                    "content": "c: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
-                    "text_bytes": 30003,
-                    "sha256": "bf105ee79c48946c18a49e3f190bc6b478e732c248e19fd8b895455d4d672623",
-                    "tool_call_id": "c"
-                  },
-                  {
                     "role": "user",
-                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. The conv",
-                    "text_bytes": 575,
-                    "sha256": "b574ba6bee43a4bd6cedb9cbf559d706053981a1e7ede0e3f7445d9c5b17587d"
+                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. Everythi",
+                    "text_bytes": 508,
+                    "sha256": "bde5975a52d3de3527fb0da7f1f7c95dedea878a539512f42866d95a905c9039"
                   }
                 ],
                 "model": "fixture",
@@ -10714,7 +10369,7 @@
                     "type": "function"
                   }
                 ],
-                "sha256": "6197a58661845c424f05daccccfeb1b989f9df3d4a1921590d945d615b3ef07a"
+                "sha256": "6037776bf219ab35c1ca89cfef8e45c5b0fc38598df9037a2add53ee7084ac75"
               },
               "plan": {
                 "max_tokens": 8192,
@@ -11204,33 +10859,10 @@
                     "tool_call_id": "b"
                   },
                   {
-                    "role": "assistant",
-                    "content": null,
-                    "text_bytes": null,
-                    "sha256": "3852ab158d11d79d4781e059843467a917302f3b361efbfb68e5ce5129fb05bf",
-                    "tool_calls": [
-                      {
-                        "function": {
-                          "arguments": "{\"name\": \"c\"}",
-                          "name": "read_page"
-                        },
-                        "id": "c",
-                        "type": "function"
-                      }
-                    ]
-                  },
-                  {
-                    "role": "tool",
-                    "content": "c: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
-                    "text_bytes": 30003,
-                    "sha256": "bf105ee79c48946c18a49e3f190bc6b478e732c248e19fd8b895455d4d672623",
-                    "tool_call_id": "c"
-                  },
-                  {
                     "role": "user",
-                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. The conv",
-                    "text_bytes": 575,
-                    "sha256": "b574ba6bee43a4bd6cedb9cbf559d706053981a1e7ede0e3f7445d9c5b17587d"
+                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. Everythi",
+                    "text_bytes": 508,
+                    "sha256": "bde5975a52d3de3527fb0da7f1f7c95dedea878a539512f42866d95a905c9039"
                   }
                 ],
                 "model": "fixture",
@@ -11255,7 +10887,7 @@
                     "type": "function"
                   }
                 ],
-                "sha256": "949edf31e42ce76d5bf59cbcd0270753112d33a5274d5205c8d3819a36169e74"
+                "sha256": "a10d5c0ae416c4ebb580c430d8c35bb3bd1b131434b773e4d438a2a47f1a24d8"
               },
               "response": null,
               "history": [
@@ -11797,33 +11429,10 @@
                     "tool_call_id": "b"
                   },
                   {
-                    "role": "assistant",
-                    "content": null,
-                    "text_bytes": null,
-                    "sha256": "3852ab158d11d79d4781e059843467a917302f3b361efbfb68e5ce5129fb05bf",
-                    "tool_calls": [
-                      {
-                        "function": {
-                          "arguments": "{\"name\": \"c\"}",
-                          "name": "read_page"
-                        },
-                        "id": "c",
-                        "type": "function"
-                      }
-                    ]
-                  },
-                  {
-                    "role": "tool",
-                    "content": "c: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
-                    "text_bytes": 30003,
-                    "sha256": "bf105ee79c48946c18a49e3f190bc6b478e732c248e19fd8b895455d4d672623",
-                    "tool_call_id": "c"
-                  },
-                  {
                     "role": "user",
-                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. The conv",
-                    "text_bytes": 575,
-                    "sha256": "b574ba6bee43a4bd6cedb9cbf559d706053981a1e7ede0e3f7445d9c5b17587d"
+                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. Everythi",
+                    "text_bytes": 508,
+                    "sha256": "bde5975a52d3de3527fb0da7f1f7c95dedea878a539512f42866d95a905c9039"
                   }
                 ],
                 "model": "fixture",
@@ -11847,7 +11456,7 @@
                     "type": "function"
                   }
                 ],
-                "sha256": "6197a58661845c424f05daccccfeb1b989f9df3d4a1921590d945d615b3ef07a"
+                "sha256": "6037776bf219ab35c1ca89cfef8e45c5b0fc38598df9037a2add53ee7084ac75"
               },
               "plan": {
                 "max_tokens": 8192,
@@ -12337,33 +11946,10 @@
                     "tool_call_id": "b"
                   },
                   {
-                    "role": "assistant",
-                    "content": null,
-                    "text_bytes": null,
-                    "sha256": "3852ab158d11d79d4781e059843467a917302f3b361efbfb68e5ce5129fb05bf",
-                    "tool_calls": [
-                      {
-                        "function": {
-                          "arguments": "{\"name\": \"c\"}",
-                          "name": "read_page"
-                        },
-                        "id": "c",
-                        "type": "function"
-                      }
-                    ]
-                  },
-                  {
-                    "role": "tool",
-                    "content": "c: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
-                    "text_bytes": 30003,
-                    "sha256": "bf105ee79c48946c18a49e3f190bc6b478e732c248e19fd8b895455d4d672623",
-                    "tool_call_id": "c"
-                  },
-                  {
                     "role": "user",
-                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. The conv",
-                    "text_bytes": 575,
-                    "sha256": "b574ba6bee43a4bd6cedb9cbf559d706053981a1e7ede0e3f7445d9c5b17587d"
+                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. Everythi",
+                    "text_bytes": 508,
+                    "sha256": "bde5975a52d3de3527fb0da7f1f7c95dedea878a539512f42866d95a905c9039"
                   }
                 ],
                 "model": "fixture",
@@ -12388,7 +11974,7 @@
                     "type": "function"
                   }
                 ],
-                "sha256": "949edf31e42ce76d5bf59cbcd0270753112d33a5274d5205c8d3819a36169e74"
+                "sha256": "a10d5c0ae416c4ebb580c430d8c35bb3bd1b131434b773e4d438a2a47f1a24d8"
               },
               "response": "r4",
               "history": [
@@ -12949,33 +12535,10 @@
                     "tool_call_id": "b"
                   },
                   {
-                    "role": "assistant",
-                    "content": null,
-                    "text_bytes": null,
-                    "sha256": "3852ab158d11d79d4781e059843467a917302f3b361efbfb68e5ce5129fb05bf",
-                    "tool_calls": [
-                      {
-                        "function": {
-                          "arguments": "{\"name\": \"c\"}",
-                          "name": "read_page"
-                        },
-                        "id": "c",
-                        "type": "function"
-                      }
-                    ]
-                  },
-                  {
-                    "role": "tool",
-                    "content": "c: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
-                    "text_bytes": 30003,
-                    "sha256": "bf105ee79c48946c18a49e3f190bc6b478e732c248e19fd8b895455d4d672623",
-                    "tool_call_id": "c"
-                  },
-                  {
                     "role": "user",
-                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. The conv",
-                    "text_bytes": 575,
-                    "sha256": "b574ba6bee43a4bd6cedb9cbf559d706053981a1e7ede0e3f7445d9c5b17587d"
+                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. Everythi",
+                    "text_bytes": 508,
+                    "sha256": "bde5975a52d3de3527fb0da7f1f7c95dedea878a539512f42866d95a905c9039"
                   }
                 ],
                 "model": "fixture",
@@ -12999,7 +12562,7 @@
                     "type": "function"
                   }
                 ],
-                "sha256": "6197a58661845c424f05daccccfeb1b989f9df3d4a1921590d945d615b3ef07a"
+                "sha256": "6037776bf219ab35c1ca89cfef8e45c5b0fc38598df9037a2add53ee7084ac75"
               },
               "plan": {
                 "max_tokens": 8192,
@@ -13489,33 +13052,10 @@
                     "tool_call_id": "b"
                   },
                   {
-                    "role": "assistant",
-                    "content": null,
-                    "text_bytes": null,
-                    "sha256": "3852ab158d11d79d4781e059843467a917302f3b361efbfb68e5ce5129fb05bf",
-                    "tool_calls": [
-                      {
-                        "function": {
-                          "arguments": "{\"name\": \"c\"}",
-                          "name": "read_page"
-                        },
-                        "id": "c",
-                        "type": "function"
-                      }
-                    ]
-                  },
-                  {
-                    "role": "tool",
-                    "content": "c: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
-                    "text_bytes": 30003,
-                    "sha256": "bf105ee79c48946c18a49e3f190bc6b478e732c248e19fd8b895455d4d672623",
-                    "tool_call_id": "c"
-                  },
-                  {
                     "role": "user",
-                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. The conv",
-                    "text_bytes": 575,
-                    "sha256": "b574ba6bee43a4bd6cedb9cbf559d706053981a1e7ede0e3f7445d9c5b17587d"
+                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. Everythi",
+                    "text_bytes": 508,
+                    "sha256": "bde5975a52d3de3527fb0da7f1f7c95dedea878a539512f42866d95a905c9039"
                   }
                 ],
                 "model": "fixture",
@@ -13540,7 +13080,7 @@
                     "type": "function"
                   }
                 ],
-                "sha256": "949edf31e42ce76d5bf59cbcd0270753112d33a5274d5205c8d3819a36169e74"
+                "sha256": "a10d5c0ae416c4ebb580c430d8c35bb3bd1b131434b773e4d438a2a47f1a24d8"
               },
               "response": "r4",
               "history": [
@@ -14448,33 +13988,10 @@
                     "tool_call_id": "b"
                   },
                   {
-                    "role": "assistant",
-                    "content": null,
-                    "text_bytes": null,
-                    "sha256": "3852ab158d11d79d4781e059843467a917302f3b361efbfb68e5ce5129fb05bf",
-                    "tool_calls": [
-                      {
-                        "function": {
-                          "arguments": "{\"name\": \"c\"}",
-                          "name": "read_page"
-                        },
-                        "id": "c",
-                        "type": "function"
-                      }
-                    ]
-                  },
-                  {
-                    "role": "tool",
-                    "content": "c: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
-                    "text_bytes": 30003,
-                    "sha256": "bf105ee79c48946c18a49e3f190bc6b478e732c248e19fd8b895455d4d672623",
-                    "tool_call_id": "c"
-                  },
-                  {
                     "role": "user",
-                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. The conv",
-                    "text_bytes": 575,
-                    "sha256": "b574ba6bee43a4bd6cedb9cbf559d706053981a1e7ede0e3f7445d9c5b17587d"
+                    "content": "Stop working on the task for this one reply: do not call tools, and do not answer the latest request. Everythi",
+                    "text_bytes": 508,
+                    "sha256": "bde5975a52d3de3527fb0da7f1f7c95dedea878a539512f42866d95a905c9039"
                   }
                 ],
                 "model": "fixture",
@@ -14499,7 +14016,7 @@
                     "type": "function"
                   }
                 ],
-                "sha256": "949edf31e42ce76d5bf59cbcd0270753112d33a5274d5205c8d3819a36169e74"
+                "sha256": "a10d5c0ae416c4ebb580c430d8c35bb3bd1b131434b773e4d438a2a47f1a24d8"
               },
               "response": "r4",
               "history": [
