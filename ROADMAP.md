@@ -27,7 +27,7 @@ Phases 1–17 are implemented with the boundaries in their phase guides.
 - [x] Conversation history
 - [x] Context window management
 - [x] Session save & resume
-- [x] [Immutable context branches and source-bound handoffs](docs/reference/branches.md), with pinned revisions, complete-batch forks and captured summary recovery; review branch, pending merge
+- [x] [Immutable context branches and source-bound handoffs](docs/reference/branches.md), with pinned revisions, complete-batch forks and captured summary recovery
 
 ## Phase 5: Composition & Extensions
 
@@ -71,14 +71,14 @@ Then, extending what Phase 5 started:
 - [x] Current guards and approval on rerun, immutable cached results, atomic batch publication
 - [x] Real subprocess crash tests and an interactive crash-window / recovery decision diagram
 - [x] [Task phases and scheduled resumptions](docs/reference/task-phases.md): JSON checkpoints, persistent deadlines, explicit bounded recovery and host reconciliation
-- [x] [Persistent phase scheduler](docs/reference/phase-scheduler.md): shared worker reservations, task-side invocation receipts, bounded local dispatch, explicit recovery and host wakeups; review branch
+- [x] [Persistent phase scheduler](docs/reference/phase-scheduler.md): shared worker reservations, task-side invocation receipts, bounded local dispatch, explicit recovery and host wakeups
 - [x] [Persistent child membership, ordered follow-ups, activation outcomes and parent delivery](docs/reference/children.md), composed with bounded host dispatch and durable conversations
-- [x] [Generative response capture and exact-request offline replay](docs/reference/response-records.md): complete JSON, timed SSE, independent allowance state and explicit stopped-owner recovery; review branch
-- [x] [Automatic model-step association for cold child inputs](docs/reference/model-steps.md): full-history/purpose identity, actual Session binding, known-result reuse, bounded physical retries and current admission; PR #49, review branch
-- [x] [Foreground context recovery](docs/reference/context-recovery.md): frozen prefix/fallback plans, original turn budget, current policy, control/history reconciliation and seven-condition interactive replay; review branch
+- [x] [Generative response capture and exact-request offline replay](docs/reference/response-records.md): complete JSON, timed SSE, independent allowance state and explicit stopped-owner recovery
+- [x] [Automatic model-step association for cold child inputs](docs/reference/model-steps.md): full-history/purpose identity, actual Session binding, known-result reuse, bounded physical retries and current admission
+- [x] [Foreground context recovery](docs/reference/context-recovery.md): frozen prefix/fallback plans, original turn budget, current policy, control/history reconciliation and seven-condition interactive replay
 - [x] [Verified DAG dispatch to durable child inputs with persistent worker capacity](docs/reference/swarm-dispatch.md)
 - [x] [Interactive dispatch/recovery replay](book/learn/swarm-dispatch.html): nine authored cases, 100 public-runtime checkpoints, no-change probes and exportable mechanism diagrams
-- [x] [Owned local descendant trees](docs/reference/child-tree.md), shared persistent activation capacity, exact invocation authority and branch-bound result delivery; review branch, pending merge
+- [x] [Owned local descendant trees](docs/reference/child-tree.md), shared persistent activation capacity, exact invocation authority and branch-bound result delivery
 - [ ] Automatic cold-target wakeup, cross-host ownership, background/arbitrary hook state, full scheduler reconstruction and migrations
 
 ## Phases 9–16: Advanced mechanisms
@@ -113,7 +113,7 @@ Each phase doc's Boundaries section says what it leaves out.
 - [ ] Multimodal inputs and held-out live-provider evaluation
 - [x] Native decision shared-budget admission and persistent usage accounting, including cancelled and invalid responses
 - [x] [Durable decision outputs and frozen request reconstruction](docs/reference/decision-results.md): typed results, refusal/usage preservation, immutable attempt capture and bounded explicit recovery
-- [x] [Owned descendant composition](docs/reference/child-tree.md) for local durable agents; review branch, pending merge
+- [x] [Owned descendant composition](docs/reference/child-tree.md) for local durable agents
 - [ ] Automatic workflow continuation and external decision-workflow integration
 
 ## Frontier harness and swarm work
@@ -129,14 +129,14 @@ the target composition without claiming it already exists.
 - [x] [Reserve and reconcile model, summary, decision and child usage](docs/reference/shared-budget.md) within an explicit shared budget scope
 - [x] [Compose verified dependency readiness with worker claims, cancellation and stale-owner fencing](docs/reference/swarm-dispatch.md)
 - [x] [Persist final request bodies and physical-attempt evidence](docs/reference/request-evidence.md), including failed retries, with explicit reconstruction after restart
-- [x] [Persist complete response-attempt streams](docs/reference/response-records.md); PR #48, review pending
-- [x] [Associate model steps and automatically resume known output for cold child inputs](docs/reference/model-steps.md); PR #49, review branch
-- [x] [Restore foreground prefix/fallback and generation-turn checkpoints](docs/reference/context-recovery.md); review branch
-- [x] [Dispatch background phases with durable capacity and invocation ownership](docs/reference/phase-scheduler.md), with real process exits and an eight-condition replay; review branch
+- [x] [Persist complete response-attempt streams](docs/reference/response-records.md)
+- [x] [Associate model steps and automatically resume known output for cold child inputs](docs/reference/model-steps.md)
+- [x] [Restore foreground prefix/fallback and generation-turn checkpoints](docs/reference/context-recovery.md)
+- [x] [Dispatch background phases with durable capacity and invocation ownership](docs/reference/phase-scheduler.md), with real process exits and an eight-condition replay
 - [x] [Frozen durable background summary jobs and source-bound publication receipts](docs/reference/compaction-jobs.md), with independent model recovery, atomic source disposition and real process exits; local verification branch
 - [x] [Interactive durable summary recovery](book/learn/compaction-jobs.html): 11 conditions, 40 public-runtime records, source/job/model figures and independent spend; local verification branch
-- [x] [Automatic durable runtime summaries](docs/reference/automatic-durable-summaries.md): Agent thresholds, original foreground turn budgets, exact source receipts and atomic unhelpful decisions; review branch
-- [x] [Interactive automatic summary decisions](book/learn/automatic-summaries.html): six conditions, 52 public-runtime records, independent foreground/summary owners and exportable mechanism figures; review branch
+- [x] [Automatic durable runtime summaries](docs/reference/automatic-durable-summaries.md): Agent thresholds, original foreground turn budgets, exact source receipts and atomic unhelpful decisions
+- [x] [Interactive automatic summary decisions](book/learn/automatic-summaries.html): six conditions, 52 public-runtime records, independent foreground/summary owners and exportable mechanism figures
 - [x] [Owned dependency waits](docs/reference/dependency-waits.md): parked parents, held outcomes, exact accepted child inputs, cancellation joins, eight process-exit boundaries and a six-condition/47-record replay; local verification branch
 - [ ] Reconstruct arbitrary hook and remaining ownership-graph scheduler state
 - [x] [Correlate parent/child/retry traces across processes](docs/reference/tracing.md), with bounded carriers, persisted admission parents, exact request receipts and links for shared work

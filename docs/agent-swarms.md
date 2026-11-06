@@ -115,7 +115,7 @@ The [capability layer](phase15-capabilities.md) checks actual tool arguments.
 ## Who owns a descendant after its creator becomes idle?
 
 The [owned child tree](reference/child-tree.md) adds a local durable ownership
-composition on the review branch. Creation parent/root ids stay stable; every
+composition. Creation parent/root ids stay stable; every
 descendant activation uses the same capacity pool. The caller's invocation
 scope ends when it returns, even if storing its outcome or slot hold fails.
 The host explicitly dispatches queued descendants and reconciles stopped owners.
