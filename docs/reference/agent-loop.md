@@ -34,14 +34,19 @@ refusal raises `AgentError` with the refusal text before any tools execute.
 The client retries failed requests with backoff; see [client.py](../../agent/model/client.py).
 An API error that still reaches the loop propagates. The loop does not
 automatically retry an executed tool batch. A refusal because the request is
-larger than the context window (HTTP 400 or 413 whose message reads like
-OpenRouter's "maximum context length is N tokens", OpenAI's
-`context_length_exceeded` or "exceeds the context window", or Anthropic's
-"prompt is too long", and not like a rate limit) is raised as
+larger than the context window (HTTP 400 or 413, or an error in a response
+body without a code, whose message reads like OpenRouter's "maximum context
+length is N tokens", OpenAI's `context_length_exceeded` or "exceeds the context
+window", Anthropic's "prompt is too long", "you requested N output tokens and
+your prompt contains M input tokens" or "should not exceed max_num_tokens (N)"
+from providers behind OpenRouter, and not like a rate limit) is raised as
 `ContextLimitExceeded`, an `AgentError` whose cause is the API error. Its
-`requested` and `window` hold the token counts the message states, or None.
-Only OpenRouter's wording was observed for this cookbook; the others follow Pi
-and LangChain.
+`requested` and `window` hold the token counts the message states, or None:
+the second wording gives only `requested`, the input plus the output, and the
+third only `window`. The OpenRouter wordings were observed for this cookbook;
+the others follow Pi and LangChain. An error without a code is judged by its
+message alone: the body around it can hold what was generated before a failure,
+which can read like anything, and a stream never shows that text with the error.
 Tool execution failures become feedback so the model can correct a call.
 
 ### The run, and the error that stops it
@@ -90,7 +95,15 @@ request omits it; known partial cost is not presented as full cost.
 Pass `client=ScriptedClient(respond)` to supply scripted responses: `respond`
 returns the JSON body a `chat()` request would, and SSE lines when the run
 streams; `stream=` gives streamed requests their own function. Any object with
-`chat()`, `chat_stream()` and `context_window()`, a `ModelClient`, can stand in.
+`chat()`, `chat_stream()` and `context_window()`, a `ModelClient`, can stand in;
+one that also has `limits(model)` reports a model's input and output limits as
+well, as a `ModelLimits` (see [Model limits](sessions.md#model-limits)).
+
+`Loop(limits=...)` is how the loop learns what each model allows: a function
+from a model id to `ModelLimits`, which each `Request` carries as `limits` so a
+hook can check the model it routes to. Without it, the loop
+asks the client, and an API error reads as nothing known. Session runs pass
+context control's lookup, which adds a window a refusal stated.
 
 A runtime plugs into the loop through five hooks:
 
@@ -116,7 +129,8 @@ A runtime plugs into the loop through five hooks:
   The rebuilt request goes through hooks and `recheck` before that retry, so its
   actual selected schemas become the next turn's budget baseline. A request
   refused again raises. Session runs use it to compact first, at the
-  window the error reports when it states one, and keep within it for the rest of the run.
+  window the error reports when it states one, and keep within it for the rest of the run;
+  otherwise at the smaller of the refused request's model's window and the last answering model's.
 - `inbox()`, also called before every request, returns entries to add to the
   history first, such as subagent notices; they are handed to `on_messages` as a
   batch. A notice, `{"role": "notice", ...}` from `messages.notice()`, is stored
@@ -151,7 +165,8 @@ run's `hooks` replace the agent's. `context=` on a run is handed to them and to
 the tools. Before each request, after `inbox` and `prepare`, the loop builds a
 `Request` from the messages to send: a leading system message whose content is
 a string becomes `system`, the rest `messages`, with the run's `tools`, `model`,
-`params`, the `Run` and the `context`. Each hook's `before_request(request)`
+`params`, the `Run`, the `context` and `limits`, the loop's lookup of what a
+model allows. Each hook's `before_request(request)`
 returns the request the next hook gets; the last is sent, with
 `request.tools.definitions()` as the request's `tools` when there are any. A
 system message whose content no hook changed is sent as it was given, with any

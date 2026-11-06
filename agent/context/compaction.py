@@ -24,7 +24,7 @@ request as it went out, the messages added since, and the instruction last, so a
 provider that caches prompt prefixes reads most of it from its cache.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 from typing import Callable
 
@@ -225,6 +225,13 @@ class CompactionPlan:
     prompt: list[dict]
     max_tokens: int | None  # None: the caller supplied the output limit
     omitted: int = 0  # oldest summarized messages left out so that the request fits the window
+
+
+def capped_plan(plan: CompactionPlan | None, allowed: int | None) -> CompactionPlan | None:
+    """`plan`, asking for no more output than the model that writes the summary allows, when that is known."""
+    if plan is None or not allowed or plan.max_tokens is None or plan.max_tokens <= allowed:
+        return plan
+    return replace(plan, max_tokens=allowed)
 
 
 def plan_compaction(items: list[dict], window: int | None = None, *,

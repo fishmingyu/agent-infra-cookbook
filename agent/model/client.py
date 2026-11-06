@@ -14,13 +14,14 @@ Anthropic SDKs do. Each retry is logged as a warning on the "agent" logger.
 """
 
 from copy import copy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 import email.utils
 import json
 import logging
 import math
 import os
+from pathlib import Path
 from random import random
 import re
 import time
@@ -28,7 +29,7 @@ import urllib.parse
 import urllib.request
 from typing import Callable, Iterable, Iterator, Protocol, TypeVar
 
-from agent.errors import APIConnectionError, APIStatusError, ConfigError, ExtractionError
+from agent.errors import APIConnectionError, APIError, APIStatusError, ConfigError, ExtractionError
 from agent.http import USER_AGENT, opener, translate_errors
 from agent.model.attempts import (AttemptObserver, AttemptReceipt, StreamCapture, begin_attempt, observed_call, observed_lines,
                                   observed_stream, observer_series, record_error, record_response)
@@ -171,19 +172,49 @@ def chat(
     return raw
 
 
-_context_windows: dict[str, dict[str, int]] = {}  # base URL -> model id -> tokens
+@dataclass(frozen=True)
+class ModelLimits:
+    """What an endpoint allows one model, in tokens; None where it is not known.
+
+    `window` holds the input and the output together, `input` the input alone (some APIs only
+    report that), and `output` the largest accepted `max_tokens`. A request fits when each known
+    limit holds: input + output <= window, input <= input, requested output <= output.
+    """
+    window: int | None = None
+    input: int | None = None
+    output: int | None = None
+
+    def over(self, other: "ModelLimits") -> "ModelLimits":
+        """These limits, with each one still unknown taken from `other`."""
+        return ModelLimits(*(mine if mine is not None else theirs
+                             for mine, theirs in zip(self.fields(), other.fields())))
+
+    def fields(self) -> tuple[int | None, int | None, int | None]:
+        return self.window, self.input, self.output
 
 
-def context_window(model: str, *, base_url: str | None = None, timeout: float = 30) -> int | None:
-    """The model's context window in tokens, or None when the API does not list it.
+# Where model lists report each limit, tried in order. OpenRouter lists one provider's limits under
+# `top_provider` beside a model-wide `context_length`, which can be several times larger than what the
+# providers that would serve a request accept; docs/reference/sessions.md has the measurements.
+_LIMIT_KEYS = {
+    "window": (("top_provider", "context_length"), ("context_length",), ("context_window",),
+               ("max_context_length",), ("max_model_len",)),
+    "input": (("max_input_tokens",), ("inputTokenLimit",)),
+    "output": (("top_provider", "max_completion_tokens"), ("max_output_tokens",), ("max_completion_tokens",),
+               ("outputTokenLimit",)),
+}
+_listed_limits: dict[str, dict[str, ModelLimits]] = {}  # base URL -> model id -> limits
 
-    Reads `GET /models` (OpenRouter reports `context_length` per model) once per
-    base URL and caches the answer for the rest of the process. An API without a
-    usable model list is remembered too; a network failure is not, so a later
-    call tries again.
+
+def model_limits(model: str, *, base_url: str | None = None, timeout: float = 30) -> ModelLimits:
+    """The limits the API lists for `model`; each is None when not listed.
+
+    Reads `GET /models` once per base URL and caches the answer for the rest of the
+    process. An API without a usable model list is remembered too; a network failure
+    is not, so a later call tries again.
     """
     base = _base_url(base_url)
-    if base not in _context_windows:
+    if base not in _listed_limits:
         req = urllib.request.Request(f"{base}/models", headers={"User-Agent": USER_AGENT})
         try:
             with translate_errors(), opener.open(req, timeout=timeout) as resp:
@@ -191,12 +222,75 @@ def context_window(model: str, *, base_url: str | None = None, timeout: float = 
         except (APIStatusError, ExtractionError):
             data = {}
         models = data.get("data") if isinstance(data.get("data"), list) else []
-        _context_windows[base] = {
-            m["id"]: m["context_length"] for m in models
-            if isinstance(m, dict) and isinstance(m.get("id"), str)
-            and type(m.get("context_length")) is int and m["context_length"] > 0
-        }
-    return _context_windows[base].get(model)
+        _listed_limits[base] = {m["id"]: _listed(m) for m in models
+                                if isinstance(m, dict) and isinstance(m.get("id"), str)}
+    return _listed_limits[base].get(model, ModelLimits())
+
+
+def context_window(model: str, *, base_url: str | None = None, timeout: float = 30) -> int | None:
+    """The model's context window in tokens, or None when the API does not list it; see `model_limits`."""
+    return model_limits(model, base_url=base_url, timeout=timeout).window
+
+
+def _listed(entry: dict) -> ModelLimits:
+    """One model list entry's limits: the first positive integer found under each field's keys."""
+    def first(paths):
+        for path in paths:
+            value = entry
+            for key in path:
+                value = value.get(key) if isinstance(value, dict) else None
+            if type(value) is int and value > 0:
+                return value
+        return None
+    return ModelLimits(*(first(_LIMIT_KEYS[name]) for name in ("window", "input", "output")))
+
+
+def client_limits(client: "ModelClient", model: str) -> ModelLimits:
+    """What `client` reports for `model`: all three limits when it has `limits()`, else its window."""
+    if hasattr(client, "limits"):
+        return client.limits(model)
+    return ModelLimits(window=client.context_window(model))
+
+
+def limit_overrides(limits: dict | None) -> dict[str, ModelLimits]:
+    """Per-model limits as given to a client: a window in tokens, a `ModelLimits`, or {"context_window",
+    "max_input", "max_output"} with any of those. Raises ValueError for anything else."""
+    names = {"context_window": "window", "max_input": "input", "max_output": "output"}
+    checked = {}
+    for model, given in (limits or {}).items():
+        if isinstance(given, ModelLimits):
+            checked[model] = given
+            continue
+        given = {"context_window": given} if type(given) is int else given
+        if not isinstance(model, str) or not isinstance(given, dict) or not given or set(given) - set(names):
+            raise ValueError(f"limits for {model!r} must be a token count or a dict with {', '.join(names)}")
+        for name, value in given.items():
+            if type(value) is not int or value < 1:
+                raise ValueError(f"{name} for {model!r} must be a positive integer")
+        checked[model] = ModelLimits(**{names[name]: value for name, value in given.items()})
+    return checked
+
+
+DEFAULT_MODELS_PATH = Path(__file__).resolve().parents[2] / "config" / "models.json"
+
+
+def read_limits(path: str | Path | None = None) -> dict[str, ModelLimits]:
+    """The per-model limits in a JSON file, config/models.json by default, as `Client(limits=...)` takes them:
+    {"version": 1, "models": {"<model id>": {"context_window": ..., "max_input": ..., "max_output": ...}}}.
+
+    A missing default file means no overrides. Raises ConfigError for a file that cannot be read or does
+    not have that shape.
+    """
+    if path is None and not DEFAULT_MODELS_PATH.exists():
+        return {}
+    path = Path(path) if path is not None else DEFAULT_MODELS_PATH
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        if not isinstance(data, dict) or data.get("version") != 1 or not isinstance(data.get("models"), dict):
+            raise ValueError('expected {"version": 1, "models": {...}}')
+        return limit_overrides(data["models"])
+    except (OSError, UnicodeError, ValueError) as error:
+        raise ConfigError(f"cannot load model limits {path}: {error}") from error
 
 
 def chat_stream(
@@ -355,6 +449,8 @@ class ModelClient(Protocol):
 
     def context_window(self, model: str) -> int | None: ...
 
+    # Optional: `limits(model) -> ModelLimits`, all three limits; a client without it is asked context_window().
+
 
 @dataclass(frozen=True)
 class ModelOrigin:
@@ -386,13 +482,18 @@ class Client:
     so their own options are only about the run and the request body.
     `on_attempt` can bind them to a shared allowance; it observes every physical
     attempt and keeps summary accounting independent of runtime collection.
+    `limits` maps model ids to what this endpoint allows them, overriding the model
+    list field by field: a window in tokens, or a dict with any of "context_window",
+    "max_input" and "max_output".
     """
 
     def __init__(self, base_url: str | None = None, api_key: str | None = None, *, timeout: float = 120,
-                 max_retries: int = DEFAULT_MAX_RETRIES, on_attempt: AttemptObserver | None = None):
+                 max_retries: int = DEFAULT_MAX_RETRIES, on_attempt: AttemptObserver | None = None,
+                 limits: dict | None = None):
         _check_retry_options(max_retries)
         self.base_url, self.api_key, self.timeout, self.max_retries = base_url, api_key, timeout, max_retries
         self.on_attempt = on_attempt
+        self.overrides = limit_overrides(limits)
 
     def with_observer(self, bind: Callable[[AttemptObserver | None], AttemptObserver]):
         """Return an independent client whose observer wraps the current one, preserving transport policy."""
@@ -408,8 +509,25 @@ class Client:
         return chat_stream(messages=messages, model=model, base_url=self.base_url, api_key=self.api_key,
                            timeout=self.timeout, max_retries=self.max_retries, on_attempt=self.on_attempt, **params)
 
+    def limits(self, model: str) -> ModelLimits:
+        """The overrides for `model`, with what they leave unknown read from the model list. The list is
+        not read when the overrides give the window and the output limit; when it cannot be read, the
+        overrides alone are returned, and with none an APIError is raised. The window is `context_window`'s."""
+        return replace(self._limits(model), window=self.context_window(model))
+
+    def _limits(self, model: str) -> ModelLimits:
+        given = self.overrides.get(model, ModelLimits())
+        if given.window is not None and given.output is not None:
+            return given
+        try:
+            return given.over(model_limits(model, base_url=self.base_url))
+        except APIError:
+            if given == ModelLimits():
+                raise
+            return given
+
     def context_window(self, model: str) -> int | None:
-        return context_window(model, base_url=self.base_url)
+        return self._limits(model).window
 
 
 class ScriptedClient:
@@ -418,17 +536,18 @@ class ScriptedClient:
     `respond(messages=..., model=..., **params)` returns what the API would send: a
     JSON body for `chat()`, and SSE lines for `chat_stream()` unless `stream`
     answers those. `windows` maps model ids to the context windows to report, or
-    is a function of the model id.
+    is a function of the model id; `limits` gives all three limits as `Client` takes them.
     `on_attempt` observes each scripted dispatch with the same receipt protocol
     as Client, including lazy stream admission and incomplete usage on close.
     """
 
     def __init__(self, respond: Callable, *, stream: Callable | None = None,
                  windows: dict[str, int] | Callable[[str], int | None] | None = None,
-                 on_attempt: AttemptObserver | None = None):
+                 on_attempt: AttemptObserver | None = None, limits: dict | None = None):
         self._chat, self._stream = respond, stream if stream is not None else respond
         self._windows = windows if callable(windows) else dict(windows or {}).get
         self.on_attempt = on_attempt
+        self.overrides = limit_overrides(limits)
 
     def with_observer(self, bind: Callable[[AttemptObserver | None], AttemptObserver]):
         """Return an independent scripted client; retain callbacks, windows and the existing observer policy."""
@@ -448,5 +567,9 @@ class ScriptedClient:
         body = chat_body(messages, model, True, params)
         return observed_stream(lambda: self._stream(messages=messages, model=model, **params), body, self.on_attempt)
 
+    def limits(self, model: str) -> ModelLimits:
+        return replace(self.overrides.get(model, ModelLimits()), window=self.context_window(model))
+
     def context_window(self, model: str) -> int | None:
-        return self._windows(model)
+        given = self.overrides.get(model, ModelLimits()).window
+        return given if given is not None else self._windows(model)

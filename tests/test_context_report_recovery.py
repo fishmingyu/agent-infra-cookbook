@@ -7,10 +7,11 @@ import sqlite3
 import pytest
 
 from agent import Agent, Hook, JSONSession, SQLiteSession, Tool
-from agent.context.compaction import SUMMARY_PROMPT, estimate_tokens, plan_compaction, summary_output_limit
+from agent.context.compaction import (PREFIX_INSTRUCTION, SUMMARY_PROMPT, estimate_tokens, plan_compaction,
+                                      summary_output_limit)
 from agent.context.branches import BranchJournal
 from agent.context.control import check_control_state
-from agent.errors import ContextLimitExceeded, TokenBudgetExceeded, status_error
+from agent.errors import ConfigError, ContextLimitExceeded, TokenBudgetExceeded, status_error
 from agent.ext.background import DurableSummaries
 from agent.ext.children import ChildDefinition, ChildJournal
 from agent.ext.compaction_jobs import CompactionJobs
@@ -18,7 +19,8 @@ from agent.ext.durable import DurableSession
 from agent.ext.model_steps import ModelJournal
 from agent.ext.observability import Budget
 from agent.ext.responses import ResponseJournal
-from agent.model.client import ScriptedClient
+from agent.messages import notice
+from agent.model.client import ModelLimits, ScriptedClient
 
 WINDOW = 200_000
 
@@ -51,8 +53,8 @@ class Records:
 
 
 class Checkpointed(ScriptedClient):
-    def __init__(self, respond, records):
-        super().__init__(respond)
+    def __init__(self, respond, records, **options):
+        super().__init__(respond, **options)
         self.records = records
 
     def control_checkpoint(self, session, config):
@@ -250,9 +252,10 @@ def is_summary_request(messages):
 class Journal:
     """One child on the real journals, and the means to stop its process at a model step's commit."""
 
-    def __init__(self, path, respond, *, window, hooks=(), compact_at=0.8):
+    def __init__(self, path, respond, *, window, hooks=(), compact_at=0.8, limits=None, tools=None):
         read = Tool('read', 'Read', {'type': 'object', 'properties': {}}, lambda: 'short')
-        self.agent = Agent(client=ScriptedClient(respond), model='m', tools=[read], hooks=list(hooks),
+        self.agent = Agent(client=ScriptedClient(respond, limits=limits), model='m', tools=tools or [read],
+                           hooks=list(hooks),
                            context_window=window, compact_at=compact_at)
         self.children = ChildJournal(path / 'children.sqlite',
                                      [ChildDefinition('reader', 'Read', self.agent, replay_safe=True)], parent='root')
@@ -353,7 +356,8 @@ def test_a_childs_next_input_starts_from_what_its_last_one_measured(tmp_path):
 
 
 def hot_and_cold(tmp_path, scenario, stop):
-    """The sizes and the last prepared frame of one scenario, run through, and stopped at `stop` and resumed."""
+    """How one scenario sizes its last two requests and what its last prepared frame holds: run through, and
+    stopped at `stop` and resumed. A request replayed after the stop is one of the two."""
     results = []
     for die in (False, True):
         path = tmp_path / ('cold' if die else 'hot')
@@ -363,7 +367,9 @@ def hot_and_cold(tmp_path, scenario, stop):
         if die:
             journal.activate_until_stopped(stop)
         result = journal.activate()
-        results.append((result['status'], seen.sizes[-1], journal.last_ready()['checked'], result.get('error')))
+        frame = journal.last_ready()
+        results.append((result['status'], seen.sizes[-1], frame['checked'], result.get('error'), seen.sizes[-2:],
+                        frame['sizing']['measured_at']))
     return results
 
 
@@ -445,21 +451,413 @@ def test_a_refusal_with_no_window_anywhere_leaves_a_record_the_loader_accepts(tm
     assert journal.activate()['status'] == 'completed'
 
 
-def test_a_failed_summary_from_the_running_thresholds_resumes_from_its_frozen_size(tmp_path):
+def test_a_failed_summary_from_the_running_thresholds_resumes_from_its_frozen_size():
     """Compaction while running, with no driver, waits at `wait_at` and summarizes on the foreground thread."""
+    class Lost(BaseException):
+        pass
+    records, session, turns, summaries = Records(), JSONSession(), [], []
+    read = Tool('read', 'Read', {'type': 'object', 'properties': {}}, lambda: 'short')
+    def respond(messages, **options):
+        if is_summary_request(messages):
+            summaries.append(1)
+            if len(summaries) == 1:
+                raise Lost()
+            return answer('cut', finish='length', prompt_tokens=10, completion_tokens=1)
+        turns.append(1)
+        if len(turns) == 1:
+            return answer('r' * 200, calls=[read_call()], prompt_tokens=190_000, completion_tokens=5)
+        return answer('done', prompt_tokens=190_100, completion_tokens=1)
+    def make():
+        return agent_with(respond, records, tools=[read], compact_while_running=True)
+    with pytest.raises(Lost):
+        make().run('w' * 300_000, session=session)
+    assert records.saved['phase'] == 'summary' and records.saved['summary']['size'] >= 190_000
+    assert make().resume(reopened(session)).content == 'done'
+
+
+def test_a_notice_beside_a_failed_summary_is_sized_by_the_ratio_of_the_frozen_size(tmp_path):
+    """The frozen size is calibrated, so what reached the session after it has to be as well."""
     turns = []
     def respond(messages, **options):
         if is_summary_request(messages):
             return answer('cut', finish='length', prompt_tokens=10, completion_tokens=1)
         turns.append(1)
         if len(turns) == 1:
-            return answer('r' * 200, calls=[read_call()], prompt_tokens=95_000, completion_tokens=5)
-        return answer('done', prompt_tokens=95_100, completion_tokens=1)
+            return answer('r' * 210_000, calls=[read_call()], prompt_tokens=45_000, completion_tokens=35_000)
+        return answer('done', prompt_tokens=80_100, completion_tokens=1)
     journal = Journal(tmp_path, respond, window=100_000)
-    journal.agent.compact_while_running = True
-    journal.admit('w' * 150_000)
+    journal.admit('w' * 270_000)
     journal.activate_until_stopped("NEW.purpose='summary'")
+    frozen = [record['state'] for record in journal.models.controls(journal.children, journal.child)
+              if record['state']['phase'] == 'summary'][-1]
+    ratio = frozen['sizing']['ratios']['m']
+    assert ratio == pytest.approx(0.5, rel=0.05)
+    note = notice('n' * 6000)
+    queued = [note]
+    journal.agent.inbox = lambda: [queued.pop()] if queued else []
     assert journal.activate()['status'] == 'completed'
+    expected = frozen['summary']['size'] + round(estimate_tokens([note]) * ratio)
+    assert journal.last_ready()['checked'] == [100_000, expected]
+
+
+class AfterTheFirstTool(Hook):
+    """Changes the request once history holds a tool result or the summary of one, so a replay changes it alike."""
+
+    def __init__(self, change):
+        self.change = change
+
+    def before_request(self, request):
+        later = any(item['role'] == 'tool' or 'Short.' in str(item.get('content')) for item in request.messages)
+        return self.change(request) if later else request
+
+
+def scripted_turns():
+    """One tool call, then an answer, each reported at twice the estimate; every summary succeeds."""
+    turns = []
+    def respond(messages, **options):
+        if is_summary_request(messages):
+            return answer('Short.', prompt_tokens=10, completion_tokens=1)
+        turns.append(1)
+        calls = [read_call()] if len(turns) == 1 else None
+        return answer(None if calls else 'done', calls=calls, prompt_tokens=estimate_tokens(messages) * 2,
+                      completion_tokens=1)
+    return respond
+
+
+def test_a_summary_for_what_hooks_added_resumes_at_the_size_a_hot_one_measures(tmp_path):
+    def scenario(path, seen):
+        added = AfterTheFirstTool(lambda request: replace(request, messages=[{'role': 'user', 'content': 'n' * 120_000},
+                                                                            *request.messages]))
+        journal = Journal(path, scripted_turns(), window=200_000, hooks=[added, seen])
+        journal.admit('w' * 150_000)
+        return journal
+    hot, cold = hot_and_cold(tmp_path, scenario, "NEW.purpose='summary'")
+    assert hot[0] == 'completed' and hot[2][1] < 80_000
+    assert cold == hot
+
+
+def test_a_summary_for_a_routed_request_resumes_against_the_window_it_was_made_for(tmp_path):
+    """The agent's model lists no window, so the record holds a check without one until the route narrows it."""
+    def scenario(path, seen):
+        routed = AfterTheFirstTool(lambda request: replace(request, model='small'))
+        journal = Journal(path, scripted_turns(), window=None, hooks=[routed, seen],
+                          limits={'small': {'context_window': 40_000}})
+        journal.admit('w' * 150_000)
+        return journal
+    hot, cold = hot_and_cold(tmp_path, scenario, "NEW.purpose='summary'")
+    assert hot[0] == 'completed' and hot[2][0] == 40_000 and hot[5] == 40_000
+    assert cold == hot
+
+
+def test_a_failed_summary_for_a_routed_request_sends_what_a_hot_owner_sends(tmp_path):
+    """The request stays as built, at its view's own window, once history holds a marker that window reads."""
+    def scenario(path, seen, sent):
+        turns, summaries, results = [], [], iter(['r' * 500_000, 'x' * 90_000])
+        def respond(messages, model, **options):
+            if is_summary_request(messages):
+                summaries.append(1)
+                if len(summaries) == 1:
+                    return answer('Short.', prompt_tokens=10, completion_tokens=1)
+                return answer('cut', finish='length', prompt_tokens=10, completion_tokens=1)
+            turns.append(1)
+            sent.append((model, messages))
+            calls = [read_call(f'c{len(turns)}')] if len(turns) <= 2 else None
+            return answer(None if calls else 'done', calls=calls, prompt_tokens=estimate_tokens(messages) * 3 // 2,
+                          completion_tokens=1)
+        class Late(Hook):
+            def before_request(self, request):
+                tools = sum(item['role'] == 'tool' for item in request.messages)
+                return replace(request, model='small') if tools >= 2 else request
+        read = Tool('read', 'Read', {'type': 'object', 'properties': {}}, lambda: next(results, 'short'),
+                    max_result_bytes=2_000_000)
+        journal = Journal(path, respond, window=None, hooks=[Late(), seen], tools=[read],
+                          limits={'m': {'context_window': 200_000}, 'small': {'context_window': 40_000}})
+        journal.admit('start ' * 100)
+        return journal
+    results = []
+    for die in (False, True):
+        path = tmp_path / ('cold' if die else 'hot')
+        path.mkdir()
+        seen, sent = Seen(), []
+        journal = scenario(path, seen, sent)
+        if die:
+            with sqlite3.connect(journal.models.path) as db:  # the second summary, the one that is not kept
+                db.execute("CREATE TABLE stops(n INTEGER)")
+                db.execute("CREATE TRIGGER stop BEFORE UPDATE OF state ON model_steps WHEN NEW.state='known' AND "
+                           "NEW.purpose='summary' AND (SELECT COUNT(*) FROM model_steps WHERE purpose='summary') = 2 "
+                           "BEGIN SELECT RAISE(ABORT,'stopped'); END")
+            with pytest.raises(sqlite3.IntegrityError, match='stopped'):
+                journal.activate()
+            with sqlite3.connect(journal.models.path) as db:
+                db.execute('DROP TRIGGER stop')
+            journal.models.recover_child(journal.children, journal.child,
+                                         journal.children.get(journal.child)['input']['revision'],
+                                         actor='host', reason='invocation ended')
+        result = journal.activate()
+        frame = journal.last_ready()
+        results.append((result['status'], sent[-1], frame['checked'], frame['sizing']['measured_at'], seen.sizes[-1]))
+    hot, cold = results
+    assert hot[0] == 'completed' and hot[1][0] == 'small' and hot[3] == 200_000
+    assert cold == hot
+
+
+def test_a_failed_summary_for_what_hooks_added_resumes_at_the_size_a_hot_owner_knows(tmp_path):
+    def scenario(path, seen):
+        turns = []
+        def respond(messages, **options):
+            if is_summary_request(messages):
+                return answer('cut', finish='length', prompt_tokens=10, completion_tokens=1)
+            turns.append(1)
+            calls = [read_call()] if len(turns) == 1 else None
+            return answer(None if calls else 'done', calls=calls, prompt_tokens=estimate_tokens(messages) * 2,
+                          completion_tokens=1)
+        added = AfterTheFirstTool(lambda request: replace(request, messages=[{'role': 'user', 'content': 'n' * 120_000},
+                                                                            *request.messages]))
+        journal = Journal(path, respond, window=200_000, hooks=[added, seen])
+        journal.admit('w' * 150_000)
+        return journal
+    hot, cold = hot_and_cold(tmp_path, scenario, "NEW.purpose='summary'")
+    assert hot[0] == 'completed'
+    # A cold owner builds that request once more; what it then knows is what a hot one knew all along.
+    assert cold[:4] == hot[:4] and cold[5] == hot[5]
+
+
+class Streaming(Agent):
+    """A child that resumes through the streaming path, as an interactive host can."""
+
+    def resume(self, session, **options):
+        for event in self.resume_stream(session, **options):
+            if event['type'] == 'done':
+                return event['result']
+
+
+def sse(*chunks):
+    return iter([line for chunk in chunks for line in ('data: ' + json.dumps(chunk), '')] + ['data: [DONE]', ''])
+
+
+def stream_answer(content=None, *, calls=None, **usage):
+    delta = {'content': content, **({'tool_calls': [{'index': i, **c} for i, c in enumerate(calls)]} if calls else {})}
+    finish = 'tool_calls' if calls else 'stop'
+    return sse({'model': 'm', 'choices': [{'index': 0, 'delta': delta, 'finish_reason': finish}]},
+               {'choices': [], 'usage': usage})
+
+
+@pytest.mark.parametrize('error', [{'message': 'should not exceed max_num_tokens (60000)'},
+                                   {'code': 400, 'message': 'maximum context length is 60000 tokens. '
+                                                            'However, you requested about 70000 tokens'}],
+                         ids=['no-code', 'code'])
+def test_a_refusal_in_a_stream_is_known_and_summarized_as_the_same_body_sent_whole_is(tmp_path, error):
+    def scenario(path, streaming):
+        turns = []
+        def whole(messages, **options):
+            if is_summary_request(messages):
+                return answer('Short.', prompt_tokens=10, completion_tokens=1)
+            turns.append(1)
+            if len(turns) == 1:
+                return answer(None, calls=[read_call()], prompt_tokens=10, completion_tokens=1)
+            if len(turns) == 2:
+                return json.dumps({'error': error})
+            return answer('done', prompt_tokens=10, completion_tokens=1)
+        def streamed(messages, **options):
+            turns.append(1)
+            if len(turns) == 1:
+                return stream_answer(calls=[read_call()], prompt_tokens=10, completion_tokens=1)
+            if len(turns) == 2:
+                return sse({'error': error})
+            return stream_answer('done', prompt_tokens=10, completion_tokens=1)
+        journal = Journal(path, whole, window=200_000)
+        if streaming:
+            journal.agent.__class__ = Streaming
+            journal.agent.client = ScriptedClient(whole, stream=streamed)
+        journal.admit('w' * 210_000)
+        return journal
+    outcomes = []
+    for streaming in (False, True):
+        path = tmp_path / str(streaming)
+        path.mkdir()
+        journal = scenario(path, streaming)
+        result = journal.activate()
+        outcomes.append((result['status'], [(step['purpose'], step['state'])
+                                            for step in journal.models.steps(journal.children, journal.child)]))
+    assert outcomes[0] == outcomes[1] == ('completed', [('generation', 'known'), ('generation', 'known'),
+                                                        ('summary', 'known'), ('generation', 'known')])
+
+
+def test_a_stream_that_stops_at_any_other_error_still_needs_recovery(tmp_path):
+    """What happened to a dropped stream stays for the host to decide, so a transient failure is not made final."""
+    def streamed(messages, **options):
+        return sse({'error': {'message': 'upstream provider disconnected'}})
+    journal = Journal(tmp_path, lambda **options: answer('unused'), window=200_000)
+    journal.agent.__class__ = Streaming
+    journal.agent.client = ScriptedClient(lambda **options: answer('unused'), stream=streamed)
+    journal.admit('hello')
+    assert journal.activate()['status'] == 'failed'
+    assert [step['state'] for step in journal.models.steps(journal.children, journal.child)] == ['held']
+
+
+def test_a_refusal_with_no_window_anywhere_is_summarized_without_the_prefix(tmp_path):
+    """Nothing can say a prefix fits, and the request it would repeat was just refused."""
+    turns, summaries = [], []
+    def respond(messages, **options):
+        if is_summary_request(messages):
+            summaries.append(messages)
+            return answer('Short.', prompt_tokens=10, completion_tokens=1)
+        turns.append(1)
+        if len(turns) == 1:
+            return answer(None, calls=[read_call()], prompt_tokens=10, completion_tokens=1)
+        if len(turns) == 2:
+            raise status_error(400, 'maximum context length exceeded')
+        return answer('done', prompt_tokens=10, completion_tokens=1)
+    journal = Journal(tmp_path, respond, window=None)
+    journal.agent.summarize_with_prefix = True
+    journal.admit('w' * 150_000)
+    assert journal.activate()['status'] == 'completed'
+    assert len(summaries) == 1
+
+
+@pytest.mark.parametrize('written', [None, 16_000, 8192, 8191, 4096])
+def test_a_model_that_writes_little_keeps_the_prefix_form(written):
+    """The floor keeps room for a summary in the window; what the model can write is another matter."""
+    asked, turns = [], []
+    def respond(messages, **options):
+        last = messages[-1].get('content')
+        if is_summary_request(messages) or last == PREFIX_INSTRUCTION:
+            asked.append(('prefix' if last == PREFIX_INSTRUCTION else 'transcript', options.get('max_tokens')))
+            return answer('Short.', prompt_tokens=10, completion_tokens=1)
+        turns.append(1)
+        calls = [read_call(f'c{len(turns)}')] if len(turns) <= 3 else None
+        return answer(None if calls else 'ok', calls=calls, prompt_tokens=estimate_tokens(messages),
+                      completion_tokens=1)
+    read = Tool('read', 'Read', {'type': 'object', 'properties': {}}, lambda: 'r' * 300_000)
+    limits = {'m': {'context_window': 200_000, **({'max_output': written} if written else {})}}
+    agent = Agent(model='m', client=ScriptedClient(respond, limits=limits), tools=[read], system_prompt='',
+                  compact_at=0.5, summarize_with_prefix=True)
+    agent.run('first ' * 30_000, session=JSONSession(), max_turns=8)
+    assert asked and asked[0] == ('prefix', min(written or 8192, 8192))
+
+
+def test_a_cold_owner_tells_an_outage_from_a_window_that_changed():
+    records, session = Records(), JSONSession()
+    listed = [True]
+    class Listed(Checkpointed):
+        def limits(self, model):
+            if not listed[0]:
+                return ModelLimits(output=300)  # as a client with only `max_output` overridden answers an outage
+            return ModelLimits(window=50_000, output=300)
+    def make():
+        answered = Listed(lambda **body: reply('ok', prompt_tokens=5, completion_tokens=1), records)
+        return Agent(model='m', client=answered, compact_at=0.8)
+    make().run('hello', session=session)
+    listed[0] = False
+    with pytest.raises(ConfigError, match='cannot revalidate'):
+        make().run('again', session=reopened(session))
+
+
+def test_a_refusal_inside_a_response_body_leaves_a_record_the_loader_accepts(tmp_path):
+    """Its API error has no status, and a resumed overflow summary can raise that error again."""
+    turns = []
+    def respond(messages, **options):
+        if is_summary_request(messages):
+            return answer('Short.', prompt_tokens=10, completion_tokens=1)
+        turns.append(1)
+        if len(turns) == 1:
+            return answer(None, calls=[read_call()], prompt_tokens=10, completion_tokens=1)
+        if len(turns) == 2:
+            return json.dumps({'error': {'message': 'should not exceed max_num_tokens (60000)'}})
+        return answer('done', prompt_tokens=10, completion_tokens=1)
+    journal = Journal(tmp_path, respond, window=200_000)
+    journal.admit('w' * 210_000)
+    journal.activate_until_stopped("NEW.purpose='summary'")
+    frozen = [record['state'] for record in journal.models.controls(journal.children, journal.child)
+              if record['state']['phase'] == 'summary'][-1]
+    assert frozen['summary']['overflow']['cause']['status'] == 0
+    assert journal.activate()['status'] == 'completed'
+
+
+def test_a_summary_on_the_journals_asks_for_no_more_than_the_model_writes(tmp_path):
+    """The journal's client stands in for the host's, so it has to report all of what that one knows."""
+    asked = []
+    turns = []
+    def respond(messages, **options):
+        if is_summary_request(messages):
+            asked.append(options.get('max_tokens'))
+            return answer('Short.', prompt_tokens=10, completion_tokens=1)
+        turns.append(1)
+        calls = [read_call()] if len(turns) == 1 else None
+        return answer(None if calls else 'done', calls=calls, prompt_tokens=18_000, completion_tokens=1)
+    journal = Journal(tmp_path, respond, window=None, limits={'m': {'context_window': 20_000, 'max_output': 700}})
+    journal.admit('w' * 60_000)
+    assert journal.activate()['status'] == 'completed'
+    assert asked == [700]
+
+
+def test_a_cold_owner_refuses_a_saved_window_that_changed():
+    records, session = Records(), JSONSession()
+    def make(window):
+        client = Checkpointed(lambda **body: reply('ok', prompt_tokens=5, completion_tokens=1), records,
+                              limits={'m': {'context_window': window, 'max_output': 300}})
+        return Agent(model='m', client=client, compact_at=0.8)
+    make(50_000).run('hello', session=session)
+    assert records.saved['windows'] == {'m': 50_000}
+    make(50_000).run('again', session=reopened(session))
+    with pytest.raises(ConfigError, match='window changed'):
+        make(40_000).run('again', session=reopened(session))
+
+
+@pytest.mark.parametrize('checked', [[0, 5], [None, -1], [None], 'wide'])
+def test_a_stored_check_is_refused_when_it_holds_no_size_or_no_usable_window(checked):
+    records, session = Records(), JSONSession()
+    agent_with(lambda **body: reply('ok', prompt_tokens=5, completion_tokens=1), records).run('hi', session=session)
+    with pytest.raises(ValueError, match='invalid stored runtime control state'):
+        check_control_state({**records.saved, 'checked': checked})
+
+
+def test_a_summary_job_keeps_the_output_limit_that_capped_its_plan(tmp_path):
+    """A capped plan differs from what the job plans alone, so a job without the limit refused its own freeze."""
+    history = [{'role': 'user', 'content': 'old ' * 3000}, {'role': 'assistant', 'content': 'noted'}]
+    estimate = estimate_tokens(history)
+    asked = []
+    def job_client(spec, stage):
+        def respond(messages, model, **params):
+            asked.append(params.get('max_tokens'))
+            return reply('Short summary.', prompt_tokens=5, completion_tokens=5)
+        return ScriptedClient(respond)
+    foreground = ScriptedClient(lambda **body: reply('one', prompt_tokens=estimate * 5 // 2, completion_tokens=10),
+                                limits={'m': {'context_window': estimate * 3, 'max_output': 300}})
+    with SQLiteSession(tmp_path / 'source.sqlite') as source:
+        source.add_items(history)
+        with CompactionJobs(tmp_path / 'jobs', job_client, scope='lesson', target='fixture',
+                            policy_version='v1', workers=1) as jobs:
+            agent = Agent(model='m', client=foreground, compact_at=0.8, compact_while_running=True,
+                          summary_driver=DurableSummaries(jobs))
+            agent.run('next', session=source)
+            assert agent.has_pending_compaction(source)
+            jobs.wait(10)
+            jobs.poll()
+            jobs.wait(10)
+            spec = jobs.jobs()[0]['state']['spec']
+            assert spec['options']['output_limit'] == 300 and spec['plan']['max_tokens'] == 300
+            assert spec['bodies']['transcript']['max_tokens'] == 300
+            assert agent.apply_pending_compaction(source, wait=True)
+        with CompactionJobs(tmp_path / 'jobs', job_client, scope='lesson', target='fixture',
+                            policy_version='v1', workers=1) as later:  # reading a job checks its plan again
+            assert later.jobs()[0]['state']['spec']['options']['output_limit'] == 300
+    assert asked == [300]
+
+
+@pytest.mark.parametrize('limit', [0, -1, 1.5, '300', True])
+def test_an_output_limit_later_reads_would_refuse_is_refused_at_admission(tmp_path, limit):
+    with SQLiteSession(tmp_path / 'source.sqlite') as source:
+        source.add_items([{'role': 'user', 'content': 'old ' * 400}, {'role': 'assistant', 'content': 'done ' * 400},
+                          {'role': 'user', 'content': 'next'}, {'role': 'assistant', 'content': 'ok'}])
+        with CompactionJobs(tmp_path / 'jobs', lambda spec, stage: None, scope='lesson', target='fixture',
+                            policy_version='v1', workers=1) as jobs:
+            snapshot = source.get_items()
+            plan = plan_compaction(snapshot, 2000)
+            with pytest.raises(ValueError, match='output limit'):
+                jobs.prepare_frozen('one', source, snapshot=snapshot, plan=plan, model='m', window=2000,
+                                    output_limit=limit)
+            assert jobs.jobs() == []
 
 
 def test_budget_limits_spend_by_the_size_it_limits_the_window_by():

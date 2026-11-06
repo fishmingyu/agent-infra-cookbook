@@ -576,6 +576,33 @@ def test_a_stream_that_fails_midway_ends_its_line_before_the_error(monkeypatch, 
     assert "Error: HTTP 502: upstream died" in output.err
 
 
+def test_a_models_file_sets_the_window_without_a_lookup(tmp_path, monkeypatch, capsys):
+    path, models = tmp_path / "conversation.json", tmp_path / "models.json"
+    models.write_text(json.dumps({"version": 1, "models": {"test/model": {"context_window": 1000, "max_output": 200}}}))
+    session = JSONSession()
+    session.add_items([{"role": "user", "content": "old " * 200}, {"role": "assistant", "content": "done " * 200}])
+    session.save(path)
+    summaries = []
+    def summarize(**kwargs):
+        summaries.append(kwargs.get("max_tokens"))
+        return '{"choices":[{"message":{"role":"assistant","content":"Short summary."},"finish_reason":"stop"}]}'
+    monkeypatch.setattr("agent.model.client.chat", summarize)
+    monkeypatch.setattr("agent.model.client.model_limits", lambda *args, **kwargs: pytest.fail("looked up"))
+    monkeypatch.setattr("agent.model.client.chat_stream", lambda **kwargs: iter(
+        chunks({"content": "ok"}, usage={"prompt_tokens": 900, "completion_tokens": 1})))
+    monkeypatch.setattr("sys.stdin", StringIO("Hello\n/exit\n"))
+    assert main(["--session", str(path), "--model", "test/model", "--models", str(models)]) == 0
+    assert "(Older history was summarized" in capsys.readouterr().out
+    assert summaries and all(tokens <= 200 for tokens in summaries)
+
+
+def test_a_bad_models_file_stops_the_cli(tmp_path, capsys):
+    models = tmp_path / "models.json"
+    models.write_text('{"models": {}}')
+    assert main(["--models", str(models)]) == 1
+    assert "cannot load model limits" in capsys.readouterr().err
+
+
 def test_automatic_compaction_is_reported(tmp_path, monkeypatch, capsys):
     path = tmp_path / "conversation.json"
     session = JSONSession()
@@ -588,7 +615,7 @@ def test_automatic_compaction_is_reported(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("agent.model.client.chat", summarize)
     def unexpected_lookup(*args, **kwargs):
         pytest.fail("explicit window was ignored")
-    monkeypatch.setattr("agent.model.client.context_window", unexpected_lookup)
+    monkeypatch.setattr("agent.model.client.model_limits", unexpected_lookup)
     monkeypatch.setattr("agent.model.client.chat_stream", lambda **kwargs: iter(
         chunks({"content": "ok"}, usage={"prompt_tokens": 900, "completion_tokens": 1})))
     monkeypatch.setattr("sys.stdin", StringIO("Hello\n/exit\n"))

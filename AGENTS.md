@@ -42,7 +42,7 @@ agent/
 A module imports only from layers listed before its own; `tests/test_layers.py`
 fails on an upward import or on a private name used across modules. A lower
 layer learns about a higher one only through the hooks it is given: the loop
-through `on_messages`, `prepare`, `recheck`, `overflow`, `inbox` and `checkpoint`, the runtime
+through `on_messages`, `prepare`, `recheck`, `overflow`, `inbox`, `limits` and `checkpoint`, the runtime
 about subagents through their tools and `inbox`. `docs/design.md` says what each layer owns.
 
 ## Where checks belong

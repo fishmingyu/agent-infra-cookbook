@@ -48,7 +48,7 @@ flowchart TD
 
 Arrows show imports and calls. Nothing calls up: the loop learns about storage
 and compaction only through the hooks the runtime passes it (`on_messages`,
-`prepare`, `recheck`, `overflow`, `inbox`, `inputs`, and a session's `checkpoint`), and the runtime learns about subagents only through its
+`prepare`, `recheck`, `overflow`, `inbox`, `inputs`, `limits`, and a session's `checkpoint`), and the runtime learns about subagents only through its
 tools and its `inbox`.
 
 | Layer | Owns | Source |
@@ -90,7 +90,7 @@ crossings are where trust changes or an invariant must hold:
 | A tool into the world | Public addresses, sandbox policy, the domain proxy | [tools/web.py](../agent/tools/web.py), [tools/shell/](../agent/tools/shell/) |
 | History into storage | Whole batches, every call with its result, markers between batches | [context/session.py](../agent/context/session.py) |
 | Other processes and servers | Timeouts, retries, cancellation, unreadable answers | [model/client.py](../agent/model/client.py), [mcp/](../agent/mcp/) |
-| Files and options | tools.json, .mcp.json, task files, CLI options | the loaders that read them |
+| Files and options | tools.json, models.json, .mcp.json, task files, CLI options | the loaders that read them |
 
 Arguments from Python code inside these boundaries are not type-checked again;
 type hints document them. A setting is still checked when a wrong value would
@@ -324,7 +324,7 @@ transaction, and neither replays a failed audit write automatically.
 | Fork model context and transfer evidence | `BranchJournal`, its pinned `BranchSession` handles and explicit summary preparation/publication | Share immutable complete prefixes; preserve source/ancestor and preparation/publication points; no environment rollback or source tool replay |
 | Build another interface | Consume `Agent.run_stream()` or `stream_agent()` | Render progress; let the runtime record session messages |
 | Supply scripted model responses | A `ScriptedClient`, as `Agent(client=...)` or a run's `client=` | Its functions return raw Chat Completions JSON for `chat()` and SSE lines for `chat_stream()` |
-| Send requests elsewhere | Any `ModelClient`: `chat()`, `chat_stream()` and `context_window()` | Return the raw text an OpenAI-compatible API would send |
+| Send requests elsewhere | Any `ModelClient`: `chat()`, `chat_stream()` and `context_window()`, which gives the window, optionally `limits()` | Return the raw text an OpenAI-compatible API would send; report a model's limits as `ModelLimits`, `None` where unknown |
 | Add news between requests | `Agent(inbox=...)`, returning `notice()` entries | Return each entry once; it is stored before the next request and sent as a user message |
 | Own local descendants across branches | [ChildTree](reference/child-tree.md), ChildJournal and BranchJournal | Stable ancestry, shared capacity, current invocation authority and per-input reply destinations; the host owns dispatch and physical-stop recovery |
 | Admit steering and later user work | `Loop.inputs(phase)`, supplied per Agent run; [InputJournal](reference/interactive-inputs.md) | One selected input per request; follow-up waits for a valid final answer; no batch splitting or budget reset |

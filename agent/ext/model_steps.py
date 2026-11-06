@@ -20,7 +20,7 @@ from uuid import uuid4
 from agent.errors import AgentError, APIStatusError, Cancelled, ConfigError
 from agent.ext.model_control import ModelControls, ModelControlOwner
 from agent.ext.responses import ResponseJournal
-from agent.model.client import ModelOrigin, chat_body
+from agent.model.client import ModelOrigin, chat_body, client_limits
 
 
 def _json(value):
@@ -592,3 +592,6 @@ class _ModelClient:
 
     def context_window(self, model):
         return self.binding.client.context_window(model)
+
+    def limits(self, model):
+        return client_limits(self.binding.client, model)
