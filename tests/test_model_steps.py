@@ -104,7 +104,7 @@ def test_cold_followup_reuses_a_known_summary_before_its_generation_at_a_new_his
         calls.append('summary' if summary else 'generation')
         return json.dumps({'choices': [{'message': {'role': 'assistant',
             'content': 'A concise summary.' if summary else 'answer ' * 180}, 'finish_reason': 'stop'}],
-            'usage': {'total_tokens': 300}})
+            'usage': {'total_tokens': 700}})
     agent = Agent(client=ScriptedClient(reply), model='fixture', compact_at=0.5, context_window=1000)
     children = ChildJournal(tmp_path / 'children.sqlite', [ChildDefinition('reader', 'Read', agent,
                             replay_safe=True)], parent='root')

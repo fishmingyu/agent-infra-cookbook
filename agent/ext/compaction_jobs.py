@@ -66,6 +66,10 @@ class _FrozenRequest(Hook):
                        model=body['model'], params=params)
 
 
+def _valid_ratio(ratio) -> bool:
+    return type(ratio) in (int, float) and RATIO_LIMITS[0] <= ratio <= RATIO_LIMITS[1]
+
+
 class CompactionJobs:
     """Local durable summary service with explicit coordinator-thread apply and bounded physical attempts.
 
@@ -162,7 +166,7 @@ class CompactionJobs:
             raise ValueError('frozen summary job exceeds the current storage bound')
         validate_history(spec['snapshot'])
         ratio = spec['options'].get('ratio', 1.0)
-        if type(ratio) not in (int, float) or not RATIO_LIMITS[0] <= ratio <= RATIO_LIMITS[1]:
+        if not _valid_ratio(ratio):
             raise ValueError('invalid frozen summary job')
         plan = plan_compaction(spec['snapshot'], spec['window'],
                                max_tokens=summary_output_limit(spec['options']['params']),
@@ -255,6 +259,8 @@ class CompactionJobs:
             raise ValueError('summary window must be positive')
         if type(reserve_tokens) is not int or reserve_tokens < 0:
             raise ValueError('reserved tokens must be nonnegative')
+        if not _valid_ratio(ratio):
+            raise ValueError(f'summary ratio must be a number from {RATIO_LIMITS[0]} to {RATIO_LIMITS[1]}')
         identity = self._source(source)
         options = _read(_json({'params': params, 'prefix_body': prefix_body, 'reserve_tokens': reserve_tokens,
                                **({'ratio': ratio} if ratio != 1.0 else {})}))

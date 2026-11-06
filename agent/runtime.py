@@ -546,7 +546,7 @@ class _ContextControl:
             pending, self.pending_generation = self.pending_generation, None
             view, self.expected_request = pending['view'], pending['request']
             self.sent = view
-            self._measured(run, view)
+            self._measured(run, view, self._known_size(self.session.get_items(), self.measured_at))
             return view
         if self.summary is not None:
             yield {'type': 'compacting'}
@@ -844,8 +844,8 @@ class _ContextControl:
             return None
         compacted, requested = self.perform_summary(run)
         window, extra = pending['window'], pending['extra']
-        self.measured_at = window
         view = self.agent._messages(self.session.get_items(), window)
+        measured = self._measured(run, view)
         if pending['source'] == 'overflow':
             if not compacted:
                 self.save()
@@ -853,14 +853,17 @@ class _ContextControl:
                 cause = APIStatusError(**error['cause']) if error.get('cause') is not None else None
                 failure = ContextLimitExceeded(error['message'], requested=error['requested'], window=error['window'])
                 raise failure from cause
+            self.checked = (window, measured + self.output) if window else None
             return view
-        if (not compacted and requested or compacted and self._measured(run, view) + self.output + extra
+        if (not compacted and requested or compacted and measured + self.output + extra
                 >= self.agent.compact_at * window):
             self.gave_up.add(window)
         if pending['source'] == 'prepare':
-            size = (self._measured(run, view) + self.output if compacted
+            size = (measured + self.output if compacted
                     else pending['size'] + self._calibrated(estimate_tokens(current[len(items):])))
             self.checked = window, size
+            if not compacted:
+                self._measured(run, view, size - self.output)
         elif pending['after_definitions'] is not None:
             self.definitions = pending['after_definitions']
             if compacted:
@@ -938,7 +941,7 @@ class _ContextControl:
         if self._has_background() or window in self.gave_up:
             return view
         if size + extra >= agent.wait_at * window:
-            compacted = yield from self._compact(run, window, extra)
+            compacted = yield from self._compact(run, window, extra, size=size)
             return compacted if compacted is not None else view
         if size + extra >= agent.compact_at * window:
             self._start_background(window, extra)
@@ -1097,8 +1100,8 @@ class _ContextControl:
                 or any(item["role"] == "compaction" for item in rest)):
             return None
         self.definitions, self.hooked = report["definitions"], report["hooked"]
-        return (report["tokens"] + self._calibrated(estimate_tokens(model_messages(rest)))
-                - self._calibrated(report["hooked"]))
+        return max(0, report["tokens"] + self._calibrated(estimate_tokens(model_messages(rest)))
+                   - self._calibrated(report["hooked"]))
 
 
 def _request_summary(items: list[dict], model: str, chat: Callable, window: int, plan: CompactionPlan,
@@ -1167,7 +1170,7 @@ def _output_tokens(params: dict) -> int:
 
 
 def _reported_tokens(usage: dict) -> int:
-    """Prompt and completion tokens, or the total when only that was reported."""
-    parts = [n for n in (usage.get("prompt_tokens"), usage.get("completion_tokens")) if type(n) is int]
+    """Prompt and completion tokens, or the total when those say nothing."""
+    parts = sum(n for n in (usage.get("prompt_tokens"), usage.get("completion_tokens")) if type(n) is int and n > 0)
     total = usage.get("total_tokens")
-    return sum(parts) if parts or type(total) is not int else total
+    return parts or (total if type(total) is int and total > 0 else 0)

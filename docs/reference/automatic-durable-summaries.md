@@ -115,8 +115,10 @@ generation or tool batch merely because useful summary text exists.
 
 ## Keep the current scheduling and reporting semantics
 
-The adapter retains `compact_at`, `wait_at`, the existing reserve estimate,
-reported usage sizing, after-run checks and `gave_up` behavior for unhelpful or
+The adapter retains `compact_at`, `wait_at`, the existing reserve estimate and
+[calibration ratio](sessions.md#compaction-trigger), which `start` passes to the job
+with the plan they judged, reported usage sizing, after-run checks and `gave_up`
+behavior for unhelpful or
 unkept summaries. It preserves later whole batches and notices, honors
 `compact_after_run` lifetimes, and leave reusable pending work available when a
 foreground wait is cancelled. Explicit job cancellation remains its own action.

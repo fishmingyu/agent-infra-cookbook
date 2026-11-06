@@ -224,26 +224,12 @@ class SQLiteSession(Session):
 
     def get_context_report(self) -> dict | None:
         report = super().get_context_report()
-        if report is not None:
-            return report
-        try:
-            row = self._connection.execute(
-                "SELECT report FROM context_reports WHERE session_id = ?", (self.session_id,)).fetchone()
-            return checked_report(json.loads(row[0], parse_constant=_invalid_number)) if row else None
-        except (sqlite3.Error, ValueError, TypeError, RecursionError):
-            return None
+        return report if report is not None else load_context_report(self._connection, self.session_id)
 
     def set_context_report(self, report: dict) -> None:
         """Keep the report in memory and, when the file allows it, in its own table."""
         super().set_context_report(report)
-        try:
-            with self._connection:
-                self._connection.execute(
-                    "CREATE TABLE IF NOT EXISTS context_reports (session_id TEXT PRIMARY KEY, report TEXT NOT NULL)")
-                self._connection.execute("INSERT OR REPLACE INTO context_reports (session_id, report) VALUES (?, ?)",
-                                         (self.session_id, json.dumps(report, allow_nan=False)))
-        except sqlite3.Error:
-            pass
+        store_context_report(self._connection, self.session_id, report)
 
     def close(self) -> None:
         self._connection.close()
@@ -253,6 +239,27 @@ class SQLiteSession(Session):
 
     def __exit__(self, *exc_info) -> None:
         self.close()
+
+
+def load_context_report(connection: sqlite3.Connection, session_id: str) -> dict | None:
+    """The report stored for `session_id` in this database, else None: losing this hint only costs an estimate."""
+    try:
+        row = connection.execute("SELECT report FROM context_reports WHERE session_id = ?", (session_id,)).fetchone()
+        return checked_report(json.loads(row[0], parse_constant=_invalid_number)) if row else None
+    except (sqlite3.Error, ValueError, TypeError, RecursionError):
+        return None
+
+
+def store_context_report(connection: sqlite3.Connection, session_id: str, report: dict) -> None:
+    """Keep `report` in a table of its own, created by the first write; a file that refuses costs only estimates."""
+    try:
+        with connection:
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS context_reports (session_id TEXT PRIMARY KEY, report TEXT NOT NULL)")
+            connection.execute("INSERT OR REPLACE INTO context_reports (session_id, report) VALUES (?, ?)",
+                               (session_id, json.dumps(report, allow_nan=False)))
+    except sqlite3.Error:
+        pass
 
 
 def checked_report(report: object) -> dict | None:

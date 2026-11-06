@@ -18,9 +18,12 @@ For the walkthrough, start with [Phase 4: Context](../phase4-context.md).
 
 `get_context_report()` and `set_context_report(report)` keep the tokens the API
 last reported, for [the compaction trigger](#compaction-trigger). Their default
-holds the report as long as the session object, which serves `DurableSession`,
-`BranchSession` and a custom backend; after a restart these estimate until the
-next report. `JSONSession` and `SQLiteSession` also store it, as described below.
+holds the report as long as the session object, which serves a custom backend; after
+a restart it estimates until the next report, unless a
+[control record](context-recovery.md#control-state) restores what sizes the run.
+`JSONSession`, `SQLiteSession`, `DurableSession` and `BranchSession` also store it,
+the first two as described below and the others in a `context_reports` table in their
+database, so a child's next input starts from what its last one measured.
 A report that no longer matches is ignored, so a backend need not clear it, and a
 failure in either method costs only estimates: the run goes on.
 

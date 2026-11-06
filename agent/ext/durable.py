@@ -19,7 +19,7 @@ import time
 import uuid
 from typing import Iterable
 
-from agent.context.session import JSONSession, Session
+from agent.context.session import JSONSession, Session, load_context_report, store_context_report
 from agent.context.publication import CompactionPublications
 from agent.errors import Paused
 from agent.loop import ToolCheckpoint
@@ -358,6 +358,15 @@ class DurableSession(Session, ToolCheckpoint):
 
     def pop_item(self) -> dict | None:
         raise ValueError("durable history cannot be popped; use a new database for a new conversation")
+
+    def get_context_report(self) -> dict | None:
+        report = super().get_context_report()
+        return report if report is not None else load_context_report(self._db, 'conversation')
+
+    def set_context_report(self, report: dict) -> None:
+        """Keep the report with the conversation, so a later owner of this file sizes requests from it."""
+        super().set_context_report(report)
+        store_context_report(self._db, 'conversation', report)
 
     def clear(self) -> None:
         raise ValueError("durable admission and task history cannot be cleared independently")

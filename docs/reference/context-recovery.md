@@ -74,6 +74,13 @@ route, policy or history changes require reconciliation instead of silent reuse.
 - Preserve selected tool-definition size, model windows, last reported context
   size/model, last source view and frozen eligible request prefix, checked
   window/size and windows where a summary stopped helping.
+- Preserve what [sizes a request](sessions.md#compaction-trigger) in `sizing`: the
+  per-model ratios, a window a refusal stated, what hooks added to the last request,
+  that request's estimate and the tokens reported for it. A cold owner takes the
+  record's last response into the session's context report before its first check,
+  so a Session that keeps no report across objects, such as `DurableSession`, still
+  sizes from reported tokens. A record saved before `sizing` existed loads with the
+  defaults and estimates until its next report.
 - Record a summary's frozen history, plan, prefix, operation and fallback stage
   before dispatch. Restore the occurrence cursor for that exact model step.
   A known prefix rejection followed by an interrupted transcript does not pay

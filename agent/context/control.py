@@ -95,7 +95,9 @@ def check_control_state(value: dict) -> dict:
         fields = {'items', 'window', 'extra', 'source', 'stage', 'past_usage', 'resume_view',
                   'size', 'after_definitions', 'prefix', 'plan', 'overflow'}
         if (not isinstance(summary, dict) or not fields <= summary.keys() or not messages(summary.get('items'))
-                or not integer(summary.get('window'), 1) or not integer(summary.get('extra'))
+                or not (integer(summary.get('window'), 1)
+                        or summary.get('window') is None and summary.get('source') == 'overflow')
+                or not integer(summary.get('extra'))
                 or summary.get('source') not in ('prepare', 'recheck', 'overflow')
                 or summary.get('stage') not in ('prefix', 'transcript')
                 or not isinstance(summary.get('past_usage'), list)

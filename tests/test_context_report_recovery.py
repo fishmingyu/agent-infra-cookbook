@@ -1,16 +1,23 @@
 """What sizes a request survives a cold owner, and a summary job can check the plan it was judged with."""
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import json
+import sqlite3
 
 import pytest
 
-from agent import Agent, JSONSession, SQLiteSession
+from agent import Agent, Hook, JSONSession, SQLiteSession, Tool
 from agent.context.compaction import SUMMARY_PROMPT, estimate_tokens, plan_compaction, summary_output_limit
+from agent.context.branches import BranchJournal
 from agent.context.control import check_control_state
-from agent.errors import ContextLimitExceeded
+from agent.errors import ContextLimitExceeded, TokenBudgetExceeded, status_error
 from agent.ext.background import DurableSummaries
+from agent.ext.children import ChildDefinition, ChildJournal
 from agent.ext.compaction_jobs import CompactionJobs
+from agent.ext.durable import DurableSession
+from agent.ext.model_steps import ModelJournal
+from agent.ext.observability import Budget
+from agent.ext.responses import ResponseJournal
 from agent.model.client import ScriptedClient
 
 WINDOW = 200_000
@@ -57,7 +64,7 @@ def agent_with(respond, records, **options):
 
 
 def reopened(session):
-    """The conversation as a later owner opens it: this kind of Session keeps no report across objects."""
+    """The conversation as a later owner opens it, from a kind of Session that keeps no report across objects."""
     fresh = JSONSession()
     fresh.add_items(session.get_items())
     return fresh
@@ -173,7 +180,7 @@ def test_a_summary_job_freezes_the_ratio_its_plan_was_judged_with(tmp_path):
             assert later.jobs()[0]['state']['spec']['options']['ratio'] == 2.0
 
 
-def test_a_job_with_no_ratio_keeps_its_shape_and_digest_for_older_records(tmp_path):
+def test_a_job_judged_at_ratio_one_records_no_ratio(tmp_path):
     with SQLiteSession(tmp_path / 'source.sqlite') as source:
         source.add_items([{'role': 'user', 'content': 'old ' * 400}, {'role': 'assistant', 'content': 'done ' * 400},
                           {'role': 'user', 'content': 'next'}, {'role': 'assistant', 'content': 'ok'}])
@@ -181,3 +188,291 @@ def test_a_job_with_no_ratio_keeps_its_shape_and_digest_for_older_records(tmp_pa
                             scope='lesson', target='fixture', policy_version='v1', workers=1) as jobs:
             task = jobs.prepare('one', source, model='m', window=2000)
             assert 'ratio' not in task['state']['spec']['options']
+
+
+def test_a_ratio_later_reads_would_refuse_is_refused_at_admission(tmp_path):
+    with SQLiteSession(tmp_path / 'source.sqlite') as source:
+        source.add_items([{'role': 'user', 'content': 'old ' * 400}, {'role': 'assistant', 'content': 'done ' * 400},
+                          {'role': 'user', 'content': 'next'}, {'role': 'assistant', 'content': 'ok'}])
+        with CompactionJobs(tmp_path / 'jobs', lambda spec, stage: ScriptedClient(lambda **body: reply('s')),
+                            scope='lesson', target='fixture', policy_version='v1', workers=1) as jobs:
+            with pytest.raises(ValueError, match='summary ratio'):
+                jobs.prepare('one', source, model='m', window=2000, ratio=3.0)
+            assert jobs.jobs() == []
+
+
+def test_the_reserve_a_job_freezes_is_calibrated_like_its_plan(tmp_path):
+    tool = Tool('read', 'Read a page', {'type': 'object', 'properties': {}}, lambda: 'text')
+    history = [{'role': 'user', 'content': 'old ' * 3000}, {'role': 'assistant', 'content': 'noted'}]
+    estimate = estimate_tokens(history)
+    foreground = ScriptedClient(lambda **body: reply('one', prompt_tokens=estimate * 5 // 2, completion_tokens=10))
+    with SQLiteSession(tmp_path / 'source.sqlite') as source:
+        source.add_items(history)
+        with CompactionJobs(tmp_path / 'jobs', lambda spec, stage: ScriptedClient(lambda **body: reply('s')),
+                            scope='lesson', target='fixture', policy_version='v1', workers=1) as jobs:
+            agent = Agent(model='m', client=foreground, tools=[tool], context_window=estimate * 3, compact_at=0.8,
+                          compact_while_running=True, summary_driver=DurableSummaries(jobs))
+            agent.run('next', session=source)
+            options = jobs.jobs()[0]['state']['spec']['options']
+            base = estimate_tokens(agent._messages([], estimate * 3)) + estimate_tokens(agent.tools.definitions())
+            assert options['ratio'] == 2.0 and options['reserve_tokens'] == round(base * 2.0)
+
+
+# On the real journal: what a process leaves, and what the next one does with it.
+
+class Seen(Hook):
+    """The size a session run knows for each request, as `Budget` reads it."""
+
+    def __init__(self):
+        self.sizes = []
+
+    def before_request(self, request):
+        estimate = estimate_tokens(request.chat_messages()) + estimate_tokens(request.tools.definitions())
+        self.sizes.append((request.run.context_ratio,
+                           round(estimate * request.run.context_ratio) + request.run.context_offset))
+        return request
+
+
+def answer(content='ok', *, calls=None, finish=None, **usage):
+    message = {'role': 'assistant', 'content': content, **({'tool_calls': calls} if calls else {})}
+    return json.dumps({'model': 'm', 'usage': usage, 'choices': [
+        {'message': message, 'finish_reason': finish or ('tool_calls' if calls else 'stop')}]})
+
+
+def read_call(name='c1'):
+    return {'id': name, 'type': 'function', 'function': {'name': 'read', 'arguments': '{}'}}
+
+
+def is_summary_request(messages):
+    return messages[0] == {'role': 'system', 'content': SUMMARY_PROMPT}
+
+
+class Journal:
+    """One child on the real journals, and the means to stop its process at a model step's commit."""
+
+    def __init__(self, path, respond, *, window, hooks=(), compact_at=0.8):
+        read = Tool('read', 'Read', {'type': 'object', 'properties': {}}, lambda: 'short')
+        self.agent = Agent(client=ScriptedClient(respond), model='m', tools=[read], hooks=list(hooks),
+                           context_window=window, compact_at=compact_at)
+        self.children = ChildJournal(path / 'children.sqlite',
+                                     [ChildDefinition('reader', 'Read', self.agent, replay_safe=True)], parent='root')
+        self.responses = ResponseJournal(path / 'responses.sqlite', scope='root')
+        self.models = ModelJournal(path / 'models.sqlite', self.responses, scope='root', runtime_control=True)
+
+    def admit(self, prompt):
+        self.child = self.children.admit('one', 'reader', prompt)['id']
+
+    def activate(self):
+        return self.models.activate_child(self.children, self.child, target='offline', policy_version='v1')
+
+    def activate_until_stopped(self, condition):
+        with sqlite3.connect(self.models.path) as db:
+            db.execute('CREATE TRIGGER stop BEFORE UPDATE OF state ON model_steps '
+                       f"WHEN NEW.state='known' AND {condition} BEGIN SELECT RAISE(ABORT,'stopped'); END")
+        with pytest.raises(sqlite3.IntegrityError, match='stopped'):
+            self.activate()
+        with sqlite3.connect(self.models.path) as db:
+            db.execute('DROP TRIGGER stop')
+        self.models.recover_child(self.children, self.child, self.children.get(self.child)['input']['revision'],
+                                  actor='host', reason='invocation ended')
+
+    def last_ready(self):
+        return [record['state'] for record in self.models.controls(self.children, self.child)
+                if record['state']['phase'] == 'ready'][-1]
+
+
+class Note(Hook):
+    """Adds so much that the reported tokens of the request are mostly its own."""
+
+    def before_request(self, request):
+        return replace(request, messages=[{'role': 'user', 'content': 'n' * 90_000}, *request.messages])
+
+
+@pytest.mark.parametrize('usage_of', [
+    lambda estimate: {'prompt_tokens': estimate * 42 // 100, 'completion_tokens': 5},  # believed, ratio held at 0.5
+    lambda estimate: {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': estimate},
+], ids=['reported-less-than-the-hook-added', 'zero-parts-beside-a-total'])
+def test_a_record_holds_only_what_its_loader_accepts(tmp_path, usage_of):
+    turns = []
+    def respond(messages, **options):
+        turns.append(1)
+        estimate = estimate_tokens(messages) + estimate_tokens(options.get('tools') or [])
+        calls = [read_call(f'c{len(turns)}')] if len(turns) < 3 else None
+        return answer(None if calls else 'done', calls=calls, **usage_of(estimate))
+    journal = Journal(tmp_path, respond, window=400_000, hooks=[Note()])
+    journal.admit('go')
+    journal.activate_until_stopped("NEW.purpose='generation' AND "
+                                   "json_extract(NEW.request,'$.messages[#-1].tool_call_id')='c1'")
+    assert journal.models.controls(journal.children, journal.child)  # reading them checks every record
+    result = journal.activate()
+    assert result['status'] == 'completed' and result['answer'] == 'done'
+
+
+@pytest.mark.parametrize('kind', ['durable', 'branch'])
+def test_the_durable_sessions_keep_the_report_across_objects(tmp_path, kind):
+    prompt = 'old ' * 3000
+    estimate = estimate_tokens([{'role': 'user', 'content': prompt}])
+    agent = Agent(model='m', client=ScriptedClient(
+        lambda **body: reply('ok', prompt_tokens=estimate * 3 // 2, completion_tokens=10)), context_window=WINDOW)
+    def opened():
+        if kind == 'durable':
+            return DurableSession(tmp_path / 'chat.sqlite')
+        journal = BranchJournal(tmp_path / 'branches.sqlite', scope='fixture')
+        return journal.open('main') if any(row['name'] == 'main' for row in journal.branches()) \
+            else journal.fork('main')
+    first = opened()
+    if kind == 'durable':
+        first.submit('one', prompt)
+        first.resume(agent, compact_after_run=False)
+    else:
+        agent.run(prompt, session=first, compact_after_run=False)
+    report = first.get_context_report()
+    assert report['ratios']['m'] == pytest.approx(1.5, rel=0.01)
+    if kind == 'durable':
+        first.close()
+    later = opened()
+    assert later.get_context_report() == report
+
+
+def test_a_childs_next_input_starts_from_what_its_last_one_measured(tmp_path):
+    """A child opens a new Session for each activation, and a new input has no control record to restore."""
+    summaries, seen = [], Seen()
+    def respond(messages, **options):
+        if is_summary_request(messages):
+            summaries.append(messages)
+            return answer('Short.', prompt_tokens=10, completion_tokens=1)
+        estimate = estimate_tokens(messages) + estimate_tokens(options.get('tools') or [])
+        return answer('ok', prompt_tokens=estimate * 2, completion_tokens=1)
+    journal = Journal(tmp_path, respond, window=100_000, hooks=[seen])
+    journal.admit('w' * 90_000)
+    assert journal.activate()['status'] == 'completed'
+    journal.children.send(journal.child, 'two', 'w' * 45_000)
+    assert journal.activate()['status'] == 'completed'
+    # 45,000 estimated tokens, which the provider counts as 90,000: too large for the 80% threshold.
+    assert len(summaries) == 1 and seen.sizes[-1][0] == pytest.approx(2.0, rel=0.01)
+
+
+def hot_and_cold(tmp_path, scenario, stop):
+    """The sizes and the last prepared frame of one scenario, run through, and stopped at `stop` and resumed."""
+    results = []
+    for die in (False, True):
+        path = tmp_path / ('cold' if die else 'hot')
+        path.mkdir()
+        seen = Seen()
+        journal = scenario(path, seen)
+        if die:
+            journal.activate_until_stopped(stop)
+        result = journal.activate()
+        results.append((result['status'], seen.sizes[-1], journal.last_ready()['checked'], result.get('error')))
+    return results
+
+
+def test_after_a_failed_summary_a_cold_owner_sizes_requests_as_a_hot_one_does(tmp_path):
+    """Reported at half the estimate: judged by the estimate alone, the request does not fit Budget's window."""
+    def scenario(path, seen):
+        turns = []
+        def respond(messages, **options):
+            if is_summary_request(messages):
+                return answer('cut', finish='length', prompt_tokens=10, completion_tokens=1)
+            turns.append(1)
+            if len(turns) == 1:
+                return answer('r' * 210_000, calls=[read_call()], prompt_tokens=45_000, completion_tokens=35_000)
+            return answer('done', prompt_tokens=80_100, completion_tokens=1)
+        journal = Journal(path, respond, window=100_000,
+                          hooks=[seen, Budget(10 ** 9, reserve_output=16, windows={'m': 100_000})])
+        journal.admit('w' * 270_000)
+        return journal
+    hot, cold = hot_and_cold(tmp_path, scenario, "NEW.purpose='summary'")
+    assert hot[0] == 'completed' and hot[1][0] == 0.5
+    assert cold == hot
+
+
+@pytest.mark.parametrize('factor', [0.5, 2.0])
+def test_after_an_overflow_summary_a_cold_owner_retries_from_the_size_a_hot_one_does(tmp_path, factor):
+    def scenario(path, seen):
+        turns = []
+        def respond(messages, **options):
+            if is_summary_request(messages):
+                return answer('Short.', prompt_tokens=10, completion_tokens=1)
+            turns.append(1)
+            estimate = estimate_tokens(messages)
+            if len(turns) == 1:
+                return answer(None, calls=[read_call()], prompt_tokens=int(estimate * factor), completion_tokens=1)
+            if len(turns) == 2:
+                raise status_error(400, 'maximum context length is 60000 tokens. '
+                                        'However, you requested about 70000 tokens')
+            return answer('done', prompt_tokens=int(estimate * factor), completion_tokens=1)
+        journal = Journal(path, respond, window=200_000, hooks=[seen])
+        journal.admit('w' * 210_000)
+        return journal
+    hot, cold = hot_and_cold(tmp_path, scenario, "NEW.purpose='summary'")
+    assert hot[0] == 'completed' and hot[2][0] == 60_000
+    assert cold == hot
+
+
+def test_a_prepared_request_replayed_by_a_cold_owner_is_sized_as_it_was_prepared(tmp_path):
+    def scenario(path, seen):
+        turns = []
+        def respond(messages, **options):
+            turns.append(1)
+            estimate = estimate_tokens(messages) + estimate_tokens(options.get('tools') or [])
+            calls = [read_call(f'c{len(turns)}')] if len(turns) < 3 else None
+            return answer(None if calls else 'done', calls=calls, prompt_tokens=estimate * 2, completion_tokens=5)
+        journal = Journal(path, respond, window=400_000, hooks=[seen])
+        journal.admit('w' * 12_000)
+        return journal
+    stop = "NEW.purpose='generation' AND json_extract(NEW.request,'$.messages[#-1].tool_call_id')='c1'"
+    hot, cold = hot_and_cold(tmp_path, scenario, stop)
+    assert hot[0] == 'completed' and hot[1][0] == pytest.approx(2.0, rel=0.05)
+    assert cold == hot
+
+
+def test_a_refusal_with_no_window_anywhere_leaves_a_record_the_loader_accepts(tmp_path):
+    """With neither a listed nor a stated window, the summary it pays for is still resumed."""
+    turns = []
+    def respond(messages, **options):
+        if is_summary_request(messages):
+            return answer('Short.', prompt_tokens=10, completion_tokens=1)
+        turns.append(1)
+        if len(turns) == 1:
+            return answer(None, calls=[read_call()], prompt_tokens=10, completion_tokens=1)
+        if len(turns) == 2:
+            raise status_error(400, 'maximum context length exceeded')
+        return answer('done', prompt_tokens=10, completion_tokens=1)
+    journal = Journal(tmp_path, respond, window=None)
+    journal.admit('w' * 150_000)
+    journal.activate_until_stopped("NEW.purpose='summary'")
+    assert journal.activate()['status'] == 'completed'
+
+
+def test_a_failed_summary_from_the_running_thresholds_resumes_from_its_frozen_size(tmp_path):
+    """Compaction while running, with no driver, waits at `wait_at` and summarizes on the foreground thread."""
+    turns = []
+    def respond(messages, **options):
+        if is_summary_request(messages):
+            return answer('cut', finish='length', prompt_tokens=10, completion_tokens=1)
+        turns.append(1)
+        if len(turns) == 1:
+            return answer('r' * 200, calls=[read_call()], prompt_tokens=95_000, completion_tokens=5)
+        return answer('done', prompt_tokens=95_100, completion_tokens=1)
+    journal = Journal(tmp_path, respond, window=100_000)
+    journal.agent.compact_while_running = True
+    journal.admit('w' * 150_000)
+    journal.activate_until_stopped("NEW.purpose='summary'")
+    assert journal.activate()['status'] == 'completed'
+
+
+def test_budget_limits_spend_by_the_size_it_limits_the_window_by():
+    """Reported at twice the estimate: by the estimate alone, the second request would be sent and overspend."""
+    calls = []
+    def respond(messages, **options):
+        calls.append(1)
+        estimate = estimate_tokens(messages) + estimate_tokens(options.get('tools') or [])
+        return answer(None, calls=[read_call(f'c{len(calls)}')], prompt_tokens=estimate * 2, completion_tokens=1,
+                      total_tokens=estimate * 2 + 1)
+    read = Tool('read', 'Read', {'type': 'object', 'properties': {}}, lambda: 'r' * 30_000)
+    agent = Agent(model='m', client=ScriptedClient(respond), tools=[read], context_window=10 ** 6,
+                  hooks=[Budget(50_000)])
+    with pytest.raises(TokenBudgetExceeded, match='token budget'):
+        agent.run('w ' * 15_000, session=JSONSession())
+    assert len(calls) == 1
