@@ -20,6 +20,90 @@ def workflow(handler=None, *, safe=True, version=1):
                     frozenset({'first', 'last'} if safe else ()))
 
 
+def test_explicit_retry_after_dependency_recovery_preserves_started_attempt_limit(tmp_path):
+    def failed(task):
+        raise RuntimeError('dependency needs reconciliation')
+    with DurableTasks(tmp_path / 'tasks.sqlite', [workflow(failed)], max_attempts=2) as tasks:
+        tasks.submit('a', 'demo', 'first', {'evidence': 'kept'})
+        with pytest.raises(RuntimeError):
+            tasks.advance('a')
+        first = tasks.get('a')
+        held = tasks.recover('a', first['revision'], actor='host', reason='dependency unresolved', allow_replay=False)
+        assert held['status'] == 'uncertain' and held['attempts'] == 1
+        ready = tasks.retry('a', held['revision'], actor='host', reason='dependency reconciled')
+        assert ready['status'] == 'ready' and ready['attempts'] == 1 and ready['state'] == first['state']
+        with pytest.raises(RuntimeError):
+            tasks.advance('a')
+        second = tasks.get('a')
+        held = tasks.recover('a', second['revision'], actor='host', reason='owner joined', allow_replay=False)
+        assert held['attempts'] == 2
+        with pytest.raises(ValueError, match='attempt limit'):
+            tasks.retry('a', held['revision'], actor='host', reason='another request')
+        assert tasks.get('a') == held
+
+
+def test_cancel_callback_failure_preserves_current_claim_and_invocation_guard_rejects_wrong_owner(tmp_path):
+    def failed(task):
+        raise RuntimeError('stopped')
+    with DurableTasks(tmp_path / 'tasks.sqlite', [workflow(failed)]) as tasks:
+        tasks.submit('a', 'demo', 'first', {})
+        with pytest.raises(RuntimeError):
+            tasks.advance('a', invocation_id='actual')
+        claim = tasks.get('a')
+        with pytest.raises(ValueError, match='no longer owns'):
+            with tasks.guard_running('a', claim['revision'], invocation_id='someone else'):
+                pytest.fail('wrong invocation acquired publication authority')
+        def already_committed(task):
+            raise ValueError('the external store already has a receipt')
+        with pytest.raises(ValueError, match='already has a receipt'):
+            tasks.cancel('a', claim['revision'], actor='host', reason='late', before_commit=already_committed)
+        assert tasks.get('a') == claim and tasks.invocation('a', claim['revision']) == 'actual'
+
+
+@pytest.mark.parametrize('point', ['create', 'owner'])
+def test_process_loss_during_schema_upgrade_rolls_back_metadata_without_losing_existing_tasks(tmp_path, point):
+    path = tmp_path / 'tasks.sqlite'
+    with DurableTasks(path, [workflow()]) as tasks:
+        original = tasks.submit('a', 'demo', 'first', {'saved': 'before upgrade'})
+    with sqlite3.connect(path) as db:
+        db.execute('DROP TABLE phase_identity')
+        db.execute('DROP TABLE phase_invocations')
+    crash = r'''
+import os, sqlite3, sys
+from agent.ext.tasks import DurableTasks
+original = sqlite3.connect
+class Crash(sqlite3.Connection):
+    def execute(self, sql, *args, **kwargs):
+        result = super().execute(sql, *args, **kwargs)
+        match = 'CREATE TABLE IF NOT EXISTS phase_identity' if sys.argv[2]=='create' else 'INSERT OR IGNORE INTO phase_identity'
+        if match in sql: os._exit(23)
+        return result
+sqlite3.connect = lambda *args, **kwargs: original(*args, **dict(kwargs, factory=Crash))
+DurableTasks(sys.argv[1], [])
+'''
+    process = subprocess.run([sys.executable, '-c', crash, str(path), point],
+                             capture_output=True, text=True, timeout=15)
+    assert process.returncode == 23, process.stderr
+    with DurableTasks(path, [workflow()]) as reopened:
+        assert reopened.get('a') == original
+        identity = reopened.journal_id
+    with DurableTasks(path, [workflow()]) as reopened:
+        assert reopened.journal_id == identity and reopened.get('a') == original
+
+
+def test_reopen_completes_an_old_binary_schema_commit_with_missing_owner_without_losing_tasks(tmp_path):
+    path = tmp_path / 'tasks.sqlite'
+    with DurableTasks(path, [workflow()]) as tasks:
+        original = tasks.submit('a', 'demo', 'first', {'saved': 'before old initialization gap'})
+    with sqlite3.connect(path) as db:
+        db.execute('DELETE FROM phase_identity')
+    with DurableTasks(path, [workflow()]) as reopened:
+        assert reopened.get('a') == original
+        identity = reopened.journal_id
+    with DurableTasks(path, []) as reopened:
+        assert reopened.journal_id == identity
+
+
 def test_sleep_is_persistent_and_opening_never_runs_or_recovers_work(tmp_path):
     path = tmp_path / 'tasks.sqlite'
     now = [100.0]

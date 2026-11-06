@@ -7,6 +7,7 @@ provider data; the receipt decides how to validate and account for them.
 """
 
 from copy import deepcopy
+from dataclasses import dataclass
 import json
 from typing import Callable, Iterable, Iterator, Protocol
 
@@ -17,15 +18,21 @@ class AttemptReceipt(Protocol):
     """Record one terminal observation; incomplete usage is only a lower bound.
 
     Receipts may additionally implement outcome(kind, error_type=..., http_status=..., error_status=...) for transport
-    completion separately from accounting. It receives no response text, exception message or credentials.
+    completion separately from accounting. Opt-in receipts may implement
+    response(raw, error_status=None, complete=True, content_type=None)
+    and line(raw) to retain model output before accounting, parsing or delivery. Existing receipts receive
+    no response content; none receive credentials through this seam.
     A response outcome means transport completion, not successful model-output or application validation.
     """
 
-    def record(self, usage: object, *, complete: bool = True) -> None: ...
+    def record(self, usage: object, *, complete: bool = True) -> None:
+        ...
 
-    def observe(self, usage: object) -> None: ...
+    def observe(self, usage: object) -> None:
+        ...
 
-    def finish(self, *, complete: bool = True) -> None: ...
+    def finish(self, *, complete: bool = True) -> None:
+        ...
 
 
 AttemptObserver = Callable[[dict], AttemptReceipt]
@@ -88,7 +95,52 @@ def _settle_observation(receipt, account, kind, error=None, *, http_status=None,
 def record_response(receipt: AttemptReceipt | None, raw: str, *, http_status=None) -> None:
     """Offer both accounting and known response completion, preserving the first callback failure."""
     if receipt is not None:
-        _settle_observation(receipt, lambda: receipt.record(response_usage(raw)), 'response', http_status=http_status)
+        _settle_observation(
+            receipt,
+            lambda: _capture_and_record(receipt, raw, lambda: receipt.record(response_usage(raw))),
+            'response',
+            http_status=http_status,
+        )
+
+
+def _capture_and_record(receipt, raw, account, *, error_status=None, complete=True, content_type=None):
+    first = None
+    capture = getattr(receipt, 'response', None)
+    for callback in (
+        lambda: capture(raw, error_status=error_status, complete=complete, content_type=content_type)
+        if capture is not None
+        else None,
+        account,
+    ):
+        try:
+            callback()
+        except BaseException as error:
+            if first is None:
+                first = error
+    if first is not None:
+        raise first
+
+
+def record_stream_body(receipt: AttemptReceipt | None, raw: str, content_type: str) -> None:
+    """Capture a complete non-SSE stream response before parsing; retain its usage as a lower bound."""
+    if receipt is not None:
+        _capture_and_record(receipt, raw, lambda: receipt.observe(response_usage(raw)), content_type=content_type)
+
+
+@dataclass
+class StreamCapture:
+    """Track capture callbacks inside a stream source, preserving their first failure during later cleanup."""
+
+    receipt: AttemptReceipt | None
+    failure: BaseException | None = None
+
+    def body(self, raw: str, content_type: str) -> None:
+        try:
+            record_stream_body(self.receipt, raw, content_type)
+        except BaseException as error:
+            if self.failure is None:
+                self.failure = error
+            raise
 
 
 def record_error(receipt: AttemptReceipt | None, error: BaseException, *, http_status=None) -> None:
@@ -101,8 +153,18 @@ def record_error(receipt: AttemptReceipt | None, error: BaseException, *, http_s
     else:
         usage = response_usage(error.body) if isinstance(error, APIStatusError) else None
         complete = usage is not None
-    _settle_observation(receipt, lambda: receipt.record(usage, complete=complete), 'error', error,
-                        http_status=http_status)
+    account = (
+        lambda: _capture_and_record(
+            receipt,
+            error.body,
+            lambda: receipt.record(usage, complete=complete),
+            error_status=error.status,
+            complete=partial is None,
+        )
+        if isinstance(error, APIStatusError)
+        else receipt.record(usage, complete=complete)
+    )
+    _settle_observation(receipt, account, 'error', error, http_status=http_status)
 
 
 def observed_call(dispatch: Callable[[], str], body: dict, observer: AttemptObserver | None, *, status=None,
@@ -166,7 +228,8 @@ class UsageObserver:
             self.data.append(value[1:] if value.startswith(" ") else value)
 
 
-def observed_lines(lines: Iterable[str], receipt: AttemptReceipt | None, *, http_status=None) -> Iterator[str]:
+def observed_lines(lines: Iterable[str], receipt: AttemptReceipt | None, *, http_status=None,
+                   capture: StreamCapture | None = None) -> Iterator[str]:
     """Forward a stream and record usage once on exhaustion, failure or close; always close its iterator."""
     if receipt is None:
         yield from lines
@@ -174,6 +237,7 @@ def observed_lines(lines: Iterable[str], receipt: AttemptReceipt | None, *, http
     usage = UsageObserver(receipt)
     failure = None
     observer_failure = None
+
     def observe(callback, *args):
         nonlocal observer_failure
         try:
@@ -182,9 +246,20 @@ def observed_lines(lines: Iterable[str], receipt: AttemptReceipt | None, *, http
             if observer_failure is None:
                 observer_failure = error
             raise
+
     try:
         for line in lines:
-            observe(usage.feed, line)
+            line_capture = getattr(receipt, 'line', None)
+            first = None
+            for callback in (line_capture, usage.feed):
+                if callback is not None:
+                    try:
+                        observe(callback, line)
+                    except BaseException as error:
+                        if first is None:
+                            first = error
+            if first is not None:
+                raise first
             yield line
         observe(usage.feed, "")  # SSE permits a final event without a trailing blank line
     except BaseException as error:
@@ -194,6 +269,7 @@ def observed_lines(lines: Iterable[str], receipt: AttemptReceipt | None, *, http
             observe(receipt.observe, partial['usage'])
         raise
     finally:
+        prior_failure = observer_failure or (capture.failure if capture is not None else None)
         try:
             close = getattr(lines, "close", None)
             if close is not None:
@@ -205,10 +281,14 @@ def observed_lines(lines: Iterable[str], receipt: AttemptReceipt | None, *, http
             if isinstance(failure, GeneratorExit) and usage.complete and not usage.invalid:
                 failure = None
             complete = usage.complete and not usage.invalid
-            _settle_observation(receipt, lambda: receipt.finish(complete=complete),
-                                'error' if failure is not None else (
-                                    'stream_complete' if complete else 'stream_incomplete'), failure,
-                                http_status=http_status, prior_failure=observer_failure)
+            _settle_observation(
+                receipt,
+                lambda: receipt.finish(complete=complete),
+                'error' if failure is not None else ('stream_complete' if complete else 'stream_incomplete'),
+                failure,
+                http_status=http_status,
+                prior_failure=prior_failure or observer_failure,
+            )
 
 
 def observed_stream(dispatch: Callable[[], Iterable[str]], body: dict,

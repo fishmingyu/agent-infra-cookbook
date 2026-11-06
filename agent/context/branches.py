@@ -612,6 +612,41 @@ class BranchSession(Session):
             changed = self.journal._append(db, branch, items)
         self._adopt(changed)
 
+    def compaction_identity(self) -> dict:
+        """Read/allocate a stable source identity for this branch; its pinned head is not retargeted."""
+        from agent.context.publication import CompactionPublications
+        with self.journal._connection(True) as db:
+            return CompactionPublications(db, 'branch', self.branch_id, create=True).identity
+
+    def compaction_receipt(self, journal_id: str, job_id: str) -> dict | None:
+        """Read a receipt in this pinned source view; refresh a stale handle explicitly before publication."""
+        from agent.context.publication import CompactionPublications
+        with self.journal._connection() as db:
+            return CompactionPublications(db, 'branch', self.branch_id).get(journal_id, job_id,
+                lambda: [node['item'] for node in self.journal._lineage(db, self.head)])
+
+    def publish_compaction(self, journal_id: str, job_id: str, snapshot: list[dict], marker: dict,
+                           *, source_identity: dict) -> dict:
+        """Append one marker and receipt with the branch cursor atomically; stale pinned writers fail.
+
+        Later complete batches remain in the marker. A result cannot move to another branch with identical
+        messages. A changed/removed published marker requires source reconciliation instead of republishing.
+        """
+        from agent.context.publication import CompactionPublications
+        changed = None
+        with self.journal._connection(True) as db:
+            branch = self.journal._current(db, self)
+            def append(items):
+                nonlocal changed
+                changed = self.journal._append(db, branch, items)
+            result = CompactionPublications(db, 'branch', self.branch_id, create=True).publish(
+                journal_id, job_id, snapshot, marker, source_identity=source_identity,
+                history=lambda: [node['item'] for node in self.journal._lineage(db, self.head)],
+                append=append, validate=validate_history)
+        if changed is not None:
+            self._adopt(changed)
+        return result
+
     def pop_item(self):
         """Move back one message without deleting it; a temporary partial batch cannot be forked."""
         with self.journal._connection(True) as db:

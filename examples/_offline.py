@@ -8,6 +8,125 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from agent.errors import APIConnectionError
 
 
+def response_record_chat(**kwargs):
+    """A complete authored answer with opaque provider fields retained by response capture."""
+    return json.dumps({'model': 'offline-response', 'provider_metadata': {'fixture': 'retained'},
+                       'choices': [{'index': 0, 'message': {'role': 'assistant', 'content': '42 samples'},
+                                    'finish_reason': 'stop'}],
+                       'usage': {'prompt_tokens': 3, 'completion_tokens': 4, 'total_tokens': 7}})
+
+
+def automatic_summary_chat(messages, **options):
+    """An authored busy context, one real measurement and a short background summary; no timing claim."""
+    from agent.context.compaction import SUMMARY_PROMPT
+    if messages[0] == {'role': 'system', 'content': SUMMARY_PROMPT}:
+        message, prompt, completion = {'role': 'assistant', 'content': 'Short summary.'}, 300, 20
+    elif messages[-1]['role'] == 'tool':
+        message, prompt, completion = {'role': 'assistant', 'content': messages[-1]['content'] + ' samples.'}, 100, 5
+    elif messages[-1]['content'].startswith('old '):
+        message, prompt, completion = {'role': 'assistant', 'content': 'one ' * 200}, 800, 50
+    else:
+        message = {'role': 'assistant', 'content': None, 'tool_calls': [
+            {'id': 'measure', 'type': 'function', 'function': {'name': 'measure', 'arguments': '{}'}}]}
+        prompt, completion = 100, 5
+    return json.dumps({'choices': [{'message': message,
+                                   'finish_reason': 'tool_calls' if message.get('tool_calls') else 'stop'}],
+                       'usage': {'prompt_tokens': prompt, 'completion_tokens': completion,
+                                 'total_tokens': prompt + completion}})
+
+
+def child_tree_chat(role, requests):
+    """Authored reviewer/checker replies; actual tool JSON and delivered report text carry the evidence."""
+    def answer(messages, **options):
+        requests.append(role)
+        if role == 'checker':
+            results = [json.loads(m['content']) for m in messages if m['role'] == 'tool']
+            if results:
+                message = {'role': 'assistant', 'content': f"{results[-1]['samples']} samples"}
+            else:
+                message = {'role': 'assistant', 'content': None, 'tool_calls': [
+                    {'id': 'read', 'type': 'function', 'function': {'name': 'read_fixture', 'arguments': '{}'}}]}
+        else:
+            reports = []
+            for m in messages:
+                if m['role'] != 'user' or not isinstance(m.get('content'), str):
+                    continue
+                try:
+                    value = json.loads(m['content'].split('\n', 1)[-1])
+                except (ValueError, TypeError):
+                    continue
+                if isinstance(value, dict) and value.get('answer'):
+                    reports.append(value)
+            if reports:
+                message = {'role': 'assistant', 'content': 'Confirmed ' + reports[-1]['answer']}
+            elif any(m['role'] == 'tool' for m in messages):
+                message = {'role': 'assistant', 'content': 'Checker admitted; host may dispatch it.'}
+            else:
+                arguments = {'agent': 'checker', 'task': 'Count the samples',
+                             'request_id': 'check-input', 'name': 'checker'}
+                message = {'role': 'assistant', 'content': None, 'tool_calls': [
+                    {'id': 'delegate', 'type': 'function', 'function': {
+                        'name': 'spawn_agent', 'arguments': json.dumps(arguments)}}]}
+        return json.dumps({'model': 'offline', 'usage': {'prompt_tokens': 5, 'completion_tokens': 2},
+                           'choices': [{'message': message,
+                                        'finish_reason': 'tool_calls' if message.get('tool_calls') else 'stop'}]})
+    return answer
+
+def model_step_chat(messages, **kwargs):
+    """Measure once, then answer from the real tool result, including interrupted-effect feedback."""
+    if messages[-1]['role'] == 'tool':
+        result = json.loads(messages[-1]['content'])
+        answer = ('Interrupted; inspect the backend.' if 'error' in result
+                  else f"Measured {result['samples']} samples.")
+        message = {'role': 'assistant', 'content': answer}
+    else:
+        message = {'role': 'assistant', 'content': None, 'tool_calls': [
+            {'id': 'measure-1', 'type': 'function', 'function': {'name': 'measure', 'arguments': '{}'}}]}
+    return json.dumps({'model': 'offline-model-steps', 'choices': [
+        {'message': message, 'finish_reason': 'tool_calls' if message.get('tool_calls') else 'stop'}],
+        'usage': {'prompt_tokens': 3, 'completion_tokens': 4, 'total_tokens': 7}})
+
+
+def control_recovery_chat(messages, **options):
+    """Three actual page reads force a prefix refusal and transcript fallback before the final answer."""
+    from agent.context.compaction import SUMMARY_PROMPT
+
+    prefix = messages[-1]['role'] == 'user' and messages[-1]['content'].startswith(
+        'Stop working on the task for this one reply')
+    transcript = messages[0] == {'role': 'system', 'content': SUMMARY_PROMPT}
+    kind = 'prefix' if prefix else 'transcript' if transcript else 'generation'
+    if prefix:
+        message = {'role': 'assistant', 'content': 'No summary.', 'refusal': 'Fixture prefix refusal'}
+        tokens, stop = 10, 'stop'
+    elif transcript:
+        message = {'role': 'assistant', 'content': 'Read pages a, b and c. Their evidence is retained.'}
+        tokens, stop = 15, 'stop'
+    else:
+        latest = next((m for m in reversed(messages) if m['role'] == 'tool'), None)
+        last = latest['tool_call_id'] if latest is not None else None
+        try:
+            feedback = json.loads(latest['content']) if latest is not None else None
+        except ValueError:
+            feedback = None
+        if isinstance(feedback, dict) and 'error' in feedback:
+            return json.dumps({'model': 'offline-control', 'fixture_kind': kind, 'choices': [
+                {'message': {'role': 'assistant', 'content': 'A page read was interrupted; inspect the backend.'},
+                 'finish_reason': 'stop'}],
+                'usage': {'prompt_tokens': 20_005, 'completion_tokens': 5, 'total_tokens': 20_010}})
+        if last == 'c':
+            message = {'role': 'assistant', 'content': 'All three pages checked.'}
+            tokens, stop = 20_010, 'stop'
+        else:
+            name = {None: 'a', 'a': 'b', 'b': 'c'}[last]
+            message = {'role': 'assistant', 'content': None, 'tool_calls': [
+                {'id': name, 'type': 'function', 'function': {
+                    'name': 'read_page', 'arguments': json.dumps({'name': name})}}]}
+            tokens, stop = {None: 1010, 'a': 15_010, 'b': 30_010}[last], 'tool_calls'
+    return json.dumps({'model': 'offline-control', 'fixture_kind': kind,
+                       'choices': [{'message': message, 'finish_reason': stop}],
+                       'usage': {'prompt_tokens': tokens - 5, 'completion_tokens': 5, 'total_tokens': tokens}})
+
+
 def interactive_chat(requests):
     """Authored replies for queued input; use real tool results and retain the actual request order."""
     def answer(messages, **options):
@@ -445,3 +564,14 @@ def swarm_dispatch_chat(messages, **kwargs):
     content = (' + '.join(row['content'] for row in task['dependencies']) if task['dependencies']
                else {'a': 'Source A', 'b': 'Source B'}[task['task']])
     return sequence_chat([content])(messages=messages, **kwargs)
+
+
+def summary_job_chat(messages, **options):
+    """Refuse an authored prefix summary, then return a useful transcript summary; each costs seven fixture tokens."""
+    prefix = messages[-1]['content'].startswith('Stop working on the task for this one reply')
+    message = {'role': 'assistant', 'content': 'Cannot summarize this prefix.' if prefix else
+               'The old experiment measured the samples. Continue by explaining its result.'}
+    if prefix:
+        message['refusal'] = 'Use the transcript form.'
+    return json.dumps({'model': 'offline', 'choices': [{'message': message, 'finish_reason': 'stop'}],
+                       'usage': {'prompt_tokens': 3, 'completion_tokens': 4, 'total_tokens': 7}})
