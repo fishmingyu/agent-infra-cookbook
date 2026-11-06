@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can a parent wait without holding the last worker? · The Agent Lab</title>
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="shared-budget.css"><link rel="stylesheet" href="response-records.css">
+<style>
+.dependency-figure svg{min-width:1120px}.task-inspector{border-left:3px solid var(--accent);padding:4px 20px}
+.task-inspector .buttons{margin:10px 0}.task-inspector button[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:3px}
+</style>
+<script type="module" src="dependency-waits-ui.mjs"></script>
+</head>
+<body>
+<main class="budget-app">
+<header><a href="../index.html">← The Agent Lab</a><p class="eyebrow">OWNERSHIP / DEPENDENCY WAITS / PHYSICAL CAPACITY</p>
+<h1>Two children.<br>One worker. Now what?</h1>
+<p class="intro">A parent needs two model-backed answers. If it waits inside its only worker, neither child can start.
+Predict which checkpoint lets it return, then follow ownership, worker capacity and selected results through a restart.</p></header>
+<section class="control-panel" aria-label="Predict the next action">
+<label for="scenario">Change the dependency condition</label><select id="scenario" disabled></select>
+<fieldset id="prediction" disabled><legend id="decision-question">Loading the actual journal record…</legend>
+<label><input type="radio" name="prediction" value="release"> Commit the wait and release the worker</label>
+<label><input type="radio" name="prediction" value="hold"> Hold until owned work has actually settled</label>
+<label><input type="radio" name="prediction" value="recover"> Explicitly reconcile the stopped invocation</label>
+<label><input type="radio" name="prediction" value="cancel"> Cancel selected owned siblings and collect settled outcomes</label>
+</fieldset>
+<div class="buttons"><button id="run" disabled>Check my prediction</button>
+<button id="skip" disabled>Explore the record</button></div>
+<p id="feedback" role="status"></p><p id="load-error" role="alert"></p>
+</section>
+<section aria-label="Dependency and worker replay">
+<div class="buttons"><button id="back" disabled>Previous</button><button id="next" disabled>Next boundary</button>
+<button id="download" disabled>Download SVG</button></div>
+<label for="stage">Recorded boundary <span id="step">—</span></label>
+<input id="stage" type="range" min="0" max="0" value="0" disabled>
+<div class="metrics"><p>Reserved worker slots <strong id="slots">—</strong></p>
+<p>Physical model requests <strong id="calls">—</strong></p>
+<p>Settled fixture tokens <strong id="spent">—</strong></p></div>
+<p class="scope">Saved evidence from actual offline Python phase, child, model and token journals.
+Workers use controlled gates; storage failures use SQLite. Replies, token counts and clock values are authored fixtures.
+Identities are aliased and the inspector shows selected fields. This replay measures no latency or live model quality.
+Scroll across the figure on a small screen.</p>
+<div id="diagram" class="diagram dependency-figure" role="region" tabindex="0" aria-live="polite"
+aria-label="Immutable owners, committed wait edges, the only worker and independent child output; scroll horizontally on small screens"></div>
+<div class="task-inspector"><p class="eyebrow">FOLLOW ONE TASK</p>
+<div class="buttons" aria-label="Choose a task to inspect">
+<button data-task="parent" aria-pressed="true" disabled>Parent</button>
+<button data-task="left" aria-pressed="false" disabled>Left child</button>
+<button data-task="right" aria-pressed="false" disabled>Right child</button></div>
+<p id="task-detail" role="status"></p></div>
+<details><summary>Inspect claims, invocation ends, accepted inputs, selected outcomes and wake advice</summary>
+<pre id="evidence"></pre></details>
+</section>
+<section class="control-panel" id="debug"><h2>Find the premature join</h2>
+<p>The child was cancelled while its handler was still running. Which shortcut can resume the parent too early?</p>
+<button data-line="0">Keep the dependency blocked until the live invocation ends.</button>
+<button data-line="1">The task says cancelled, so select its terminal result immediately.</button>
+<button data-line="2">If its end receipt was lost, expose the exact stopped-owner recovery handle.</button>
+<p id="debug-feedback" role="status"></p></section>
+<footer><a href="../docs/reference/dependency-waits.html">Read the owned wait contract →</a>
+<a href="phase-scheduler.html">Inspect reservations and invocation authority →</a>
+<a href="automatic-summaries.html">Follow independent background summary ownership →</a>
+<p>This implementation coordinates one phase journal on one host. It binds real accepted child inputs;
+restoring a complete mixed-journal ownership graph and cross-host execution remain open.</p></footer>
+</main>
+</body></html>

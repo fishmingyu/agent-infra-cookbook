@@ -107,6 +107,11 @@
   line-height: 1.75;
   margin-top: 18px;
 }
+.prose img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
 .prose h1 {
   font:
     500 clamp(30px, 3vw, 42px) / 1.2 Georgia,

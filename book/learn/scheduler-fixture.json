@@ -1,0 +1,2530 @@
+{
+  "version": 1,
+  "source": "public offline Python journals; invocation ids aliased, checkpoint bodies hashed",
+  "cases": [
+    {
+      "key": "model",
+      "title": "A saved model answer outlives its phase checkpoint",
+      "question": "After joining the worker, should recovery send that paid request again?",
+      "answer": "reconcile",
+      "explanation": "Reconcile the phase; its stable child input reuses the answer.",
+      "frames": [
+        {
+          "title": "Two committed claims, two actual workers",
+          "note": "Each source claim carries its worker token. Both handlers wait at a fixture gate.",
+          "clock": 100.0,
+          "requests": 0,
+          "budget": {
+            "spent": 0,
+            "held": 0,
+            "uncertain": 0
+          },
+          "workers": 2,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "report",
+              "version": 1,
+              "phase": "calculate",
+              "state": {
+                "deadline": 110.0
+              },
+              "status": "running",
+              "revision": 1,
+              "attempts": 1,
+              "replay_safe": true,
+              "until": null,
+              "result": null,
+              "invocation": "w1"
+            },
+            {
+              "id": "b",
+              "workflow": "report",
+              "version": 1,
+              "phase": "calculate",
+              "state": {
+                "deadline": 110.0
+              },
+              "status": "running",
+              "revision": 1,
+              "attempts": 1,
+              "replay_safe": true,
+              "until": null,
+              "result": null,
+              "invocation": "w2"
+            }
+          ],
+          "slots": [
+            {
+              "id": "w1",
+              "task": "a",
+              "status": "active",
+              "revision": 0,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "checkpoint": null,
+              "error": null,
+              "actor": null,
+              "reason": null
+            },
+            {
+              "id": "w2",
+              "task": "b",
+              "status": "active",
+              "revision": 0,
+              "before": {
+                "attempts": 0,
+                "id": "b",
+                "invocation": null,
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "checkpoint": null,
+              "error": null,
+              "actor": null,
+              "reason": null
+            }
+          ],
+          "wake": {
+            "active": true,
+            "at": null,
+            "blocked": [],
+            "recovery": []
+          },
+          "local": [
+            {
+              "id": "w1",
+              "done": false,
+              "cancelled": false,
+              "error": null
+            },
+            {
+              "id": "w2",
+              "done": false,
+              "cancelled": false,
+              "error": null
+            }
+          ],
+          "observations": {}
+        },
+        {
+          "title": "The answer survived; phase a did not checkpoint",
+          "note": "a remains running; b is sleeping. The two actual workers have ended.",
+          "clock": 100.0,
+          "requests": 2,
+          "budget": {
+            "spent": 14,
+            "held": 0,
+            "uncertain": 0
+          },
+          "workers": 2,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "report",
+              "version": 1,
+              "phase": "calculate",
+              "state": {
+                "deadline": 110.0
+              },
+              "status": "running",
+              "revision": 1,
+              "attempts": 1,
+              "replay_safe": true,
+              "until": null,
+              "result": null,
+              "invocation": "w1"
+            },
+            {
+              "id": "b",
+              "workflow": "report",
+              "version": 1,
+              "phase": "finish",
+              "state": {
+                "answer": "42 samples"
+              },
+              "status": "sleeping",
+              "revision": 2,
+              "attempts": 0,
+              "replay_safe": true,
+              "until": 110.0,
+              "result": null,
+              "invocation": null
+            }
+          ],
+          "slots": [
+            {
+              "id": "w1",
+              "task": "a",
+              "status": "finished",
+              "revision": 1,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "checkpoint": {
+                "attempts": 1,
+                "id": "a",
+                "invocation": "w1",
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 1,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "running",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "error": {
+                "message": "sleep checkpoint failed",
+                "type": "IntegrityError"
+              },
+              "actor": null,
+              "reason": null
+            },
+            {
+              "id": "w2",
+              "task": "b",
+              "status": "finished",
+              "revision": 1,
+              "before": {
+                "attempts": 0,
+                "id": "b",
+                "invocation": null,
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "checkpoint": {
+                "attempts": 0,
+                "id": "b",
+                "invocation": null,
+                "phase": "finish",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 2,
+                "state_digest": "fcb9e468f37a902a30f40582f9c960e9f47990d1b0a6620ed6b8f7c9f8ce48be",
+                "status": "sleeping",
+                "until": 110.0,
+                "version": 1,
+                "workflow": "report"
+              },
+              "error": null,
+              "actor": null,
+              "reason": null
+            }
+          ],
+          "wake": {
+            "active": false,
+            "at": 110.0,
+            "blocked": [],
+            "recovery": [
+              "w1"
+            ]
+          },
+          "local": [
+            {
+              "id": "w1",
+              "done": true,
+              "cancelled": false,
+              "error": {
+                "type": "IntegrityError",
+                "message": "sleep checkpoint failed"
+              }
+            },
+            {
+              "id": "w2",
+              "done": true,
+              "cancelled": false,
+              "error": null
+            }
+          ],
+          "observations": {}
+        },
+        {
+          "title": "A new host only reads",
+          "note": "No local Futures survived. The task and receipt records still explain what needs recovery.",
+          "clock": 100.0,
+          "requests": 2,
+          "budget": {
+            "spent": 14,
+            "held": 0,
+            "uncertain": 0
+          },
+          "workers": 2,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "report",
+              "version": 1,
+              "phase": "calculate",
+              "state": {
+                "deadline": 110.0
+              },
+              "status": "running",
+              "revision": 1,
+              "attempts": 1,
+              "replay_safe": true,
+              "until": null,
+              "result": null,
+              "invocation": "w1"
+            },
+            {
+              "id": "b",
+              "workflow": "report",
+              "version": 1,
+              "phase": "finish",
+              "state": {
+                "answer": "42 samples"
+              },
+              "status": "sleeping",
+              "revision": 2,
+              "attempts": 0,
+              "replay_safe": true,
+              "until": 110.0,
+              "result": null,
+              "invocation": null
+            }
+          ],
+          "slots": [
+            {
+              "id": "w1",
+              "task": "a",
+              "status": "finished",
+              "revision": 1,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "checkpoint": {
+                "attempts": 1,
+                "id": "a",
+                "invocation": "w1",
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 1,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "running",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "error": {
+                "message": "sleep checkpoint failed",
+                "type": "IntegrityError"
+              },
+              "actor": null,
+              "reason": null
+            },
+            {
+              "id": "w2",
+              "task": "b",
+              "status": "finished",
+              "revision": 1,
+              "before": {
+                "attempts": 0,
+                "id": "b",
+                "invocation": null,
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "checkpoint": {
+                "attempts": 0,
+                "id": "b",
+                "invocation": null,
+                "phase": "finish",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 2,
+                "state_digest": "fcb9e468f37a902a30f40582f9c960e9f47990d1b0a6620ed6b8f7c9f8ce48be",
+                "status": "sleeping",
+                "until": 110.0,
+                "version": 1,
+                "workflow": "report"
+              },
+              "error": null,
+              "actor": null,
+              "reason": null
+            }
+          ],
+          "wake": {
+            "active": false,
+            "at": 110.0,
+            "blocked": [],
+            "recovery": [
+              "w1"
+            ]
+          },
+          "local": [],
+          "observations": {}
+        },
+        {
+          "title": "Recover only the matched stopped invocation",
+          "note": "a is ready with its original attempt count. No model request or callback ran here.",
+          "clock": 100.0,
+          "requests": 2,
+          "budget": {
+            "spent": 14,
+            "held": 0,
+            "uncertain": 0
+          },
+          "workers": 2,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "report",
+              "version": 1,
+              "phase": "calculate",
+              "state": {
+                "deadline": 110.0
+              },
+              "status": "ready",
+              "revision": 2,
+              "attempts": 1,
+              "replay_safe": true,
+              "until": null,
+              "result": null,
+              "invocation": null
+            },
+            {
+              "id": "b",
+              "workflow": "report",
+              "version": 1,
+              "phase": "finish",
+              "state": {
+                "answer": "42 samples"
+              },
+              "status": "sleeping",
+              "revision": 2,
+              "attempts": 0,
+              "replay_safe": true,
+              "until": 110.0,
+              "result": null,
+              "invocation": null
+            }
+          ],
+          "slots": [
+            {
+              "id": "w1",
+              "task": "a",
+              "status": "reconciled",
+              "revision": 2,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "checkpoint": {
+                "attempts": 1,
+                "id": "a",
+                "invocation": null,
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 2,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "error": {
+                "message": "sleep checkpoint failed",
+                "type": "IntegrityError"
+              },
+              "actor": "host",
+              "reason": "old worker joined"
+            },
+            {
+              "id": "w2",
+              "task": "b",
+              "status": "finished",
+              "revision": 1,
+              "before": {
+                "attempts": 0,
+                "id": "b",
+                "invocation": null,
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "checkpoint": {
+                "attempts": 0,
+                "id": "b",
+                "invocation": null,
+                "phase": "finish",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 2,
+                "state_digest": "fcb9e468f37a902a30f40582f9c960e9f47990d1b0a6620ed6b8f7c9f8ce48be",
+                "status": "sleeping",
+                "until": 110.0,
+                "version": 1,
+                "workflow": "report"
+              },
+              "error": null,
+              "actor": null,
+              "reason": null
+            }
+          ],
+          "wake": {
+            "active": true,
+            "at": 110.0,
+            "blocked": [],
+            "recovery": []
+          },
+          "local": [],
+          "observations": {}
+        },
+        {
+          "title": "Retry reuses the saved child answer",
+          "note": "Both tasks sleep until 110. No worker slot is held and model dispatches remain two.",
+          "clock": 100.0,
+          "requests": 2,
+          "budget": {
+            "spent": 14,
+            "held": 0,
+            "uncertain": 0
+          },
+          "workers": 2,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "report",
+              "version": 1,
+              "phase": "finish",
+              "state": {
+                "answer": "42 samples"
+              },
+              "status": "sleeping",
+              "revision": 4,
+              "attempts": 0,
+              "replay_safe": true,
+              "until": 110.0,
+              "result": null,
+              "invocation": null
+            },
+            {
+              "id": "b",
+              "workflow": "report",
+              "version": 1,
+              "phase": "finish",
+              "state": {
+                "answer": "42 samples"
+              },
+              "status": "sleeping",
+              "revision": 2,
+              "attempts": 0,
+              "replay_safe": true,
+              "until": 110.0,
+              "result": null,
+              "invocation": null
+            }
+          ],
+          "slots": [
+            {
+              "id": "w1",
+              "task": "a",
+              "status": "reconciled",
+              "revision": 2,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "checkpoint": {
+                "attempts": 1,
+                "id": "a",
+                "invocation": null,
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 2,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "error": {
+                "message": "sleep checkpoint failed",
+                "type": "IntegrityError"
+              },
+              "actor": "host",
+              "reason": "old worker joined"
+            },
+            {
+              "id": "w2",
+              "task": "b",
+              "status": "finished",
+              "revision": 1,
+              "before": {
+                "attempts": 0,
+                "id": "b",
+                "invocation": null,
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "checkpoint": {
+                "attempts": 0,
+                "id": "b",
+                "invocation": null,
+                "phase": "finish",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 2,
+                "state_digest": "fcb9e468f37a902a30f40582f9c960e9f47990d1b0a6620ed6b8f7c9f8ce48be",
+                "status": "sleeping",
+                "until": 110.0,
+                "version": 1,
+                "workflow": "report"
+              },
+              "error": null,
+              "actor": null,
+              "reason": null
+            },
+            {
+              "id": "w3",
+              "task": "a",
+              "status": "finished",
+              "revision": 1,
+              "before": {
+                "attempts": 1,
+                "id": "a",
+                "invocation": null,
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 2,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "checkpoint": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "finish",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 4,
+                "state_digest": "fcb9e468f37a902a30f40582f9c960e9f47990d1b0a6620ed6b8f7c9f8ce48be",
+                "status": "sleeping",
+                "until": 110.0,
+                "version": 1,
+                "workflow": "report"
+              },
+              "error": null,
+              "actor": null,
+              "reason": null
+            }
+          ],
+          "wake": {
+            "active": false,
+            "at": 110.0,
+            "blocked": [],
+            "recovery": []
+          },
+          "local": [
+            {
+              "id": "w3",
+              "done": true,
+              "cancelled": false,
+              "error": null
+            }
+          ],
+          "observations": {}
+        },
+        {
+          "title": "The injected clock reaches the saved deadline",
+          "note": "Both finish phases are now eligible. Reading wake did not start either one.",
+          "clock": 110.0,
+          "requests": 2,
+          "budget": {
+            "spent": 14,
+            "held": 0,
+            "uncertain": 0
+          },
+          "workers": 2,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "report",
+              "version": 1,
+              "phase": "finish",
+              "state": {
+                "answer": "42 samples"
+              },
+              "status": "sleeping",
+              "revision": 4,
+              "attempts": 0,
+              "replay_safe": true,
+              "until": 110.0,
+              "result": null,
+              "invocation": null
+            },
+            {
+              "id": "b",
+              "workflow": "report",
+              "version": 1,
+              "phase": "finish",
+              "state": {
+                "answer": "42 samples"
+              },
+              "status": "sleeping",
+              "revision": 2,
+              "attempts": 0,
+              "replay_safe": true,
+              "until": 110.0,
+              "result": null,
+              "invocation": null
+            }
+          ],
+          "slots": [
+            {
+              "id": "w1",
+              "task": "a",
+              "status": "reconciled",
+              "revision": 2,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "checkpoint": {
+                "attempts": 1,
+                "id": "a",
+                "invocation": null,
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 2,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "error": {
+                "message": "sleep checkpoint failed",
+                "type": "IntegrityError"
+              },
+              "actor": "host",
+              "reason": "old worker joined"
+            },
+            {
+              "id": "w2",
+              "task": "b",
+              "status": "finished",
+              "revision": 1,
+              "before": {
+                "attempts": 0,
+                "id": "b",
+                "invocation": null,
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "checkpoint": {
+                "attempts": 0,
+                "id": "b",
+                "invocation": null,
+                "phase": "finish",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 2,
+                "state_digest": "fcb9e468f37a902a30f40582f9c960e9f47990d1b0a6620ed6b8f7c9f8ce48be",
+                "status": "sleeping",
+                "until": 110.0,
+                "version": 1,
+                "workflow": "report"
+              },
+              "error": null,
+              "actor": null,
+              "reason": null
+            },
+            {
+              "id": "w3",
+              "task": "a",
+              "status": "finished",
+              "revision": 1,
+              "before": {
+                "attempts": 1,
+                "id": "a",
+                "invocation": null,
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 2,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "checkpoint": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "finish",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 4,
+                "state_digest": "fcb9e468f37a902a30f40582f9c960e9f47990d1b0a6620ed6b8f7c9f8ce48be",
+                "status": "sleeping",
+                "until": 110.0,
+                "version": 1,
+                "workflow": "report"
+              },
+              "error": null,
+              "actor": null,
+              "reason": null
+            }
+          ],
+          "wake": {
+            "active": true,
+            "at": null,
+            "blocked": [],
+            "recovery": []
+          },
+          "local": [
+            {
+              "id": "w3",
+              "done": true,
+              "cancelled": false,
+              "error": null
+            }
+          ],
+          "observations": {}
+        },
+        {
+          "title": "Finish from durable phase state",
+          "note": "The finish handlers consume stored answers. No extra model dispatch or token spend.",
+          "clock": 110.0,
+          "requests": 2,
+          "budget": {
+            "spent": 14,
+            "held": 0,
+            "uncertain": 0
+          },
+          "workers": 2,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "report",
+              "version": 1,
+              "phase": "finish",
+              "state": {
+                "answer": "42 samples"
+              },
+              "status": "completed",
+              "revision": 6,
+              "attempts": 1,
+              "replay_safe": true,
+              "until": null,
+              "result": "42 samples",
+              "invocation": null
+            },
+            {
+              "id": "b",
+              "workflow": "report",
+              "version": 1,
+              "phase": "finish",
+              "state": {
+                "answer": "42 samples"
+              },
+              "status": "completed",
+              "revision": 4,
+              "attempts": 1,
+              "replay_safe": true,
+              "until": null,
+              "result": "42 samples",
+              "invocation": null
+            }
+          ],
+          "slots": [
+            {
+              "id": "w1",
+              "task": "a",
+              "status": "reconciled",
+              "revision": 2,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "checkpoint": {
+                "attempts": 1,
+                "id": "a",
+                "invocation": null,
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 2,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "error": {
+                "message": "sleep checkpoint failed",
+                "type": "IntegrityError"
+              },
+              "actor": "host",
+              "reason": "old worker joined"
+            },
+            {
+              "id": "w2",
+              "task": "b",
+              "status": "finished",
+              "revision": 1,
+              "before": {
+                "attempts": 0,
+                "id": "b",
+                "invocation": null,
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "checkpoint": {
+                "attempts": 0,
+                "id": "b",
+                "invocation": null,
+                "phase": "finish",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 2,
+                "state_digest": "fcb9e468f37a902a30f40582f9c960e9f47990d1b0a6620ed6b8f7c9f8ce48be",
+                "status": "sleeping",
+                "until": 110.0,
+                "version": 1,
+                "workflow": "report"
+              },
+              "error": null,
+              "actor": null,
+              "reason": null
+            },
+            {
+              "id": "w3",
+              "task": "a",
+              "status": "finished",
+              "revision": 1,
+              "before": {
+                "attempts": 1,
+                "id": "a",
+                "invocation": null,
+                "phase": "calculate",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 2,
+                "state_digest": "36dc13079ba858a3ccf2db23dcd74b47577d451ad03a236d2ffc507f55b6bb69",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "checkpoint": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "finish",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 4,
+                "state_digest": "fcb9e468f37a902a30f40582f9c960e9f47990d1b0a6620ed6b8f7c9f8ce48be",
+                "status": "sleeping",
+                "until": 110.0,
+                "version": 1,
+                "workflow": "report"
+              },
+              "error": null,
+              "actor": null,
+              "reason": null
+            },
+            {
+              "id": "w4",
+              "task": "a",
+              "status": "finished",
+              "revision": 1,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "finish",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 4,
+                "state_digest": "fcb9e468f37a902a30f40582f9c960e9f47990d1b0a6620ed6b8f7c9f8ce48be",
+                "status": "sleeping",
+                "until": 110.0,
+                "version": 1,
+                "workflow": "report"
+              },
+              "checkpoint": {
+                "attempts": 1,
+                "id": "a",
+                "invocation": null,
+                "phase": "finish",
+                "replay_safe": true,
+                "result_digest": "c3830f5a60d62ee53944b0bfbbac65ecf961a82184bfeffd7d5b657ecd02af2a",
+                "revision": 6,
+                "state_digest": "fcb9e468f37a902a30f40582f9c960e9f47990d1b0a6620ed6b8f7c9f8ce48be",
+                "status": "completed",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "error": null,
+              "actor": null,
+              "reason": null
+            },
+            {
+              "id": "w5",
+              "task": "b",
+              "status": "finished",
+              "revision": 1,
+              "before": {
+                "attempts": 0,
+                "id": "b",
+                "invocation": null,
+                "phase": "finish",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 2,
+                "state_digest": "fcb9e468f37a902a30f40582f9c960e9f47990d1b0a6620ed6b8f7c9f8ce48be",
+                "status": "sleeping",
+                "until": 110.0,
+                "version": 1,
+                "workflow": "report"
+              },
+              "checkpoint": {
+                "attempts": 1,
+                "id": "b",
+                "invocation": null,
+                "phase": "finish",
+                "replay_safe": true,
+                "result_digest": "c3830f5a60d62ee53944b0bfbbac65ecf961a82184bfeffd7d5b657ecd02af2a",
+                "revision": 4,
+                "state_digest": "fcb9e468f37a902a30f40582f9c960e9f47990d1b0a6620ed6b8f7c9f8ce48be",
+                "status": "completed",
+                "until": null,
+                "version": 1,
+                "workflow": "report"
+              },
+              "error": null,
+              "actor": null,
+              "reason": null
+            }
+          ],
+          "wake": {
+            "active": false,
+            "at": null,
+            "blocked": [],
+            "recovery": []
+          },
+          "local": [
+            {
+              "id": "w4",
+              "done": true,
+              "cancelled": false,
+              "error": null
+            },
+            {
+              "id": "w5",
+              "done": true,
+              "cancelled": false,
+              "error": null
+            }
+          ],
+          "observations": {}
+        }
+      ]
+    },
+    {
+      "key": "receipt",
+      "title": "Task checkpoint survived; receipt missing",
+      "question": "Should an active slot make us rerun a completed phase?",
+      "answer": "reconcile",
+      "explanation": "Read the task checkpoint, settle the stopped slot and preserve the known result.",
+      "frames": [
+        {
+          "title": "Task completed; scheduler receipt failed",
+          "note": "The phase result is durable. The active reservation still blocks new dispatch.",
+          "clock": 100.0,
+          "requests": 0,
+          "budget": null,
+          "workers": 1,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "lesson",
+              "version": 1,
+              "phase": "run",
+              "state": {},
+              "status": "completed",
+              "revision": 2,
+              "attempts": 1,
+              "replay_safe": true,
+              "until": null,
+              "result": 42,
+              "invocation": null
+            }
+          ],
+          "slots": [
+            {
+              "id": "w1",
+              "task": "a",
+              "status": "active",
+              "revision": 0,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "checkpoint": null,
+              "error": null,
+              "actor": null,
+              "reason": null
+            }
+          ],
+          "wake": {
+            "active": false,
+            "at": null,
+            "blocked": [],
+            "recovery": [
+              "w1"
+            ]
+          },
+          "local": [
+            {
+              "id": "w1",
+              "done": true,
+              "cancelled": false,
+              "error": {
+                "type": "IntegrityError",
+                "message": "receipt failed"
+              }
+            }
+          ],
+          "observations": {
+            "effects": [
+              "a"
+            ]
+          }
+        },
+        {
+          "title": "Collect the known terminal checkpoint",
+          "note": "No callback replay. The task is completed and the stale slot is reconciled.",
+          "clock": 100.0,
+          "requests": 0,
+          "budget": null,
+          "workers": 1,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "lesson",
+              "version": 1,
+              "phase": "run",
+              "state": {},
+              "status": "completed",
+              "revision": 2,
+              "attempts": 1,
+              "replay_safe": true,
+              "until": null,
+              "result": 42,
+              "invocation": null
+            }
+          ],
+          "slots": [
+            {
+              "id": "w1",
+              "task": "a",
+              "status": "reconciled",
+              "revision": 1,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "checkpoint": {
+                "attempts": 1,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": true,
+                "result_digest": "73475cb40a568e8da8a045ced110137e159f890ac4da883b6b17dc651b3a8049",
+                "revision": 2,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "completed",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "error": null,
+              "actor": "host",
+              "reason": "worker joined; task result durable"
+            }
+          ],
+          "wake": {
+            "active": false,
+            "at": null,
+            "blocked": [],
+            "recovery": []
+          },
+          "local": [
+            {
+              "id": "w1",
+              "done": true,
+              "cancelled": false,
+              "error": {
+                "type": "IntegrityError",
+                "message": "receipt failed"
+              }
+            }
+          ],
+          "observations": {
+            "effects": [
+              "a"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "unsafe",
+      "title": "An effect happened without a phase result",
+      "question": "Can a free worker slot grant replay consent?",
+      "answer": "hold",
+      "explanation": "Worker capacity and effect/replay authority belong to different records.",
+      "frames": [
+        {
+          "title": "The worker ended after an unsafe effect",
+          "note": "The local worker is finished; the task checkpoint still says running.",
+          "clock": 100.0,
+          "requests": 0,
+          "budget": null,
+          "workers": 1,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "lesson",
+              "version": 1,
+              "phase": "run",
+              "state": {},
+              "status": "running",
+              "revision": 1,
+              "attempts": 1,
+              "replay_safe": false,
+              "until": null,
+              "result": null,
+              "invocation": "w1"
+            }
+          ],
+          "slots": [
+            {
+              "id": "w1",
+              "task": "a",
+              "status": "finished",
+              "revision": 1,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": false,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "checkpoint": {
+                "attempts": 1,
+                "id": "a",
+                "invocation": "w1",
+                "phase": "run",
+                "replay_safe": false,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 1,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "running",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "error": {
+                "message": "fixture effect happened; phase result missing",
+                "type": "OSError"
+              },
+              "actor": null,
+              "reason": null
+            }
+          ],
+          "wake": {
+            "active": false,
+            "at": null,
+            "blocked": [],
+            "recovery": [
+              "w1"
+            ]
+          },
+          "local": [
+            {
+              "id": "w1",
+              "done": true,
+              "cancelled": false,
+              "error": {
+                "type": "OSError",
+                "message": "fixture effect happened; phase result missing"
+              }
+            }
+          ],
+          "observations": {
+            "effects": [
+              "a"
+            ]
+          }
+        },
+        {
+          "title": "Original replay consent was absent",
+          "note": "The task becomes uncertain. No lease or free worker slot can authorize repetition.",
+          "clock": 100.0,
+          "requests": 0,
+          "budget": null,
+          "workers": 1,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "lesson",
+              "version": 1,
+              "phase": "run",
+              "state": {},
+              "status": "uncertain",
+              "revision": 2,
+              "attempts": 1,
+              "replay_safe": false,
+              "until": null,
+              "result": null,
+              "invocation": null
+            }
+          ],
+          "slots": [
+            {
+              "id": "w1",
+              "task": "a",
+              "status": "reconciled",
+              "revision": 2,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": false,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "checkpoint": {
+                "attempts": 1,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": false,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 2,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "uncertain",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "error": {
+                "message": "fixture effect happened; phase result missing",
+                "type": "OSError"
+              },
+              "actor": "host",
+              "reason": "worker ended"
+            }
+          ],
+          "wake": {
+            "active": false,
+            "at": null,
+            "blocked": [
+              {
+                "task": "a",
+                "reason": "uncertain"
+              }
+            ],
+            "recovery": []
+          },
+          "local": [
+            {
+              "id": "w1",
+              "done": true,
+              "cancelled": false,
+              "error": {
+                "type": "OSError",
+                "message": "fixture effect happened; phase result missing"
+              }
+            }
+          ],
+          "observations": {
+            "effects": [
+              "a"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "cancel",
+      "title": "A cancelled phase still has a live worker",
+      "question": "Can cancellation alone release the occupied slot?",
+      "answer": "hold",
+      "explanation": "Commit cancellation, signal, then retain capacity until the actual worker ends.",
+      "frames": [
+        {
+          "title": "The phase owns a live worker",
+          "note": "The task-side token binds this source running claim.",
+          "clock": 100.0,
+          "requests": 0,
+          "budget": null,
+          "workers": 1,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "lesson",
+              "version": 1,
+              "phase": "run",
+              "state": {},
+              "status": "running",
+              "revision": 1,
+              "attempts": 1,
+              "replay_safe": true,
+              "until": null,
+              "result": null,
+              "invocation": "w1"
+            }
+          ],
+          "slots": [
+            {
+              "id": "w1",
+              "task": "a",
+              "status": "active",
+              "revision": 0,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "checkpoint": null,
+              "error": null,
+              "actor": null,
+              "reason": null
+            }
+          ],
+          "wake": {
+            "active": true,
+            "at": null,
+            "blocked": [],
+            "recovery": []
+          },
+          "local": [
+            {
+              "id": "w1",
+              "done": false,
+              "cancelled": false,
+              "error": null
+            }
+          ],
+          "observations": {
+            "effects": [
+              "a"
+            ]
+          }
+        },
+        {
+          "title": "Cancellation committed before signalling",
+          "note": "The task is cancelled, but the handler is still live and retains its worker slot.",
+          "clock": 100.0,
+          "requests": 0,
+          "budget": null,
+          "workers": 1,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "lesson",
+              "version": 1,
+              "phase": "run",
+              "state": {},
+              "status": "cancelled",
+              "revision": 2,
+              "attempts": 1,
+              "replay_safe": true,
+              "until": null,
+              "result": null,
+              "invocation": null
+            }
+          ],
+          "slots": [
+            {
+              "id": "w1",
+              "task": "a",
+              "status": "active",
+              "revision": 0,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "checkpoint": null,
+              "error": null,
+              "actor": null,
+              "reason": null
+            }
+          ],
+          "wake": {
+            "active": true,
+            "at": null,
+            "blocked": [],
+            "recovery": []
+          },
+          "local": [
+            {
+              "id": "w1",
+              "done": false,
+              "cancelled": false,
+              "error": null
+            }
+          ],
+          "observations": {
+            "effects": [
+              "a"
+            ]
+          }
+        },
+        {
+          "title": "The actual worker has now ended",
+          "note": "Its late checkpoint cannot overwrite cancellation. The physical slot is released.",
+          "clock": 100.0,
+          "requests": 0,
+          "budget": null,
+          "workers": 1,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "lesson",
+              "version": 1,
+              "phase": "run",
+              "state": {},
+              "status": "cancelled",
+              "revision": 2,
+              "attempts": 1,
+              "replay_safe": true,
+              "until": null,
+              "result": null,
+              "invocation": null
+            }
+          ],
+          "slots": [
+            {
+              "id": "w1",
+              "task": "a",
+              "status": "finished",
+              "revision": 1,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "checkpoint": {
+                "attempts": 1,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 2,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "cancelled",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "error": {
+                "message": "stale task revision",
+                "type": "ValueError"
+              },
+              "actor": null,
+              "reason": null
+            }
+          ],
+          "wake": {
+            "active": false,
+            "at": null,
+            "blocked": [],
+            "recovery": []
+          },
+          "local": [
+            {
+              "id": "w1",
+              "done": true,
+              "cancelled": false,
+              "error": {
+                "type": "ValueError",
+                "message": "stale task revision"
+              }
+            }
+          ],
+          "observations": {
+            "effects": [
+              "a"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "foreign",
+      "title": "Another caller owns the running phase",
+      "question": "Does revision+1 prove this reservation owns the phase?",
+      "answer": "hold",
+      "explanation": "Only the task-side invocation token identifies this scheduler’s own claim.",
+      "frames": [
+        {
+          "title": "Another caller claimed the same phase first",
+          "note": "The scheduled worker failed its revision check. The source token is external.",
+          "clock": 100.0,
+          "requests": 0,
+          "budget": null,
+          "workers": 1,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "lesson",
+              "version": 1,
+              "phase": "run",
+              "state": {},
+              "status": "running",
+              "revision": 1,
+              "attempts": 1,
+              "replay_safe": true,
+              "until": null,
+              "result": null,
+              "invocation": "external"
+            }
+          ],
+          "slots": [
+            {
+              "id": "w1",
+              "task": "a",
+              "status": "finished",
+              "revision": 1,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "checkpoint": {
+                "attempts": 1,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 1,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "running",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "error": {
+                "message": "task dispatch requires the reserved revision",
+                "type": "ValueError"
+              },
+              "actor": null,
+              "reason": null
+            }
+          ],
+          "wake": {
+            "active": false,
+            "at": null,
+            "blocked": [
+              {
+                "task": "a",
+                "reason": "unowned_running"
+              }
+            ],
+            "recovery": []
+          },
+          "local": [
+            {
+              "id": "w1",
+              "done": true,
+              "cancelled": false,
+              "error": {
+                "type": "ValueError",
+                "message": "task dispatch requires the reserved revision"
+              }
+            }
+          ],
+          "observations": {
+            "effects": [
+              "a"
+            ],
+            "external_live": true
+          }
+        },
+        {
+          "title": "Settle only the stopped scheduled reservation",
+          "note": "The external invocation remains running. Matching revision+1 is no ownership proof.",
+          "clock": 100.0,
+          "requests": 0,
+          "budget": null,
+          "workers": 1,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "lesson",
+              "version": 1,
+              "phase": "run",
+              "state": {},
+              "status": "running",
+              "revision": 1,
+              "attempts": 1,
+              "replay_safe": true,
+              "until": null,
+              "result": null,
+              "invocation": "external"
+            }
+          ],
+          "slots": [
+            {
+              "id": "w1",
+              "task": "a",
+              "status": "reconciled",
+              "revision": 2,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "checkpoint": {
+                "attempts": 1,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 1,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "running",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "error": {
+                "message": "task dispatch requires the reserved revision",
+                "type": "ValueError"
+              },
+              "actor": "host",
+              "reason": "scheduled invocation joined"
+            }
+          ],
+          "wake": {
+            "active": false,
+            "at": null,
+            "blocked": [
+              {
+                "task": "a",
+                "reason": "unowned_running"
+              }
+            ],
+            "recovery": []
+          },
+          "local": [
+            {
+              "id": "w1",
+              "done": true,
+              "cancelled": false,
+              "error": {
+                "type": "ValueError",
+                "message": "task dispatch requires the reserved revision"
+              }
+            }
+          ],
+          "observations": {
+            "effects": [
+              "a"
+            ],
+            "external_live": true
+          }
+        },
+        {
+          "title": "The external owner commits normally",
+          "note": "Reconciliation did not fence or replay the other caller’s phase.",
+          "clock": 100.0,
+          "requests": 0,
+          "budget": null,
+          "workers": 1,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "lesson",
+              "version": 1,
+              "phase": "run",
+              "state": {},
+              "status": "completed",
+              "revision": 2,
+              "attempts": 1,
+              "replay_safe": true,
+              "until": null,
+              "result": 42,
+              "invocation": null
+            }
+          ],
+          "slots": [
+            {
+              "id": "w1",
+              "task": "a",
+              "status": "reconciled",
+              "revision": 2,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "checkpoint": {
+                "attempts": 1,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 1,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "running",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "error": {
+                "message": "task dispatch requires the reserved revision",
+                "type": "ValueError"
+              },
+              "actor": "host",
+              "reason": "scheduled invocation joined"
+            }
+          ],
+          "wake": {
+            "active": false,
+            "at": null,
+            "blocked": [],
+            "recovery": []
+          },
+          "local": [
+            {
+              "id": "w1",
+              "done": true,
+              "cancelled": false,
+              "error": {
+                "type": "ValueError",
+                "message": "task dispatch requires the reserved revision"
+              }
+            }
+          ],
+          "observations": {
+            "effects": [
+              "a"
+            ],
+            "external_live": false
+          }
+        }
+      ]
+    },
+    {
+      "key": "missing",
+      "title": "A workflow definition is missing",
+      "question": "May poll run a phase without its installed definition?",
+      "answer": "hold",
+      "explanation": "Report a blocked definition without reserving a worker.",
+      "frames": [
+        {
+          "title": "No matching workflow is installed",
+          "note": "The task is blocked. No worker reservation is created.",
+          "clock": 100.0,
+          "requests": 0,
+          "budget": null,
+          "workers": 1,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "lesson",
+              "version": 1,
+              "phase": "run",
+              "state": {},
+              "status": "ready",
+              "revision": 0,
+              "attempts": 0,
+              "replay_safe": true,
+              "until": null,
+              "result": null,
+              "invocation": null
+            }
+          ],
+          "slots": [],
+          "wake": {
+            "active": false,
+            "at": null,
+            "blocked": [
+              {
+                "task": "a",
+                "reason": "missing_workflow"
+              }
+            ],
+            "recovery": []
+          },
+          "local": [],
+          "observations": {
+            "effects": []
+          }
+        },
+        {
+          "title": "The matching definition is installed",
+          "note": "An explicit poll can now invoke that exact phase.",
+          "clock": 100.0,
+          "requests": 0,
+          "budget": null,
+          "workers": 1,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "lesson",
+              "version": 1,
+              "phase": "run",
+              "state": {},
+              "status": "completed",
+              "revision": 2,
+              "attempts": 1,
+              "replay_safe": true,
+              "until": null,
+              "result": 42,
+              "invocation": null
+            }
+          ],
+          "slots": [
+            {
+              "id": "w1",
+              "task": "a",
+              "status": "finished",
+              "revision": 1,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "checkpoint": {
+                "attempts": 1,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": true,
+                "result_digest": "73475cb40a568e8da8a045ced110137e159f890ac4da883b6b17dc651b3a8049",
+                "revision": 2,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "completed",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "error": null,
+              "actor": null,
+              "reason": null
+            }
+          ],
+          "wake": {
+            "active": false,
+            "at": null,
+            "blocked": [],
+            "recovery": []
+          },
+          "local": [
+            {
+              "id": "w1",
+              "done": true,
+              "cancelled": false,
+              "error": null
+            }
+          ],
+          "observations": {
+            "effects": [
+              "a"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "reservation",
+      "title": "Reserved before executor submission failed",
+      "question": "May a new host simply forget that reservation?",
+      "answer": "reconcile",
+      "explanation": "Reconcile the stopped dispatch and its unchanged source checkpoint first.",
+      "frames": [
+        {
+          "title": "Reservation committed; executor submit failed",
+          "note": "The task is still ready. This active reservation has no local Future.",
+          "clock": 100.0,
+          "requests": 0,
+          "budget": null,
+          "workers": 1,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "lesson",
+              "version": 1,
+              "phase": "run",
+              "state": {},
+              "status": "ready",
+              "revision": 0,
+              "attempts": 0,
+              "replay_safe": true,
+              "until": null,
+              "result": null,
+              "invocation": null
+            }
+          ],
+          "slots": [
+            {
+              "id": "w1",
+              "task": "a",
+              "status": "active",
+              "revision": 0,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "checkpoint": null,
+              "error": null,
+              "actor": null,
+              "reason": null
+            }
+          ],
+          "wake": {
+            "active": false,
+            "at": null,
+            "blocked": [],
+            "recovery": [
+              "w1"
+            ]
+          },
+          "local": [],
+          "observations": {
+            "effects": []
+          }
+        },
+        {
+          "title": "Reconcile before a new dispatch",
+          "note": "Release the stopped reservation, then run the phase once.",
+          "clock": 100.0,
+          "requests": 0,
+          "budget": null,
+          "workers": 1,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "lesson",
+              "version": 1,
+              "phase": "run",
+              "state": {},
+              "status": "completed",
+              "revision": 2,
+              "attempts": 1,
+              "replay_safe": true,
+              "until": null,
+              "result": 42,
+              "invocation": null
+            }
+          ],
+          "slots": [
+            {
+              "id": "w1",
+              "task": "a",
+              "status": "reconciled",
+              "revision": 1,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "checkpoint": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "error": null,
+              "actor": "host",
+              "reason": "dispatch invocation ended"
+            },
+            {
+              "id": "w2",
+              "task": "a",
+              "status": "finished",
+              "revision": 1,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "checkpoint": {
+                "attempts": 1,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": true,
+                "result_digest": "73475cb40a568e8da8a045ced110137e159f890ac4da883b6b17dc651b3a8049",
+                "revision": 2,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "completed",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "error": null,
+              "actor": null,
+              "reason": null
+            }
+          ],
+          "wake": {
+            "active": false,
+            "at": null,
+            "blocked": [],
+            "recovery": []
+          },
+          "local": [
+            {
+              "id": "w2",
+              "done": true,
+              "cancelled": false,
+              "error": null
+            }
+          ],
+          "observations": {
+            "effects": [
+              "a"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "early",
+      "title": "An early wakeup arrives",
+      "question": "Should a sleeping phase run before its persisted deadline?",
+      "answer": "wait",
+      "explanation": "A poll checks the injected clock; an early wake does not move the deadline.",
+      "frames": [
+        {
+          "title": "The deadline is still in the future",
+          "note": "wake reports 110. The sleeping task consumes no active worker slot.",
+          "clock": 100.0,
+          "requests": 0,
+          "budget": null,
+          "workers": 1,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "lesson",
+              "version": 1,
+              "phase": "finish",
+              "state": {},
+              "status": "sleeping",
+              "revision": 2,
+              "attempts": 0,
+              "replay_safe": true,
+              "until": 110.0,
+              "result": null,
+              "invocation": null
+            }
+          ],
+          "slots": [
+            {
+              "id": "w1",
+              "task": "a",
+              "status": "finished",
+              "revision": 1,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "checkpoint": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "finish",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 2,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "sleeping",
+                "until": 110.0,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "error": null,
+              "actor": null,
+              "reason": null
+            }
+          ],
+          "wake": {
+            "active": false,
+            "at": 110.0,
+            "blocked": [],
+            "recovery": []
+          },
+          "local": [
+            {
+              "id": "w1",
+              "done": true,
+              "cancelled": false,
+              "error": null
+            }
+          ],
+          "observations": {
+            "effects": [
+              "a"
+            ]
+          }
+        },
+        {
+          "title": "An early poll does no work",
+          "note": "Clock 100 is before the durable deadline. The phase stays asleep.",
+          "clock": 100.0,
+          "requests": 0,
+          "budget": null,
+          "workers": 1,
+          "tasks": [
+            {
+              "id": "a",
+              "workflow": "lesson",
+              "version": 1,
+              "phase": "finish",
+              "state": {},
+              "status": "sleeping",
+              "revision": 2,
+              "attempts": 0,
+              "replay_safe": true,
+              "until": 110.0,
+              "result": null,
+              "invocation": null
+            }
+          ],
+          "slots": [
+            {
+              "id": "w1",
+              "task": "a",
+              "status": "finished",
+              "revision": 1,
+              "before": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "run",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 0,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "ready",
+                "until": null,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "checkpoint": {
+                "attempts": 0,
+                "id": "a",
+                "invocation": null,
+                "phase": "finish",
+                "replay_safe": true,
+                "result_digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "revision": 2,
+                "state_digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+                "status": "sleeping",
+                "until": 110.0,
+                "version": 1,
+                "workflow": "lesson"
+              },
+              "error": null,
+              "actor": null,
+              "reason": null
+            }
+          ],
+          "wake": {
+            "active": false,
+            "at": 110.0,
+            "blocked": [],
+            "recovery": []
+          },
+          "local": [],
+          "observations": {
+            "effects": [
+              "a"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

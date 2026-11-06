@@ -1,5 +1,10 @@
 # Session reference
 
+An Agent run may supply `inbox=...` to replace its configured inbox for that run.
+Bind acknowledgment to the same actual durable Session that stores the run;
+copied or unsaved history is insufficient delivery evidence. Owned descendants
+use an inbox factory on their ChildJournal activation; see [child-tree ownership](child-tree.md).
+
 An admitted user request can use the stored `input` role, with explicit queue,
 request and mode identity. It starts a user turn and projects as an ordinary
 provider user message, stripping admission fields. Unlike `notice` and
@@ -283,6 +288,12 @@ Compaction appends a marker to the full session history:
 ```json
 {"role": "compaction", "summary": "...", "keep": 4}
 ```
+
+[Durable summary publication](compaction-jobs.md) additionally binds a marker to
+its frozen job through typed `receipt` metadata. SQLiteSession, DurableSession
+and BranchSession can atomically commit that marker and its source disposition.
+This optional persistent protocol is separate from the transient automatic
+background-summary integration; JSONSession has no durable publication identity.
 
 `keep` counts the non-marker messages immediately before this marker that are
 still sent; they start at a user message, or at an assistant message when the

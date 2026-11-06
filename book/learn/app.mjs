@@ -252,6 +252,14 @@ const EXPERIMENTS = [
   ["interactive-inputs", "Input", "When can a new instruction take effect?"],
   ["swarm-dispatch", "Dispatch", "The artifact survived. Must the model run again?"],
   ["swarm-recovery", "Ownership", "Can a replaced worker still publish?"],
+  ["child-tree", "Descendants", "Who still owns the child after restart?"],
+  ["response-records", "Responses", "Which model output survived the failed save?"],
+  ["model-steps", "Model steps", "Where does a cold workflow resume?"],
+  ["context-recovery", "Context", "Which decision survived restart?"],
+  ["phase-scheduler", "Scheduler", "Who owns the phase after restart?"],
+  ["compaction-jobs", "Summaries", "The source committed. Why is the job still running?"],
+  ["automatic-summaries", "Automatic summaries", "Keep answering. What must survive?"],
+  ["dependency-waits", "Dependencies", "Two children. One worker. Now what?"],
 ];
 
 function home() {
@@ -272,6 +280,7 @@ function home() {
           Trace the interfaces, follow the feedback, and understand who owns each decision.<br />Then change a condition
           and test your prediction.
         </p>
+
         <div class="path-choice" role="group" aria-label="Choose a learning route">
           ${[
             ["core", "Core route", `${core.length} questions · recommended first`],

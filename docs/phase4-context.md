@@ -170,7 +170,11 @@ refused is compacted at once, the wait this option avoids. Runs with
 `compact_after_run=False`, which subagents and evaluation trials use on a session nothing keeps, compact as
 without the option, so that no summary is paid for and dropped. A summary's
 usage is reported on the run that stores or discards it, which can be a later
-run than the one that started it.
+run than the one that started it. The optional
+[durable summary adapter](reference/automatic-durable-summaries.md) retains
+its frozen jobs beyond that Session's lifetime, so background work during
+`compact_after_run=False` runs is supported there too. That flag still skips
+the final compaction check. The default transient mode keeps the behavior above.
 
 Between runs nothing stores a finished summary on its own: the agent is a
 library, and only the thread that uses the session may write to it. Call
@@ -309,6 +313,21 @@ known-response recovery, cancellation, input budgets and independent accounting.
 - Failed or unhelpful linear compactions leave the previous context unchanged. They are
   not retried before later model requests at the same window in that run; the
   independent post-run check may try again.
+
+## Which context decision survives a restart?
+
+A saved answer does not record whether its runtime was using a prefix summary,
+falling back to a transcript or skipping an unhelpful summary at that window.
+The [context recovery reference](reference/context-recovery.md) adds opt-in
+foreground checkpoints to durable child inputs. Example 42 kills an actual
+SQLite write after the transcript arrives, reopens its exact fallback stage and
+finishes with one prefix dispatch, one transcript dispatch and three page reads.
+The accepted input retains its remaining generation turns. Current request
+policy and provider windows are revalidated; unknown usage remains independent.
+
+Open the [recovery experiment](../book/learn/context-recovery.html) to predict
+which summary stage resumes and inspect the separate durable stores. Then change
+the current request policy or provider window and explain why restore holds.
 
 See the [session reference](reference/sessions.md) for validation, storage
 formats, recovery and compaction rules. Read [session.py](../agent/context/session.py),
