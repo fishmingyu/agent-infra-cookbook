@@ -18,7 +18,8 @@ route. Direct links and progress use stable question ids.
 
 Each question has an engineering figure, an experiment diagram that responds to
 the controls, and a three-state mechanism explanation. The home page maps the
-whole runtime and pins each question to its component; lessons use
+whole runtime, pins each question to its component and lists the standalone
+experiments, each testing one contract on its own page; lessons use
 architectures, sequences, lifetimes, dependency graphs, state projections and
 evidence charts. Figures follow the page's light or dark theme, carry their own
 legend and support expansion, zoom and SVG export.

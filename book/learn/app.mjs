@@ -244,6 +244,24 @@ function sidebar() {
   </aside>`;
 }
 
+// Standalone pages in book/learn, each testing one runtime contract: [page, lab, question].
+const EXPERIMENTS = [
+  ["shared-budget", "Shared budget", "Can two workers spend the same tokens?"],
+  ["decision-calibration", "Probability", "Can a stricter router make more mistakes?"],
+  ["branch-context", "Branches", "Which history changes when a saved handoff arrives late?"],
+  ["interactive-inputs", "Input", "When can a new instruction take effect?"],
+  ["swarm-dispatch", "Dispatch", "The artifact survived. Must the model run again?"],
+  ["swarm-recovery", "Ownership", "Can a replaced worker still publish?"],
+  ["child-tree", "Descendants", "Who still owns the child after restart?"],
+  ["response-records", "Responses", "Which model output survived the failed save?"],
+  ["model-steps", "Model steps", "Where does a cold workflow resume?"],
+  ["context-recovery", "Context", "Which decision survived restart?"],
+  ["phase-scheduler", "Scheduler", "Who owns the phase after restart?"],
+  ["compaction-jobs", "Summaries", "The source committed. Why is the job still running?"],
+  ["automatic-summaries", "Automatic summaries", "Keep answering. What must survive?"],
+  ["dependency-waits", "Dependencies", "Two children. One worker. Now what?"],
+];
+
 function home() {
   const { completed, total } = pathProgress(lessons, progress);
   const resume = resumeLesson(lessons, progress);
@@ -262,18 +280,7 @@ function home() {
           Trace the interfaces, follow the feedback, and understand who owns each decision.<br />Then change a condition
           and test your prediction.
         </p>
-        <p><a href="learn/shared-budget.html">New experiment: can two workers spend the same tokens? →</a></p>
-        <p><a href="learn/decision-calibration.html">Probability lab: can a stricter router make more mistakes? →</a></p>
-        <p><a href="learn/branch-context.html">Branch lab: which history changes when a saved handoff arrives late? →</a><br>
-          <a href="learn/interactive-inputs.html">Input lab: when can a new instruction take effect? →</a></p>
-        <p><a href="learn/swarm-dispatch.html">Dispatch lab: the artifact survived — must the model run again? →</a><br>
-          <a href="learn/swarm-recovery.html">Ownership lab: can a replaced worker still publish? →</a></p>
-        <p><a href="learn/model-steps.html">Model lab: where does a cold workflow resume? →</a><br>
-          <a href="learn/context-recovery.html">Context lab: which decision survived restart? →</a></p>
-        <p><a href="learn/phase-scheduler.html">Scheduler lab: who owns the phase after restart? →</a></p>
-        <p><a href="learn/compaction-jobs.html">Summary lab: the source committed — why is the job still running? →</a></p>
-        <p><a href="learn/automatic-summaries.html">Runtime lab: keep answering — what must survive? →</a></p>
-        <p><a href="learn/dependency-waits.html">Dependency lab: two children, one worker — now what? →</a></p>
+
         <div class="path-choice" role="group" aria-label="Choose a learning route">
           ${[
             ["core", "Core route", `${core.length} questions · recommended first`],
@@ -320,6 +327,18 @@ function home() {
         the assistant.
         <a href="docs/learning-path.html">Routes and reference map ${icon("arrow")}</a>
       </p>
+    </section>
+    <section class="experiments" aria-labelledby="experiments-title">
+      <h2 id="experiments-title">Experiments on one contract</h2>
+      <p>Each runs on its own page: predict, change a condition, then read the recorded evidence.</p>
+      <ul class="experiment-list">
+        ${EXPERIMENTS.map(
+          ([page, lab, question]) =>
+            html`<li>
+              <a href="learn/${page}.html"><span>${lab}</span><strong>${question}</strong>${icon("arrow")}</a>
+            </li>`,
+        ).join("")}
+      </ul>
     </section>
     <section class="path-section" aria-labelledby="path-title">
       <div class="section-heading">
