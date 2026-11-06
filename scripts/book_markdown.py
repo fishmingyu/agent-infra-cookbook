@@ -76,7 +76,7 @@ def inline(text: str, link: Callable[[str], str]) -> str:
                 body = body[1:-1]
             out.append(f"<code>{escape(body)}</code>")
         elif m["image"]:
-            out.append(f'<img src="{html.escape(link(m["src"]))}" alt="{html.escape(m["alt"])}">')
+            out.append(f'<img src="{html.escape(link(m["src"]))}" alt="{html.escape(plain(inline(m["alt"], link)))}">')
         elif m["link"]:
             out.append(f'<a href="{html.escape(link(m["url"]))}">{inline(m["label"], link)}</a>')
         elif m["strong"]:

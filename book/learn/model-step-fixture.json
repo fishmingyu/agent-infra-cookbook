@@ -1,0 +1,2221 @@
+{
+  "version": 1,
+  "source": "public offline Python journals; authored replies and failure points",
+  "cases": [
+    {
+      "key": "automatic",
+      "title": "Find the last answer automatically",
+      "answer": "reuse",
+      "question": "The tool batch is committed and the old invocation ended. What should resume reuse?",
+      "frames": [
+        {
+          "title": "Last model-step write failed",
+          "note": "The tool batch survived. The final body is complete, but its logical step is still active.",
+          "calls": 2,
+          "effects": 1,
+          "child_state": "active",
+          "error": null,
+          "history_point": [
+            "user",
+            "assistant",
+            "tool"
+          ],
+          "outcome_history": null,
+          "budget": {
+            "spent": 14,
+            "held": 0,
+            "uncertain": 0
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "1c1ccc7d11a0",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "known",
+              "revision": 1,
+              "retry_kind": null,
+              "response": "r1",
+              "request": {
+                "messages": [
+                  {
+                    "content": "Measure samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "offline-model-steps",
+                "stream": false,
+                "tools": [
+                  {
+                    "function": {
+                      "description": "Measure samples",
+                      "name": "measure",
+                      "parameters": {}
+                    },
+                    "type": "function"
+                  }
+                ]
+              },
+              "target": "offline fixture",
+              "policy": "measure-v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            },
+            {
+              "id": "s2",
+              "input": 1,
+              "purpose": "generation",
+              "point": "2e18dbc6253d",
+              "history": [
+                "user",
+                "assistant",
+                "tool"
+              ],
+              "ordinal": 1,
+              "state": "active",
+              "revision": 0,
+              "retry_kind": null,
+              "response": null,
+              "request": {
+                "messages": [
+                  {
+                    "content": "Measure samples",
+                    "role": "user"
+                  },
+                  {
+                    "content": null,
+                    "role": "assistant",
+                    "tool_calls": [
+                      {
+                        "function": {
+                          "arguments": "{}",
+                          "name": "measure"
+                        },
+                        "id": "measure-1",
+                        "type": "function"
+                      }
+                    ]
+                  },
+                  {
+                    "content": "{\"samples\": 42}",
+                    "role": "tool",
+                    "tool_call_id": "measure-1"
+                  }
+                ],
+                "model": "offline-model-steps",
+                "stream": false,
+                "tools": [
+                  {
+                    "function": {
+                      "description": "Measure samples",
+                      "name": "measure",
+                      "parameters": {}
+                    },
+                    "type": "function"
+                  }
+                ]
+              },
+              "target": "offline fixture",
+              "policy": "measure-v1",
+              "attempts": [
+                {
+                  "id": "s2.a1",
+                  "state": "linked",
+                  "response": "r2"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-model-steps\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": null, \"tool_calls\": [{\"id\": \"measure-1\", \"type\": \"function\", \"function\": {\"name\": \"measure\", \"arguments\": \"{}\"}}]}, \"finish_reason\": \"tool_calls\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            },
+            {
+              "id": "r2",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-model-steps\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"Measured 42 samples.\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            }
+          ]
+        },
+        {
+          "title": "The stopped input is reconciled",
+          "note": "The reserved physical identity selects the final response; no host-selected response id.",
+          "calls": 2,
+          "effects": 1,
+          "child_state": "queued",
+          "error": null,
+          "history_point": [
+            "user",
+            "assistant",
+            "tool"
+          ],
+          "outcome_history": null,
+          "budget": {
+            "spent": 14,
+            "held": 0,
+            "uncertain": 0
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "1c1ccc7d11a0",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "known",
+              "revision": 1,
+              "retry_kind": null,
+              "response": "r1",
+              "request": {
+                "messages": [
+                  {
+                    "content": "Measure samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "offline-model-steps",
+                "stream": false,
+                "tools": [
+                  {
+                    "function": {
+                      "description": "Measure samples",
+                      "name": "measure",
+                      "parameters": {}
+                    },
+                    "type": "function"
+                  }
+                ]
+              },
+              "target": "offline fixture",
+              "policy": "measure-v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            },
+            {
+              "id": "s2",
+              "input": 1,
+              "purpose": "generation",
+              "point": "2e18dbc6253d",
+              "history": [
+                "user",
+                "assistant",
+                "tool"
+              ],
+              "ordinal": 1,
+              "state": "known",
+              "revision": 1,
+              "retry_kind": null,
+              "response": "r2",
+              "request": {
+                "messages": [
+                  {
+                    "content": "Measure samples",
+                    "role": "user"
+                  },
+                  {
+                    "content": null,
+                    "role": "assistant",
+                    "tool_calls": [
+                      {
+                        "function": {
+                          "arguments": "{}",
+                          "name": "measure"
+                        },
+                        "id": "measure-1",
+                        "type": "function"
+                      }
+                    ]
+                  },
+                  {
+                    "content": "{\"samples\": 42}",
+                    "role": "tool",
+                    "tool_call_id": "measure-1"
+                  }
+                ],
+                "model": "offline-model-steps",
+                "stream": false,
+                "tools": [
+                  {
+                    "function": {
+                      "description": "Measure samples",
+                      "name": "measure",
+                      "parameters": {}
+                    },
+                    "type": "function"
+                  }
+                ]
+              },
+              "target": "offline fixture",
+              "policy": "measure-v1",
+              "attempts": [
+                {
+                  "id": "s2.a1",
+                  "state": "linked",
+                  "response": "r2"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-model-steps\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": null, \"tool_calls\": [{\"id\": \"measure-1\", \"type\": \"function\", \"function\": {\"name\": \"measure\", \"arguments\": \"{}\"}}]}, \"finish_reason\": \"tool_calls\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            },
+            {
+              "id": "r2",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-model-steps\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"Measured 42 samples.\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            }
+          ]
+        },
+        {
+          "title": "Continue at the last history point",
+          "note": "The answer is saved. Physical requests, tool effects and settled spend have not increased.",
+          "calls": 2,
+          "effects": 1,
+          "child_state": "completed",
+          "error": null,
+          "history_point": [
+            "user",
+            "assistant",
+            "tool"
+          ],
+          "outcome_history": [
+            "user",
+            "assistant",
+            "tool",
+            "assistant"
+          ],
+          "budget": {
+            "spent": 14,
+            "held": 0,
+            "uncertain": 0
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "1c1ccc7d11a0",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "known",
+              "revision": 1,
+              "retry_kind": null,
+              "response": "r1",
+              "request": {
+                "messages": [
+                  {
+                    "content": "Measure samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "offline-model-steps",
+                "stream": false,
+                "tools": [
+                  {
+                    "function": {
+                      "description": "Measure samples",
+                      "name": "measure",
+                      "parameters": {}
+                    },
+                    "type": "function"
+                  }
+                ]
+              },
+              "target": "offline fixture",
+              "policy": "measure-v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            },
+            {
+              "id": "s2",
+              "input": 1,
+              "purpose": "generation",
+              "point": "2e18dbc6253d",
+              "history": [
+                "user",
+                "assistant",
+                "tool"
+              ],
+              "ordinal": 1,
+              "state": "known",
+              "revision": 1,
+              "retry_kind": null,
+              "response": "r2",
+              "request": {
+                "messages": [
+                  {
+                    "content": "Measure samples",
+                    "role": "user"
+                  },
+                  {
+                    "content": null,
+                    "role": "assistant",
+                    "tool_calls": [
+                      {
+                        "function": {
+                          "arguments": "{}",
+                          "name": "measure"
+                        },
+                        "id": "measure-1",
+                        "type": "function"
+                      }
+                    ]
+                  },
+                  {
+                    "content": "{\"samples\": 42}",
+                    "role": "tool",
+                    "tool_call_id": "measure-1"
+                  }
+                ],
+                "model": "offline-model-steps",
+                "stream": false,
+                "tools": [
+                  {
+                    "function": {
+                      "description": "Measure samples",
+                      "name": "measure",
+                      "parameters": {}
+                    },
+                    "type": "function"
+                  }
+                ]
+              },
+              "target": "offline fixture",
+              "policy": "measure-v1",
+              "attempts": [
+                {
+                  "id": "s2.a1",
+                  "state": "linked",
+                  "response": "r2"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-model-steps\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": null, \"tool_calls\": [{\"id\": \"measure-1\", \"type\": \"function\", \"function\": {\"name\": \"measure\", \"arguments\": \"{}\"}}]}, \"finish_reason\": \"tool_calls\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            },
+            {
+              "id": "r2",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-model-steps\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"Measured 42 samples.\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "unknown",
+      "title": "The model body is missing",
+      "answer": "hold",
+      "question": "Can a child retry grant fill in an unknown model response?",
+      "frames": [
+        {
+          "title": "The first invocation ended",
+          "note": "Inspect the model point, physical receipt and independent journals.",
+          "calls": 1,
+          "effects": 0,
+          "child_state": "failed",
+          "error": "APIConnectionError: fixture response lost after dispatch",
+          "history_point": [
+            "user"
+          ],
+          "outcome_history": [
+            "user"
+          ],
+          "budget": {
+            "spent": 0,
+            "held": 257,
+            "uncertain": 1
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "held",
+              "revision": 1,
+              "retry_kind": null,
+              "response": null,
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": false,
+              "kind": null,
+              "payload": null
+            }
+          ]
+        },
+        {
+          "title": "Inspect the model recovery decision",
+          "note": "A missing body stays held, or awaits both original and current automatic model replay consent.",
+          "calls": 1,
+          "effects": 0,
+          "child_state": "failed",
+          "error": null,
+          "history_point": [
+            "user"
+          ],
+          "outcome_history": [
+            "user"
+          ],
+          "budget": {
+            "spent": 0,
+            "held": 257,
+            "uncertain": 1
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "held",
+              "revision": 2,
+              "retry_kind": null,
+              "response": null,
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": false,
+              "kind": null,
+              "payload": null
+            }
+          ]
+        },
+        {
+          "title": "No unsupported repetition",
+          "note": "A child retry grant cannot override a held model step or revoked current model consent.",
+          "calls": 1,
+          "effects": 0,
+          "child_state": "failed",
+          "error": "ModelRecoveryRequired: stop and recover the unfinished model step before dispatch",
+          "history_point": [
+            "user"
+          ],
+          "outcome_history": [
+            "user"
+          ],
+          "budget": {
+            "spent": 0,
+            "held": 257,
+            "uncertain": 1
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "held",
+              "revision": 2,
+              "retry_kind": null,
+              "response": null,
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": false,
+              "kind": null,
+              "payload": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "changed",
+      "title": "The effective request changed",
+      "answer": "refuse",
+      "question": "May the old body replace today’s changed request?",
+      "frames": [
+        {
+          "title": "The first invocation ended",
+          "note": "Inspect the model point, physical receipt and independent journals.",
+          "calls": 1,
+          "effects": 0,
+          "child_state": "active",
+          "error": "IntegrityError",
+          "history_point": [
+            "user"
+          ],
+          "outcome_history": null,
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "active",
+              "revision": 0,
+              "retry_kind": null,
+              "response": null,
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            }
+          ]
+        },
+        {
+          "title": "Explicit stopped-owner recovery",
+          "note": "Reconcile known output and the actual child input before attempting another activation.",
+          "calls": 1,
+          "effects": 0,
+          "child_state": "queued",
+          "error": null,
+          "history_point": [
+            "user"
+          ],
+          "outcome_history": null,
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "known",
+              "revision": 1,
+              "retry_kind": null,
+              "response": "r1",
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            }
+          ]
+        },
+        {
+          "title": "Current runtime decides",
+          "note": "The changed request is refused without another dispatch.",
+          "calls": 1,
+          "effects": 0,
+          "child_state": "failed",
+          "error": "ModelRecoveryRequired: the model request or declared route/policy changed at a saved point",
+          "history_point": [
+            "user"
+          ],
+          "outcome_history": [
+            "user"
+          ],
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "known",
+              "revision": 1,
+              "retry_kind": null,
+              "response": "r1",
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "guard",
+      "title": "Today’s tool policy denies the proposal",
+      "answer": "refuse",
+      "question": "Does a known model proposal grant tool authority?",
+      "frames": [
+        {
+          "title": "The first invocation ended",
+          "note": "Inspect the model point, physical receipt and independent journals.",
+          "calls": 1,
+          "effects": 0,
+          "child_state": "active",
+          "error": "IntegrityError",
+          "history_point": [
+            "user"
+          ],
+          "outcome_history": null,
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "active",
+              "revision": 0,
+              "retry_kind": null,
+              "response": null,
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false,
+                "tools": [
+                  {
+                    "function": {
+                      "description": "Measure samples",
+                      "name": "measure",
+                      "parameters": {}
+                    },
+                    "type": "function"
+                  }
+                ]
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-model-steps\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": null, \"tool_calls\": [{\"id\": \"measure-1\", \"type\": \"function\", \"function\": {\"name\": \"measure\", \"arguments\": \"{}\"}}]}, \"finish_reason\": \"tool_calls\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            }
+          ]
+        },
+        {
+          "title": "Explicit stopped-owner recovery",
+          "note": "Reconcile known output and the actual child input before attempting another activation.",
+          "calls": 1,
+          "effects": 0,
+          "child_state": "queued",
+          "error": null,
+          "history_point": [
+            "user"
+          ],
+          "outcome_history": null,
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "known",
+              "revision": 1,
+              "retry_kind": null,
+              "response": "r1",
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false,
+                "tools": [
+                  {
+                    "function": {
+                      "description": "Measure samples",
+                      "name": "measure",
+                      "parameters": {}
+                    },
+                    "type": "function"
+                  }
+                ]
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-model-steps\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": null, \"tool_calls\": [{\"id\": \"measure-1\", \"type\": \"function\", \"function\": {\"name\": \"measure\", \"arguments\": \"{}\"}}]}, \"finish_reason\": \"tool_calls\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            }
+          ]
+        },
+        {
+          "title": "Current runtime decides",
+          "note": "Known proposal, current denial: the handler does not run.",
+          "calls": 2,
+          "effects": 0,
+          "child_state": "completed",
+          "error": null,
+          "history_point": [
+            "user",
+            "assistant",
+            "tool"
+          ],
+          "outcome_history": [
+            "user",
+            "assistant",
+            "tool",
+            "assistant"
+          ],
+          "budget": {
+            "spent": 14,
+            "held": 0,
+            "uncertain": 0
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "known",
+              "revision": 1,
+              "retry_kind": null,
+              "response": "r1",
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false,
+                "tools": [
+                  {
+                    "function": {
+                      "description": "Measure samples",
+                      "name": "measure",
+                      "parameters": {}
+                    },
+                    "type": "function"
+                  }
+                ]
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            },
+            {
+              "id": "s2",
+              "input": 1,
+              "purpose": "generation",
+              "point": "dadb2e6a0468",
+              "history": [
+                "user",
+                "assistant",
+                "tool"
+              ],
+              "ordinal": 1,
+              "state": "known",
+              "revision": 1,
+              "retry_kind": null,
+              "response": "r2",
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  },
+                  {
+                    "content": null,
+                    "role": "assistant",
+                    "tool_calls": [
+                      {
+                        "function": {
+                          "arguments": "{}",
+                          "name": "measure"
+                        },
+                        "id": "measure-1",
+                        "type": "function"
+                      }
+                    ]
+                  },
+                  {
+                    "content": "{\"error\": {\"type\": \"Refused\", \"message\": \"Denied by the current tool policy\"}}",
+                    "role": "tool",
+                    "tool_call_id": "measure-1"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false,
+                "tools": [
+                  {
+                    "function": {
+                      "description": "Measure samples",
+                      "name": "measure",
+                      "parameters": {}
+                    },
+                    "type": "function"
+                  }
+                ]
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s2.a1",
+                  "state": "linked",
+                  "response": "r2"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-model-steps\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": null, \"tool_calls\": [{\"id\": \"measure-1\", \"type\": \"function\", \"function\": {\"name\": \"measure\", \"arguments\": \"{}\"}}]}, \"finish_reason\": \"tool_calls\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            },
+            {
+              "id": "r2",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-model-steps\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"Interrupted; inspect the backend.\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "accounting",
+      "title": "Known answer, unsettled allowance",
+      "answer": "reuse",
+      "question": "Can known output be reused without settling its old reservation?",
+      "frames": [
+        {
+          "title": "The first invocation ended",
+          "note": "Inspect the model point, physical receipt and independent journals.",
+          "calls": 1,
+          "effects": 0,
+          "child_state": "failed",
+          "error": "RuntimeError: fixture accounting write failed",
+          "history_point": [
+            "user"
+          ],
+          "outcome_history": [
+            "user"
+          ],
+          "budget": {
+            "spent": 0,
+            "held": 257,
+            "uncertain": 0
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "known",
+              "revision": 1,
+              "retry_kind": null,
+              "response": "r1",
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            }
+          ]
+        },
+        {
+          "title": "Continue with current admission",
+          "note": "A known answer needs no new dispatch; its old token reservation remains independent.",
+          "calls": 1,
+          "effects": 0,
+          "child_state": "completed",
+          "error": null,
+          "history_point": [
+            "user"
+          ],
+          "outcome_history": [
+            "user",
+            "assistant"
+          ],
+          "budget": {
+            "spent": 0,
+            "held": 257,
+            "uncertain": 0
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "known",
+              "revision": 1,
+              "retry_kind": null,
+              "response": "r1",
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "admission",
+      "title": "Denied before I/O permission",
+      "answer": "dispatch",
+      "question": "Once current admission allows it, may an unstarted request run?",
+      "frames": [
+        {
+          "title": "The first invocation ended",
+          "note": "Inspect the model point, physical receipt and independent journals.",
+          "calls": 0,
+          "effects": 0,
+          "child_state": "failed",
+          "error": "TokenBudgetExceeded: scope lesson: 0 spent, 0 held; cannot reserve 1257 of 1000 tokens",
+          "history_point": [
+            "user"
+          ],
+          "outcome_history": [
+            "user"
+          ],
+          "budget": {
+            "spent": 0,
+            "held": 0,
+            "uncertain": 0
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "retry",
+              "revision": 1,
+              "retry_kind": "not_started",
+              "response": null,
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "denied",
+                  "response": null
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "denied",
+              "complete": false,
+              "kind": null,
+              "payload": null
+            }
+          ]
+        },
+        {
+          "title": "Continue with current admission",
+          "note": "The denied physical admission had no I/O permission; a new admission runs once.",
+          "calls": 1,
+          "effects": 0,
+          "child_state": "completed",
+          "error": null,
+          "history_point": [
+            "user"
+          ],
+          "outcome_history": [
+            "user",
+            "assistant"
+          ],
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "known",
+              "revision": 3,
+              "retry_kind": null,
+              "response": "r2",
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "denied",
+                  "response": null
+                },
+                {
+                  "id": "s1.a2",
+                  "state": "linked",
+                  "response": "r2"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "denied",
+              "complete": false,
+              "kind": null,
+              "payload": null
+            },
+            {
+              "id": "r2",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "consent",
+      "title": "Current model retry consent revoked",
+      "answer": "hold",
+      "question": "Is the original replay-safe declaration enough to repeat a lost call?",
+      "frames": [
+        {
+          "title": "The first invocation ended",
+          "note": "Inspect the model point, physical receipt and independent journals.",
+          "calls": 1,
+          "effects": 0,
+          "child_state": "failed",
+          "error": "APIConnectionError: fixture response lost after dispatch",
+          "history_point": [
+            "user"
+          ],
+          "outcome_history": [
+            "user"
+          ],
+          "budget": null,
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "held",
+              "revision": 1,
+              "retry_kind": null,
+              "response": null,
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": false,
+              "kind": null,
+              "payload": null
+            }
+          ]
+        },
+        {
+          "title": "Inspect the model recovery decision",
+          "note": "A missing body stays held, or awaits both original and current automatic model replay consent.",
+          "calls": 1,
+          "effects": 0,
+          "child_state": "failed",
+          "error": null,
+          "history_point": [
+            "user"
+          ],
+          "outcome_history": [
+            "user"
+          ],
+          "budget": null,
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "retry",
+              "revision": 2,
+              "retry_kind": "safe",
+              "response": null,
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": false,
+              "kind": null,
+              "payload": null
+            }
+          ]
+        },
+        {
+          "title": "No unsupported repetition",
+          "note": "A child retry grant cannot override a held model step or revoked current model consent.",
+          "calls": 1,
+          "effects": 0,
+          "child_state": "failed",
+          "error": "ModelRecoveryRequired: stop and recover the unfinished model step before dispatch",
+          "history_point": [
+            "user"
+          ],
+          "outcome_history": [
+            "user"
+          ],
+          "budget": null,
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "retry",
+              "revision": 2,
+              "retry_kind": "safe",
+              "response": null,
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": false,
+              "kind": null,
+              "payload": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "inputs",
+      "title": "Two inputs send the same prompt",
+      "answer": "dispatch",
+      "question": "Should the second accepted input dispatch its own model step?",
+      "frames": [
+        {
+          "title": "The first invocation ended",
+          "note": "Inspect the model point, physical receipt and independent journals.",
+          "calls": 1,
+          "effects": 0,
+          "child_state": "completed",
+          "error": null,
+          "history_point": [
+            "user"
+          ],
+          "outcome_history": [
+            "user",
+            "assistant"
+          ],
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "known",
+              "revision": 1,
+              "retry_kind": null,
+              "response": "r1",
+              "request": {
+                "messages": [
+                  {
+                    "content": "Same wire prompt",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            }
+          ]
+        },
+        {
+          "title": "Identical wire body, different accepted input",
+          "note": "The input namespace and full history keep two logical steps distinct; neither steals the other’s answer.",
+          "calls": 2,
+          "effects": 0,
+          "child_state": "completed",
+          "error": null,
+          "history_point": [
+            "user",
+            "assistant",
+            "user"
+          ],
+          "outcome_history": [
+            "user",
+            "assistant",
+            "user",
+            "assistant"
+          ],
+          "budget": {
+            "spent": 14,
+            "held": 0,
+            "uncertain": 0
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "known",
+              "revision": 1,
+              "retry_kind": null,
+              "response": "r1",
+              "request": {
+                "messages": [
+                  {
+                    "content": "Same wire prompt",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            },
+            {
+              "id": "s2",
+              "input": 2,
+              "purpose": "generation",
+              "point": "db625ed0dd2d",
+              "history": [
+                "user",
+                "assistant",
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "known",
+              "revision": 1,
+              "retry_kind": null,
+              "response": "r2",
+              "request": {
+                "messages": [
+                  {
+                    "content": "Same wire prompt",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s2.a1",
+                  "state": "linked",
+                  "response": "r2"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            },
+            {
+              "id": "r2",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "effect",
+      "title": "The tool effect happened, result missing",
+      "answer": "hold",
+      "question": "Should recovery blindly repeat this originally unsafe tool effect?",
+      "frames": [
+        {
+          "title": "The first invocation ended",
+          "note": "Inspect the model point, physical receipt and independent journals.",
+          "calls": 1,
+          "effects": 1,
+          "child_state": "active",
+          "error": "Stop",
+          "history_point": [
+            "user"
+          ],
+          "outcome_history": null,
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "known",
+              "revision": 1,
+              "retry_kind": null,
+              "response": "r1",
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false,
+                "tools": [
+                  {
+                    "function": {
+                      "description": "Measure samples",
+                      "name": "measure",
+                      "parameters": {}
+                    },
+                    "type": "function"
+                  }
+                ]
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-model-steps\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": null, \"tool_calls\": [{\"id\": \"measure-1\", \"type\": \"function\", \"function\": {\"name\": \"measure\", \"arguments\": \"{}\"}}]}, \"finish_reason\": \"tool_calls\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            }
+          ]
+        },
+        {
+          "title": "Explicit stopped-owner recovery",
+          "note": "Reconcile known output and the actual child input before attempting another activation.",
+          "calls": 1,
+          "effects": 1,
+          "child_state": "queued",
+          "error": null,
+          "history_point": [
+            "user"
+          ],
+          "outcome_history": null,
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "known",
+              "revision": 1,
+              "retry_kind": null,
+              "response": "r1",
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false,
+                "tools": [
+                  {
+                    "function": {
+                      "description": "Measure samples",
+                      "name": "measure",
+                      "parameters": {}
+                    },
+                    "type": "function"
+                  }
+                ]
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-model-steps\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": null, \"tool_calls\": [{\"id\": \"measure-1\", \"type\": \"function\", \"function\": {\"name\": \"measure\", \"arguments\": \"{}\"}}]}, \"finish_reason\": \"tool_calls\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            }
+          ]
+        },
+        {
+          "title": "Current runtime decides",
+          "note": "An unsafe tool effect has no result: Interrupted feedback replaces repetition.",
+          "calls": 2,
+          "effects": 1,
+          "child_state": "completed",
+          "error": null,
+          "history_point": [
+            "user",
+            "assistant",
+            "tool"
+          ],
+          "outcome_history": [
+            "user",
+            "assistant",
+            "tool",
+            "assistant"
+          ],
+          "budget": {
+            "spent": 14,
+            "held": 0,
+            "uncertain": 0
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "known",
+              "revision": 1,
+              "retry_kind": null,
+              "response": "r1",
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false,
+                "tools": [
+                  {
+                    "function": {
+                      "description": "Measure samples",
+                      "name": "measure",
+                      "parameters": {}
+                    },
+                    "type": "function"
+                  }
+                ]
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            },
+            {
+              "id": "s2",
+              "input": 1,
+              "purpose": "generation",
+              "point": "cf9033ee357f",
+              "history": [
+                "user",
+                "assistant",
+                "tool"
+              ],
+              "ordinal": 1,
+              "state": "known",
+              "revision": 1,
+              "retry_kind": null,
+              "response": "r2",
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  },
+                  {
+                    "content": null,
+                    "role": "assistant",
+                    "tool_calls": [
+                      {
+                        "function": {
+                          "arguments": "{}",
+                          "name": "measure"
+                        },
+                        "id": "measure-1",
+                        "type": "function"
+                      }
+                    ]
+                  },
+                  {
+                    "content": "{\"error\": {\"type\": \"Interrupted\", \"message\": \"an earlier attempt has no saved result; the external effect is unknown; inspect it\"}}",
+                    "role": "tool",
+                    "tool_call_id": "measure-1"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false,
+                "tools": [
+                  {
+                    "function": {
+                      "description": "Measure samples",
+                      "name": "measure",
+                      "parameters": {}
+                    },
+                    "type": "function"
+                  }
+                ]
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s2.a1",
+                  "state": "linked",
+                  "response": "r2"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-model-steps\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": null, \"tool_calls\": [{\"id\": \"measure-1\", \"type\": \"function\", \"function\": {\"name\": \"measure\", \"arguments\": \"{}\"}}]}, \"finish_reason\": \"tool_calls\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            },
+            {
+              "id": "r2",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-model-steps\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"Interrupted; inspect the backend.\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "answer",
+      "title": "Answer committed, activation write failed",
+      "answer": "reuse",
+      "question": "Can recovery collect a saved answer with unknown old Run metrics?",
+      "frames": [
+        {
+          "title": "The first invocation ended",
+          "note": "Inspect the model point, physical receipt and independent journals.",
+          "calls": 1,
+          "effects": 0,
+          "child_state": "active",
+          "error": "IntegrityError",
+          "history_point": [
+            "user"
+          ],
+          "outcome_history": null,
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "known",
+              "revision": 1,
+              "retry_kind": null,
+              "response": "r1",
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            }
+          ]
+        },
+        {
+          "title": "Explicit stopped-owner recovery",
+          "note": "Reconcile known output and the actual child input before attempting another activation.",
+          "calls": 1,
+          "effects": 0,
+          "child_state": "completed",
+          "error": null,
+          "history_point": [
+            "user"
+          ],
+          "outcome_history": [
+            "user",
+            "assistant"
+          ],
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "steps": [
+            {
+              "id": "s1",
+              "input": 1,
+              "purpose": "generation",
+              "point": "5df677e48c08",
+              "history": [
+                "user"
+              ],
+              "ordinal": 1,
+              "state": "known",
+              "revision": 1,
+              "retry_kind": null,
+              "response": "r1",
+              "request": {
+                "messages": [
+                  {
+                    "content": "Count the samples",
+                    "role": "user"
+                  }
+                ],
+                "model": "fixture",
+                "stream": false
+              },
+              "target": "offline fixture",
+              "policy": "v1",
+              "attempts": [
+                {
+                  "id": "s1.a1",
+                  "state": "linked",
+                  "response": "r1"
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "id": "r1",
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

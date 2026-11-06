@@ -22,6 +22,12 @@ def load_registry(path: Path) -> dict:
         if (not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', source['repository'])
                 or not re.fullmatch(r'[a-f0-9]{40}', source['commit']) or not source['branch']):
             raise ValueError('source needs a public repository identity, branch and full reviewed commit')
+    repositories = {source['repository'] for source in data['repositories']}
+    for review in data.get('scoped_reviews', []):
+        date.fromisoformat(review['reviewed_on'])
+        if (review['repository'] not in repositories or not re.fullmatch(r'[a-f0-9]{40}', review['commit'])
+                or not isinstance(review['scope'], str) or not review['scope'].strip() or not review['documents']):
+            raise ValueError('scoped review needs a known repository, full commit, date, scope and documents')
     return data
 
 
@@ -68,6 +74,9 @@ def main(argv=None) -> int:
             result = max(result, 1)
         else:
             print(f'{repository}: unchanged at {old}')
+    for review in registry.get('scoped_reviews', []):
+        print(f"scoped review: {review['repository']}@{review['commit'][:7]} "
+              f"({review['reviewed_on']}): {review['scope']}; broader pin unchanged")
     print('API/model pages require manual review; a matching repository HEAD does not verify them.')
     return result
 

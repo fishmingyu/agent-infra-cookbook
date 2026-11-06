@@ -164,3 +164,8 @@ workflow, prove policy implementation identity, recover credentials, persist
 response transcripts, reconstruct a tokenizer's internal prompt, attest serving
 builds, infer cache hits or make external effects exactly-once. Current runtime
 context, authorization and reconciliation remain host responsibilities.
+
+For generative output, compose the separate outermost
+[response journal](response-records.md). It adds opt-in raw response capture and
+exact-request offline replay; this request journal retains its existing
+content-free accounting and transport responsibilities.

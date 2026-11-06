@@ -331,8 +331,9 @@ def shortened_parts(parts: list[str], budget: int, sizes: list[int] | None = Non
             shortened.append(part)
             continue
         # The limit counts JSON, with its escapes; a cut counts UTF-8 bytes, and its marker comes on top.
-        data = len(part.encode("utf-8", errors="backslashreplace"))
-        shortened.append(truncate_middle(part, max(1, (keep - CUT_MARKER_BYTES) * data // size)))
+        # A lone surrogate, which JSON text can carry, has no UTF-8 form and is kept as its escape.
+        data = part.encode("utf-8", errors="backslashreplace")
+        shortened.append(truncate_middle(data.decode("utf-8"), max(1, (keep - CUT_MARKER_BYTES) * len(data) // size)))
     return shortened
 
 

@@ -61,6 +61,14 @@ def test_markdown_renders_the_subset_the_docs_use():
     assert "A second paragraph." in doc.sections[1][1] and "return" not in doc.sections[1][1]
 
 
+def test_images_render_with_escaped_targets_and_plain_accessible_labels():
+    doc = book_markdown.render('![An **agent** & "its" tree](figure.svg)',
+                               link=lambda url: '../assets/' + url + '?label="a&b"')
+    assert '<img src="../assets/figure.svg?label=&quot;a&amp;b&quot;" ' \
+           'alt="An agent &amp; &quot;its&quot; tree">' in doc.html
+    assert '!<a' not in doc.html
+
+
 def test_python_highlighting_keeps_the_code_and_falls_back_to_plain_text():
     for code in ('x = f"{y}"  # done', "a < b", 'class A:\n    """Doc."""\n'):
         assert book_markdown.plain(book_markdown.highlight_python(code)) == code
@@ -74,6 +82,13 @@ def test_the_book_builds_with_the_standard_library_and_every_local_link_resolves
 
     assert (out / "index.html").read_text() == (ROOT / "book" / "learn" / "index.html").read_text()
     assert 'id="quickstart"' in (out / "reference.html").read_text()
+    # Reading links keep the runnable experiment and original figure; source pages remain separate.
+    chapter = (out / "docs" / "reference" / "child-tree.html").read_text()
+    assert 'href="../../learn/child-tree.html"' in chapter
+    assert 'src="../assets/child-tree.svg"' in chapter
+    assert (out / "docs" / "assets" / "child-tree.svg").read_bytes() == \
+        (ROOT / "docs" / "assets" / "child-tree.svg").read_bytes()
+    assert (out / "source" / "book" / "learn" / "child-tree.html.html").is_file()
     source = (out / "source" / "agent" / "loop.py.html").read_text()
     assert 'id="L1"' in source and '<span class="tok-kw">import</span>' in source
     # A chapter opens a standalone experiment; the source appendix keeps its HTML.
