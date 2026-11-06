@@ -205,6 +205,21 @@ def test_a_summary_request_too_large_for_the_window_shortens_a_long_message():
     assert len(session.get_items()) == 5  # the stored history still holds every message
 
 
+def test_a_summary_request_that_shortening_cannot_fit_leaves_out_the_oldest_messages():
+    session = JSONSession()
+    session.add_items([{"role": role, "content": f"START-{n} " + "x" * 6000}
+                       for n in range(40) for role in ("user", "assistant")])
+    session.add_items([{"role": "user", "content": "next"}, {"role": "assistant", "content": "ok"}])
+    sent = []
+    def respond(messages, **options):
+        sent.append(messages[1]["content"])
+        assert len(json.dumps(messages).encode()) // 3 + options["max_tokens"] <= 8000  # it fits the window
+        return reply("Short.")
+    assert Agent(model="m", context_window=8000).compact(session, client=ScriptedClient(respond))
+    assert "earlier messages left out" in sent[0] and "START-0 " not in sent[0] and "START-39 " in sent[0]
+    assert len(session.get_items()) == 83  # the stored history still holds every message
+
+
 @pytest.mark.parametrize("count", [1000, 2000])
 def test_fitting_a_long_summary_renders_each_message_once(count, monkeypatch):
     history = turn('汉\\"\n' * 30, "answer " * 30) * (count // 2)
