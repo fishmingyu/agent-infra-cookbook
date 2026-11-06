@@ -42,7 +42,7 @@
             "windows": {},
             "gave_up": [],
             "checked": [
-              50000,
+              55000,
               80
             ],
             "reported": null,
@@ -242,8 +242,8 @@
             "windows": {},
             "gave_up": [],
             "checked": [
-              50000,
-              11081
+              55000,
+              11029
             ],
             "reported": {
               "completion_tokens": 5,
@@ -622,8 +622,8 @@
             "windows": {},
             "gave_up": [],
             "checked": [
-              50000,
-              25081
+              55000,
+              29821
             ],
             "reported": {
               "completion_tokens": 5,
@@ -1392,7 +1392,7 @@
             "summary": {
               "source": "prepare",
               "stage": "prefix",
-              "window": 50000,
+              "window": 55000,
               "past_usage": [],
               "overflow": null,
               "history": [
@@ -2479,7 +2479,7 @@
             "summary": {
               "source": "prepare",
               "stage": "transcript",
-              "window": 50000,
+              "window": 55000,
               "past_usage": [
                 {
                   "completion_tokens": 5,
@@ -3682,7 +3682,7 @@
             "summary": {
               "source": "prepare",
               "stage": "transcript",
-              "window": 50000,
+              "window": 55000,
               "past_usage": [
                 {
                   "completion_tokens": 5,
@@ -4885,7 +4885,7 @@
             "summary": {
               "source": "prepare",
               "stage": "transcript",
-              "window": 50000,
+              "window": 55000,
               "past_usage": [
                 {
                   "completion_tokens": 5,
@@ -5928,8 +5928,8 @@
             "windows": {},
             "gave_up": [],
             "checked": [
-              50000,
-              10247
+              55000,
+              15206
             ],
             "reported": {
               "completion_tokens": 5,
@@ -6989,8 +6989,8 @@
             "windows": {},
             "gave_up": [],
             "checked": [
-              50000,
-              10247
+              55000,
+              15206
             ],
             "reported": {
               "completion_tokens": 5,
@@ -8244,7 +8244,7 @@
             "summary": {
               "source": "prepare",
               "stage": "prefix",
-              "window": 50000,
+              "window": 55000,
               "past_usage": [],
               "overflow": null,
               "history": [
@@ -9374,7 +9374,7 @@
             "summary": {
               "source": "prepare",
               "stage": "prefix",
-              "window": 50000,
+              "window": 55000,
               "past_usage": [],
               "overflow": null,
               "history": [
@@ -10337,8 +10337,8 @@
             "turn_open": true,
             "definitions": 62,
             "windows": {
-              "fixture": 50000,
-              "offline-control": 50000
+              "fixture": 55000,
+              "offline-control": 55000
             },
             "gave_up": [],
             "checked": null,
@@ -10522,7 +10522,7 @@
             "summary": {
               "source": "prepare",
               "stage": "prefix",
-              "window": 50000,
+              "window": 55000,
               "past_usage": [],
               "overflow": null,
               "history": [
@@ -11470,8 +11470,8 @@
             "turn_open": true,
             "definitions": 62,
             "windows": {
-              "fixture": 50000,
-              "offline-control": 50000
+              "fixture": 55000,
+              "offline-control": 55000
             },
             "gave_up": [],
             "checked": null,
@@ -11655,7 +11655,7 @@
             "summary": {
               "source": "prepare",
               "stage": "prefix",
-              "window": 50000,
+              "window": 55000,
               "past_usage": [],
               "overflow": null,
               "history": [
@@ -12801,7 +12801,7 @@
             "summary": {
               "source": "prepare",
               "stage": "transcript",
-              "window": 50000,
+              "window": 55000,
               "past_usage": [
                 {
                   "completion_tokens": 5,
@@ -13889,8 +13889,8 @@
             "windows": {},
             "gave_up": [],
             "checked": [
-              50000,
-              10276
+              55000,
+              15238
             ],
             "reported": {
               "completion_tokens": 5,
@@ -14955,7 +14955,7 @@
             "windows": {},
             "gave_up": [],
             "checked": [
-              50000,
+              55000,
               18
             ],
             "reported": null,
@@ -15149,7 +15149,7 @@
             "windows": {},
             "gave_up": [],
             "checked": [
-              50000,
+              55000,
               18
             ],
             "reported": null,

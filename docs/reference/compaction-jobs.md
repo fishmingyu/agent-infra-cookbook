@@ -50,9 +50,14 @@ with CompactionJobs("summary-jobs", current_client_factory,
 its existing admission observers. `prepare` and `get` never configure that
 client. `prefix_body`, if supplied, is the complete already-prepared summary
 request, including the final instruction and explicit output cap. Its caller
-establishes prefix eligibility. An oversized prefix selects the transcript
-without dispatching the prefix. Planning uses the existing estimates rather
-than a provider tokenizer.
+establishes prefix eligibility. With `prepare`, an oversized prefix selects the
+transcript without dispatching the prefix. `prepare_frozen` keeps the prefix as
+given: the runtime judged its cap from reported tokens, which an estimate here
+lacks. Planning uses the existing estimates rather than a provider tokenizer,
+scaled by `ratio`, the caller's reported tokens per estimated token. A ratio other
+than 1 is frozen with the job, since checking the plan on every read needs it.
+That check derives the plan again, so a store whose jobs were frozen by a different
+planner fails closed on read; there is no migration, as for the other journals.
 
 New version-two jobs preserve each prepared body's model: `model=` selects the
 transcript fallback, while an eligible `prefix_body` can retain a different

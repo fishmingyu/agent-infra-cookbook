@@ -16,7 +16,7 @@ import sqlite3
 from uuid import uuid4
 
 from agent.context.branch_summary import branch_summary_plan, branch_summary_result
-from agent.context.session import Session, validate_history
+from agent.context.session import Session, load_context_report, store_context_report, validate_history
 from agent.errors import APIStatusError, Cancelled, ExtractionError
 
 
@@ -611,6 +611,25 @@ class BranchSession(Session):
             branch = self.journal._current(db, self)
             changed = self.journal._append(db, branch, items)
         self._adopt(changed)
+
+    def get_context_report(self) -> dict | None:
+        report = super().get_context_report()
+        if report is not None:
+            return report
+        try:
+            with self.journal._connection() as db:
+                return load_context_report(db, self.branch_id)
+        except sqlite3.Error:
+            return None
+
+    def set_context_report(self, report: dict) -> None:
+        """Keep the report for this branch; its digest ignores it once the cursor moves to other history."""
+        super().set_context_report(report)
+        try:
+            with self.journal._connection(True) as db:
+                store_context_report(db, self.branch_id, report)
+        except sqlite3.Error:
+            pass
 
     def compaction_identity(self) -> dict:
         """Read/allocate a stable source identity for this branch; its pinned head is not retargeted."""

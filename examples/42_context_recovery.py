@@ -37,7 +37,7 @@ def demo(path, on_stage=None):
         client = ScriptedClient(dispatch, on_attempt=ledger.observer('report', estimate=lambda body: 1))
         page = Tool('read_page', 'Read a page', {'type': 'object', 'properties': {'name': {'type': 'string'}},
                     'required': ['name']}, read_page)
-        agent = Agent(client=client, model='fixture', tools=[page], context_window=50_000,
+        agent = Agent(client=client, model='fixture', tools=[page], context_window=55_000,
                       compact_at=0.8, summarize_with_prefix=True)
         children = ChildJournal(path / 'children.sqlite', [ChildDefinition('reader', 'Read', agent,
                                 replay_safe=True)], parent='report')

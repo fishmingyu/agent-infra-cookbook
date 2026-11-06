@@ -74,7 +74,7 @@ def as_stream(respond):
 
 def agent(**options):
     options = {"model": "m", "tools": [ADD], "system_prompt": "Be brief.", "compact_at": 0.5,
-               "context_window": 1000, "summarize_with_prefix": True, **options}
+               "context_window": 1200, "summarize_with_prefix": True, **options}
     return Agent(**options)
 
 
@@ -103,11 +103,11 @@ def test_before_a_request_the_summary_resends_the_previous_one_and_what_followed
     # At compact_at 0.8 the prefix form needs a window over about 41k tokens: the 20% left must hold
     # the summary, up to 8192 tokens.
     pages = Tool("read", "Read a page.", {"type": "object", "properties": {"name": {"type": "string"}}},
-                 lambda name: f"{name}: " + "w" * 30_000)
+                 lambda name: f"{name}: " + "w" * 40_500)
     def page(name, prompt_tokens):
         usage = {"prompt_tokens": prompt_tokens, "completion_tokens": 10}
         return reply(calls=[call(name, "read", name=name)], usage=usage)
-    provider = Provider([page("a", 1000), page("b", 15_000), page("c", 30_000),
+    provider = Provider([page("a", 100), page("b", 13_500), page("c", 27_000),
                          reply("done", usage={"prompt_tokens": 20_000, "completion_tokens": 5})])
     session = JSONSession()
     result = agent(tools=[pages], compact_at=0.8, context_window=50_000).run(

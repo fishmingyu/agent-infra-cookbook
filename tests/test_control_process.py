@@ -69,7 +69,7 @@ for name,stop in [('begin','intent'),('claim','attempt'),('record','result')]:
 
 schema={'type':'object','properties':{'name':{'type':'string'}},'required':['name']}
 tool=Tool('read_page','Read a page',schema,read_page)
-agent=Agent(client=ScriptedClient(dispatch),model='fixture',tools=[tool],context_window=50000,
+agent=Agent(client=ScriptedClient(dispatch),model='fixture',tools=[tool],context_window=55000,
             compact_at=.8,summarize_with_prefix=True)
 children=ChildJournal(path/'children.sqlite',[ChildDefinition('reader','Read',agent,replay_safe=True)],parent='root')
 responses=ResponseJournal(path/'responses.sqlite',scope='root')

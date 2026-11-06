@@ -8,6 +8,7 @@ that the loop calls before every request.
 from concurrent.futures import Future, wait
 from copy import deepcopy
 from dataclasses import asdict, dataclass, field
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -19,16 +20,19 @@ from agent.context.compaction import (SUMMARY_MAX_TOKENS, CompactionPlan, compac
                                       marker_from_summary, model_view, plan_compaction, prefix_summary_request,
                                       summary_max_tokens, summary_output_limit)
 from agent.context.background import SummaryDriver
-from agent.context.session import Session
+from agent.context.session import RATIO_LIMITS, Session, checked_report
 from agent.context.control import ControlCheckpoint, check_control_state
 from agent.errors import (APIError, APIStatusError, AgentError, Cancelled, ConfigError,
                           ContextLimitExceeded, MaxTurnsExceeded)
 from agent.loop import Hook, Loop, Request, Run, ToolCheckpoint, finish, with_done
+from agent.messages import model_messages
 from agent.model.client import DEFAULT_MODEL, Client, ModelClient, chat_body, origin_client
 from agent.model.extract import extract_response
 from agent.tools.registry import DEFAULT_TOOLS_PATH, Tool, ToolRegistry
 
 DEFAULT_SYSTEM_PROMPT_PATH = Path(__file__).resolve().parent.parent / "config" / "system.md"
+BELIEVED_FROM = 0.4  # reported tokens per estimated token: below this, as when cached tokens are left out, no report
+CALIBRATE_FROM = 1000  # estimated tokens: below this, what a request adds around its messages skews the ratio
 
 
 @dataclass
@@ -318,6 +322,8 @@ class Agent:
                 loop.client = origin_client(loop.client, session, 'generation', session.get_items, run.audit.append,
                                             capture)
             yield from loop.run(run)
+            if control is not None:
+                control.remember(run)
             if control is not None and compact_after_run:
                 yield from control.after_run(run)
             return run
@@ -334,8 +340,10 @@ class Agent:
 class _ContextControl:
     """When one session run compacts: before a request that may not fit, and once after the run.
 
-    Sizes use the tokens the API reported plus estimates of what was added since,
-    or estimate the whole view before the first request and after compaction. A
+    Sizes use the tokens the API last reported for the session, kept with it across
+    runs, plus estimates of what was added since; with no report that still matches,
+    such as after compaction, they estimate the whole view. Estimates are scaled by the
+    model's ratio of reported to estimated tokens, kept with the session. A
     window where compaction stopped helping is not tried again during the run.
     The API decides whether a request fits; these checks only try to stay below.
     With request hooks, the initial schema budget waits for selection; later checks use the last actual
@@ -352,12 +360,22 @@ class _ContextControl:
         self.definitions = 0 if defer_tools else estimate_tokens(agent.tools.definitions())
         self.windows: dict[str, int | None] = {}  # lookups made during this run
         self.gave_up: set[int] = set()  # windows at which compaction stopped helping
-        self.sent: list[dict] | None = None  # the last view sent, and the responses received before it
-        self.responses = 0
+        self.sent: list[dict] | None = None  # the last view sent, for a durable control record
+        self.stated: int | None = None  # the window a refusal stated, which holds for the rest of the run
+        self.responses = 0  # the responses already taken into the session's context report
+        self.hooked = 0  # estimated messages the hooks added to the last request
+        self.measured_at: int | None = None  # the window of the last view prepared
+        report = self._report()
+        self.ratios: dict[str, float] = report["ratios"] if report else {}  # reported tokens per estimated, by model
+        self.request_model = agent.model  # the model of the last request as the hooks left it
+        self.ratio = self.ratios.get(agent.model, 1.0)  # the ratio in use
+        self.request_tokens = 0  # the estimate of the last request as the hooks left it
         self.last: tuple[dict, list[dict]] | None = None  # the last request's wire prefix and original view
+        self.last_tokens: int | None = None  # the tokens reported for that request and its reply
         self.checked = None
         self.checkpoint: ControlCheckpoint | None = None
         self.reported, self.answered_model, self.has_response = None, None, False
+        self.unmeasured = False  # a restored response, not yet taken into the session's context report
         self.summary, self.pending_generation, self.phase = None, None, 'idle'
         self.seen_usage, self.seen_models = 0, 0
         self.prepare_saved, self.prefix_checked = None, True
@@ -406,6 +424,10 @@ class _ContextControl:
                 self.agent._summary_jobs[self.agent._summary_key(self.session)] = self.background_job
             self.pending_generation = deepcopy(loaded['pending_generation'])
             self.prefix_checked = self.last is None
+            for name, stored in state.get('sizing', {}).items():  # a record saved before these has none
+                setattr(self, name, deepcopy(stored))
+            self.ratio = self.ratios.get(self.answered_model or self.request_model, 1.0)
+            self.unmeasured = self.has_response and self.pending_generation is None
             remaining = loop.max_turns - self.logical_turn + int(self.turn_open and not loaded['pending_tool'])
             run.audit.append({'type': 'control_restored', 'sequence': loaded['sequence'], 'phase': self.phase,
                               'logical_turn': self.logical_turn, 'remaining_turns': remaining})
@@ -440,7 +462,10 @@ class _ContextControl:
                          'last': {'request': self.last[0], 'sent': self.last[1]} if self.last is not None else None,
                          'summary': self.summary, 'phase': self.phase, 'ready_request': self.ready_request,
                          'logical_turn': self.logical_turn, 'turn_open': self.turn_open,
-                         'overflow_used': self.overflow_used})
+                         'overflow_used': self.overflow_used,
+                         'sizing': {'ratios': self.ratios, 'stated': self.stated, 'hooked': self.hooked,
+                                    'request_model': self.request_model, 'request_tokens': self.request_tokens,
+                                    'measured_at': self.measured_at, 'last_tokens': self.last_tokens}})
 
     def validate_background(self, state: dict, before: list[dict], after: list[dict]) -> bool:
         """Accept only the exact owned marker in the source-to-control commit gap, with no pending generation."""
@@ -494,16 +519,18 @@ class _ContextControl:
         self.prefix_checked = True
 
     def window(self, model: str | None = None) -> int | None:
-        """The context window: the explicit one, else the API's listing for `model`; None when unknown."""
-        if self.agent.context_window:
-            return self.agent.context_window
-        model = model or self.agent.model
-        if model not in self.windows:
-            try:
-                self.windows[model] = self.client.context_window(model)
-            except APIError:
-                self.windows[model] = None
-        return self.windows[model]
+        """The context window: the explicit one, else the API's listing for `model`, and no more than a
+        refusal stated; None when unknown."""
+        window = self.agent.context_window
+        if not window:
+            model = model or self.agent.model
+            if model not in self.windows:
+                try:
+                    self.windows[model] = self.client.context_window(model)
+                except APIError:
+                    self.windows[model] = None
+            window = self.windows[model]
+        return min(window, self.stated) if window and self.stated else window or self.stated
 
     def _answered_window(self, run: AgentResult) -> int | None:
         """The window of the model that last answered: a router can pick one smaller than its own."""
@@ -518,21 +545,28 @@ class _ContextControl:
         if self.pending_generation is not None:
             pending, self.pending_generation = self.pending_generation, None
             view, self.expected_request = pending['view'], pending['request']
-            self.sent, self.responses = view, len(run.usage)
+            self.sent = view
+            self._measured(run, view, self._known_size(self.session.get_items(), self.measured_at))
             return view
         if self.summary is not None:
             yield {'type': 'compacting'}
             view = self.resume_summary(run)
             if view is not None:
-                self.sent, self.responses, self.has_response = view, len(run.usage), False
+                self.sent, self.has_response = view, False
                 self.save()
                 return view
+        items = self.session.get_items()
+        self.remember(run, items)
         compact_at = self.agent.compact_at
         window = self._answered_window(run) if compact_at is not None else self.agent.context_window
-        view = self.agent._messages(self.session.get_items(), window)
+        view = self.agent._messages(items, window)
         self.checked = None  # the window and the size this request was checked at, for recheck()
+        self.measured_at = window
+        self.ratio = self.ratios.get(run.model or self.request_model, 1.0)
+        # What hooks add is checked in recheck(), each time anew.
+        size = self._measured(run, view, self._known_size(items, window))
         if compact_at is not None and window:
-            size = self._size(view, run.usage) + self.output
+            size += self.output
             if self.background:
                 compacted = yield from self._while_running(run, window, size)
             elif window not in self.gave_up and size >= compact_at * window:
@@ -540,9 +574,9 @@ class _ContextControl:
             else:
                 compacted = None
             if compacted is not None:
-                view, size = compacted, estimate_tokens(compacted) + self.definitions + self.output
+                view, size = compacted, self._measured(run, compacted) + self.output
             self.checked = window, size
-        self.sent, self.responses = view, len(run.usage)
+        self.sent = view
         self.has_response = False
         return view
 
@@ -555,6 +589,8 @@ class _ContextControl:
             canonical = lambda value: json.dumps(value, sort_keys=True, ensure_ascii=True, allow_nan=False)
             if canonical(current) != canonical(self.expected_request):
                 raise ConfigError('the prepared model request changed under current request policy')
+            self._record_request(request, estimate_tokens(request.tools.definitions()),
+                                 estimate_tokens(request.chat_messages()) - estimate_tokens(sent))
             view = None
         else:
             view = yield from self._recheck(run, request, sent)
@@ -562,7 +598,7 @@ class _ContextControl:
             definitions = request.tools.definitions()
             prefix = {"messages": request.chat_messages(), "model": request.model,
                       **({"tools": definitions} if definitions else {})}
-            self.last = deepcopy(prefix), deepcopy(sent)
+            self.last, self.last_tokens = (deepcopy(prefix), deepcopy(sent)), None
             self.prefix_checked = True
         if view is None:
             self.phase, self.has_response = 'ready', False
@@ -579,12 +615,12 @@ class _ContextControl:
     def _recheck(self, run: AgentResult, request: Request,
                  sent: list[dict]) -> Generator[dict, None, list[dict] | None]:
         definitions = estimate_tokens(request.tools.definitions())
+        hooked = estimate_tokens(request.chat_messages()) - estimate_tokens(sent)
         try:
             if self.checked is None or self.checked[0] in self.gave_up:
                 return None
             window, size = self.checked
-            added = (estimate_tokens(request.chat_messages()) - estimate_tokens(sent)
-                     + definitions - self.definitions
+            added = (self._calibrated(hooked + definitions - self.definitions)
                      + _output_tokens(request.params) - self.output)
             if added <= 0 or size + added < self.agent.compact_at * window:
                 return None
@@ -594,10 +630,16 @@ class _ContextControl:
                 view = yield from self._compact(run, window, added, source='recheck', after_definitions=definitions)
             if view is not None:
                 self.sent = view
-                self.checked = window, estimate_tokens(view) + definitions + self.output
+                self.definitions = definitions
+                self.checked = window, self._measured(run, view) + self.output
             return view
         finally:
-            self.definitions = definitions
+            self._record_request(request, definitions, hooked)
+
+    def _record_request(self, request: Request, definitions: int, hooked: int) -> None:
+        """What the reply to `request` is measured against: its estimate and what the hooks added to it."""
+        self.definitions, self.hooked, self.request_model = definitions, hooked, request.model
+        self.request_tokens = estimate_tokens(request.chat_messages()) + definitions
 
     def _compact(self, run: AgentResult, window: int, extra: int = 0, *, source='prepare', size=None,
                  after_definitions=None) -> Generator[dict, None, list[dict] | None]:
@@ -615,7 +657,7 @@ class _ContextControl:
             self.save()
             return None
         view = self.agent._messages(self.session.get_items(), window)
-        if estimate_tokens(view) + self.definitions + self.output + extra >= self.agent.compact_at * window:
+        if self._measured(run, view) + self.output + extra >= self.agent.compact_at * window:
             self.gave_up.add(window)
         self.has_response = False
         self.save()
@@ -626,8 +668,9 @@ class _ContextControl:
 
         A background summary is stored first, waiting for it if it is still being
         made; unless that brings the view below `compact_at`, older history is then
-        summarized at once. The window the API reported is used when it gave one.
+        summarized at once. A window the API stated holds for the rest of the run.
         """
+        self.stated = error.window or self.stated
         if self.checkpoint is not None:
             if self.overflow_used:
                 return None
@@ -636,15 +679,14 @@ class _ContextControl:
         agent = self.agent
         if agent.compact_at is None:
             return None
-        window = error.window or self._answered_window(run)
+        window = self.measured_at = self._answered_window(run)
         view = None
         if self._has_background():
             if not self._background_ready():
                 yield {"type": "compacting"}
             if self._store_background(run)[0]:
                 view = agent._messages(self.session.get_items(), window)
-        if view is None or (window and estimate_tokens(view) + self.definitions + self.output
-                            >= agent.compact_at * window):
+        if view is None or (window and self._measured(run, view) + self.output >= agent.compact_at * window):
             plan = self._plan(window)
             if plan is not None:
                 yield {"type": "compacting"}
@@ -654,9 +696,11 @@ class _ContextControl:
                             if isinstance(cause, APIStatusError) else None}
                 if self._try(run, window, plan, source='overflow', overflow=overflow)[0]:
                     view = agent._messages(self.session.get_items(), window)
-        if view is not None:
+        if view is not None:  # the retry's recheck starts from this size, not the refused one
             self.sent = view
             self.has_response = False
+            size = self._measured(run, view)
+            self.checked = (window, size + self.output) if window else None
         self.save()
         return view
 
@@ -801,6 +845,7 @@ class _ContextControl:
         compacted, requested = self.perform_summary(run)
         window, extra = pending['window'], pending['extra']
         view = self.agent._messages(self.session.get_items(), window)
+        measured = self._measured(run, view)
         if pending['source'] == 'overflow':
             if not compacted:
                 self.save()
@@ -808,18 +853,21 @@ class _ContextControl:
                 cause = APIStatusError(**error['cause']) if error.get('cause') is not None else None
                 failure = ContextLimitExceeded(error['message'], requested=error['requested'], window=error['window'])
                 raise failure from cause
+            self.checked = (window, measured + self.output) if window else None
             return view
-        if (not compacted and requested or compacted and estimate_tokens(view) + self.definitions + self.output + extra
+        if (not compacted and requested or compacted and measured + self.output + extra
                 >= self.agent.compact_at * window):
             self.gave_up.add(window)
         if pending['source'] == 'prepare':
-            size = (estimate_tokens(view) + self.definitions + self.output if compacted
-                    else pending['size'] + estimate_tokens(current[len(items):]))
+            size = (measured + self.output if compacted
+                    else pending['size'] + self._calibrated(estimate_tokens(current[len(items):])))
             self.checked = window, size
+            if not compacted:
+                self._measured(run, view, size - self.output)
         elif pending['after_definitions'] is not None:
             self.definitions = pending['after_definitions']
             if compacted:
-                self.checked = window, estimate_tokens(view) + self.definitions + self.output
+                self.checked = window, self._measured(run, view) + self.output
         return view
 
     def _prefix_options(self, window: int, plan: CompactionPlan, items: list[dict]) -> dict | None:
@@ -844,7 +892,11 @@ class _ContextControl:
             self.revalidate_prefix()
         messages = prefix_summary_request(request["messages"], view[len(sent):], len(plan.view) - plan.split)
         definitions = request.get("tools", [])
-        cap = summary_max_tokens(window, estimate_tokens(messages) + estimate_tokens(definitions))
+        if self.last_tokens is not None and len(view) > len(sent):  # reported for that request and the reply after it
+            tokens = self.last_tokens + self._calibrated(estimate_tokens(messages[len(request["messages"]) + 1:]))
+        else:
+            tokens = self._calibrated(estimate_tokens(messages) + estimate_tokens(definitions))
+        cap = summary_max_tokens(window, tokens)
         if cap is not None and plan.max_tokens is not None:
             cap = min(cap, plan.max_tokens)  # the summary must also leave room for the view after it
         if cap is None or cap < min(SUMMARY_MAX_TOKENS, window // 4):
@@ -853,9 +905,14 @@ class _ContextControl:
 
     def _plan(self, window: int | None, *, max_tokens: int | None = None, extra: int = 0,
               items: list[dict] | None = None) -> CompactionPlan | None:
-        reserve = estimate_tokens(self.agent._messages([], window)) + self.definitions + self.output + extra
         items = self.session.get_items() if items is None else items
-        return plan_compaction(items, window, max_tokens=max_tokens, reserve_tokens=reserve)
+        return plan_compaction(items, window, max_tokens=max_tokens, reserve_tokens=self._reserve(window, extra),
+                               ratio=self.ratio)
+
+    def _reserve(self, window: int | None, extra: int = 0) -> int:
+        """What the view after a summary must leave room for besides its history."""
+        return (self._calibrated(estimate_tokens(self.agent._messages([], window)) + self.definitions)
+                + self.output + extra)
 
     def _while_running(self, run: AgentResult, window: int, size: int,
                        extra: int = 0) -> Generator[dict, None, list[dict] | None]:
@@ -878,13 +935,13 @@ class _ContextControl:
                 self.gave_up.add(window)
             if stored:
                 view = agent._messages(self.session.get_items(), window)
-                size = estimate_tokens(view) + self.definitions + self.output
+                size = self._measured(run, view) + self.output
                 if not added and size + extra >= agent.compact_at * window:
                     self.gave_up.add(window)  # nothing came after it, so summarizing again would not help either
         if self._has_background() or window in self.gave_up:
             return view
         if size + extra >= agent.wait_at * window:
-            compacted = yield from self._compact(run, window, extra)
+            compacted = yield from self._compact(run, window, extra, size=size)
             return compacted if compacted is not None else view
         if size + extra >= agent.compact_at * window:
             self._start_background(window, extra)
@@ -900,9 +957,9 @@ class _ContextControl:
         driver = self.agent.summary_driver
         if driver is not None:
             owner = self.checkpoint.identity() if self.checkpoint is not None else None
-            reserve = estimate_tokens(self.agent._messages([], window)) + self.definitions + self.output + extra
             handle = driver.start(self.session, snapshot=snapshot, plan=plan, model=self.agent.model,
-                                  window=window, prefix=prefix, reserve_tokens=reserve, owner=owner)
+                                  window=window, prefix=prefix, reserve_tokens=self._reserve(window, extra),
+                                  owner=owner, ratio=self.ratio)
             if handle is not None:
                 self.background_job = {'handle': handle, 'reported': False}
                 self.agent._summary_jobs[self.agent._summary_key(self.session)] = self.background_job
@@ -966,20 +1023,85 @@ class _ContextControl:
             return driver.status(self.session, handle)['ready']
         return self.agent._background[id(self.session)].future.done()
 
-    def _size(self, view: list[dict], usage: list) -> int:
-        """Reported tokens of the last request plus estimates of what joined since, else an estimate."""
-        if self.checkpoint is not None:
-            if self.sent is not None and self.has_response and isinstance(self.reported, dict):
-                reported = _reported_tokens(self.reported)
-                if reported:
-                    return reported + estimate_tokens(view[len(self.sent):])
-            return estimate_tokens(view) + self.definitions
-        last = usage[-1] if usage else None
-        if self.sent is not None and len(usage) > self.responses and isinstance(last, dict):
-            reported = _reported_tokens(last)
-            if reported:
-                return reported + estimate_tokens(view[len(self.sent):])
-        return estimate_tokens(view) + self.definitions
+    def _calibrated(self, estimate: int) -> int:
+        return round(estimate * self.ratio)
+
+    def _measured(self, run: AgentResult, view: list[dict], known: int | None = None) -> int:
+        """A view's size, `known` or else its estimate scaled, and what relates the two for `run`."""
+        whole = self._calibrated(estimate_tokens(view) + self.definitions)
+        run.context_ratio, run.context_offset = self.ratio, (whole if known is None else known) - whole
+        return whole if known is None else known
+
+    def _report(self) -> dict | None:
+        """The session's report as it should be, else None; a backend's failure here costs only an estimate."""
+        try:
+            return checked_report(self.session.get_context_report())
+        except Exception:
+            return None
+
+    def remember(self, run: AgentResult, items: list[dict] | None = None) -> None:
+        """Keep the latest response's reported tokens with the session, as covering history up to that reply,
+        with the model's ratio to the estimate of what they count. A report without input tokens or too far below
+        the estimate leaves the earlier one in place, and with it the base for later sizes. Total tokens alone
+        give a report, and a ratio only for a model that has none. A small request leaves the ratio as it was.
+        A control record's response from before a restart counts as the latest, since this Run never saw it."""
+        if len(run.usage) > self.responses:
+            self.responses = len(run.usage)
+            usage, answered = run.usage[-1], run.model
+        elif self.unmeasured and self.has_response:
+            usage, answered = self.reported, self.answered_model
+        else:
+            return
+        self.unmeasured = False
+        if not isinstance(usage, dict):
+            return
+        items = self.session.get_items() if items is None else items
+        covered = next((index for index in range(len(items), 0, -1) if items[index - 1]["role"] == "assistant"), 0)
+        prompt, total = usage.get("prompt_tokens"), usage.get("total_tokens")
+        if type(prompt) is int and prompt > 0:
+            counted, estimated, calibrate = prompt, self.request_tokens, True
+        elif type(total) is int and total > 0 and covered:
+            counted, estimated = total, self.request_tokens + estimate_tokens(items[covered - 1:covered])
+            calibrate = (answered or self.request_model) not in self.ratios
+        else:
+            return
+        if not covered or counted < BELIEVED_FROM * estimated:
+            return
+        if calibrate and estimated >= CALIBRATE_FROM:
+            self.ratio = max(RATIO_LIMITS[0], min(counted, RATIO_LIMITS[1] * estimated) / estimated)
+            self.ratios.update({self.request_model: self.ratio, **({answered: self.ratio} if answered else {})})
+        self.last_tokens = _reported_tokens(usage)
+        report = {"tokens": self.last_tokens, "entries": covered,
+                  "digest": self._digest(items[:covered], self.measured_at),
+                  "definitions": self.definitions, "hooked": self.hooked, "ratios": self.ratios}
+        try:
+            self.session.set_context_report(report)
+        except Exception:  # the answer is already stored: this costs only an estimate later
+            pass
+
+    def _digest(self, covered: list[dict], window: int | None) -> str:
+        """What a report was measured with: the history it covers, the system prompt, the model, and the window,
+        which decides how much of that history a view keeps."""
+        measured = [self.agent.system_prompt, self.request_model, window, covered]
+        return hashlib.sha256(json.dumps(measured, sort_keys=True).encode()).hexdigest()
+
+    def _known_size(self, items: list[dict], window: int | None) -> int | None:
+        """The session's last report plus scaled estimates of what joined since, without what hooks added to that
+        request; None without a report that still matches.
+
+        A later compaction, a change to what the report covers, or a different system prompt, model or window
+        leaves it behind. A match also restores what the reported request carried.
+        """
+        report = self._report()
+        if report is None or report["entries"] > len(items):
+            return None
+        rest = items[report["entries"]:]
+        if (self._digest(items[:report["entries"]], window) != report["digest"]
+                or any(item["role"] == "compaction" for item in rest)):
+            return None
+        self.definitions, self.hooked = report["definitions"], report["hooked"]
+        return max(0, report["tokens"] + self._calibrated(estimate_tokens(model_messages(rest)))
+                   - self._calibrated(report["hooked"]))
 
 
 def _request_summary(items: list[dict], model: str, chat: Callable, window: int, plan: CompactionPlan,
@@ -1048,4 +1170,7 @@ def _output_tokens(params: dict) -> int:
 
 
 def _reported_tokens(usage: dict) -> int:
-    return sum(n for n in (usage.get("prompt_tokens"), usage.get("completion_tokens")) if type(n) is int)
+    """Prompt and completion tokens, or the total when those say nothing."""
+    parts = sum(n for n in (usage.get("prompt_tokens"), usage.get("completion_tokens")) if type(n) is int and n > 0)
+    total = usage.get("total_tokens")
+    return parts or (total if type(total) is int and total > 0 else 0)

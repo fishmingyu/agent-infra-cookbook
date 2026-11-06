@@ -7,6 +7,8 @@ stacks and run context do not belong in this record.
 
 from typing import Protocol
 
+from agent.context.session import RATIO_LIMITS
+
 
 class ControlCheckpoint(Protocol):
     """Persist control transitions for one owned input; load returns a record or None on its first invocation.
@@ -68,6 +70,18 @@ def check_control_state(value: dict) -> dict:
             or checked is not None and (not isinstance(checked, list) or len(checked) != 2
                                          or not integer(checked[0], 1) or not integer(checked[1]))):
         fail()
+    sizing = value.get('sizing')  # what sizes requests; a record saved before it existed has none
+    if sizing is not None and (not isinstance(sizing, dict)
+            or set(sizing) != {'ratios', 'stated', 'hooked', 'request_model', 'request_tokens', 'measured_at',
+                               'last_tokens'}
+            or not isinstance(sizing['ratios'], dict)
+            or any(type(n) not in (int, float) or not RATIO_LIMITS[0] <= n <= RATIO_LIMITS[1]
+                   for n in sizing['ratios'].values())
+            or type(sizing['hooked']) is not int or not isinstance(sizing['request_model'], str)
+            or not integer(sizing['request_tokens'])
+            or any(sizing[name] is not None and not integer(sizing[name], 1)
+                   for name in ('stated', 'measured_at', 'last_tokens'))):
+        fail()
     last = value.get('last')
     if last is not None and (not isinstance(last, dict) or not prefix(last.get('request'))
                              or not messages(last.get('sent'))):
@@ -81,7 +95,9 @@ def check_control_state(value: dict) -> dict:
         fields = {'items', 'window', 'extra', 'source', 'stage', 'past_usage', 'resume_view',
                   'size', 'after_definitions', 'prefix', 'plan', 'overflow'}
         if (not isinstance(summary, dict) or not fields <= summary.keys() or not messages(summary.get('items'))
-                or not integer(summary.get('window'), 1) or not integer(summary.get('extra'))
+                or not (integer(summary.get('window'), 1)
+                        or summary.get('window') is None and summary.get('source') == 'overflow')
+                or not integer(summary.get('extra'))
                 or summary.get('source') not in ('prepare', 'recheck', 'overflow')
                 or summary.get('stage') not in ('prefix', 'transcript')
                 or not isinstance(summary.get('past_usage'), list)

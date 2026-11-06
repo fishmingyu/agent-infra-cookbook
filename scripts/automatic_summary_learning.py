@@ -171,7 +171,7 @@ def record_case(path, kind):
                 raise RuntimeError(str(observations))
             return reply({'role': 'assistant', 'content': None, 'tool_calls': [
                 {'id': 'finish', 'type': 'function', 'function': {'name': 'finish', 'arguments': '{}'}}]},
-                45_005 if kind in ('unhelpful', 'unknown') else 20_005)
+                50_005 if kind in ('unhelpful', 'unknown') else 20_005)
         return reply({'role': 'assistant', 'content': 'All pages checked.'}, 100)
 
     def open_host():
@@ -183,7 +183,7 @@ def record_case(path, kind):
         agent = Agent(model='fixture', client=ScriptedClient(
             foreground, on_attempt=ledger.observer('foreground', estimate=lambda body: 1)),
             tools=[Tool('read_page', 'Read a page', schema, lambda name: name + ': ' + 'w' * 30_000),
-                   Tool('finish', 'Finish measuring', {}, lambda: 'Measured')], context_window=50_000,
+                   Tool('finish', 'Finish measuring', {}, lambda: 'Measured')], context_window=55_000,
             compact_at=.8, compact_while_running=True, summarize_with_prefix=True, summary_driver=installed)
         members = ChildJournal(path / 'children.sqlite', [ChildDefinition(
             'reader', 'Read evidence', agent, replay_safe=True)], parent='root', max_turns=5)

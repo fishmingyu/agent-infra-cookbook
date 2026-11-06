@@ -21,7 +21,7 @@ def test_automatic_summary_records_keep_thresholds_receipts_and_restart_decision
         for frame in case['frames']:
             assert frame['control']['owner_matches_job'] and frame['source']['same_source']
             assert frame['control']['logical_turn'] <= frame['control']['original_limit'] == 5
-            assert frame['frozen']['window'] == 50_000
+            assert frame['frozen']['window'] == 55_000
     saved, overlap, ready, reported, collected, done = cases['overlap']['frames']
     assert saved['control']['handle_saved'] and saved['calls'] == {'foreground': 3, 'summary': 0}
     assert overlap['calls'] == {'foreground': 4, 'summary': 1} and overlap['budget']['in_flight'] == 2
@@ -43,9 +43,9 @@ def test_automatic_summary_records_keep_thresholds_receipts_and_restart_decision
     assert receipt[-1]['budget'] == done['budget']
     unhelpful = cases['unhelpful']['frames']
     decision = next(frame for frame in unhelpful if frame['stage'] == 'decision')
-    assert decision['control']['gave_up'] == [50_000] and not decision['control']['handle_saved']
+    assert decision['control']['gave_up'] == [55_000] and not decision['control']['handle_saved']
     assert decision['job']['result'] == 'unhelpful' and not decision['job']['pending_collection']
-    assert unhelpful[-1]['control']['gave_up'] == [50_000] and not unhelpful[-1]['source']['markers']
+    assert unhelpful[-1]['control']['gave_up'] == [55_000] and not unhelpful[-1]['source']['markers']
     assert unhelpful[-1]['calls']['summary'] == 1 and unhelpful[-1]['outcome']['status'] == 'completed'
     cancelled = cases['cancel']['frames']
     stopped = next(frame for frame in cancelled if frame['stage'] == 'cancelled')

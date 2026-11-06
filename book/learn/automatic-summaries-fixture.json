@@ -57,7 +57,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -130,7 +130,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -217,7 +217,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -304,7 +304,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -397,7 +397,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -491,7 +491,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -582,7 +582,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -655,7 +655,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -742,7 +742,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -829,7 +829,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -922,7 +922,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -1015,7 +1015,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -1111,7 +1111,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -1204,7 +1204,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -1297,7 +1297,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -1390,7 +1390,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -1483,7 +1483,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -1577,7 +1577,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -1668,7 +1668,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -1741,7 +1741,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -1828,7 +1828,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -1848,7 +1848,7 @@
             ]
           },
           "budget": {
-            "spent": 91360,
+            "spent": 96360,
             "held": 0,
             "uncertain": 0,
             "in_flight": 0
@@ -1915,7 +1915,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -1935,7 +1935,7 @@
             ]
           },
           "budget": {
-            "spent": 91360,
+            "spent": 96360,
             "held": 0,
             "uncertain": 0,
             "in_flight": 0
@@ -2002,7 +2002,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -2022,7 +2022,7 @@
             ]
           },
           "budget": {
-            "spent": 91360,
+            "spent": 96360,
             "held": 0,
             "uncertain": 0,
             "in_flight": 0
@@ -2067,7 +2067,7 @@
             "handle_saved": false,
             "reports_consumed": false,
             "gave_up": [
-              50000
+              55000
             ],
             "owner_matches_job": true
           },
@@ -2091,7 +2091,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -2111,7 +2111,7 @@
             ]
           },
           "budget": {
-            "spent": 91360,
+            "spent": 96360,
             "held": 0,
             "uncertain": 0,
             "in_flight": 0
@@ -2156,7 +2156,7 @@
             "handle_saved": false,
             "reports_consumed": false,
             "gave_up": [
-              50000
+              55000
             ],
             "owner_matches_job": true
           },
@@ -2180,7 +2180,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -2200,7 +2200,7 @@
             ]
           },
           "budget": {
-            "spent": 91360,
+            "spent": 96360,
             "held": 0,
             "uncertain": 0,
             "in_flight": 0
@@ -2248,7 +2248,7 @@
             "handle_saved": false,
             "reports_consumed": false,
             "gave_up": [
-              50000
+              55000
             ],
             "owner_matches_job": true
           },
@@ -2272,7 +2272,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -2292,7 +2292,7 @@
             ]
           },
           "budget": {
-            "spent": 91360,
+            "spent": 96360,
             "held": 0,
             "uncertain": 0,
             "in_flight": 0
@@ -2337,7 +2337,7 @@
             "handle_saved": false,
             "reports_consumed": false,
             "gave_up": [
-              50000
+              55000
             ],
             "owner_matches_job": true
           },
@@ -2361,7 +2361,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -2381,7 +2381,7 @@
             ]
           },
           "budget": {
-            "spent": 91360,
+            "spent": 96360,
             "held": 0,
             "uncertain": 0,
             "in_flight": 0
@@ -2427,7 +2427,7 @@
             "handle_saved": false,
             "reports_consumed": false,
             "gave_up": [
-              50000
+              55000
             ],
             "owner_matches_job": true
           },
@@ -2451,7 +2451,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -2472,7 +2472,7 @@
             ]
           },
           "budget": {
-            "spent": 91465,
+            "spent": 96465,
             "held": 0,
             "uncertain": 0,
             "in_flight": 0
@@ -2542,7 +2542,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -2615,7 +2615,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -2702,7 +2702,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -2789,7 +2789,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -2876,7 +2876,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -2968,7 +2968,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -3055,7 +3055,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -3142,7 +3142,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -3229,7 +3229,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -3322,7 +3322,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -3416,7 +3416,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -3507,7 +3507,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -3580,7 +3580,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -3658,7 +3658,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -3678,7 +3678,7 @@
             ]
           },
           "budget": {
-            "spent": 91040,
+            "spent": 96040,
             "held": 8193,
             "uncertain": 1,
             "in_flight": 1
@@ -3736,7 +3736,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -3756,7 +3756,7 @@
             ]
           },
           "budget": {
-            "spent": 91040,
+            "spent": 96040,
             "held": 8193,
             "uncertain": 1,
             "in_flight": 1
@@ -3819,7 +3819,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -3839,7 +3839,7 @@
             ]
           },
           "budget": {
-            "spent": 91040,
+            "spent": 96040,
             "held": 8193,
             "uncertain": 1,
             "in_flight": 1
@@ -3897,7 +3897,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -3917,7 +3917,7 @@
             ]
           },
           "budget": {
-            "spent": 91040,
+            "spent": 96040,
             "held": 8193,
             "uncertain": 1,
             "in_flight": 1
@@ -3982,7 +3982,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -4064,7 +4064,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -4148,7 +4148,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -4235,7 +4235,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -4324,7 +4324,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -4413,7 +4413,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {
@@ -4502,7 +4502,7 @@
           },
           "frozen": {
             "entries": 7,
-            "window": 50000,
+            "window": 55000,
             "compact_at": 0.8,
             "wait_at": 0.9,
             "request_digests": {

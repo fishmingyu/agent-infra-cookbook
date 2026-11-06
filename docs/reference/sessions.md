@@ -16,6 +16,17 @@ For the walkthrough, start with [Phase 4: Context](../phase4-context.md).
 
 ## Storage protocol
 
+`get_context_report()` and `set_context_report(report)` keep the tokens the API
+last reported, for [the compaction trigger](#compaction-trigger). Their default
+holds the report as long as the session object, which serves a custom backend; after
+a restart it estimates until the next report, unless a
+[control record](context-recovery.md#control-state) restores what sizes the run.
+`JSONSession`, `SQLiteSession`, `DurableSession` and `BranchSession` also store it,
+the first two as described below and the others in a `context_reports` table in their
+database, so a child's next input starts from what its last one measured.
+A report that no longer matches is ignored, so a backend need not clear it, and a
+failure in either method costs only estimates: the run goes on.
+
 `Session` defines four operations:
 
 Session objects need no hash or equality implementation. Pending background
@@ -48,6 +59,10 @@ configuration. `max_turns` and `timeout` pass through to the loop and client.
 {"version": 1, "messages": []}
 ```
 
+A `context_report` key is added once the API has reported usage, and a file
+without one still loads. A malformed report is dropped, with estimates used until
+the next one; a non-JSON number anywhere in the file is still refused.
+
 Saving writes UTF-8 JSON with Unicode preserved and non-JSON numbers rejected.
 It writes a temporary file in the destination directory, then replaces the
 snapshot with `os.replace()`. A failed write leaves the previous snapshot intact
@@ -71,7 +86,11 @@ or request options. Supply these through `Agent` when reopening a session.
 conversation order. Opening creates the table if needed and validates the
 selected conversation like `JSONSession.load()`. `conversations()` lists every
 conversation in the file as `(session_id, message count, first message)`, the
-most recently written first.
+most recently written first. A `context_reports(session_id, report)` table,
+created by the first write, holds each conversation's last report. It is written
+before the next request and at the end of a run; a run stopped by an error keeps
+the earlier report. A malformed row, or a file that cannot take the write, costs
+only estimates: the run goes on, with the report in memory.
 
 `add_items()` serializes and validates the batch before inserting all its rows
 in one transaction. The user input is committed before the first model request;
@@ -158,9 +177,25 @@ The `Agent` run and resume methods, including their streaming forms, accept
 `compact_after_run=False` to skip the check after the run while keeping checks
 before model requests.
 
-- Before a request, the size is the previous request's reported prompt and
-  completion tokens plus an estimate of the messages added since. Before the
-  first request, and after a compaction, messages and schemas are estimated.
+- Before a request, the size is the reported prompt and completion tokens of the
+  session's latest reply, plus an estimate of the messages after that reply. The
+  report is kept with the session, so this also holds for the first request of a
+  later run. It stops applying after a compaction, and when what it covers, the
+  system prompt, the model or the window changes. Messages and schemas are then
+  estimated, as in a new session.
+- A response updates the report only if its input tokens look believable: at least
+  40% of the estimate, which catches a provider leaving cached tokens out. Otherwise,
+  and when a response has no usage, the earlier report stays the base. Input tokens
+  are `prompt_tokens`, or `total_tokens` when only that was reported.
+  A hook's messages in the reported request are taken out and estimated anew for
+  each request, so a removed or changed hook counts for what it adds now.
+- Estimates in these checks, and in the fit of a summary request, are scaled by
+  the model's ratio of `prompt_tokens` to the estimate of the same request. The
+  session keeps one per model, from its latest believable response, between 0.5 and
+  2 and starting at 1, so it still applies after a compaction and when a model comes
+  back. A request under 1,000 estimated tokens leaves it as it was. With total tokens
+  alone, a model that has no ratio gets total tokens over the estimate of the request
+  and its reply, and one that has a ratio keeps it. Keep budgets stay in estimates.
   For hooked runs, the initial schema estimate waits for request selection;
   subsequent checks retain the last selected estimate instead of the whole host
   catalog. Manual compaction reserves the configured registry. Estimates count
@@ -192,7 +227,8 @@ before model requests.
 - When the API refuses a request for its size (`ContextLimitExceeded`, see the
   [agent loop reference](agent-loop.md#loop)), the session is compacted at the
   window the error states, or else the model's, and the request is sent once
-  more. A summary being made with `compact_while_running` is stored first,
+  more. A stated window holds for the rest of the run, unless the configured or
+  listed window is smaller. A summary being made with `compact_while_running` is stored first,
   waiting for it, and older history is summarized at once only if the view is
   still past `compact_at`. If nothing could be summarized, or the smaller
   request is refused too, the error stops the run. This is independent of the
@@ -205,8 +241,8 @@ unusable catalog is cached; a network failure can be retried on a later lookup.
 This lookup reads OpenRouter's public `context_length` field. For endpoints that
 need authentication or different fields, supply `context_window`, or
 `--context-window` in the CLI. Unknown windows skip automatic compaction.
-Without token usage, pre-request checks use estimates and the post-run check is
-skipped.
+Without token usage on the last response, the post-run check is skipped, and
+pre-request checks go on from the last report, or from estimates if there is none.
 
 ## Compaction while running
 
@@ -350,7 +386,9 @@ The transcript form is used instead when there is no last request (a manual
 `compact()`), when the view no longer extends the one that request was built
 from, when request hooks filter, rewrite or reorder any original history, or
 when the prefix leaves the summary less than 8,192 tokens or a quarter
-of the window. It is also requested after a prefix reply that calls a tool,
+of the window. That room is measured from the tokens reported for the last
+request and its reply, plus estimates of what came after, and from estimates only
+when that request has no report. It is also requested after a prefix reply that calls a tool,
 does not finish, is refused or empty, or fails with an API error; such a reply
 is paid for, and its usage is listed too. A summary that does not shorten the
 view is not requested again in the other form. Reuse of a provider's cache is

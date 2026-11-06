@@ -17,7 +17,7 @@ import sqlite3
 
 from agent.context.compaction import (CompactionPlan, estimate_tokens, marker_from_summary, plan_compaction,
                                       summary_output_limit)
-from agent.context.session import validate_history
+from agent.context.session import RATIO_LIMITS, validate_history
 from agent.errors import APIError, ConfigError
 from agent.ext.children import ChildDefinition, ChildJournal
 from agent.ext.model_steps import ModelJournal, ModelRecoveryRequired
@@ -64,6 +64,10 @@ class _FrozenRequest(Hook):
                   if key not in ('model', 'messages', 'stream')}
         return replace(request, system='', system_message=None, messages=deepcopy(body['messages']),
                        model=body['model'], params=params)
+
+
+def _valid_ratio(ratio) -> bool:
+    return type(ratio) in (int, float) and RATIO_LIMITS[0] <= ratio <= RATIO_LIMITS[1]
 
 
 class CompactionJobs:
@@ -161,9 +165,12 @@ class CompactionJobs:
         if len(_json(spec).encode()) > self.max_job_bytes:
             raise ValueError('frozen summary job exceeds the current storage bound')
         validate_history(spec['snapshot'])
+        ratio = spec['options'].get('ratio', 1.0)
+        if not _valid_ratio(ratio):
+            raise ValueError('invalid frozen summary job')
         plan = plan_compaction(spec['snapshot'], spec['window'],
                                max_tokens=summary_output_limit(spec['options']['params']),
-                               reserve_tokens=spec['options']['reserve_tokens'])
+                               reserve_tokens=spec['options']['reserve_tokens'], ratio=ratio)
         if plan is None or asdict(plan) != spec['plan']:
             raise ValueError('frozen summary plan does not match its complete source history')
         for stage, body in spec['bodies'].items():
@@ -219,28 +226,31 @@ class CompactionJobs:
         with self._tasks() as tasks:
             return [self._check(task) for task in tasks.tasks()]
 
-    def prepare(self, job, source, *, model, window=None, prefix_body=None, reserve_tokens=0, **params):
+    def prepare(self, job, source, *, model, window=None, prefix_body=None, reserve_tokens=0, ratio=1.0, **params):
         """Freeze a job once, or return None when no summary fits; duplicate ids retain the original snapshot.
 
         A complete source history is required. Reusing an id with changed options or source raises ValueError.
         model names the transcript fallback; a supplied prefix body retains its own model and parameters.
         No summary model or client factory is invoked here, and no marker is appended.
+        ratio is the caller's reported tokens per estimated token, which judges whether the request fits and
+        is frozen with the job, since checking the plan again needs it.
         """
         return self._prepare(job, source, model=model, window=window, prefix_body=prefix_body,
-                             reserve_tokens=reserve_tokens, params=params)
+                             reserve_tokens=reserve_tokens, ratio=ratio, params=params)
 
     def prepare_frozen(self, job, source, *, snapshot, plan: CompactionPlan, model, window,
-                       prefix_body=None, reserve_tokens=0, owner=None, **params):
+                       prefix_body=None, reserve_tokens=0, owner=None, ratio=1.0, **params):
         """Admit the caller's exact frozen snapshot/plan; later complete source entries remain outside it.
 
         The current source must extend that snapshot without a newer compaction, and the plan must match its
         frozen window/options. Reusing the id with a different freeze raises ValueError. No model is called.
+        A prefix body stays as given: the caller judged its cap from reported tokens, which an estimate here lacks.
         """
         frozen = _read(_json({'snapshot': snapshot, 'plan': asdict(plan), 'owner': owner}))
         return self._prepare(job, source, model=model, window=window, prefix_body=prefix_body,
-                             reserve_tokens=reserve_tokens, params=params, frozen=frozen)
+                             reserve_tokens=reserve_tokens, ratio=ratio, params=params, frozen=frozen)
 
-    def _prepare(self, job, source, *, model, window, prefix_body, reserve_tokens, params, frozen=None):
+    def _prepare(self, job, source, *, model, window, prefix_body, reserve_tokens, ratio, params, frozen=None):
         if not isinstance(job, str) or not job.strip() or len(job) > 256:
             raise ValueError('summary job id must be nonempty text of at most 256 characters')
         if not isinstance(model, str) or not model.strip():
@@ -249,8 +259,11 @@ class CompactionJobs:
             raise ValueError('summary window must be positive')
         if type(reserve_tokens) is not int or reserve_tokens < 0:
             raise ValueError('reserved tokens must be nonnegative')
+        if not _valid_ratio(ratio):
+            raise ValueError(f'summary ratio must be a number from {RATIO_LIMITS[0]} to {RATIO_LIMITS[1]}')
         identity = self._source(source)
-        options = _read(_json({'params': params, 'prefix_body': prefix_body, 'reserve_tokens': reserve_tokens}))
+        options = _read(_json({'params': params, 'prefix_body': prefix_body, 'reserve_tokens': reserve_tokens,
+                               **({'ratio': ratio} if ratio != 1.0 else {})}))
         if frozen is not None:
             options['freeze_digest'] = _digest(frozen)
             options['runtime_owner'] = deepcopy(frozen['owner'])
@@ -275,7 +288,7 @@ class CompactionJobs:
                     any(item['role'] == 'compaction' for item in current[len(snapshot):])):
                 raise ConfigError('the source changed or compacted after this summary snapshot was frozen')
             plan = plan_compaction(snapshot, window, max_tokens=summary_output_limit(params),
-                                   reserve_tokens=reserve_tokens)
+                                   reserve_tokens=reserve_tokens, ratio=ratio)
             if frozen is not None and (plan is None or asdict(plan) != frozen['plan']):
                 raise ValueError('the frozen summary plan does not match its snapshot and options')
             if plan is None:
@@ -287,8 +300,8 @@ class CompactionJobs:
                 output = summary_output_limit(prefix_body)
                 if output is None:
                     raise ValueError('a prepared prefix summary needs its explicit output cap')
-                if window is None or estimate_tokens(prefix_body['messages']) + estimate_tokens(
-                        prefix_body.get('tools', [])) + output <= window:
+                if frozen is not None or window is None or round((estimate_tokens(prefix_body['messages'])
+                        + estimate_tokens(prefix_body.get('tools', []))) * ratio) + output <= window:
                     bodies['prefix'] = deepcopy(prefix_body)
             spec = {'version': 2, 'job': job, 'scope': self.scope, 'target': self.target,
                     'policy_version': self.policy_version, 'source': identity, 'snapshot': snapshot,

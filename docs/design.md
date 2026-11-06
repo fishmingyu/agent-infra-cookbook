@@ -320,7 +320,7 @@ transaction, and neither replays a failed audit write automatically.
 | --- | --- | --- |
 | Add a tool | `Tool`, `ToolRegistry`, or a trusted `config/tools.json` entry | Validate handler values and define its timeout and effects |
 | Extend a request's tool set | `registry.with_tools(tools)` | Keep the source executor, result limit and restricted visibility; do not replace a custom execution boundary with a plain registry |
-| Add a storage backend | Subclass `Session` and implement its four methods | Copy returned history, validate batches, and store each batch completely or not at all |
+| Add a storage backend | Subclass `Session` and implement its four methods; override the context report methods to keep it across restarts | Copy returned history, validate batches, and store each batch completely or not at all |
 | Fork model context and transfer evidence | `BranchJournal`, its pinned `BranchSession` handles and explicit summary preparation/publication | Share immutable complete prefixes; preserve source/ancestor and preparation/publication points; no environment rollback or source tool replay |
 | Build another interface | Consume `Agent.run_stream()` or `stream_agent()` | Render progress; let the runtime record session messages |
 | Supply scripted model responses | A `ScriptedClient`, as `Agent(client=...)` or a run's `client=` | Its functions return raw Chat Completions JSON for `chat()` and SSE lines for `chat_stream()` |

@@ -17,7 +17,7 @@ from agent.messages import notice
 from examples._offline import control_recovery_chat, model_step_chat
 
 
-def install(path, calls, effects, *, hooks=(), controls=True, params=None, window=50_000, provider_window=None):
+def install(path, calls, effects, *, hooks=(), controls=True, params=None, window=55_000, provider_window=None):
     ledger = TokenLedger(path / 'tokens.sqlite', 'root', 1_000_000)
     def dispatch(messages, **options):
         raw = control_recovery_chat(messages, **options)
@@ -228,7 +228,7 @@ def test_a_newer_committed_marker_supersedes_the_frozen_summary_without_replayin
 
 def test_changed_provider_window_is_rechecked_before_restoring_a_saved_control_decision(tmp_path):
     calls, effects = [], []
-    children, _, models, _ = install(tmp_path, calls, effects, window=None, provider_window=50_000)
+    children, _, models, _ = install(tmp_path, calls, effects, window=None, provider_window=55_000)
     child = children.admit('one', 'reader', 'Read pages a, b and c')['id']
     stop_summary(models, 1)
     with pytest.raises(sqlite3.IntegrityError): activate(models, children, child)
@@ -353,7 +353,7 @@ def test_unhelpful_summary_decision_survives_into_a_later_tool_batch_without_ano
     page = Tool('read_page', 'Read a page', {'type': 'object', 'properties': {'name': {'type': 'string'}},
                 'required': ['name']}, lambda name: effects.append(name) or name + ': ' + 'w' * 30_000)
     agent = Agent(client=ScriptedClient(dispatch), model='fixture', tools=[page], compact_at=0.8,
-                  context_window=50_000, summarize_with_prefix=True)
+                  context_window=55_000, summarize_with_prefix=True)
     children = ChildJournal(tmp_path / 'children.sqlite', [ChildDefinition('reader', 'Read', agent,
                             replay_safe=True)], parent='root')
     responses = ResponseJournal(tmp_path / 'responses.sqlite', scope='root')
@@ -365,7 +365,7 @@ def test_unhelpful_summary_decision_survives_into_a_later_tool_batch_without_ano
                    "AND json_extract(NEW.request,'$.messages[#-1].tool_call_id')='c' "
                    "BEGIN SELECT RAISE(ABORT,'prepared page d'); END")
     with pytest.raises(sqlite3.IntegrityError): activate(models, children, child)
-    assert models.controls(children, child)[-1]['state']['gave_up'] == [50_000]
+    assert models.controls(children, child)[-1]['state']['gave_up'] == [55_000]
     restart(models, children, child)
     result = activate(models, children, child)
     assert result['status'] == 'completed' and result['answer'] == 'Four pages checked.'

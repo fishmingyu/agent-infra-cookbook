@@ -90,7 +90,7 @@ def test_the_driver_outlives_a_run_that_skips_after_run_compaction(tmp_path):
                 assert self.started.wait(10)
                 entered.set()
             return super().answer(messages)
-    model = Overlap([reply(calls=[add_call('c1', 1, 2)], usage={'prompt_tokens': 760, 'completion_tokens': 10}),
+    model = Overlap([reply(calls=[add_call('c1', 1, 2)], usage={'prompt_tokens': 790, 'completion_tokens': 10}),
                      reply('3', usage=SMALL)])
     with SQLiteSession(tmp_path / 'source.sqlite') as source, configured(tmp_path, model) as (agent, jobs):
         source.add_items([{'role': 'user', 'content': 'old ' * 200},
@@ -121,14 +121,14 @@ def test_actual_hook_selected_prefix_and_transcript_models_keep_the_original_fre
                                                         'refusal': 'Fixture refusal'}, 'finish_reason': 'stop'}],
                                'usage': SUMMARY_USAGE})
         return reply('Short summary.', usage=SUMMARY_USAGE)
-    foreground = iter([reply('one ' * 200, usage={'prompt_tokens': 3200, 'completion_tokens': 50}),
+    foreground = iter([reply('one ' * 200, usage={'prompt_tokens': 2000, 'completion_tokens': 50}),
                        reply('Continued.', usage=SMALL)])
     with SQLiteSession(tmp_path / 'source.sqlite') as source:
         with CompactionJobs(tmp_path / 'jobs', lambda spec, stage: ScriptedClient(summarize),
                             scope='lesson', target='fixture', policy_version='v1', workers=1) as jobs:
             agent = Agent(model='transcript', client=ScriptedClient(lambda **body: next(foreground)),
-                          context_window=4000, compact_while_running=True, summarize_with_prefix=True,
-                          summary_driver=Arriving(jobs), hooks=[Route()])
+                          context_window=4000, compact_at=0.5, compact_while_running=True,
+                          summarize_with_prefix=True, summary_driver=Arriving(jobs), hooks=[Route()])
             try:
                 agent.run('old ' * 1500, session=source)
                 assert entered.wait(10)

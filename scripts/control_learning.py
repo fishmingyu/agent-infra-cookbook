@@ -137,13 +137,13 @@ def record():
                 reads.append(name)
                 return name + ': ' + 'w' * 30_000
 
-            def install(window=50_000):
+            def install(window=55_000):
                 client = ScriptedClient(dispatch, windows={'fixture': window, 'offline-control': window},
                                         on_attempt=ledger.observer('lesson', estimate=lambda body: 1))
                 tool = Tool('read_page', 'Read a page', {'type': 'object',
                             'properties': {'name': {'type': 'string'}}, 'required': ['name']}, read_page)
                 agent = Agent(client=client, model='fixture', tools=[tool], hooks=[Policy()],
-                              context_window=None if key == 'window' else 50_000,
+                              context_window=None if key == 'window' else 55_000,
                               compact_at=None if key in ('turns', 'late') else 0.8, summarize_with_prefix=True)
                 children = ChildJournal(path / 'children.sqlite', [ChildDefinition('reader', 'Read', agent,
                                         replay_safe=True)], parent='lesson', max_turns=2 if key == 'turns' else 12)
@@ -193,7 +193,7 @@ def record():
                                      actor='host', reason='old invocation ended')
 
             changed = True
-            children, responses, models = install(45_000 if key == 'window' else 50_000)
+            children, responses, models = install(45_000 if key == 'window' else 55_000)
             if key == 'notice':
                 queued = [notice('Fresh evidence arrived while the old summary was pending')]
                 children.definitions['reader'].agent.inbox = lambda: [queued.pop()] if queued else []
