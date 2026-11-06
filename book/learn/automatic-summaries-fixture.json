@@ -1,0 +1,4540 @@
+{
+  "version": 1,
+  "source": "Actual offline Agent and public model/control/job/session journals. Storage ids are checked as bindings and displayed as aliases. Browser controls select records.",
+  "cases": [
+    {
+      "key": "overlap",
+      "title": "The soft threshold starts a summary",
+      "question": "A summary worker is waiting below wait_at. Can the next foreground generation proceed?",
+      "answer": "continue",
+      "explanation": "Yes. Save the job handle first, then continue with the current view until a safe collection boundary or the hard threshold.",
+      "frames": [
+        {
+          "stage": "saved",
+          "title": "The threshold saves a source-bound handle",
+          "note": "The next generation may continue. Its background handle commits before any summary worker starts.",
+          "calls": {
+            "foreground": 3,
+            "summary": 0
+          },
+          "source": {
+            "entries": 7,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 13,
+            "phase": "idle",
+            "history_entries": 7,
+            "logical_turn": 4,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "ready",
+            "attempts": 0,
+            "artifact": false,
+            "result": null,
+            "reports": [],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": []
+          },
+          "budget": {
+            "spent": 46030,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "overlap",
+          "title": "Foreground generation and summary execution overlap",
+          "note": "The foreground has its own model step. The summary has a different child, input and response owner.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 7,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 15,
+            "phase": "ready",
+            "history_entries": 7,
+            "logical_turn": 4,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "running",
+            "attempts": 1,
+            "artifact": false,
+            "result": null,
+            "reports": [],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "active"
+            ],
+            "summary": [
+              "active"
+            ]
+          },
+          "budget": {
+            "spent": 46030,
+            "held": 8450,
+            "uncertain": 0,
+            "in_flight": 2
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "ready",
+          "title": "A complete batch reaches the collection boundary",
+          "note": "The previous tool batch is whole. No prepared next generation can be moved by this collection.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 9,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 17,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 4,
+            "matches_source": true,
+            "turn_open": false,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "ready",
+            "attempts": 0,
+            "artifact": true,
+            "result": null,
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "reported",
+          "title": "Save report consumption before publication",
+          "note": "The foreground control retains the job handle and its reports-consumed flag before Source writes.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 9,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 18,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": true,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "ready",
+            "attempts": 0,
+            "artifact": true,
+            "result": null,
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "collected",
+          "title": "The terminal job is collected before foreground control",
+          "note": "The terminal job and collection record have committed. Foreground control still retains the handle.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 10,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "compaction"
+            ],
+            "markers": [
+              {
+                "keep": 4,
+                "added": 2
+              }
+            ],
+            "receipt": "published",
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 18,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": false,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": true,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": true,
+            "result": "published",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": false
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "done",
+          "title": "Continue with the original budget and physical evidence",
+          "note": "Collection keeps the original paid output. Current Run reports and settled model spend stay separate.",
+          "calls": {
+            "foreground": 5,
+            "summary": 1
+          },
+          "source": {
+            "entries": 11,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "compaction",
+              "assistant"
+            ],
+            "markers": [
+              {
+                "keep": 4,
+                "added": 2
+              }
+            ],
+            "receipt": "published",
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 22,
+            "phase": "idle",
+            "history_entries": 11,
+            "logical_turn": 5,
+            "matches_source": true,
+            "turn_open": false,
+            "original_limit": 5,
+            "handle_saved": false,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": true,
+            "result": "published",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": false
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66465,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": {
+            "status": "completed",
+            "answer": "All pages checked.",
+            "current_summary_reports": 1,
+            "resumed": false
+          },
+          "observation": null
+        }
+      ]
+    },
+    {
+      "key": "receipt",
+      "title": "Source publication survived a lost foreground checkpoint",
+      "question": "After the stopped input is reconciled, what summary work should run?",
+      "answer": "collect",
+      "explanation": "Validate the exact source receipt and collect the original job. Do not generate another summary or invent new Run usage.",
+      "frames": [
+        {
+          "stage": "saved",
+          "title": "The threshold saves a source-bound handle",
+          "note": "The next generation may continue. Its background handle commits before any summary worker starts.",
+          "calls": {
+            "foreground": 3,
+            "summary": 0
+          },
+          "source": {
+            "entries": 7,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 13,
+            "phase": "idle",
+            "history_entries": 7,
+            "logical_turn": 4,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "ready",
+            "attempts": 0,
+            "artifact": false,
+            "result": null,
+            "reports": [],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": []
+          },
+          "budget": {
+            "spent": 46030,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "overlap",
+          "title": "Foreground generation and summary execution overlap",
+          "note": "The foreground has its own model step. The summary has a different child, input and response owner.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 7,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 15,
+            "phase": "ready",
+            "history_entries": 7,
+            "logical_turn": 4,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "running",
+            "attempts": 1,
+            "artifact": false,
+            "result": null,
+            "reports": [],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "active"
+            ],
+            "summary": [
+              "active"
+            ]
+          },
+          "budget": {
+            "spent": 46030,
+            "held": 8450,
+            "uncertain": 0,
+            "in_flight": 2
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "ready",
+          "title": "A complete batch reaches the collection boundary",
+          "note": "The previous tool batch is whole. No prepared next generation can be moved by this collection.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 9,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 17,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 4,
+            "matches_source": true,
+            "turn_open": false,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "ready",
+            "attempts": 0,
+            "artifact": true,
+            "result": null,
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "reported",
+          "title": "Save report consumption before publication",
+          "note": "The foreground control retains the job handle and its reports-consumed flag before Source writes.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 9,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 18,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": true,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "ready",
+            "attempts": 0,
+            "artifact": true,
+            "result": null,
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "collected",
+          "title": "The terminal job is collected before foreground control",
+          "note": "The terminal job and collection record have committed. Foreground control still retains the handle.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 10,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "compaction"
+            ],
+            "markers": [
+              {
+                "keep": 4,
+                "added": 2
+              }
+            ],
+            "receipt": "published",
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 18,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": false,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": true,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": true,
+            "result": "published",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": false
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "gap",
+          "title": "The foreground checkpoint really failed",
+          "note": "A SQLite trigger rejected the new control row. The owned source receipt survives this separate commit.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 10,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "compaction"
+            ],
+            "markers": [
+              {
+                "keep": 4,
+                "added": 2
+              }
+            ],
+            "receipt": "published",
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 18,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": false,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": true,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": true,
+            "result": "published",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": false
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": {
+            "type": "IntegrityError",
+            "message": "foreground checkpoint lost"
+          }
+        },
+        {
+          "stage": "reopen",
+          "title": "Reopening dispatches nothing",
+          "note": "Current clients and policy are reinstalled. Inspection grants no model retry, recovery or budget settlement.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 10,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "compaction"
+            ],
+            "markers": [
+              {
+                "keep": 4,
+                "added": 2
+              }
+            ],
+            "receipt": "published",
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 18,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": false,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": true,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": true,
+            "result": "published",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": false
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "recovered",
+          "title": "The host explicitly reconciles the stopped input",
+          "note": "The same accepted input retains its original five-generation budget and original summary handle.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 10,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "compaction"
+            ],
+            "markers": [
+              {
+                "keep": 4,
+                "added": 2
+              }
+            ],
+            "receipt": "published",
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 18,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": false,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": true,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": true,
+            "result": "published",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": false
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "ready",
+          "title": "A complete batch reaches the collection boundary",
+          "note": "The previous tool batch is whole. No prepared next generation can be moved by this collection.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 10,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "compaction"
+            ],
+            "markers": [
+              {
+                "keep": 4,
+                "added": 2
+              }
+            ],
+            "receipt": "published",
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 18,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": false,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": true,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": true,
+            "result": "published",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": false
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "reported",
+          "title": "Save report consumption before publication",
+          "note": "The foreground control retains the job handle and its reports-consumed flag before Source writes.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 10,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "compaction"
+            ],
+            "markers": [
+              {
+                "keep": 4,
+                "added": 2
+              }
+            ],
+            "receipt": "published",
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 18,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": false,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": true,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": true,
+            "result": "published",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": false
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "collected",
+          "title": "The terminal job is collected before foreground control",
+          "note": "The terminal job and collection record have committed. Foreground control still retains the handle.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 10,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "compaction"
+            ],
+            "markers": [
+              {
+                "keep": 4,
+                "added": 2
+              }
+            ],
+            "receipt": "published",
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 18,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": false,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": true,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": true,
+            "result": "published",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": false
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "done",
+          "title": "Continue with the original budget and physical evidence",
+          "note": "Collection keeps the original paid output. Current Run reports and settled model spend stay separate.",
+          "calls": {
+            "foreground": 5,
+            "summary": 1
+          },
+          "source": {
+            "entries": 11,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "compaction",
+              "assistant"
+            ],
+            "markers": [
+              {
+                "keep": 4,
+                "added": 2
+              }
+            ],
+            "receipt": "published",
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 22,
+            "phase": "idle",
+            "history_entries": 11,
+            "logical_turn": 5,
+            "matches_source": true,
+            "turn_open": false,
+            "original_limit": 5,
+            "handle_saved": false,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": true,
+            "result": "published",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": false
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66465,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": {
+            "status": "completed",
+            "answer": "All pages checked.",
+            "current_summary_reports": 0,
+            "resumed": true
+          },
+          "observation": null
+        }
+      ]
+    },
+    {
+      "key": "unhelpful",
+      "title": "The paid summary cannot shrink this window",
+      "question": "A later failure restarts the input. Should the same window buy another summary?",
+      "answer": "continue",
+      "explanation": "Continue with the saved prepared request and gave_up decision. Clearing the handle and saving that decision belong to the same control checkpoint.",
+      "frames": [
+        {
+          "stage": "saved",
+          "title": "The threshold saves a source-bound handle",
+          "note": "The next generation may continue. Its background handle commits before any summary worker starts.",
+          "calls": {
+            "foreground": 3,
+            "summary": 0
+          },
+          "source": {
+            "entries": 7,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 13,
+            "phase": "idle",
+            "history_entries": 7,
+            "logical_turn": 4,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "ready",
+            "attempts": 0,
+            "artifact": false,
+            "result": null,
+            "reports": [],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": []
+          },
+          "budget": {
+            "spent": 46030,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "overlap",
+          "title": "Foreground generation and summary execution overlap",
+          "note": "The foreground has its own model step. The summary has a different child, input and response owner.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 7,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 15,
+            "phase": "ready",
+            "history_entries": 7,
+            "logical_turn": 4,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "running",
+            "attempts": 1,
+            "artifact": false,
+            "result": null,
+            "reports": [],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "active"
+            ],
+            "summary": [
+              "active"
+            ]
+          },
+          "budget": {
+            "spent": 46030,
+            "held": 8450,
+            "uncertain": 0,
+            "in_flight": 2
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "ready",
+          "title": "A complete batch reaches the collection boundary",
+          "note": "The previous tool batch is whole. No prepared next generation can be moved by this collection.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 9,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 17,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 4,
+            "matches_source": true,
+            "turn_open": false,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": false,
+            "result": "unhelpful",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 96360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "reported",
+          "title": "Save report consumption before publication",
+          "note": "The foreground control retains the job handle and its reports-consumed flag before Source writes.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 9,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 18,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": true,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": false,
+            "result": "unhelpful",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 96360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "collected",
+          "title": "The terminal job is collected before foreground control",
+          "note": "The terminal job and collection record have committed. Foreground control still retains the handle.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 9,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 18,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": true,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": false,
+            "result": "unhelpful",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": false
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 96360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "decision",
+          "title": "The unhelpful decision commits with descriptor clearing",
+          "note": "The saved checkpoint contains gave_up for this window. A later failure cannot erase that decision.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 9,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 19,
+            "phase": "ready",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": false,
+            "reports_consumed": false,
+            "gave_up": [
+              55000
+            ],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": false,
+            "result": "unhelpful",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": false
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 96360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "decision",
+          "title": "The unhelpful decision commits with descriptor clearing",
+          "note": "The saved checkpoint contains gave_up for this window. A later failure cannot erase that decision.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 9,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 19,
+            "phase": "ready",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": false,
+            "reports_consumed": false,
+            "gave_up": [
+              55000
+            ],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": false,
+            "result": "unhelpful",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": false
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 96360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": {
+            "type": "OperationalError",
+            "message": "no such table: teaching_stop_after_committed_decision"
+          }
+        },
+        {
+          "stage": "reopen",
+          "title": "Reopening dispatches nothing",
+          "note": "Current clients and policy are reinstalled. Inspection grants no model retry, recovery or budget settlement.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 9,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 19,
+            "phase": "ready",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": false,
+            "reports_consumed": false,
+            "gave_up": [
+              55000
+            ],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": false,
+            "result": "unhelpful",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": false
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 96360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "recovered",
+          "title": "The host explicitly reconciles the stopped input",
+          "note": "The same accepted input retains its original five-generation budget and original summary handle.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 9,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 19,
+            "phase": "ready",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": false,
+            "reports_consumed": false,
+            "gave_up": [
+              55000
+            ],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": false,
+            "result": "unhelpful",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": false
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 96360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "done",
+          "title": "Continue with the original budget and physical evidence",
+          "note": "Collection keeps the original paid output. Current Run reports and settled model spend stay separate.",
+          "calls": {
+            "foreground": 5,
+            "summary": 1
+          },
+          "source": {
+            "entries": 10,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 23,
+            "phase": "idle",
+            "history_entries": 10,
+            "logical_turn": 5,
+            "matches_source": true,
+            "turn_open": false,
+            "original_limit": 5,
+            "handle_saved": false,
+            "reports_consumed": false,
+            "gave_up": [
+              55000
+            ],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": false,
+            "result": "unhelpful",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": false
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 96465,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": {
+            "status": "completed",
+            "answer": "All pages checked.",
+            "current_summary_reports": 0,
+            "resumed": true
+          },
+          "observation": null
+        }
+      ]
+    },
+    {
+      "key": "cancel",
+      "title": "Cancel arrives while foreground reports are saved",
+      "question": "The host later retries the same input. Must a new summary be generated?",
+      "answer": "collect",
+      "explanation": "No. Cancelling the wait leaves a ready, uncollected job. An explicit host retry can collect it after cancellation is cleared.",
+      "frames": [
+        {
+          "stage": "saved",
+          "title": "The threshold saves a source-bound handle",
+          "note": "The next generation may continue. Its background handle commits before any summary worker starts.",
+          "calls": {
+            "foreground": 3,
+            "summary": 0
+          },
+          "source": {
+            "entries": 7,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 13,
+            "phase": "idle",
+            "history_entries": 7,
+            "logical_turn": 4,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "ready",
+            "attempts": 0,
+            "artifact": false,
+            "result": null,
+            "reports": [],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": []
+          },
+          "budget": {
+            "spent": 46030,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "overlap",
+          "title": "Foreground generation and summary execution overlap",
+          "note": "The foreground has its own model step. The summary has a different child, input and response owner.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 7,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 15,
+            "phase": "ready",
+            "history_entries": 7,
+            "logical_turn": 4,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "running",
+            "attempts": 1,
+            "artifact": false,
+            "result": null,
+            "reports": [],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "active"
+            ],
+            "summary": [
+              "active"
+            ]
+          },
+          "budget": {
+            "spent": 46030,
+            "held": 8450,
+            "uncertain": 0,
+            "in_flight": 2
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "ready",
+          "title": "A complete batch reaches the collection boundary",
+          "note": "The previous tool batch is whole. No prepared next generation can be moved by this collection.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 9,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 17,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 4,
+            "matches_source": true,
+            "turn_open": false,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "ready",
+            "attempts": 0,
+            "artifact": true,
+            "result": null,
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "reported",
+          "title": "Save report consumption before publication",
+          "note": "The foreground control retains the job handle and its reports-consumed flag before Source writes.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 9,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 18,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": true,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "ready",
+            "attempts": 0,
+            "artifact": true,
+            "result": null,
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "cancelled",
+          "title": "Cancellation keeps the ready result uncollected",
+          "note": "The cancel arrived while reports were saved. No Source marker or collection acknowledgement follows.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 9,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 18,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": true,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "ready",
+            "attempts": 0,
+            "artifact": true,
+            "result": null,
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": {
+            "status": "interrupted",
+            "answer": null,
+            "current_summary_reports": 1,
+            "resumed": false
+          },
+          "observation": "Cancelled: cancelled before durable background compaction publication"
+        },
+        {
+          "stage": "reopen",
+          "title": "Reopening dispatches nothing",
+          "note": "Current clients and policy are reinstalled. Inspection grants no model retry, recovery or budget settlement.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 9,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 18,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": true,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "ready",
+            "attempts": 0,
+            "artifact": true,
+            "result": null,
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "recovered",
+          "title": "The host explicitly reconciles the stopped input",
+          "note": "The same accepted input retains its original five-generation budget and original summary handle.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 9,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 18,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": true,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "ready",
+            "attempts": 0,
+            "artifact": true,
+            "result": null,
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "ready",
+          "title": "A complete batch reaches the collection boundary",
+          "note": "The previous tool batch is whole. No prepared next generation can be moved by this collection.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 9,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 18,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": true,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "ready",
+            "attempts": 0,
+            "artifact": true,
+            "result": null,
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "reported",
+          "title": "Save report consumption before publication",
+          "note": "The foreground control retains the job handle and its reports-consumed flag before Source writes.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 9,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 18,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": true,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "ready",
+            "attempts": 0,
+            "artifact": true,
+            "result": null,
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "collected",
+          "title": "The terminal job is collected before foreground control",
+          "note": "The terminal job and collection record have committed. Foreground control still retains the handle.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 10,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "compaction"
+            ],
+            "markers": [
+              {
+                "keep": 4,
+                "added": 2
+              }
+            ],
+            "receipt": "published",
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 18,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 5,
+            "matches_source": false,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": true,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": true,
+            "result": "published",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": false
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66360,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "done",
+          "title": "Continue with the original budget and physical evidence",
+          "note": "Collection keeps the original paid output. Current Run reports and settled model spend stay separate.",
+          "calls": {
+            "foreground": 5,
+            "summary": 1
+          },
+          "source": {
+            "entries": 11,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "compaction",
+              "assistant"
+            ],
+            "markers": [
+              {
+                "keep": 4,
+                "added": 2
+              }
+            ],
+            "receipt": "published",
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 22,
+            "phase": "idle",
+            "history_entries": 11,
+            "logical_turn": 5,
+            "matches_source": true,
+            "turn_open": false,
+            "original_limit": 5,
+            "handle_saved": false,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": true,
+            "result": "published",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": false
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 66465,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": {
+            "status": "completed",
+            "answer": "All pages checked.",
+            "current_summary_reports": 0,
+            "resumed": true
+          },
+          "observation": null
+        }
+      ]
+    },
+    {
+      "key": "unknown",
+      "title": "The paid summary lost its output",
+      "question": "Can task replay permission silently authorize a replacement paid summary?",
+      "answer": "hold",
+      "explanation": "Hold the model and uncertain usage. Input recovery, task replay and model retry are separate grants.",
+      "frames": [
+        {
+          "stage": "saved",
+          "title": "The threshold saves a source-bound handle",
+          "note": "The next generation may continue. Its background handle commits before any summary worker starts.",
+          "calls": {
+            "foreground": 3,
+            "summary": 0
+          },
+          "source": {
+            "entries": 7,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 13,
+            "phase": "idle",
+            "history_entries": 7,
+            "logical_turn": 4,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "ready",
+            "attempts": 0,
+            "artifact": false,
+            "result": null,
+            "reports": [],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": []
+          },
+          "budget": {
+            "spent": 46030,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "overlap",
+          "title": "Foreground generation and summary execution overlap",
+          "note": "The foreground has its own model step. The summary has a different child, input and response owner.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 7,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 15,
+            "phase": "ready",
+            "history_entries": 7,
+            "logical_turn": 4,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "running",
+            "attempts": 1,
+            "artifact": false,
+            "result": null,
+            "reports": [],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "active"
+            ],
+            "summary": [
+              "active"
+            ]
+          },
+          "budget": {
+            "spent": 46030,
+            "held": 8450,
+            "uncertain": 0,
+            "in_flight": 2
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "ready",
+          "title": "A complete batch reaches the collection boundary",
+          "note": "The previous tool batch is whole. No prepared next generation can be moved by this collection.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 9,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 17,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 4,
+            "matches_source": true,
+            "turn_open": false,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "running",
+            "attempts": 1,
+            "artifact": false,
+            "result": null,
+            "reports": [],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "held"
+            ]
+          },
+          "budget": {
+            "spent": 96040,
+            "held": 8193,
+            "uncertain": 1,
+            "in_flight": 1
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "held",
+          "title": "The runtime holds instead of inventing new authority",
+          "note": "Inspect the recorded reason. A known source receipt, model retry and task replay are different permissions.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 9,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 17,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 4,
+            "matches_source": true,
+            "turn_open": false,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "running",
+            "attempts": 1,
+            "artifact": false,
+            "result": null,
+            "reports": [],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "held"
+            ]
+          },
+          "budget": {
+            "spent": 96040,
+            "held": 8193,
+            "uncertain": 1,
+            "in_flight": 1
+          },
+          "outcome": {
+            "status": "failed",
+            "answer": null,
+            "current_summary_reports": 0,
+            "resumed": false
+          },
+          "observation": "SummaryRecoveryRequired: background summary needs explicit reconciliation: stopped_or_unknown_owner"
+        },
+        {
+          "stage": "reopen",
+          "title": "Reopening dispatches nothing",
+          "note": "Current clients and policy are reinstalled. Inspection grants no model retry, recovery or budget settlement.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 9,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 17,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 4,
+            "matches_source": true,
+            "turn_open": false,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "running",
+            "attempts": 1,
+            "artifact": false,
+            "result": null,
+            "reports": [],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "held"
+            ]
+          },
+          "budget": {
+            "spent": 96040,
+            "held": 8193,
+            "uncertain": 1,
+            "in_flight": 1
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "held",
+          "title": "The runtime holds instead of inventing new authority",
+          "note": "Inspect the recorded reason. A known source receipt, model retry and task replay are different permissions.",
+          "calls": {
+            "foreground": 4,
+            "summary": 1
+          },
+          "source": {
+            "entries": 9,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 17,
+            "phase": "idle",
+            "history_entries": 9,
+            "logical_turn": 4,
+            "matches_source": true,
+            "turn_open": false,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "uncertain",
+            "attempts": 1,
+            "artifact": false,
+            "result": null,
+            "reports": [],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "held"
+            ]
+          },
+          "budget": {
+            "spent": 96040,
+            "held": 8193,
+            "uncertain": 1,
+            "in_flight": 1
+          },
+          "outcome": null,
+          "observation": "The summary model remains held and its usage remains uncertain."
+        }
+      ]
+    },
+    {
+      "key": "prepared",
+      "title": "An external publication moves a prepared request",
+      "question": "A real source receipt exists. May this prepared foreground request move to that new history?",
+      "answer": "hold",
+      "explanation": "No. The saved generation still owns its original request/history point. The runtime refuses the changed history before another foreground dispatch.",
+      "frames": [
+        {
+          "stage": "saved",
+          "title": "The threshold saves a source-bound handle",
+          "note": "The next generation may continue. Its background handle commits before any summary worker starts.",
+          "calls": {
+            "foreground": 3,
+            "summary": 0
+          },
+          "source": {
+            "entries": 7,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 13,
+            "phase": "idle",
+            "history_entries": 7,
+            "logical_turn": 4,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "prefix",
+            "status": "ready",
+            "attempts": 0,
+            "artifact": false,
+            "result": null,
+            "reports": [],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": []
+          },
+          "budget": {
+            "spent": 46030,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "prepared",
+          "title": "The next request was already prepared",
+          "note": "Its saved request owns this exact history point. Useful summary text cannot move that request.",
+          "calls": {
+            "foreground": 3,
+            "summary": 1
+          },
+          "source": {
+            "entries": 7,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 14,
+            "phase": "ready",
+            "history_entries": 7,
+            "logical_turn": 4,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "ready",
+            "attempts": 0,
+            "artifact": true,
+            "result": null,
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 46350,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "prepared",
+          "title": "The next request was already prepared",
+          "note": "Its saved request owns this exact history point. Useful summary text cannot move that request.",
+          "calls": {
+            "foreground": 3,
+            "summary": 1
+          },
+          "source": {
+            "entries": 7,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 14,
+            "phase": "ready",
+            "history_entries": 7,
+            "logical_turn": 4,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "ready",
+            "attempts": 0,
+            "artifact": true,
+            "result": null,
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 46350,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": {
+            "type": "OperationalError",
+            "message": "no such table: teaching_stop_after_preparation"
+          }
+        },
+        {
+          "stage": "reopen",
+          "title": "Reopening dispatches nothing",
+          "note": "Current clients and policy are reinstalled. Inspection grants no model retry, recovery or budget settlement.",
+          "calls": {
+            "foreground": 3,
+            "summary": 1
+          },
+          "source": {
+            "entries": 7,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool"
+            ],
+            "markers": [],
+            "receipt": null,
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 14,
+            "phase": "ready",
+            "history_entries": 7,
+            "logical_turn": 4,
+            "matches_source": true,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "ready",
+            "attempts": 0,
+            "artifact": true,
+            "result": null,
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 46350,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "external",
+          "title": "An external host publishes at the wrong boundary",
+          "note": "The source receipt is real, but the prepared foreground request still owns its earlier history.",
+          "calls": {
+            "foreground": 3,
+            "summary": 1
+          },
+          "source": {
+            "entries": 8,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "compaction"
+            ],
+            "markers": [
+              {
+                "keep": 2
+              }
+            ],
+            "receipt": "published",
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 14,
+            "phase": "ready",
+            "history_entries": 7,
+            "logical_turn": 4,
+            "matches_source": false,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": true,
+            "result": "published",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 46350,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "recovered",
+          "title": "The host explicitly reconciles the stopped input",
+          "note": "The same accepted input retains its original five-generation budget and original summary handle.",
+          "calls": {
+            "foreground": 3,
+            "summary": 1
+          },
+          "source": {
+            "entries": 8,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "compaction"
+            ],
+            "markers": [
+              {
+                "keep": 2
+              }
+            ],
+            "receipt": "published",
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 14,
+            "phase": "ready",
+            "history_entries": 7,
+            "logical_turn": 4,
+            "matches_source": false,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": true,
+            "result": "published",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 46350,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": null,
+          "observation": null
+        },
+        {
+          "stage": "held",
+          "title": "The runtime holds instead of inventing new authority",
+          "note": "Inspect the recorded reason. A known source receipt, model retry and task replay are different permissions.",
+          "calls": {
+            "foreground": 3,
+            "summary": 1
+          },
+          "source": {
+            "entries": 8,
+            "roles": [
+              "user",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "assistant",
+              "tool",
+              "compaction"
+            ],
+            "markers": [
+              {
+                "keep": 2
+              }
+            ],
+            "receipt": "published",
+            "same_source": true
+          },
+          "control": {
+            "version": 2,
+            "sequence": 14,
+            "phase": "ready",
+            "history_entries": 7,
+            "logical_turn": 4,
+            "matches_source": false,
+            "turn_open": true,
+            "original_limit": 5,
+            "handle_saved": true,
+            "reports_consumed": false,
+            "gave_up": [],
+            "owner_matches_job": true
+          },
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "attempts": 1,
+            "artifact": true,
+            "result": "published",
+            "reports": [
+              {
+                "stage": "prefix",
+                "usage": {
+                  "completion_tokens": 20,
+                  "prompt_tokens": 300,
+                  "total_tokens": 320
+                }
+              }
+            ],
+            "pending_collection": true
+          },
+          "frozen": {
+            "entries": 7,
+            "window": 55000,
+            "compact_at": 0.8,
+            "wait_at": 0.9,
+            "request_digests": {
+              "prefix": "ed9d0e7f49e1c8c4857b450c38d39bbd235890829444231ad1b2b29957e863a2",
+              "transcript": "3fde051e23caacbb53b59bc428e08a4c678bc07a6561957daf284c7aa0b6608e"
+            }
+          },
+          "model_steps": {
+            "foreground": [
+              "known",
+              "known",
+              "known"
+            ],
+            "summary": [
+              "known"
+            ]
+          },
+          "budget": {
+            "spent": 46350,
+            "held": 0,
+            "uncertain": 0,
+            "in_flight": 0
+          },
+          "outcome": {
+            "status": "failed",
+            "answer": null,
+            "current_summary_reports": 0,
+            "resumed": true
+          },
+          "observation": "ConfigError: prepared model history changed before publication"
+        }
+      ]
+    }
+  ]
+}

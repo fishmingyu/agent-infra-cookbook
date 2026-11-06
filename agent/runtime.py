@@ -7,7 +7,7 @@ that the loop calls before every request.
 
 from concurrent.futures import Future, wait
 from copy import deepcopy
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 import hashlib
 import json
 import os
@@ -16,14 +16,18 @@ import threading
 from typing import Callable, Generator, Iterable, Iterator
 from weakref import ReferenceType, ref
 
-from agent.context.compaction import (SUMMARY_MAX_TOKENS, CompactionPlan, compaction_marker, estimate_tokens,
-                                      marker_from_summary, model_view, plan_compaction, prefix_summary_request,
-                                      summary_max_tokens, summary_output_limit)
+from agent.context.compaction import (SUMMARY_MAX_TOKENS, CompactionPlan, capped_plan, compaction_marker,
+                                      estimate_tokens, marker_from_summary, model_view, plan_compaction,
+                                      prefix_summary_request, summary_max_tokens, summary_output_limit)
+from agent.context.background import SummaryDriver
 from agent.context.session import RATIO_LIMITS, Session, checked_report
-from agent.errors import APIError, AgentError, Cancelled, ConfigError, ContextLimitExceeded
+from agent.context.control import ControlCheckpoint, check_control_state
+from agent.errors import (APIError, APIStatusError, AgentError, Cancelled, ConfigError,
+                          ContextLimitExceeded, MaxTurnsExceeded)
 from agent.loop import Hook, Loop, Request, Run, ToolCheckpoint, finish, with_done
 from agent.messages import model_messages
-from agent.model.client import DEFAULT_MODEL, Client, ModelClient, ModelLimits, client_limits, read_limits
+from agent.model.client import (DEFAULT_MODEL, Client, ModelClient, ModelLimits, chat_body, client_limits,
+                                origin_client, read_limits)
 from agent.model.extract import extract_response
 from agent.tools.registry import DEFAULT_TOOLS_PATH, Tool, ToolRegistry
 
@@ -34,7 +38,7 @@ CALIBRATE_FROM = 1000  # estimated tokens: below this, what a request adds aroun
 
 @dataclass
 class AgentResult(Run):
-    """A run of an `Agent`: the loop's record, plus the summary requests made for its session."""
+    """A run of an `Agent`: the loop's record, plus summary work collected for its session."""
 
     compactions: list[dict | None] = field(default_factory=list)  # usage of each summary request, in order
     compacted: bool = False  # a summary was stored during or after the run
@@ -65,6 +69,7 @@ class Agent:
         compact_while_running: bool = False,
         wait_at: float = 0.9,
         summarize_with_prefix: bool = False,
+        summary_driver: SummaryDriver | None = None,
     ):
         """`client` sends the requests; the default reads the environment.
         `compact_at` is the share of the context window at which a session is
@@ -88,7 +93,14 @@ class Agent:
         transcript when that does not fit or the reply is no summary. Without a
         prefix cache, it sends more than a transcript. With both options, the
         background request uses a frozen prefix and session snapshot; fallback
-        usage is collected with it, and cancellation leaves it pending."""
+        usage is collected with it, and cancellation leaves it pending.
+
+        An optional `summary_driver` owns persistent background jobs. It receives
+        frozen inputs through the context-layer protocol; current clients and
+        recovery policy remain with its host. With that driver, background work
+        during a run also supports `compact_after_run=False`. Model-controlled
+        inputs require versioned control capture and collect through their owned
+        runtime; idle manual collection cannot bypass a prepared generation."""
         if compact_at is not None and not 0 < compact_at <= 1:
             raise ValueError("compact_at must be a number in (0, 1] or None")
         if context_window is not None and context_window < 1:
@@ -102,6 +114,8 @@ class Agent:
         self.compact_while_running = compact_while_running
         self.wait_at = wait_at
         self._background: dict[int, _Background] = {}
+        self.summary_driver = summary_driver
+        self._summary_jobs: dict[str, dict] = {}
 
         self.summarize_with_prefix = summarize_with_prefix
         self.inbox = inbox
@@ -146,7 +160,8 @@ class Agent:
         `compact_after_run=False` skips the final compaction check; checks before
         model requests still follow `compact_at`. `options` are those of `Loop`,
         such as `context` for the hooks and tools; a `client` or `hooks` there
-        replaces the agent's for this run, a client for summaries too.
+        replaces the agent's for this run. Transient summaries use that client;
+        a durable summary driver uses its host's separately bound clients.
         """
         return finish(self._start({"role": "user", "content": prompt}, session, compact_after_run, stream=False,
                                   **options))
@@ -189,11 +204,28 @@ class Agent:
 
     def has_pending_compaction(self, session: Session) -> bool:
         """Whether a summary `compact_while_running` started for `session` is being made or waits to be stored."""
+        if self.summary_driver is not None:
+            return self._pending_summary_job(session) is not None
         return id(session) in self._background
+
+    def _summary_key(self, session: Session) -> str:
+        identity = getattr(session, 'compaction_identity', None)
+        if identity is None:
+            raise ConfigError('durable automatic summaries require a persistent compaction source')
+        return json.dumps(identity(), sort_keys=True, ensure_ascii=True, allow_nan=False)
+
+    def _pending_summary_job(self, session: Session) -> dict | None:
+        key = self._summary_key(session)
+        if key not in self._summary_jobs:
+            handle = self.summary_driver.pending(session)
+            if handle is not None:
+                self._summary_jobs[key] = {'handle': handle, 'reported': False}
+        return self._summary_jobs.get(key)
 
     def apply_pending_compaction(self, session: Session, *, wait: bool = False) -> bool:
         """Store the summary `compact_while_running` is making for `session` once it is ready; with `wait`,
-        wait for it first. Returns whether a marker was stored.
+        wait for it first. Returns whether its summary was applied; a durable source receipt may already
+        contain that marker after a failed final checkpoint, without writing a second marker.
 
         Runs store it at their next check anyway; call this when the agent is idle, such as before saving
         a session or exiting, so that a finished summary is kept rather than lost. Call it from the
@@ -201,6 +233,17 @@ class Agent:
         the summary's usage is not reported.
         Storage errors propagate and leave the finished summary pending for retry.
         """
+        if self.summary_driver is not None:
+            pending = self._pending_summary_job(session)
+            if pending is None:
+                return False
+            if self.summary_driver.control_owner(pending['handle']) is not None:
+                raise ConfigError('resume the owning runtime control before collecting its background summary')
+            outcome = self.summary_driver.collect(session, pending['handle'], wait=wait)
+            if outcome is None:
+                return False
+            del self._summary_jobs[self._summary_key(session)]
+            return outcome['applied']
         pending = self._background.get(id(session))
         if pending is None or not (wait or pending.future.done()):
             return False
@@ -259,7 +302,8 @@ class Agent:
             options.setdefault("checkpoint", session)
         hooks = list(options.pop("hooks", self.hooks))
         control = (_ContextControl(self, session, client, _output_tokens(options), defer_tools=bool(hooks),
-                                   background=self.compact_while_running and compact_after_run,
+                                   background=self.compact_while_running and (compact_after_run or
+                                                                            self.summary_driver is not None),
                                    cancel=options.get('cancel'))
                    if session is not None else None)
         loop = Loop(self.model, self.tools, stream=stream, client=client,
@@ -268,7 +312,7 @@ class Agent:
                     recheck=control.recheck if control is not None else None,
                     overflow=control.overflow if control is not None else None,
                     limits=control.limits if control is not None else self._limits_for(client),
-                    inbox=self.inbox, hooks=hooks, **options)
+                    inbox=options.pop('inbox', self.inbox), hooks=hooks, **options)
         return self._steps(loop, user, session, control, compact_after_run)
 
     def _limits_for(self, client: ModelClient) -> Callable[[str], ModelLimits]:
@@ -285,6 +329,12 @@ class Agent:
         window = control.window() if control is not None and self.compact_at is not None else self.context_window
         run = AgentResult(self._messages(conversation, window))
         try:
+            if control is not None:
+                control.bind(loop, run, compact_after_run)
+            if session is not None:
+                capture = control.snapshot if control is not None and control.checkpoint is not None else None
+                loop.client = origin_client(loop.client, session, 'generation', session.get_items, run.audit.append,
+                                            capture)
             yield from loop.run(run)
             if control is not None:
                 control.remember(run)
@@ -317,12 +367,14 @@ class _ContextControl:
     def __init__(self, agent: Agent, session: Session, client: ModelClient, output: int = 0, *, defer_tools=False,
                  background: bool = False, cancel=None):
         self.agent, self.session, self.client = agent, session, client
-        self.background = background  # compact_while_running, in a run that also checks after it ends
+        self.background = background
+        self.background_job = None
         self.cancel = cancel
         self.output = output  # the requested output cap: APIs count it toward the context
         self.definitions = 0 if defer_tools else estimate_tokens(agent.tools.definitions())
         self.known: dict[str, ModelLimits] = {}  # limits looked up during this run
         self.gave_up: set[int] = set()  # windows at which compaction stopped helping
+        self.sent: list[dict] | None = None  # the last view sent, for a durable control record
         self.stated: int | None = None  # the window a refusal stated, which holds for the rest of the run
         self.responses = 0  # the responses already taken into the session's context report
         self.hooked = 0  # estimated messages the hooks added to the last request
@@ -335,6 +387,154 @@ class _ContextControl:
         self.last: tuple[dict, list[dict]] | None = None  # the last request's wire prefix and original view
         self.last_tokens: int | None = None  # the tokens reported for that request and its reply
         self.last_prompt: int | None = None  # the input tokens among them
+        self.checked = None
+        self.checkpoint: ControlCheckpoint | None = None
+        self.reported, self.answered_model, self.has_response = None, None, False
+        self.unmeasured = False  # a restored response, not yet taken into the session's context report
+        self.summary, self.pending_generation, self.phase = None, None, 'idle'
+        self.seen_usage, self.seen_models = 0, 0
+        self.prepare_saved, self.prefix_checked = None, True
+        self.ready_request, self.expected_request, self.streaming = None, None, False
+        self.logical_turn, self.turn_open, self.published_length = 0, False, 0
+        self.overflow_used = False
+
+    def bind(self, loop: Loop, run: AgentResult, compact_after_run: bool) -> None:
+        """Bind an optional owned checkpoint after the actual Run exists, and restore its control position."""
+        factory = getattr(self.client, 'control_checkpoint', None)
+        if factory is None:
+            return
+        config = {'version': 1, 'model': self.agent.model, 'system': self.agent.system_prompt,
+                  'tools': self.agent.tools.definitions(), 'compact_at': self.agent.compact_at,
+                  'context_window': self.agent.context_window, 'wait_at': self.agent.wait_at,
+                  'summarize_with_prefix': self.agent.summarize_with_prefix, 'background': self.background,
+                  'compact_after_run': compact_after_run, 'output': self.output,
+                  'params': loop.params, 'stream': loop.stream, 'max_turns': loop.max_turns}
+        if self.agent.summary_driver is not None:
+            config.update(version=2, summary_driver=self.agent.summary_driver.configuration())
+        self.checkpoint = factory(self.session, config)
+        if self.checkpoint is None:
+            return
+        self.streaming = loop.stream
+        loaded = (self.checkpoint.load(self.session.get_items(), validate_background=self.validate_background)
+                  if self.agent.summary_driver is not None else self.checkpoint.load(self.session.get_items()))
+        if loaded is not None:
+            state = check_control_state(loaded['state'])
+            for model, previous in state['windows'].items():
+                try:
+                    current = client_limits(self.client, model)
+                except APIError as error:
+                    raise ConfigError('cannot revalidate the saved model context window') from error
+                if current.window != previous:
+                    raise ConfigError('the saved model context window changed')
+                self.known[model] = current
+            for name in ('definitions', 'sent', 'reported', 'has_response', 'answered_model',
+                         'summary', 'phase', 'ready_request', 'logical_turn', 'turn_open', 'overflow_used'):
+                setattr(self, name, deepcopy(state[name]))
+            self.gave_up = set(state['gave_up'])
+            self.checked = tuple(state['checked']) if state['checked'] is not None else None
+            self.last = ((deepcopy(state['last']['request']), deepcopy(state['last']['sent']))
+                         if state['last'] is not None else None)
+            self.background_job = deepcopy(state.get('background_job'))
+            if self.background_job is not None:
+                self.agent.summary_driver.status(self.session, self.background_job['handle'])
+                self.agent._summary_jobs[self.agent._summary_key(self.session)] = self.background_job
+            self.pending_generation = deepcopy(loaded['pending_generation'])
+            self.prefix_checked = self.last is None
+            for name, stored in state.get('sizing', {}).items():  # a record saved before these has none
+                setattr(self, name, deepcopy(stored))
+            self.ratio = self.ratios.get(self.answered_model or self.request_model, 1.0)
+            self.unmeasured = self.has_response and self.pending_generation is None
+            remaining = loop.max_turns - self.logical_turn + int(self.turn_open and not loaded['pending_tool'])
+            run.audit.append({'type': 'control_restored', 'sequence': loaded['sequence'], 'phase': self.phase,
+                              'logical_turn': self.logical_turn, 'remaining_turns': remaining})
+            if remaining < 1:
+                raise MaxTurnsExceeded(loop.max_turns)
+            loop.max_turns = remaining
+        self.published_length = len(run.messages)
+        self.prepare_saved = lambda sent: loop.prepare_request(run, deepcopy(sent))
+        old_response, old_history, old_continuing = loop.on_response, loop.on_history, loop.continuing
+        def received(actual):
+            self.received(actual)
+            if old_response is not None:
+                old_response(actual)
+        def published(actual):
+            batch = actual.messages[self.published_length:]
+            self.published_length = len(actual.messages)
+            self.published(batch)
+            if old_history is not None:
+                old_history(actual)
+        loop.on_response, loop.on_history = received, published
+        loop.continuing = lambda actual: (self.pending_generation is not None or
+                                         old_continuing is not None and old_continuing(actual))
+
+    def snapshot(self) -> dict:
+        """Versioned control data; no current run context, credentials or historical Run metrics."""
+        return deepcopy({'version': 2 if self.agent.summary_driver is not None else 1,
+                         **({'background_job': self.background_job} if self.agent.summary_driver is not None else {}),
+                         'definitions': self.definitions,
+                         'windows': {model: limits.window for model, limits in self.known.items()},
+                         'gave_up': sorted(self.gave_up), 'sent': self.sent, 'reported': self.reported,
+                         'has_response': self.has_response, 'answered_model': self.answered_model,
+                         'checked': list(self.checked) if self.checked is not None else None,
+                         'last': {'request': self.last[0], 'sent': self.last[1]} if self.last is not None else None,
+                         'summary': self.summary, 'phase': self.phase, 'ready_request': self.ready_request,
+                         'logical_turn': self.logical_turn, 'turn_open': self.turn_open,
+                         'overflow_used': self.overflow_used,
+                         'sizing': {'ratios': self.ratios, 'stated': self.stated, 'hooked': self.hooked,
+                                    'request_model': self.request_model, 'request_tokens': self.request_tokens,
+                                    'measured_at': self.measured_at, 'last_tokens': self.last_tokens,
+                                    'last_prompt': self.last_prompt}})
+
+    def validate_background(self, state: dict, before: list[dict], after: list[dict]) -> bool:
+        """Accept only the exact owned marker in the source-to-control commit gap, with no pending generation."""
+        pending = state.get('background_job')
+        if pending is None or not pending['reported']:
+            return False
+        receipt = self.agent.summary_driver.receipt(self.session, pending['handle'])
+        added = after[len(before):]
+        return (receipt is not None and receipt['status'] == 'published'
+                and receipt['position'] >= len(before) and after[receipt['position']] == receipt['marker']
+                and [item for item in added if item['role'] != 'notice'] == [receipt['marker']])
+
+    def save(self) -> None:
+        if self.checkpoint is not None:
+            self.checkpoint.save(self.session.get_items(), self.snapshot())
+
+    def received(self, run: AgentResult) -> None:
+        """Record only newly received metadata; errors may add partial usage without another model value."""
+        self.has_response = len(run.usage) > self.seen_usage
+        if self.has_response:
+            self.reported = deepcopy(run.usage[-1])
+        if len(run.models) > self.seen_models:
+            self.answered_model = next((m for m in reversed(run.models[self.seen_models:]) if m),
+                                       self.answered_model)
+        self.seen_usage, self.seen_models = len(run.usage), len(run.models)
+        self.phase = 'received'
+        self.expected_request = None
+        self.save()
+
+    def published(self, batch: list[dict]) -> None:
+        """Observe a committed whole batch; notices may extend a pending frozen summary's history."""
+        self.pending_generation = None
+        self.expected_request = None
+        if any(item['role'] == 'assistant' for item in batch):
+            self.turn_open = False
+        if self.summary is None:
+            self.phase = 'idle'
+        self.save()
+
+    def revalidate_prefix(self) -> None:
+        if self.prefix_checked or self.last is None or self.prepare_saved is None:
+            return
+        saved, sent = self.last
+        request = self.prepare_saved(sent)
+        definitions = request.tools.definitions()
+        current = {'messages': request.chat_messages(), 'model': request.model,
+                   **({'tools': definitions} if definitions else {})}
+        canonical = lambda value: json.dumps(value, sort_keys=True, ensure_ascii=True, allow_nan=False)
+        if canonical(current) != canonical(saved):
+            raise ConfigError('the saved summary prefix changed under current request policy')
+        self.prefix_checked = True
 
     def limits(self, model: str | None = None) -> ModelLimits:
         """What `model` allows in this run: the client's limits, looked up once, with no more window than a
@@ -357,10 +557,27 @@ class _ContextControl:
 
     def _answered_window(self, run: AgentResult) -> int | None:
         """The window of the model that last answered: a router can pick one smaller than its own."""
-        return self.window(next((model for model in reversed(run.models) if model), None))
+        return self.window(next((model for model in reversed(run.models) if model), self.answered_model))
 
     def prepare(self, run: AgentResult) -> Generator[dict, None, list[dict]]:
         """The loop's `prepare`: send the session's view, compacting first when it may be too large."""
+        if self.checkpoint is not None and not self.turn_open:
+            self.logical_turn += 1
+            self.turn_open = True
+            self.overflow_used = False
+        if self.pending_generation is not None:
+            pending, self.pending_generation = self.pending_generation, None
+            view, self.expected_request = pending['view'], pending['request']
+            self.sent = view
+            self._measured(run, view, self._known_size(self.session.get_items(), self.measured_at))
+            return view
+        if self.summary is not None:
+            yield {'type': 'compacting'}
+            view = self.resume_summary(run)
+            if view is not None:
+                self.sent, self.has_response = view, False
+                self.save()
+                return view
         items = self.session.get_items()
         self.remember(run, items)
         compact_at = self.agent.compact_at
@@ -376,7 +593,7 @@ class _ContextControl:
             if self.background:
                 compacted = yield from self._while_running(run, window, size)
             elif window not in self.gave_up and size >= compact_at * window:
-                compacted = yield from self._compact(run, window)
+                compacted = yield from self._compact(run, window, size=size)
             else:
                 compacted = None
             if compacted is not None:
@@ -384,19 +601,41 @@ class _ContextControl:
             self.checked = window, size
         elif compact_at is not None:  # a hook may still send it to a model whose window is known
             self.checked = None, size + self.output
+        self.sent = view
+        self.has_response = False
         return view
 
     def recheck(self, run: AgentResult, request: Request, sent: list[dict]) -> Generator[dict, None, list[dict] | None]:
         """The loop's `recheck`, after the hooks changed the request: compact when what they added would
         take it past `compact_at`, and return the view to build the request from again; None to keep it,
         which also keeps it as the last request, the prefix a later summary can resend."""
-        view = yield from self._recheck(run, request, sent)
+        if self.expected_request is not None:
+            current = self.request_body(request)
+            canonical = lambda value: json.dumps(value, sort_keys=True, ensure_ascii=True, allow_nan=False)
+            if canonical(current) != canonical(self.expected_request):
+                raise ConfigError('the prepared model request changed under current request policy')
+            self._record_request(request, estimate_tokens(request.tools.definitions()),
+                                 estimate_tokens(request.chat_messages()) - estimate_tokens(sent))
+            view = None
+        else:
+            view = yield from self._recheck(run, request, sent)
         if view is None and self.agent.summarize_with_prefix:
             definitions = request.tools.definitions()
             prefix = {"messages": request.chat_messages(), "model": request.model,
                       **({"tools": definitions} if definitions else {})}
             self.last, self.last_tokens, self.last_prompt = (deepcopy(prefix), deepcopy(sent)), None, None
+            self.prefix_checked = True
+        if view is None:
+            self.phase, self.has_response = 'ready', False
+            if self.checkpoint is not None:
+                self.ready_request = self.request_body(request)
+            self.save()
         return view
+
+    def request_body(self, request: Request) -> dict:
+        definitions = request.tools.definitions()
+        params = {**request.params, **({'tools': definitions} if definitions else {})}
+        return chat_body(request.chat_messages(), request.model, self.streaming, params)
 
     def _recheck(self, run: AgentResult, request: Request,
                  sent: list[dict]) -> Generator[dict, None, list[dict] | None]:
@@ -419,30 +658,41 @@ class _ContextControl:
             if self.background:
                 view = yield from self._while_running(run, window, size, max(added, 0))
             else:
-                view = yield from self._compact(run, window, max(added, 0))
+                view = yield from self._compact(run, window, max(added, 0), source='recheck',
+                                                after_definitions=definitions)
             if view is not None:
+                self.sent = view
                 self.definitions, self.measured_at = definitions, window
                 self.checked = window, self._measured(run, view) + self.output
             return view
         finally:
-            self.definitions, self.hooked, self.request_model = definitions, hooked, request.model
-            self.request_tokens = estimate_tokens(request.chat_messages()) + definitions
+            self._record_request(request, definitions, hooked)
 
-    def _compact(self, run: AgentResult, window: int, extra: int = 0) -> Generator[dict, None, list[dict] | None]:
+    def _record_request(self, request: Request, definitions: int, hooked: int) -> None:
+        """What the reply to `request` is measured against: its estimate and what the hooks added to it."""
+        self.definitions, self.hooked, self.request_model = definitions, hooked, request.model
+        self.request_tokens = estimate_tokens(request.chat_messages()) + definitions
+
+    def _compact(self, run: AgentResult, window: int, extra: int = 0, *, source='prepare', size=None,
+                 after_definitions=None) -> Generator[dict, None, list[dict] | None]:
         """Summarize the older history to fit `extra` more tokens besides; the new view, or None if none was
         stored. A window where it did not help is not tried again during the run."""
         plan = self._plan(window, extra=extra)
         if plan is None:
             return None
         yield {"type": "compacting"}
-        compacted, requested = self._try(run, window, plan)
+        compacted, requested = self._try(run, window, plan, source=source, extra=extra, size=size,
+                                         after_definitions=after_definitions)
         if not compacted:
             if requested:  # an unkept summary is not paid for again at this window
                 self.gave_up.add(window)
+            self.save()
             return None
         view = self.agent._messages(self.session.get_items(), window)
         if self._measured(run, view) + self.output + extra >= self.agent.compact_at * window:
             self.gave_up.add(window)
+        self.has_response = False
+        self.save()
         return view
 
     def overflow(self, run: AgentResult, error: ContextLimitExceeded) -> Generator[dict, None, list[dict] | None]:
@@ -452,16 +702,21 @@ class _ContextControl:
         made; unless that brings the view below `compact_at`, older history is then
         summarized at once. A window the API stated holds for the rest of the run.
         """
+        self.stated = error.window or self.stated
+        if self.checkpoint is not None:
+            if self.overflow_used:
+                return None
+            self.overflow_used = True
+            self.save()
         agent = self.agent
         if agent.compact_at is None:
             return None
-        self.stated = error.window or self.stated
         # The refused request's model, or a smaller one a router answered with before.
         windows = [w for w in (self.window(self.request_model), self._answered_window(run)) if w]
         window = self.measured_at = min(windows) if windows else None
         view = None
-        if id(self.session) in agent._background:
-            if not agent._background[id(self.session)].future.done():
+        if self._has_background():
+            if not self._background_ready():
                 yield {"type": "compacting"}
             if self._store_background(run)[0]:
                 view = agent._messages(self.session.get_items(), window)
@@ -469,11 +724,18 @@ class _ContextControl:
             plan = self._plan(window)
             if plan is not None:
                 yield {"type": "compacting"}
-                if self._try(run, window, plan)[0]:
+                cause = error.__cause__
+                overflow = {'message': str(error), 'requested': error.requested, 'window': error.window,
+                            'cause': {'status': cause.status, 'body': cause.body, 'message': cause.message}
+                            if isinstance(cause, APIStatusError) else None}
+                if self._try(run, window, plan, source='overflow', overflow=overflow)[0]:
                     view = agent._messages(self.session.get_items(), window)
         if view is not None:  # the retry's recheck starts from this size, not the refused one
+            self.sent = view
+            self.has_response = False
             size = self._measured(run, view)
             self.checked = (window, size + self.output) if window else None
+        self.save()
         return view
 
     def after_run(self, run: AgentResult) -> Iterator[dict]:
@@ -481,17 +743,18 @@ class _ContextControl:
 
         A failure leaves the history as it was, since the next request may still fit.
         """
-        pending = self.agent._background.get(id(self.session))
-        if pending is not None and pending.future.done() and self._store_background(run)[0]:
+        if self._has_background() and self._background_ready() and self._store_background(run)[0]:
             return  # the last request's usage predates this summary
         usage = (run.usage[-1] if run.usage else None) or {}
         tokens = _reported_tokens(usage)
         if self.agent.compact_at is None or not tokens:
             return
         window = self.window(run.model)  # the model that answered, which a router such as openrouter/auto varies
+        if self.agent.summary_driver is not None and window in self.gave_up:
+            return
         if window and self.background:
             if tokens >= self.agent.wait_at * window:
-                if id(self.session) in self.agent._background:  # still being made: wait for it
+                if self._has_background():  # still being made: wait for it
                     yield {"type": "compacting"}
                     if self._store_background(run)[0]:
                         return
@@ -499,7 +762,7 @@ class _ContextControl:
                 if plan is not None:
                     yield {"type": "compacting"}
                     self._try(run, window, plan)
-            elif tokens >= self.agent.compact_at * window and id(self.session) not in self.agent._background:
+            elif tokens >= self.agent.compact_at * window and not self._has_background():
                 self._start_background(window)
             return
         if window and tokens >= self.agent.compact_at * window:
@@ -521,22 +784,38 @@ class _ContextControl:
             plan = self._plan(window, max_tokens=summary_output_limit(params))
         if plan is None:
             return False, None
-        marker, usage = compaction_marker(self.session.get_items(), self.agent.model, self.client.chat,
+        items = self.session.get_items()
+        chat = origin_client(self.client, self.session, 'summary', lambda: items).chat
+        marker, usage = compaction_marker(items, self.agent.model, chat,
                                           window=window, plan=plan, **params)
         if marker is not None:
             self.session.add_items([marker])
         return marker is not None, usage
 
-    def _try(self, run: AgentResult, window: int, plan: CompactionPlan) -> tuple[bool, bool]:
+    def _try(self, run: AgentResult, window: int, plan: CompactionPlan, *, source='prepare', extra=0,
+             size=None, after_definitions=None, overflow=None) -> tuple[bool, bool]:
         """Compact and record the summary request on the run, also a failed one with known usage.
 
         Returns whether a marker was stored and whether a summary was paid for.
         With `summarize_with_prefix`, the prefix form is tried first.
         """
+        if self.background and self.agent.summary_driver is not None:
+            self._start_background(window, extra)
+            if not self._has_background():
+                return False, False
+            return self._store_background(run)[0], True
         items = self.session.get_items()
         prefix = self._prefix_options(window, plan, items)
+        if self.checkpoint is not None:
+            self.summary = {'items': items, 'window': window, 'plan': asdict(plan), 'prefix': prefix,
+                            'stage': 'prefix' if prefix is not None else 'transcript', 'source': source,
+                            'extra': extra, 'size': size, 'after_definitions': after_definitions,
+                            'resume_view': self.agent._messages(items, window), 'past_usage': [], 'overflow': overflow}
+            self.phase = 'summary'
+            return self.perform_summary(run)
+        chat = origin_client(self.client, self.session, 'summary', lambda: items, run.audit.append).chat
         try:
-            marker = _request_summary(items, self.agent.model, self.client.chat, window, plan, prefix,
+            marker = _request_summary(items, self.agent.model, chat, window, plan, prefix,
                                       run.compactions)
         except APIError:
             return False, True
@@ -544,6 +823,88 @@ class _ContextControl:
             self.session.add_items([marker])
             run.compacted = True
         return marker is not None, True
+
+    def perform_summary(self, run: AgentResult) -> tuple[bool, bool]:
+        """Continue one frozen summary stage; current invocation usage stays separate from historical prefix data."""
+        pending = self.summary
+        items, window = pending['items'], pending['window']
+        if pending['stage'] == 'prefix':
+            self.revalidate_prefix()
+        start, previous = len(run.compactions), deepcopy(pending['past_usage'])
+        storage_failed = False
+        def progress(stage, usage):
+            nonlocal storage_failed
+            pending['stage'] = stage
+            pending['past_usage'] = [*previous, *deepcopy(usage[start:])]
+            try:
+                self.save()
+            except BaseException:
+                storage_failed = True
+                raise
+        chat = origin_client(self.client, self.session, 'summary', lambda: items, run.audit.append,
+                             self.snapshot).chat
+        try:
+            marker = _request_summary(items, self.agent.model, chat, window, CompactionPlan(**pending['plan']),
+                                      pending['prefix'], run.compactions, stage=pending['stage'], progress=progress)
+        except APIError:
+            if storage_failed:
+                raise
+            self.summary, self.phase = None, 'idle'
+            return False, True
+        current = self.session.get_items()
+        if current[:len(items)] != items:
+            raise ConfigError('the frozen summary history changed before publication')
+        added = current[len(items):]
+        if any(item['role'] == 'compaction' for item in added):
+            marker = None
+        if marker is not None:
+            if added:
+                marker = {**marker, 'keep': marker['keep'] + len(added), 'added': len(added)}
+            self.session.add_items([marker])
+            run.compacted = True
+        self.summary, self.phase = None, 'idle'
+        return marker is not None, True
+
+    def resume_summary(self, run: AgentResult) -> list[dict] | None:
+        """Finish a saved summary operation, preserving later batches; a newer marker supersedes the old work."""
+        pending = deepcopy(self.summary)
+        current = self.session.get_items()
+        items = pending['items']
+        if current[:len(items)] != items:
+            raise ConfigError('the frozen summary history is no longer an ancestor')
+        if any(item['role'] == 'compaction' for item in current[len(items):]):
+            self.summary, self.phase, self.has_response = None, 'idle', False
+            self.save()
+            return None
+        compacted, requested = self.perform_summary(run)
+        window, extra = pending['window'], pending['extra']
+        if pending['source'] == 'recheck':
+            self.measured_at = window
+        view = self.agent._messages(self.session.get_items(), window)
+        measured = self._measured(run, view)
+        if pending['source'] == 'overflow':
+            if not compacted:
+                self.save()
+                error = pending['overflow']
+                cause = APIStatusError(**error['cause']) if error.get('cause') is not None else None
+                failure = ContextLimitExceeded(error['message'], requested=error['requested'], window=error['window'])
+                raise failure from cause
+            self.checked = (window, measured + self.output) if window else None
+            return view
+        if (not compacted and requested or compacted and measured + self.output + extra
+                >= self.agent.compact_at * window):
+            self.gave_up.add(window)
+        if pending['source'] == 'prepare':
+            size = (measured + self.output if compacted
+                    else pending['size'] + self._calibrated(estimate_tokens(current[len(items):])))
+            self.checked = window, size
+            if not compacted:
+                self._measured(run, view, size - self.output)
+        elif pending['after_definitions'] is not None:
+            self.definitions = pending['after_definitions']
+            if compacted:
+                self.checked = window, self._measured(run, view) + self.output
+        return view
 
     def _prefix_options(self, window: int, plan: CompactionPlan, items: list[dict]) -> dict | None:
         """Build a summary request from the frozen last request and this snapshot; None for a transcript.
@@ -568,6 +929,8 @@ class _ContextControl:
                 return None  # a filtering or rewriting hook omitted history this marker would replace
             found.append(at)
             at += 1
+        if self.checkpoint is not None:
+            self.revalidate_prefix()
         cut = len(view) - (len(plan.view) - plan.split)  # where the kept messages start
         # Inside the last request, it stops where that message went out, with what hooks added before it.
         repeated = request["messages"][:found[cut - system]] if cut < len(sent) else request["messages"]
@@ -593,14 +956,15 @@ class _ContextControl:
 
     def _plan(self, window: int | None, *, max_tokens: int | None = None, extra: int = 0,
               items: list[dict] | None = None) -> CompactionPlan | None:
-        reserve = (self._calibrated(estimate_tokens(self.agent._messages([], window)) + self.definitions)
-                   + self.output + extra)
         items = self.session.get_items() if items is None else items
-        plan = plan_compaction(items, window, max_tokens=max_tokens, reserve_tokens=reserve, ratio=self.ratio)
-        allowed = self.limits(self.agent.model).output  # the model that writes a transcript summary
-        if plan is not None and allowed and plan.max_tokens is not None and plan.max_tokens > allowed:
-            plan = replace(plan, max_tokens=allowed)
-        return plan
+        plan = plan_compaction(items, window, max_tokens=max_tokens, reserve_tokens=self._reserve(window, extra),
+                               ratio=self.ratio)
+        return capped_plan(plan, self.limits(self.agent.model).output)  # the model that writes a transcript summary
+
+    def _reserve(self, window: int | None, extra: int = 0) -> int:
+        """What the view after a summary must leave room for besides its history."""
+        return (self._calibrated(estimate_tokens(self.agent._messages([], window)) + self.definitions)
+                + self.output + extra)
 
     def _while_running(self, run: AgentResult, window: int, size: int,
                        extra: int = 0) -> Generator[dict, None, list[dict] | None]:
@@ -613,9 +977,10 @@ class _ContextControl:
         Returns the new view, or None when the request can be sent as it is.
         """
         agent, view = self.agent, None
-        pending = agent._background.get(id(self.session))
-        if pending is not None and (pending.future.done() or size + extra >= agent.wait_at * window):
-            if not pending.future.done():
+        pending = self._has_background()
+        ready = pending and self._background_ready()
+        if pending and (ready or size + extra >= agent.wait_at * window):
+            if not ready:
                 yield {"type": "compacting"}
             stored, unkept, added = self._store_background(run)
             if unkept:  # an unkept summary is not paid for again at this window
@@ -625,10 +990,10 @@ class _ContextControl:
                 size = self._measured(run, view) + self.output
                 if not added and size + extra >= agent.compact_at * window:
                     self.gave_up.add(window)  # nothing came after it, so summarizing again would not help either
-        if id(self.session) in agent._background or window in self.gave_up:
+        if self._has_background() or window in self.gave_up:
             return view
         if size + extra >= agent.wait_at * window:
-            compacted = yield from self._compact(run, window, extra)
+            compacted = yield from self._compact(run, window, extra, size=size)
             return compacted if compacted is not None else view
         if size + extra >= agent.compact_at * window:
             self._start_background(window, extra)
@@ -640,8 +1005,21 @@ class _ContextControl:
         plan = self._plan(window, extra=extra, items=snapshot)
         if plan is None:
             return
-        model, chat, future = self.agent.model, self.client.chat, Future()
         prefix = self._prefix_options(window, plan, snapshot)
+        driver = self.agent.summary_driver
+        if driver is not None:
+            owner = self.checkpoint.identity() if self.checkpoint is not None else None
+            handle = driver.start(self.session, snapshot=snapshot, plan=plan, model=self.agent.model,
+                                  window=window, prefix=prefix, reserve_tokens=self._reserve(window, extra),
+                                  owner=owner, ratio=self.ratio, output_limit=self.limits(self.agent.model).output)
+            if handle is not None:
+                self.background_job = {'handle': handle, 'reported': False}
+                self.agent._summary_jobs[self.agent._summary_key(self.session)] = self.background_job
+                self.save()
+                driver.schedule(self.session, handle)
+            return
+        chat = origin_client(self.client, self.session, 'summary', lambda: snapshot).chat
+        model, future = self.agent.model, Future()
         usage = []
 
         def work() -> None:
@@ -657,9 +1035,45 @@ class _ContextControl:
 
     def _store_background(self, run: AgentResult) -> tuple[bool, bool, int]:
         """`Agent._store_pending` for this run's session, recording the summary on the run."""
+        driver = self.agent.summary_driver
+        if driver is not None:
+            pending = self._pending_background_job()
+            def report(reports):
+                if not pending['reported']:
+                    run.compactions.extend(deepcopy(item['reported_usage']) for item in reports)
+                    run.audit.append({'type': 'background_summary_collected', 'handle': deepcopy(pending['handle']),
+                                      'reports': deepcopy(reports)})
+                    pending['reported'] = True
+                    self.save()
+            outcome = driver.collect(self.session, pending['handle'], wait=True, cancel=self.cancel,
+                                     before_publish=report)
+            run.compacted = run.compacted or outcome['stored']
+            del self.agent._summary_jobs[self.agent._summary_key(self.session)]
+            self.background_job = None
+            return outcome['applied'], outcome['unkept'], outcome['added']
         stored, unkept, added = self.agent._store_pending(self.session, run.compactions, cancel=self.cancel)
         run.compacted = run.compacted or stored
         return stored, unkept, added
+
+    def _pending_background_job(self) -> dict | None:
+        if self.background_job is None:
+            self.background_job = self.agent._pending_summary_job(self.session)
+            if self.background_job is not None:
+                self.save()
+        return self.background_job
+
+    def _has_background(self) -> bool:
+        if self.agent.summary_driver is not None:
+            return self._pending_background_job() is not None
+        return id(self.session) in self.agent._background
+
+    def _background_ready(self) -> bool:
+        driver = self.agent.summary_driver
+        if driver is not None:
+            handle = self._pending_background_job()['handle']
+            driver.schedule(self.session, handle)
+            return driver.status(self.session, handle)['ready']
+        return self.agent._background[id(self.session)].future.done()
 
     def _calibrated(self, estimate: int) -> int:
         return round(estimate * self.ratio)
@@ -681,11 +1095,16 @@ class _ContextControl:
         """Keep the latest response's reported tokens with the session, as covering history up to that reply,
         with the model's ratio to the estimate of what they count. A report without input tokens or too far below
         the estimate leaves the earlier one in place, and with it the base for later sizes. Total tokens alone
-        give a report, and a ratio only for a model that has none. A small request leaves the ratio as it was."""
-        if len(run.usage) <= self.responses:
+        give a report, and a ratio only for a model that has none. A small request leaves the ratio as it was.
+        A control record's response from before a restart counts as the latest, since this Run never saw it."""
+        if len(run.usage) > self.responses:
+            self.responses = len(run.usage)
+            usage, answered = run.usage[-1], run.model
+        elif self.unmeasured and self.has_response:
+            usage, answered = self.reported, self.answered_model
+        else:
             return
-        self.responses = len(run.usage)
-        usage = run.usage[-1]
+        self.unmeasured = False
         if not isinstance(usage, dict):
             return
         items = self.session.get_items() if items is None else items
@@ -695,14 +1114,14 @@ class _ContextControl:
             counted, estimated, calibrate = prompt, self.request_tokens, True
         elif type(total) is int and total > 0 and covered:
             counted, estimated = total, self.request_tokens + estimate_tokens(items[covered - 1:covered])
-            calibrate = (run.model or self.request_model) not in self.ratios
+            calibrate = (answered or self.request_model) not in self.ratios
         else:
             return
         if not covered or counted < BELIEVED_FROM * estimated:
             return
         if calibrate and estimated >= CALIBRATE_FROM:
             self.ratio = max(RATIO_LIMITS[0], min(counted, RATIO_LIMITS[1] * estimated) / estimated)
-            self.ratios.update({self.request_model: self.ratio, **({run.model: self.ratio} if run.model else {})})
+            self.ratios.update({self.request_model: self.ratio, **({answered: self.ratio} if answered else {})})
         self.last_tokens = _reported_tokens(usage)
         self.last_prompt = prompt if type(prompt) is int and prompt > 0 else None
         report = {"tokens": self.last_tokens, "entries": covered,
@@ -734,19 +1153,21 @@ class _ContextControl:
                 or any(item["role"] == "compaction" for item in rest)):
             return None
         self.definitions, self.hooked = report["definitions"], report["hooked"]
-        return (report["tokens"] + self._calibrated(estimate_tokens(model_messages(rest)))
-                - self._calibrated(report["hooked"]))
+        return max(0, report["tokens"] + self._calibrated(estimate_tokens(model_messages(rest)))
+                   - self._calibrated(report["hooked"]))
 
 
 def _request_summary(items: list[dict], model: str, chat: Callable, window: int, plan: CompactionPlan,
-                     prefix: dict | None, usage: list) -> dict | None:
+                     prefix: dict | None, usage: list, *, stage='prefix', progress=None) -> dict | None:
     """Produce a marker from a snapshot, trying its optional prefix before a transcript.
 
     Append every summary response's usage, including known partial usage on API
     errors. A prefix API error or unusable reply falls back; a transcript error
     propagates. This function touches neither the session nor the collecting run.
     """
-    if prefix is not None:
+    if prefix is not None and stage == 'prefix':
+        if progress is not None:
+            progress('prefix', usage)
         try:
             raw = chat(**prefix)
             reply = extract_response(raw)
@@ -758,6 +1179,8 @@ def _request_summary(items: list[dict], model: str, chat: Callable, window: int,
             if not reply["tool_calls"] and reply["finish_reason"] == "stop" and not reply["refusal"]:
                 if (reply["content"] or "").strip():
                     return marker_from_summary(items, plan, raw, window)[0]
+    if progress is not None:
+        progress('transcript', usage)
     try:
         marker, reported = compaction_marker(items, model, chat, window=window, plan=plan)
     except APIError as error:
@@ -808,7 +1231,7 @@ def _output_tokens(params: dict) -> int:
 
 
 def _reported_tokens(usage: dict) -> int:
-    """Prompt and completion tokens, or the total when only that was reported."""
-    parts = [n for n in (usage.get("prompt_tokens"), usage.get("completion_tokens")) if type(n) is int]
+    """Prompt and completion tokens, or the total when those say nothing."""
+    parts = sum(n for n in (usage.get("prompt_tokens"), usage.get("completion_tokens")) if type(n) is int and n > 0)
     total = usage.get("total_tokens")
-    return sum(parts) if parts or type(total) is not int else total
+    return parts or (total if type(total) is int and total > 0 else 0)

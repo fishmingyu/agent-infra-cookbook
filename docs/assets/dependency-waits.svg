@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="1080" viewBox="0 0 1320 1080"
+    role="img" aria-labelledby="dependency-title dependency-desc">
+  <title id="dependency-title">One worker, two children: The only worker now belongs to left</title>
+  <desc id="dependency-desc">Its model-backed input has completed. A fixture gate keeps the phase invocation live. Solid arrows show immutable ownership. Dashed arrows show
+  committed wait dependencies. A parked parent owns its children without occupying the only worker.
+  Cancellation needs invocation-end evidence before dependency settlement. This is a saved offline record.</desc>
+  <defs>
+    <marker id="owner-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#74634d"/></marker>
+    <marker id="wait-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#426c99"/></marker>
+  </defs>
+  <style>
+    text{font:14px Arial,sans-serif;fill:#243b32}.display{font-size:30px;font-weight:600}
+    .heading{font-size:18px;font-weight:600}.label{font-size:11px;letter-spacing:1.1px;fill:#52685e}
+    .small{font-size:13px;fill:#52685e}.strong{font-weight:600}.status{font-size:13px;font-weight:600}
+    rect{stroke:#c4cebf;stroke-width:1}.paper{fill:#fffefa}.region{fill:#f0f4ec}
+    .quiet{fill:#f3f4f0;stroke-dasharray:4 4}.known{fill:#e9f2e4;stroke:#7b986b}
+    .live{fill:#eaf1fa;stroke:#7390b1}.held{fill:#fcf0df;stroke:#b59060}
+    .warn{fill:#f8e9e3;stroke:#b5826d}.owner{fill:none;stroke:#74634d;stroke-width:2;marker-end:url(#owner-arrow)}
+    .wait{fill:none;stroke:#426c99;stroke-width:2;stroke-dasharray:6 5;marker-end:url(#wait-arrow)}
+    .guide{fill:none;stroke:#bfccbe;stroke-width:1.5}.flow{fill:none;stroke:#74634d;stroke-width:1.5;
+      marker-end:url(#owner-arrow)}
+  </style>
+  <rect width="1320" height="1080" fill="#fffefa" stroke="none"/>
+  <text x="36" y="36" class="label">OWNED TASKS / DEPENDENCY WAITS / ONE PHYSICAL WORKER</text>
+  <text x="36" y="83" class="display">Keep the checkpoint. Give the worker back.</text>
+  <text x="36" y="116" class="body">Ownership survives a return. Waiting, cancellation and a finished worker each prove different things.</text>
+  <rect x="36" y="144" width="786" height="490" rx="12" class="region"/>
+  <text x="60" y="176" class="label">A / WHO OWNS THE WORK? WHAT IS THE PARENT WAITING FOR?</text>
+  <path class="owner" d="M60 198H102"/><text x="114" y="202" class="small">Immutable owner</text>
+  <path class="wait" d="M325 198H367"/><text x="380" y="202" class="small">Committed wait</text>
+  <text x="596" y="202" class="small">allSettled</text>
+  <rect x="267" y="238" width="324" height="114" rx="12" class="held"/>
+  <text x="285" y="268" class="heading">parent · collect</text>
+  <text x="285" y="297" class="strong">waiting · revision 2</text>
+  <text x="285" y="327" class="small">Checkpoint saved; no parent worker</text><path class="owner" d="M429 353V384Q429 397 242 397V432"/><path class="owner" d="M429 353V384Q429 397 612 397V432"/><text x="389" y="381" class="small">owns</text><path class="wait" d="M267 290H76Q60 290 60 306V468H98"/>
+      <path class="wait" d="M591 290H786Q802 290 802 306V468H756"/><rect x="100" y="434" width="284" height="112" rx="12" class="live"/><text x="118" y="466" class="heading">left · run</text><text x="118" y="496" class="strong">running · revision 1</text><text x="118" y="526" class="small">Dependency settled: no</text><text x="100" y="574" class="small">Claim: w2 · end: not recorded</text><text x="100" y="601" class="small">Observe the actual journal boundary.</text><rect x="470" y="434" width="284" height="112" rx="12" class="paper"/><text x="488" y="466" class="heading">right · run</text><text x="488" y="496" class="strong">ready · revision 0</text><text x="488" y="526" class="small">Dependency settled: no</text><text x="470" y="574" class="small">Claim: none · end: not recorded</text><text x="470" y="601" class="small">Observe the actual journal boundary.</text><rect x="846" y="144" width="438" height="490" rx="12" class="paper"/><text x="870" y="176" class="label">B / WHAT OCCUPIES THE ONLY WORKER?</text><rect x="870" y="198" width="390" height="70" rx="12" class="live"/><text x="888" y="227" class="heading">1 / 1 reserved</text><text x="888" y="253" class="small">w2 / left</text><text x="870" y="297" class="small">Actual local invocation: live</text><text x="870" y="333" class="label">EXACT ACCEPTED CHILD INPUTS</text><rect x="870" y="351" width="390" height="36" rx="12" class="known"/><text x="884" y="374" class="small">left / input 1 / completed</text><rect x="870" y="397" width="390" height="36" rx="12" class="paper"/><text x="884" y="420" class="small">right / input 2 / queued</text><path class="guide" d="M870 457H1260"/><text x="870" y="488" class="heading">1 physical model requests</text><text x="870" y="517" class="small">7 settled fixture tokens · 0 held · 0 uncertain</text><text x="870" y="557" class="label">HOST WAKE ADVICE / PASSIVE</text><text x="870" y="583" class="small">active true · recovery none</text><text x="870" y="610" class="small">next sleep deadline: none</text><text x="36" y="677" class="label">THREE DURABLE BOUNDARIES / ORDERING, WITHOUT MEASURED DURATIONS</text><rect x="36" y="698" width="396" height="180" rx="12" class="held"/><text x="56" y="731" class="heading">01 / Commit and return</text><text x="56" y="766" class="strong">Wait at revision 2</text><text x="56" y="813" class="small">Save owner edges and the next checkpoint. End</text><text x="56" y="833" class="small">the invocation to release capacity.</text><path class="flow" d="M434 790H457"/><rect x="462" y="698" width="396" height="180" rx="12" class="known"/><text x="482" y="731" class="heading">02 / Preserve child output</text><text x="482" y="766" class="strong">1 accepted model inputs completed</text><text x="482" y="813" class="small">Child, model and token journals keep their own</text><text x="482" y="833" class="small">receipts. A phase retry is not a paid retry.</text><path class="flow" d="M860 790H883"/><rect x="888" y="698" width="396" height="180" rx="12" class="paper"/><text x="908" y="731" class="heading">03 / Select and resume</text><text x="908" y="766" class="strong">No dependency selection yet</text><text x="908" y="813" class="small">Commit the exact ordered selection and ready</text><text x="908" y="833" class="small">phase together. The host then invokes the next</text><text x="908" y="853" class="small">phase.</text><rect x="36" y="906" width="1248" height="115" rx="12" class="region"/><text x="58" y="938" class="heading">The only worker now belongs to left</text><text x="58" y="970" class="body">Its model-backed input has completed. A fixture gate keeps the phase invocation live.</text><text x="36" y="1055" class="label">SAVED PUBLIC-RUNTIME EVIDENCE · ALIASED IDENTITIES · AUTHORED REPLIES AND TOKEN COUNTS · NO LIVE LATENCY OR MODEL-QUALITY CLAIM</text></svg>

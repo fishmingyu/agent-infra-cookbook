@@ -12,6 +12,42 @@ from agent.model.client import ScriptedClient
 from examples._offline import arithmetic_chat, session_chat
 
 
+def test_dependency_wait_example_releases_its_only_worker_and_collects_actual_child_inputs(capsys):
+    from importlib import import_module
+    import_module('examples.46_dependency_waits').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'parent checkpoints: waiting, waiting, waiting, completed',
+        'reserved slots after each phase: 0, 0, 0, 0', 'distinct accepted child inputs: 2',
+        'physical model requests: 2', 'shared spent: 14', 'answers: 42 samples; 42 samples']
+
+
+def test_automatic_summary_example_uses_runtime_thresholds_and_collects_one_owned_job(capsys):
+    from importlib import import_module
+    import_module('examples.45_automatic_summaries').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'automatically admitted jobs: 1', 'foreground overlapped summary: true',
+        'collected summary reports: 1', 'published markers: 1', 'retained later entries: 3',
+        'physical calls: foreground=3, summary=1', 'pending after reopen: false', 'answer: 5 samples.']
+
+
+def test_response_records_example_recovers_after_history_write_failure_without_another_model_call(capsys):
+    from importlib import import_module
+    import_module('examples.40_response_records').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'model requests: 1', 'history before recovery: user', 'complete response captured: true',
+        'restored answer: 42 samples', 'history after recovery: user, assistant', 'shared spent: 7']
+
+
+def test_child_tree_example_keeps_creation_parent_and_per_input_reply_branch(capsys):
+    from importlib import import_module
+    import_module('examples.39_child_tree').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'creator path: reviewer/checker', 'branch B before asking: 0', 'branch A initial reports: 1',
+        'follow-up answer: Confirmed 42 samples', 'follow-up branch B reports: 1',
+        'branch A additional reports: 0', 'shared activation peak: 1', 'fixture tool effects: 1',
+        'scripted model requests: 5']
+
+
 def test_interactive_inputs_example_keeps_selection_and_distinct_delivery_points(capsys):
     from importlib import import_module
     import_module('examples.38_interactive_inputs').main()
@@ -394,3 +430,39 @@ def test_swarm_dispatch_example_reopens_reserved_slots_and_runs_verified_child_d
         'slots still held after reopen: 2\nverified task states: completed, completed, completed\n'
         'dependency result: Source A + Source B\npersistent children: 3\n'
         'released slots: 3\npublication receipts: 3\n')
+
+
+def test_model_steps_example_automatically_associates_the_last_response_without_repeating_a_tool(capsys):
+    from importlib import import_module
+    import_module('examples.41_model_steps').main()
+    assert capsys.readouterr().out == (
+        'model requests: 2\ntool effects: 1\nhistory before recovery: user, assistant, tool\n'
+        'restored answer: Measured 42 samples.\n'
+        'history after recovery: user, assistant, tool, assistant\n'
+        'model steps: known, known\nshared spent: 14\n')
+
+
+def test_context_recovery_example_reopens_fallback_at_the_transcript_occurrence(capsys):
+    from importlib import import_module
+    import_module('examples.42_context_recovery').main()
+    assert capsys.readouterr().out == (
+        'model dispatches: 6\nprefix dispatches: 1\ntranscript dispatches: 1\npage reads: a, b, c\n'
+        'resumed summary usage: 15\nresumed generation usage: 20010\nshared spent: 66065\n'
+        'answer: All three pages checked.\n')
+
+
+def test_background_phase_recovery_reuses_the_saved_child_answer_and_persists_its_wake(capsys):
+    from importlib import import_module
+    import_module('examples.43_phase_scheduler').main()
+    assert capsys.readouterr().out == (
+        'initial workers: 2\nrecovered phase: ready\npersisted wake: 110.0\nsleeping worker slots: 0\n'
+        'physical model dispatches: 2\nshared spent: 14\nanswers: a=42 samples, b=42 samples\n')
+
+
+def test_durable_background_summary_recovers_publication_without_repeating_its_prefix(capsys):
+    from importlib import import_module
+    import_module('examples.44_compaction_jobs').main()
+    assert capsys.readouterr().out == (
+        'physical dispatch order: prefix, foreground, transcript\nforeground answer: 42 samples\n'
+        'summary usage: 14\nforeground usage: 7\nshared spent: 21\npublished markers: 1\n'
+        'retained later entries: 2\n')

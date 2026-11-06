@@ -12,7 +12,7 @@ from contextlib import contextmanager
 import importlib
 import json
 import threading
-from copy import deepcopy
+from copy import copy, deepcopy
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, Iterable, Iterator
@@ -135,6 +135,23 @@ class ToolRegistry:
             raise ValueError(f"unknown tools: {', '.join(unknown)}")
         return _RestrictedRegistry(self, names)
 
+    def with_tools(self, tools: Iterable[Tool]) -> "ToolRegistry":
+        """An independent tool map with additional registrations and the same executor and result limit.
+
+        Duplicate names raise ValueError. The registry is shallow-copied so subclass execution policy and
+        its host-owned state remain in force for old and new tools. Subclasses with special copy semantics
+        may override this method. This never widens the registry used by another request.
+        """
+        additions = list(tools)
+        merged = dict(self._tools)
+        for tool in additions:
+            if tool.name in merged:
+                raise ValueError(f'duplicate tool name: {tool.name}')
+            merged[tool.name] = tool
+        result = copy(self)
+        result._tools = merged
+        return result
+
     def execute(self, call: dict, approve: Callable[[dict], bool] | None = None, cancel=None, *,
                 check: Callable[[str, dict], str | None] | None = None, context=None,
                 observe: Callable[[ToolExecution], None] | None = None) -> dict:
@@ -216,6 +233,10 @@ class _RestrictedRegistry(ToolRegistry):
         available = {tool.name: tool for tool in source}
         super().__init__([available[name] for name in names], max_result_bytes=source.max_result_bytes)
         self._source = source
+
+    def with_tools(self, tools):
+        additions = list(tools)
+        return self._source.with_tools(additions).only([*self._tools, *(tool.name for tool in additions)])
 
     def execute(self, call, approve=None, cancel=None, *, check=None, context=None, observe=None):
         try:

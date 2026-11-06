@@ -1,0 +1,3837 @@
+{
+  "version": 1,
+  "source": "Actual offline public Python journals; response ids aliased; no browser execution.",
+  "cases": [
+    {
+      "key": "composed",
+      "title": "The source committed before task completion",
+      "question": "After the old owner stops, should this job generate another summary?",
+      "answer": "collect",
+      "explanation": "Collect its atomic source receipt. The paid summary and the published marker already have their own owners.",
+      "frames": [
+        {
+          "title": "Both summary requests are frozen",
+          "note": "No summary client or worker has been dispatched.",
+          "calls": [],
+          "job": {
+            "phase": "prefix",
+            "status": "ready",
+            "revision": 0,
+            "attempts": 0,
+            "result": null,
+            "artifact": false,
+            "reports": []
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 5000,
+            "attempt_limit": 3,
+            "requests": {
+              "prefix": {
+                "digest": "e307c68bade9f8cdbc6064fcfc74231e8c2a3c9d5285bf7bb97a58b2cec0404f",
+                "roles": [
+                  "user",
+                  "assistant",
+                  "user",
+                  "user"
+                ],
+                "output_cap": 200
+              },
+              "transcript": {
+                "digest": "e4e705855a8846b16836e1768abafeb68022a416ff4a76b1e1929e2c64d2643e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 3548
+              }
+            }
+          },
+          "children": [],
+          "responses": [],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 0,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "The prefix runs in a separate child",
+          "note": "The source Session stays on its coordinating thread. Its summary input is frozen.",
+          "calls": [
+            "prefix"
+          ],
+          "job": {
+            "phase": "prefix",
+            "status": "running",
+            "revision": 1,
+            "attempts": 1,
+            "result": null,
+            "artifact": false,
+            "reports": []
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 5000,
+            "attempt_limit": 3,
+            "requests": {
+              "prefix": {
+                "digest": "e307c68bade9f8cdbc6064fcfc74231e8c2a3c9d5285bf7bb97a58b2cec0404f",
+                "roles": [
+                  "user",
+                  "assistant",
+                  "user",
+                  "user"
+                ],
+                "output_cap": 200
+              },
+              "transcript": {
+                "digest": "e4e705855a8846b16836e1768abafeb68022a416ff4a76b1e1929e2c64d2643e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 3548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "prefix",
+              "status": "active",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "active",
+                  "revision": 0,
+                  "physical_attempts": 1,
+                  "known_response": false
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "active",
+              "complete": false,
+              "kind": null,
+              "payload": null,
+              "request_digest": "e307c68bade9f8cdbc6064fcfc74231e8c2a3c9d5285bf7bb97a58b2cec0404f"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 1,
+            "local_live": 1
+          },
+          "budget": {
+            "spent": 0,
+            "held": 201,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "The foreground answer finishes first",
+          "note": "The source has an answer and a fresh notice. Neither changes the worker snapshot.",
+          "calls": [
+            "prefix",
+            "foreground"
+          ],
+          "job": {
+            "phase": "prefix",
+            "status": "running",
+            "revision": 1,
+            "attempts": 1,
+            "result": null,
+            "artifact": false,
+            "reports": []
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 5,
+            "roles": [
+              "user",
+              "assistant",
+              "user",
+              "assistant",
+              "notice"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 5000,
+            "attempt_limit": 3,
+            "requests": {
+              "prefix": {
+                "digest": "e307c68bade9f8cdbc6064fcfc74231e8c2a3c9d5285bf7bb97a58b2cec0404f",
+                "roles": [
+                  "user",
+                  "assistant",
+                  "user",
+                  "user"
+                ],
+                "output_cap": 200
+              },
+              "transcript": {
+                "digest": "e4e705855a8846b16836e1768abafeb68022a416ff4a76b1e1929e2c64d2643e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 3548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "prefix",
+              "status": "active",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "active",
+                  "revision": 0,
+                  "physical_attempts": 1,
+                  "known_response": false
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "active",
+              "complete": false,
+              "kind": null,
+              "payload": null,
+              "request_digest": "e307c68bade9f8cdbc6064fcfc74231e8c2a3c9d5285bf7bb97a58b2cec0404f"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 1,
+            "local_live": 1
+          },
+          "budget": {
+            "spent": 7,
+            "held": 201,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "A known prefix refusal selects the transcript",
+          "note": "The prefix receipt remains evidence. The next durable phase uses its frozen transcript.",
+          "calls": [
+            "prefix",
+            "foreground"
+          ],
+          "job": {
+            "phase": "transcript",
+            "status": "ready",
+            "revision": 2,
+            "attempts": 0,
+            "result": null,
+            "artifact": false,
+            "reports": [
+              {
+                "error": null,
+                "reported_model": "offline",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-1",
+                "stage": "prefix"
+              }
+            ]
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 5,
+            "roles": [
+              "user",
+              "assistant",
+              "user",
+              "assistant",
+              "notice"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 5000,
+            "attempt_limit": 3,
+            "requests": {
+              "prefix": {
+                "digest": "e307c68bade9f8cdbc6064fcfc74231e8c2a3c9d5285bf7bb97a58b2cec0404f",
+                "roles": [
+                  "user",
+                  "assistant",
+                  "user",
+                  "user"
+                ],
+                "output_cap": 200
+              },
+              "transcript": {
+                "digest": "e4e705855a8846b16836e1768abafeb68022a416ff4a76b1e1929e2c64d2643e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 3548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "prefix",
+              "status": "failed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"Cannot summarize this prefix.\", \"refusal\": \"Use the transcript form.\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "e307c68bade9f8cdbc6064fcfc74231e8c2a3c9d5285bf7bb97a58b2cec0404f"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 14,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "The useful summary is ready for publication",
+          "note": "The coordinator has not applied it. Workers cannot append to the source Session.",
+          "calls": [
+            "prefix",
+            "foreground",
+            "transcript"
+          ],
+          "job": {
+            "phase": "publish",
+            "status": "ready",
+            "revision": 4,
+            "attempts": 0,
+            "result": null,
+            "artifact": true,
+            "reports": [
+              {
+                "error": null,
+                "reported_model": "offline",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-1",
+                "stage": "prefix"
+              },
+              {
+                "error": null,
+                "reported_model": "offline",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-2",
+                "stage": "transcript"
+              }
+            ]
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 5,
+            "roles": [
+              "user",
+              "assistant",
+              "user",
+              "assistant",
+              "notice"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 5000,
+            "attempt_limit": 3,
+            "requests": {
+              "prefix": {
+                "digest": "e307c68bade9f8cdbc6064fcfc74231e8c2a3c9d5285bf7bb97a58b2cec0404f",
+                "roles": [
+                  "user",
+                  "assistant",
+                  "user",
+                  "user"
+                ],
+                "output_cap": 200
+              },
+              "transcript": {
+                "digest": "e4e705855a8846b16836e1768abafeb68022a416ff4a76b1e1929e2c64d2643e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 3548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "prefix",
+              "status": "failed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            },
+            {
+              "stage": "transcript",
+              "status": "completed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"Cannot summarize this prefix.\", \"refusal\": \"Use the transcript form.\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "e307c68bade9f8cdbc6064fcfc74231e8c2a3c9d5285bf7bb97a58b2cec0404f"
+            },
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"The old experiment measured the samples. Continue by explaining its result.\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "e4e705855a8846b16836e1768abafeb68022a416ff4a76b1e1929e2c64d2643e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 21,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "The source committed; the task checkpoint failed",
+          "note": "One transaction saved the marker and receipt. The task still says running.",
+          "calls": [
+            "prefix",
+            "foreground",
+            "transcript"
+          ],
+          "job": {
+            "phase": "publish",
+            "status": "running",
+            "revision": 5,
+            "attempts": 1,
+            "result": null,
+            "artifact": true,
+            "reports": [
+              {
+                "error": null,
+                "reported_model": "offline",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-1",
+                "stage": "prefix"
+              },
+              {
+                "error": null,
+                "reported_model": "offline",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-2",
+                "stage": "transcript"
+              }
+            ]
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 6,
+            "roles": [
+              "user",
+              "assistant",
+              "user",
+              "assistant",
+              "notice",
+              "compaction"
+            ],
+            "markers": [
+              {
+                "summary": "The old experiment measured the samples. Continue by explaining its result.",
+                "keep": 3,
+                "added": 2
+              }
+            ],
+            "publication": "published"
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 5000,
+            "attempt_limit": 3,
+            "requests": {
+              "prefix": {
+                "digest": "e307c68bade9f8cdbc6064fcfc74231e8c2a3c9d5285bf7bb97a58b2cec0404f",
+                "roles": [
+                  "user",
+                  "assistant",
+                  "user",
+                  "user"
+                ],
+                "output_cap": 200
+              },
+              "transcript": {
+                "digest": "e4e705855a8846b16836e1768abafeb68022a416ff4a76b1e1929e2c64d2643e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 3548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "prefix",
+              "status": "failed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            },
+            {
+              "stage": "transcript",
+              "status": "completed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"Cannot summarize this prefix.\", \"refusal\": \"Use the transcript form.\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "e307c68bade9f8cdbc6064fcfc74231e8c2a3c9d5285bf7bb97a58b2cec0404f"
+            },
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"The old experiment measured the samples. Continue by explaining its result.\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "e4e705855a8846b16836e1768abafeb68022a416ff4a76b1e1929e2c64d2643e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 21,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "Reopening starts no work",
+          "note": "The same source receipt and model evidence remain. The old local workers were joined.",
+          "calls": [
+            "prefix",
+            "foreground",
+            "transcript"
+          ],
+          "job": {
+            "phase": "publish",
+            "status": "running",
+            "revision": 5,
+            "attempts": 1,
+            "result": null,
+            "artifact": true,
+            "reports": [
+              {
+                "error": null,
+                "reported_model": "offline",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-1",
+                "stage": "prefix"
+              },
+              {
+                "error": null,
+                "reported_model": "offline",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-2",
+                "stage": "transcript"
+              }
+            ]
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 6,
+            "roles": [
+              "user",
+              "assistant",
+              "user",
+              "assistant",
+              "notice",
+              "compaction"
+            ],
+            "markers": [
+              {
+                "summary": "The old experiment measured the samples. Continue by explaining its result.",
+                "keep": 3,
+                "added": 2
+              }
+            ],
+            "publication": "published"
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 5000,
+            "attempt_limit": 3,
+            "requests": {
+              "prefix": {
+                "digest": "e307c68bade9f8cdbc6064fcfc74231e8c2a3c9d5285bf7bb97a58b2cec0404f",
+                "roles": [
+                  "user",
+                  "assistant",
+                  "user",
+                  "user"
+                ],
+                "output_cap": 200
+              },
+              "transcript": {
+                "digest": "e4e705855a8846b16836e1768abafeb68022a416ff4a76b1e1929e2c64d2643e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 3548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "prefix",
+              "status": "failed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            },
+            {
+              "stage": "transcript",
+              "status": "completed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"Cannot summarize this prefix.\", \"refusal\": \"Use the transcript form.\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "e307c68bade9f8cdbc6064fcfc74231e8c2a3c9d5285bf7bb97a58b2cec0404f"
+            },
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"The old experiment measured the samples. Continue by explaining its result.\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "e4e705855a8846b16836e1768abafeb68022a416ff4a76b1e1929e2c64d2643e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 21,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "Explicit recovery permits coordinator continuation",
+          "note": "This changed the task claim, without a fourth physical request.",
+          "calls": [
+            "prefix",
+            "foreground",
+            "transcript"
+          ],
+          "job": {
+            "phase": "publish",
+            "status": "ready",
+            "revision": 6,
+            "attempts": 1,
+            "result": null,
+            "artifact": true,
+            "reports": [
+              {
+                "error": null,
+                "reported_model": "offline",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-1",
+                "stage": "prefix"
+              },
+              {
+                "error": null,
+                "reported_model": "offline",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-2",
+                "stage": "transcript"
+              }
+            ]
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 6,
+            "roles": [
+              "user",
+              "assistant",
+              "user",
+              "assistant",
+              "notice",
+              "compaction"
+            ],
+            "markers": [
+              {
+                "summary": "The old experiment measured the samples. Continue by explaining its result.",
+                "keep": 3,
+                "added": 2
+              }
+            ],
+            "publication": "published"
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 5000,
+            "attempt_limit": 3,
+            "requests": {
+              "prefix": {
+                "digest": "e307c68bade9f8cdbc6064fcfc74231e8c2a3c9d5285bf7bb97a58b2cec0404f",
+                "roles": [
+                  "user",
+                  "assistant",
+                  "user",
+                  "user"
+                ],
+                "output_cap": 200
+              },
+              "transcript": {
+                "digest": "e4e705855a8846b16836e1768abafeb68022a416ff4a76b1e1929e2c64d2643e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 3548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "prefix",
+              "status": "failed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            },
+            {
+              "stage": "transcript",
+              "status": "completed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"Cannot summarize this prefix.\", \"refusal\": \"Use the transcript form.\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "e307c68bade9f8cdbc6064fcfc74231e8c2a3c9d5285bf7bb97a58b2cec0404f"
+            },
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"The old experiment measured the samples. Continue by explaining its result.\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "e4e705855a8846b16836e1768abafeb68022a416ff4a76b1e1929e2c64d2643e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 21,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "Collect the existing source disposition",
+          "note": "One marker retains the two later entries. Summary children own 14 fixture tokens; the foreground Run owns 7. The shared ledger records 21.",
+          "calls": [
+            "prefix",
+            "foreground",
+            "transcript"
+          ],
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "revision": 8,
+            "attempts": 2,
+            "result": "published",
+            "artifact": true,
+            "reports": [
+              {
+                "error": null,
+                "reported_model": "offline",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-1",
+                "stage": "prefix"
+              },
+              {
+                "error": null,
+                "reported_model": "offline",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-2",
+                "stage": "transcript"
+              }
+            ]
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 6,
+            "roles": [
+              "user",
+              "assistant",
+              "user",
+              "assistant",
+              "notice",
+              "compaction"
+            ],
+            "markers": [
+              {
+                "summary": "The old experiment measured the samples. Continue by explaining its result.",
+                "keep": 3,
+                "added": 2
+              }
+            ],
+            "publication": "published"
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 5000,
+            "attempt_limit": 3,
+            "requests": {
+              "prefix": {
+                "digest": "e307c68bade9f8cdbc6064fcfc74231e8c2a3c9d5285bf7bb97a58b2cec0404f",
+                "roles": [
+                  "user",
+                  "assistant",
+                  "user",
+                  "user"
+                ],
+                "output_cap": 200
+              },
+              "transcript": {
+                "digest": "e4e705855a8846b16836e1768abafeb68022a416ff4a76b1e1929e2c64d2643e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 3548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "prefix",
+              "status": "failed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            },
+            {
+              "stage": "transcript",
+              "status": "completed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"Cannot summarize this prefix.\", \"refusal\": \"Use the transcript form.\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "e307c68bade9f8cdbc6064fcfc74231e8c2a3c9d5285bf7bb97a58b2cec0404f"
+            },
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"The old experiment measured the samples. Continue by explaining its result.\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "e4e705855a8846b16836e1768abafeb68022a416ff4a76b1e1929e2c64d2643e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 21,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        }
+      ]
+    },
+    {
+      "key": "fallback",
+      "title": "A complete prefix refusal is known",
+      "question": "The prefix was refused. Which summary work may run next?",
+      "answer": "fallback",
+      "explanation": "Continue at the frozen transcript phase. The known refusal does not require repeating the prefix.",
+      "frames": [
+        {
+          "title": "A known prefix refusal selects the transcript",
+          "note": "The prefix receipt remains evidence. The next durable phase uses its frozen transcript.",
+          "calls": [
+            "prefix",
+            "foreground"
+          ],
+          "job": {
+            "phase": "transcript",
+            "status": "ready",
+            "revision": 2,
+            "attempts": 0,
+            "result": null,
+            "artifact": false,
+            "reports": [
+              {
+                "error": null,
+                "reported_model": "offline",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-1",
+                "stage": "prefix"
+              }
+            ]
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 5,
+            "roles": [
+              "user",
+              "assistant",
+              "user",
+              "assistant",
+              "notice"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 5000,
+            "attempt_limit": 3,
+            "requests": {
+              "prefix": {
+                "digest": "e307c68bade9f8cdbc6064fcfc74231e8c2a3c9d5285bf7bb97a58b2cec0404f",
+                "roles": [
+                  "user",
+                  "assistant",
+                  "user",
+                  "user"
+                ],
+                "output_cap": 200
+              },
+              "transcript": {
+                "digest": "e4e705855a8846b16836e1768abafeb68022a416ff4a76b1e1929e2c64d2643e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 3548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "prefix",
+              "status": "failed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"Cannot summarize this prefix.\", \"refusal\": \"Use the transcript form.\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "e307c68bade9f8cdbc6064fcfc74231e8c2a3c9d5285bf7bb97a58b2cec0404f"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 14,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "The useful summary is ready for publication",
+          "note": "The coordinator has not applied it. Workers cannot append to the source Session.",
+          "calls": [
+            "prefix",
+            "foreground",
+            "transcript"
+          ],
+          "job": {
+            "phase": "publish",
+            "status": "ready",
+            "revision": 4,
+            "attempts": 0,
+            "result": null,
+            "artifact": true,
+            "reports": [
+              {
+                "error": null,
+                "reported_model": "offline",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-1",
+                "stage": "prefix"
+              },
+              {
+                "error": null,
+                "reported_model": "offline",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-2",
+                "stage": "transcript"
+              }
+            ]
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 5,
+            "roles": [
+              "user",
+              "assistant",
+              "user",
+              "assistant",
+              "notice"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 5000,
+            "attempt_limit": 3,
+            "requests": {
+              "prefix": {
+                "digest": "e307c68bade9f8cdbc6064fcfc74231e8c2a3c9d5285bf7bb97a58b2cec0404f",
+                "roles": [
+                  "user",
+                  "assistant",
+                  "user",
+                  "user"
+                ],
+                "output_cap": 200
+              },
+              "transcript": {
+                "digest": "e4e705855a8846b16836e1768abafeb68022a416ff4a76b1e1929e2c64d2643e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 3548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "prefix",
+              "status": "failed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            },
+            {
+              "stage": "transcript",
+              "status": "completed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"Cannot summarize this prefix.\", \"refusal\": \"Use the transcript form.\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "e307c68bade9f8cdbc6064fcfc74231e8c2a3c9d5285bf7bb97a58b2cec0404f"
+            },
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline\", \"choices\": [{\"message\": {\"role\": \"assistant\", \"content\": \"The old experiment measured the samples. Continue by explaining its result.\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "e4e705855a8846b16836e1768abafeb68022a416ff4a76b1e1929e2c64d2643e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 21,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        }
+      ]
+    },
+    {
+      "key": "known",
+      "title": "Raw output survived a lost logical checkpoint",
+      "question": "Must the paid summary be sent again?",
+      "answer": "collect",
+      "explanation": "Recover the exact model/child ownership, then consume the complete captured response.",
+      "frames": [
+        {
+          "title": "Inspect the first summary boundary",
+          "note": "Compare the task phase, captured output and actual source publication.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "transcript",
+            "status": "running",
+            "revision": 1,
+            "attempts": 1,
+            "result": null,
+            "artifact": false,
+            "reports": []
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "active",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "active",
+                  "revision": 0,
+                  "physical_attempts": 1,
+                  "known_response": false
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": {
+            "type": "IntegrityError",
+            "message": "model checkpoint lost"
+          }
+        },
+        {
+          "title": "Reopen without dispatching",
+          "note": "Opening the service neither recovers nor invokes a model.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "transcript",
+            "status": "running",
+            "revision": 1,
+            "attempts": 1,
+            "result": null,
+            "artifact": false,
+            "reports": []
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "active",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "active",
+                  "revision": 0,
+                  "physical_attempts": 1,
+                  "known_response": false
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "Reconcile the actual owner records",
+          "note": "Known output or a provably unstarted request can continue; missing paid output stays held.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "transcript",
+            "status": "ready",
+            "revision": 2,
+            "attempts": 1,
+            "result": null,
+            "artifact": false,
+            "reports": []
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "queued",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "Publish from reconciled evidence",
+          "note": "Check the physical dispatch count: collecting known raw output added no model call.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "revision": 6,
+            "attempts": 1,
+            "result": "published",
+            "artifact": true,
+            "reports": [
+              {
+                "error": null,
+                "reported_model": "offline-response",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-1",
+                "stage": "transcript"
+              }
+            ]
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 4,
+            "roles": [
+              "user",
+              "assistant",
+              "user",
+              "compaction"
+            ],
+            "markers": [
+              {
+                "summary": "42 samples",
+                "keep": 1
+              }
+            ],
+            "publication": "published"
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "completed",
+              "input_attempts": 2,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        }
+      ]
+    },
+    {
+      "key": "unknown",
+      "title": "The paid request lost its output",
+      "question": "Does task replay consent authorize another paid call?",
+      "answer": "hold",
+      "explanation": "Hold the model step and uncertain usage. A job retry is not a model retry grant.",
+      "frames": [
+        {
+          "title": "Inspect the first summary boundary",
+          "note": "Compare the task phase, captured output and actual source publication.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "transcript",
+            "status": "running",
+            "revision": 1,
+            "attempts": 1,
+            "result": null,
+            "artifact": false,
+            "reports": []
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "failed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "held",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": false
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": false,
+              "kind": null,
+              "payload": null,
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 0,
+            "held": 2549,
+            "uncertain": 1
+          },
+          "observation": {
+            "type": "ModelRecoveryRequired",
+            "message": "the summary stage has no known physical output; reconcile its model step"
+          }
+        },
+        {
+          "title": "Reopen without dispatching",
+          "note": "Opening the service neither recovers nor invokes a model.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "transcript",
+            "status": "running",
+            "revision": 1,
+            "attempts": 1,
+            "result": null,
+            "artifact": false,
+            "reports": []
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "failed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "held",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": false
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": false,
+              "kind": null,
+              "payload": null,
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 0,
+            "held": 2549,
+            "uncertain": 1
+          },
+          "observation": null
+        },
+        {
+          "title": "Reconcile the actual owner records",
+          "note": "Known output or a provably unstarted request can continue; missing paid output stays held.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "transcript",
+            "status": "uncertain",
+            "revision": 2,
+            "attempts": 1,
+            "result": null,
+            "artifact": false,
+            "reports": []
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "failed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "held",
+                  "revision": 2,
+                  "physical_attempts": 1,
+                  "known_response": false
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": false,
+              "kind": null,
+              "payload": null,
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 0,
+            "held": 2549,
+            "uncertain": 1
+          },
+          "observation": null
+        }
+      ]
+    },
+    {
+      "key": "cancel",
+      "title": "Cancellation wins before publication",
+      "question": "May a late complete response publish this summary?",
+      "answer": "hold",
+      "explanation": "Keep the output as evidence. The cancelled task cannot publish a source marker.",
+      "frames": [
+        {
+          "title": "A summary request is in flight",
+          "note": "Its worker still owns a slot and its output is unknown.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "transcript",
+            "status": "running",
+            "revision": 1,
+            "attempts": 1,
+            "result": null,
+            "artifact": false,
+            "reports": []
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "active",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "active",
+                  "revision": 0,
+                  "physical_attempts": 1,
+                  "known_response": false
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "active",
+              "complete": false,
+              "kind": null,
+              "payload": null,
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 1,
+            "local_live": 1
+          },
+          "budget": {
+            "spent": 0,
+            "held": 2549,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "Cancellation commits before the signal",
+          "note": "The task is cancelled. The still-live invocation retains its worker slot.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "transcript",
+            "status": "cancelled",
+            "revision": 2,
+            "attempts": 1,
+            "result": null,
+            "artifact": false,
+            "reports": []
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "active",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "active",
+                  "revision": 0,
+                  "physical_attempts": 1,
+                  "known_response": false
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "active",
+              "complete": false,
+              "kind": null,
+              "payload": null,
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 1,
+            "local_live": 1
+          },
+          "budget": {
+            "spent": 0,
+            "held": 2549,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "Late raw output remains evidence",
+          "note": "A complete captured response does not authorize publication over cancelled task state.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "transcript",
+            "status": "cancelled",
+            "revision": 2,
+            "attempts": 1,
+            "result": null,
+            "artifact": false,
+            "reports": []
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "completed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        }
+      ]
+    },
+    {
+      "key": "target",
+      "title": "Another Session contains identical text",
+      "question": "May the summary be applied to that Session?",
+      "answer": "hold",
+      "explanation": "The frozen source identity differs, even though its text and ancestry match.",
+      "frames": [
+        {
+          "title": "Inspect the first summary boundary",
+          "note": "Compare the task phase, captured output and actual source publication.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "publish",
+            "status": "ready",
+            "revision": 2,
+            "attempts": 0,
+            "result": null,
+            "artifact": true,
+            "reports": [
+              {
+                "error": null,
+                "reported_model": "offline-response",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-1",
+                "stage": "transcript"
+              }
+            ]
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "completed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "The text matches, but the source does not",
+          "note": "A source storage identity is authority; matching conversation text is insufficient.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "publish",
+            "status": "ready",
+            "revision": 2,
+            "attempts": 0,
+            "result": null,
+            "artifact": true,
+            "reports": [
+              {
+                "error": null,
+                "reported_model": "offline-response",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-1",
+                "stage": "transcript"
+              }
+            ]
+          },
+          "source": {
+            "same_identity": false,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "completed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": {
+            "type": "ValueError",
+            "message": "the summary belongs to another source Session"
+          }
+        }
+      ]
+    },
+    {
+      "key": "superseded",
+      "title": "A newer summary already owns the view",
+      "question": "May rewinding later revive this old summary?",
+      "answer": "hold",
+      "explanation": "The superseded source receipt remains the permanent disposition.",
+      "frames": [
+        {
+          "title": "Inspect the first summary boundary",
+          "note": "Compare the task phase, captured output and actual source publication.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "publish",
+            "status": "ready",
+            "revision": 2,
+            "attempts": 0,
+            "result": null,
+            "artifact": true,
+            "reports": [
+              {
+                "error": null,
+                "reported_model": "offline-response",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-1",
+                "stage": "transcript"
+              }
+            ]
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "completed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "Record a permanent discarded disposition",
+          "note": "A newer marker supersedes the summary; changed frozen history makes it stale.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "revision": 4,
+            "attempts": 1,
+            "result": "superseded",
+            "artifact": true,
+            "reports": [
+              {
+                "error": null,
+                "reported_model": "offline-response",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-1",
+                "stage": "transcript"
+              }
+            ]
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 4,
+            "roles": [
+              "user",
+              "assistant",
+              "user",
+              "compaction"
+            ],
+            "markers": [
+              {
+                "summary": "A newer host summary.",
+                "keep": 1
+              }
+            ],
+            "publication": "superseded"
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "completed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "Rewinding does not resurrect the discarded summary",
+          "note": "Its immutable source receipt still owns the outcome, even if the original history returns.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "revision": 4,
+            "attempts": 1,
+            "result": "superseded",
+            "artifact": true,
+            "reports": [
+              {
+                "error": null,
+                "reported_model": "offline-response",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-1",
+                "stage": "transcript"
+              }
+            ]
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": "superseded"
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "completed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        }
+      ]
+    },
+    {
+      "key": "stale",
+      "title": "The frozen source history changed",
+      "question": "May restoring the original text revive this old summary?",
+      "answer": "hold",
+      "explanation": "A stale receipt is permanent too. Restoring matching text is not new job authority.",
+      "frames": [
+        {
+          "title": "Inspect the first summary boundary",
+          "note": "Compare the task phase, captured output and actual source publication.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "publish",
+            "status": "ready",
+            "revision": 2,
+            "attempts": 0,
+            "result": null,
+            "artifact": true,
+            "reports": [
+              {
+                "error": null,
+                "reported_model": "offline-response",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-1",
+                "stage": "transcript"
+              }
+            ]
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "completed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "Record a permanent discarded disposition",
+          "note": "A newer marker supersedes the summary; changed frozen history makes it stale.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "revision": 4,
+            "attempts": 1,
+            "result": "stale",
+            "artifact": true,
+            "reports": [
+              {
+                "error": null,
+                "reported_model": "offline-response",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-1",
+                "stage": "transcript"
+              }
+            ]
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": false,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": "stale"
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "completed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "Rewinding does not resurrect the discarded summary",
+          "note": "Its immutable source receipt still owns the outcome, even if the original history returns.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "revision": 4,
+            "attempts": 1,
+            "result": "stale",
+            "artifact": true,
+            "reports": [
+              {
+                "error": null,
+                "reported_model": "offline-response",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-1",
+                "stage": "transcript"
+              }
+            ]
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": "stale"
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "completed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        }
+      ]
+    },
+    {
+      "key": "archive",
+      "title": "An old child-only archive hides the paid input",
+      "question": "Should the missing child be admitted as new?",
+      "answer": "hold",
+      "explanation": "The job store promised a concrete child/input before dispatch. Reconcile the archives.",
+      "frames": [
+        {
+          "title": "Inspect the first summary boundary",
+          "note": "Compare the task phase, captured output and actual source publication.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "transcript",
+            "status": "running",
+            "revision": 1,
+            "attempts": 1,
+            "result": null,
+            "artifact": false,
+            "reports": []
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "completed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": {
+            "type": "IntegrityError",
+            "message": "task checkpoint lost"
+          }
+        },
+        {
+          "title": "Reopen without dispatching",
+          "note": "Opening the service neither recovers nor invokes a model.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "transcript",
+            "status": "running",
+            "revision": 1,
+            "attempts": 1,
+            "result": null,
+            "artifact": false,
+            "reports": []
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "The promised child input is missing",
+          "note": "The UUID still matches. Its old archive cannot erase the job store child binding.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "transcript",
+            "status": "running",
+            "revision": 1,
+            "attempts": 1,
+            "result": null,
+            "artifact": false,
+            "reports": []
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": {
+            "type": "ConfigError",
+            "message": "the committed summary child is missing; reconcile component archives"
+          }
+        }
+      ]
+    },
+    {
+      "key": "guard",
+      "title": "Current policy rejects a frozen request",
+      "question": "May recovery bypass the current host guard?",
+      "answer": "hold",
+      "explanation": "Refuse dispatch. The later example continues only after the host reinstalls permission.",
+      "frames": [
+        {
+          "title": "Inspect the first summary boundary",
+          "note": "Compare the task phase, captured output and actual source publication.",
+          "calls": [],
+          "job": {
+            "phase": "transcript",
+            "status": "running",
+            "revision": 1,
+            "attempts": 1,
+            "result": null,
+            "artifact": false,
+            "reports": []
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "failed",
+              "input_attempts": 1,
+              "steps": []
+            }
+          ],
+          "responses": [],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 0,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": {
+            "type": "ModelRecoveryRequired",
+            "message": "the summary stage has no known physical output; reconcile its model step"
+          }
+        },
+        {
+          "title": "Reopen without dispatching",
+          "note": "Opening the service neither recovers nor invokes a model.",
+          "calls": [],
+          "job": {
+            "phase": "transcript",
+            "status": "running",
+            "revision": 1,
+            "attempts": 1,
+            "result": null,
+            "artifact": false,
+            "reports": []
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "failed",
+              "input_attempts": 1,
+              "steps": []
+            }
+          ],
+          "responses": [],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 0,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "Reconcile the actual owner records",
+          "note": "Known output or a provably unstarted request can continue; missing paid output stays held.",
+          "calls": [],
+          "job": {
+            "phase": "transcript",
+            "status": "ready",
+            "revision": 2,
+            "attempts": 1,
+            "result": null,
+            "artifact": false,
+            "reports": []
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "queued",
+              "input_attempts": 1,
+              "steps": []
+            }
+          ],
+          "responses": [],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 0,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "Publish from reconciled evidence",
+          "note": "Check the physical dispatch count: collecting known raw output added no model call.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "revision": 6,
+            "attempts": 1,
+            "result": "published",
+            "artifact": true,
+            "reports": [
+              {
+                "error": null,
+                "reported_model": "offline-response",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-1",
+                "stage": "transcript"
+              }
+            ]
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 4,
+            "roles": [
+              "user",
+              "assistant",
+              "user",
+              "compaction"
+            ],
+            "markers": [
+              {
+                "summary": "42 samples",
+                "keep": 1
+              }
+            ],
+            "publication": "published"
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 3,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "completed",
+              "input_attempts": 2,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        }
+      ]
+    },
+    {
+      "key": "cap",
+      "title": "The phase cap is reached after source publication",
+      "question": "Can the known source outcome still complete?",
+      "answer": "collect",
+      "explanation": "Collect the existing source receipt without another phase invocation or paid request.",
+      "frames": [
+        {
+          "title": "Inspect the first summary boundary",
+          "note": "Compare the task phase, captured output and actual source publication.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "publish",
+            "status": "ready",
+            "revision": 2,
+            "attempts": 0,
+            "result": null,
+            "artifact": true,
+            "reports": [
+              {
+                "error": null,
+                "reported_model": "offline-response",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-1",
+                "stage": "transcript"
+              }
+            ]
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 3,
+            "roles": [
+              "user",
+              "assistant",
+              "user"
+            ],
+            "markers": [],
+            "publication": null
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 1,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "completed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "The source committed at the last phase attempt",
+          "note": "The result exists even though the job did not commit its completion.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "publish",
+            "status": "running",
+            "revision": 3,
+            "attempts": 1,
+            "result": null,
+            "artifact": true,
+            "reports": [
+              {
+                "error": null,
+                "reported_model": "offline-response",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-1",
+                "stage": "transcript"
+              }
+            ]
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 4,
+            "roles": [
+              "user",
+              "assistant",
+              "user",
+              "compaction"
+            ],
+            "markers": [
+              {
+                "summary": "42 samples",
+                "keep": 1
+              }
+            ],
+            "publication": "published"
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 1,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "completed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "The attempt cap holds another invocation",
+          "note": "Recovery leaves the task uncertain. A known source receipt still exists.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "publish",
+            "status": "uncertain",
+            "revision": 4,
+            "attempts": 1,
+            "result": null,
+            "artifact": true,
+            "reports": [
+              {
+                "error": null,
+                "reported_model": "offline-response",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-1",
+                "stage": "transcript"
+              }
+            ]
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 4,
+            "roles": [
+              "user",
+              "assistant",
+              "user",
+              "compaction"
+            ],
+            "markers": [
+              {
+                "summary": "42 samples",
+                "keep": 1
+              }
+            ],
+            "publication": "published"
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 1,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "completed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        },
+        {
+          "title": "Collect without invoking a phase",
+          "note": "The checked source disposition completes the task; no attempt counter or model call advances.",
+          "calls": [
+            "transcript"
+          ],
+          "job": {
+            "phase": "publish",
+            "status": "completed",
+            "revision": 5,
+            "attempts": 1,
+            "result": "published",
+            "artifact": true,
+            "reports": [
+              {
+                "error": null,
+                "reported_model": "offline-response",
+                "reported_usage": {
+                  "completion_tokens": 4,
+                  "prompt_tokens": 3,
+                  "total_tokens": 7
+                },
+                "response_id": "response-1",
+                "stage": "transcript"
+              }
+            ]
+          },
+          "source": {
+            "same_identity": true,
+            "extends_snapshot": true,
+            "messages": 4,
+            "roles": [
+              "user",
+              "assistant",
+              "user",
+              "compaction"
+            ],
+            "markers": [
+              {
+                "summary": "42 samples",
+                "keep": 1
+              }
+            ],
+            "publication": "published"
+          },
+          "frozen": {
+            "messages": 3,
+            "source_digest": "ae31f3d823cfbb49c791888e5a3352dfa7fb438975e8527d7d46cd0d4c801182",
+            "model": "fixture",
+            "window": 4000,
+            "attempt_limit": 1,
+            "requests": {
+              "transcript": {
+                "digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e",
+                "roles": [
+                  "system",
+                  "user"
+                ],
+                "output_cap": 2548
+              }
+            }
+          },
+          "children": [
+            {
+              "stage": "transcript",
+              "status": "completed",
+              "input_attempts": 1,
+              "steps": [
+                {
+                  "state": "known",
+                  "revision": 1,
+                  "physical_attempts": 1,
+                  "known_response": true
+                }
+              ]
+            }
+          ],
+          "responses": [
+            {
+              "state": "closed",
+              "complete": true,
+              "kind": "response",
+              "payload": "{\"model\": \"offline-response\", \"provider_metadata\": {\"fixture\": \"retained\"}, \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"42 samples\"}, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 3, \"completion_tokens\": 4, \"total_tokens\": 7}}",
+              "request_digest": "c883459f3e9008ae0621ae3332a69aff525fdd6544a54bc3c34ad57fc823be4e"
+            }
+          ],
+          "scheduler": {
+            "active_slots": 0,
+            "local_live": 0
+          },
+          "budget": {
+            "spent": 7,
+            "held": 0,
+            "uncertain": 0
+          },
+          "observation": null
+        }
+      ]
+    }
+  ]
+}

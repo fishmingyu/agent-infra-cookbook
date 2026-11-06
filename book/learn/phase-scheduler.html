@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who owns the phase after restart? · The Agent Lab</title>
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="shared-budget.css"><link rel="stylesheet" href="response-records.css">
+<style>.scheduler-figure svg{min-width:1120px}</style>
+<script type="module" src="scheduler-ui.mjs"></script>
+</head>
+<body>
+<main class="budget-app">
+<header><a href="../index.html">← The Agent Lab</a><p class="eyebrow">BACKGROUND PHASES / CAPACITY / WAKEUPS</p>
+<h1>Who owns the phase<br>after restart?</h1>
+<p class="intro">Two workers finished. One saved its sleep; the other saved its model answer but lost the phase checkpoint.
+Inspect the task claim, worker slot and invocation token before deciding what can run again.</p></header>
+<section class="control-panel" aria-label="Predict and inspect">
+<label for="scenario">Choose a scheduling condition</label><select id="scenario" disabled></select>
+<fieldset id="prediction" disabled><legend id="decision-question">Loading the runtime record…</legend>
+<label><input type="radio" name="prediction" value="reconcile"> Reconcile the stopped reservation and saved progress</label>
+<label><input type="radio" name="prediction" value="hold"> Hold missing consent, definitions or unowned work</label>
+<label><input type="radio" name="prediction" value="wait"> Wait for the persisted deadline</label>
+</fieldset>
+<div class="buttons"><button id="run" disabled>Check my prediction</button>
+<button id="skip" disabled>Explore the record</button></div>
+<p id="feedback" role="status"></p><p id="load-error" role="alert"></p>
+</section>
+<section aria-label="Phase scheduler replay">
+<div class="buttons"><button id="back" disabled>Previous</button><button id="next" disabled>Next boundary</button>
+<button id="download" disabled>Download SVG</button></div>
+<label for="stage">Recorded boundary <span id="step">—</span></label>
+<input id="stage" type="range" min="0" max="0" value="0" disabled>
+<div class="metrics"><p>Reserved worker slots <strong id="slots">—</strong></p>
+<p>Injected clock <strong id="clock">—</strong></p><p>Physical model dispatches <strong id="calls">—</strong></p></div>
+<p class="scope">Public offline Python journals with real SQLite failures and controlled local workers.
+Clock values and replies are fixtures. IDs are aliases and checkpoint bodies are hashed in reservation projections.
+Controls only select saved records. Scroll across the figure on a small screen.</p>
+<div id="diagram" class="diagram scheduler-figure" role="region" tabindex="0" aria-live="polite"
+aria-label="Task claims, persistent worker reservations and wakeup boundaries; scroll horizontally on small screens"></div>
+<details><summary>Inspect task checkpoints, invocation receipts, local Futures and scheduler wake advice</summary>
+<pre id="evidence"></pre></details>
+</section>
+<section class="control-panel" id="debug"><h2>Find the unsafe shortcut</h2><p>Which rule can recover the wrong live invocation?</p>
+<button data-line="0">Read the token committed atomically with the task’s running claim.</button>
+<button data-line="1">Revision equals reserved_revision + 1, so this must be our worker.</button>
+<button data-line="2">Keep a cold active slot reserved until the old owner has stopped and been reconciled.</button>
+<p id="debug-feedback" role="status"></p></section>
+<footer><a href="../docs/reference/phase-scheduler.html">Read the phase scheduler contract →</a>
+<a href="context-recovery.html">Explore foreground context recovery →</a>
+<p>This local phase scheduler provides persistent capacity and explicit recovery. Automatic background compaction,
+cross-host liveness and environment restoration need their own source and publication contracts.</p></footer>
+</main>
+</body></html>

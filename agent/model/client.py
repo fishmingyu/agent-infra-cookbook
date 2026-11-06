@@ -13,6 +13,7 @@ Failed requests are retried with exponential backoff, as the OpenAI and
 Anthropic SDKs do. Each retry is logged as a warning on the "agent" logger.
 """
 
+from copy import copy
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import email.utils
@@ -30,7 +31,7 @@ from typing import Callable, Iterable, Iterator, Protocol, TypeVar
 
 from agent.errors import APIConnectionError, APIError, APIStatusError, ConfigError, ExtractionError
 from agent.http import USER_AGENT, opener, translate_errors
-from agent.model.attempts import (AttemptObserver, AttemptReceipt, begin_attempt, observed_call, observed_lines,
+from agent.model.attempts import (AttemptObserver, AttemptReceipt, StreamCapture, begin_attempt, observed_call, observed_lines,
                                   observed_stream, observer_series, record_error, record_response)
 from agent.model.extract import check_error, parse
 
@@ -104,10 +105,20 @@ def _base_url(base_url: str | None) -> str:
     return base
 
 
-def _build_request(messages, model, stream, base_url, api_key, params) -> urllib.request.Request:
+def chat_body(messages: list[dict], model: str, stream: bool, params: dict) -> dict:
+    """The final Chat Completions body, including streaming defaults, without connection settings."""
     if "stream" in params:
         raise TypeError("do not pass stream=; use chat() or chat_stream()")
-    body = {**params, "model": model, "messages": messages, "stream": stream}
+    params = dict(params)
+    if stream:
+        options = params.pop('stream_options', {})
+        if options is not None:
+            params['stream_options'] = {'include_usage': True, **options}
+    return {**params, "model": model, "messages": messages, "stream": stream}
+
+
+def _build_request(messages, model, stream, base_url, api_key, params) -> urllib.request.Request:
+    body = chat_body(messages, model, stream, params)
     base = _base_url(base_url)
     return urllib.request.Request(
         url=f"{base}/chat/completions",
@@ -312,18 +323,17 @@ def chat_stream(
     """
     # Not a generator itself: a generator runs none of its body until the first
     # `next()`, which would delay errors from _build_request to the `for` loop.
-    stream_options = params.pop("stream_options", {})
-    if stream_options is not None:
-        params["stream_options"] = {"include_usage": True, **stream_options}
     req = _build_request(messages, model, True, base_url, api_key, params)
     _check_retry_options(max_retries)
     return _stream_lines(req, timeout, max_retries, on_attempt)
 
 
-def _stream_lines(req: urllib.request.Request, timeout: float, max_retries: int,
-                  on_attempt: AttemptObserver | None = None) -> Iterator[str]:
+def _stream_lines(
+    req: urllib.request.Request, timeout: float, max_retries: int, on_attempt: AttemptObserver | None = None
+) -> Iterator[str]:
     on_attempt = observer_series(on_attempt)
     body = json.loads(req.data) if on_attempt is not None else {}
+
     def dispatch():
         with translate_errors():
             return opener.open(req, timeout=timeout)
@@ -331,20 +341,29 @@ def _stream_lines(req: urllib.request.Request, timeout: float, max_retries: int,
     # Only opening the stream is retried: once lines have been handed out, sending
     # the request again would repeat text the caller has already shown.
     response, receipt = _with_retries(dispatch, max_retries, on_attempt, body)
-    yield from observed_lines(_response_lines(response), receipt, http_status=getattr(response, 'status', None))
+    capture = StreamCapture(receipt)
+    yield from observed_lines(_response_lines(response, capture), receipt,
+                              http_status=getattr(response, 'status', None), capture=capture)
 
 
-def _response_lines(resp) -> Iterator[str]:
+def reject_stream_body(body: str, content_type: str) -> None:
+    """Raise the provider error or ExtractionError for a complete body returned instead of SSE."""
+    try:
+        check_error(parse(body), body)
+    except ExtractionError:
+        pass
+    raise ExtractionError(f"expected text/event-stream, got {content_type}: {body[:200]}")
+
+
+def _response_lines(resp, capture=None) -> Iterator[str]:
     with translate_errors(), resp:
         content_type = resp.headers.get_content_type()
         if content_type != "text/event-stream":
             # Not a stream at all: most likely an error reported as plain JSON, or a proxy's HTML page.
             body = _decode(resp.read())
-            try:
-                check_error(parse(body), body)
-            except ExtractionError:
-                pass
-            raise ExtractionError(f"expected text/event-stream, got {content_type}: {body[:200]}")
+            if capture is not None:
+                capture.body(body, content_type)
+            reject_stream_body(body, content_type)
         # read1() returns whatever has arrived, so each line is handed on as soon as
         # its line end does, instead of waiting for a buffer to fill.
         for line in _split_lines(iter(lambda: resp.read1(65536), b"")):
@@ -433,6 +452,28 @@ class ModelClient(Protocol):
     # Optional: `limits(model) -> ModelLimits`, all three limits; a client without it is asked context_window().
 
 
+@dataclass(frozen=True)
+class ModelOrigin:
+    """Runtime-owned request identity: the actual Session, purpose and a snapshot read at dispatch.
+
+    Summary snapshots are frozen before entering a worker. An optional audit callback records control
+    metadata on the actual Run. This descriptor never joins the provider request body.
+    An optional control callback supplies the foreground runtime's pre-dispatch checkpoint.
+    """
+
+    owner: object
+    purpose: str
+    snapshot: Callable[[], object]
+    audit: Callable[[dict], None] | None = None
+    control: Callable[[], dict] | None = None
+
+
+def origin_client(client: ModelClient, owner, purpose: str, snapshot: Callable, audit=None, control=None) -> ModelClient:
+    """Bind an optional host client extension to a runtime origin; ordinary clients pass through unchanged."""
+    bind = getattr(client, 'with_origin', None)
+    return bind(ModelOrigin(owner, purpose, snapshot, audit, control)) if bind is not None else client
+
+
 class Client:
     """Connection settings for an OpenAI-compatible API, and the requests sent with them.
 
@@ -453,6 +494,12 @@ class Client:
         self.base_url, self.api_key, self.timeout, self.max_retries = base_url, api_key, timeout, max_retries
         self.on_attempt = on_attempt
         self.overrides = limit_overrides(limits)
+
+    def with_observer(self, bind: Callable[[AttemptObserver | None], AttemptObserver]):
+        """Return an independent client whose observer wraps the current one, preserving transport policy."""
+        client = copy(self)
+        client.on_attempt = bind(self.on_attempt)
+        return client
 
     def chat(self, messages: list[dict], model: str, **params) -> str:
         return chat(messages=messages, model=model, base_url=self.base_url, api_key=self.api_key,
@@ -499,15 +546,22 @@ class ScriptedClient:
         self.on_attempt = on_attempt
         self.overrides = limit_overrides(limits)
 
+    def with_observer(self, bind: Callable[[AttemptObserver | None], AttemptObserver]):
+        """Return an independent scripted client; retain callbacks, windows and the existing observer policy."""
+        client = copy(self)
+        client.on_attempt = bind(self.on_attempt)
+        return client
+
     def chat(self, messages: list[dict], model: str, **params) -> str:
-        body = {**params, "messages": messages, "model": model, "stream": False}
-        return observed_call(lambda: self._chat(messages=messages, model=model, **params), body,
-                             observer_series(self.on_attempt))
+        body = chat_body(messages, model, False, params)
+        return observed_call(
+            lambda: self._chat(messages=messages, model=model, **params), body, observer_series(self.on_attempt)
+        )
 
     def chat_stream(self, messages: list[dict], model: str, **params) -> Iterator[str]:
         if self.on_attempt is None:
             return self._stream(messages=messages, model=model, **params)
-        body = {**params, "messages": messages, "model": model, "stream": True}
+        body = chat_body(messages, model, True, params)
         return observed_stream(lambda: self._stream(messages=messages, model=model, **params), body, self.on_attempt)
 
     def limits(self, model: str) -> ModelLimits:
