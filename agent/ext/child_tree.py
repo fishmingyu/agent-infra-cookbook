@@ -7,7 +7,7 @@ Subtree cancellation closes admission and fences queue authority, not an old soc
 Root branch changes cannot retarget accepted reports. Names locate members; bound invocation ids authorize them.
 """
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, replace
 import json
 from pathlib import Path
@@ -538,12 +538,24 @@ class ChildTree:
             original = getattr(spec.agent, 'inbox', None)
             return lambda: [*(original() if original is not None else []), *drain()]
 
+        outer_scope = options.pop('client_scope', None)
+
+        @contextmanager
+        def invocation(session, client):
+            """The caller's authority ends with the resume it belongs to, before its outcome is stored."""
+            try:
+                with nullcontext(client) if outer_scope is None else outer_scope(session, client) as selected:
+                    yield selected
+            finally:
+                running.clear()
+
         cancel = _Cancellation(self, member, options.pop('cancel', None))
         try:
             record = children.activate(
                 member,
                 expected_input=current['input']['id'],
                 inbox_factory=incoming,
+                client_scope=invocation,
                 cancel=cancel,
                 hooks=[_Delegation(caller), *getattr(spec.agent, 'hooks', ())],
                 **options,
