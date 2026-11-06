@@ -60,7 +60,14 @@
 - [Durable Tool Journal](../docs/reference/durable.md)
 - [Steering, Follow-up and Durable Input Admission](../docs/reference/interactive-inputs.md)
 - [Durable Phases and Scheduled Resumption](../docs/reference/task-phases.md)
+- [Background Phase Scheduling and Invocation Ownership](../docs/reference/phase-scheduler.md)
+- [Owned Dependency Waits and Held Parent Outcomes](../docs/reference/dependency-waits.md)
+- [Durable Background Summaries and Source Publication](../docs/reference/compaction-jobs.md)
+- [Automatic Summaries and Foreground Recovery Decisions](../docs/reference/automatic-durable-summaries.md)
 - [Durable Children, Inputs and Outcomes](../docs/reference/children.md)
+- [Verified Swarm Dispatch and Worker Capacity](../docs/reference/swarm-dispatch.md)
+
+
 - [Owned Descendants and Branch-Bound Replies](../docs/reference/child-tree.md)
 - [Skills & discovery](../docs/reference/skills.md)
 - [Tool Discovery and Context Loading](../docs/reference/tool-discovery.md)
@@ -69,6 +76,7 @@
 - [Programmatic tools](../docs/reference/programmatic.md)
 - [Durable approvals](../docs/reference/approvals.md)
 - [Agent coordination](../docs/reference/coordination.md)
+- [Swarm Task Admission and Recovery](../docs/reference/swarm-scheduling.md)
 - [Injection & authority](../docs/reference/capabilities.md)
 - [Outcomes & resource evidence](../docs/reference/trajectory.md)
 - [Native Decision Inference](../docs/reference/decisions.md)
@@ -77,6 +85,11 @@
 
 - [Shared Model Allowances](../docs/reference/shared-budget.md)
 - [Request Reconstruction and Attempt Evidence](../docs/reference/request-evidence.md)
+- [Generative Responses and Exact-Request Replay](../docs/reference/response-records.md)
+- [Model Steps and Cold Input Continuation](../docs/reference/model-steps.md)
+- [Context Decisions and Remaining Turns After Restart](../docs/reference/context-recovery.md)
+
+
 - [Cross-Process Traces and Parent Carriers](../docs/reference/tracing.md)
 - [Interactive Book](../docs/reference/learning-book.md)
 - [Roadmap](../ROADMAP.md)

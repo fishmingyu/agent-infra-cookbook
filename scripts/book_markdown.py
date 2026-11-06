@@ -1,8 +1,8 @@
 """Markdown to HTML for the subset this project's docs use, with the standard library only.
 
 Supported: ATX headings with GitHub-style ids, paragraphs, fenced code, tables with column alignment,
-ordered, unordered and task lists whose items continue on the following lines, and inline code, links, images,
-bold and emphasis. Any other syntax is escaped and shown as written.
+ordered, unordered and task lists whose items continue on the following lines, and inline code, images,
+links, bold and emphasis. Any other syntax is escaped and shown as written.
 """
 
 from dataclasses import dataclass, field
@@ -20,7 +20,8 @@ TASK = re.compile(r"^\[([ xX])\]\s+")
 TABLE_RULE = re.compile(r"^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$")
 INLINE = re.compile(
     r"(?P<code>(?<!`)(?P<ticks>`+)(?!`)(?P<body>.+?)(?<!`)(?P=ticks)(?!`))"
-    r"|(?P<link>(?P<image>!)?\[(?P<label>(?:`[^`]*`|[^\]])+)\]\((?P<url>[^)\s]+)\))"
+    r"|(?P<image>!\[(?P<alt>[^\]]*)\]\((?P<src>[^)\s]+)\))"
+    r"|(?P<link>\[(?P<label>(?:`[^`]*`|[^\]])+)\]\((?P<url>[^)\s]+)\))"
     r"|(?P<strong>\*\*(?P<strong_body>.+?)\*\*)"
     r"|(?P<em>(?<![\w*])\*(?P<em_body>[^*\s](?:.*?[^*\s])?)\*(?![\w*]))"
     r"|(?P<escape>\\[\\`*_{}\[\]()#+\-.!|])",
@@ -74,13 +75,10 @@ def inline(text: str, link: Callable[[str], str]) -> str:
             if len(body) > 2 and body[0] == body[-1] == " ":
                 body = body[1:-1]
             out.append(f"<code>{escape(body)}</code>")
+        elif m["image"]:
+            out.append(f'<img src="{html.escape(link(m["src"]))}" alt="{html.escape(plain(inline(m["alt"], link)))}">')
         elif m["link"]:
-            target = html.escape(link(m["url"]))
-            label = inline(m["label"], link)
-            if m["image"]:
-                out.append(f'<img src="{target}" alt="{html.escape(plain(label))}">')
-            else:
-                out.append(f'<a href="{target}">{label}</a>')
+            out.append(f'<a href="{html.escape(link(m["url"]))}">{inline(m["label"], link)}</a>')
         elif m["strong"]:
             out.append(f"<strong>{inline(m['strong_body'], link)}</strong>")
         elif m["em"]:

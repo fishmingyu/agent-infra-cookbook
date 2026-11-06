@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1100" viewBox="0 0 1280 1100" role="img" aria-labelledby="title desc">
+  <title id="title">One task crosses three journals; each committed receipt closes a crash window</title>
+  <desc id="desc">The dispatch journal reserves capacity, the Board claims the ready task, and the child journal admits an exact input. A started activation needs explicit recovery after its owner stops. Child outcomes precede independent verification and atomic Board publication. A publication receipt lets the host recover a lost return without another model call. Only then is the worker slot released. Cancellation and lease expiry alone do not free capacity or prove quiescence.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#52674b"/></marker>
+    <style>
+      text{font:16px Inter,system-ui,sans-serif;fill:#28312a}.small{font-size:13px;fill:#66705f}.label{font-size:12px;letter-spacing:1.4px;fill:#66705f}
+      .node{fill:#fffefa;stroke:#a8b39f;stroke-width:1.5}.commit{fill:#edf2e8;stroke:#52674b;stroke-width:1.5}.route{fill:none;stroke:#52674b;stroke-width:1.6;marker-end:url(#arrow)}
+      .number{fill:#52674b;font-size:13px;font-weight:600}.divider{stroke:#d4dacd;stroke-dasharray:4 6}.note{fill:#f8efe4;stroke:#d6b99d}
+    </style>
+  </defs>
+  <rect width="1280" height="1100" fill="#fffefa"/>
+  <text x="40" y="45" class="label">DURABLE SWARM / DISPATCH IS AN EXPLICIT BRIDGE</text>
+  <text x="40" y="88" style="font-size:30px;font-weight:600">The process died. Should the child run again?</text>
+  <text x="40" y="119" class="small">Follow committed evidence across three journals. An arrow is a host action; a box is a durable fact.</text>
+  <path d="M40 143H1240" stroke="#cdd2c3"/>
+  <text x="180" y="173" class="label">DISPATCH JOURNAL</text>
+  <text x="500" y="173" class="label">BOARD</text>
+  <text x="840" y="173" class="label">CHILD JOURNAL + SESSION</text>
+  <path class="divider" d="M475 190V918M805 190V918"/>
+
+  <text class="number" x="70" y="241">01</text>
+  <rect class="commit" x="180" y="210" width="270" height="64" rx="6"/>
+  <text x="198" y="237">Slot + dispatch identity</text><text class="small" x="198" y="258">Capacity reserved before claiming</text>
+  <path class="route" d="M450 242H470V332H500"/>
+  <text class="small" x="520" y="237">A receipt proves a past admission.</text>
+  <text class="small" x="520" y="259">Current ownership is checked again.</text>
+  <text class="small" x="860" y="237">Task changes do not start a child.</text>
+  <text class="small" x="860" y="259">The host must cross this boundary.</text>
+
+  <text class="number" x="70" y="331">02</text>
+  <rect class="commit" x="500" y="300" width="270" height="64" rx="6"/>
+  <text x="518" y="327">Claim + request receipt</text><text class="small" x="518" y="348">Readiness and revision rechecked</text>
+  <path class="route" d="M770 332H800V422H840"/>
+
+  <text class="number" x="70" y="421">03</text>
+  <rect class="commit" x="840" y="390" width="300" height="64" rx="6"/>
+  <text x="858" y="417">Child identity + exact input</text><text class="small" x="858" y="438">Stable request deduplicates admission</text>
+  <path class="route" d="M840 422H820V468H315V480"/>
+
+  <text class="number" x="70" y="511">04</text>
+  <rect class="node" x="180" y="480" width="270" height="64" rx="6"/>
+  <text x="198" y="507">Started activation revision</text><text class="small" x="198" y="528">Persist before model or tool execution</text>
+  <path class="route" d="M450 512H800V602H840"/>
+  <text class="small" x="520" y="430">Started work never auto-resumes.</text>
+  <text class="small" x="520" y="452">Stop the old owner before recovery.</text>
+
+  <text class="number" x="70" y="601">05</text>
+  <rect class="commit" x="840" y="570" width="300" height="64" rx="6"/>
+  <text x="858" y="597">Outcome + parent outbox</text><text class="small" x="858" y="618">Answer, failure, pause or uncertainty</text>
+  <path class="route" d="M840 602H820V648H315V660"/>
+
+  <text class="number" x="70" y="691">06</text>
+  <rect class="node" x="180" y="660" width="270" height="64" rx="6"/>
+  <text x="198" y="687">Retained candidate</text><text class="small" x="198" y="708">Worker returns; host joins completion</text>
+  <path class="route" d="M450 692H470V782H500"/>
+
+  <text class="number" x="70" y="781">07</text>
+  <rect class="commit" x="500" y="750" width="300" height="64" rx="6"/>
+  <text x="518" y="777">Verify + publish + receipt</text><text class="small" x="518" y="798">Task and artifact commit together</text>
+  <path class="route" d="M500 782H470V872H450"/>
+  <text class="small" x="860" y="777">A lost publish return reuses its receipt.</text>
+  <text class="small" x="860" y="799">No extra model call is needed.</text>
+
+  <text class="number" x="70" y="871">08</text>
+  <rect class="commit" x="180" y="840" width="270" height="64" rx="6"/>
+  <text x="198" y="867">Release the worker slot</text><text class="small" x="198" y="888">Newly verified dependents may run</text>
+  <text class="small" x="520" y="867">Dependencies carry the producing task's</text>
+  <text class="small" x="520" y="889">artifact revision, even after later edits.</text>
+
+  <rect class="note" x="40" y="950" width="1200" height="110" rx="6"/>
+  <text x="62" y="980">Expired lease / cancellation / missing outcome ≠ a free worker slot</text>
+  <text class="small" x="62" y="1006">Keep capacity reserved until old execution has returned or the host has stopped and reconciled it.</text>
+  <text class="small" x="62" y="1032">A complete child answer still needs verification. A revision fence cannot undo an external effect or stop a process.</text>
+  <text class="label" x="40" y="1087">AUTHORED CONTRACT DIAGRAM · SINGLE COORDINATING HOST · NO LIVE PERFORMANCE CLAIM</text>
+</svg>

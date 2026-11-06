@@ -266,6 +266,14 @@ function home() {
         <p><a href="learn/decision-calibration.html">Probability lab: can a stricter router make more mistakes? →</a></p>
         <p><a href="learn/branch-context.html">Branch lab: which history changes when a saved handoff arrives late? →</a><br>
           <a href="learn/interactive-inputs.html">Input lab: when can a new instruction take effect? →</a></p>
+        <p><a href="learn/swarm-dispatch.html">Dispatch lab: the artifact survived — must the model run again? →</a><br>
+          <a href="learn/swarm-recovery.html">Ownership lab: can a replaced worker still publish? →</a></p>
+        <p><a href="learn/model-steps.html">Model lab: where does a cold workflow resume? →</a><br>
+          <a href="learn/context-recovery.html">Context lab: which decision survived restart? →</a></p>
+        <p><a href="learn/phase-scheduler.html">Scheduler lab: who owns the phase after restart? →</a></p>
+        <p><a href="learn/compaction-jobs.html">Summary lab: the source committed — why is the job still running? →</a></p>
+        <p><a href="learn/automatic-summaries.html">Runtime lab: keep answering — what must survive? →</a></p>
+        <p><a href="learn/dependency-waits.html">Dependency lab: two children, one worker — now what? →</a></p>
         <div class="path-choice" role="group" aria-label="Choose a learning route">
           ${[
             ["core", "Core route", `${core.length} questions · recommended first`],

@@ -14,7 +14,7 @@ stop old work before recovery. Threads, Python stacks and failed model attempts 
 and credentials remain process-local; stored prompts and results can still contain sensitive text.
 """
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
@@ -268,7 +268,7 @@ class ChildJournal:
         """Queued candidates with no blocked earlier input; activation rechecks ownership and definitions."""
         return [child['id'] for child in self.children() if child['status'] == 'queued']
 
-    def activate(self, child, *, expected_input=None, inbox_factory=None, **options) -> dict:
+    def activate(self, child, *, expected_input=None, inbox_factory=None, client_scope=None, **options) -> dict:
         """Run at most one queued input in this caller's thread and persist its outcome before returning.
 
         Supply the bounded executor and cancel event in the host. Failures with a Run preserve its record;
@@ -278,11 +278,19 @@ class ChildJournal:
         a later follow-up. It lets an external dispatcher bind activation to the input it admitted.
         inbox_factory(session) binds a per-run inbox to this exact durable recipient. It cannot be combined
         with an explicit inbox option. The Agent's configured inbox is replaced for this activation.
+
+        client_scope(session, configured_client) may return a context manager binding model recovery to the
+        actual owned Session. Its scope ends immediately when Agent.resume returns or fails, before outcome
+        storage. It is entered only for an unanswered input, preserving any configured client override.
+        inputs, when supplied, selects request-time steering only. New questions after a final answer use
+        send() and their own accepted input; the idle selector is left unconsumed.
         """
         if set(options) & {'session', 'checkpoint', 'max_turns', 'approve', 'compact_after_run'}:
             raise ValueError('the child journal owns session, checkpoint, turns, approval and compaction options')
         if inbox_factory is not None and 'inbox' in options:
             raise ValueError('pass inbox_factory or inbox, not both')
+        if (inputs := options.get('inputs')) is not None:
+            options = dict(options, inputs=lambda phase: inputs(phase) if phase == 'request' else [])
         with self._connection(True) as db:
             member = self._member(db, child)
             item = self._head(db, child)
@@ -308,21 +316,31 @@ class ChildJournal:
                 else:
                     if inbox_factory is not None:
                         options = dict(options, inbox=inbox_factory(session))
-                    ran = session.resume(definition.agent, compact_after_run=False, max_turns=self.max_turns,
-                                         approve=session.approve, **options)
+                    configured = options.get('client')
+                    if configured is None:
+                        configured = definition.agent.client
+                    scope = nullcontext(configured) if client_scope is None else client_scope(session, configured)
+                    with scope as selected:
+                        ran = session.resume(definition.agent, compact_after_run=False, max_turns=self.max_turns,
+                                             approve=session.approve, **dict(options, client=selected))
                     answer = ran.content
                 status = 'completed'
-            except sqlite3.Error:
+            except sqlite3.Error as failure:
+                if ran is not None:
+                    failure.run = ran
                 raise
             except (Exception, KeyboardInterrupt) as failure:
                 status = 'paused' if isinstance(failure, Paused) else (
                     'interrupted' if isinstance(failure, Cancelled) else 'failed')
-                error, ran = f'{type(failure).__name__}: {failure}', getattr(failure, 'run', None)
+                error = f'{type(failure).__name__}: {failure}'
+                failed_run = getattr(failure, 'run', None)
+                if failed_run is not None:
+                    ran = failed_run
             record = self._record(child, item, status, answer, error, ran, session.get_items())
         try:
             with self._connection(True) as db:
                 self._change(db, item, status, status, record=record)
-        except (Exception, KeyboardInterrupt) as failure:
+        except BaseException as failure:
             if ran is not None:
                 failure.run = ran
             raise
@@ -339,12 +357,14 @@ class ChildJournal:
                 'models': list(ran.models) if ran is not None else None,
                 'compactions': list(ran.compactions) if ran is not None else None, 'messages': messages}
 
-    def recover(self, child, revision, *, actor, reason) -> dict:
+    def recover(self, child, revision, *, actor, reason, allow_replay=True) -> dict:
         """After joining the old owner, reuse its saved answer or fence a bounded safe retry; otherwise hold.
 
         The conversation and activation journal are separate transactions. An uncertain revision, including
         cancellation, may also collect a late committed answer but cannot automatically requeue. Missing usage
         stays unknown. No call here starts work, reopens cancellation or resolves a shared budget receipt.
+        An enclosing task policy may set allow_replay=False: saved answers are still collected, while a lost
+        activation stays uncertain even when the child definition itself permits replay.
         """
         self._actor(actor, reason)
         with self._connection() as db:
@@ -367,7 +387,7 @@ class ChildJournal:
                     record = self._record(child, claim, 'completed', admitted['answer'], None, None, session.get_items())
                     record['reconciliation_revision'] = item['revision']
         definition = self.definitions.get(member['name'])
-        safe = (item['status'] == 'active' and definition is not None
+        safe = (allow_replay and item['status'] == 'active' and definition is not None
                 and definition.version == member['version'] and definition.replay_safe
                 and item['replay_safe'] and item['attempts'] < self.max_attempts and not member['cancel_requested'])
         status = 'completed' if record else ('queued' if safe else 'uncertain')

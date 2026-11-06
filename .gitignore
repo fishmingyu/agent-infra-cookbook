@@ -10,5 +10,4 @@ build/
 /sessions.db-journal
 /tokens.db
 /tokens.db-journal
-/book/src/
 /book/html/

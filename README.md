@@ -96,22 +96,22 @@ questions, a 12-question core route and 11 optional deep dives.
 | [1. Talk to the model](docs/phase1-model.md) | HTTP requests, response parsing and streaming | `01_chat`, `02_stream` |
 | [2. Tools](docs/phase2-tools.md) | Function schemas and tool execution | `03_tools` |
 | [3. Agent loop](docs/phase3-agent-loop.md) | Tool feedback, stop conditions and streaming | `04_agent_loop`, `05_web_tools` |
-| [4. Context](docs/phase4-context.md) | Keep sessions, fork immutable histories and adopt source-bound branch handoffs | `06_session`, `37_branches` |
+| [4. Context](docs/phase4-context.md) | Keep sessions, fork histories, adopt source-bound handoffs and resume saved summary decisions | `06_session`, `37_branches`, `42_context_recovery` |
 | [5. Sandbox & safety](docs/phase5-safety.md) | Tool approval, address checks and sandboxed commands | `08_safety` |
 | [5. Evaluation](docs/phase5-evaluation.md) | Versioned tasks, repeated trials, pass rates and usage | `09_eval` |
 | [5. Subagents](docs/phase5-subagents.md) | Background delegation; persistent child/input identity, activation outcomes and parent delivery | `10_subagents`, `32_durable_children` |
 | [5. MCP client](docs/phase5-mcp.md) | MCP connections, lifecycle and on-demand tool-schema loading | `11_mcp`, `25_mcp_discovery` |
 | [6. Context engineering](docs/phase6-context-engineering.md) | Hooks that shape each request and tool call from the run's context; structured output; long-term memory | `12_context`, `13_output`, `14_memory` |
 | [7. Asynchronous tools](docs/phase7-async-tools.md) | Background execution, first-completion waiting and request-boundary result delivery | `15_async_tools` |
-| [8. Durable execution](docs/phase8-durable.md) | Journal tools, queue user input, resume phases, and retain owned descendants with input-bound replies | `16_durable`, `31_task_phases`, `38_interactive_inputs`, `39_child_tree` |
+| [8. Durable execution](docs/phase8-durable.md) | Journal tools, retain owned descendants, preserve model/context decisions, wait for tasks and publish source-bound summaries | `16_durable`, `31_task_phases`, `38_interactive_inputs`, `39_child_tree`, `41_model_steps`, `43_phase_scheduler`, `44_compaction_jobs`, `45_automatic_summaries`, `46_dependency_waits` |
 | [9. Skills & discovery](docs/phase9-skills.md) | Discover relevant context on demand, then intersect it with current authority. | `17_skills` |
 | [10. Plans & verification](docs/phase10-planning.md) | Verification releases dependencies; a revision invalidates only the affected subgraph. | `18_planning` |
 | [11. Retrieval memory](docs/phase11-retrieval.md) | Select current scoped evidence before ranking; expiry and deletion do not resurrect history. | `19_retrieval` |
 | [12. Programmatic tools](docs/phase12-programmatic.md) | Move explicit orchestration and data reduction into bounded code while retaining tool policy. | `20_programmatic` |
 | [13. Durable approvals](docs/phase13-approvals.md) | Persist the pending decision and bind it to the exact operation it authorizes. | `21_approvals` |
-| [14. Agent coordination](docs/phase14-coordination.md) | Bind worker identity, isolate drafts and compare revisions when publishing shared results. | `22_coordination` |
+| [14. Agent coordination](docs/phase14-coordination.md) | Dispatch verified dependent work through persistent worker slots; choose recovery actions in the interactive replay. | `22_coordination`, `27_swarm_scheduling`, `34_swarm_dispatch` |
 | [15. Injection & authority](docs/phase15-capabilities.md) | Track untrusted data and enforce trusted identity and argument capabilities at execution. | `23_capabilities` |
-| [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade outcomes, share allowances, reconstruct requests and trace cold workers and retries | `24_trajectory`, `29_shared_budget`, `33_request_evidence`, `36_tracing` |
+| [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade outcomes, share allowances, retain model responses, reconstruct requests and trace cold workers and retries | `24_trajectory`, `29_shared_budget`, `33_request_evidence`, `36_tracing`, `40_response_records` |
 | [17. Decision models](docs/phase17-decisions.md) | Validate native decisions, preserve results across restart, share admission and explore calibration. | `26_decisions`, `30_decision_budget`, `35_decision_results` |
 
 For the next mechanisms, read the [Pi / DSH gap audit](docs/frontier-harnesses.md)
@@ -123,6 +123,8 @@ and `09` support `--offline`; the web example uses a local HTTP server.
 `08_safety` is always offline and runs its commands in a temporary directory;
 `10_subagents` and `11_mcp` to `26_decisions` are always offline;
 `11_mcp` and `25_mcp_discovery` start local MCP servers.
+`27_swarm_scheduling` is always offline and terminates real local worker processes
+to demonstrate durable admission and uncertain-effect recovery.
 `28_compaction` and `29_shared_budget` are always offline and demonstrate composed summaries and shared allowances.
 `30_decision_budget` is always offline and sends native requests to a local HTTP
 server, preserving usage when cancellation or validation withholds a decision.
@@ -174,6 +176,19 @@ standalone SVG to inspect the mechanism.
 
 See the [local book setup](book/README.md) to build and open the learning path.
 The [teaching design](docs/learning-design.md) explains the questions and feedback.
+The home page also links a standalone [claim-recovery experiment](docs/reference/swarm-scheduling.md):
+keep the old worker alive while advancing the ownership journal and dependency DAG.
+
+The [durable summary lab](book/learn/compaction-jobs.html) adds 11 conditions and
+40 actual-runtime records: reuse known output, advance a frozen transcript
+fallback, or hold missing evidence and authority. Its source, job and model
+figures expose the publication/checkpoint gap and independent physical spend.
+
+The [dependency lab](book/learn/dependency-waits.html) adds six conditions and
+47 actual-runtime records: park a parent on one worker, collect the exact child
+inputs after a failed checkpoint, and distinguish cancellation from a joined
+invocation. Exportable owner/wait/capacity figures show why a parent can own
+work without keeping a worker occupied.
 
 ## Tests
 

@@ -1,6 +1,6 @@
 {
   "reviewed_on": "2026-11-04",
-  "cookbook_baseline": "26ed437c489e48217289a2bb46f112d4c8a20c85",
+  "cookbook_baseline": "2cbd7ffcc16ce3655e0d596537bdd954e3057c94",
   "repositories": [
     {
       "repository": "earendil-works/pi",
@@ -16,7 +16,13 @@
         "packages/chord/src/telemetry.ts",
         "packages/chord/test/examples/62-telemetry/main.ts"
       ],
-      "topics": ["steering and follow-up", "branch summaries", "extension ownership", "durable task phases", "Chord cross-process telemetry"]
+      "topics": [
+        "steering and follow-up",
+        "branch summaries",
+        "extension ownership",
+        "durable task phases",
+        "Chord cross-process telemetry"
+      ]
     },
     {
       "repository": "deepseek-ai/deepseek-harness",
@@ -28,10 +34,84 @@
         "docs/subsystems/subagent.md",
         "docs/subsystems/llm-streaming.md"
       ],
-      "topics": ["request reconstruction", "reversible registrations", "task DAG", "child activation and cold resume"]
+      "topics": [
+        "request reconstruction",
+        "reversible registrations",
+        "task DAG",
+        "child activation and cold resume"
+      ]
     }
   ],
   "scoped_reviews": [
+    {
+      "repository": "earendil-works/pi",
+      "commit": "d57c2d21916eaad1158031526ac6ec860eae5f14",
+      "reviewed_on": "2026-11-04",
+      "scope": "structured concurrency: parked waits, immutable task owners, held outcomes, owner-aware cycles and all-settled versus owned fail-fast joins (spec sections 5.1 and 5.5)",
+      "documents": [
+        "packages/durable/README.md",
+        "packages/durable/docs/spec.md"
+      ],
+      "note": "Exact pinned specification fetched; its blob fcae714a3ef6debf022400b6f27101976a20deef is identical to the earlier 4bb837c specification. Scoped documentation review only; scheduler implementation and upstream TypeScript tests were not audited or executed. Local waits retain explicit stopped-owner recovery, one phase journal and one host; complete mixed-journal graph restoration remains open. Broad repository pins unchanged."
+    },
+    {
+      "repository": "deepseek-ai/deepseek-harness",
+      "commit": "fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159",
+      "reviewed_on": "2026-11-04",
+      "scope": "task DAG independence from inbox delivery and exact subagent activation/cold-continuation ownership",
+      "documents": [
+        "docs/subsystems/agent-team.md",
+        "docs/subsystems/subagent.md"
+      ],
+      "note": "Exact pinned documentation review. A DAG change neither wakes an inbox nor starts an idle agent; accepted activations, cleanup and cold continuation remain separate from dependency state. No implementation parity or performance claim; broad registry pin unchanged."
+    },
+    {
+      "repository": "earendil-works/pi",
+      "commit": "4bb837c960295478224e9879fcd94ac0a09db5ab",
+      "reviewed_on": "2026-11-04",
+      "scope": "task phase scheduling, committed abort intent, restart limits, persisted sleeps and host wakeups (spec sections 5.4 and 5.6)",
+      "documents": [
+        "packages/durable/docs/spec.md"
+      ],
+      "note": "Scoped specification review only. Fresh HEAD is ten commits beyond 55d3fda; sections 5.4 and 5.6 are byte-identical, while the spec delta only adds the submission(id) read interface. Scheduler implementation, new P2/Chord changes and upstream tests were not audited or executed. Broad repository pins unchanged; no parity or performance claim."
+    },
+    {
+      "repository": "earendil-works/pi",
+      "commit": "55d3fda7a434e768268796c5b5dced74189c6adf",
+      "reviewed_on": "2026-11-04",
+      "scope": "SQLite grouped commit check-state, ordered prefix refusal, table-batched writes, copy-source flush and storage-failure boundaries",
+      "documents": [
+        "packages/durable/docs/spec.md",
+        "packages/durable/src/storage/sqlite/commit.ts",
+        "packages/durable/src/storage/sqlite/rows.ts",
+        "packages/durable/src/storage/sqlite/statements.ts",
+        "packages/durable/src/storage/sqlite/storage.ts",
+        "packages/durable/test/sqlite-commit.test.ts",
+        "packages/durable/test/sqlite-storage.test.ts"
+      ],
+      "note": "Scoped review of the commit/checkBatch paths, row/statement helpers, specification delta and relevant randomized/statement/failure tests; upstream TypeScript suite not executed. Seven commits beyond the previously observed 707888e. Broader Pi/DSH pins unchanged; this does not claim full scheduler parity or a local performance result."
+    },
+    {
+      "repository": "earendil-works/pi",
+      "commit": "51313540a462f5f865e277e4118a3fde76d12f1b",
+      "reviewed_on": "2026-11-04",
+      "scope": "durable model-attempt association with actual conversation points and bounded original/current replay consent",
+      "documents": [
+        "packages/durable/README.md"
+      ],
+      "note": "Reuses the pinned conversation/model-attempt/tool-checkpoint contract. This local feature resumes known outputs for child inputs; full scheduler and ephemeral context-control restoration remain open. Broader upstream pins unchanged."
+    },
+    {
+      "repository": "deepseek-ai/deepseek-harness",
+      "commit": "fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159",
+      "reviewed_on": "2026-11-04",
+      "scope": "generative live chunks versus settled compact response/attempt streams and stable conversation projection",
+      "documents": [
+        "docs/architecture.md",
+        "docs/subsystems/conversation.md"
+      ],
+      "note": "Scoped documentation review only. Broader registry pin unchanged. Cookbook per-line durable capture has different I/O and hard-loss tradeoffs."
+    },
     {
       "repository": "earendil-works/pi",
       "commit": "707888ece685778881c40d232880c5a0b93a12f1",
@@ -61,13 +141,37 @@
     }
   ],
   "manual_review": [
-    {"topic": "Jev", "url": "https://docs.typesafe.ai/api/system-one"},
-    {"topic": "Jev model identities", "url": "https://docs.typesafe.ai/models"},
-    {"topic": "pplx-decider", "url": "https://docs.perplexity.ai/docs/decisions/quickstart"},
-    {"topic": "OpenAI Decisions", "url": "https://developers.openai.com/api/reference/resources/decisions/methods/create"},
-    {"topic": "research agents", "url": "https://www.anthropic.com/research/multi-agent-research-system"},
-    {"topic": "PARL mechanism", "url": "https://www.kimi.com/en/blog/kimi-k2-5"},
-    {"topic": "current Kimi swarm", "url": "https://www.kimi.com/en/help/agent/agent-swarm"},
-    {"topic": "topology evaluation", "url": "https://arxiv.org/abs/2512.08296v3"}
+    {
+      "topic": "Jev",
+      "url": "https://docs.typesafe.ai/api/system-one"
+    },
+    {
+      "topic": "Jev model identities",
+      "url": "https://docs.typesafe.ai/models"
+    },
+    {
+      "topic": "pplx-decider",
+      "url": "https://docs.perplexity.ai/docs/decisions/quickstart"
+    },
+    {
+      "topic": "OpenAI Decisions",
+      "url": "https://developers.openai.com/api/reference/resources/decisions/methods/create"
+    },
+    {
+      "topic": "research agents",
+      "url": "https://www.anthropic.com/research/multi-agent-research-system"
+    },
+    {
+      "topic": "PARL mechanism",
+      "url": "https://www.kimi.com/en/blog/kimi-k2-5"
+    },
+    {
+      "topic": "current Kimi swarm",
+      "url": "https://www.kimi.com/en/help/agent/agent-swarm"
+    },
+    {
+      "topic": "topology evaluation",
+      "url": "https://arxiv.org/abs/2512.08296v3"
+    }
   ]
 }

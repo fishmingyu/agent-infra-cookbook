@@ -225,6 +225,14 @@
 .prose tr:last-child td {
   border-bottom: 0;
 }
+/* Authored figures carry their own light background, in either theme. */
+.prose img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 8px 0;
+  border-radius: 8px;
+}
 .diagram-source {
   margin: 0 0 20px;
 }
