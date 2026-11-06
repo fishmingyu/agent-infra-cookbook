@@ -281,3 +281,25 @@ def test_a_narrowed_publication_attempt_cap_cannot_acknowledge_an_uncertain_job(
             jobs.recover(task['id'], task['revision'], actor='host', reason='original publication capacity restored')
             driver = DurableSummaries(jobs)
             assert driver.collect(source, handle, wait=True)['stored'] and len(calls) == 1
+
+
+def test_a_summary_that_finishes_during_a_status_read_is_ready_not_blocked(tmp_path):
+    """Publication is coordinator-only, so a job that just reached it looks blocked to a read made for the old phase."""
+    release = Event()
+    def summarize(**body):
+        assert release.wait(10)
+        return response_record_chat()
+    with open_source(tmp_path) as source:
+        with CompactionJobs(tmp_path / 'jobs', lambda spec, stage: ScriptedClient(summarize), scope='lesson',
+                            target='fixture', policy_version='v1', workers=1) as jobs:
+            driver = DurableSummaries(jobs)
+            handle = start(driver, source)
+            jobs.poll()
+            wake = jobs.scheduler.wake
+            def finished_first():
+                release.set()
+                jobs.wait(10)
+                return wake()
+            with patch.object(jobs.scheduler, 'wake', finished_first):
+                progress = driver.status(source, handle)
+            assert progress['ready'] and progress['blocked'] is None and progress['phase'] == 'publish'
