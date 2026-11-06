@@ -1,6 +1,6 @@
 # Can automatic compaction resume the right background job?
 
-Review branch: the optional adapter connects the [summary job service](compaction-jobs.md)
+The optional adapter connects the [summary job service](compaction-jobs.md)
 to actual Agent thresholds and model control. Without a driver, the process-local
 Future behavior remains.
 
@@ -59,8 +59,8 @@ later history under an older prefix can discard material that the prefix never
 summarized.
 
 The prefix can use a hook-selected model while transcript fallback uses the
-Agent's configured model. This branch now preserves those models independently
-in version-two jobs while retaining the version-one single-model contract.
+Agent's configured model. Version-two jobs preserve those models independently
+while retaining the version-one single-model contract.
 Integration passes the eligible prepared prefix without changing its model or
 silently disabling reuse. That runtime prefix contains messages, model, selected
 tool definitions and the computed summary cap; it does not inherit every

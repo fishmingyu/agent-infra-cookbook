@@ -1,9 +1,9 @@
 # What is still missing from this harness?
 
-Review date: **2026-11-04**. Cookbook baseline: `2cbd7ff` on `main`.
+Review date: **2026-11-04**. Cookbook baseline: `2cbd7ff` on `main`, plus the
+recovery work merged after it (#46, #48 to #53 and #55).
 This is a contract comparison, not a model leaderboard or a claim of feature parity.
-Open PRs and this local model-step feature are identified separately; they are
-not described as merged behavior. Broader upstream registry pins stay unchanged.
+Broader upstream registry pins stay unchanged.
 
 Start with a failure: the parent process dies while three workers are running.
 Which worker identities, accepted inputs, paid requests and completed effects can
@@ -38,17 +38,17 @@ no such public contract. **PR** means available for review, not part of `main`.
 | --- | --- | --- | --- |
 | Whole tool batches | [loop](../agent/loop.py), [tests](../tests/test_loop.py) | Present: validation, checked results and complete conversation batches. | Preserve matching call/result IDs through concurrency, interruption and streaming. |
 | Canonical request evidence | [request journal](reference/request-evidence.md), [tests](../tests/test_request_journal.py) | Present: final JSON body, declared policy version, physical retry identity and failed-attempt transport facts. Credentials and headers remain host configuration. | Keep request reconstruction equal to actual HTTP capture as native adapters are added. |
-| Generative response recovery | [response journal](reference/response-records.md), [process-loss tests](../tests/test_response_journal.py) | PR #48: complete JSON/HTTP errors and timed SSE captured before parsing; exact-request offline replay and stopped-owner recovery. | Retain complete/partial distinctions and independent usage when adding production retention or batching. |
-| Cold model-step continuation | [model-step contract](reference/model-steps.md), [worker-loss tests](../tests/test_model_workflow.py) | PR #49: actual child/input/Session binding, full-history/purpose identity, automatic known-result selection and bounded physical attempts. Opt-in foreground control now preserves prefix/fallback and original generation turns on this review branch. | Preserve frozen requests and current policy while adding remaining background, arbitrary hook and full scheduler state. |
+| Generative response recovery | [response journal](reference/response-records.md), [process-loss tests](../tests/test_response_journal.py) | Present: complete JSON/HTTP errors and timed SSE captured before parsing; exact-request offline replay and stopped-owner recovery. | Retain complete/partial distinctions and independent usage when adding production retention or batching. |
+| Cold model-step continuation | [model-step contract](reference/model-steps.md), [worker-loss tests](../tests/test_model_workflow.py) | Present: actual child/input/Session binding, full-history/purpose identity, automatic known-result selection and bounded physical attempts. Opt-in foreground control now preserves prefix/fallback and original generation turns. | Preserve frozen requests and current policy while adding remaining background, arbitrary hook and full scheduler state. |
 | Native generative protocols | [client](../agent/model/client.py), [response](../agent/model/response.py) | Partial: generative transport is Chat Completions. Native Responses/Messages modalities, cache controls and replay items need complete adapter contracts. | Provider-specific fixtures retain opaque reasoning/tool replay, refusal, cancellation and usage. |
 | Context reduction and forks | [compaction](../agent/context/compaction.py), [branches](reference/branches.md) | Present: linear summaries, immutable context forks, pinned cursors, source-bound handoffs and explicit adoption. Terminal tree navigation, cumulative file tracking and environment snapshots remain open. | Keep complete boundaries and actual source/publication lineage while adding navigation and environment state. |
 | Background and prefix summaries | [background](../tests/test_background_compaction.py), [prefix](../tests/test_prefix_compaction.py) | Present: PR #30/#31 merged; frozen eligible prefixes compose with background snapshots, fallback usage and cancellation. Provider cache gains remain unmeasured. | Live cached-token evidence before claiming cache performance; foreground recovery is opt-in; background recovery retains a separate ownership contract. |
 | Interactive steering | [input journal](reference/interactive-inputs.md), [tests](../tests/test_inputs.py) | Present: durable distinct steering/follow-up admission, prefix-bound selection, typed history receipts and epoch recovery. Child activations now accept request steering; follow-ups use their own accepted input. CLI queue controls and batching modes remain open. | Exercise new delivery modes without weakening one activation budget or complete tool recovery. |
 | Durable task phases | [phase journal](reference/task-phases.md), [tests](../tests/test_task_phases.py) | Present: JSON phase checkpoints, deadlines, injected clock and explicit bounded stopped-owner recovery. Schema migration and general execution-stack restoration remain open. | Migration fixtures preserve old versions and do not execute work on passive reopen. |
-| Background phase dispatch | [phase scheduler](reference/phase-scheduler.md), [process-loss tests](../tests/test_scheduler_process.py) | Review branch: persistent capacity, exact-revision dispatch, task-side invocation tokens, cancelled-worker retention and explicit stopped-owner reconciliation. Sleeps retain deadlines without workers. | Preserve invocation and receipt boundaries while adding full ownership-graph restoration and cross-host dispatch. |
-| Owned dependency waits | [wait contract](reference/dependency-waits.md), [process-loss tests](../tests/test_dependency_process.py) | Local verification branch: immutable phase owners, parked waits, held outcomes, owner-aware cycles, fail-fast owned joins and actual accepted child inputs. One worker runs two real model-backed children; six-condition/47-record replay. | Restore and validate the complete mixed-journal graph without conflating phase joins, child/model recovery, publication or spend. This first stage covers one phase journal and one host. |
-| Durable background summaries | [summary jobs](reference/compaction-jobs.md), [automatic runtime](reference/automatic-durable-summaries.md), [owned-control tests](../tests/test_automatic_summary_control.py) | Review branch: frozen source/requests, committed child/input binding, known output reuse and atomic source disposition. Automatic Agent thresholds retain foreground turn budgets and exact receipt checks; six-condition/52-record runtime replay complements the 11-condition/40-record job replay. | Retain complete batches, prepared requests, current guards, consistent archives and independent Run/physical-spend ownership while adding dependency waits and ownership-graph restoration. |
-| Child execution recovery | [child journal](reference/children.md), [tests](../tests/test_child_journal.py) | Present: membership, ordered accepted follow-ups, durable conversations, activation outcomes and parent outbox. PR #46 adds owned descendant trees; cross-host ownership remains open. | Stop/join old owners, retain descendant capacity across restart and prove cancellation propagation. |
+| Background phase dispatch | [phase scheduler](reference/phase-scheduler.md), [process-loss tests](../tests/test_scheduler_process.py) | Present: persistent capacity, exact-revision dispatch, task-side invocation tokens, cancelled-worker retention and explicit stopped-owner reconciliation. Sleeps retain deadlines without workers. | Preserve invocation and receipt boundaries while adding full ownership-graph restoration and cross-host dispatch. |
+| Owned dependency waits | [wait contract](reference/dependency-waits.md), [process-loss tests](../tests/test_dependency_process.py) | Present: immutable phase owners, parked waits, held outcomes, owner-aware cycles, fail-fast owned joins and actual accepted child inputs. One worker runs two real model-backed children; six-condition/47-record replay. | Restore and validate the complete mixed-journal graph without conflating phase joins, child/model recovery, publication or spend. This first stage covers one phase journal and one host. |
+| Durable background summaries | [summary jobs](reference/compaction-jobs.md), [automatic runtime](reference/automatic-durable-summaries.md), [owned-control tests](../tests/test_automatic_summary_control.py) | Present: frozen source/requests, committed child/input binding, known output reuse and atomic source disposition. Automatic Agent thresholds retain foreground turn budgets and exact receipt checks; six-condition/52-record runtime replay complements the 11-condition/40-record job replay. | Retain complete batches, prepared requests, current guards, consistent archives and independent Run/physical-spend ownership while adding dependency waits and ownership-graph restoration. |
+| Child execution recovery | [child journal](reference/children.md), [tests](../tests/test_child_journal.py) | Present: membership, ordered accepted follow-ups, durable conversations, activation outcomes and parent outbox, and owned descendant trees; cross-host ownership remains open. | Stop/join old owners, retain descendant capacity across restart and prove cancellation propagation. |
 | Swarm dependency dispatch | [dispatch bridge](reference/swarm-dispatch.md), [tests](../tests/test_swarm_dispatch.py) | Present: verified Board readiness, immutable dependencies, persistent worker slots, child-input dispatch and recoverable publication receipts. | Add cross-host execution without releasing uncertain workers or bypassing independent verification. |
 | Failure and stale ownership | [scheduling](reference/swarm-scheduling.md), [tests](../tests/test_swarm_leases.py) | Present: journaled attempts, optional leases, cancellation fences and explicit uncertain-effect reconciliation. A lease cannot prove that an old process or effect stopped. | Prove actual worker ownership and cleanup before distributing execution across hosts. |
 | Shared resource limits | [shared allowance](reference/shared-budget.md), [native decisions](reference/decisions.md#share-native-decision-admission-with-chat) | Present: persistent atomic reservations for parent, summary, child, native decisions and physical retries. Unknown usage blocks fresh admission. Estimates are not hard billing ceilings. | Keep every native adapter in its declared scope; resolve lost usage only with independent host evidence. |
@@ -59,19 +59,19 @@ no such public contract. **PR** means available for review, not part of `main`.
 
 ## What to build next
 
-The local [context-checkpoint feature](reference/context-recovery.md) now adds
-foreground prefix/fallback and generation-turn recovery over PR #49. Its model
+The [context-checkpoint feature](reference/context-recovery.md) adds foreground
+prefix/fallback and generation-turn recovery over the model-step journal. Its model
 and control admission share a transaction; response, history and accounting
 still have explicit recovery boundaries. The seven-condition interactive replay
 uses public offline journals. The [phase scheduler](reference/phase-scheduler.md)
-adds persistent worker capacity, exact invocation tokens and host wakeups on this
-review branch. [Durable summary jobs](reference/compaction-jobs.md) now compose
+adds persistent worker capacity, exact invocation tokens and host wakeups.
+[Durable summary jobs](reference/compaction-jobs.md) now compose
 those workers with frozen requests, actual child/input binding and source-bound
 publication receipts. The [automatic adapter](reference/automatic-durable-summaries.md)
 connects those jobs to actual Agent thresholds and versioned foreground control.
 Its six-condition/52-record experiment preserves original turns, exact receipts
-and the unhelpful decision across cold recovery. Local
-[dependency waits](reference/dependency-waits.md) now preserve immutable phase
+and the unhelpful decision across cold recovery.
+[Dependency waits](reference/dependency-waits.md) preserve immutable phase
 owners, exact selections and held outcomes on one worker. Arbitrary hook state,
 complete mixed-journal ownership restoration and cross-host execution remain open.
 
@@ -80,11 +80,11 @@ allowances, request evidence, traces, context branches and verified swarm
 dispatch. The next gaps are more specific than “add durability”:
 
 1. **Connect the durable runtime.** Response/model/context recovery and owned
-   trees have independently reviewed slices and a tested combined preview.
+   trees are merged.
    Phase scheduling preserves capacity and invocation authority; durable summary
    jobs now preserve frozen inputs and atomic source publication. The automatic
-   adapter connects threshold checks, saved job handles and foreground decisions
-   on this review branch. Local owned dependency waits now release workers,
+   adapter connects threshold checks, saved job handles and foreground decisions.
+   Owned dependency waits release workers,
    select exact child results and preserve held parent outcomes through eight
    process-exit boundaries. Next restore the complete mixed-journal ownership
    graph, preserving these independently owned records.
@@ -165,23 +165,20 @@ these local contracts; it does not prove live-model quality or a speedup.
 
 [PR #48](https://github.com/fishmingyu/agent-infra-cookbook/pull/48) adds the
 [response journal and exact-request replay](reference/response-records.md),
-example 40 and the nine-condition/19-checkpoint experiment. The combined local
-preview retains #46's owned descendants and #47's standalone experiment cards.
-These preview additions remain distinct from the audited main baseline.
+example 40 and the nine-condition/19-checkpoint experiment.
 
 [PR #49](https://github.com/fishmingyu/agent-infra-cookbook/pull/49) adds
 [model-step association and cold input continuation](reference/model-steps.md),
-example 41 and the ten-condition/26-checkpoint recovery experiment. This combined
-preview includes that reviewed slice alongside #46/#47/#48.
+example 41 and the ten-condition/26-checkpoint recovery experiment.
 
 [PR #50](https://github.com/fishmingyu/agent-infra-cookbook/pull/50) adds
 [foreground context recovery](reference/context-recovery.md), example 42 and the
 seven-condition/22-checkpoint experiment. It retains exact prefix/fallback
 positions, original logical turns and the consumed overflow resend. Background
 work, arbitrary hooks, full scheduler and cross-host restoration remain separate
-contracts. All preview additions remain review branches, pending merge.
+contracts.
 
-This change incorporates main `2cbd7ff`, including task phases, child inputs,
+These changes build on main `2cbd7ff`, including task phases, child inputs,
 native decision persistence, shared allowances, traces, input/context branches
 and verified swarm dispatch. The separate
 [response capture contract](reference/response-records.md) addresses raw model
@@ -204,12 +201,10 @@ without advancing either broader repository pin.
 
 [PR #51](https://github.com/fishmingyu/agent-infra-cookbook/pull/51) adds the
 [phase scheduler](reference/phase-scheduler.md), example 43 and the
-eight-condition/23-checkpoint experiment. This combined preview retains the
-owned descendants, standalone experiment cards and response/model/context
-recovery from #46/#47/#48/#49/#50. These are review branches, pending merge.
+eight-condition/23-checkpoint experiment.
 [PR #52](https://github.com/fishmingyu/agent-infra-cookbook/pull/52) adds
 [durable summary jobs](reference/compaction-jobs.md), example 44 and the
-eleven-condition/40-record recovery lab to this preview. The
+eleven-condition/40-record recovery lab. The
 [automatic adapter](reference/automatic-durable-summaries.md) now adds Agent
 thresholds, original foreground turn budgets and the six-condition/52-record
 runtime experiment. Ownership-graph restoration and cross-host dispatch remain open.

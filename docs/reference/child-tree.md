@@ -126,7 +126,8 @@ reserved child/input ids. A queued member has no worker slot. `activate(member)`
 reserves one globally before invoking ChildJournal; at capacity it fails without
 starting or waiting. One member has at most one unreconciled activation.
 
-After an invocation returns, its local caller scope ends immediately. Normal
+After an invocation returns, its local caller scope ends immediately, before its
+outcome is stored, so storage that blocks cannot extend it. Normal
 completion releases its slot; an exception holds capacity and advances the slot
 revision. Even a failure to store that hold cannot renew cached tools: their
 process-local invocation Event is already cleared. The original failure and its

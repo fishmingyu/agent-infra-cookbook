@@ -1,7 +1,5 @@
 # Can the parent wait without holding the last worker?
 
-Review-branch capability; not merged into `main`.
-
 A coordinator admits two model-backed children, then waits for their results.
 With one worker, waiting inside its Python phase prevents either child from
 running. A durable wait must commit the checkpoint and return. A later host

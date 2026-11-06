@@ -174,7 +174,15 @@ class DurableSummaries:
         return receipt
 
     def status(self, source, handle):
-        """Read checked progress and blocking ownership; no scheduler, client, current guard or recovery runs."""
+        """Read checked progress and blocking ownership; no scheduler, client, current guard or recovery runs.
+        A blocked reason describes the task as it was read: a worker that moved it meanwhile, such as on to
+        publication, gets it read again."""
+        while True:
+            progress, revision = self._progress(source, handle)
+            if progress['blocked'] is None or self._task(handle)['revision'] == revision:
+                return progress
+
+    def _progress(self, source, handle):
         local = {item['id'] for item in self.jobs.scheduler.local() if not item['done']}
         task = self._task(handle)
         if self._identity(source) != handle['source']:
@@ -197,8 +205,8 @@ class DurableSummaries:
                 blocked = next((item['reason'] for item in self.jobs.scheduler.wake()['blocked']
                                 if item['task'] == task['id']), None)
         reports = (task['result'] or task['state']).get('reports', [])
-        return {'ready': ready, 'blocked': blocked, 'phase': task['phase'], 'status': task['status'],
-                'reports': deepcopy(reports)}
+        return ({'ready': ready, 'blocked': blocked, 'phase': task['phase'], 'status': task['status'],
+                 'reports': deepcopy(reports)}, task['revision'])
 
     def schedule(self, source, handle):
         """Explicitly advance runnable worker phases, without publishing or reconciling a stopped owner."""

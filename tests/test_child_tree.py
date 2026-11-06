@@ -1,6 +1,7 @@
 """Real nested delegation, immutable reply ownership, global capacity and restart boundaries."""
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import replace
 import json
 from pathlib import Path
@@ -245,6 +246,37 @@ def test_finished_invocation_cannot_reuse_cached_delegation_tools_or_its_same_me
     with pytest.raises(ValueError, match='stale'):
         captured[0].function('reader', 'still stale', 'stale2')
     assert len(tree.members()) == 2
+
+
+@pytest.mark.parametrize('scoped', [False, True])
+def test_cached_delegation_tools_end_with_the_resume_before_its_outcome_is_stored(tmp_path, monkeypatch, scoped):
+    captured, attempts, scopes = [], [], []
+
+    class Capture(Hook):
+        def before_request(self, request):
+            captured.append(next(t for t in request.tools if t.name == 'spawn_agent'))
+            return request
+
+    @contextmanager
+    def outer(session, client):
+        scopes.append('entered')
+        yield client
+        scopes.append('left')
+
+    record = ChildJournal._record
+
+    def storing(*args):
+        with pytest.raises(ValueError, match='stale tree caller') as refused:
+            captured[0].function('reader', 'must not admit', 'late')
+        attempts.append(refused.value)
+        return record(*args)
+
+    monkeypatch.setattr(ChildJournal, '_record', staticmethod(storing))
+    tree, a, b = setup(tmp_path, [spec(hooks=[Capture()])])
+    member = tree.branch(a).spawn('one', 'reader', 'read')['id']
+    finished = tree.activate(member, **({'client_scope': outer} if scoped else {}))
+    assert finished['status'] == 'completed' and len(attempts) == 1 and len(tree.members()) == 2
+    assert scopes == (['entered', 'left'] if scoped else [])
 
 
 @pytest.mark.parametrize('cleanup_fails', [False, True])
