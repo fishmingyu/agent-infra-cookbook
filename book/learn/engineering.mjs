@@ -482,7 +482,7 @@ function architecture(lessons = []) {
     const lesson = options.lessons?.[0];
     return block(id, x, row[r], w, 54, name, [], {
       part: options.part || "model",
-      href: lesson ? `#/lesson/${lesson.id}/2` : "",
+      href: lesson ? `#/lesson/${lesson.id}/${lesson.id === "request" ? 0 : 2}` : "",
       ...options,
     });
   };
@@ -512,7 +512,9 @@ function architecture(lessons = []) {
       node("run-output", "D", "r0", "run.output", { kind: "data" }),
       node("prepare", "B", "r1", "Request prep", { lessons: ask("messages", "compaction", "skills"), active: true }),
       node("loop", "C", "r1", "Loop controller", { lessons: ask("loop", "planning"), active: true }),
-      node("client", "D", "r1", "ModelClient", { lessons: ask("stream") }),
+      node("client", "D", "r1", "ModelClient", {
+        lessons: lessons.some((lesson) => lesson.id === "request") ? ask("request", "stream") : ask("stream"),
+      }),
       node("provider", "E", "r1", "Model API", { kind: "external" }),
       node("journal", "A", "r2", "Task journal", {
         kind: "store",

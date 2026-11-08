@@ -87,9 +87,13 @@ tools; omit `--offline` to run them live.
 
 ## Tutorial
 
+The book's [Talk to an LLM](book/learn/request.html) lets you compose a live
+model call and inspect its actual JSON body, response and SSE events. See the
+[local book setup](book/README.md) to build and serve it.
+
 This table follows implementation phases. For a guided first read, start with
 the [learning routes and reference map](docs/learning-path.md): six guiding
-questions, a 12-question core route and 11 optional deep dives.
+questions, a 13-lesson core route (a live introduction and 12 questions) and 11 optional deep dives.
 
 | Phase | What you build | Example |
 | --- | --- | --- |
@@ -163,8 +167,7 @@ Boundaries section says what it leaves out.
 
 The Agent Lab organizes 23 browser experiments into six stages: run an agent,
 manage its knowledge, organize its work, control and recover, coordinate agents,
-and evaluate the outcome. A recommended 12-question core route begins with the
-first question; the full course includes 11 optional deep dives. Each question
+and evaluate the outcome. A recommended 13-lesson core route begins with Talk to an LLM; the full course includes 11 optional deep dives. Each question
 names its prerequisites and the next question on the selected route.
 
 Follow one report assistant as a shared design exercise: predict what happens,

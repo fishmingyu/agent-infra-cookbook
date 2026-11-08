@@ -52,6 +52,28 @@ test("saved ids survive reordering and route changes without counting deep dives
   assert.equal(resumeLesson(lessons, { completed, path: "full", last: "trajectory" }).id, "stream");
 });
 
+test("the live introduction counts once in core and full progress, including saved completions", () => {
+  const pages = [curriculum.introduction, ...curriculum.lessons];
+  const fresh = { path: "core", completed: [] };
+  assert.equal(pathProgress(pages, fresh).total, 13);
+  assert.equal(pathProgress(pages, fresh).completed, 0);
+  assert.equal(resumeLesson(pages, fresh).id, "request");
+  const sent = { ...fresh, introDone: true };
+  assert.equal(pathProgress(pages, sent).completed, 1);
+  assert.equal(resumeLesson(pages, sent).id, "messages");
+  const saved = { ...sent, completed: ["messages", "messages", "memory", "request"] };
+  assert.equal(pathProgress(pages, saved).completed, 2);
+  const full = pathProgress(pages, { ...saved, path: "full" });
+  assert.equal(full.total, 24);
+  assert.equal(full.completed, 3);
+  const allDone = { ...sent, completed: curriculum.lessons.map(lesson => lesson.id) };
+  assert.equal(pathProgress(pages, allDone).completed, 13);
+  assert.equal(resumeLesson(pages, allDone), undefined);
+  assert.equal(pathProgress(pages, { ...allDone, path: "full" }).completed, 24);
+  assert.equal(resumeLesson(pages, { ...allDone, path: "full" }), undefined);
+
+});
+
 test("the six stages have earlier prerequisites and every core prerequisite stays on the core route", () => {
   const { lessons, groups } = curriculum;
   assert.equal(groups.length, 6);
@@ -666,8 +688,9 @@ test("figures keep text inside components and labels clear of them", () => {
 });
 
 test("the runtime map links every question and exported figures carry their own legend", () => {
-  const map = renderRuntimeMap(curriculum.lessons);
-  for (const lesson of curriculum.lessons) assert.ok(map.includes(`href="#/lesson/${lesson.id}/0"`), lesson.id);
+  const pages = [curriculum.introduction, ...curriculum.lessons];
+  const map = renderRuntimeMap(pages);
+  for (const lesson of pages) assert.ok(map.includes(`href="#/lesson/${lesson.id}/0"`), lesson.id);
   const figure = renderEngineering(sceneModel("tools", { mode: "question" }), { mode: "question" });
   assert.ok(figure.includes("check or policy gate") && figure.includes("Legend:"));
   assert.equal(new Set(figure.match(/id="[^"]+"/g)).size, figure.match(/id="[^"]+"/g).length);

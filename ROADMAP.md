@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] [Talk to an LLM](book/learn/request.html): optional request fields,
+  actual dispatch inspection and JSON/SSE results before message-history lessons
+
 Phases 1–17 are implemented with the boundaries in their phase guides.
 
 ## [Phase 1: Talk to the Model](docs/phase1-model.md)

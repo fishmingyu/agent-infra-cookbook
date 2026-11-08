@@ -2,6 +2,7 @@ import { expandedControls } from "./expanded-models.mjs";
 import { renderRuntimeMap } from "./engineering.mjs";
 import { defaults, forget, newMemory, remember, simulate } from "./labs.mjs";
 import { nextLesson, pathLessons, pathProgress, resumeLesson } from "./learning-path.mjs";
+import { mountRequest } from "./request-ui.mjs";
 import { hasFilm, mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { renderScene } from "./scenes.mjs";
 import { CONFIDENCE, checkedColumn, comparison, debugView, edit, emptyPrediction, ready, surface } from "./predict.mjs";
@@ -72,6 +73,9 @@ function stored(key, fallback) {
   }
 }
 
+let requestMarkup = "";
+let releaseRequest = null;
+function coursePages() { return [curriculum.introduction, ...lessons]; }
 let curriculum;
 let lessons;
 let progress = stored(STORAGE, {});
@@ -131,7 +135,7 @@ function linkSource(path) {
 
 function readRoute() {
   const match = location.hash.match(/^#\/lesson\/([a-z-]+)(?:\/(\d))?$/);
-  if (match && lessons.some((lesson) => lesson.id === match[1])) {
+  if (match && coursePages().some((lesson) => lesson.id === match[1])) {
     return { id: match[1], step: Math.max(0, Math.min(3, Number(match[2] || 0))) };
   }
   return { id: null, step: 0 };
@@ -179,8 +183,8 @@ function header() {
 const stageChoices = new Map();
 
 function sidebar() {
-  const { completed: count, total } = pathProgress(lessons, progress);
-  const current = route.id ? lessons.find((lesson) => lesson.id === route.id).group : null;
+  const { completed: count, total } = pathProgress(coursePages(), progress);
+  const current = route.id ? coursePages().find((lesson) => lesson.id === route.id).group : null;
   return html`<aside class="sidebar" aria-label="Learning path">
     <div class="sidebar-head">
       <a class="overview-link ${route.id ? "" : "selected"}" href="#/"
@@ -197,17 +201,17 @@ function sidebar() {
               ${(stageChoices.get(group.id) ?? (!current || group.id === current)) ? "open" : ""}
             >
               <summary><h2>${escape(group.label)}</h2>${icon("chevron")}</summary>
-              ${lessons
+              ${coursePages()
                 .filter((lesson) => lesson.group === group.id)
                 .map((lesson) => {
-                  const done = progress.completed.includes(lesson.id);
+                  const done = lesson.id === "request" ? progress.introDone : progress.completed.includes(lesson.id);
                   return html`<a
                     class="lesson-link ${route.id === lesson.id ? "current" : ""} ${done ? "completed" : ""}"
                     href="#/lesson/${lesson.id}/0"
                     ${route.id === lesson.id ? 'aria-current="page"' : ""}
                   >
                     <span class="lesson-number"
-                      >${done ? icon("check") : String(lessons.indexOf(lesson) + 1).padStart(2, "0")}</span
+                      >${done ? icon("check") : String(coursePages().indexOf(lesson) + 1).padStart(2, "0")}</span
                     ><span>${escape(lesson.short)}</span>${lesson.path === "deep-dive"
                       ? html`<span class="lesson-depth" title="Optional deep dive" aria-label="Optional deep dive"
                           >${icon("plus")}</span
@@ -228,7 +232,7 @@ function sidebar() {
       <div
         class="progress-track"
         role="progressbar"
-        aria-label="${progress.path === "core" ? "Core route" : "Full course"} questions completed"
+        aria-label="${progress.path === "core" ? "Core route" : "Full course"} lessons completed"
         aria-valuenow="${count}"
         aria-valuemin="0"
         aria-valuemax="${total}"
@@ -266,10 +270,10 @@ const EXPERIMENTS = [
 ];
 
 function home() {
-  const { completed, total } = pathProgress(lessons, progress);
-  const resume = resumeLesson(lessons, progress);
-  const start = resume || pathLessons(lessons, progress.path)[0];
-  const core = pathLessons(lessons, "core");
+  const { completed, total } = pathProgress(coursePages(), progress);
+  const resume = resumeLesson(coursePages(), progress);
+  const start = !progress.introDone ? curriculum.introduction : resume || pathLessons(coursePages(), progress.path)[0];
+  const core = pathLessons(coursePages(), "core");
   return html`<main id="main" class="main home-main" tabindex="-1">
     <section class="hero" aria-labelledby="hero-title">
       <div>
@@ -280,8 +284,8 @@ function home() {
         </p>
         <div class="path-choice" role="group" aria-label="Choose a learning route">
           ${[
-            ["core", "Core route", `${core.length} questions · recommended first`],
-            ["full", "Full course", `${lessons.length} questions · includes deep dives`],
+            ["core", "Core route", `${core.length} lessons · recommended first`],
+            ["full", "Full course", `${coursePages().length} lessons · includes deep dives`],
           ]
             .map(
               ([path, title, detail]) =>
@@ -292,16 +296,18 @@ function home() {
             .join("")}
         </div>
         <a class="button primary hero-cta" href="#/lesson/${start.id}/0"
-          >${!resume
+          >${!progress.introDone
+            ? "Start with Talk to an LLM"
+            : !resume
             ? "Review this route"
             : completed || resume.id === progress.last
               ? "Continue your route"
               : "Start with the first question"}
           ${icon("arrow")}</a
         >
-        <p class="hero-note">No API key and nothing to install. Experiments run in your browser.</p>
+        <p class="hero-note">Begin with a live model request, then explore the simulated lessons. Live sending is optional.</p>
       </div>
-      ${renderRuntimeMap(lessons)}
+      ${renderRuntimeMap(coursePages())}
     </section>
     <section class="how-it-works" aria-labelledby="how-title">
       <h2 id="how-title">How each question works</h2>
@@ -353,18 +359,18 @@ function home() {
                   : ""}
               </div>
               <div class="path-rows">
-                ${lessons
+                ${coursePages()
                   .filter((lesson) => lesson.group === group.id)
                   .map((lesson) => {
-                    const done = progress.completed.includes(lesson.id);
+                    const done = lesson.id === "request" ? progress.introDone : progress.completed.includes(lesson.id);
                     return html`<a class="path-row ${done ? "is-complete" : ""}" href="#/lesson/${lesson.id}/0"
                       ><span class="path-state"
-                        >${done ? icon("check") : String(lessons.indexOf(lesson) + 1).padStart(2, "0")}</span
+                        >${done ? icon("check") : String(coursePages().indexOf(lesson) + 1).padStart(2, "0")}</span
                       >
                       <div class="path-row-copy">
                         <h4>${escape(lesson.title)}</h4>
                         <p>${escape(lesson.summary)}</p>
-                        ${lesson.path === "core" ? "" : '<span class="path-tier">Deep dive</span>'}
+                        ${lesson.path === "introduction" ? '<span class="path-tier">Introduction · live request optional</span>' : lesson.path === "core" ? "" : '<span class="path-tier">Deep dive</span>'}
                       </div>
                       <span class="path-duration">~${lesson.minutes} min</span>${icon("arrow", "path-arrow")}</a
                     >`;
@@ -421,12 +427,12 @@ function predictionPanel(lesson) {
 
 function lessonPage(lesson) {
   const s = state(lesson.id);
-  const number = String(lessons.indexOf(lesson) + 1).padStart(2, "0");
+  const number = String(coursePages().indexOf(lesson) + 1).padStart(2, "0");
   const group = curriculum.groups.find((item) => item.id === lesson.group);
   const complete = progress.completed.includes(lesson.id);
   const next = nextLesson(lessons, lesson, progress.path);
-  const before = lesson.prerequisites
-    .map((id) => html`<a href="#/lesson/${id}/0">${escape(lessons.find((item) => item.id === id).short)}</a>`)
+  const before = (lesson.id === "messages" ? [curriculum.introduction.id, ...lesson.prerequisites] : lesson.prerequisites)
+    .map((id) => html`<a href="#/lesson/${id}/0">${escape(coursePages().find((item) => item.id === id).short)}</a>`)
     .join('<span aria-hidden="true">, </span>');
   return html`<main id="main" class="main lesson-main" tabindex="-1">
     <header class="lesson-heading">
@@ -1156,6 +1162,8 @@ function timelineView(tasks, total) {
 function render(focus = true) {
   clearTimeout(timer);
   stopPlayer();
+  releaseRequest?.();
+  releaseRequest = null;
   if (searchDialog.open) searchDialog.close();
   if (diagramDialog.open) diagramDialog.close();
   const previous = route.id;
@@ -1163,18 +1171,40 @@ function render(focus = true) {
   const navTop = document.querySelector(".lesson-nav")?.scrollTop ?? 0;
   document.querySelectorAll("details.nav-group").forEach((stage) => stageChoices.set(stage.dataset.stage, stage.open));
   route = readRoute();
-  if (route.id && route.id !== previous) stageChoices.set(lessons.find((lesson) => lesson.id === route.id).group, true);
+  if (route.id && route.id !== previous) stageChoices.set(coursePages().find((lesson) => lesson.id === route.id).group, true);
   if (route.id) {
     progress.last = route.id;
     persist();
   }
   document.title = route.id
-    ? `${lessons.find((lesson) => lesson.id === route.id).title} — The Agent Lab`
+    ? `${coursePages().find((lesson) => lesson.id === route.id).title} — The Agent Lab`
     : "The Agent Lab — Learn by asking";
   app.innerHTML =
-    header() + sidebar() + (route.id ? lessonPage(lessons.find((lesson) => lesson.id === route.id)) : home());
+    header() + sidebar() + (route.id === "request" ? requestMarkup : route.id ? lessonPage(lessons.find((lesson) => lesson.id === route.id)) : home());
   document.body.classList.remove("menu-open");
-  mountPlayer(app);
+  if (route.id === "request") releaseRequest = mountRequest(document.querySelector("#main"), {
+    onSend() {
+      if (progress.introDone) return;
+      progress.introDone = true;
+      persist();
+      document.querySelector("#request-completed").hidden = false;
+      document.querySelector(".progress-foot span").textContent = storageAvailable ?
+        "Saved on this device" : "Progress available for this visit";
+      const link = document.querySelector('.lesson-link[href="#/lesson/request/0"]');
+      link?.classList.add("completed");
+      const number = link?.querySelector(".lesson-number");
+      if (number) number.innerHTML = icon("check");
+      const { completed, total } = pathProgress(coursePages(), progress);
+      document.querySelector(".progress-label strong").innerHTML = `${completed}<span> / ${total}</span>`;
+      const meter = document.querySelector(".progress-track");
+      meter.setAttribute("aria-valuenow", completed);
+      meter.setAttribute("aria-valuemax", total);
+      meter.querySelector("i").style.width = `${completed / total * 100}%`;
+
+    },
+  });
+  else mountPlayer(app);
+  if (route.id === "request") document.querySelector("#request-completed").hidden = !progress.introDone;
   keepNavPlace(navTop);
   if (focus) {
     // Within a question the tabs stay where the reader left them. A new question starts at the top.
@@ -1274,8 +1304,8 @@ function runLab(stepped = false) {
 }
 
 function search(query = "") {
-  const matched = lessons.filter((lesson) =>
-    `${lesson.title} ${lesson.summary} ${lesson.short} ${lesson.takeaway}`
+  const matched = coursePages().filter((lesson) =>
+    `${lesson.title} ${lesson.summary} ${lesson.short} ${lesson.takeaway ?? ""}`
       .toLowerCase()
       .includes(query.toLowerCase().trim()),
   );
@@ -1375,7 +1405,7 @@ document.addEventListener("click", async (event) => {
     progress.path = button.dataset.path === "full" ? "full" : "core";
     persist();
     if (button.dataset.start) {
-      const next = resumeLesson(lessons, progress) || pathLessons(lessons, progress.path)[0];
+      const next = !progress.introDone ? curriculum.introduction : resumeLesson(coursePages(), progress) || pathLessons(coursePages(), progress.path)[0];
       navigate(next.id);
     } else {
       const scroll = window.scrollY;
@@ -1389,7 +1419,7 @@ document.addEventListener("click", async (event) => {
   } else if (action === "reset-progress") {
     resetDialog.innerHTML = html`<div class="reset-content">
       <h2 id="reset-title">Start with a fresh workbench?</h2>
-      <p>This clears completed questions and your notes on this device. Your reference book is unaffected.</p>
+      <p>This clears completed lessons and your notes on this device. Your reference book is unaffected.</p>
       <div>
         <button class="button secondary" data-action="cancel-reset">Keep my progress</button
         ><button class="button primary" data-action="confirm-reset">Reset progress</button>
@@ -1595,6 +1625,18 @@ try {
   if (!response.ok) throw new Error(`Course content returned HTTP ${response.status}.`);
   curriculum = await response.json();
   lessons = curriculum.lessons;
+  const templateResponse = await fetch(new URL("./request.html", import.meta.url));
+  if (!templateResponse.ok) throw new Error("The request lesson could not load.");
+  const template = new DOMParser().parseFromString(await templateResponse.text(), "text/html");
+  const requestMain = template.querySelector("main");
+  requestMain.className = "main request-main request-page request-embedded";
+  requestMain.tabIndex = -1;
+  for (const link of requestMain.querySelectorAll("a[href]")) {
+    link.href = new URL(link.getAttribute("href"), new URL("./request.html", import.meta.url)).href;
+  }
+  const nextLink = requestMain.querySelector(".rq-footer a");
+  nextLink.href = "#/lesson/messages/0";
+  requestMarkup = requestMain.outerHTML;
   progress.completed = progress.completed.filter((id) => lessons.some((lesson) => lesson.id === id));
   persist();
   render(false);

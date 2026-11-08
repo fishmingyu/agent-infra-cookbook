@@ -55,7 +55,7 @@
       "id": "messages",
       "group": "runtime",
       "title": "Does the model remember your name?",
-      "short": "Messages & requests",
+      "short": "Message history",
       "summary": "See what a model can know from a single request.",
       "minutes": 5,
       "scenario": "You told an assistant your name is Ada. On the next request you ask, ‘What is my name?’",
@@ -3715,5 +3715,17 @@
       "project": "Check the saved report and execution evidence before calling the task successful.",
       "referenceLabel": "Phase 16 · Outcomes and resource evidence"
     }
-  ]
+  ],
+  "introduction": {
+    "id": "request",
+    "group": "runtime",
+    "title": "Talk to an LLM",
+    "short": "Talk to an LLM",
+    "summary": "Connect to a model, send a message, and inspect the request and response.",
+    "minutes": 5,
+    "doc": "docs/phase1-model.html",
+    "source": "agent/model/client.py",
+    "path": "introduction",
+    "prerequisites": []
+  }
 }

@@ -142,6 +142,26 @@ weight never signals state.
 A fixed header and sidebar, then one column. Running text stops at `--measure` (66ch, about 75 characters); figures and
 code may use the full width. Nothing that a reader moves between should change the box it sits in.
 
+The live **Talk to an LLM** introduction is the first item in the course directory,
+inside the existing course shell. Its form leads with message input and request
+options; Input and its User message label share one line above a compact, resizable
+textarea. Each configuration entry has a help control showing its short explanation on
+hover, keyboard focus or tap, connected with `aria-describedby`. Response metrics
+and view tabs have hover descriptions. The response leads the inspector, with
+Send in its header. Request, Answer, Raw response and Events share one tabbed
+inspector and the same output area. The reply uses a scoped 16px Georgia/serif
+font for model output, while the surrounding interface keeps Lab Sans. A single
+compact measurement row sits below the output, and the wider inspector gives
+reply text more room. The two columns stretch to the same height inside one shared scroll area.
+On wide screens its height fits the space below the page heading; the measurement
+row stays pinned to its bottom edge. The active output fills the right column,
+and longer content scrolls both columns together.
+Both column headers and the view tabs stay visible while scrolling. Reasoning
+remains available in Raw response.
+Provider, model and credentials sit in a collapsed connection section.
+The request and response inspector remains beside the form on wide screens and
+follows it on narrow screens. It has no separate top-level navigation tab.
+
 **Text must not move a reader's place.** These rules exist because each one fixed a visible jump:
 
 - A state change alters colour or background only, never `font-weight`, size or tracking, so a label keeps its width.
@@ -165,6 +185,12 @@ Flat. Panels are a 1px outline on `surface`, inset areas are `sunken`. Only dial
 track. Circles only for step numbers and the completion mark.
 
 ## Components
+
+The Request workbench uses a configuration column and a wider inspection column
+inside one outlined surface. Request preview, last-sent snapshot and response
+remain distinct. On wide screens, both columns share a bounded scroll area with
+pinned headers and metrics; input edits do not clear the last response. Optional fields expand
+in the configuration column. Status uses text as well as semantic colour.
 
 - **Buttons:** one primary per view, `button-primary`. Hover changes the background and never moves the button.
 - **Step tabs:** four equal columns, sticky under the header. On a phone each number stacks over its name.

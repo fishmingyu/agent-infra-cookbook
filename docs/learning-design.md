@@ -1,5 +1,20 @@
 # Learning through questions
 
+The [Talk to an LLM](../book/learn/request.html) is the first entry in the course directory, before message history:
+the reader writes one input and toggles optional request fields. Model connection
+settings are secondary and collapsed below the input controls. The page uses the
+existing course shell, with no separate top-level navigation entry. Sending is
+optional for exploring the course, and continuing to message history does not
+require an API key. This introduction is marked complete when a valid Send starts
+a request, without waiting for a successful response. The Next link only navigates.
+Disabled options are omitted rather than set to provider defaults. A live preview
+shows the proposed JSON; after Send, a separate snapshot shows the body observed
+by the actual client before dispatch, with credentials redacted. Parsed output,
+raw JSON/SSE and timestamped events expose the same request from three views.
+No earlier response is accumulated into a later send, and offered tool schemas
+never grant execution. The local preview server performs live I/O only after
+explicit submission; the course's deterministic films remain simulations.
+
 The [durable dispatch replay](../book/learn/swarm-dispatch.html) starts with a
 lost publication return: must the model run again? Learners choose real host
 operation names and inspect three journals, persistent worker capacity and
@@ -20,8 +35,8 @@ full reference remains a click away; it is not a prerequisite to the experiment.
 The [learning routes](learning-path.md) organize 23 questions around six concerns:
 running an agent, managing knowledge, organizing work, controlling and recovering
 execution, coordinating agents, and evaluating outcomes. The recommended core
-route has 12 questions; 11 optional deep dives complete the course. Every core
-question's prerequisites are also core questions and occur earlier in the route.
+route has 13 lessons (the live introduction and 12 questions); 11 optional deep
+dives complete the 24-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
 Prerequisites are suggestions rather than access gates.
 
 Use the same expense-report assistant to connect the stages. Each group names

@@ -84,7 +84,13 @@ def test_the_book_builds_with_the_standard_library_and_every_local_link_resolves
     out = tmp_path / "html"
     build_book.build(out)  # ends with check(), which raises on a broken local link, anchor or asset
 
-    assert (out / "index.html").read_text() == (ROOT / "book" / "learn" / "index.html").read_text()
+    entry = (out / "index.html").read_text()
+    assert re.search(r'learn/app\.mjs\?v=[0-9a-f]{12}', entry)
+    assert re.sub(r"\?v=[0-9a-f]{12}", "", entry) == (ROOT / "book" / "learn" / "index.html").read_text()
+    assert re.search(r'request-model\.mjs\?v=[0-9a-f]{12}',
+                     (out / "learn" / "request-ui.mjs").read_text())
+    # Resource versions must not rewrite filenames shown in the teaching code.
+    assert 'Memory("memory.json", scope=scope,' in (out / "learn" / "film-memory.mjs").read_text()
     assert 'id="quickstart"' in (out / "reference.html").read_text()
     # Reading links keep the runnable experiment and original figure; source pages remain separate.
     chapter = (out / "docs" / "reference" / "child-tree.html").read_text()
@@ -149,7 +155,9 @@ def test_learning_routes_and_reference_navigation_cover_the_reorganized_course()
     summary = (ROOT / "book" / "SUMMARY.md").read_text(encoding="utf-8")
     for number, group in enumerate(course['groups'], 1):
         assert f"# {number}. {group['question']}" in summary
-    for number, lesson in enumerate(course['lessons'], 1):
+    pages = [course['introduction'], *course['lessons']]
+    assert [page['id'] for page in pages[:2]] == ['request', 'messages']
+    for number, lesson in enumerate(pages, 1):
         assert f"| {number:02}. {lesson['title']} |" in guide
         target = lesson['doc'].replace('.html', '.md')
         assert f"(../{target})" in summary

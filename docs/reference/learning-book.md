@@ -1,5 +1,61 @@
 # Interactive book reference
 
+## Talk to an LLM
+
+[request.html](../../book/learn/request.html) supplies the first course entry,
+**Talk to an LLM**, at `index.html#/lesson/request/0`. The existing course shell
+keeps its directory, Stage 1 breadcrumb and top navigation; old standalone links
+redirect here. The home learning path, runtime map and course search link to the
+introduction; Message history links back to it.
+Input and request options lead the form, with model connection settings collapsed
+below them. Configuration explanations appear on hover, focus or tap. Response
+and Send share the inspector header. Request, Answer, Raw response and Events
+share one tabbed output area; Request retains draft/sent snapshots and Copy JSON.
+The columns stretch to equal height inside one shared scroll area. On wide
+screens it fits the viewport below the page heading, with metrics pinned to the
+bottom edge. Output fills the right column; headers and tabs remain available
+while both columns scroll together. Narrow screens keep the stacked page flow.
+Sending preserves the selected view so streaming
+can be observed from its first event. Starting a request with Send immediately
+marks this introduction complete, even if the request later fails. The Next link
+only navigates. The introduction counts once toward the 13-lesson core route and
+24-lesson full course, including when its completion was saved by an earlier
+version. Its completion immediately updates the sidebar counter and progress bar;
+continuing preserves existing lesson ids and saved completions. Its pure request builder and response projection
+live in [request-model.mjs](../../book/learn/request-model.mjs); the UI keeps
+credentials, the last sent snapshot and results in page memory only. Every
+submission contains one user message and at most one system message.
+
+`scripts/build_book.py serve` uses [book_request.py](../../scripts/book_request.py)
+to expose a same-origin, loopback-only `/api/request` bridge. It reuses `Client`
+with retries disabled and its admission observer to capture the final request
+body. NDJSON envelopes carry the redacted request, provider HTTP outcome, raw
+JSON or SSE lines and terminal completion/error. SSE lines retain their order;
+the displayed event time is the browser's receipt time, not provider generation
+time. First-event time measures the first returned data event, not first token.
+No response history is persisted and tool calls are displayed without execution.
+JSON mode requires `json` in an actually sent user/system message, as required by
+[DeepSeek’s JSON output guide](https://api-docs.deepseek.com/guides/json_mode/).
+The build versions browser assets together, and the local preview serves them
+with `Cache-Control: no-store`, so rebuilds do not reuse stale modules.
+The request preview follows every edit, including empty input and incomplete
+tool JSON. Invalid drafts are marked explicitly and cannot be sent; validation
+does not leave the previous request body on screen. Copy JSON copies the displayed
+draft or sent snapshot.
+Without the JSON instruction, the UI shows a message beside the switch and disables Send before
+any live request. A disabled system prompt does not satisfy this requirement.
+
+Server keys are selected only for the exact configured provider URL. A custom
+endpoint needs an explicitly entered key; local unauthenticated servers receive
+a placeholder credential. Hosted static builds offer an editable preview with
+Send disabled. The local API rejects cross-origin POSTs and plaintext remote
+endpoints. A disconnected browser cannot establish whether provider work or
+billing stopped.
+
+Offline checks use a real local HTTP fixture for JSON, SSE, errors, redaction,
+and origin isolation; `node --test tests/book_request.test.mjs` checks option
+omission, independent messages and delta assembly. Neither suite calls a model.
+
 The [decision calibration lab](../../book/learn/decision-calibration.html)
 adds a prediction, live probability/margin controls, coverage/error and
 reliability diagrams, weighted traffic and native Jev/pplx/OpenAI payload
