@@ -2,63 +2,63 @@
   <title id="title">Where does a child task survive a crash?</title>
   <desc id="desc">Persistent child identity owns an ordered input queue. One input at a time enters an activation, which uses its dedicated durable conversation. An outcome and outbox entry commit together. The parent saves a notice with a stable event id, then a later inbox drain acknowledges that saved id. Recovery after a saved answer reuses it with unknown usage; recovery before an answer retains unsafe-effect uncertainty.</desc>
   <defs>
-    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 8 4 0 8" fill="none" stroke="#53667b" stroke-width="1.3"/></marker>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 8 4 0 8" fill="none" stroke="#4a5261" stroke-width="1.3"/></marker>
     <style>
-      text{font-family:Inter,Arial,sans-serif;fill:#172c42}.title{font-size:28px;font-weight:700}.body{font-size:16px}.label{font-size:13px;font-weight:700;letter-spacing:1px;fill:#50657b}.mono{font-family:ui-monospace,Consolas,monospace;font-size:15px}.small{font-size:14px;fill:#50657b}.bold{font-size:18px;font-weight:700}.line{stroke:#53667b;stroke-width:1.6;fill:none;marker-end:url(#arrow)}
+      text{font-family:Arial,Helvetica,sans-serif;fill:#14171c}.title{font-size:28px;font-weight:600}.body{font-size:16px}.label{font-size:13px;font-weight:600;letter-spacing:.5px;fill:#4a5261}.mono{font-family:ui-monospace,Consolas,monospace;font-size:15px}.small{font-size:14px;fill:#4a5261}.bold{font-size:18px;font-weight:600}.line{stroke:#4a5261;stroke-width:1.6;fill:none;marker-end:url(#arrow)}
     </style>
   </defs>
-  <rect width="1200" height="790" rx="20" fill="#f5f8fb"/>
+  <rect width="1200" height="790" rx="20" fill="#f4f5f7"/>
   <text x="40" y="43" class="label">DURABLE CHILDREN / IDENTITY, EXECUTION AND DELIVERY</text>
   <text x="40" y="83" class="title">Where does a child task survive a crash?</text>
   <text x="40" y="112" class="body">Persist accepted input, capture the outcome, and acknowledge it from the parent's stored history.</text>
 
-  <rect x="40" y="143" width="270" height="246" rx="14" fill="#fff" stroke="#d3dde6"/>
+  <rect x="40" y="143" width="270" height="246" rx="14" fill="#ffffff" stroke="#c6ccd5"/>
   <text x="60" y="174" class="label">PERSISTENT MEMBER</text>
   <text x="60" y="208" class="bold">child c42 · reader v1</text>
   <text x="60" y="237" class="body">Parent: supervisor</text>
   <text x="60" y="264" class="body">Stable admission request id</text>
-  <path d="M60 284H290" stroke="#d3dde6"/>
+  <path d="M60 284H290" stroke="#c6ccd5"/>
   <text x="60" y="312" class="small">Survives every activation.</text>
   <text x="60" y="337" class="small">Current definitions and credentials</text>
   <text x="60" y="360" class="small">are supplied again on reopen.</text>
 
-  <rect x="340" y="143" width="330" height="246" rx="14" fill="#fff" stroke="#d3dde6"/>
+  <rect x="340" y="143" width="330" height="246" rx="14" fill="#ffffff" stroke="#c6ccd5"/>
   <text x="360" y="174" class="label">ORDERED INPUT QUEUE</text>
-  <rect x="360" y="193" width="290" height="64" rx="9" fill="#e5efff" stroke="#6494d4"/>
+  <rect x="360" y="193" width="290" height="64" rx="9" fill="#e8eefb" stroke="#1a4fc4"/>
   <text x="376" y="218" class="mono">input #81 · active</text>
   <text x="376" y="242" class="body">Read source A.</text>
-  <rect x="360" y="272" width="290" height="64" rx="9" fill="#fff4d9" stroke="#bd9445"/>
+  <rect x="360" y="272" width="290" height="64" rx="9" fill="#fbf0da" stroke="#8a5300"/>
   <text x="376" y="297" class="mono">input #82 · queued</text>
   <text x="376" y="321" class="body">Compare it with source B.</text>
   <text x="360" y="363" class="small">Follow-up acceptance commits first.</text>
 
-  <rect x="700" y="143" width="460" height="246" rx="14" fill="#fff" stroke="#d3dde6"/>
+  <rect x="700" y="143" width="460" height="246" rx="14" fill="#ffffff" stroke="#c6ccd5"/>
   <text x="720" y="174" class="label">ONE LIVE ACTIVATION FOR THIS CHILD</text>
-  <rect x="720" y="193" width="420" height="64" rx="9" fill="#e5efff" stroke="#6494d4"/>
+  <rect x="720" y="193" width="420" height="64" rx="9" fill="#e8eefb" stroke="#1a4fc4"/>
   <text x="738" y="219" class="mono">claim #81 · revision 1 · attempt 1</text>
   <text x="738" y="242" class="body">Commit before invoking Agent.resume().</text>
   <path d="M930 261V278" class="line"/>
-  <rect x="720" y="284" width="420" height="64" rx="9" fill="#e2f3ec" stroke="#519d81"/>
+  <rect x="720" y="284" width="420" height="64" rx="9" fill="#e3f3e9" stroke="#11703c"/>
   <text x="738" y="310" class="bold">Dedicated DurableSession</text>
   <text x="738" y="334" class="body">Conversation, tool intent and checked results</text>
   <text x="720" y="373" class="small">The host bounds workers across independent children.</text>
   <path d="M312 224H337" class="line"/><path d="M672 224H697" class="line"/>
 
-  <rect x="40" y="411" width="1120" height="192" rx="14" fill="#fff" stroke="#d3dde6"/>
+  <rect x="40" y="411" width="1120" height="192" rx="14" fill="#ffffff" stroke="#c6ccd5"/>
   <text x="60" y="442" class="label">CAPTURE AND DELIVERY / SEPARATE COMMIT BOUNDARIES</text>
-  <rect x="60" y="462" width="240" height="88" rx="10" fill="#e2f3ec" stroke="#519d81"/>
+  <rect x="60" y="462" width="240" height="88" rx="10" fill="#e3f3e9" stroke="#11703c"/>
   <text x="78" y="489" class="bold">Conversation answer</text>
   <text x="78" y="515" class="body">Saved assistant answer</text>
   <text x="78" y="538" class="small">Known answer after process loss</text>
-  <rect x="330" y="462" width="310" height="88" rx="10" fill="#e2f3ec" stroke="#519d81"/>
+  <rect x="330" y="462" width="310" height="88" rx="10" fill="#e3f3e9" stroke="#11703c"/>
   <text x="348" y="489" class="bold">Outcome + outbox event #17</text>
   <text x="348" y="515" class="body">One atomic journal transaction</text>
   <text x="348" y="538" class="small">Revision fence rejects a stale outcome.</text>
-  <rect x="670" y="462" width="270" height="88" rx="10" fill="#e2f3ec" stroke="#519d81"/>
+  <rect x="670" y="462" width="270" height="88" rx="10" fill="#e3f3e9" stroke="#11703c"/>
   <text x="688" y="489" class="bold">Parent Session saves</text>
   <text x="688" y="515" class="mono">notice · child_event #17</text>
   <text x="688" y="538" class="small">Stable metadata survives a restart.</text>
-  <rect x="970" y="462" width="170" height="88" rx="10" fill="#e2f3ec" stroke="#519d81"/>
+  <rect x="970" y="462" width="170" height="88" rx="10" fill="#e3f3e9" stroke="#11703c"/>
   <text x="988" y="489" class="bold">Ack #17</text>
   <text x="988" y="515" class="body">Next inbox drain</text>
   <text x="988" y="538" class="small">After saved evidence</text>
@@ -67,13 +67,13 @@
   <text x="60" y="579" class="small">Reading an outbox does not acknowledge delivery. Failed parent storage leaves the notice pending.</text>
 
   <text x="40" y="640" class="label">THREE CRASH WINDOWS / THREE DIFFERENT RECOVERY DECISIONS</text>
-  <rect x="40" y="658" width="354" height="84" rx="10" fill="#fff0e8" stroke="#c38261"/>
+  <rect x="40" y="658" width="354" height="84" rx="10" fill="#fbf0da" stroke="#8a5300"/>
   <text x="58" y="685" class="bold">Before a known answer</text>
   <text x="58" y="711" class="body">Unsafe effect stays uncertain;</text><text x="58" y="733" class="body">bounded safe replay needs both grants.</text>
-  <rect x="423" y="658" width="354" height="84" rx="10" fill="#fff4d9" stroke="#bd9445"/>
+  <rect x="423" y="658" width="354" height="84" rx="10" fill="#fbf0da" stroke="#8a5300"/>
   <text x="441" y="685" class="bold">Answer saved, outcome absent</text>
   <text x="441" y="711" class="body">Reuse the committed answer.</text><text x="441" y="733" class="body">Recovered usage remains unknown.</text>
-  <rect x="806" y="658" width="354" height="84" rx="10" fill="#e5efff" stroke="#6494d4"/>
+  <rect x="806" y="658" width="354" height="84" rx="10" fill="#e8eefb" stroke="#1a4fc4"/>
   <text x="824" y="685" class="bold">Parent saved, ack absent</text>
   <text x="824" y="711" class="body">Find event #17 in stored metadata,</text><text x="824" y="733" class="body">acknowledge it and avoid a duplicate.</text>
   <text x="40" y="774" class="small">Fences protect journal outcomes. Stop old invocations before recovery; external effects need their own reconciliation.</text>

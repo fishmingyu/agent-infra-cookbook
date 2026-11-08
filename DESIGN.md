@@ -1,0 +1,214 @@
+---
+name: The Agent Lab
+description: An engineering reference you can experiment with. Calm reading column, exact figures, one accent.
+colors:
+  paper: "#ffffff"
+  surface: "#ffffff"
+  sunken: "#f4f5f7"
+  ink: "#14171c"
+  muted: "#4a5261"
+  faint: "#616b7a"
+  line: "#e3e6eb"
+  line-strong: "#c6ccd5"
+  wire: "#8a93a1"
+  boundary: "#3a4a66"
+  accent: "#1a4fc4"
+  accent-ink: "#123a94"
+  accent-pale: "#e8eefb"
+  on-accent: "#ffffff"
+  ok: "#11703c"
+  ok-pale: "#e3f3e9"
+  warn: "#8a5300"
+  warn-pale: "#fbf0da"
+  danger: "#b3261e"
+  danger-pale: "#fbe9e7"
+  series-1: "#8db4e8"
+  series-2: "#e3b26b"
+  series-3: "#9ccb8b"
+  held: "#0f766e"
+  actor-you: "#2c7a4b"
+  actor-model: "#1a4fc4"
+  actor-tool: "#9a5200"
+  actor-session: "#6a48bd"
+  actor-runtime: "#586273"
+  actor-error: "#b3261e"
+  hover: "rgb(20 23 28 / 0.06)"
+  scrim: "rgb(0 0 0 / 0.5)"
+  shadow: "rgb(0 0 0 / 0.2)"
+typography:
+  display:
+    fontFamily: "Lab Sans, Lab Sans Fallback, Arial, sans-serif"
+    fontSize: "46px"
+    fontWeight: 600
+    lineHeight: 1.1
+    letterSpacing: "-0.02em"
+  title:
+    fontFamily: "Lab Sans, Lab Sans Fallback, Arial, sans-serif"
+    fontSize: "34px"
+    fontWeight: 600
+    lineHeight: 1.2
+    letterSpacing: "-0.015em"
+  section:
+    fontFamily: "Lab Sans, Lab Sans Fallback, Arial, sans-serif"
+    fontSize: "26px"
+    fontWeight: 600
+    lineHeight: 1.25
+  subsection:
+    fontFamily: "Lab Sans, Lab Sans Fallback, Arial, sans-serif"
+    fontSize: "21px"
+    fontWeight: 600
+    lineHeight: 1.3
+  body:
+    fontFamily: "Lab Sans, Lab Sans Fallback, Arial, sans-serif"
+    fontSize: "17px"
+    fontWeight: 400
+    lineHeight: 1.6
+  interface:
+    fontFamily: "Lab Sans, Lab Sans Fallback, Arial, sans-serif"
+    fontSize: "15px"
+    fontWeight: 400
+    lineHeight: 1.45
+  meta:
+    fontFamily: "Lab Sans, Lab Sans Fallback, Arial, sans-serif"
+    fontSize: "13px"
+    fontWeight: 400
+    lineHeight: 1.4
+  code:
+    fontFamily: "Lab Mono, ui-monospace, monospace"
+    fontSize: "13px"
+    fontWeight: 400
+    lineHeight: 1.55
+rounded:
+  sm: "4px"
+  md: "6px"
+  pill: "999px"
+components:
+  button-primary:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.on-accent}"
+    rounded: "{rounded.md}"
+    height: "40px"
+  button-primary-hover:
+    backgroundColor: "{colors.accent-ink}"
+  button-secondary:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+    height: "40px"
+  nav-link-current:
+    backgroundColor: "{colors.accent-pale}"
+    textColor: "{colors.accent-ink}"
+    rounded: "{rounded.md}"
+---
+
+# Design
+
+The values here are mirrored from [`book/learn/tokens.css`](book/learn/tokens.css), which is what the pages read. Change
+both together. Dark values live only in `tokens.css`.
+
+## Overview
+
+The book is a technical manual a reader can experiment in: a **Read** surface around a calm column, an **Operate**
+surface around the labs. It should feel exact and quiet, like good engineering documentation with live figures in it.
+The figures carry the personality; the frame stays out of their way.
+
+## Colors
+
+Each colour has one job, so a reader can learn the page's meaning once.
+
+| Role | Tokens | Means |
+| --- | --- | --- |
+| Surfaces | `paper`, `surface`, `sunken` | Where things sit. `sunken` is the sidebar and any inset area. |
+| Text | `ink`, `muted`, `faint` | Content, secondary text, metadata. All pass 4.5:1 on every surface. |
+| Rules | `line`, `line-strong`, `wire` | Dividers, control and panel outlines, figure wires. |
+| Accent | `accent`, `accent-ink`, `accent-pale` | Action, selection, links. A figure's active path is the same blue. |
+| Success | `ok`, `ok-pale` | Done, matched, passed. Never used for selection. |
+| Caution | `warn`, `warn-pale` | Hints and unresolved notes. Also systems outside the process in a figure. |
+| Failure | `danger`, `danger-pale` | Refused, failed, wrong. |
+| Data | `series-1`..`series-3` | Marks in a chart with a label beside them. Dark text sits on them in both themes. |
+| Actors | `actor-*`, `actor-*-fill` | Who did each thing in a film: you, the loop or runtime, the model, a tool, the session, an error. Used only in films. |
+
+`hover` is a neutral wash in `tokens.css`, so a pointer over something never reads as selected.
+
+## Typography
+
+One family and its monospace partner. Lab Sans is a subset of Source Sans 3 and Lab Mono a subset of Source Code Pro,
+self-hosted so a line has the same width on every machine. Monospace is for code, data and traces, never for labels or
+decoration. Sizes are the seven steps above, fixed per role rather than scaled with the viewport. Headings are 600;
+weight never signals state.
+
+## Layout
+
+A fixed header and sidebar, then one column. Running text stops at `--measure` (66ch, about 75 characters); figures and
+code may use the full width. Nothing that a reader moves between should change the box it sits in.
+
+**Text must not move a reader's place.** These rules exist because each one fixed a visible jump:
+
+- A state change alters colour or background only, never `font-weight`, size or tracking, so a label keeps its width.
+- Numerals are tabular everywhere. A value that updates has a width in `ch`.
+- Swapped text goes in a `.text-stack`: every variant in one grid cell, the others `visibility: hidden`, so the box is as
+  tall as the longest at any width.
+- A region re-rendered from state marks its variable parts `data-hold`. They keep their tallest height until the width
+  changes. Use padding, not margin, on or inside them, because a margin stops collapsing once a minimum height applies.
+- Space for what will appear is reserved up front. The loop's trace draws all its rows, with later ones as `.is-later`.
+- A walkthrough draws every state at the height of its tallest. Pass `minHeight` to `renderEngineering`.
+- Navigation keeps position: step tabs stay pinned within a question, and the sidebar keeps its scroll and open stages.
+- Only `.is-new` rows animate, because a re-render otherwise replays every entrance.
+
+## Elevation & Depth
+
+Flat. Panels are a 1px outline on `surface`, inset areas are `sunken`. Only dialogs cast a shadow.
+
+## Shapes
+
+`--radius-sm` (4px) for small controls and chips, `--radius` (6px) for buttons and panels, `--radius-pill` for the toggle
+track. Circles only for step numbers and the completion mark.
+
+## Components
+
+- **Buttons:** one primary per view, `button-primary`. Hover changes the background and never moves the button.
+- **Step tabs:** four equal columns, sticky under the header. On a phone each number stacks over its name.
+- **Sidebar:** a contents list. The current link is `accent-pale`; a plain number marks position and a drawn plus marks
+  an optional question.
+- **Panels:** an experiment is one outlined panel, with its sections divided by rules. Never an outlined card inside it.
+- **Films:** a lesson's run, played event by event in one box. See "Films" below.
+- **Figures:** see "Figures belong to the page" in [the teaching design](docs/learning-design.md). Their colours read
+  `--fig-*` in `scenes.css`, which map onto these tokens, and fall back to the light values in an exported SVG.
+
+## Films
+
+A film shows one run as it happens, so a reader sees the mechanism instead of reading about it. It is the first thing
+under a question's title, and a lesson that has one is a single page: the film, the idea to keep, then a check.
+
+- **One fixed box.** The player has one height per film, so playing, stepping, changing a setting or clicking an event
+  never moves the page. The log scrolls inside it; on a phone the log and the panel each keep a fixed height.
+- **Dense rows.** Each event is one row: an actor tag, what happened in monospace, its size, and an eye when the reader
+  of the real program would see it. Rows group under short phase titles.
+- **State you can see.** A bar shows what the run holds after the current event: the history the next request carries,
+  or a request filling its window. Something not yet recorded is hatched in its actor's colour. A bar drawn past its
+  window marks the excess in `danger`.
+- **The line that ran.** The panel shows the lesson's code with the current line highlighted, then what the event did,
+  then the point of its phase. The code comes first because it never changes, so nothing below it shifts.
+- **One setting.** A film exposes the one condition the lesson is about, as a segmented control. Changing it plays the
+  run again.
+- **Motion.** A new row fades in and a bar part grows or shrinks to its new width. Nothing else animates, and nothing
+  does with reduced motion.
+
+- **Room for text.** A row's tag fits eight characters and its label should stay near 45, so it fits one line beside
+  the tag; the panel shows the label on one line and reserves three lines for the note. The counter's detail stays
+  on one line. `tests/book_films.test.mjs` holds these limits for every film.
+
+Each question's film is `book/learn/film-<id>.mjs`, written with `film-kit.mjs` and checked against the runtime's
+contracts by the `tests/book_films_*.test.mjs` suites; `book/learn/player.mjs` only plays them. A bar may name its
+threshold line (`thresholdLabel`) and say its own total (`total`) when a sum would mean nothing.
+
+## Do's and Don'ts
+
+- Do let a heading state the point in sentence case.
+- Don't put a tiny tracked or uppercase label above a heading. Delete it, or make it the heading.
+- Don't number sections unless the order is information the reader needs.
+- Don't use a serif display face, italic accent words, gradient text, glass or blur, or a cream ground.
+- Don't draw coloured side stripes on cards, callouts or rows.
+- Don't use a Unicode glyph or emoji as an icon. Use a drawn icon, or plain words.
+- Don't lift a control on hover or fade content in by moving it.
+- Don't define a colour outside `tokens.css`. Figure scripts only repeat the light values as export fallbacks.

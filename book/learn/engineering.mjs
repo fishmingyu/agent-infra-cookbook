@@ -21,10 +21,10 @@ const LINE = 19; // baseline step of block body text
 const LID = 10; // vertical room a store's lid takes from its content
 const TOP = 96; // figures start below this line; the page heading names them
 // Sizes of the small figure text, in figure units. The stylesheet and the layout metrics both read them.
-const SIZE = { caps: 12, tag: 11.5, pill: 11.5, wire: 13, step: 10.5, legend: 13, label: 13.5 };
+const SIZE = { caps: 13, tag: 12.5, pill: 12.5, wire: 14, step: 11.5, legend: 14, label: 14.5 };
 
-// Advance widths used for layout. Monospace faces are 0.6em wide; the sans table follows Arial's metrics,
-// widened for the semibold weight the figures use.
+// Advance widths used for layout. Lab Mono is 0.6em wide; the sans table follows Lab Sans semibold, which sets about
+// a twelfth narrower than the Arial metrics below.
 function sansWidth(value, size) {
   let em = 0;
   for (const c of String(value)) {
@@ -35,7 +35,7 @@ function sansWidth(value, size) {
     else if (c >= "A" && c <= "Z") em += 0.72;
     else em += 0.58;
   }
-  return em * size;
+  return em * size * 0.92;
 }
 const monoWidth = (value, size, spacing = 0) => [...String(value)].length * (size * 0.6 + spacing);
 
@@ -83,97 +83,99 @@ const record = (key, item) => {
 
 // Colours come from the page theme (scenes.css); the fallbacks keep an exported SVG light.
 const style = `
-  .e-bg{fill:var(--fig-bg,#fffefa)}
-  .e-text{fill:var(--fig-ink,#28312a);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-  .e-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-  .e-caps{fill:var(--fig-muted,#66705f);font-size:${SIZE.caps}px;letter-spacing:1.3px;font-weight:600}
-  .e-region{fill:var(--fig-region,#5d6f52);fill-opacity:.075}
-  .e-region.is-outside{fill:var(--fig-outside,#8a7a5c);fill-opacity:.1}
-  .e-shape{fill:var(--fig-node,#fffefa);stroke:var(--fig-stroke,#cdd2c3);stroke-width:1}
-  .e-lid{fill:none;stroke:var(--fig-stroke,#cdd2c3);stroke-width:1}
-  .k-external .e-shape{fill:var(--fig-external,#f2f0ea)}
-  .e-tag{fill:var(--fig-muted,#66705f);font-size:${SIZE.tag}px;letter-spacing:1.1px;font-weight:600}
-  .e-tag-code{fill:var(--fig-muted,#66705f);font-size:11.5px}
-  .e-name{fill:var(--fig-ink,#28312a);font-size:15px;font-weight:600}
-  .e-body{fill:var(--fig-body,#525c4e);font-size:12.5px}
+  .e-bg{fill:var(--fig-bg,#ffffff)}
+  .e-text{fill:var(--fig-ink,#14171c);font-family:"Lab Sans","Lab Sans Fallback",Arial,sans-serif}
+  .e-mono{font-family:"Lab Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .e-caps{fill:var(--fig-muted,#4a5261);font-size:${SIZE.caps}px;letter-spacing:.6px;font-weight:600}
+  .e-region{fill:var(--fig-region,#3a4a66);fill-opacity:.075}
+  .e-region.is-outside{fill:var(--fig-outside,#8a5300);fill-opacity:.1}
+  .e-shape{fill:var(--fig-node,#ffffff);stroke:var(--fig-stroke,#c6ccd5);stroke-width:1}
+  .e-lid{fill:none;stroke:var(--fig-stroke,#c6ccd5);stroke-width:1}
+  .k-external .e-shape{fill:var(--fig-external,#f4f5f7)}
+  .e-tag{fill:var(--fig-muted,#4a5261);font-size:${SIZE.tag}px;letter-spacing:.5px;font-weight:600}
+  .e-tag-code{fill:var(--fig-muted,#4a5261);font-size:11.5px}
+  .e-name{fill:var(--fig-ink,#14171c);font-size:16px;font-weight:600}
+  .e-body{fill:var(--fig-body,#4a5261);font-size:12.5px}
   .e-value{font-size:24px;font-weight:700}
-  .tone-ok{fill:var(--fig-accent-ink,#314a2a);font-weight:600}.tone-bad{fill:var(--fig-danger,#b0473a)}
-  .tone-muted{fill:var(--fig-faint,#7f877a)}
-  .e-block{cursor:pointer}.e-block:hover .e-shape,.e-block:hover .e-lid{stroke:var(--fig-accent,#47623b)}
-  .e-block.is-active .e-shape,.e-block.is-active .e-lid{stroke:var(--fig-accent,#47623b);stroke-width:1.7}
-  .e-block.is-blocked .e-shape{stroke:var(--fig-danger,#b0473a);stroke-width:1.4;stroke-dasharray:5 4;
-    fill:var(--fig-danger-pale,#fbefeb)}
-  .e-block.is-blocked .e-lid{stroke:var(--fig-danger,#b0473a)}
-  .e-block[data-selected="true"] .e-shape{fill:var(--fig-accent-pale,#eef3e5);stroke:var(--fig-accent,#47623b);
+  .tone-ok{fill:var(--fig-ok,#11703c)}.tone-bad{fill:var(--fig-danger,#b3261e)}
+  .tone-muted{fill:var(--fig-faint,#616b7a)}
+  .e-block{cursor:pointer}.e-block:hover .e-shape,.e-block:hover .e-lid{stroke:var(--fig-accent,#1a4fc4)}
+  .e-block.is-active .e-shape,.e-block.is-active .e-lid{stroke:var(--fig-accent,#1a4fc4);stroke-width:1.7}
+  .e-block.is-blocked .e-shape{stroke:var(--fig-danger,#b3261e);stroke-width:1.4;stroke-dasharray:5 4;
+    fill:var(--fig-danger-pale,#fbe9e7)}
+  .e-block.is-blocked .e-lid{stroke:var(--fig-danger,#b3261e)}
+  .e-block[data-selected="true"] .e-shape{fill:var(--fig-accent-pale,#e8eefb);stroke:var(--fig-accent,#1a4fc4);
     stroke-width:2.4}
-  .e-block.is-blocked[data-selected="true"] .e-shape{fill:var(--fig-danger-pale,#fbefeb);stroke:var(--fig-danger,#b0473a)}
-  .e-pill rect{fill:none;stroke:var(--fig-stroke,#cdd2c3)}.e-pill-text{fill:var(--fig-muted,#66705f);
-    font-size:${SIZE.pill}px;letter-spacing:.8px;font-weight:600}
-  .e-pill.is-active rect{stroke:var(--fig-accent,#47623b)}
-  .e-pill.is-active .e-pill-text{fill:var(--fig-accent-ink,#314a2a)}
-  .e-pill.is-blocked rect{stroke:var(--fig-danger,#b0473a)}
-  .e-pill.is-blocked .e-pill-text{fill:var(--fig-danger,#b0473a)}
-  .e-badge rect{fill:var(--fig-accent,#47623b)}
-  .e-badge-text{fill:var(--fig-bg,#fffefa);font-size:10.5px;font-weight:700}
-  .e-badge:hover rect,.e-badge:focus rect{fill:var(--fig-accent-ink,#314a2a)}
-  .e-badge-key{fill:var(--fig-accent,#47623b)}
-  .e-route{fill:none;stroke:var(--fig-line,#959d8f);stroke-width:1.2;stroke-linejoin:round;stroke-linecap:round}
-  .e-route.is-active{stroke:var(--fig-accent,#47623b);stroke-width:2}.e-route.is-policy{stroke-dasharray:5 4}
-  .e-route.is-reply{stroke-dasharray:1.5 4}.e-route.is-blocked{stroke:var(--fig-danger,#b0473a);stroke-dasharray:4 4}
-  .e-route.is-faint{stroke:var(--fig-faint-line,#cfd4c6)}
-  .e-head{fill:var(--fig-line,#959d8f)}.e-head.is-active{fill:var(--fig-accent,#47623b)}
-  .e-head.is-blocked{fill:var(--fig-danger,#b0473a)}.e-head.is-faint{fill:var(--fig-faint-line,#cfd4c6)}
-  .e-joint{fill:var(--fig-line,#959d8f)}.e-joint.is-active{fill:var(--fig-accent,#47623b)}
-  .e-wire-label{fill:var(--fig-muted,#66705f);font-size:${SIZE.wire}px}
-  .e-wire-label.is-active{fill:var(--fig-accent-ink,#314a2a);font-weight:500}
-  .e-wire-label.is-blocked{fill:var(--fig-danger,#b0473a)}.e-wire-label.is-faint{fill:var(--fig-faint,#7f877a)}
-  .e-step{fill:var(--fig-bg,#fffefa);stroke:var(--fig-line,#959d8f)}
-  .e-step-text{fill:var(--fig-muted,#66705f);font-size:${SIZE.step}px;font-weight:700}
-  .is-active .e-step{stroke:var(--fig-accent,#47623b)}.is-active .e-step-text{fill:var(--fig-accent-ink,#314a2a)}
-  .is-blocked .e-step{stroke:var(--fig-danger,#b0473a)}.is-faint .e-step{stroke:var(--fig-faint-line,#cfd4c6)}
-  .is-faint .e-step-text{fill:var(--fig-faint,#7f877a)}
-  .e-step.is-crash{stroke:var(--fig-danger,#b0473a)}
-  .e-callout-bar{fill:var(--fig-stroke,#cdd2c3)}.e-callout-bar.is-accent{fill:var(--fig-accent,#47623b)}
-  .e-note{fill:var(--fig-ink,#28312a);font-size:13.5px}.e-legend{fill:var(--fig-muted,#66705f);font-size:${SIZE.legend}px}
-  .e-legend-shape{fill:none;stroke:var(--fig-line,#959d8f)}
-  .e-label{fill:var(--fig-muted,#66705f);font-size:${SIZE.label}px}.e-sub{fill:var(--fig-muted,#66705f)}
-  .e-small{font-size:11.5px;letter-spacing:.4px}.e-muted-text{fill:var(--fig-faint,#7f877a)}
-  .e-active-text{fill:var(--fig-accent-ink,#314a2a);font-weight:600}.e-danger-text{fill:var(--fig-danger,#b0473a)}
-  .e-divider{stroke:var(--fig-faint-line,#cfd4c6);stroke-width:1}
-  .e-life{stroke:var(--fig-stroke,#cdd2c3);stroke-width:1;stroke-dasharray:2 5}
-  .e-band{fill:var(--fig-region,#5d6f52);fill-opacity:.05}
-  .e-activation{fill:var(--fig-node,#fffefa);stroke:var(--fig-stroke,#cdd2c3)}
-  .e-activation.is-active{fill:var(--fig-accent-pale,#eef3e5);stroke:var(--fig-accent,#47623b)}
-  .e-activation.is-faint{stroke:var(--fig-faint-line,#cfd4c6)}
-  .e-row-highlight{fill:var(--fig-accent,#47623b);fill-opacity:.07}
-  .e-ring{fill:none;stroke:var(--fig-accent,#47623b);stroke-width:2.4;stroke-linejoin:round}
-  .e-chevron{fill:none;stroke:var(--fig-accent,#47623b);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-  .e-pulse{fill:var(--fig-accent,#47623b)}
-  .e-bar-text{fill:#1d2a20;font-size:12px;font-weight:600}
-  .e-bar-faint{fill:none;stroke:var(--fig-line,#959d8f);stroke-dasharray:4 4}
-  .e-strip{fill:none;stroke:var(--fig-stroke,#cdd2c3)}
-  .e-history{fill:#a8c0a2}.e-older{fill:#d4ddcf}.e-tools{fill:#dde2d4}.e-output{fill:#c9de9f}
+  .e-block.is-blocked[data-selected="true"] .e-shape{fill:var(--fig-danger-pale,#fbe9e7);stroke:var(--fig-danger,#b3261e)}
+  .e-pill rect{fill:none;stroke:var(--fig-stroke,#c6ccd5)}.e-pill-text{fill:var(--fig-muted,#4a5261);
+    font-size:${SIZE.pill}px;letter-spacing:.4px;font-weight:600}
+  .e-pill.is-active rect{stroke:var(--fig-accent,#1a4fc4)}
+  .e-pill.is-active .e-pill-text{fill:var(--fig-accent-ink,#123a94)}
+  .e-pill.is-blocked rect{stroke:var(--fig-danger,#b3261e)}
+  .e-pill.is-blocked .e-pill-text{fill:var(--fig-danger,#b3261e)}
+  .e-badge rect{fill:var(--fig-accent,#1a4fc4)}
+  .e-badge-text{fill:var(--fig-bg,#ffffff);font-size:10.5px;font-weight:700}
+  .e-badge:hover rect,.e-badge:focus rect{fill:var(--fig-accent-ink,#123a94)}
+  .e-badge-key{fill:var(--fig-accent,#1a4fc4)}
+  .e-route{fill:none;stroke:var(--fig-line,#8a93a1);stroke-width:1.2;stroke-linejoin:round;stroke-linecap:round}
+  .e-route.is-active{stroke:var(--fig-accent,#1a4fc4);stroke-width:2}.e-route.is-policy{stroke-dasharray:5 4}
+  .e-route.is-reply{stroke-dasharray:1.5 4}.e-route.is-blocked{stroke:var(--fig-danger,#b3261e);stroke-dasharray:4 4}
+  .e-route.is-faint{stroke:var(--fig-faint-line,#e3e6eb)}
+  .e-head{fill:var(--fig-line,#8a93a1)}.e-head.is-active{fill:var(--fig-accent,#1a4fc4)}
+  .e-head.is-blocked{fill:var(--fig-danger,#b3261e)}.e-head.is-faint{fill:var(--fig-faint-line,#e3e6eb)}
+  .e-joint{fill:var(--fig-line,#8a93a1)}.e-joint.is-active{fill:var(--fig-accent,#1a4fc4)}
+  .e-wire-label{fill:var(--fig-muted,#4a5261);font-size:${SIZE.wire}px}
+  .e-wire-label.is-active{fill:var(--fig-accent-ink,#123a94);font-weight:500}
+  .e-wire-label.is-blocked{fill:var(--fig-danger,#b3261e)}.e-wire-label.is-faint{fill:var(--fig-faint,#616b7a)}
+  .e-step{fill:var(--fig-bg,#ffffff);stroke:var(--fig-line,#8a93a1)}
+  .e-step-text{fill:var(--fig-muted,#4a5261);font-size:${SIZE.step}px;font-weight:700}
+  .is-active .e-step{stroke:var(--fig-accent,#1a4fc4)}.is-active .e-step-text{fill:var(--fig-accent-ink,#123a94)}
+  .is-blocked .e-step{stroke:var(--fig-danger,#b3261e)}.is-faint .e-step{stroke:var(--fig-faint-line,#e3e6eb)}
+  .is-faint .e-step-text{fill:var(--fig-faint,#616b7a)}
+  .e-step.is-crash{stroke:var(--fig-danger,#b3261e)}
+  .e-callout-bar{fill:var(--fig-stroke,#c6ccd5)}.e-callout-bar.is-accent{fill:var(--fig-accent,#1a4fc4)}
+  .e-note{fill:var(--fig-ink,#14171c);font-size:14.5px}.e-legend{fill:var(--fig-muted,#4a5261);font-size:${SIZE.legend}px}
+  .e-legend-shape{fill:none;stroke:var(--fig-line,#8a93a1)}
+  .e-label{fill:var(--fig-muted,#4a5261);font-size:${SIZE.label}px}.e-sub{fill:var(--fig-muted,#4a5261)}
+  .e-small{font-size:11.5px;letter-spacing:.4px}.e-muted-text{fill:var(--fig-faint,#616b7a)}
+  .e-active-text{fill:var(--fig-accent-ink,#123a94);font-weight:600}.e-danger-text{fill:var(--fig-danger,#b3261e)}
+  .e-divider{stroke:var(--fig-faint-line,#e3e6eb);stroke-width:1}
+  .e-life{stroke:var(--fig-stroke,#c6ccd5);stroke-width:1;stroke-dasharray:2 5}
+  .e-band{fill:var(--fig-region,#3a4a66);fill-opacity:.05}
+  .e-activation{fill:var(--fig-node,#ffffff);stroke:var(--fig-stroke,#c6ccd5)}
+  .e-activation.is-active{fill:var(--fig-accent-pale,#e8eefb);stroke:var(--fig-accent,#1a4fc4)}
+  .e-activation.is-faint{stroke:var(--fig-faint-line,#e3e6eb)}
+  .e-row-highlight{fill:var(--fig-accent,#1a4fc4);fill-opacity:.07}
+  .e-ring{fill:none;stroke:var(--fig-accent,#1a4fc4);stroke-width:2.4;stroke-linejoin:round}
+  .e-chevron{fill:none;stroke:var(--fig-accent,#1a4fc4);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+  .e-pulse{fill:var(--fig-accent,#1a4fc4)}
+  .e-bar-text{fill:#14171c;font-size:12px;font-weight:600}
+  .e-bar-faint{fill:none;stroke:var(--fig-line,#8a93a1);stroke-dasharray:4 4}
+  .e-strip{fill:none;stroke:var(--fig-stroke,#c6ccd5)}
+  .e-history{fill:#9ec1e6}.e-older{fill:#cfdcec}.e-tools{fill:#dfe3e9}.e-output{fill:#efd9a9}
   .e-summary{fill:url(#PREFILL)}.e-overflow{fill:url(#HATCH)}
-  .e-bar-gap{stroke:var(--fig-bg,#fffefa);stroke-width:2}
-  .e-projection{fill:var(--fig-accent,#47623b);fill-opacity:.06;stroke:var(--fig-accent,#47623b);stroke-opacity:.35;
+  .e-bar-gap{stroke:var(--fig-bg,#ffffff);stroke-width:2}
+  .e-projection{fill:var(--fig-accent,#1a4fc4);fill-opacity:.06;stroke:var(--fig-accent,#1a4fc4);stroke-opacity:.35;
     stroke-dasharray:3 4}
-  .e-window{fill:none;stroke:var(--fig-ink,#28312a);stroke-width:1.2}
-  .e-window.is-blocked{stroke:var(--fig-danger,#b0473a)}
-  .e-hatch-line{stroke:#1d2a20;stroke-opacity:.35}
-  .e-chart-grid{stroke:var(--fig-faint-line,#cfd4c6);stroke-width:1}
-  .e-critical{fill:none;stroke:var(--fig-ink,#28312a);stroke-width:1.5}
-  .e-cell-pass{fill:#e3eed8;stroke:var(--fig-accent,#47623b)}.e-cell-fail{fill:#f8e3dd;stroke:var(--fig-danger,#b0473a)}
-  .e-cell-error{fill:none;stroke:var(--fig-line,#959d8f);stroke-dasharray:4 3}
-  .e-glyph-pass{fill:#314a2a;font-size:20px;font-weight:700}.e-glyph-fail{fill:#b0473a;font-size:20px;font-weight:700}
-  .e-bracket{fill:none;stroke:var(--fig-line,#959d8f);stroke-width:1.2}
-  .e-crash{stroke:var(--fig-danger,#b0473a);stroke-width:1.6;stroke-dasharray:6 4}
-  .e-now{stroke:var(--fig-accent,#47623b);stroke-width:1.6}
-  .e-lane{stroke:var(--fig-stroke,#cdd2c3);fill:none}.e-idle{fill:none;stroke:var(--fig-line,#959d8f);
+  .e-window{fill:none;stroke:var(--fig-ink,#14171c);stroke-width:1.2}
+  .e-window.is-blocked{stroke:var(--fig-danger,#b3261e)}
+  .e-hatch-line{stroke:#14171c;stroke-opacity:.35}
+  .e-chart-grid{stroke:var(--fig-faint-line,#e3e6eb);stroke-width:1}
+  .e-critical{fill:none;stroke:var(--fig-ink,#14171c);stroke-width:1.5}
+  .e-cell-pass{fill:var(--fig-ok-pale,#e3f3e9);stroke:var(--fig-ok,#11703c)}
+  .e-cell-fail{fill:var(--fig-danger-pale,#fbe9e7);stroke:var(--fig-danger,#b3261e)}
+  .e-cell-error{fill:none;stroke:var(--fig-line,#8a93a1);stroke-dasharray:4 3}
+  .e-glyph-pass{fill:var(--fig-ok,#11703c);font-size:20px;font-weight:600}
+  .e-glyph-fail{fill:var(--fig-danger,#b3261e);font-size:20px;font-weight:600}
+  .e-bracket{fill:none;stroke:var(--fig-line,#8a93a1);stroke-width:1.2}
+  .e-crash{stroke:var(--fig-danger,#b3261e);stroke-width:1.6;stroke-dasharray:6 4}
+  .e-now{stroke:var(--fig-accent,#1a4fc4);stroke-width:1.6}
+  .e-lane{stroke:var(--fig-stroke,#c6ccd5);fill:none}.e-idle{fill:none;stroke:var(--fig-line,#8a93a1);
     stroke-width:.8;stroke-dasharray:3 3}
-  .e-decode{fill:var(--fig-ink,#28312a)}.e-decode-text{fill:var(--fig-bg,#fffefa);font-size:12px;font-weight:700}
-  .e-request{fill:var(--fig-line,#959d8f)}.e-call-label{fill:#1d2a20;font-size:11.5px;font-weight:600}
-  .e-barrier{stroke:#a37a2c;stroke-dasharray:2 3}.e-selected-row{fill:var(--fig-accent,#47623b);fill-opacity:.06;
-    stroke:var(--fig-accent,#47623b);stroke-opacity:.4}
+  .e-decode{fill:var(--fig-ink,#14171c)}.e-decode-text{fill:var(--fig-bg,#ffffff);font-size:12px;font-weight:700}
+  .e-request{fill:var(--fig-line,#8a93a1)}.e-call-label{fill:#14171c;font-size:11.5px;font-weight:600}
+  .e-barrier{stroke:var(--fig-outside,#8a5300);stroke-dasharray:2 3}.e-selected-row{fill:var(--fig-accent,#1a4fc4);fill-opacity:.06;
+    stroke:var(--fig-accent,#1a4fc4);stroke-opacity:.4}
   @media (prefers-reduced-motion: reduce){.e-pulse{display:none}}
 `;
 
@@ -272,7 +274,7 @@ function block(id, x, y, w, h, title, body = [], options = {}) {
     need,
     width:
       Math.max(
-        sansWidth(title, 15) + (value ? sansWidth(value, 24) + 16 : 0),
+        sansWidth(title, 16) + (value ? sansWidth(value, 24) + 16 : 0),
         tag ? (codeTag ? monoWidth(tag, 11.5) : sansWidth(tag, SIZE.tag) + tag.length * 1.1) : 0,
       ) + 32,
   });
@@ -836,7 +838,7 @@ function asynchrony(m) {
   layers.push(
     `<rect class="e-decode" x="35" y="112" width="16" height="14"/>` +
       text(60, 124, "Call-token generation", "e-label") +
-      `<rect x="300" y="112" width="16" height="14" fill="#77b9d5"/>` +
+      `<rect x="300" y="112" width="16" height="14" fill="#91c3f6"/>` +
       text(325, 124, "Function execution", "e-label") +
       `<rect x="545" y="112" width="16" height="14" fill="url(#PREFILL)"/>` +
       text(570, 124, "Result prefill", "e-label") +
@@ -1498,12 +1500,12 @@ function sessions(m, options = {}) {
       ${text(x + 16, 126, events[i], `e-label ${crash ? "e-danger-text" : future ? "e-muted-text" : ""}`)}`;
   });
   const exit = stage === "exited" ? end : ev[3];
-  layers.push(bar(ev[0], Math.min(now, exit), lanes.effect, "#c9d8e3", "file changed"));
-  layers.push(bar(ev[1], Math.min(now, ev[3]), lanes.desk, "#cfdec9", "assistant call + tool result"));
+  layers.push(bar(ev[0], Math.min(now, exit), lanes.effect, "#b9d2ee", "file changed"));
+  layers.push(bar(ev[1], Math.min(now, ev[3]), lanes.desk, "#bcdcb0", "assistant call + tool result"));
   if (stage === "running") {
     layers.push(`<path class="e-route is-active" d="M${now} 140V552"/>
       ${text(now + 8, 150, "now", "e-label e-active-text")}`);
-    layers.push(sqlite ? bar(ev[2], now, lanes.disk, "#ecdfbc", "on disk") : aside(ev[2], lanes.disk, "not saved yet"));
+    layers.push(sqlite ? bar(ev[2], now, lanes.disk, "#efd9a9", "on disk") : aside(ev[2], lanes.disk, "not saved yet"));
   } else if (stage === "pending") {
     for (const [x, lane] of [
       [ev[3], lanes.effect],
@@ -1518,8 +1520,8 @@ function sessions(m, options = {}) {
       ${text(ev[3] + 18, lanes.desk + 5, "lost with the process", "e-label e-danger-text")}`);
     if (saved)
       layers.push(
-        bar(ev[2], end, lanes.disk, "#ecdfbc", "completed batch on disk"),
-        bar(ev[4], end, lanes.resume, "#d3e6b9", "reads stored result"),
+        bar(ev[2], end, lanes.disk, "#efd9a9", "completed batch on disk"),
+        bar(ev[4], end, lanes.resume, "#c7e3b5", "reads stored result"),
       );
     else
       layers.push(
@@ -2613,6 +2615,14 @@ export function engineeringSpec(model, options = {}) {
   }
 }
 
+// The height a figure draws at, legend included. Lets a walkthrough give each of its states the same box.
+export function engineeringHeight(model, options = {}) {
+  const spec = engineeringSpec(model, options);
+  const bottom = Math.max(spec.height, ...spec.layout.notes.map((n) => n.y + n.h + 24));
+  const key = spec.legend === false ? { height: 0 } : legend(spec.layout, bottom, spec.activeLabel);
+  return bottom + key.height - spec.top;
+}
+
 export function renderEngineering(model, options = {}) {
   const spec = engineeringSpec(model, options);
   const prefix = `eng-${model.id}-${options.mode || "overview"}-${options.expanded ? "large" : "inline"}`;
@@ -2620,7 +2630,7 @@ export function renderEngineering(model, options = {}) {
   const bottom = Math.max(spec.height, ...spec.layout.notes.map((n) => n.y + n.h + 24));
   const key =
     spec.legend === false ? { markup: "", height: 0, text: "" } : legend(spec.layout, bottom, spec.activeLabel);
-  const height = bottom + key.height - spec.top;
+  const height = Math.max(bottom + key.height - spec.top, options.minHeight || 0);
   const scoped = style.replace(
     /([^{}]+)\{/g,
     (_, selectors) =>
@@ -2653,7 +2663,7 @@ export function renderEngineering(model, options = {}) {
         <path class="e-hatch-line" d="M-1 1L1 -1M0 6L6 0M5 7L7 5" stroke-width="1"/>
       </pattern>
       <pattern id="${prefix}-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-        <rect width="7" height="7" fill="#f7dcd5"/><path d="M0 0V7" stroke="#b0473a" stroke-width="2.2"/>
+        <rect width="7" height="7" fill="#fbe9e7"/><path d="M0 0V7" stroke="#b3261e" stroke-width="2.2"/>
       </pattern>
       <style>${scoped
         .replaceAll("#HATCH", `#${prefix}-hatch`)
@@ -2673,13 +2683,12 @@ export function renderRuntimeMap(lessons = []) {
     caption: "The runtime owns context, execution policy, recording, and the return path.",
   };
   return `<figure class="runtime-map visual-scene" data-visual="runtime" data-scene-mode="overview">
-    <div class="scene-heading"><div><span class="scene-eyebrow">SYSTEM MAP / THE AGENT RUNTIME</span>
-      <h2>The model proposes. The runtime closes the loop.</h2></div>
-      <div class="diagram-actions"><button data-action="diagram-expand">Expand diagram ↗</button>
-      <button data-action="diagram-download">Save SVG ↓</button></div></div>
+    <div class="scene-heading"><h2>The model proposes. The runtime closes the loop.</h2>
+      <div class="diagram-actions"><button data-action="diagram-expand">Expand diagram</button>
+      <button data-action="diagram-download">Save SVG</button></div></div>
     <div class="engineering-viewport" tabindex="0" aria-label="Agent runtime architecture diagram">
       ${renderEngineering(model)}</div><figcaption class="runtime-map-caption">
-      Each green number opens that question; select a component to see its mechanism. A complete tool batch is
+      Each numbered tab opens that question; select a component to see its mechanism. A complete tool batch is
       recorded before the next model request.
     </figcaption></figure>`;
 }

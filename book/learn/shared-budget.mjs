@@ -72,20 +72,20 @@ export function budgetFigure(s) {
     <title id="budget-title">Two workers, one atomic token allowance</title>
     <desc id="budget-desc">${escape(s.explanation)} Spent ${spent}, held ${held}, available ${available}.</desc>
     <defs><pattern id="unknown-hatch" width="8" height="8" patternUnits="userSpaceOnUse">
-      <path d="M-2 2l4-4M0 8l8-8M6 10l4-4" stroke="var(--danger,#a34432)" opacity=".45"/>
+      <path d="M-2 2l4-4M0 8l8-8M6 10l4-4" stroke="var(--danger,#b3261e)" opacity=".45"/>
     </pattern></defs>
     <style>
-      text{font:15px Inter,system-ui,sans-serif;fill:var(--ink,#28312a)}
+      text{font:15px "Lab Sans","Lab Sans Fallback",Arial,sans-serif;fill:var(--ink,#14171c)}
       .title{font-size:24px;font-weight:650}.heading{font-size:17px;font-weight:600}
-      .small{font-size:13px;fill:var(--muted,#66705f)}.mono{font:14px ui-monospace,monospace}
-      .panel{fill:var(--paper,#fffefa);stroke:var(--stroke,#cdd2c3)}
-      .region{fill:var(--region,#eef1e8)}.spent{fill:var(--accent,#47623b)}
-      .held{fill:var(--held,#6375aa)}.wire{fill:none;stroke-width:3;stroke:var(--stroke,#cdd2c3)}
-      .admitted{stroke:var(--held,#6375aa)}.blocked{stroke-dasharray:7 6}
-      .stop{stroke:var(--danger,#a34432);stroke-width:3;fill:none}
-      .rule{stroke:var(--stroke,#cdd2c3)}
+      .small{font-size:13px;fill:var(--muted,#4a5261)}.mono{font:14px "Lab Mono",ui-monospace,monospace}
+      .panel{fill:var(--paper,#ffffff);stroke:var(--stroke,#c6ccd5)}
+      .region{fill:var(--region,#f4f5f7)}.spent{fill:var(--accent,#1a4fc4)}
+      .held{fill:var(--held,#0f766e)}.wire{fill:none;stroke-width:3;stroke:var(--stroke,#c6ccd5)}
+      .admitted{stroke:var(--held,#0f766e)}.blocked{stroke-dasharray:7 6}
+      .stop{stroke:var(--danger,#b3261e);stroke-width:3;fill:none}
+      .rule{stroke:var(--stroke,#c6ccd5)}
     </style>
-    <rect width="1200" height="700" fill="var(--paper,#fffefa)"/>
+    <rect width="1200" height="700" fill="var(--paper,#ffffff)"/>
     ${text(32, 44, 'Every dispatch needs its own reservation', 'title')}
     ${text(32, 76, 'ONE SHARED SCOPE · CHAT / SUMMARY / NATIVE DECISION / CHILD', 'small')}
     <rect x="32" y="112" width="1136" height="38" rx="4" class="region"/>

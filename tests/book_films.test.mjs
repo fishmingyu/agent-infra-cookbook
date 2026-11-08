@@ -1,0 +1,70 @@
+// Every film obeys the limits that keep the player one fixed box: dense, readable and true to its code.
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import test from "node:test";
+import { ACTORS, events, films } from "../book/learn/films.mjs";
+
+const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url)));
+const root = new URL("../", import.meta.url);
+
+// Every combination of a film's settings.
+function settingsOf(spec) {
+  return spec.controls.reduce(
+    (all, control) => all.flatMap((settings) => control.options.map((o) => ({ ...settings, [control.key]: o.value }))),
+    [{}],
+  );
+}
+
+for (const [id, spec] of Object.entries(films)) {
+  test(`the ${id} film fits the player`, () => {
+    assert.ok(curriculum.lessons.some((lesson) => lesson.id === id), `${id} is a lesson`);
+    assert.ok(existsSync(new URL(spec.source, root)), `${id}: ${spec.source} exists`);
+    assert.ok(spec.title.length <= 40, `${id}: title`);
+    assert.ok(spec.subtitle.length <= 64, `${id}: subtitle`);
+    assert.ok(spec.bars.length >= 1 && spec.bars.length <= 3, `${id}: one to three bars`);
+    assert.ok(spec.controls.length >= 1 && spec.controls.length <= 2, `${id}: one or two settings`);
+    for (const control of spec.controls) {
+      assert.ok(control.options.length >= 2 && control.options.length <= 5, `${id}: ${control.key} options`);
+      assert.ok(control.options.some((o) => o.value === spec.defaults[control.key]), `${id}: ${control.key} default`);
+    }
+
+    const endings = new Set();
+    for (const settings of settingsOf(spec)) {
+      const run = events(id, settings);
+      const where = `${id} ${JSON.stringify(settings)}`;
+      assert.ok(run.code.length >= 3 && run.code.length <= 8, `${where}: code has 3 to 8 lines`);
+      for (const line of run.code) assert.ok(line.length <= 52, `${where}: code line fits the panel: ${line}`);
+      assert.ok(run.phases.length >= 2, `${where}: at least two phases`);
+      for (const phase of run.phases) {
+        assert.ok(phase.events.length >= 1, `${where}: ${phase.title} has events`);
+        assert.ok(phase.title.length <= 28, `${where}: phase title ${phase.title}`);
+        assert.ok(phase.takeaway.length <= 140, `${where}: takeaway fits three lines: ${phase.takeaway}`);
+      }
+      // The default run is the full story; a setting may end it early.
+      const fewest = spec.controls.every((c) => settings[c.key] === spec.defaults[c.key]) ? 10 : 5;
+      assert.ok(run.events.length >= fewest && run.events.length <= 30, `${where}: ${fewest} to 30 events, not ${run.events.length}`);
+      assert.ok(run.events.some((e) => e.seen), `${where}: something the reader of the real program would see`);
+      for (const event of run.events) {
+        const what = `${where}: ${event.label}`;
+        assert.ok(event.actor in ACTORS, `${what}: actor ${event.actor}`);
+        assert.ok(event.label && event.label.length <= 60, `${what}: label length`);
+        assert.ok(event.note && event.note.length <= 130, `${what}: a note fits two lines`);
+        assert.ok(!event.tag || event.tag.length <= 8, `${what}: tag fits its chip`);
+        assert.ok(!event.size || event.size.length <= 9, `${what}: size`);
+        assert.ok(event.line === null || (event.line >= 0 && event.line < run.code.length), `${what}: code line`);
+        assert.ok(event.counter.value && event.counter.value.length <= 16, `${what}: counter value`);
+        assert.ok(event.counter.label.length <= 28 && (event.counter.detail || "").length <= 44, `${what}: counter text`);
+        for (const bar of spec.bars) {
+          const segments = event.bars[bar.key];
+          assert.ok(Array.isArray(segments), `${what}: bar ${bar.key}`);
+          const sum = segments.reduce((total, s) => total + s.size, 0);
+          assert.ok(sum <= (bar.scale || bar.capacity), `${what}: ${bar.key} holds ${sum}, more than it can draw`);
+          assert.equal(new Set(segments.map((s) => s.id)).size, segments.length, `${what}: ${bar.key} ids`);
+          for (const s of segments) assert.ok(s.actor in ACTORS || s.actor === "reserve", `${what}: part ${s.actor}`);
+        }
+      }
+      endings.add(run.events.map((e) => e.label).join("\n"));
+    }
+    assert.ok(endings.size > 1, `${id}: changing a setting changes the run`);
+  });
+}

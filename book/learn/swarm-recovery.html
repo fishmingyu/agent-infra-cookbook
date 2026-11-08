@@ -4,19 +4,19 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Can a replaced worker still publish? — Agent Lab</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="swarm-recovery.css">
+  <link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="lab.css">
+  <link rel="preload" href="lab-sans.woff2" as="font" type="font/woff2" crossorigin><script>try{if(JSON.parse(localStorage.getItem("agent-lab-theme-v1"))==="dark")document.documentElement.dataset.theme="dark"}catch{}</script>
   <script type="module" src="swarm-recovery-ui.mjs"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the experiment</a>
-  <header><a href="../index.html">← The Agent Lab</a><span>COLLABORATION / RECOVERY</span></header>
+  <header><a href="../index.html">← The Agent Lab</a><span>Collaboration: recovery</span></header>
   <main id="main">
-    <div class="eyebrow">ONE TASK · TWO WORKER LIFETIMES</div>
     <h1>The lease expired.<br>Did the worker stop?</h1>
     <p class="intro">Ada is still holding claim 1. The host can recover her task and assign it to Bo.
       Advance the journal and trace which process has authority to publish.</p>
     <section aria-labelledby="prediction-title">
-      <h2 id="prediction-title">01 / Predict</h2>
+      <h2 id="prediction-title">Predict</h2>
       <fieldset id="prediction"><legend>At time 110, does lease expiry prove Ada’s process stopped?</legend>
         <label><input type="radio" name="guess" value="stopped"> Yes — the old worker is gone.</label>
         <label><input type="radio" name="guess" value="alive"> No — it may still be running.</label>
@@ -25,7 +25,7 @@
       <p id="feedback" class="feedback" aria-live="polite"></p>
     </section>
     <section aria-labelledby="experiment-title">
-      <h2 id="experiment-title">02 / Follow the mechanism</h2>
+      <h2 id="experiment-title">Follow the mechanism</h2>
       <div class="controls"><label><input id="safe" type="checkbox" checked> Host declares the whole task replay-safe</label>
         <label><input id="verified" type="checkbox" checked> Independent verifier accepts candidate content</label>
         <label><input id="alive" type="checkbox" checked> Ada’s old process is still alive</label></div>
@@ -42,12 +42,12 @@
         worker or external action runs in this browser. Times are illustrative.</p>
     </section>
     <section class="understand" aria-labelledby="understand-title">
-      <h2 id="understand-title">03 / Separate the three boundaries</h2>
+      <h2 id="understand-title">Separate the three boundaries</h2>
       <div><h3>A deadline controls authority</h3><p>Expiry rejects a claim’s publication and renewal. It does not kill the process.</p></div>
       <div><h3>A revision fences old ownership</h3><p>Recovery advances revision 1 to 2; a new claim receives 3. An old owner cannot regain authority by using the latest artifact revision.</p></div>
       <div><h3>A replay declaration concerns effects</h3><p>If the whole task cannot safely repeat, recovery stays uncertain until a trusted host reconciles it. A successful verifier releases dependencies only after the atomic publication.</p></div>
     </section>
-    <section aria-labelledby="apply-title"><h2 id="apply-title">04 / Find the first invalid transition</h2>
+    <section aria-labelledby="apply-title"><h2 id="apply-title">Find the first invalid transition</h2>
       <p>The task sends an email. Its host policy says <code>replay_safe=False</code>.</p>
       <div id="debug" class="debug"><button data-line="0">100 · Commit Ada’s claim 1, deadline 110.</button>
         <button data-line="1">110 · Recover the unsafe task directly to pending.</button>

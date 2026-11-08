@@ -1,6 +1,34 @@
-@import url('./shared-budget.css');
-details{margin-top:26px;border:1px solid var(--stroke);border-radius:6px;padding:14px 18px}summary{cursor:pointer;font-size:15px}
-pre{font:12px/1.65 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:560px;overflow:auto}
-.condition{max-width:800px;color:var(--muted)}#diagram svg{min-width:1000px}#scenario{min-width:300px;width:min(100%,650px)}
-summary:focus-visible{outline:3px solid var(--accent);outline-offset:4px}#load-error:empty{display:none}
-@media(max-width:650px){#scenario{min-width:0;width:100%}.time{margin-top:15px}}
+/* The branch and input labs: a scenario picker and a long captured snapshot. */
+pre {
+  max-height: 560px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+details {
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+summary {
+  padding: 0;
+  font-size: var(--text-sm);
+}
+.condition {
+  max-width: var(--measure);
+  min-height: calc(3 * 1.55em);
+  color: var(--muted);
+}
+#diagram svg {
+  min-width: 1000px;
+}
+#scenario {
+  width: min(100%, 650px);
+}
+#load-error:empty {
+  display: none;
+}
+@media (max-width: 650px) {
+  .condition {
+    min-height: calc(6 * 1.55em);
+  }
+}

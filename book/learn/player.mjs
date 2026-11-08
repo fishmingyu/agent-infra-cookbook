@@ -1,0 +1,316 @@
+import { ACTORS, events, films } from "./films.mjs";
+
+// The player has a fixed size. Playback changes what is inside it and never its outer box,
+// so the page around it does not move. Its place in the film survives a re-render of the page.
+const kept = new Map();
+let active = null;
+
+const STEP_MS = 850;
+const PHASE_MS = 650;
+
+const escape = (value) =>
+  String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+const glyphs = {
+  play: "M5 3.5v9l7.5-4.5L5 3.5Z",
+  pause: "M5 3.5v9M11 3.5v9",
+  back: "M11 3.5 5.5 8l5.5 4.5M4 3.5v9",
+  next: "M5 3.5 10.5 8 5 12.5M12 3.5v9",
+  replay: "M3 5a6 6 0 1 1-1 5M3 1v4h4",
+  eye: "M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8ZM8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
+  arrow: "M4 8h8m-4-4 4 4-4 4",
+};
+const glyph = (name, label = "") =>
+  `<svg class="icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" ${
+    label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'
+  }><path d="${glyphs[name]}"/></svg>`;
+
+export const hasFilm = (id) => id in films;
+const scaleOf = (bar) => bar.scale || bar.capacity;
+
+function place(id) {
+  if (!kept.has(id)) kept.set(id, { settings: { ...films[id].defaults }, at: -1 });
+  return kept.get(id);
+}
+
+// The chip names the actor; an event's tag can name it more exactly, as "hook" or "sandbox", in the same colour.
+const chip = (actor, tag) => `<span class="player-chip actor-${actor}">${escape(tag || ACTORS[actor] || actor)}</span>`;
+
+function logMarkup(run, at) {
+  let phase = -1;
+  return run.events
+    .map((event, index) => {
+      const head =
+        event.phase !== phase
+          ? `<li class="player-phase" data-phase-start="${index}" ${index > at ? "hidden" : ""}>${escape(run.phases[event.phase].title)}</li>`
+          : "";
+      phase = event.phase;
+      return `${head}<li class="player-row actor-${event.actor}${event.skipped ? " is-skipped" : ""}" data-at="${index}" ${
+        index > at ? "hidden" : ""
+      }><button type="button" data-p="jump" data-at="${index}" ${index === at ? 'aria-current="step"' : ""}>${chip(
+        event.actor,
+        event.tag,
+      )}<span class="player-label">${escape(event.label)}</span><span class="player-size">${escape(event.size || "")}</span>${
+        event.seen ? glyph("eye", "You see this") : "<span></span>"
+      }</button></li>`;
+    })
+    .join("");
+}
+
+function codeMarkup(code) {
+  return code.map((line, index) => `<span class="player-line" data-line="${index}">${escape(line) || " "}</span>`).join("");
+}
+
+export function playerMarkup(id) {
+  const spec = films[id];
+  const where = place(id);
+  const run = events(id, where.settings);
+  const at = Math.min(where.at, run.events.length - 1);
+  return `<section class="player" data-player="${id}" data-bars="${spec.bars.length}" aria-label="${escape(spec.title)}" tabindex="-1">
+    <header class="player-head">
+      <div class="player-title"><h2>${escape(spec.title)}</h2><p>${escape(spec.subtitle)}</p>
+    <div class="player-settings">${spec.controls
+      .map(
+        (control) =>
+          `<div class="player-setting"><code>${escape(control.label)}</code><div class="player-segmented" role="group" aria-label="${escape(
+            control.label,
+          )}">${control.options
+            .map(
+              (option) =>
+                `<button type="button" data-p="set" data-key="${control.key}" data-value="${escape(JSON.stringify(option.value))}" aria-pressed="${
+                  where.settings[control.key] === option.value
+                }">${escape(option.label)}</button>`,
+            )
+            .join("")}</div></div>`,
+      )
+      .join("")}<span class="player-hint">Change it and the run plays again.</span></div></div>
+      <div class="player-count" aria-live="off"><strong data-count-value></strong><span data-count-label></span><small data-count-detail></small></div>
+    </header>
+    <div class="player-bars">${spec.bars
+      .map(
+        (bar) =>
+          `<div class="player-bar"><div class="player-bar-label"><span>${escape(bar.label)}</span><span data-bar-total="${bar.key}"></span></div>
+          <div class="player-track"><div class="player-segs" data-bar="${bar.key}"></div>${
+            scaleOf(bar) > bar.capacity
+              ? `<i class="player-over" style="left:${(bar.capacity / scaleOf(bar)) * 100}%" title="beyond the ${bar.capacity}-${bar.unit} window"></i>`
+              : ""
+          }${
+            bar.threshold ? `<i class="player-threshold" data-threshold="${bar.key}" style="left:${(bar.threshold / scaleOf(bar)) * 100}%"></i>` : ""
+          }</div></div>`,
+      )
+      .join("")}</div>
+    <div class="player-body">
+      <div class="player-log-box">
+        <ol class="player-log" data-log tabindex="0" aria-label="Events in this run">${logMarkup(run, at)}</ol>
+        <div class="player-start" ${at >= 0 ? "hidden" : ""}><button type="button" class="button primary" data-p="play">${glyph("play")} Play the run</button></div>
+      </div>
+      <aside class="player-panel" aria-live="polite">
+        <div class="player-code"><pre><code>${codeMarkup(run.code)}</code></pre><a href="source/${spec.source}.html">${escape(spec.source)} ${glyph(
+          "arrow",
+        )}</a></div>
+        <div class="player-now" data-now></div>
+        <div class="player-key"><span class="label">Key point</span><p data-key-point></p></div>
+      </aside>
+    </div>
+    <footer class="player-controls">
+      <button type="button" class="player-icon" data-p="toggle" aria-label="Play">${glyph("play")}</button>
+      <button type="button" class="player-icon" data-p="back" aria-label="Previous event">${glyph("back")}</button>
+      <button type="button" class="player-icon" data-p="next" aria-label="Next event">${glyph("next")}</button>
+      <div class="player-progress" data-p="seek" role="slider" tabindex="0" aria-label="Position in the run" aria-valuemin="0" aria-valuemax="${
+        run.events.length
+      }"><i data-progress></i></div>
+      <span class="player-seen">${glyph("eye")} you see it</span>
+      <span class="player-step" data-step></span>
+    </footer>
+  </section>`;
+}
+
+function paintBar(box, segments, bar, animate) {
+  const live = new Map([...box.children].filter((el) => !el.classList.contains("is-leaving")).map((el) => [el.dataset.id, el]));
+  const fresh = [];
+  let cursor = null;
+  for (const segment of segments) {
+    let el = live.get(String(segment.id));
+    const width = `${(segment.size / scaleOf(bar)) * 100}%`;
+    if (el) live.delete(String(segment.id));
+    else {
+      el = document.createElement("span");
+      el.dataset.id = segment.id;
+      el.style.width = animate ? "0%" : width;
+      if (animate) {
+        fresh.push([el, width]);
+        el.classList.add("is-growing");
+        setTimeout(() => el.classList.remove("is-growing"), 360);
+      }
+    }
+    el.className = `player-seg actor-${segment.actor}${segment.pending ? " is-pending" : ""}${el.classList.contains("is-growing") ? " is-growing" : ""}`;
+    el.title = `${segment.label} · ${segment.size} ${bar.unit}${segment.size === 1 ? "" : "s"}${segment.pending ? " · not yet recorded" : ""}`;
+    // A part is named only when its name fits at the bar's width; its title always names it.
+    const room = (segment.size / scaleOf(bar)) * box.clientWidth;
+    el.textContent = room >= segment.label.length * 8 + 12 ? segment.label : "";
+    if (!fresh.some(([item]) => item === el)) el.style.width = width;
+    const want = cursor ? cursor.nextElementSibling : box.firstElementChild;
+    if (want !== el) box.insertBefore(el, want);
+    cursor = el;
+  }
+  for (const el of live.values()) {
+    if (!animate) {
+      el.remove();
+      continue;
+    }
+    el.classList.add("is-leaving");
+    el.textContent = "";
+    el.style.width = "0%";
+    setTimeout(() => el.remove(), 360);
+  }
+  if (fresh.length) requestAnimationFrame(() => requestAnimationFrame(() => fresh.forEach(([el, width]) => (el.style.width = width))));
+}
+
+export function stopPlayer() {
+  if (active) clearTimeout(active.timer);
+  active = null;
+}
+
+export function mountPlayer(root) {
+  stopPlayer();
+  const el = root.querySelector("[data-player]");
+  if (!el) return;
+  const id = el.dataset.player;
+  const spec = films[id];
+  const where = place(id);
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let run = events(id, where.settings);
+  const player = { timer: 0, playing: false };
+  active = player;
+  const log = el.querySelector("[data-log]");
+
+  function show(at, { animate = false } = {}) {
+    const previous = where.at;
+    where.at = Math.max(-1, Math.min(at, run.events.length - 1));
+    const event = run.events[where.at];
+    for (const row of log.querySelectorAll(".player-row")) {
+      const index = Number(row.dataset.at);
+      row.hidden = where.at >= 0 && index > where.at;
+      const button = row.firstElementChild;
+      if (index === where.at) button.setAttribute("aria-current", "step");
+      else button.removeAttribute("aria-current");
+      row.classList.toggle("is-new", animate && !reduced && index === where.at && index === previous + 1);
+    }
+    for (const head of log.querySelectorAll(".player-phase")) head.hidden = where.at >= 0 && Number(head.dataset.phaseStart) > where.at;
+    log.classList.toggle("is-preview", where.at < 0);
+    log.inert = where.at < 0;
+    el.querySelector(".player-start").hidden = where.at >= 0;
+    const current = log.querySelector(`.player-row[data-at="${where.at}"]`);
+    if (current) {
+      const top = current.offsetTop - log.offsetTop;
+      if (top + current.offsetHeight > log.scrollTop + log.clientHeight || top < log.scrollTop) {
+        log.scrollTo({ top: Math.max(0, top + current.offsetHeight - log.clientHeight + 8), behavior: animate && !reduced ? "smooth" : "instant" });
+      }
+    } else log.scrollTo({ top: 0, behavior: "instant" });
+
+    const shown = event || { bars: Object.fromEntries(spec.bars.map((bar) => [bar.key, []])), counter: run.events[0].counter };
+    for (const bar of spec.bars) {
+      const segments = shown.bars[bar.key] || [];
+      paintBar(el.querySelector(`[data-bar="${bar.key}"]`), segments, bar, animate && !reduced);
+      const sum = segments.reduce((total, s) => total + s.size, 0);
+      // A film can turn a threshold off, as compact_at=None does.
+      const threshold = bar.threshold && run.threshold !== null ? bar.threshold : null;
+      const marker = el.querySelector(`[data-threshold="${bar.key}"]`);
+      if (marker) marker.hidden = !threshold;
+      // A bar may say its own total, as a status bar counts states rather than adding sizes.
+      el.querySelector(`[data-bar-total="${bar.key}"]`).textContent = bar.total
+        ? bar.total(segments, event)
+        : bar.unit === "message"
+          ? `${sum} of ${bar.capacity} slots`
+          : `${sum.toLocaleString("en-US")} / ${bar.capacity.toLocaleString("en-US")}${
+              threshold ? ` · ${bar.thresholdLabel || "limit"} ${threshold}` : ""
+            }`;
+    }
+    const counter = event ? event.counter : { value: "–", label: shown.counter.label, detail: "\u00a0" };
+    el.querySelector("[data-count-value]").textContent = counter.value;
+    el.querySelector(".player-count").classList.toggle("is-over", Boolean(counter.over));
+    el.querySelector("[data-count-label]").textContent = counter.label;
+    el.querySelector("[data-count-detail]").textContent = counter.detail;
+
+    el.querySelector("[data-now]").innerHTML = event
+      ? `<div class="player-now-head">${chip(event.actor, event.tag)}<code title="${escape(event.label)}">${escape(event.label)}</code></div><p>${escape(event.note)}</p>`
+      : `<p>${escape(spec.intro)}</p>`;
+    for (const line of el.querySelectorAll(".player-line")) line.classList.toggle("is-current", Boolean(event) && Number(line.dataset.line) === event.line);
+    el.querySelector("[data-key-point]").textContent = event ? run.phases[event.phase].takeaway : run.phases[0].takeaway;
+    el.querySelector("[data-progress]").style.width = `${((where.at + 1) / run.events.length) * 100}%`;
+    el.querySelector("[data-p=seek]").setAttribute("aria-valuenow", String(where.at + 1));
+    el.querySelector("[data-step]").textContent = `${where.at + 1} / ${run.events.length}`;
+    const toggle = el.querySelector("[data-p=toggle]");
+    const end = where.at === run.events.length - 1;
+    toggle.innerHTML = glyph(player.playing ? "pause" : end ? "replay" : "play");
+    toggle.setAttribute("aria-label", player.playing ? "Pause" : end ? "Play again" : "Play");
+  }
+
+  function pause() {
+    player.playing = false;
+    clearTimeout(player.timer);
+    show(where.at);
+  }
+
+  function tick() {
+    if (active !== player || !el.isConnected) return;
+    if (where.at >= run.events.length - 1) return pause();
+    show(where.at + 1, { animate: true });
+    const next = run.events[where.at + 1];
+    if (!next) return pause();
+    // A short rest before a new phase, so its first event does not arrive with the last one.
+    player.timer = setTimeout(tick, STEP_MS + (next.phase !== run.events[where.at].phase ? PHASE_MS : 0));
+  }
+
+  function play() {
+    if (where.at >= run.events.length - 1) show(-1);
+    player.playing = true;
+    clearTimeout(player.timer);
+    tick();
+  }
+
+  function step(delta) {
+    player.playing = false;
+    clearTimeout(player.timer);
+    show(where.at + delta, { animate: delta > 0 });
+  }
+
+  el.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-p]");
+    if (!button) return;
+    const action = button.dataset.p;
+    if (action === "play") play();
+    else if (action === "toggle") (player.playing ? pause : play)();
+    else if (action === "back") step(-1);
+    else if (action === "next") step(1);
+    else if (action === "jump") {
+      player.playing = false;
+      clearTimeout(player.timer);
+      show(Number(button.dataset.at));
+    } else if (action === "seek") {
+      const box = button.getBoundingClientRect();
+      player.playing = false;
+      clearTimeout(player.timer);
+      show(Math.round(((event.clientX - box.left) / box.width) * run.events.length) - 1);
+    } else if (action === "set") {
+      where.settings[button.dataset.key] = JSON.parse(button.dataset.value);
+      for (const option of button.parentElement.children) option.setAttribute("aria-pressed", String(option === button));
+      clearTimeout(player.timer);
+      run = events(id, where.settings);
+      log.innerHTML = logMarkup(run, -1);
+      el.querySelector(".player-code code").innerHTML = codeMarkup(run.code);
+      el.querySelector("[data-p=seek]").setAttribute("aria-valuemax", String(run.events.length));
+      where.at = -1;
+      play();
+    }
+  });
+  el.addEventListener("keydown", (event) => {
+    if (event.target.closest("input, select, textarea")) return;
+    if (event.key === "ArrowRight") step(1);
+    else if (event.key === "ArrowLeft") step(-1);
+    else if (event.key === " " && !event.target.closest("button")) (player.playing ? pause : play)();
+    else return;
+    event.preventDefault();
+  });
+  show(where.at);
+}

@@ -14,7 +14,7 @@ function render(){
   byId('next').disabled=!exploring||+byId('stage').value===count-1;
   byId('run').disabled=!document.querySelector('input[name="guess"]:checked');
   byId('step-name').textContent=frame.action;
-  byId('diagram').innerHTML=branchFigure(frame,{dark:matchMedia('(prefers-color-scheme:dark)').matches});
+  byId('diagram').innerHTML=branchFigure(frame,{dark:document.documentElement.dataset.theme==='dark'});
   byId('explanation').textContent=frame.explanation;
   byId('calls').textContent=frame.summary_calls;
   byId('effects').textContent=frame.source_effects;
@@ -30,12 +30,11 @@ byId('run').addEventListener('click',()=>start(true));byId('skip').addEventListe
 byId('stage').addEventListener('input',render);
 byId('back').addEventListener('click',()=>{byId('stage').value=Math.max(0,+byId('stage').value-1);render();});
 byId('next').addEventListener('click',()=>{byId('stage').value=Math.min(selected().frames.length-1,+byId('stage').value+1);render();});
-matchMedia('(prefers-color-scheme:dark)').addEventListener('change',render);
 byId('debug').addEventListener('click',event=>{const button=event.target.closest('button[data-line]');if(!button)return;
   for(const line of byId('debug').querySelectorAll('button'))line.setAttribute('aria-pressed',String(line===button));
   byId('debug-feedback').textContent=button.dataset.line==='1'?'This is the first unsupported step. Publication is bound to its original target and needs explicit current admission.'
     :button.dataset.line==='0'?'Keeping the known artifact is correct. Inspect the next transition.':'Treating notes as user authority is also wrong; find the earlier silent redirection.';});
-byId('download').addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([branchFigure(state(),{dark:matchMedia('(prefers-color-scheme:dark)').matches})],{type:'image/svg+xml'}));
+byId('download').addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([branchFigure(state(),{dark:document.documentElement.dataset.theme==='dark'})],{type:'image/svg+xml'}));
   const link=document.createElement('a');link.href=url;link.download='branch-context.svg';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 try{
   const response=await fetch('./branch-fixture.json');if(!response.ok)throw new Error('fixture unavailable');

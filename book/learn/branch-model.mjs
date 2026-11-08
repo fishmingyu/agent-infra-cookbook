@@ -22,8 +22,8 @@ export function branchGroups(state, name) {
 }
 
 export function branchFigure(state, {dark = false} = {}) {
-  const p = dark ? {paper:'#20241f',ink:'#e8ebe2',muted:'#b4bca9',line:'#6b795f',region:'#303b2c',accent:'#b8ce9e',note:'#493c2e'}
-    : {paper:'#fffefa',ink:'#28312a',muted:'#66705f',line:'#8b9b7d',region:'#eef1e8',accent:'#47623b',note:'#f8eee4'};
+  const p = dark ? {paper:'#171b21',ink:'#e9ecf1',muted:'#adb5c2',line:'#7a8494',region:'#0c0f13',accent:'#8ab0ff',note:'#33270f'}
+    : {paper:'#ffffff',ink:'#14171c',muted:'#4a5261',line:'#8a93a1',region:'#f4f5f7',accent:'#1a4fc4',note:'#fbf0da'};
   const parts = [];
   const text = (x,y,value,cls='small') => `<text x="${x}" y="${y}" class="${cls}">${esc(value)}</text>`;
   const card = (x,y,w,h,title,lines = [],kind='plain') => {
@@ -87,6 +87,6 @@ export function branchFigure(state, {dark = false} = {}) {
   <title id="branch-title">${esc(state.case_title)}: ${esc(state.action)}</title>
   <desc id="branch-desc">Recorded Python fixture state. History nodes stay immutable. Shared prefix ${esc(state.base)}; summary state ${esc(job?.state||'not prepared')}; ${state.summary_calls} summary calls and ${state.source_effects} source tool effects.</desc>
   <defs><marker id="branch-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="${p.accent}"/></marker></defs>
-  <style>text{font-family:Arial,Helvetica,sans-serif;fill:${p.ink}}.title{font-size:15px;font-weight:600}.small{font-size:13px;fill:${p.muted}}.eyebrow{font-size:12px;letter-spacing:1.2px;fill:${p.muted}}rect{stroke:${p.line};stroke-width:1.3}.plain{fill:${p.paper}}.strong,.selected{fill:${p.region};stroke:${p.accent}}.selected{stroke-width:2}.warning{fill:${p.note}}.route{fill:none;stroke:${p.accent};stroke-width:1.4;marker-end:url(#branch-arrow)}</style>
+  <style>text{font-family:'Lab Sans','Lab Sans Fallback',Arial,sans-serif;fill:${p.ink}}.title{font-size:15px;font-weight:600}.small{font-size:13px;fill:${p.muted}}.eyebrow{font-size:12px;letter-spacing:.4px;fill:${p.muted}}rect{stroke:${p.line};stroke-width:1.3}.plain{fill:${p.paper}}.strong,.selected{fill:${p.region};stroke:${p.accent}}.selected{stroke-width:2}.warning{fill:${p.note}}.route{fill:none;stroke:${p.accent};stroke-width:1.4;marker-end:url(#branch-arrow)}</style>
   <rect width="1200" height="830" fill="${p.paper}" stroke="none"/>${parts.join('')}</svg>`;
 }

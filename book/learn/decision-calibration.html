@@ -5,20 +5,20 @@
   <title>Can a stricter router make more mistakes? — Agent Lab</title>
   <meta name="description" content="Predict, adjust a probability gate, and inspect coverage, selective error and calibration.">
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="shared-budget.css"><link rel="stylesheet" href="decision-calibration.css">
+  <link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="lab.css"><link rel="stylesheet" href="decision-calibration.css">
+  <link rel="preload" href="lab-sans.woff2" as="font" type="font/woff2" crossorigin><script>try{if(JSON.parse(localStorage.getItem("agent-lab-theme-v1"))==="dark")document.documentElement.dataset.theme="dark"}catch{}</script>
   <script type="module" src="decision-ui.mjs"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the experiment</a>
-  <header><a href="../index.html">← The Agent Lab</a><span>DECISION MODELS / PROBABILITY AND CONTROL</span></header>
+  <header><a href="../index.html">← The Agent Lab</a><span>Decision models: probability and control</span></header>
   <main id="main">
-    <div class="eyebrow">A SUPPORT ROUTER · A CLOSED ANSWER SPACE · A HOST-OWNED GATE</div>
     <h1>A stricter router.<br>Fewer mistakes?</h1>
     <p class="intro">A high probability can still accompany the wrong answer. Move the acceptance boundary,
       inspect what survives, and separate model probabilities from permission to act.</p>
     <p id="loading" role="status">Loading the authored teaching dataset…</p>
     <section aria-labelledby="predict-title">
-      <h2 id="predict-title">01 / Predict</h2>
+      <h2 id="predict-title">Predict</h2>
       <fieldset id="prediction"><legend>Raise the probability threshold from 0.85 to 0.95.
         Must the error rate among accepted tickets fall?</legend>
         <label><input type="radio" name="guess" value="fall"> Yes — accepting only higher probabilities must lower error.</label>
@@ -30,7 +30,7 @@
     </section>
     <div id="experiment" hidden>
       <section aria-labelledby="experiment-title">
-        <h2 id="experiment-title">02 / Move the policy boundary</h2>
+        <h2 id="experiment-title">Move the policy boundary</h2>
         <div class="decision-controls">
           <label for="threshold">Minimum top probability τ <output id="threshold-value">0.85</output>
             <input id="threshold" type="range" min="0" max="1" step="0.01" value="0.85"></label>
@@ -61,7 +61,7 @@
           <p class="scope">Authored data, not recorded vendor outputs. Tiny counts are shown; no confidence intervals or live-quality claims.</p></div>
       </section>
       <section aria-labelledby="case-title">
-        <h2 id="case-title">03 / Follow one ticket through the gate</h2>
+        <h2 id="case-title">Follow one ticket through the gate</h2>
         <label for="sample">Ticket to inspect<select id="sample"></select></label>
         <blockquote id="ticket"></blockquote><p id="case-evidence" class="scope"></p>
         <figure><div id="flow" class="diagram" tabindex="0" role="region"
@@ -79,7 +79,7 @@
         </details>
       </section>
       <section aria-labelledby="native-title">
-        <h2 id="native-title">04 / Inspect one distribution in three native contracts</h2>
+        <h2 id="native-title">Inspect one distribution in three native contracts</h2>
         <p>These panels reuse the same authored probabilities. Switching provider changes the JSON shape,
           while every metric above stays the same. This is a protocol comparison.</p>
         <label for="provider">Native format<select id="provider"><option value="jev">Jev / TypeSafe</option>
@@ -91,7 +91,7 @@
           not proof of the serving build. Vendor confidence remains separate from the class probabilities used by this gate.</p>
       </section>
       <section class="understand" aria-labelledby="understand-title">
-        <h2 id="understand-title">05 / Explain what changed</h2>
+        <h2 id="understand-title">Explain what changed</h2>
         <div><h3>Stricter gates change the population</h3><p>The denominator is the accepted set.
           A high-confidence error can survive while lower-confidence correct answers leave. Coverage falls;
           selective error can rise on the remaining cases.</p></div>
@@ -102,7 +102,7 @@
         <div><h3>Routing is not authority</h3><p>The probability gate selects a workflow.
           Its tools still require current capabilities, approval and argument checks. An accepted prediction can be wrong.</p></div>
       </section>
-      <section aria-labelledby="debug-title"><h2 id="debug-title">06 / Find the first invalid calculation</h2>
+      <section aria-labelledby="debug-title"><h2 id="debug-title">Find the first invalid calculation</h2>
         <p>Every ticket goes to review. There are zero accepted predictions.</p>
         <div id="debug" class="debug"><button data-line="0">1 · Count accepted = 0 and accepted errors = 0.</button>
           <button data-line="1">2 · Replace the zero denominator with 1.</button>

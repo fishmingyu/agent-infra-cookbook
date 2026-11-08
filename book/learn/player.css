@@ -1,0 +1,566 @@
+/* A film of one run. Its box has a fixed height: playback fills it and never resizes it. */
+.player {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  /* One column no wider than the page: a long line wraps or scrolls inside, never widens the player. */
+  grid-template-columns: minmax(0, 1fr);
+  height: 680px;
+  margin: 0 0 32px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.player[data-bars="2"] {
+  height: 740px;
+}
+.player[data-bars="3"] {
+  height: 798px;
+}
+.player:focus {
+  outline: none;
+}
+.player-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  padding: 16px 20px 0;
+}
+.player-title h2 {
+  margin: 0;
+  font: 600 var(--text-lg) / 1.3 var(--sans);
+  color: var(--ink);
+}
+.player-title p {
+  margin: 2px 0 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.player-count {
+  display: grid;
+  justify-items: end;
+  min-width: 0;
+  text-align: right;
+  flex-shrink: 0;
+}
+.player-count strong {
+  font: 600 var(--text-xl) / 1.15 var(--mono);
+  color: var(--accent);
+}
+.player-count.is-over strong {
+  color: var(--danger);
+}
+.player-count span,
+.player-count small {
+  font-size: var(--text-xs);
+  color: var(--muted);
+  line-height: 1.4;
+}
+/* One line at any width, so a longer detail never changes the head's height. */
+.player-count small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  color: var(--faint);
+}
+
+/* Settings: changing one plays the run again. */
+.player-settings {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 10px 0 0;
+}
+.player-setting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.player-setting code {
+  font: 500 var(--text-xs) / 1 var(--mono);
+  color: var(--ink);
+}
+.player-segmented {
+  display: flex;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.player-segmented button {
+  min-width: 40px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 0;
+  border-left: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--muted);
+  font: 500 var(--text-xs) / 1 var(--mono);
+}
+.player-segmented button:first-child {
+  border-left: 0;
+}
+.player-segmented button:hover {
+  background: var(--hover);
+}
+.player-segmented button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.player-hint {
+  font-size: var(--text-xs);
+  color: var(--faint);
+}
+
+/* Bars: what the run holds after the current event. */
+.player-bars {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px 20px 0;
+}
+.player-bar-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.player-bar-label span {
+  white-space: nowrap;
+}
+.player-bar-label span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.player-bar-label span:last-child {
+  font-family: var(--mono);
+}
+.player-track {
+  position: relative;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.player-segs {
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+.player-seg {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  background: var(--actor-fill);
+  color: var(--series-ink);
+  font: 500 var(--text-xs) / 1 var(--mono);
+  box-shadow: inset -1px 0 0 var(--surface);
+  transition:
+    width 340ms ease,
+    background-color 240ms ease;
+}
+.player-seg.is-growing {
+  color: transparent;
+}
+.player-seg.is-pending {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--actor);
+  background-image: repeating-linear-gradient(135deg, var(--actor-fill) 0 3px, transparent 3px 7px);
+}
+.player-seg.actor-reserve {
+  background: repeating-linear-gradient(135deg, var(--line-strong) 0 3px, transparent 3px 7px);
+  color: var(--muted);
+}
+/* The part of a bar beyond its window: what lands here does not fit. */
+.player-over {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  border-left: 2px solid var(--danger);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--danger) 30%, transparent) 0 3px, transparent 3px 7px);
+  pointer-events: none;
+}
+.player-threshold {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--warn);
+  border-radius: 1px;
+}
+
+.player-seen {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.player-seen .icon,
+.player-row .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--actor-you);
+}
+
+/* Each actor sets the two colours its marks read. */
+.actor-you {
+  --actor: var(--actor-you);
+  --actor-fill: var(--actor-you-fill);
+}
+.actor-loop,
+.actor-runtime {
+  --actor: var(--actor-runtime);
+  --actor-fill: var(--actor-runtime-fill);
+}
+.actor-model {
+  --actor: var(--actor-model);
+  --actor-fill: var(--actor-model-fill);
+}
+.actor-tool {
+  --actor: var(--actor-tool);
+  --actor-fill: var(--actor-tool-fill);
+}
+.actor-session {
+  --actor: var(--actor-session);
+  --actor-fill: var(--actor-session-fill);
+}
+.actor-error {
+  --actor: var(--actor-error);
+  --actor-fill: var(--actor-error-fill);
+}
+
+.player-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 16px;
+  min-height: 0;
+  padding: 12px 20px 14px;
+}
+.player-log-box {
+  position: relative;
+  min-height: 0;
+}
+.player-log {
+  height: 100%;
+  margin: 0;
+  padding: 0 6px 0 0;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+.player-log:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.player-phase {
+  padding: 10px 6px 4px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--muted);
+}
+.player-phase:first-child {
+  padding-top: 0;
+}
+.player-row button {
+  display: grid;
+  /* The tag column fits eight monospace characters, the longest tag a film may use. */
+  grid-template-columns: 76px minmax(0, 1fr) auto 14px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+}
+.player-row button:hover {
+  background: var(--hover);
+}
+.player-row button[aria-current="step"] {
+  background: var(--accent-pale);
+}
+.player-row.is-new {
+  animation: player-in 260ms ease-out;
+}
+@keyframes player-in {
+  from {
+    opacity: 0;
+  }
+}
+.player-chip {
+  justify-self: start;
+  white-space: nowrap;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--actor) 13%, transparent);
+  color: var(--actor);
+  font: 500 var(--text-xs) / 1.2 var(--mono);
+}
+.player-label {
+  font: 400 var(--text-xs) / 1.45 var(--mono);
+  overflow-wrap: anywhere;
+}
+.player-size {
+  font: 400 var(--text-xs) / 1 var(--mono);
+  color: var(--faint);
+}
+.player-row.actor-error .player-label {
+  color: var(--danger);
+}
+.player-row.is-skipped .player-label {
+  color: var(--faint);
+  text-decoration: line-through;
+}
+
+/* Before the run plays, its events show faintly behind the play button. */
+.player-log.is-preview {
+  opacity: 0.38;
+  overflow: hidden;
+}
+.player-start {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.player-start .button {
+  box-shadow: 0 0 0 10px var(--surface);
+}
+.player-start[hidden] {
+  display: none;
+}
+
+/* The panel: what just happened, the line of code that did it, and the point of this phase. */
+.player-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 14px 16px;
+  overflow-y: auto;
+  border-radius: var(--radius);
+  background: var(--sunken);
+}
+.player-panel > * {
+  flex-shrink: 0;
+}
+/* Three lines of note are reserved, so the key point below keeps its place from event to event. */
+.player-now {
+  min-height: calc(var(--text-sm) * 1.5 * 3 + 28px);
+}
+.player-now-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+/* One line: the log row beside it shows the whole label. */
+.player-now-head code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 var(--text-xs) / 1.45 var(--mono);
+  color: var(--ink);
+}
+.player-now p,
+.player-key p {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--muted);
+}
+.player-key p {
+  color: var(--ink);
+}
+.player-code pre {
+  margin: 0;
+  padding: 8px 0;
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.player-code code {
+  display: block;
+  min-width: max-content;
+  font: 400 var(--text-xs) / 1.6 var(--mono);
+}
+.player-line {
+  display: block;
+  padding: 0 8px;
+  color: var(--faint);
+  white-space: pre;
+}
+.player-line.is-current {
+  background: var(--accent-pale);
+  color: var(--accent-ink);
+}
+.player-code a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font: 400 var(--text-xs) / 1.4 var(--mono);
+}
+.player-key .label {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.player-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+}
+.player-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+}
+.player-icon:first-child {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.player-icon:hover {
+  background: var(--hover);
+}
+.player-icon:first-child:hover {
+  background: var(--accent-ink);
+}
+.player-progress {
+  position: relative;
+  flex: 1;
+  height: 22px;
+  cursor: pointer;
+}
+.player-progress::before,
+.player-progress i {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+}
+.player-progress::before {
+  right: 0;
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.player-progress i {
+  background: var(--accent);
+  transition: width 240ms ease;
+}
+.player-progress:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.player-step {
+  min-width: 7ch;
+  text-align: right;
+  font: 400 var(--text-xs) / 1 var(--mono);
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-seg,
+  .player-progress i {
+    transition: none;
+  }
+}
+
+/* A phone stacks the log over the panel; both keep a fixed height. */
+@media (max-width: 720px) {
+  .player,
+  .player[data-bars="2"],
+  .player[data-bars="3"] {
+    height: auto;
+    grid-template-rows: none;
+  }
+  .player-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 14px 14px 0;
+  }
+  .player-count {
+    justify-items: start;
+    text-align: left;
+  }
+  .player-bars {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  /* A setting with long options puts them under its name, and scrolls sideways only if they still do not fit. */
+  .player-setting {
+    flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .player-segmented {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .player-segmented button {
+    flex: none;
+  }
+  .player-hint,
+  .player-seen {
+    display: none;
+  }
+  .player-body {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px 14px;
+  }
+  .player-log-box {
+    height: 300px;
+  }
+  /* On a phone the note and the key point come first; the code scrolls into view below them. */
+  .player-panel {
+    height: 340px;
+  }
+  .player-now {
+    order: 1;
+  }
+  .player-key {
+    order: 2;
+  }
+  .player-code {
+    order: 3;
+  }
+  .player-row button {
+    grid-template-columns: 76px minmax(0, 1fr) auto 14px;
+    gap: 8px;
+  }
+}

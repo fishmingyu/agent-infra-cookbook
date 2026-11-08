@@ -1,70 +1,44 @@
-/* Figure colours follow the page theme; engineering.mjs falls back to the light values in an exported SVG. */
+/* Figure colours read the page's tokens; engineering.mjs falls back to the light values in an exported SVG. */
 :root {
   --fig-bg: var(--surface);
   --fig-ink: var(--ink);
-  --fig-muted: #66705f;
-  --fig-body: #525c4e;
-  --fig-faint: #7f877a;
-  --fig-line: #959d8f;
-  --fig-faint-line: #cfd4c6;
-  --fig-stroke: #cdd2c3;
-  --fig-node: #fffefa;
-  --fig-external: #f2f0ea;
-  --fig-region: #5d6f52;
-  --fig-outside: #8a7a5c;
-  --fig-accent: var(--green);
-  --fig-accent-ink: var(--green-dark);
-  --fig-accent-pale: #eef3e5;
-  --fig-danger: #b0473a;
-  --fig-danger-pale: #fbefeb;
-}
-:root[data-theme="dark"] {
-  --fig-muted: #aab3a3;
-  --fig-body: #c3cbbd;
-  --fig-faint: #828d7b;
-  --fig-line: #84907e;
-  --fig-faint-line: #435045;
-  --fig-stroke: #4f5d4b;
-  --fig-node: #26302a;
-  --fig-external: #2c312a;
-  --fig-region: #b4cd91;
-  --fig-outside: #e5c48a;
-  --fig-accent-pale: #2f3d2a;
-  --fig-danger: #e9a196;
-  --fig-danger-pale: #3a2824;
+  --fig-muted: var(--muted);
+  --fig-body: var(--muted);
+  --fig-faint: var(--faint);
+  --fig-line: var(--wire);
+  --fig-faint-line: var(--line);
+  --fig-stroke: var(--line-strong);
+  --fig-node: var(--surface);
+  --fig-external: var(--sunken);
+  --fig-region: var(--boundary);
+  --fig-outside: var(--warn);
+  --fig-accent: var(--accent);
+  --fig-accent-ink: var(--accent-ink);
+  --fig-accent-pale: var(--accent-pale);
+  --fig-ok: var(--ok);
+  --fig-ok-pale: var(--ok-pale);
+  --fig-danger: var(--danger);
+  --fig-danger-pale: var(--danger-pale);
+  --fig-series-ink: var(--series-ink);
 }
 .visual-scene {
-  margin: 0 0 32px;
+  margin: 0 0 28px;
   border: 1px solid var(--line-strong);
-  border-radius: 10px;
+  border-radius: var(--radius);
   overflow: hidden;
   background: var(--surface);
 }
 .scene-heading {
-  padding: 23px 25px 19px;
+  padding: 16px 20px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
 }
-.scene-eyebrow {
-  display: block;
-  color: var(--muted);
-  font:
-    var(--text-sm)/1.5 ui-monospace,
-    Consolas,
-    monospace;
-  letter-spacing: 1px;
-}
 .scene-heading h2 {
-  font:
-    500 var(--text-lg)/1.4 -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+  font: 600 var(--text-lg) / 1.3 var(--sans);
   color: var(--ink);
-  margin: 7px 0 0;
-  letter-spacing: -0.3px;
+  margin: 0;
 }
 .diagram-actions {
   display: flex;
@@ -76,25 +50,25 @@
   background: transparent;
   border: 1px solid var(--line-strong);
   padding: 9px 11px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   color: var(--ink);
   font-size: var(--text-sm);
   min-height: 35px;
 }
 .diagram-actions button:hover {
-  background: var(--green-pale);
-  border-color: var(--green);
+  background: var(--hover);
+  border-color: var(--accent);
 }
 .engineering-viewport {
   background: var(--fig-bg);
   overflow: auto;
   margin: 0 16px;
-  border-radius: 7px;
+  border-radius: var(--radius);
   scrollbar-color: var(--line-strong) transparent;
   scrollbar-width: thin;
 }
 .engineering-viewport:focus-visible {
-  outline: 2px solid var(--green);
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 .engineering-art {
@@ -104,14 +78,14 @@
   min-width: 900px;
 }
 .diagram-pan-hint {
-  margin: 10px 25px 0;
+  margin: 8px 20px 0;
   color: var(--muted);
   font-size: var(--text-xs);
-  line-height: 1.7;
+  line-height: 1.4;
 }
 .scene-frames {
   display: flex;
-  padding: 0 25px 16px;
+  padding: 0 20px 14px;
   gap: 0;
 }
 .scene-frames button {
@@ -119,76 +93,80 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 12px 10px;
+  gap: 8px;
+  padding: 10px;
   background: transparent;
   border-bottom: 2px solid var(--line);
   color: var(--muted);
   font-size: var(--text-sm);
+  font-weight: 500;
 }
 .scene-frames button span {
-  font:
-    var(--text-xs)/1.4 ui-monospace,
-    monospace;
+  font-size: var(--text-xs);
+  color: var(--faint);
 }
 .scene-frames button[aria-pressed="true"] {
-  border-bottom-color: var(--green);
-  color: var(--green-dark);
-  background: var(--green-pale);
+  border-bottom-color: var(--accent);
+  color: var(--accent-ink);
+  background: var(--accent-pale);
 }
 .scene-caption {
-  padding: 20px 25px 14px;
+  padding: 16px 20px 12px;
   margin: 0;
   color: var(--ink);
-  font-size: var(--text-ui);
-  line-height: 1.85;
+  font-size: var(--text-body);
+  line-height: 1.5;
 }
-.scene-caption > span {
+.scene-caption span {
   display: block;
   font-size: var(--text-xs);
-  letter-spacing: 0.6px;
+  font-weight: 600;
   color: var(--muted);
-  margin-bottom: 6px;
+  margin-bottom: 2px;
 }
 .scene-parts,
 .scene-time {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
-  padding: 0 25px 14px;
+  gap: 6px;
+  padding: 0 20px 12px;
 }
 .scene-parts button,
 .scene-time button {
   border: 1px solid var(--line-strong);
-  border-radius: 5px;
-  font:
-    var(--text-sm)/1.5 ui-monospace,
-    monospace;
-  padding: 7px 10px;
-  min-height: 33px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.4;
+  padding: 6px 10px;
+  min-height: 32px;
   background: transparent;
   color: var(--muted);
 }
 .scene-parts button[aria-pressed="true"],
 .scene-time button[aria-pressed="true"] {
-  background: var(--green-pale);
-  border-color: var(--green);
-  color: var(--green-dark);
+  background: var(--accent-pale);
+  border-color: var(--accent);
+  color: var(--accent-ink);
 }
 .scene-inspection {
-  margin: 0 25px 20px;
-  padding: 14px 17px;
-  background: var(--sidebar);
+  margin: 0 20px 16px;
+  padding: 12px 14px;
+  background: var(--sunken);
+  border-radius: var(--radius-sm);
   color: var(--muted);
-  border-left: 2px solid var(--line-strong);
   font-size: var(--text-sm);
-  line-height: 1.85;
+  line-height: 1.5;
+}
+.scene-caption p,
+.scene-inspection p {
+  margin: 0;
 }
 .scene-inspection strong {
   display: block;
   color: var(--ink);
-  font-weight: 550;
-  margin-bottom: 4px;
+  font-weight: 600;
+  margin-bottom: 2px;
 }
 .scene-time {
   align-items: center;
@@ -199,10 +177,10 @@
   margin-right: 6px;
 }
 .diagram-description {
-  margin: 0 25px 20px;
+  margin: 0 20px 16px;
   color: var(--muted);
   font-size: var(--text-sm);
-  line-height: 1.8;
+  line-height: 1.5;
 }
 .diagram-description summary {
   cursor: pointer;
@@ -211,27 +189,26 @@
   margin: 11px 0;
 }
 .runtime-map {
-  margin-top: 35px;
+  margin-top: 8px;
 }
 .runtime-map-caption {
-  padding: 16px 25px 20px;
+  padding: 12px 20px 16px;
   font-size: var(--text-sm);
   color: var(--muted);
-  line-height: 1.85;
-}
-#live-picture {
-  margin: 0 18px;
+  line-height: 1.5;
 }
 #live-picture .visual-scene {
-  border-radius: 7px;
   margin-bottom: 0;
+  border-width: 1px 0 0;
+  border-color: var(--line);
+  border-radius: 0;
 }
 .scene-run-prompt {
   display: flex;
   gap: 9px;
   font-size: var(--text-sm);
-  line-height: 1.8;
-  padding: 20px;
+  line-height: 1.5;
+  padding: 16px 20px;
   color: var(--muted);
   margin: 0;
 }
@@ -242,26 +219,6 @@
 .lesson-body:has(.visual-scene) {
   display: block;
 }
-.hero {
-  display: block;
-  padding-top: 35px;
-  padding-bottom: 35px;
-}
-.hero-copy {
-  max-width: 850px;
-}
-.hero h1 {
-  font-size: clamp(44px, 4.6vw, 66px);
-  max-width: 780px;
-  margin-bottom: 22px;
-}
-.hero-description {
-  max-width: 660px;
-  font-size: var(--text-body);
-}
-.hero .title-swoosh {
-  display: none;
-}
 #diagram-dialog {
   width: calc(100vw - 32px);
   max-width: 1600px;
@@ -270,11 +227,11 @@
   padding: 0;
   background: var(--paper);
   border: 1px solid var(--line-strong);
-  border-radius: 9px;
+  border-radius: var(--radius);
   color: var(--ink);
 }
 #diagram-dialog::backdrop {
-  background: #050c08c9;
+  background: var(--scrim);
 }
 .diagram-dialog-toolbar {
   display: flex;
@@ -322,19 +279,10 @@
   }
 }
 @media (max-width: 720px) {
-  .hero {
-    padding-top: 28px;
-  }
-  .hero h1 {
-    font-size: 45px;
-  }
   .scene-heading {
     padding: 18px;
     flex-wrap: wrap;
     gap: 12px;
-  }
-  .scene-heading h2 {
-    font-size: var(--text-lg);
   }
   .diagram-actions {
     flex-wrap: wrap;
@@ -355,8 +303,7 @@
     padding: 10px 5px;
   }
   .scene-caption {
-    padding: 17px 18px;
-    font-size: var(--text-ui);
+    padding: 14px 18px 10px;
   }
   .scene-parts,
   .scene-time {
@@ -371,9 +318,6 @@
     margin-left: 18px;
     margin-right: 18px;
   }
-  #live-picture {
-    margin: 0 10px;
-  }
   .runtime-map-caption {
     padding: 16px 18px;
   }
@@ -383,7 +327,7 @@
     gap: 10px;
   }
   .diagram-dialog-toolbar h2 {
-    font-size: var(--text-ui);
+    font-size: var(--text-sm);
   }
   .diagram-dialog-content {
     height: calc(100% - 115px);

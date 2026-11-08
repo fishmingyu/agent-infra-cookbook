@@ -2,19 +2,19 @@
   <title id="title">Save a native decision response before observation, validation and cancellation can stop its caller</title>
   <desc id="desc">Immutable admission precedes native HTTP. A complete body returned by transport is captured with its hash before independent usage and outcome callbacks. Only validated results are reusable. After stopping an interrupted owner, parse a saved body without another request. Missing responses require original/current replay consent and bounded attempts, otherwise hold uncertainty. Cancellation stays closed; host policy and tool authority remain separate.</desc>
   <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#52674b"/></marker>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#4a5261"/></marker>
     <style>
-      text{font:16px Inter,system-ui,sans-serif;fill:#28312a}.small{font-size:13px;fill:#66705f}.label{font-size:12px;letter-spacing:1.2px;fill:#66705f}
-      .node{fill:#fffefa;stroke:#a8b39f;stroke-width:1.5}.commit{fill:#edf2e8;stroke:#52674b;stroke-width:1.5}
-      .route{fill:none;stroke:#52674b;stroke-width:1.6;marker-end:url(#arrow)}.recovery{stroke-dasharray:5 5}
-      .hold{fill:#f8efe4;stroke:#d6b99d}.divider{stroke:#d4dacd;stroke-dasharray:4 6}
+      text{font:16px Inter,system-ui,sans-serif;fill:#14171c}.small{font-size:13px;fill:#4a5261}.label{font-size:12px;letter-spacing:1.2px;fill:#4a5261}
+      .node{fill:#ffffff;stroke:#8a93a1;stroke-width:1.5}.commit{fill:#f4f5f7;stroke:#4a5261;stroke-width:1.5}
+      .route{fill:none;stroke:#4a5261;stroke-width:1.6;marker-end:url(#arrow)}.recovery{stroke-dasharray:5 5}
+      .hold{fill:#fbf0da;stroke:#8a5300}.divider{stroke:#c6ccd5;stroke-dasharray:4 6}
     </style>
   </defs>
-  <rect width="1280" height="920" fill="#fffefa"/>
+  <rect width="1280" height="920" fill="#ffffff"/>
   <text class="label" x="35" y="40">NATIVE DECISIONS / A RECEIVED RESPONSE IS A DURABLE BOUNDARY</text>
   <text x="35" y="82" style="font-size:29px;font-weight:600">The response arrived. Must the model run again?</text>
   <text class="small" x="35" y="113">Capture and observation are tried independently. A known body, validated result and action grant are separate facts.</text>
-  <path d="M35 137H1245" stroke="#cdd2c3"/>
+  <path d="M35 137H1245" stroke="#c6ccd5"/>
   <text class="label" x="35" y="165">NATIVE HTTP · OUTSIDE SQLITE</text>
   <text class="label" x="450" y="165">DECISION JOURNAL · ONE FILE</text>
   <text class="label" x="920" y="165">ACCOUNTING / REQUEST EVIDENCE</text>
