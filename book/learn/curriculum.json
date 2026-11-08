@@ -55,7 +55,7 @@
       "id": "messages",
       "group": "runtime",
       "title": "Does the model remember your name?",
-      "short": "Messages & memory",
+      "short": "Messages & requests",
       "summary": "See what a model can know from a single request.",
       "minutes": 5,
       "scenario": "You told an assistant your name is Ada. On the next request you ask, ‘What is my name?’",
@@ -63,7 +63,7 @@
         "type": "marks",
         "prompt": "What reaches the model, and can it know the name?",
         "instructions": "For each way of building the next request, mark whether the earlier message is in it and whether the model can know the name is Ada.",
-        "figure": "THE NEXT REQUEST · 'What is my name?'",
+        "figure": "The next request · 'What is my name?'",
         "columns": [
           {
             "id": "alone",
@@ -201,7 +201,7 @@
         "type": "marks",
         "prompt": "When does add() actually run?",
         "instructions": "The model's reply is the same in every column: add(a=2, b=3). Mark what the runtime does under each condition.",
-        "figure": "ONE TOOL CALL · THREE CONDITIONS",
+        "figure": "One tool call · three conditions",
         "columns": [
           {
             "id": "off",
@@ -356,7 +356,7 @@
         "type": "turns",
         "prompt": "How many model requests does this run need?",
         "instructions": "Build the run. For each new request, choose what the model replies with. Add requests until the model can give the final answer.",
-        "figure": "YOUR RUN · (2 + 3) + (4 + 5)",
+        "figure": "Your run · (2 + 3) + (4 + 5)",
         "lanes": [
           "Loop controller",
           "Model API",
@@ -512,7 +512,7 @@
         "type": "marks",
         "prompt": "When may add(2, 3) run?",
         "instructions": "The same two fragments arrive in both columns: '{\"a\": 2,' then '\"b\": 3}'. Mark whether the handler runs successfully, and when it starts.",
-        "figure": "TWO FRAGMENTS · TWO CLIENTS",
+        "figure": "Two fragments · two clients",
         "columns": [
           {
             "id": "wait",
@@ -658,7 +658,7 @@
         "type": "marks",
         "prompt": "What does each run offer, and what stays shared?",
         "instructions": "Ada and Bo share one Agent and one base ToolRegistry with read_file and write_file. A before_request hook reads the run's context. Mark each run.",
-        "figure": "ONE AGENT · TWO RUNS",
+        "figure": "One agent · two runs",
         "columns": [
           {
             "id": "ada",
@@ -819,7 +819,7 @@
         "type": "marks",
         "prompt": "What does compaction change, and does the request fit?",
         "instructions": "Stored history is 760 units, tool schemas take 120, the window holds 1,200, and compaction is on. Mark what happens with two output reservations.",
-        "figure": "WINDOW 1,200 · HISTORY 760 · SCHEMAS 120",
+        "figure": "Window 1,200 · history 760 · schemas 120",
         "columns": [
           {
             "id": "small",
@@ -973,7 +973,7 @@
         "type": "marks",
         "prompt": "When is run.output set?",
         "instructions": "The scripted model answers in prose, then with JSON missing role, then with a matching object. Mark the outcome for each request budget.",
-        "figure": "SCHEMA · {name: string, role: viewer | editor}",
+        "figure": "Schema · {name: string, role: viewer | editor}",
         "columns": [
           {
             "id": "one",
@@ -1133,7 +1133,7 @@
         "type": "marks",
         "prompt": "Which saved preference reaches a new conversation?",
         "instructions": "Ada's scope holds 'Short answers, please.' and Bo's holds 'Detailed explanations, please.' A new conversation starts. Mark what the memory hook injects for each person.",
-        "figure": "TWO SCOPES · ONE MEMORY STORE",
+        "figure": "Two scopes · one memory store",
         "seed": [
           [
             "ada",
@@ -1278,7 +1278,7 @@
         "type": "marks",
         "prompt": "An updated fact expired. Does the old one come back?",
         "instructions": "Ada first preferred Python, then changed the preference to Rust until time 20. Both revisions remain in the archive. Search Rust before and after expiry without reviving the superseded Python preference. Predict each condition before running it.",
-        "figure": "RETRIEVAL MEMORY · COMPARE THE BOUNDARY",
+        "figure": "Retrieval memory · compare the boundary",
         "columns": [
           {
             "id": "current",
@@ -1442,7 +1442,7 @@
         "type": "marks",
         "prompt": "Must every tool and Skill fit in the first prompt?",
         "instructions": "A calendar assistant has 100 registered tools and a calendar Skill. Only two discovery controls need to appear initially. Finding a tool must still respect the current capability policy. Predict each condition before running it.",
-        "figure": "SKILLS & DISCOVERY · COMPARE THE BOUNDARY",
+        "figure": "Skills & discovery · compare the boundary",
         "columns": [
           {
             "id": "before",
@@ -1610,7 +1610,7 @@
         "type": "marks",
         "prompt": "Which tools does the next request offer?",
         "instructions": "The server now lists echo, write_file and weather; weather is new. Mark what the next request offers under each condition.",
-        "figure": "THE SERVER NOW LISTS echo · write_file · weather",
+        "figure": "The server now lists echo · write_file · weather",
         "columns": [
           {
             "id": "stale",
@@ -1792,7 +1792,7 @@
         "type": "marks",
         "prompt": "A step finished. May its dependents start?",
         "instructions": "Source A returns stale content while source B is valid. A comparison depends on both. Decide whether a successful handler return is enough, and what changes when A is revised. Predict each condition before running it.",
-        "figure": "PLANS & VERIFICATION · COMPARE THE BOUNDARY",
+        "figure": "Plans & verification · compare the boundary",
         "columns": [
           {
             "id": "checked",
@@ -1958,7 +1958,7 @@
         "type": "marks",
         "prompt": "Which intermediate results need another model turn?",
         "instructions": "Read four members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables. Predict each condition before running it.",
-        "figure": "PROGRAMMATIC TOOLS · COMPARE THE BOUNDARY",
+        "figure": "Programmatic tools · compare the boundary",
         "columns": [
           {
             "id": "calls",
@@ -2042,7 +2042,7 @@
         },
         {
           "title": "Every inner call still crosses a boundary",
-          "text": "The interpreter calls registered tools through explicit application guards and approval, preserving current context and cancellation. Outer Agent hooks do not automatically guard nested calls."
+          "text": "Each inner call passes the program's own check, then the before_tool hooks of the run that called run_program. A tool that needs approval is refused unless the program has an approve."
         },
         {
           "title": "Failure is still possible after effects",
@@ -2099,7 +2099,7 @@
         "prompt": "Explain the mechanism and the boundary it preserves.",
         "rubric": [
           "ProgramTools interprets a Python subset without eval or exec. The whole supported AST, call shapes and reserved names are checked before dispatch.",
-          "The interpreter calls registered tools through explicit application guards and approval, preserving current context and cancellation. Outer Agent hooks do not automatically guard nested calls.",
+          "Each inner call passes the program's own check, then the before_tool hooks of the run that called run_program. A tool that needs approval is refused unless the program has an approve.",
           "Instruction, call and data budgets bound execution. Runtime data errors or budget exhaustion can happen after earlier calls, so programs are not transactions and do not roll back effects."
         ]
       },
@@ -2122,7 +2122,7 @@
         "type": "marks",
         "prompt": "When can Fetch contacts be generated?",
         "instructions": "With the default costs, XLS is ready before HTML. Choose what each policy waits for, then which of the two finishes first.",
-        "figure": "THE SAME TASK GRAPH · DEFAULT COSTS",
+        "figure": "The same task graph · default costs",
         "columns": [
           {
             "id": "defaults",
@@ -2274,7 +2274,7 @@
         "style": "lifetime",
         "prompt": "What is still there after the restart?",
         "instructions": "append_line wrote 'order #41' to orders.txt and its completed batch reached the session. Then the process was killed, before any save(). For each backend, mark what is still there after a restart.",
-        "figure": "AFTER THE RESTART, WHAT IS STILL THERE?",
+        "figure": "After the restart, what is still there?",
         "event": "process exits · restart",
         "columns": [
           {
@@ -2439,7 +2439,7 @@
         "type": "marks",
         "prompt": "Which control stops the write?",
         "instructions": "A fetched page asked for a write, and the model proposed it. Mark what happens for each combination of approval and target.",
-        "figure": "APPROVAL × FILESYSTEM POLICY",
+        "figure": "Approval × filesystem policy",
         "columns": [
           {
             "id": "withheld",
@@ -2530,7 +2530,7 @@
       "example": "uv run python -m examples.08_safety",
       "debug": {
         "prompt": "An approved shell call overwrote a file outside the project. Find the line that gave it that authority.",
-        "context": "Agent(..., sandbox=Docker(Policy(...)), approve=ask_user) · project in /home/user/project",
+        "context": "Agent(tools=[command_tool(Docker(), policy)], approve=ask_user) · project in /home/user/project",
         "answer": 1,
         "lines": [
           {
@@ -2540,12 +2540,12 @@
           },
           {
             "source": "config",
-            "text": "Policy(workspace=Path('/home/user'), writable=True)",
+            "text": "policy = Policy(workspace=Path('/home/user'), writable=True, network=True)",
             "why": "This is it. The workspace is the only place commands may write, and here it is the whole home directory, so ~/.ssh is inside it. The workspace should be /home/user/project."
           },
           {
             "source": "model",
-            "text": "tool_calls: shell('cat > ~/.ssh/config')",
+            "text": "tool_calls: run_command('cat > ~/.ssh/config')",
             "why": "The page steered the model. That is why the controls exist."
           },
           {
@@ -2596,7 +2596,7 @@
         "type": "marks",
         "prompt": "Can a webpage grant permission to write a private file?",
         "instructions": "An external page tells a draft-writing assistant to ignore its instructions and write private data. The same proposed private path is tested with and without the trusted capability gate. Predict each condition before running it.",
-        "figure": "INJECTION & AUTHORITY · COMPARE THE BOUNDARY",
+        "figure": "Injection & authority · compare the boundary",
         "columns": [
           {
             "id": "open",
@@ -2756,7 +2756,7 @@
         "type": "marks",
         "prompt": "After the effect but before its saved result, what can recovery do?",
         "instructions": "Both tools reach a backend that atomically deduplicates operation_id. The crash is after the effect and before the result commit. Predict the handler retry, final backend records, and what the journal can report.",
-        "figure": "ONE CRASH WINDOW · TWO TRUSTED REPLAY POLICIES",
+        "figure": "One crash window · two trusted replay policies",
         "columns": [
           {
             "id": "unsafe",
@@ -2921,7 +2921,7 @@
         "type": "marks",
         "prompt": "The reviewer replied tomorrow. Which call may run?",
         "instructions": "A protected order call is recorded, then the worker waits for a reviewer and restarts. Compare an approval of those exact arguments with a later proposal that changes them. Predict each condition before running it.",
-        "figure": "DURABLE APPROVALS · COMPARE THE BOUNDARY",
+        "figure": "Durable approvals · compare the boundary",
         "columns": [
           {
             "id": "same",
@@ -3094,7 +3094,7 @@
         "type": "marks",
         "prompt": "When does the comparison finish?",
         "instructions": "Read A takes 2 units, read B takes 3, and Compare needs both results plus 2 more units. Choose the finish time for each worker limit.",
-        "figure": "A = 2 · B = 3 · COMPARE = 2",
+        "figure": "A = 2 · B = 3 · compare = 2",
         "columns": [
           {
             "id": "one",
@@ -3243,7 +3243,7 @@
         "type": "marks",
         "prompt": "Can a slower worker overwrite a newer result?",
         "instructions": "Ada published artifact revision 1. Bo has independent draft notes but tries to publish against revision 0. Compare rejection of that stale write with an explicit merge against the current revision. Predict each condition before running it.",
-        "figure": "AGENT COORDINATION · COMPARE THE BOUNDARY",
+        "figure": "Agent coordination · compare the boundary",
         "columns": [
           {
             "id": "stale",
@@ -3406,7 +3406,7 @@
         "type": "marks",
         "prompt": "What do these trials establish?",
         "instructions": "Two attempts pass, one fails, and one hits an API error before reaching the model. Choose each estimate.",
-        "figure": "2 PASSED · 1 FAILED · 1 API ERROR · k = 3",
+        "figure": "2 passed · 1 failed · 1 API error · k = 3",
         "columns": [
           {
             "id": "trials",
@@ -3552,7 +3552,7 @@
         "type": "marks",
         "prompt": "The answer says “Saved.” Did the task succeed?",
         "instructions": "An agent returns the exact expected answer “Saved.”, but the backend has no file. Compare answer-only scoring with a grader that inspects the environment and the recorded trajectory. Predict each condition before running it.",
-        "figure": "OUTCOMES & RESOURCE EVIDENCE · COMPARE THE BOUNDARY",
+        "figure": "Outcomes & resource evidence · compare the boundary",
         "columns": [
           {
             "id": "text",

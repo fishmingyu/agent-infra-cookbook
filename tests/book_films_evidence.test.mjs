@@ -1,0 +1,183 @@
+// The collaboration and evidence films keep the contracts of agent/ext/subagents.py, coordination.py and evals.py.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { events } from "../book/learn/films.mjs";
+
+const sum = (segments) => segments.reduce((total, s) => total + s.size, 0);
+const labels = (segments) => segments.map((s) => s.label);
+
+test("the subagents film never runs more children than max_running and starts the comparison after both reads", () => {
+  const finish = {};
+  for (const maxRunning of [1, 2, 4]) {
+    const run = events("subagents", { maxRunning }).events;
+    for (const e of run) {
+      const inFlight = [...e.bars.one, ...e.bars.two].filter((s) => s.actor === "tool" && s.pending).length;
+      assert.ok(inFlight <= maxRunning, `${maxRunning}: ${e.label} has ${inFlight} children running`);
+    }
+    // The comparison is the parent's own request; it starts only once neither read is in flight.
+    const compare = run.findIndex((e) => e.bars.parent.some((s) => s.label === "compare"));
+    assert.ok(compare > 0);
+    assert.ok([...run[compare].bars.one, ...run[compare].bars.two].every((s) => !s.pending));
+    assert.equal(sum(run[compare].bars.parent) - 2, Math.max(sum(run[compare].bars.one), sum(run[compare].bars.two)));
+    // Each child is reported exactly once: by wait_agent or by a notice before the next request.
+    for (const id of ["agent-1", "agent-2"]) {
+      const reports = run.filter(
+        (e) => e.label === `wait_agent → ${id} completed · reported` || e.label === `inbox → [Subagent finished] ${id}`,
+      );
+      assert.equal(reports.length, 1, `${maxRunning}: ${id} reported once`);
+    }
+    assert.equal(run.at(-1).counter.detail, `0 of ${maxRunning} running · 2 reported`);
+    finish[maxRunning] = run.at(-1).counter.value;
+  }
+  // More slots than independent reads remove no dependency.
+  assert.deepEqual(finish, { 1: "t = 7", 2: "t = 5", 4: "t = 5" });
+});
+
+test("the subagents film reports an unwaited child as a notice and refuses a spawn beyond the limit", () => {
+  const two = events("subagents", { maxRunning: 2 }).events;
+  const notice = two.findIndex((e) => e.label.startsWith("inbox → [Subagent finished]"));
+  assert.ok(notice > 0);
+  assert.equal(two[notice].label, "inbox → [Subagent finished] agent-1");
+  assert.ok(two[notice + 1].label.startsWith("request #3"), "the notice is committed before the next request");
+  // agent-1 stopped while the parent waited for agent-2, and was not reported then.
+  const stopped = two.findIndex((e) => e.label.startsWith("completed at t=2"));
+  assert.ok(stopped > 0 && stopped < notice);
+  assert.equal(two[stopped].counter.detail.endsWith("0 reported"), true);
+  assert.ok(!two.some((e) => e.actor === "error"));
+
+  const one = events("subagents", { maxRunning: 1 }).events;
+  const refused = one.findIndex((e) => e.actor === "error");
+  assert.match(one[refused].label, /^ValueError: 1 subagents are already running/);
+  assert.equal(one[refused].bars.two.length, 0, "the refused child never starts");
+  // agent-2 starts only when agent-1 has stopped, at t=2.
+  const second = one.find((e) => e.label === "0 running < 1 → start agent-2");
+  assert.deepEqual(labels(second.bars.two), ["not started", "read requests"]);
+  assert.equal(second.bars.two[0].size, 2);
+  assert.ok(!one.some((e) => e.label.startsWith("inbox → [Subagent")), "wait_agent reported both children");
+
+  const four = events("subagents", { maxRunning: 4 }).events;
+  assert.deepEqual(
+    four.filter((e) => e.skipped).map((e) => e.label),
+    ["spawn the comparison now · it has no inputs"],
+  );
+});
+
+test("the coordination film lets no stale write change the artifact or the task", () => {
+  for (const publish of ["merge", "refuse"]) {
+    const run = events("coordination", { publish }).events;
+    // A published section never disappears.
+    for (let i = 1; i < run.length; i++) {
+      const now = labels(run[i].bars.report);
+      for (const section of labels(run[i - 1].bars.report)) assert.ok(now.includes(section), run[i].label);
+    }
+    const stale = run.findIndex((e) => e.label === 'publish_task("appendix", 1, "report", 0, …)');
+    const conflict = run.findIndex((e) => e.label === "ValueError: artifact conflict");
+    assert.ok(stale > 0 && conflict > stale);
+    // Neither the artifact nor the task moved between the attempt and the refusal.
+    for (let i = stale; i <= conflict + 1; i++) {
+      assert.deepEqual(run[i].bars, run[stale - 1].bars, run[i].label);
+      assert.equal(run[i].counter.value, "report r1");
+    }
+    assert.ok(run[conflict].counter.detail.includes("appendix running"));
+  }
+  const merged = events("coordination", { publish: "merge" }).events;
+  assert.equal(merged.at(-1).counter.value, "report r2");
+  assert.deepEqual(labels(merged.at(-1).bars.report), ["intro · ada", "appendix · bo"]);
+  assert.ok(merged.at(-1).bars.board.every((s) => !s.pending));
+  // The merge publishes against the current revision with the same claim.
+  assert.ok(merged.some((e) => e.label === 'publish_task("appendix", 1, "report", 1, …)'));
+  // Mail stays readable until its recipient acknowledges it.
+  const read = merged.findIndex((e) => e.label.startsWith("read_mail()"));
+  const ack = merged.findIndex((e) => e.label.startsWith("ack_mail(1)"));
+  assert.ok(read > 0 && ack > read);
+  assert.equal(merged[read].counter.detail, "1 unacknowledged message for ada");
+  assert.notEqual(merged[ack].counter.detail, merged[read].counter.detail);
+
+  const refused = events("coordination", { publish: "refuse" }).events;
+  assert.equal(refused.at(-1).counter.value, "report r1");
+  assert.deepEqual(labels(refused.at(-1).bars.report), ["intro · ada"]);
+  assert.ok(refused.at(-1).bars.board.find((s) => s.task === "appendix").pending, "Bo keeps his claim");
+});
+
+test("the coordination film shows the lost update a missing revision check allows", () => {
+  const run = events("coordination", { publish: "unchecked" }).events;
+  assert.ok(!run.some((e) => e.label.startsWith("ValueError")));
+  assert.deepEqual(
+    run.filter((e) => e.skipped).map((e) => e.line),
+    [3],
+    "the skipped event is the base_revision comparison",
+  );
+  const end = run.at(-1);
+  assert.deepEqual(labels(end.bars.report), ["appendix · bo"]);
+  assert.equal(end.counter.value, "report r1", "the revision does not even advance");
+  assert.equal(end.counter.over, true);
+  assert.equal(end.actor, "error");
+  assert.ok(end.bars.board.every((s) => !s.pending), "the board says both tasks are done");
+});
+
+test("the eval film leaves errors out of the denominator and scores budget exhaustion", () => {
+  const scoredOutcomes = (e) => labels(e.bars.scored);
+  const api = events("eval", { trial4: "api" }).events;
+  for (const e of api) {
+    assert.ok(!scoredOutcomes(e).includes("error"), e.label);
+    const errors = e.bars.recorded.filter((s) => s.label === "error").length;
+    const settled = e.bars.recorded.filter((s) => !s.pending).length;
+    assert.equal(e.bars.scored.length, settled - errors, e.label);
+  }
+  // Every trial starts from an empty session of its own.
+  assert.equal(api.filter((e) => e.label.startsWith("JSONSession() · empty")).length, 4);
+  // The connection error moves neither count of the pass rate.
+  const error = api.findIndex((e) => e.label === 'outcome = "error" · not scored');
+  assert.equal(api[error].counter.value, api[error - 1].counter.value);
+  assert.equal(api[error].counter.value, "2 / 3");
+  assert.deepEqual(
+    api.filter((e) => e.skipped).map((e) => e.label),
+    ["count the error as failed → 2 / 4 = 0.50"],
+  );
+  const shown = api.filter((e) => /^pass[@^]/.test(e.label)).map((e) => e.label);
+  assert.deepEqual(shown, [
+    "pass@1 = pass_at_k(3, 2, 1) = 0.67",
+    "pass@3 = pass_at_k(3, 2, 3) = 1.00",
+    "pass^3 = pass_hat_k(3, 2, 3) = 0.00",
+  ]);
+
+  const budget = events("eval", { trial4: "budget" }).events;
+  assert.ok(budget.some((e) => e.actor === "error" && e.label === "MaxTurnsExceeded(5)"));
+  assert.equal(budget.at(-1).counter.value, "2 / 4");
+  assert.ok(scoredOutcomes(budget.at(-1)).includes("budget"));
+  assert.ok(!budget.some((e) => e.skipped));
+
+  const passed = events("eval", { trial4: "pass" }).events;
+  assert.equal(passed.at(-1).counter.value, "3 / 4");
+  assert.ok(passed.some((e) => e.label === "pass^3 = pass_hat_k(4, 3, 3) = 0.25"));
+});
+
+test("the trajectory film keeps the failed call on the record and never passes an effect it could not observe", () => {
+  const outcomes = {};
+  for (const grading of ["none", "backend", "down"]) {
+    const run = events("trajectory", { grading }).events;
+    // The answer string matches in every setting.
+    assert.ok(run.some((e) => e.label === 'check_answer("Saved.") → [] · passed'));
+    // The failed save is on Run.audit whatever the grader reads.
+    assert.ok(labels(run.at(-1).bars.evidence).includes("save failed"));
+    // Each request fits the budget: reported usage, the estimated input and the reserved output.
+    for (const e of run.filter((e) => e.tag === "Budget")) assert.ok(sum(e.bars.budget) <= 1000, e.label);
+    assert.ok(run.at(-1).bars.budget.every((s) => s.actor === "session"), "only reported usage remains");
+    assert.equal(sum(run.at(-1).bars.budget), 394);
+    outcomes[grading] = run.at(-1).counter.value;
+    if (grading === "none") {
+      assert.deepEqual(
+        run.filter((e) => e.skipped).map((e) => e.line),
+        [4, 5],
+        "observe and grade never run",
+      );
+      assert.ok(!labels(run.at(-1).bars.evidence).includes("saved: false"));
+    }
+  }
+  // Only answer-only grading passes; a grader that raises turns the pass into an error, never a pass.
+  assert.deepEqual(outcomes, { none: "passed", backend: "failed", down: "error" });
+  const down = events("trajectory", { grading: "down" }).events;
+  const raised = down.findIndex((e) => e.label.startsWith("observe() → ConnectionError"));
+  assert.equal(down[raised - 1].counter.value, "passed");
+  assert.equal(down[raised + 1].counter.value, "error");
+});

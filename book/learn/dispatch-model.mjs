@@ -65,12 +65,12 @@ export function chooseDispatchAction(fixture, caseId, nodeId, action) {
 }
 
 const styles = `<style>
-text{font:16px Inter,system-ui,sans-serif;fill:var(--ink,#28312a)}
-.small{font-size:13px;fill:var(--muted,#66705f)}.label{font-size:12px;letter-spacing:1px}
-.node{fill:var(--paper,#fffefa);stroke:var(--stroke,#cdd2c3);stroke-width:1.5}
-.region{fill:var(--region,#eef1e8)}.good{fill:var(--accent,#47623b)}.bad{fill:var(--danger,#b0473a)}
-.route{fill:none;stroke:var(--muted,#66705f);stroke-width:1.5;marker-end:url(#dispatch-arrow)}
-.known{fill:var(--accent,#47623b);stroke:var(--accent,#47623b)}.empty{fill:var(--paper,#fffefa);stroke:var(--stroke,#cdd2c3)}
+text{font:16px "Lab Sans","Lab Sans Fallback",Arial,sans-serif;fill:var(--ink,#14171c)}
+.small{font-size:13px;fill:var(--muted,#4a5261)}.label{font-size:12px;letter-spacing:1px}
+.node{fill:var(--paper,#ffffff);stroke:var(--stroke,#c6ccd5);stroke-width:1.5}
+.region{fill:var(--region,#f4f5f7)}.good{fill:var(--accent,#1a4fc4)}.bad{fill:var(--danger,#b3261e)}
+.route{fill:none;stroke:var(--muted,#4a5261);stroke-width:1.5;marker-end:url(#dispatch-arrow)}
+.known{fill:var(--accent,#1a4fc4);stroke:var(--accent,#1a4fc4)}.empty{fill:var(--paper,#ffffff);stroke:var(--stroke,#c6ccd5)}
 </style>`;
 
 export function dispatchFigure(state) {
@@ -82,8 +82,8 @@ export function dispatchFigure(state) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="740" viewBox="0 0 1280 740" role="img" aria-labelledby="dispatch-title dispatch-desc">
   <title id="dispatch-title">Three journals separate worker capacity, publication authority and child execution</title>
   <desc id="dispatch-desc">Clock ${state.clock}. ${state.held} of ${state.capacity} worker slots held. Source A ${escape(source.status)}, fixture source request starts ${state.source_starts}. ${state.owner_alive ? 'The controlled old invocation is still running.' : 'No controlled invocation is running.'} Comparison ${escape(readiness)}. Billing usage is unmeasured.</desc>
-  <defs><marker id="dispatch-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--muted,#66705f)"/></marker></defs>${styles}
-  <rect width="1280" height="740" fill="var(--paper,#fffefa)"/>
+  <defs><marker id="dispatch-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--muted,#4a5261)"/></marker></defs>${styles}
+  <rect width="1280" height="740" fill="var(--paper,#ffffff)"/>
   <text class="label" x="30" y="32">THREE JOURNALS · ONE DECLARED WORKER SLOT</text>
   <text class="small" x="30" y="58">Clock ${state.clock} · reopening count ${state.host_opens} · request starts count fixture invocations, not billed tokens</text>
   <rect class="node" x="30" y="92" width="370" height="295" rx="7"/>
@@ -120,7 +120,7 @@ export function dispatchFigure(state) {
   <path class="route" d="M290 523H322V588H846V536H875"/>
   <path class="route" d="M655 510H875"/>
   <text class="label" x="30" y="628">COMMITTED FACTS FOR THE CURRENT SOURCE DISPATCH</text>
-  <path d="M95 655H1180" stroke="var(--stroke,#cdd2c3)"/>
+  <path d="M95 655H1180" stroke="var(--stroke,#c6ccd5)"/>
   ${phases.map((label,i)=>`<circle class="${facts[i]?'known':'empty'}" cx="${95+i*155}" cy="655" r="7"/>
     <text class="small" x="${95+i*155}" y="687" text-anchor="middle">${label}</text>`).join('')}
   <text class="small" x="30" y="725">Filled markers record facts, not elapsed time or permission. Retiring a slot does not manufacture task success.</text>

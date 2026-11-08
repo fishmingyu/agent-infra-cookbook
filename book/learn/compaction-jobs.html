@@ -4,16 +4,18 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The summary finished. What survived? · The Agent Lab</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="shared-budget.css"><link rel="stylesheet" href="response-records.css">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="lab.css"><link rel="stylesheet" href="response-records.css">
+<link rel="preload" href="lab-sans.woff2" as="font" type="font/woff2" crossorigin><script>try{if(JSON.parse(localStorage.getItem("agent-lab-theme-v1"))==="dark")document.documentElement.dataset.theme="dark"}catch{}</script>
 <style>.compaction-figure svg{min-width:1120px}</style>
 <script type="module" src="compaction-jobs-ui.mjs"></script>
 </head>
 <body>
-<main class="budget-app">
-<header><a href="../index.html">← The Agent Lab</a><p class="eyebrow">BACKGROUND SUMMARIES / SOURCE OWNERSHIP / RECOVERY</p>
+<a class="skip" href="#main">Skip to the experiment</a>
+<header><a href="../index.html">← The Agent Lab</a><span>Background summaries: source ownership, recovery</span></header>
+<main id="main" class="budget-app">
 <h1>The summary finished.<br>What survived?</h1>
 <p class="intro">Your assistant keeps answering while a summary runs. The summary is written back, then the process
-loses its final checkpoint. Predict which work can continue, and follow the source, job and model evidence.</p></header>
+loses its final checkpoint. Predict which work can continue, and follow the source, job and model evidence.</p>
 <section class="control-panel" aria-label="Predict and inspect">
 <label for="scenario">Change the recovery condition</label><select id="scenario" disabled></select>
 <fieldset id="prediction" disabled><legend id="decision-question">Loading the runtime record…</legend>

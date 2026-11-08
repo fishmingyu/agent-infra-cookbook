@@ -6,10 +6,9 @@ const wrap=(value,n=145)=>{
     lines[lines.length-1]+=(lines.at(-1)?' ':'')+word;
   }return lines;
 };
-export function treeFigure(state,{dark=false}={}){
+export function treeFigure(state){
   if(state.members.length>3||state.members.some(n=>n.depth>2))throw new Error('This authored figure requires its reviewer/checker fixture topology.');
-  const p=dark?{paper:'#20241f',ink:'#e8ebe2',muted:'#b4bca9',line:'#6b795f',region:'#303b2c',accent:'#b8ce9e',note:'#493c2e',reply:'#d5ba91'}
-    :{paper:'#fffefa',ink:'#28312a',muted:'#66705f',line:'#8b9b7d',region:'#eef1e8',accent:'#47623b',note:'#f8eee4',reply:'#99754c'};
+  const p={paper:'var(--paper,#ffffff)',ink:'var(--ink,#14171c)',muted:'var(--muted,#4a5261)',line:'var(--line-strong,#c6ccd5)',region:'var(--sunken,#f4f5f7)',accent:'var(--accent,#1a4fc4)',note:'var(--warn-pale,#fbf0da)',reply:'var(--warn,#8a5300)'};
   const parts=[];
   const text=(x,y,value,kind='small')=>`<text x="${x}" y="${y}" class="${kind}">${esc(value)}</text>`;
   const card=(x,y,w,h,title,lines=[],kind='plain')=>{
@@ -74,6 +73,6 @@ export function treeFigure(state,{dark=false}={}){
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="970" viewBox="0 0 1200 970" role="img" aria-labelledby="tree-title tree-desc">
   <title id="tree-title">${esc(state.case_title)}</title><desc id="tree-desc">${esc(state.action+'. '+state.explanation)}</desc>
   <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="${p.line}"/></marker><marker id="reply-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="${p.reply}"/></marker></defs>
-  <style>text{font:14px Arial,sans-serif;fill:${p.ink}}.title{font-weight:600}.small{font-size:13px;fill:${p.muted}}.eyebrow{font-size:11px;letter-spacing:1px;fill:${p.muted}}rect{fill:${p.paper};stroke:${p.line}}rect.strong{fill:${p.region};stroke:${p.accent}}rect.warning{fill:${p.note}}.route{fill:none;stroke:${p.line};stroke-width:1.3;marker-end:url(#arrow)}.reply{stroke:${p.reply};stroke-dasharray:4 4;marker-end:url(#reply-arrow)}</style>
+  <style>text{font:14px "Lab Sans","Lab Sans Fallback",Arial,sans-serif;fill:${p.ink}}.title{font-weight:600}.small{font-size:13px;fill:${p.muted}}.eyebrow{font-size:11px;letter-spacing:1px;fill:${p.muted}}rect{fill:${p.paper};stroke:${p.line}}rect.strong{fill:${p.region};stroke:${p.accent}}rect.warning{fill:${p.note}}.route{fill:none;stroke:${p.line};stroke-width:1.3;marker-end:url(#arrow)}.reply{stroke:${p.reply};stroke-dasharray:4 4;marker-end:url(#reply-arrow)}</style>
   <rect width="1200" height="970" rx="4" fill="${p.paper}"/>${parts.join('')}</svg>`;
 }

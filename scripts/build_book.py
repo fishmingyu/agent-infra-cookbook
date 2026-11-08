@@ -38,6 +38,15 @@ THEME = ('<script>try{if(JSON.parse(localStorage.getItem("agent-lab-theme-v1"))=
          'document.documentElement.dataset.theme="dark"}catch{}</script>')
 
 
+# Reopens the parts and restores the scroll the contents had on the last page, before this one paints, then scrolls
+# only as far as it takes to show the current link. reference.mjs saves them when the page goes away.
+NAV_PLACE = ('<script>try{const n=document.querySelector(".lesson-nav"),s=JSON.parse(sessionStorage.getItem('
+             '"agent-lab-nav"))||{};n.querySelectorAll("details").forEach(d=>{if((s.open||[]).includes(d.dataset.part))'
+             'd.open=true});n.scrollTop=s.top||0;const c=n.querySelector("[aria-current]");if(c){const a=c.getBoundingClientRect(),'
+             'b=n.getBoundingClientRect();if(a.top<b.top)n.scrollTop-=b.top-a.top;else if(a.bottom>b.bottom)'
+             'n.scrollTop+=a.bottom-b.bottom}}catch{}</script>')
+
+
 def icon(name: str, cls: str = "") -> str:
     return (f'<svg class="icon {cls}" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" '
             f'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
@@ -107,13 +116,14 @@ def sidebar(nav, path: Path, root: str) -> str:
             links.append(f'<a{state} href="{root}{target.as_posix()}">{escape(name)}</a>')
         if part:
             opened = " open" if part == current else ""
-            groups.append(f'<details class="nav-group"{opened}><summary><h2>{escape(part)}</h2>{icon("chevron")}'
+            groups.append(f'<details class="nav-group" data-part="{escape(part)}"{opened}>'
+                          f'<summary><h2>{escape(part)}</h2>{icon("chevron")}'
                           f'</summary>{"".join(links)}</details>')
         else:
             groups.append(f'<div class="ref-intro">{"".join(links)}</div>')
     return (f'<aside class="sidebar" aria-label="Reference contents"><nav class="lesson-nav ref-nav">{"".join(groups)}'
-            f'</nav><div class="sidebar-bottom"><a class="sidebar-source" href="{REPOSITORY}">Explore the source '
-            f'{icon("external")}</a></div></aside>')
+            f'</nav>{NAV_PLACE}<div class="sidebar-bottom"><a class="sidebar-source" href="{REPOSITORY}">Explore the '
+            f'source {icon("external")}</a></div></aside>')
 
 
 def outline(toc, github: str) -> str:
@@ -142,8 +152,9 @@ def pager(previous, following, root: str) -> str:
 def topbar(root: str) -> str:
     """The Agent Lab's header, with Reference as the current tab."""
     return f"""<header class="topbar">
-<a class="brand" href="{root}index.html" aria-label="The Agent Lab home"><span class="brand-mark">a<span>↗</span></span>
-<span>The Agent Lab<span class="brand-sub">BY AGENT INFRA COOKBOOK</span></span></a>
+<a class="brand" href="{root}index.html" aria-label="The Agent Lab home">
+<img class="brand-mark" src="{root}learn/mark.svg" alt="" width="30" height="30">
+<span>The Agent Lab<span class="brand-sub">Agent Infra Cookbook</span></span></a>
 <nav class="top-nav" aria-label="Main navigation"><a href="{root}index.html" class="top-link">Learn by doing</a>
 <a href="{root}reference.html" class="top-link active">Reference</a></nav>
 <div class="top-actions">
@@ -171,6 +182,9 @@ def page(path: Path, title: str, article: str, nav, crumbs: list[tuple[str, Path
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(title if title == NAME else f'{title} — {NAME}')}</title>
 <link rel="icon" href="{root}learn/mark.svg" type="image/svg+xml">
+<link rel="preload" href="{root}learn/lab-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{root}learn/lab-mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{root}learn/tokens.css">
 <link rel="stylesheet" href="{root}learn/styles.css">
 <link rel="stylesheet" href="{root}learn/reference.css">
 {THEME}

@@ -126,6 +126,19 @@ document.addEventListener("keydown", (event) => {
 
 dialog.addEventListener("input", (event) => search(event.target.value));
 
+// The next page reopens the contents as this one left them; the template restores them before it paints.
+addEventListener("pagehide", () => {
+  const nav = document.querySelector(".lesson-nav");
+  try {
+    sessionStorage.setItem("agent-lab-nav", JSON.stringify({
+      top: nav.scrollTop,
+      open: [...nav.querySelectorAll("details[open]")].map((part) => part.dataset.part),
+    }));
+  } catch {
+    /* The contents still work; they just start from the top. */
+  }
+});
+
 // The outline marks the last section whose heading has scrolled under the header.
 const outline = new Map(
   [...document.querySelectorAll('.ref-toc a[href^="#"]')].map((link) => [decodeURIComponent(link.hash.slice(1)), link]),

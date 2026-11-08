@@ -20,16 +20,16 @@ export function schedulerFigure(scenario, frame) {
   Task claims and invocation tokens commit together before handlers. Worker reservations and completion receipts
   live in a different store. A sleeping deadline occupies no worker after settlement; capacity grants no replay consent.</desc>
   <defs><marker id="scheduler-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-  <path d="M0 0L8 4L0 8Z" fill="#607365"/></marker></defs>
-  <style>text{font:14px Arial,sans-serif;fill:#26372f}.display{font-size:28px;font-weight:600}
-  .heading{font-size:16px;font-weight:600}.label{font-size:11px;letter-spacing:1px;fill:#52675b}
-  .small{font-size:13px;fill:#52675b}.mono{font:12px ui-monospace,monospace;fill:#52675b}
-  rect{stroke:#b8c5b8;stroke-width:1}.paper{fill:#fffefa}.region{fill:#f1f4ec}
-  .known{fill:#eaf2e4;stroke:#729367}.live{fill:#eaf1fa;stroke:#8199b5}
-  .held{fill:#fcf0e1;stroke:#bc9764}.quiet{fill:#f4f4ef}
-  .arrow{fill:none;stroke:#607365;stroke-width:1.5;marker-end:url(#scheduler-arrow)}
+  <path d="M0 0L8 4L0 8Z" fill="var(--muted,#4a5261)"/></marker></defs>
+  <style>text{font:14px "Lab Sans","Lab Sans Fallback",Arial,sans-serif;fill:var(--ink,#14171c)}.display{font-size:28px;font-weight:600}
+  .heading{font-size:16px;font-weight:600}.label{font-size:11px;letter-spacing:1px;fill:var(--muted,#4a5261)}
+  .small{font-size:13px;fill:var(--muted,#4a5261)}.mono{font:12px "Lab Mono",ui-monospace,monospace;fill:var(--muted,#4a5261)}
+  rect{stroke:var(--line-strong,#c6ccd5);stroke-width:1}.paper{fill:var(--paper,#ffffff)}.region{fill:var(--sunken,#f4f5f7)}
+  .known{fill:var(--ok-pale,#e3f3e9);stroke:var(--ok,#11703c)}.live{fill:var(--accent-pale,#e8eefb);stroke:var(--accent,#1a4fc4)}
+  .held{fill:var(--warn-pale,#fbf0da);stroke:var(--warn,#8a5300)}.quiet{fill:var(--sunken,#f4f5f7)}
+  .arrow{fill:none;stroke:var(--muted,#4a5261);stroke-width:1.5;marker-end:url(#scheduler-arrow)}
   .dash{stroke-dasharray:5 5}</style>
-  <rect width="1320" height="1120" fill="#fffefa" stroke="none"/>
+  <rect width="1320" height="1120" fill="var(--paper,#ffffff)" stroke="none"/>
   ${text(40, 35, 'DURABLE PHASE SCHEDULER / RESERVATION IS NOT INVOCATION OWNERSHIP', 'label', 130)}
   ${text(40, 78, 'Persist the checkpoint. Release the worker.', 'display', 100)}
   ${box(40, 112, 1240, 66, 'region')}

@@ -32,15 +32,15 @@ export function modelStepFigure(scenario, frame) {
   Read left to right: accepted input and complete history identify a logical step; its frozen request binds
   physical receipts. Recovery then passes through current authority, tool checkpoints and separate accounting.</desc>
   <defs><marker id="step-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-  <path d="M0 0L8 4L0 8Z" fill="#627267"/></marker></defs>
-  <style>text{font:14px Arial,sans-serif;fill:#26372f}.heading{font-size:16px;font-weight:600}
-  .display{font-size:26px;font-weight:600}.label{font-size:11px;letter-spacing:1.2px;fill:#52675b}
-  .small{font-size:13px;fill:#52675b}.mono{font:13px ui-monospace,monospace;fill:#52675b}
-  rect{stroke:#bbc7bd;stroke-width:1}.paper{fill:#fffefa}.known{fill:#edf4e9;stroke:#729367}
-  .live{fill:#edf2fa;stroke:#8199b5}.held{fill:#fcf0e1;stroke:#bc9764}.subtle{fill:#f3f4ef}
-  .arrow{fill:none;stroke:#627267;stroke-width:1.5;marker-end:url(#step-arrow)}
-  .rule{stroke:#ced5cb;stroke-width:1}.dash{stroke-dasharray:5 5}</style>
-  <rect width="1240" height="1020" fill="#fffefa" stroke="none"/>
+  <path d="M0 0L8 4L0 8Z" fill="var(--muted,#4a5261)"/></marker></defs>
+  <style>text{font:14px "Lab Sans","Lab Sans Fallback",Arial,sans-serif;fill:var(--ink,#14171c)}.heading{font-size:16px;font-weight:600}
+  .display{font-size:26px;font-weight:600}.label{font-size:11px;letter-spacing:1.2px;fill:var(--muted,#4a5261)}
+  .small{font-size:13px;fill:var(--muted,#4a5261)}.mono{font:13px "Lab Mono",ui-monospace,monospace;fill:var(--muted,#4a5261)}
+  rect{stroke:var(--line-strong,#c6ccd5);stroke-width:1}.paper{fill:var(--paper,#ffffff)}.known{fill:var(--ok-pale,#e3f3e9);stroke:var(--ok,#11703c)}
+  .live{fill:var(--accent-pale,#e8eefb);stroke:var(--accent,#1a4fc4)}.held{fill:var(--warn-pale,#fbf0da);stroke:var(--warn,#8a5300)}.subtle{fill:var(--sunken,#f4f5f7)}
+  .arrow{fill:none;stroke:var(--muted,#4a5261);stroke-width:1.5;marker-end:url(#step-arrow)}
+  .rule{stroke:var(--line,#e3e6eb);stroke-width:1}.dash{stroke-dasharray:5 5}</style>
+  <rect width="1240" height="1020" fill="var(--paper,#ffffff)" stroke="none"/>
   ${text(42, 35, 'DURABLE MODEL STEPS / RECONSTRUCT FROM COMMITTED EVIDENCE', 'label', 130)}
   ${text(42, 77, 'A result belongs to an input and a history point.', 'display', 100)}
   ${text(42, 110, `${frame.title} · Child state: ${frame.child_state}`, 'body', 140)}

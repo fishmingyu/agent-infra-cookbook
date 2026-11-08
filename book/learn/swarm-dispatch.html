@@ -5,20 +5,20 @@
   <title>The artifact survived. Must the model run again? — Agent Lab</title>
   <meta name="description" content="Choose recovery actions and inspect persistent worker slots, child inputs and publication receipts.">
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="swarm-recovery.css"><link rel="stylesheet" href="swarm-dispatch.css">
+  <link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="lab.css"><link rel="stylesheet" href="swarm-dispatch.css">
+  <link rel="preload" href="lab-sans.woff2" as="font" type="font/woff2" crossorigin><script>try{if(JSON.parse(localStorage.getItem("agent-lab-theme-v1"))==="dark")document.documentElement.dataset.theme="dark"}catch{}</script>
   <script type="module" src="dispatch-ui.mjs"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the experiment</a>
-  <header><a href="../index.html">← The Agent Lab</a><span>COLLABORATION / DURABLE DISPATCH</span></header>
+  <header><a href="../index.html">← The Agent Lab</a><span>Collaboration: durable dispatch</span></header>
   <main id="main">
-    <div class="eyebrow">ONE SOURCE TASK · THREE JOURNALS · ONE PERSISTENT WORKER SLOT</div>
     <h1>The artifact survived.<br>Must the model run again?</h1>
     <p class="intro">A simulated exit occurs after publishing Source A. The artifact is saved,
       yet the dispatch still occupies a worker slot. Choose the next host action and watch what the receipts prove.</p>
     <p id="loading" role="status">Loading the authored runtime checkpoints…</p>
     <section aria-labelledby="prediction-title">
-      <h2 id="prediction-title">01 / Predict</h2>
+      <h2 id="prediction-title">Predict</h2>
       <fieldset id="prediction"><legend>Is a second model request for Source A required to finish this dispatch?</legend>
         <label><input type="radio" name="guess" value="rerun"> Yes — restart the model because the host did not receive the final return.</label>
         <label><input type="radio" name="guess" value="reuse"> No — the host can inspect and settle the committed evidence.</label>
@@ -28,7 +28,7 @@
     </section>
     <div id="experiment" hidden>
       <section aria-labelledby="experiment-title">
-        <h2 id="experiment-title" tabindex="-1">02 / Choose the next boundary</h2>
+        <h2 id="experiment-title" tabindex="-1">Choose the next boundary</h2>
         <label for="scenario">Failure or pause to investigate<select id="scenario"></select></label>
         <p id="scenario-description"></p>
         <dl class="metrics">
@@ -54,7 +54,7 @@
           they are not token counts or vendor performance measurements. Source B was supplied and verified by the host before the experiment.</p>
       </section>
       <section aria-labelledby="evidence-title">
-        <h2 id="evidence-title">03 / Inspect what survived</h2>
+        <h2 id="evidence-title">Inspect what survived</h2>
         <details><summary>Read the recorded checkpoint and exact host API</summary>
           <p class="scope">Journal records and fixture observations are shown together. Request counters,
             the virtual clock and controlled-invocation liveness come from the offline harness instrumentation.</p>
@@ -66,7 +66,7 @@
           These are separate facts, not synonyms for “completed.”</p>
       </section>
       <section class="understand" aria-labelledby="understand-title">
-        <h2 id="understand-title">04 / Try a different failure</h2>
+        <h2 id="understand-title">Try a different failure</h2>
         <div><h3>Reopening is not replay consent</h3><p>Compare safe interrupted inference with a task-level replay veto.
           A trusted host can authorize one reconciled retry; a stopped invocation alone does not supply that evidence.</p></div>
         <div><h3>A saved conversation is not a verified artifact</h3><p>Try the pending approval and verifier-rejection scenarios.
@@ -74,7 +74,7 @@
         <div><h3>Keep the producing revision</h3><p>In the committed-artifact scenario, publish a later edit before settling.
           The comparison still consumes the producing task’s revision-1 receipt, even when the current artifact is revision 2.</p></div>
       </section>
-      <section aria-labelledby="debug-title"><h2 id="debug-title">05 / Find the first unsupported inference</h2>
+      <section aria-labelledby="debug-title"><h2 id="debug-title">Find the first unsupported inference</h2>
         <p>The lease expired while the old invocation was still running.</p>
         <div id="debug" class="debug"><button data-line="0">1 · Record that the old claim can no longer publish.</button>
           <button data-line="1">2 · Treat lease expiry as proof that the worker slot is free.</button>

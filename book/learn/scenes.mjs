@@ -1,5 +1,5 @@
 import { expandedStories, expandedChanges, expandedParts } from "./expanded-models.mjs";
-import { engineeringSpec, renderEngineering } from "./engineering.mjs";
+import { engineeringHeight, engineeringSpec, renderEngineering } from "./engineering.mjs";
 import { defaults, newMemory, remember, simulate } from "./labs.mjs";
 
 const escape = (value) =>
@@ -966,11 +966,19 @@ export function renderScene(id, options = {}) {
   const frame = options.frame || 0;
   const selected = options.part || model.nodes[0].id;
   const part = model.nodes.find((n) => n.id === selected) || model.nodes[0];
+  // A walkthrough keeps one box for all its states: the figure's tallest height, and every caption in one stacked cell.
+  const states = mode === "story" ? stories[id].frames.map((_, i) => sceneModel(id, { ...options, frame: i })) : [model];
+  const minHeight = Math.max(...states.map((state, i) => engineeringHeight(state, { ...options, frame: mode === "story" ? i : frame })));
+  const label = (i) =>
+    mode === "question"
+      ? "The question in this system"
+      : mode === "story"
+        ? `State ${i + 1}: ${stories[id].frames[i][0]}`
+        : "Current observation";
   return `<figure class="visual-scene engineering-figure" data-visual="${id}" data-scene-mode="${mode}">
-    <figcaption class="scene-heading"><div><span class="scene-eyebrow">${escape(spec.kind.toUpperCase())}</span>
-      <h2>${escape(stories[id].title)}</h2></div>
-      <div class="diagram-actions"><button data-action="diagram-expand">Expand diagram ↗</button>
-        <button data-action="diagram-download">Save SVG ↓</button></div></figcaption>
+    <figcaption class="scene-heading"><h2>${escape(stories[id].title)}</h2>
+      <div class="diagram-actions"><button data-action="diagram-expand">Expand diagram</button>
+        <button data-action="diagram-download">Save SVG</button></div></figcaption>
     ${
       mode === "story"
         ? `<div class="scene-frames" role="group" aria-label="Mechanism walkthrough states">
@@ -984,15 +992,14 @@ export function renderScene(id, options = {}) {
     }
     <div class="engineering-viewport" tabindex="0"
       aria-label="${escape(spec.kind)}; scroll to inspect at full resolution">
-      ${renderEngineering(model, options)}</div>
+      ${renderEngineering(model, { ...options, minHeight })}</div>
     <p class="diagram-pan-hint">Scroll to inspect · Expand for a larger view · Select a component for its contract</p>
-    <p class="scene-caption"><span>${
-      mode === "question"
-        ? "THE QUESTION IN THIS SYSTEM"
-        : mode === "story"
-          ? `STATE ${frame + 1} / ${stories[id].frames[frame][0]}`
-          : "CURRENT OBSERVATION"
-    }</span>${escape(model.caption)}</p>
+    <div class="scene-caption text-stack" data-hold="caption">${states
+      .map(
+        (state, i) =>
+          `<p class="${mode === "story" && i !== frame ? "is-off" : ""}"><span>${escape(label(i))}</span>${escape(state.caption)}</p>`,
+      )
+      .join("")}</div>
     <div class="scene-parts" role="group" aria-label="Inspect component contracts">
       ${model.nodes
         .map(
@@ -1000,7 +1007,12 @@ export function renderScene(id, options = {}) {
         aria-pressed="${part.id === n.id}">${escape(n.title)}</button>`,
         )
         .join("")}</div>
-    <p class="scene-inspection"><strong>${escape(part.title)}</strong>${escape(part.detail)}</p>
+    <div class="scene-inspection text-stack">${model.nodes
+       .map(
+         (n) =>
+           `<p class="${n.id === part.id ? "" : "is-off"}"><strong>${escape(n.title)}</strong>${escape(n.detail)}</p>`,
+       )
+       .join("")}</div>
     ${
       mode === "live" && id === "subagents" && model.observed
         ? `<div class="scene-time" role="group"

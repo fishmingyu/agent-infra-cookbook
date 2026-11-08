@@ -4,19 +4,21 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Can a parent wait without holding the last worker? · The Agent Lab</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="shared-budget.css"><link rel="stylesheet" href="response-records.css">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="lab.css"><link rel="stylesheet" href="response-records.css">
+<link rel="preload" href="lab-sans.woff2" as="font" type="font/woff2" crossorigin><script>try{if(JSON.parse(localStorage.getItem("agent-lab-theme-v1"))==="dark")document.documentElement.dataset.theme="dark"}catch{}</script>
 <style>
-.dependency-figure svg{min-width:1120px}.task-inspector{border-left:3px solid var(--accent);padding:4px 20px}
+.dependency-figure svg{min-width:1120px}.task-inspector{background:var(--sunken);border-radius:var(--radius);padding:12px 20px}
 .task-inspector .buttons{margin:10px 0}.task-inspector button[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:3px}
 </style>
 <script type="module" src="dependency-waits-ui.mjs"></script>
 </head>
 <body>
-<main class="budget-app">
-<header><a href="../index.html">← The Agent Lab</a><p class="eyebrow">OWNERSHIP / DEPENDENCY WAITS / PHYSICAL CAPACITY</p>
+<a class="skip" href="#main">Skip to the experiment</a>
+<header><a href="../index.html">← The Agent Lab</a><span>Ownership: dependency waits, physical capacity</span></header>
+<main id="main" class="budget-app">
 <h1>Two children.<br>One worker. Now what?</h1>
 <p class="intro">A parent needs two model-backed answers. If it waits inside its only worker, neither child can start.
-Predict which checkpoint lets it return, then follow ownership, worker capacity and selected results through a restart.</p></header>
+Predict which checkpoint lets it return, then follow ownership, worker capacity and selected results through a restart.</p>
 <section class="control-panel" aria-label="Predict the next action">
 <label for="scenario">Change the dependency condition</label><select id="scenario" disabled></select>
 <fieldset id="prediction" disabled><legend id="decision-question">Loading the actual journal record…</legend>
@@ -43,7 +45,7 @@ Identities are aliased and the inspector shows selected fields. This replay meas
 Scroll across the figure on a small screen.</p>
 <div id="diagram" class="diagram dependency-figure" role="region" tabindex="0" aria-live="polite"
 aria-label="Immutable owners, committed wait edges, the only worker and independent child output; scroll horizontally on small screens"></div>
-<div class="task-inspector"><p class="eyebrow">FOLLOW ONE TASK</p>
+<div class="task-inspector"><h3>Follow one task</h3>
 <div class="buttons" aria-label="Choose a task to inspect">
 <button data-task="parent" aria-pressed="true" disabled>Parent</button>
 <button data-task="left" aria-pressed="false" disabled>Left child</button>

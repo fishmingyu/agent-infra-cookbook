@@ -13,12 +13,12 @@ export const asyncDefaults = {
 export function asyncTasks(settings = {}) {
   const p = { ...asyncDefaults, ...settings };
   return [
-    { id: "html", label: "Read HTML", decode: 2, execute: +p.htmlTime, needs: [], color: "#77b9d5" },
-    { id: "xls", label: "Read XLS", decode: 2, execute: 4, needs: [], color: "#e9b976" },
-    { id: "style", label: "Read style", decode: 2, execute: 3, needs: [], color: "#b3cc7b" },
-    { id: "pdf", label: "Summarize / save", decode: +p.summarizeDecode, execute: 4, needs: ["html"], color: "#c0a5dd" },
-    { id: "contacts", label: "Fetch contacts", decode: 2, execute: +p.fetchTime, needs: ["xls"], color: "#e498a4" },
-    { id: "send", label: "Send", decode: 2, execute: 1, needs: ["pdf", "style", "contacts"], color: "#7fcdb6" },
+    { id: "html", label: "Read HTML", decode: 2, execute: +p.htmlTime, needs: [], color: "#91c3f6" },
+    { id: "xls", label: "Read XLS", decode: 2, execute: 4, needs: [], color: "#e0b67b" },
+    { id: "style", label: "Read style", decode: 2, execute: 3, needs: [], color: "#abca8c" },
+    { id: "pdf", label: "Summarize / save", decode: +p.summarizeDecode, execute: 4, needs: ["html"], color: "#c6b1f0" },
+    { id: "contacts", label: "Fetch contacts", decode: 2, execute: +p.fetchTime, needs: ["xls"], color: "#f2a6ab" },
+    { id: "send", label: "Send", decode: 2, execute: 1, needs: ["pdf", "style", "contacts"], color: "#78d1c0" },
   ];
 }
 

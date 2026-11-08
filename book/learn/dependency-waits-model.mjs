@@ -33,23 +33,23 @@ export function dependencyFigure(scenario, frame) {
   Cancellation needs invocation-end evidence before dependency settlement. This is a saved offline record.</desc>
   <defs>
     <marker id="owner-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-      <path d="M0 0L8 4L0 8Z" fill="#74634d"/></marker>
+      <path d="M0 0L8 4L0 8Z" fill="var(--warn,#8a5300)"/></marker>
     <marker id="wait-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-      <path d="M0 0L8 4L0 8Z" fill="#426c99"/></marker>
+      <path d="M0 0L8 4L0 8Z" fill="var(--accent,#1a4fc4)"/></marker>
   </defs>
   <style>
-    text{font:14px Arial,sans-serif;fill:#243b32}.display{font-size:30px;font-weight:600}
-    .heading{font-size:18px;font-weight:600}.label{font-size:11px;letter-spacing:1.1px;fill:#52685e}
-    .small{font-size:13px;fill:#52685e}.strong{font-weight:600}.status{font-size:13px;font-weight:600}
-    rect{stroke:#c4cebf;stroke-width:1}.paper{fill:#fffefa}.region{fill:#f0f4ec}
-    .quiet{fill:#f3f4f0;stroke-dasharray:4 4}.known{fill:#e9f2e4;stroke:#7b986b}
-    .live{fill:#eaf1fa;stroke:#7390b1}.held{fill:#fcf0df;stroke:#b59060}
-    .warn{fill:#f8e9e3;stroke:#b5826d}.owner{fill:none;stroke:#74634d;stroke-width:2;marker-end:url(#owner-arrow)}
-    .wait{fill:none;stroke:#426c99;stroke-width:2;stroke-dasharray:6 5;marker-end:url(#wait-arrow)}
-    .guide{fill:none;stroke:#bfccbe;stroke-width:1.5}.flow{fill:none;stroke:#74634d;stroke-width:1.5;
+    text{font:14px "Lab Sans","Lab Sans Fallback",Arial,sans-serif;fill:var(--ink,#14171c)}.display{font-size:30px;font-weight:600}
+    .heading{font-size:18px;font-weight:600}.label{font-size:11px;letter-spacing:1.1px;fill:var(--muted,#4a5261)}
+    .small{font-size:13px;fill:var(--muted,#4a5261)}.strong{font-weight:600}.status{font-size:13px;font-weight:600}
+    rect{stroke:var(--line-strong,#c6ccd5);stroke-width:1}.paper{fill:var(--paper,#ffffff)}.region{fill:var(--sunken,#f4f5f7)}
+    .quiet{fill:var(--sunken,#f4f5f7);stroke-dasharray:4 4}.known{fill:var(--ok-pale,#e3f3e9);stroke:var(--ok,#11703c)}
+    .live{fill:var(--accent-pale,#e8eefb);stroke:var(--accent,#1a4fc4)}.held{fill:var(--warn-pale,#fbf0da);stroke:var(--warn,#8a5300)}
+    .warn{fill:var(--danger-pale,#fbe9e7);stroke:var(--danger,#b3261e)}.owner{fill:none;stroke:var(--warn,#8a5300);stroke-width:2;marker-end:url(#owner-arrow)}
+    .wait{fill:none;stroke:var(--accent,#1a4fc4);stroke-width:2;stroke-dasharray:6 5;marker-end:url(#wait-arrow)}
+    .guide{fill:none;stroke:var(--line-strong,#c6ccd5);stroke-width:1.5}.flow{fill:none;stroke:var(--warn,#8a5300);stroke-width:1.5;
       marker-end:url(#owner-arrow)}
   </style>
-  <rect width="1320" height="1080" fill="#fffefa" stroke="none"/>
+  <rect width="1320" height="1080" fill="var(--paper,#ffffff)" stroke="none"/>
   ${text(36, 36, 'OWNED TASKS / DEPENDENCY WAITS / ONE PHYSICAL WORKER', 'label', 145)}
   ${text(36, 83, 'Keep the checkpoint. Give the worker back.', 'display', 100)}
   ${text(36, 116, 'Ownership survives a return. Waiting, cancellation and a finished worker ' +

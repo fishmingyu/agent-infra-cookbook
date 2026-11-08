@@ -5,19 +5,19 @@
   Source publication, task completion, collection acknowledgement and foreground decisions are separate records.
   The figure shows ordering and ownership, without measured durations.</desc>
   <defs><marker id="auto-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-  <path d="M0 0L8 4L0 8" fill="none" stroke="#52657d" stroke-width="1.5"/></marker>
+  <path d="M0 0L8 4L0 8" fill="none" stroke="var(--muted,#4a5261)" stroke-width="1.5"/></marker>
   <pattern id="auto-held" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-  <rect width="8" height="8" fill="#fff2e9"/><path d="M0 0V8" stroke="#e4beaa" stroke-width="2"/>
+  <rect width="8" height="8" fill="var(--warn-pale,#fbf0da)"/><path d="M0 0V8" stroke="var(--series-2,#e3b26b)" stroke-width="2"/>
   </pattern></defs>
-  <style>text{font:16px Arial,sans-serif;fill:#172b46}.display{font-size:31px;font-weight:700}
-  .heading{font-size:19px;font-weight:700}.label{font-size:12px;letter-spacing:1px;fill:#465970}
-  .small{font-size:14px;fill:#465970}.paper{fill:#fff;stroke:#c4d2e4}.region{fill:#edf2f9;stroke:#c4d2e4}
-  .live{fill:#eaf2ff;stroke:#9db9e6}.known{fill:#e8f6ee;stroke:#8abfa3}.held{fill:#fff1e8;stroke:#c98c77}
-  .frozen{fill:#f7f8fb;stroke:#99a8bb;stroke-dasharray:5 4}.worker{fill:#eee9fa;stroke:#b29cd6}
-  .pending{fill:url(#auto-held);stroke:#c98c77}rect{stroke-width:1.3}
-  .arrow{fill:none;stroke:#52657d;stroke-width:1.6;marker-end:url(#auto-arrow)}
-  .gate{stroke:#a65b42;stroke-width:1.7;stroke-dasharray:5 5}</style>
-  <rect width="1440" height="1180" fill="#f6f8fc" stroke="none"/>
+  <style>text{font:16px "Lab Sans","Lab Sans Fallback",Arial,sans-serif;fill:var(--ink,#14171c)}.display{font-size:31px;font-weight:700}
+  .heading{font-size:19px;font-weight:700}.label{font-size:12px;letter-spacing:1px;fill:var(--muted,#4a5261)}
+  .small{font-size:14px;fill:var(--muted,#4a5261)}.paper{fill:var(--paper,#ffffff);stroke:var(--line-strong,#c6ccd5)}.region{fill:var(--sunken,#f4f5f7);stroke:var(--line-strong,#c6ccd5)}
+  .live{fill:var(--accent-pale,#e8eefb);stroke:var(--accent,#1a4fc4)}.known{fill:var(--ok-pale,#e3f3e9);stroke:var(--ok,#11703c)}.held{fill:var(--warn-pale,#fbf0da);stroke:var(--warn,#8a5300)}
+  .frozen{fill:var(--sunken,#f4f5f7);stroke:var(--line-strong,#c6ccd5);stroke-dasharray:5 4}.worker{fill:var(--sunken,#f4f5f7);stroke:var(--actor-session,#6a48bd)}
+  .pending{fill:url(#auto-held);stroke:var(--warn,#8a5300)}rect{stroke-width:1.3}
+  .arrow{fill:none;stroke:var(--muted,#4a5261);stroke-width:1.6;marker-end:url(#auto-arrow)}
+  .gate{stroke:var(--danger,#b3261e);stroke-width:1.7;stroke-dasharray:5 5}</style>
+  <rect width="1440" height="1180" fill="var(--paper,#ffffff)" stroke="none"/>
   <text x="40" y="38" class="label">AUTOMATIC DURABLE SUMMARIES / THRESHOLDS, OWNERS AND CHECKPOINTS</text>
   <text x="40" y="83" class="display">Let the work overlap. Keep the decision durable.</text>
   <rect x="40" y="110" width="1360" height="140" rx="12" class="region"/>
@@ -26,10 +26,10 @@
   <text x="60" y="209" class="body">Admit one frozen job.</text>
   <text x="410" y="179" class="label">WAIT / 90% = 45k</text>
   <text x="410" y="209" class="body">Wait for pending work.</text>
-  <rect x="800" y="176" width="480" height="16" rx="8" fill="#dce8dc" stroke="none"/>
-  <path d="M1184 176H1232V192H1184Z" fill="#c9d9f0"/>
-  <path d="M1232 176H1280V192H1232Z" fill="#ecc3b4"/>
-  <path d="M1184 169V200M1232 169V200" stroke="#465970" stroke-width="1.5"/>
+  <rect x="800" y="176" width="480" height="16" rx="8" fill="var(--sunken,#f4f5f7)" stroke="none"/>
+  <path d="M1184 176H1232V192H1184Z" fill="var(--series-1,#8db4e8)"/>
+  <path d="M1232 176H1280V192H1232Z" fill="var(--series-2,#e3b26b)"/>
+  <path d="M1184 169V200M1232 169V200" stroke="var(--muted,#4a5261)" stroke-width="1.5"/>
   <text x="800" y="222" class="small">Configured policy · 50k context window</text>
   <text x="40" y="282" class="label">REQUEST ORDER / EACH GENERATION PUBLISHES ITS WHOLE BATCH</text>
   <text x="60" y="328" class="label">FOREGROUND</text>

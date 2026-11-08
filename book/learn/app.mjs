@@ -2,6 +2,7 @@ import { expandedControls } from "./expanded-models.mjs";
 import { renderRuntimeMap } from "./engineering.mjs";
 import { defaults, forget, newMemory, remember, simulate } from "./labs.mjs";
 import { nextLesson, pathLessons, pathProgress, resumeLesson } from "./learning-path.mjs";
+import { hasFilm, mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { renderScene } from "./scenes.mjs";
 import { CONFIDENCE, checkedColumn, comparison, debugView, edit, emptyPrediction, ready, surface } from "./predict.mjs";
 
@@ -30,6 +31,7 @@ const paths = {
   bulb: "M5 12h6m-5 3h4M5 10C0 5 4 1 8 1s8 4 3 9v1H5v-1Z",
   code: "m5 4-4 4 4 4m6-8 4 4-4 4M9 2 7 14",
   dots: "M3 8h.01M8 8h.01M13 8h.01",
+  plus: "M8 3v10M3 8h10",
 };
 const icon = (name, cls = "") =>
   html`<svg
@@ -142,8 +144,8 @@ function navigate(id, step = 0) {
 function header() {
   return html`<header class="topbar">
     <a class="brand" href="#/" aria-label="The Agent Lab home"
-      ><span class="brand-mark">a<span>↗</span></span>
-      <span>The Agent Lab<span class="brand-sub">BY AGENT INFRA COOKBOOK</span></span></a
+      ><img class="brand-mark" src="learn/mark.svg" alt="" width="30" height="30" />
+      <span>The Agent Lab<span class="brand-sub">Agent Infra Cookbook</span></span></a
     >
     <nav class="top-nav" aria-label="Main navigation">
       <a href="#/" class="top-link active">Learn by doing</a>
@@ -172,7 +174,8 @@ function header() {
   </header>`;
 }
 
-// Sidebar stages the reader opened or closed. Other stages are open on the home page; a lesson opens only its own.
+// Sidebar stages keep their state across navigation, so a link never moves under the pointer. Before any stage has
+// been drawn, all are open on the home page and a lesson opens only its own; a lesson always opens its own on arrival.
 const stageChoices = new Map();
 
 function sidebar() {
@@ -180,7 +183,6 @@ function sidebar() {
   const current = route.id ? lessons.find((lesson) => lesson.id === route.id).group : null;
   return html`<aside class="sidebar" aria-label="Learning path">
     <div class="sidebar-head">
-      <span class="eyebrow">YOUR WORKBENCH</span>
       <a class="overview-link ${route.id ? "" : "selected"}" href="#/"
         >${icon("book")} Learning path ${icon("arrow")}</a
       >
@@ -207,9 +209,10 @@ function sidebar() {
                     <span class="lesson-number"
                       >${done ? icon("check") : String(lessons.indexOf(lesson) + 1).padStart(2, "0")}</span
                     ><span>${escape(lesson.short)}</span>${lesson.path === "deep-dive"
-                      ? '<span class="lesson-depth" title="Optional deep dive" aria-label="Optional deep dive">＋</span>'
-                      : ""}
-                    ${route.id === lesson.id ? '<span class="current-dot"></span>' : ""}</a
+                      ? html`<span class="lesson-depth" title="Optional deep dive" aria-label="Optional deep dive"
+                          >${icon("plus")}</span
+                        >`
+                      : ""}</a
                   >`;
                 })
                 .join("")}
@@ -232,7 +235,7 @@ function sidebar() {
       >
         <i style="width:${(count / total) * 100}%"></i>
       </div>
-      <p class="path-legend">＋ Optional deep dive · all questions stay open</p>
+      <p class="path-legend">${icon("plus")} Optional deep dive</p>
       <div class="progress-foot">
         <span>${storageAvailable ? "Saved on this device" : "Progress available for this visit"}</span
         ><button data-action="reset-progress">Reset</button>
@@ -269,18 +272,12 @@ function home() {
   const core = pathLessons(lessons, "core");
   return html`<main id="main" class="main home-main" tabindex="-1">
     <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <h1 id="hero-title">
-          What makes a model<br /><span>an agent?</span
-          ><svg class="title-swoosh" viewBox="0 0 230 16" aria-hidden="true">
-            <path d="M3 10Q110-3 225 7M30 14Q140 5 208 12" />
-          </svg>
-        </h1>
+      <div>
+        <h1 id="hero-title">What makes a model an agent?</h1>
         <p class="hero-description">
-          Trace the interfaces, follow the feedback, and understand who owns each decision.<br />Then change a condition
-          and test your prediction.
+          Watch each mechanism run one event at a time, with the line of Python that does it. Then change the condition it
+          depends on and see what breaks.
         </p>
-
         <div class="path-choice" role="group" aria-label="Choose a learning route">
           ${[
             ["core", "Core route", `${core.length} questions · recommended first`],
@@ -302,10 +299,7 @@ function home() {
               : "Start with the first question"}
           ${icon("arrow")}</a
         >
-        <div class="hero-promises">
-          <span>${icon("check")} No API key</span><span>${icon("check")} Nothing to install</span
-          ><span>${icon("check")} Learn at your pace</span>
-        </div>
+        <p class="hero-note">No API key and nothing to install. Experiments run in your browser.</p>
       </div>
       ${renderRuntimeMap(lessons)}
     </section>
@@ -313,10 +307,9 @@ function home() {
       <h2 id="how-title">How each question works</h2>
       <ol class="method-steps">
         ${[
-          ["Predict", "Build your answer in a figure and lock it."],
-          ["Experiment", "Change one condition and let the run check your prediction."],
-          ["Understand", "Step through the mechanism and a small piece of Python."],
-          ["Apply", "Debug a trace, then explain it in your own words."],
+          ["Watch", "Play one run, event by event, beside the code that does each step."],
+          ["Change it", "Flip the one condition the question is about and watch the outcome change."],
+          ["Apply", "Find the first line that breaks a contract in a new trace."],
         ]
           .map(([name, detail], i) => html`<li><b>${i + 1}</b><strong>${name}</strong><span>${detail}</span></li>`)
           .join("")}
@@ -328,24 +321,20 @@ function home() {
         <a href="docs/learning-path.html">Routes and reference map ${icon("arrow")}</a>
       </p>
     </section>
-    <section class="experiments" aria-labelledby="experiments-title">
-      <h2 id="experiments-title">Experiments on one contract</h2>
-      <p>Each runs on its own page: predict, change a condition, then read the recorded evidence.</p>
-      <ul class="experiment-list">
+    <section class="labs-section" aria-labelledby="labs-title">
+      <h2 id="labs-title">Standalone labs</h2>
+      <ul class="lab-list">
         ${EXPERIMENTS.map(
-          ([page, lab, question]) =>
+          ([page, name, question]) =>
             html`<li>
-              <a href="learn/${page}.html"><span>${lab}</span><strong>${question}</strong>${icon("arrow")}</a>
+              <a href="learn/${page}.html"><strong>${name}</strong><span>${question}</span></a>
             </li>`,
         ).join("")}
       </ul>
     </section>
     <section class="path-section" aria-labelledby="path-title">
       <div class="section-heading">
-        <div>
-          <span class="eyebrow">THE LEARNING PATH</span>
-          <h2 id="path-title">Six questions guide the journey.</h2>
-        </div>
+        <h2 id="path-title">The learning path: six questions</h2>
         <span class="path-count"
           >${completed} / ${total} on your ${progress.path === "core" ? "core route" : "full course"} · explore any
           question</span
@@ -356,15 +345,12 @@ function home() {
           (group, groupIndex) =>
             html`<section class="path-group" id="stage-${group.id}">
               <div class="path-group-title">
-                <span>${String(groupIndex + 1).padStart(2, "0")}</span>
-                <div>
-                  <h3>${escape(group.question)}</h3>
-                  <p>${escape(group.description)}</p>
-                  <p class="stage-milestone"><span>Report assistant</span>${escape(group.milestone)}</p>
-                  ${!lessons.some((lesson) => lesson.group === group.id && lesson.path === "core")
-                    ? '<span class="stage-optional">Optional stage</span>'
-                    : ""}
-                </div>
+                <h3>${groupIndex + 1}. ${escape(group.question)}</h3>
+                <p>${escape(group.description)}</p>
+                <p class="stage-milestone"><span>Report assistant:</span> ${escape(group.milestone)}</p>
+                ${!lessons.some((lesson) => lesson.group === group.id && lesson.path === "core")
+                  ? '<span class="stage-optional">Optional stage</span>'
+                  : ""}
               </div>
               <div class="path-rows">
                 ${lessons
@@ -390,8 +376,7 @@ function home() {
         .join("")}
     </section>
     <footer class="page-footer">
-      <span>Understand the system. Then make it yours.</span
-      ><a href="reference.html">The complete reference ${icon("arrow")}</a>
+      <span>Agent Infra Cookbook</span><a href="reference.html">The complete reference ${icon("arrow")}</a>
     </footer>
   </main>`;
 }
@@ -462,7 +447,9 @@ function lessonPage(lesson) {
           : ""}
       </p>
     </header>
-    <nav class="step-nav" aria-label="Lesson steps">
+    ${hasFilm(lesson.id)
+      ? filmBody(lesson, s)
+      : html`<nav class="step-nav" aria-label="Lesson steps">
       ${steps
         .map(
           (step, index) =>
@@ -479,11 +466,9 @@ function lessonPage(lesson) {
       <div class="lesson-primary">
         ${route.step === 0
           ? html`<div class="scenario">
-                <span class="scenario-mark">“</span>
                 <p>${escape(lesson.scenario)}</p>
               </div>
               <div class="step-intro">
-                <span class="small-tag">YOUR PREDICTION · IN THE FIGURE</span>
                 <h2>${escape(lesson.predict.prompt)}</h2>
                 <p>${escape(lesson.predict.instructions)}</p>
               </div>
@@ -491,7 +476,6 @@ function lessonPage(lesson) {
           : ""}
         ${route.step === 1
           ? html`<div class="step-intro">
-                <span class="small-tag">YOUR TURN AT THE CONTROLS</span>
                 <h2>${escape(lesson.lab.title)}</h2>
                 <p>${escape(lesson.lab.intro)}</p>
               </div>
@@ -510,26 +494,23 @@ function lessonPage(lesson) {
         ${route.step === 2
           ? html`<div id="story-picture">${lessonPicture(lesson, "story")}</div>
               <div class="takeaway">
-                <span class="eyebrow">THE IDEA TO KEEP</span>
-                <h2>${escape(lesson.takeaway)}</h2>
+                <h2>The idea to keep</h2>
+                <p>${escape(lesson.takeaway)}</p>
               </div>
               <div class="concepts">
                 ${lesson.concepts
                   .map(
-                    (concept, index) =>
+                    (concept) =>
                       html`<section>
-                        <span class="concept-number">0${index + 1}</span>
-                        <div>
-                          <h3>${escape(concept.title)}</h3>
-                          <p>${escape(concept.text)}</p>
-                        </div>
+                        <h3>${escape(concept.title)}</h3>
+                        <p>${escape(concept.text)}</p>
                       </section>`,
                   )
                   .join("")}
               </div>
               <div class="code-card">
                 <div class="code-heading">
-                  <span>${icon("code")} THE CORE IDEA · A SIMPLIFIED SKETCH</span
+                  <span>A simplified sketch of the core idea</span
                   ><button class="text-button" data-action="copy-code">Copy</button>
                 </div>
                 <pre><code>${highlight(lesson.code)}</code></pre>
@@ -550,12 +531,12 @@ function lessonPage(lesson) {
                 </div>`}`
           : ""}
       </div>
-    </div>
+    </div>`}
     <section class="lesson-more" aria-labelledby="lesson-more-title">
       <h2 id="lesson-more-title">Go deeper</h2>
       <div class="more-grid">
         <div class="more-item">
-          <h3>${icon("book")} The reference</h3>
+          <h3>The reference</h3>
           <p>${escape(lesson.referenceLabel)}, in the order the runtime was built.</p>
           <div class="more-links">
             <a href="${lesson.doc}">Read the reference ${icon("arrow")}</a
@@ -563,7 +544,7 @@ function lessonPage(lesson) {
           </div>
         </div>
         <div class="more-item">
-          <h3>${icon("play")} Run the real example</h3>
+          <h3>Run the real example</h3>
           <p>
             ${lesson.id === "messages"
               ? "This introductory example needs a configured model API key."
@@ -573,14 +554,14 @@ function lessonPage(lesson) {
           <div class="more-links"><a href="reference.html#quickstart">Setup instructions ${icon("arrow")}</a></div>
         </div>
         <div class="more-item">
-          <h3>${icon("dots")} Your report assistant</h3>
+          <h3>Your report assistant</h3>
           <p>${escape(lesson.project)}</p>
           <div class="more-links"><a href="docs/learning-path.html">The six-stage project ${icon("arrow")}</a></div>
         </div>
       </div>
     </section>
     <footer class="page-footer">
-      <a href="#/">← All questions</a>${next
+      <a href="#/">All questions</a>${next
         ? html`<a class="footer-next" href="#/lesson/${next.id}/0"
             ><span>Next on your ${progress.path === "core" ? "core route" : "full course"}</span
             ><strong>${escape(next.title)} ${icon("arrow")}</strong></a
@@ -592,6 +573,39 @@ function lessonPage(lesson) {
   </main>`;
 }
 
+// A lesson with a film is one page: the film, the idea it shows, then a check.
+function filmBody(lesson, s) {
+  const found = s.picks.includes(lesson.debug.answer);
+  return html`<div class="lesson-body film-body">
+    <div class="lesson-primary">
+      ${playerMarkup(lesson.id)}
+      <div class="takeaway">
+        <h2>The idea to keep</h2>
+        <p>${escape(lesson.takeaway)}</p>
+      </div>
+      <div class="concepts">
+        ${lesson.concepts
+          .map(
+            (concept) =>
+              html`<section>
+                <h3>${escape(concept.title)}</h3>
+                <p>${escape(concept.text)}</p>
+              </section>`,
+          )
+          .join("")}
+      </div>
+      <section class="film-check" aria-label="Check yourself">
+        <span class="label">Check yourself</span>
+        ${debugView(lesson, s.picks)}${found
+          ? completion(lesson)
+          : html`<div class="challenge-note">
+              ${icon("bulb")} Later lines are often symptoms. Look for the first line that breaks a contract.
+            </div>`}
+      </section>
+    </div>
+  </div>`;
+}
+
 function completion(lesson) {
   const next = nextLesson(lessons, lesson, progress.path);
   const group = curriculum.groups.find((item) => item.id === lesson.group);
@@ -599,12 +613,11 @@ function completion(lesson) {
   return html`<section class="completion-card" aria-label="Question complete">
       <span class="completion-symbol">${icon("check")}</span>
       <div>
-        <span class="eyebrow">ONE MORE MOVING PART MAKES SENSE</span>
-        <h2>A new piece clicks into place.</h2>
+        <h2>Question complete</h2>
         <p>${escape(lesson.takeaway)}</p>
         ${!next || next.group !== lesson.group
           ? html`<div class="stage-checkpoint">
-              <span class="eyebrow">STAGE DESIGN CHECKPOINT</span>
+              <span class="label">Stage design checkpoint</span>
               <p>${escape(group.checkpoint)}</p>
               <small>Apply the idea to the report assistant. This reflection does not run or grade a project.</small>
             </div>`
@@ -616,7 +629,7 @@ function completion(lesson) {
                 >${progress.path === "core" ? "Next core question" : "Next question"} ${icon("arrow")}</a
               >`
             : progress.path === "core"
-              ? '<button class="button primary" data-action="set-path" data-path="full" data-start="true">Explore the full course →</button>'
+              ? '<button class="button primary" data-action="set-path" data-path="full" data-start="true">Explore the full course</button>'
               : '<a class="button primary" href="#/">Back to your learning path</a>'}<button
             class="text-button"
             data-action="retry"
@@ -627,9 +640,8 @@ function completion(lesson) {
       </div>
     </section>
     <section class="recall-card">
-      <span class="eyebrow">MAKE THE IDEA YOURS · OPTIONAL</span>
       <h3>${escape(lesson.recall.prompt)}</h3>
-      <label for="recall-note">A few words in your own voice</label
+      <label for="recall-note">Optional: a few words in your own voice</label
       ><textarea id="recall-note" rows="3" placeholder="Try explaining it to a teammate. What matters most?">
 ${escape(progress.notes?.[lesson.id] || "")}</textarea
       >
@@ -950,25 +962,21 @@ function controls(lesson) {
 function experiment(lesson) {
   const s = state(lesson.id);
   return html`<section class="experiment-panel" data-lab="${escape(lesson.id)}">
-    <div class="experiment-bar">
-      <span><span class="status-dot"></span> EXPERIMENT WORKBENCH</span
-      ><span class="simulation-badge">DETERMINISTIC SIMULATION</span>
-    </div>
-    <div class="experiment-controls">${controls(lesson)}</div>
+    <div class="experiment-controls" data-hold="controls">${controls(lesson)}</div>
     <div class="experiment-toolbar">
       <button class="button primary" data-action="lab-run">${icon("play")}${escape(lesson.lab.action)}</button>
       ${lesson.id === "loop"
-        ? '<button class="button secondary" data-action="lab-step">Step once →</button>'
+        ? '<button class="button secondary" data-action="lab-step">Step once</button>'
         : ""}<button class="text-button experiment-reset" data-action="lab-reset">${icon("reset")} Reset</button>
     </div>
     ${s.memoryError ? html`<p class="inline-error" role="alert">${escape(s.memoryError)}</p>` : ""}
-    ${comparison(lesson, s)}
-    <div id="live-picture">${lessonPicture(lesson, "live")}</div>
-    <div class="experiment-output" aria-live="polite" aria-atomic="false">
+    <div data-hold="compare">${comparison(lesson, s)}</div>
+    <div id="live-picture" data-hold="picture">${lessonPicture(lesson, "live")}</div>
+    <div class="experiment-output" data-hold="output" aria-live="polite" aria-atomic="false">
       ${s.result ? resultView(lesson, s) : emptyExperiment(lesson)}
     </div>
     <div class="experiment-foot">
-      ${icon("code")} Runs in your browser. No API calls, shell commands, or real side effects.
+      Deterministic simulation. It runs in your browser, with no API calls, shell commands or real side effects.
     </div>
   </section>`;
 }
@@ -995,7 +1003,6 @@ function emptyExperiment(lesson) {
 
 function resultView(lesson, s) {
   const r = s.result;
-  const visibleEvents = lesson.id === "loop" ? r.events.slice(0, s.cursor) : r.events;
   const finished = lesson.id !== "loop" || s.cursor >= r.events.length;
   return html`${r.budget ? budgetView(r.budget) : ""}${r.tasks ? timelineView(r.tasks, r.total) : ""}
     ${r.trials
@@ -1019,43 +1026,50 @@ function resultView(lesson, s) {
             .map(
               (list) =>
                 html`<div>
-                  <span class="eyebrow">${escape(list.label)}</span>
+                  <span class="label">${escape(list.label)}</span>
                   <div>${list.items.map((item) => html`<code>${escape(item)}</code>`).join("")}</div>
                 </div>`,
             )
             .join("")}
         </div>`
       : ""}
+    ${lesson.id === "loop"
+      ? html`<div class="trace-next">
+          ${finished
+            ? "<span>End of the trace.</span>"
+            : html`<span>Pause here. What do you think happens next?</span
+                ><button class="button secondary" data-action="lab-step">Next event ${icon("arrow")}</button>`}
+        </div>`
+      : ""}
     <div class="trace">
       <div class="trace-header">
-        <span>OBSERVATION LOG</span>${lesson.id === "loop"
+        <span>Observation log</span>${lesson.id === "loop"
           ? html`<span>${Math.min(s.cursor, r.events.length)} / ${r.events.length} events</span>`
-          : "<span>ILLUSTRATIVE TRACE</span>"}
+          : "<span>Illustrative trace</span>"}
       </div>
-      ${visibleEvents
+      ${r.events
         .map(
           (event, index) =>
-            html`<div class="trace-row ${event.kind}" style="--row:${index}">
+            html`<div
+              class="trace-row ${event.kind} ${lesson.id === "loop" && index >= s.cursor ? "is-later" : ""} ${index ===
+              s.revealed
+                ? "is-new"
+                : ""}"
+            >
               <span class="trace-role">${escape(event.role)}</span><span>${escape(event.text)}</span>
             </div>`,
         )
         .join("")}
     </div>
-    ${lesson.id === "loop" && !finished
-      ? html`<div class="trace-next">
-          <span>Pause here. What do you think happens next?</span
-          ><button class="button secondary" data-action="lab-step">Next event ${icon("arrow")}</button>
-        </div>`
-      : ""}
-    ${finished
-      ? html`<div class="experiment-outcome ${r.tone}" role="status">
+    ${r.title
+      ? html`<div class="experiment-outcome ${r.tone} ${finished ? "" : "is-later"}" role="status">
             <span class="outcome-symbol">${icon(r.tone === "success" ? "check" : "bulb")}</span>
             <div>
               <h3>${escape(r.title)}</h3>
               <p>${escape(r.note)}</p>
             </div>
           </div>
-          <div class="experiment-stats">
+          <div class="experiment-stats ${finished ? "" : "is-later"}">
             ${r.stats
               .map((item) => html`<div><strong>${escape(item.value)}</strong><span>${escape(item.label)}</span></div>`)
               .join("")}
@@ -1063,7 +1077,7 @@ function resultView(lesson, s) {
       : ""}
     ${r.facts
       ? html`<div class="memory-facts">
-          <span class="eyebrow">FACTS IN ${escape(s.settings.person.toUpperCase())}’S SCOPE</span>${r.facts.length
+          <span class="label">Facts in ${escape(s.settings.person[0].toUpperCase() + s.settings.person.slice(1))}’s scope</span>${r.facts.length
             ? r.facts
                 .map(
                   (fact) =>
@@ -1100,7 +1114,7 @@ function budgetView(budget) {
     ></span>`;
   return html`<div class="budget-visual">
     <div class="budget-caption">
-      <span>MODEL CONTEXT</span><strong>${budget.total} <small>/ ${budget.window} units</small></strong>
+      <span>Model context</span><strong>${budget.total} <small>/ ${budget.window} units</small></strong>
     </div>
     <div class="budget-bar ${budget.fits ? "" : "over-budget"}">
       ${segment(budget.view, "history", "History view")}${segment(budget.schemas, "schemas", "Tool schemas")}${segment(
@@ -1119,7 +1133,7 @@ function budgetView(budget) {
 
 function timelineView(tasks, total) {
   return html`<div class="timeline">
-    <div class="timeline-heading"><span>ILLUSTRATIVE SCHEDULE</span><span>time units →</span></div>
+    <div class="timeline-heading"><span>Illustrative schedule</span><span>Time units</span></div>
     ${tasks
       .map(
         (task, index) =>
@@ -1141,9 +1155,15 @@ function timelineView(tasks, total) {
 
 function render(focus = true) {
   clearTimeout(timer);
+  stopPlayer();
   if (searchDialog.open) searchDialog.close();
   if (diagramDialog.open) diagramDialog.close();
+  const previous = route.id;
+  const pageTop = window.scrollY;
+  const navTop = document.querySelector(".lesson-nav")?.scrollTop ?? 0;
+  document.querySelectorAll("details.nav-group").forEach((stage) => stageChoices.set(stage.dataset.stage, stage.open));
   route = readRoute();
+  if (route.id && route.id !== previous) stageChoices.set(lessons.find((lesson) => lesson.id === route.id).group, true);
   if (route.id) {
     progress.last = route.id;
     persist();
@@ -1154,9 +1174,44 @@ function render(focus = true) {
   app.innerHTML =
     header() + sidebar() + (route.id ? lessonPage(lessons.find((lesson) => lesson.id === route.id)) : home());
   document.body.classList.remove("menu-open");
+  mountPlayer(app);
+  keepNavPlace(navTop);
   if (focus) {
-    window.scrollTo({ top: 0, behavior: "instant" });
+    // Within a question the tabs stay where the reader left them. A new question starts at the top.
+    window.scrollTo({ top: route.id && route.id === previous ? Math.min(pageTop, tabsPinAt()) : 0, behavior: "instant" });
     document.querySelector("#main")?.focus({ preventScroll: true });
+  }
+}
+
+// The sidebar scrolls only as far as it takes to show the current link.
+function keepNavPlace(top) {
+  const nav = document.querySelector(".lesson-nav");
+  nav.scrollTop = top;
+  const link = nav.querySelector('[aria-current="page"]')?.getBoundingClientRect();
+  if (!link) return;
+  const box = nav.getBoundingClientRect();
+  if (link.top < box.top) nav.scrollTop -= box.top - link.top;
+  else if (link.bottom > box.bottom) nav.scrollTop += link.bottom - box.bottom;
+}
+
+// The page scroll at which the sticky step tabs reach the header.
+function tabsPinAt() {
+  const tabs = document.querySelector(".step-nav");
+  if (!tabs) return Infinity;
+  const heading = document.querySelector(".lesson-heading").getBoundingClientRect();
+  return Math.max(0, heading.bottom + window.scrollY + parseFloat(getComputedStyle(tabs).marginTop) - parseFloat(getComputedStyle(tabs).top));
+}
+
+// Replace a region's content without letting its parts shrink, so what sits below them stays put.
+// [data-hold] marks a part whose height depends on the text in it; each keeps the tallest height it has reached.
+function swap(container, markup) {
+  const held = new Map(
+    [...container.querySelectorAll("[data-hold]")].map((part) => [part.dataset.hold, part.getBoundingClientRect().height]),
+  );
+  container.innerHTML = markup;
+  for (const part of container.querySelectorAll("[data-hold]")) {
+    const height = held.get(part.dataset.hold);
+    if (height) part.style.minHeight = `${height}px`;
   }
 }
 
@@ -1168,7 +1223,7 @@ function updateExperiment() {
     const action = active?.dataset.action;
     const setting = active?.dataset.setting;
     const costsOpen = container.querySelector(".async-assumptions, .feature-assumptions")?.open;
-    container.innerHTML = experiment(lesson);
+    swap(container, experiment(lesson));
     const costs = container.querySelector(".async-assumptions, .feature-assumptions");
     if (costs) costs.open = Boolean(costsOpen);
     if (action) container.querySelector(`[data-action="${action}"]`)?.focus({ preventScroll: true });
@@ -1198,14 +1253,20 @@ function runLab(stepped = false) {
   }
   if (stepped) {
     s.cursor = Math.min(s.cursor + 1, s.result.events.length);
+    s.revealed = s.cursor - 1;
     updateExperiment();
+    s.revealed = null;
   } else {
     s.cursor = 1;
+    s.revealed = 0;
     updateExperiment();
+    s.revealed = null;
     const advance = () => {
       if (route.id !== "loop" || route.step !== 1 || !s.result) return;
       s.cursor += 1;
+      s.revealed = s.cursor - 1;
       updateExperiment();
+      s.revealed = null;
       if (s.cursor < s.result.events.length) timer = setTimeout(advance, 650);
     };
     timer = setTimeout(advance, 650);
@@ -1283,7 +1344,7 @@ document.addEventListener("click", async (event) => {
             <output id="diagram-scale">Fit</output>
             <button data-action="diagram-in" aria-label="Zoom in">+</button>
             <button data-action="diagram-fit">Fit</button>
-            <button data-action="diagram-close" aria-label="Close diagram">Close ×</button>
+            <button data-action="diagram-close" aria-label="Close diagram">Close</button>
           </div>
         </div>
         <div class="diagram-dialog-content" tabindex="0" aria-label="Expanded diagram; scroll to pan">${markup}</div>`;
@@ -1353,7 +1414,7 @@ document.addEventListener("click", async (event) => {
       const container = document.querySelector(
         `#${place === "question" ? "question" : place === "story" ? "story" : "live"}-picture`,
       );
-      container.innerHTML = lessonPicture(lesson, place);
+      swap(container, lessonPicture(lesson, place));
       const selector =
         action === "scene-frame"
           ? `[data-frame="${button.dataset.frame}"]`
@@ -1514,10 +1575,12 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-// A click on a stage heading records the state it toggles to. Rendering also toggles details, so "toggle" can't.
-document.addEventListener("click", (event) => {
-  const stage = event.target.closest?.("details.nav-group > summary")?.parentElement;
-  if (stage) stageChoices.set(stage.dataset.stage, !stage.open);
+// A height kept for one width means nothing at another.
+let holdWidth = window.innerWidth;
+window.addEventListener("resize", () => {
+  if (window.innerWidth === holdWidth) return;
+  holdWidth = window.innerWidth;
+  document.querySelectorAll("[data-hold]").forEach((part) => part.style.removeProperty("min-height"));
 });
 
 window.addEventListener("hashchange", () => {

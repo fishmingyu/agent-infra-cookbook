@@ -4,15 +4,17 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The answer arrived. What survived? · The Agent Lab</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="shared-budget.css"><link rel="stylesheet" href="response-records.css">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="lab.css"><link rel="stylesheet" href="response-records.css">
+<link rel="preload" href="lab-sans.woff2" as="font" type="font/woff2" crossorigin><script>try{if(JSON.parse(localStorage.getItem("agent-lab-theme-v1"))==="dark")document.documentElement.dataset.theme="dark"}catch{}</script>
 <script type="module" src="response-ui.mjs"></script>
 </head>
 <body>
-<main class="budget-app">
-<header><a href="../index.html">← The Agent Lab</a><p class="eyebrow">MODEL RESPONSES / CAPTURE BEFORE PUBLICATION</p>
+<a class="skip" href="#main">Skip to the experiment</a>
+<header><a href="../index.html">← The Agent Lab</a><span>Model responses: capture before publication</span></header>
+<main id="main" class="budget-app">
 <h1>The answer arrived.<br>What survived?</h1>
 <p class="intro">A response can be complete while the conversation write failed and the allowance is still held.
-Follow one request across those three boundaries before deciding what can be reused.</p></header>
+Follow one request across those three boundaries before deciding what can be reused.</p>
 <section class="control-panel" aria-label="Predict and inspect">
 <label for="scenario">Choose a failure boundary</label><select id="scenario" disabled></select>
 <fieldset id="prediction" disabled><legend id="decision-question">Loading the runtime record…</legend>

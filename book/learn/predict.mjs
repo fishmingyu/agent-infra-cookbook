@@ -143,7 +143,7 @@ function turnsSurface(lesson, prediction, locked) {
               : ""
           }</div>`;
       return `<div class="pr-turn${turn.given ? " is-given" : ""}">
-        <div class="pr-turn-side"><span class="pr-caps">REQUEST #${i + 1}</span>${controls}</div>
+        <div class="pr-turn-side"><span class="pr-caps">Request ${i + 1}</span>${controls}</div>
         <div class="pr-scroll">${laneNames(p, "pr-band-lanes")}${turnFigure(lesson, turn, i, !turn.given)}</div></div>`;
     })
     .join("");
@@ -364,11 +364,11 @@ export function checkedColumn(lesson, settings) {
 export function comparison(lesson, state) {
   const c = compare(lesson, state);
   if (!c)
-    return `<section class="pr-compare is-empty"><span class="pr-caps">YOUR PREDICTION VS THIS RUN</span>
+    return `<section class="pr-compare is-empty"><span class="pr-caps">Your prediction vs this run</span>
       <p>You have not locked a prediction, so there is nothing to check. <a href="#/lesson/${escape(
         lesson.id,
       )}/0">Make one first</a>, or simply explore.</p></section>`;
-  return `<section class="pr-compare" aria-live="polite"><span class="pr-caps">YOUR PREDICTION VS THIS RUN</span>
+  return `<section class="pr-compare" aria-live="polite"><span class="pr-caps">Your prediction vs this run</span>
     ${
       c.status
         ? `<div class="pr-status">${c.status
@@ -404,7 +404,7 @@ export function comparison(lesson, state) {
 export function debugView(lesson, picks) {
   const d = lesson.debug;
   const found = picks.includes(d.answer);
-  return `<div class="step-intro"><span class="small-tag">APPLY · DEBUG A TRACE</span><h2>${escape(d.prompt)}</h2>
+  return `<div class="step-intro"><h2>${escape(d.prompt)}</h2>
       <p>Click a line. Every click explains itself; only your first click is recorded.</p></div>
     <div class="pr-trace"><div class="pr-trace-head"><code>${escape(d.context)}</code></div>
       <ol>${d.lines

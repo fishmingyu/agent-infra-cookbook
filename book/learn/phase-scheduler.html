@@ -4,16 +4,18 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Who owns the phase after restart? · The Agent Lab</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="shared-budget.css"><link rel="stylesheet" href="response-records.css">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="lab.css"><link rel="stylesheet" href="response-records.css">
+<link rel="preload" href="lab-sans.woff2" as="font" type="font/woff2" crossorigin><script>try{if(JSON.parse(localStorage.getItem("agent-lab-theme-v1"))==="dark")document.documentElement.dataset.theme="dark"}catch{}</script>
 <style>.scheduler-figure svg{min-width:1120px}</style>
 <script type="module" src="scheduler-ui.mjs"></script>
 </head>
 <body>
-<main class="budget-app">
-<header><a href="../index.html">← The Agent Lab</a><p class="eyebrow">BACKGROUND PHASES / CAPACITY / WAKEUPS</p>
+<a class="skip" href="#main">Skip to the experiment</a>
+<header><a href="../index.html">← The Agent Lab</a><span>Background phases: capacity, wakeups</span></header>
+<main id="main" class="budget-app">
 <h1>Who owns the phase<br>after restart?</h1>
 <p class="intro">Two workers finished. One saved its sleep; the other saved its model answer but lost the phase checkpoint.
-Inspect the task claim, worker slot and invocation token before deciding what can run again.</p></header>
+Inspect the task claim, worker slot and invocation token before deciding what can run again.</p>
 <section class="control-panel" aria-label="Predict and inspect">
 <label for="scenario">Choose a scheduling condition</label><select id="scenario" disabled></select>
 <fieldset id="prediction" disabled><legend id="decision-question">Loading the runtime record…</legend>

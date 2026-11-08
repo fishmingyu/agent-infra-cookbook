@@ -54,12 +54,11 @@ These reflections are ungraded and have no side effects.
 
 ## Recommended first pass
 
-Messages & memory → Tools & execution → The agent loop → Hooks & run context → Context & compaction → Structured output → Plans & verification → Sessions & recovery → Approval & safety → Injection & authority → Evaluation & evidence → Outcomes & resource evidence.
+Messages & requests → Tools & execution → The agent loop → Hooks & run context → Context & compaction → Structured output → Plans & verification → Sessions & recovery → Approval & safety → Injection & authority → Evaluation & evidence → Outcomes & resource evidence.
 
-Take the four steps inside each question: **Predict → Experiment → Understand →
-Apply**. Lock an initial prediction, test a condition, inspect the mechanism and
-find the faulty line in a new trace. Return to the deep dives when the core
-contracts make sense. Times are editorial estimates, not measured completion times.
+Each question opens with a film of its mechanism: play one run, change the one
+condition it exposes and watch the outcome change, then find the faulty line in a
+new trace. Return to the deep dives when the core contracts make sense. Times are editorial estimates, not measured completion times.
 
 ## Find the implementation
 

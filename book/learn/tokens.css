@@ -1,0 +1,150 @@
+/*
+ * The book's visual system: fonts, colours, the type scale and the sizes that keep text from moving.
+ * Every other stylesheet reads these names and defines no colour of its own. DESIGN.md says what each role is for.
+ */
+@font-face {
+  font-family: "Lab Sans";
+  src: url("lab-sans.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: optional;
+}
+@font-face {
+  font-family: "Lab Mono";
+  src: url("lab-mono.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: optional;
+}
+/* Arial, scaled to Lab Sans's width and line box, so a page that falls back keeps the same line breaks. */
+@font-face {
+  font-family: "Lab Sans Fallback";
+  src: local("Arial"), local("Helvetica Neue"), local("Liberation Sans");
+  size-adjust: 88%;
+  ascent-override: 113%;
+  descent-override: 37%;
+  line-gap-override: 0%;
+}
+
+:root {
+  color-scheme: light;
+  --sans: "Lab Sans", "Lab Sans Fallback", Arial, sans-serif;
+  --mono: "Lab Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Surfaces */
+  --paper: #ffffff;
+  --surface: #ffffff;
+  --sunken: #f4f5f7;
+  /* Text */
+  --ink: #14171c;
+  --muted: #4a5261;
+  --faint: #616b7a;
+  /* Rules */
+  --line: #e3e6eb;
+  --line-strong: #c6ccd5;
+  --wire: #8a93a1;
+  /* A pointer over something: a neutral wash, so it never reads as selected. */
+  --hover: rgb(20 23 28 / 0.06);
+  /* Behind a dialog, and the shadow a dialog casts. */
+  --scrim: rgb(0 0 0 / 0.5);
+  --shadow: rgb(0 0 0 / 0.2);
+  /* A tinted region around a system boundary in a figure. */
+  --boundary: #3a4a66;
+  /* Action, selection and links */
+  --accent: #1a4fc4;
+  --accent-ink: #123a94;
+  --accent-pale: #e8eefb;
+  --on-accent: #ffffff;
+  /* States: each colour means one thing */
+  --ok: #11703c;
+  --ok-pale: #e3f3e9;
+  --warn: #8a5300;
+  --warn-pale: #fbf0da;
+  --danger: #b3261e;
+  --danger-pale: #fbe9e7;
+  /* Data series, for marks with a label beside them. Dark text sits on all of these. */
+  --series-1: #8db4e8;
+  --series-2: #e3b26b;
+  --series-3: #9ccb8b;
+  --series-ink: #14171c;
+  --held: #0f766e; /* tokens reserved but not yet spent, in the budget lab */
+  /*
+   * Actors in a film: who did each thing in a run. The strong colour marks the actor's dot and tag;
+   * the fill colours its part of a bar, with --series-ink on it. Used only inside films.
+   */
+  --actor-you: #2c7a4b;
+  --actor-you-fill: #a8d8b7;
+  --actor-model: #1a4fc4;
+  --actor-model-fill: #a9c0ef;
+  --actor-tool: #9a5200;
+  --actor-tool-fill: #efc68c;
+  --actor-session: #6a48bd;
+  --actor-session-fill: #cbbcf0;
+  --actor-runtime: #586273;
+  --actor-runtime-fill: #ccd3dd;
+  --actor-error: #b3261e;
+  --actor-error-fill: #f2b3ab;
+
+  /* Type scale: every font size is one of these. */
+  --text-xs: 13px; /* legends and metadata */
+  --text-sm: 15px; /* interface text, buttons, secondary text */
+  --text-body: 17px; /* reading text */
+  --text-lg: 21px;
+  --text-xl: 26px;
+  --text-2xl: 34px;
+  --text-display: 46px;
+
+  /* The widest a line of running text may get: about 75 characters at any font size. */
+  --measure: 66ch;
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-pill: 999px;
+
+  --header-height: 64px;
+  --sidebar-width: 264px;
+  font-family: var(--sans);
+  font-synthesis: none;
+  font-variant-numeric: tabular-nums;
+  /* Fractional advances: a line keeps its width and breaks at any zoom and on any platform. */
+  text-rendering: geometricPrecision;
+  -webkit-font-smoothing: antialiased;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #101318;
+  --surface: #171b21;
+  --sunken: #0c0f13;
+  --ink: #e9ecf1;
+  --muted: #adb5c2;
+  --faint: #939cab;
+  --line: #272c35;
+  --line-strong: #3b424e;
+  --wire: #7a8494;
+  --hover: rgb(233 236 241 / 0.08);
+  --boundary: #aebcd4;
+  --accent: #8ab0ff;
+  --accent-ink: #b5ceff;
+  --accent-pale: #18274a;
+  --on-accent: #0c1424;
+  --ok: #6bd08f;
+  --ok-pale: #12301f;
+  --warn: #eab968;
+  --warn-pale: #33270f;
+  --danger: #ff9d90;
+  --danger-pale: #3a1a16;
+  --series-1: #7ea6dc;
+  --series-2: #d9a860;
+  --series-3: #8fbe7e;
+  --held: #5fcfc0;
+  --actor-you: #6fcf96;
+  --actor-you-fill: #7fbf98;
+  --actor-model: #8ab0ff;
+  --actor-model-fill: #86a6e0;
+  --actor-tool: #f0b45e;
+  --actor-tool-fill: #d9a860;
+  --actor-session: #b8a1f5;
+  --actor-session-fill: #a893dc;
+  --actor-runtime: #a3adbb;
+  --actor-runtime-fill: #98a2b1;
+  --actor-error: #ff9d90;
+  --actor-error-fill: #e48e83;
+}

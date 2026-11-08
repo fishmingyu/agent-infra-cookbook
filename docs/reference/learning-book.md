@@ -196,9 +196,16 @@ the same renderer.
 | [scheduler_learning.py](../../scripts/scheduler_learning.py) | Eight executable scheduling conditions and 23 canonical projected checkpoints |
 | [engineering.mjs](../../book/learn/engineering.mjs) | Authored architecture, sequence, pipeline, lifetime, dependency, state and evidence figures; component shapes, wrapped text, wire labels, the generated legend and the layout geometry the tests check |
 | [scenes.mjs](../../book/learn/scenes.mjs) | Simulation-derived state, mechanism walkthroughs and component inspection |
+| [films.mjs](../../book/learn/films.mjs) | The film of every question, by lesson id, and `events()`, which lists a film's events in order |
+| [film-kit.mjs](../../book/learn/film-kit.mjs) | The actors and the recorder a film is written with: each event keeps the bars and counter as they stand after it |
+| `film-<id>.mjs` | One question's film: its scenario as phases of events, the code sketch they point at, its bars and its one setting |
+| [player.mjs](../../book/learn/player.mjs) | Plays a film in one fixed box: rows, bars, the highlighted code line, one setting and the transport controls |
+| [tokens.css](../../book/learn/tokens.css) | The book's fonts, colours for both themes, type scale and reading measure. `DESIGN.md` says what each is for |
 | [scenes.css](../../book/learn/scenes.css) | Figure presentation and the `--fig-*` theme colours, preserved topology, expansion and inspection controls |
+| [player.css](../../book/learn/player.css) | The film player: its fixed box, actor colours, bars and the phone layout |
 | [app.mjs](../../book/learn/app.mjs) | Routes, accessible controls, experiment playback, feedback, notes, local progress and search |
-| [styles.css](../../book/learn/styles.css) | Responsive workbench layout, themes, focus and reduced-motion presentation |
+| [styles.css](../../book/learn/styles.css) | Responsive workbench layout, focus and reduced-motion presentation |
+| [lab.css](../../book/learn/lab.css) | The frame the standalone labs share; each may add its own small stylesheet |
 | [build_book.py](../../scripts/build_book.py) | Reference and source pages in the course's frame, their navigation and search index, course installation and link checks |
 | [book_markdown.py](../../scripts/book_markdown.py) | Markdown to HTML for the subset the docs use, with GitHub heading ids, and Python highlighting |
 | [reference.css](../../book/learn/reference.css) | Reference reading column, outline, tables, code, source pages and search results |
@@ -209,6 +216,17 @@ illustrate runtime contracts without importing or executing the Python package.
 The Python runtime remains standard-library-only, and so does the build. The
 course needs no frontend bundler, remote fonts, image service, API key or
 JavaScript package installation.
+
+Every page loads two fonts of its own, `lab-sans.woff2` and `lab-mono.woff2`, so
+a line has the same width on every machine and the figure metrics hold. They use
+`font-display: optional`, so a late font never reflows a page; a page that misses
+the window uses a size-adjusted Arial until the next load. They are subsets of
+[Source Sans 3](https://github.com/adobe-fonts/source-sans) and
+[Source Code Pro](https://github.com/adobe-fonts/source-code-pro), cut with
+`fonttools` to the characters the book uses and weights 400-700, stripped of
+hinting, and renamed as the license requires; see `lab-fonts-OFL.txt`. A
+character outside the subset falls back to the system font, so add it to the cut
+if the book starts using it often.
 
 ## Build contract
 
@@ -285,23 +303,35 @@ needs a model API key; the remaining linked examples run offline.
 
 ## Interaction and storage
 
-Routes use `#/lesson/<id>/<step>`, with steps 0 to 3 for Predict, Experiment,
-Understand and Apply. `#/` opens the learning path. An unknown route falls back
+Routes use `#/lesson/<id>/<step>`. A question with a film is one page and
+ignores the step; a question whose `film-<id>.mjs` exports `null` falls back to
+the earlier four steps, 0 to 3 for Predict, Experiment, Understand and Apply. `#/` opens the learning path. An unknown route falls back
 to the path. A search dialog finds questions without navigating away; Escape
 closes it. The mobile menu closes when navigating to a question.
 
 A question page is one column. Under the title, one line gives the question
 number, its route, the expected minutes and the suggested prerequisites. The
-four step tabs stay at the top while the page scrolls. After the step, "Go
+film comes next, then the idea to keep, its two concepts and the Apply trace. After the step, "Go
 deeper" links the reference chapter and the Python source, the runnable
 example and the question's place in the report assistant. The footer links the
 next question on the selected route. Inside a question, the sidebar opens only
-the current stage; a stage the reader opens or closes keeps that state while
-they move between questions.
+the current stage on first arrival. After that the stages keep their state, so a
+link never moves under the pointer: arriving at a question only opens its stage.
 
-Every font size in `styles.css` and `scenes.css` is one of seven steps defined
-on `:root`, `--text-xs` (12px) to `--text-2xl` (28px). Only display headings
-keep their own sizes.
+Every font size is one of seven steps defined in `tokens.css`, `--text-xs` (13px)
+to `--text-display` (46px), fixed per role. A colour is defined only there.
+`tests/test_book.py` checks that the stylesheets stay on those tokens.
+
+Text never moves the reader's place. A state change alters colour or background
+only, so a label keeps its width; hovering never moves a control. Text that swaps
+in a fixed set sits in a `.text-stack`, so the box fits the longest variant from
+the start. `swap()` in `app.mjs` re-renders a region while each part marked
+`data-hold` keeps its tallest height until the width changes. A walkthrough
+draws all its states at the tallest state's height, the loop's trace reserves its
+later rows, and only the row just revealed animates. Moving between steps keeps
+the tabs pinned where the reader left them. `DESIGN.md` lists the
+rules for new work. A first run still grows the page once, below the figure,
+since the result it reveals has no earlier size to hold.
 
 The home page selects `core` (the default) or `full`. Resume and completion links
 follow that route. Progress counts only its members, while all 23 questions stay
@@ -427,7 +457,10 @@ it, so changing a size reruns the same checks.
 Before shipping UI changes, build the book and exercise prediction feedback,
 all experiment controls, transfer answers, notes, reload persistence, search,
 keyboard navigation, mobile layouts, both themes and the reference return path
-in a browser. Browser QA is separate from the Python runtime test suite.
+in a browser. Browser QA is separate from the Python runtime test suite. With the
+preview running, `npx impeccable detect --json http://127.0.0.1:3000/` scans a
+rendered page for the patterns `DESIGN.md` rules out; it needs
+Node and the network, so it stays outside the offline suite.
 
 
 ## Durable crash model

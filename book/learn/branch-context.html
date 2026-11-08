@@ -4,19 +4,19 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>The other branch learned something. Which history changes? — Agent Lab</title>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="branch-context.css">
+  <link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="lab.css"><link rel="stylesheet" href="branch-context.css">
+  <link rel="preload" href="lab-sans.woff2" as="font" type="font/woff2" crossorigin><script>try{if(JSON.parse(localStorage.getItem("agent-lab-theme-v1"))==="dark")document.documentElement.dataset.theme="dark"}catch{}</script>
   <script type="module" src="branch-ui.mjs"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the experiment</a>
-  <header><a href="../index.html">← The Agent Lab</a><span>CONTEXT / BRANCHES AND EVIDENCE</span></header>
+  <header><a href="../index.html">← The Agent Lab</a><span>Context: branches and evidence</span></header>
   <main id="main">
-    <div class="eyebrow">SHARED PREFIX · INDEPENDENT TAILS · ONE SAVED HANDOFF</div>
     <h1>The other branch learned something.<br>Which history changes?</h1>
     <p class="intro">Leave the cache exploration, keep its evidence, and continue the barrier branch.
       A later request or cancellation can change where the saved handoff may be published.</p>
     <section aria-labelledby="predict-title">
-      <h2 id="predict-title">01 / Predict the destination</h2>
+      <h2 id="predict-title">Predict the destination</h2>
       <label for="scenario">Choose a condition<select id="scenario" disabled></select></label>
       <p id="condition" class="condition"></p>
       <fieldset id="prediction"><legend>What will the final operation do?</legend>
@@ -30,7 +30,7 @@
       <p id="load-error" class="feedback" role="status"></p>
     </section>
     <section aria-labelledby="experiment-title">
-      <h2 id="experiment-title">02 / Follow the immutable points</h2>
+      <h2 id="experiment-title">Follow the immutable points</h2>
       <div class="time"><button id="back" class="secondary" aria-label="Previous branch step" disabled>←</button>
         <label for="stage">Recorded step <output id="step-name">Loading fixture</output></label>
         <input id="stage" type="range" min="0" max="0" value="0" disabled>
@@ -48,7 +48,7 @@
         and runs no model, database or tool. Controlled exits illustrate boundaries; real process-death tests are separate.</p>
     </section>
     <section class="understand" aria-labelledby="understand-title">
-      <h2 id="understand-title">03 / Separate the three operations</h2>
+      <h2 id="understand-title">Separate the three operations</h2>
       <div><h3>A fork shares ancestry</h3><p>The two branches reference the same complete prefix.
         Appending to one cursor does not change the other's history. A tool call and all its results stay together.</p></div>
       <div><h3>A handoff preserves a source snapshot</h3><p>The summary identifies its source, common ancestor,
@@ -57,7 +57,7 @@
         Explicit adoption is limited to a descendant of the same target. Cancellation closes unpublished output;
         recovery of missing evidence cannot invent a response or release a separate token reservation.</p></div>
     </section>
-    <section aria-labelledby="debug-title"><h2 id="debug-title">04 / Find the first unsupported step</h2>
+    <section aria-labelledby="debug-title"><h2 id="debug-title">Find the first unsupported step</h2>
       <p>The handoff has a saved valid response, but its prepared target has advanced.</p>
       <div id="debug" class="debug"><button data-line="0">1 · Retain the source snapshot and captured response.</button>
         <button data-line="1">2 · Silently attach it to whichever branch is currently selected.</button>

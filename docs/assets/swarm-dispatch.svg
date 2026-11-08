@@ -2,18 +2,18 @@
   <title id="title">One task crosses three journals; each committed receipt closes a crash window</title>
   <desc id="desc">The dispatch journal reserves capacity, the Board claims the ready task, and the child journal admits an exact input. A started activation needs explicit recovery after its owner stops. Child outcomes precede independent verification and atomic Board publication. A publication receipt lets the host recover a lost return without another model call. Only then is the worker slot released. Cancellation and lease expiry alone do not free capacity or prove quiescence.</desc>
   <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#52674b"/></marker>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#4a5261"/></marker>
     <style>
-      text{font:16px Inter,system-ui,sans-serif;fill:#28312a}.small{font-size:13px;fill:#66705f}.label{font-size:12px;letter-spacing:1.4px;fill:#66705f}
-      .node{fill:#fffefa;stroke:#a8b39f;stroke-width:1.5}.commit{fill:#edf2e8;stroke:#52674b;stroke-width:1.5}.route{fill:none;stroke:#52674b;stroke-width:1.6;marker-end:url(#arrow)}
-      .number{fill:#52674b;font-size:13px;font-weight:600}.divider{stroke:#d4dacd;stroke-dasharray:4 6}.note{fill:#f8efe4;stroke:#d6b99d}
+      text{font:16px Inter,system-ui,sans-serif;fill:#14171c}.small{font-size:13px;fill:#4a5261}.label{font-size:12px;letter-spacing:1.4px;fill:#4a5261}
+      .node{fill:#ffffff;stroke:#8a93a1;stroke-width:1.5}.commit{fill:#f4f5f7;stroke:#4a5261;stroke-width:1.5}.route{fill:none;stroke:#4a5261;stroke-width:1.6;marker-end:url(#arrow)}
+      .number{fill:#4a5261;font-size:13px;font-weight:600}.divider{stroke:#c6ccd5;stroke-dasharray:4 6}.note{fill:#fbf0da;stroke:#8a5300}
     </style>
   </defs>
-  <rect width="1280" height="1100" fill="#fffefa"/>
+  <rect width="1280" height="1100" fill="#ffffff"/>
   <text x="40" y="45" class="label">DURABLE SWARM / DISPATCH IS AN EXPLICIT BRIDGE</text>
   <text x="40" y="88" style="font-size:30px;font-weight:600">The process died. Should the child run again?</text>
   <text x="40" y="119" class="small">Follow committed evidence across three journals. An arrow is a host action; a box is a durable fact.</text>
-  <path d="M40 143H1240" stroke="#cdd2c3"/>
+  <path d="M40 143H1240" stroke="#c6ccd5"/>
   <text x="180" y="173" class="label">DISPATCH JOURNAL</text>
   <text x="500" y="173" class="label">BOARD</text>
   <text x="840" y="173" class="label">CHILD JOURNAL + SESSION</text>

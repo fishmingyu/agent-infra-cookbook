@@ -1,15 +1,14 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>You switched branches. Who owns the child’s answer? — Agent Lab</title>
-<link rel="icon" href="mark.svg" type="image/svg+xml"><link rel="stylesheet" href="branch-context.css">
+<link rel="icon" href="mark.svg" type="image/svg+xml"><link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="lab.css"><link rel="stylesheet" href="branch-context.css"><link rel="preload" href="lab-sans.woff2" as="font" type="font/woff2" crossorigin><script>try{if(JSON.parse(localStorage.getItem("agent-lab-theme-v1"))==="dark")document.documentElement.dataset.theme="dark"}catch{}</script>
 <script type="module" src="tree-ui.mjs"></script></head><body>
 <a class="skip" href="#main">Skip to the experiment</a>
-<header><a href="../index.html">← The Agent Lab</a><span>SWARMS / OWNED DESCENDANTS</span></header>
-<main id="main"><div class="eyebrow">CREATION ANCESTRY · ONE CAPACITY POOL · INPUT-BOUND REPLIES</div>
-<h1>You switched branches.<br>Who owns the child’s answer?</h1>
+<header><a href="../index.html">← The Agent Lab</a><span>Swarms: owned descendants</span></header>
+<main id="main"><h1>You switched branches.<br>Who owns the child’s answer?</h1>
 <p class="intro">A reviewer delegates to a checker. Branch B becomes the displayed view while their work continues.
 Trace the stable creator, the active invocation and the destination of each accepted input.</p>
-<section aria-labelledby="predict-title"><h2 id="predict-title">01 / Predict the ownership check</h2>
+<section aria-labelledby="predict-title"><h2 id="predict-title">Predict the ownership check</h2>
 <label for="scenario">Choose a condition<select id="scenario" disabled></select></label><p id="condition" class="condition"></p>
 <fieldset id="prediction"><legend id="decision-question">What should the operation do?</legend>
 <label><input type="radio" name="guess" value="proceed"> Proceed using the recorded ownership and current prerequisites.</label>
@@ -17,7 +16,7 @@ Trace the stable creator, the active invocation and the destination of each acce
 <label><input type="radio" name="guess" value="hold"> Hold or refuse this operation.</label></fieldset>
 <button id="run" disabled>Check the ownership</button><button id="skip" class="secondary" disabled>Explore without a prediction</button>
 <p id="feedback" class="feedback" aria-live="polite"></p><p id="load-error" class="feedback" role="status"></p></section>
-<section aria-labelledby="trace-title"><h2 id="trace-title">02 / Separate the three identities</h2>
+<section aria-labelledby="trace-title"><h2 id="trace-title">Separate the three identities</h2>
 <div class="time"><button id="back" class="secondary" aria-label="Previous ownership step" disabled>←</button>
 <label for="stage">Recorded step <output id="step-name">Loading fixture</output></label><input id="stage" type="range" min="0" max="0" value="0" disabled>
 <button id="next" class="secondary" aria-label="Next ownership step" disabled>→</button></div>
@@ -31,14 +30,14 @@ Trace the stable creator, the active invocation and the destination of each acce
 <p class="scope">Public Python ChildTree, ChildJournal and BranchJournal APIs generate these recorded checkpoints.
 Replies and displayed UI views are authored inputs. The browser replays JSON and executes no model or Python tool.
 The generator joins blocked workers after recording; actual process death is tested separately.</p></section>
-<section class="understand" aria-labelledby="understand-title"><h2 id="understand-title">03 / Follow the right owner</h2>
+<section class="understand" aria-labelledby="understand-title"><h2 id="understand-title">Follow the right owner</h2>
 <div><h3>Creation establishes ancestry</h3><p>Reviewer remains checker’s creator after it becomes idle.
 Names locate stable member IDs; ancestor authority controls cancellation.</p></div>
 <div><h3>Every invocation occupies the shared pool</h3><p>Root, child and grandchild do not create separate worker allowances.
 The root consumes no slot; descendants reserve before dispatch and keep uncertain slots until explicit host reconciliation.</p></div>
 <div><h3>Each input fixes a reply destination</h3><p>A later request from B can have a new destination while A’s original result stays assigned to A.
 History receipts confirm delivery in the actual owned store; an inherited or copied notice cannot steal that acknowledgment.</p></div></section>
-<section aria-labelledby="debug-title"><h2 id="debug-title">04 / Find the first unsupported step</h2>
+<section aria-labelledby="debug-title"><h2 id="debug-title">Find the first unsupported step</h2>
 <p>A worker resolves another member’s name before asking to cancel it.</p>
 <div id="debug" class="debug"><button data-line="0">1 · Resolve the full name to a member ID inside this tree.</button>
 <button data-line="1">2 · Treat successful name resolution as ancestor authority.</button>

@@ -85,6 +85,9 @@ A change to behavior or API updates, in the same pull request, the phase doc in
 contract or extension point changes, and `README.md` when the layout or the
 quickstart changes. Links to code are relative and must resolve.
 
+A change to how the book looks follows `DESIGN.md`, which holds its colours, type
+and the rules that keep text from moving a reader's place.
+
 ## Git and pull requests
 
 - Branch from `main`; do not push to `main` directly.

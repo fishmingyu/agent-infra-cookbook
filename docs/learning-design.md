@@ -36,25 +36,24 @@ order, and the reference uses the same six subject areas. A lesson's reference
 panel explicitly names its Phase or API reference. Existing lesson ids, routes
 and browser progress remain stable when the teaching order changes.
 
-## One question, four steps
+## One question, one film
 
-1. **Predict.** Present a concrete situation and let the reader build the
-   prediction in a figure: the requests of a run, what survives a crash, or a
-   grid of outcomes, one column per condition the experiment can set. Each
-   option a reader can choose stands for an outcome or a misconception. The
-   reader states a confidence and locks the prediction. Nothing is graded and
-   no figure shows the outcome before the experiment; the reader can unlock and
-   change it.
-2. **Experiment.** Let the reader change a relevant condition and observe the
-   outcome. A run under a predicted condition checks the prediction beside the
-   figure, item by item, and explains each miss with the misconception it
-   reveals; a confident miss is called out as the most useful surprise. The
-   loop has event-by-event execution and checks each request as the trace
-   reaches it. Hints are optional. The reader can move between steps freely.
-3. **Understand.** Name the boundary the experiment exposed, explain two core
-   ideas, and show a small Python sketch. Link separately to the real source,
-   the reference chapter, and the runnable example. Label a sketch as simplified
-   rather than suggesting it is a complete replacement for the runtime.
+A question shows its mechanism before it explains it. The page opens with a
+film: one concrete run of the question's scenario, played event by event in a
+fixed box. Each row says who acted (you, the loop, the model, a tool, the
+session, the runtime) and what changed, in the runtime's own terms; a bar shows
+what the run holds after each event; the panel highlights the line of a short
+Python sketch that did it and says why it matters. The reader can play, step,
+scrub or click any event.
+
+1. **Watch.** The default run is the instructive one: the mechanism working as
+   designed, with sizes and counts the reader can follow.
+2. **Change the condition.** One setting exposes the condition the question is
+   about, such as `max_turns` or `compact_at`. Changing it replays the run, and
+   one option shows the failure the question warns about.
+3. **Keep the idea.** Under the film, the idea to keep and two core concepts
+   name the boundary the run exposed. The sketch links to the real source; the
+   reference chapter and the runnable example follow under "Go deeper".
 4. **Apply.** Debug a trace: a realistic log of a different run that contains
    one line this runtime cannot produce or that breaks a contract. Later lines
    are often symptoms; the reader looks for the first cause. Each clicked line
@@ -62,6 +61,10 @@ and browser progress remain stable when the teaching order changes.
    separately whether the first click found it. Offer an optional
    self-explanation with key ideas for comparison; do not claim to grade free
    text without an evaluator. Notes stay on the reader's device.
+
+A film is a teaching model, not a recording: its events come from
+`book/learn/film-<id>.mjs`, sizes are illustrative, and the tests pin each
+film to the contract its question teaches.
 
 Completion records a debugged trace, and the first try is the evidence of
 transfer; neither is proof of mastery or a real-model evaluation. Approximate reading times are guidance rather than
@@ -132,7 +135,7 @@ Figures belong to the page: they share its background, sans-serif type and
 light or dark theme, and use one accent. A tinted region marks a system boundary;
 a warmer tint marks systems outside the process. Thin grey lines carry data or
 calls; dashed lines represent policy or notifications, dotted lines replies.
-Green marks the selected component or observed path; red marks refusal or
+Blue marks the selected component or observed path; red marks refusal or
 failure. The outline tells a component's kind: a rounded box for a runtime
 component, a filled box for an external system, a cylinder for stored state,
 cut corners for a check or policy gate, and a folded corner for a payload or

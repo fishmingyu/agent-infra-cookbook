@@ -21,14 +21,14 @@ export function compactionFigure(scenario, frame) {
   A worker owns a frozen child input and model output. The source stays on its coordinating thread.
   Its marker and publication receipt commit together; final task completion is a separate transaction.</desc>
   <defs><marker id="summary-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-  <path d="M0 0L8 4L0 8" fill="none" stroke="#53647b" stroke-width="1.5"/></marker></defs>
-  <style>text{font:16px Arial,sans-serif;fill:#172b46}.display{font-size:30px;font-weight:700}
-  .heading{font-size:19px;font-weight:700}.label{font-size:12px;letter-spacing:1px;fill:#465970}
-  .small{font-size:14px;fill:#465970}.paper{fill:#fff;stroke:#c4d2e4}.region{fill:#eef2f8;stroke:#c4d2e4}
-  .live{fill:#eaf2ff;stroke:#9db9e6}.known{fill:#e8f6ee;stroke:#8abfa3}
-  .held{fill:#fff0e8;stroke:#c98c77}.model{fill:#f2edfb;stroke:#b6a1db}
-  rect{stroke-width:1.3}.arrow{fill:none;stroke:#53647b;stroke-width:1.6;marker-end:url(#summary-arrow)}</style>
-  <rect width="1440" height="1100" fill="#f6f8fc" stroke="none"/>
+  <path d="M0 0L8 4L0 8" fill="none" stroke="var(--muted,#4a5261)" stroke-width="1.5"/></marker></defs>
+  <style>text{font:16px "Lab Sans","Lab Sans Fallback",Arial,sans-serif;fill:var(--ink,#14171c)}.display{font-size:30px;font-weight:700}
+  .heading{font-size:19px;font-weight:700}.label{font-size:12px;letter-spacing:1px;fill:var(--muted,#4a5261)}
+  .small{font-size:14px;fill:var(--muted,#4a5261)}.paper{fill:var(--paper,#ffffff);stroke:var(--line-strong,#c6ccd5)}.region{fill:var(--sunken,#f4f5f7);stroke:var(--line-strong,#c6ccd5)}
+  .live{fill:var(--accent-pale,#e8eefb);stroke:var(--accent,#1a4fc4)}.known{fill:var(--ok-pale,#e3f3e9);stroke:var(--ok,#11703c)}
+  .held{fill:var(--warn-pale,#fbf0da);stroke:var(--warn,#8a5300)}.model{fill:var(--sunken,#f4f5f7);stroke:var(--actor-session,#6a48bd)}
+  rect{stroke-width:1.3}.arrow{fill:none;stroke:var(--muted,#4a5261);stroke-width:1.6;marker-end:url(#summary-arrow)}</style>
+  <rect width="1440" height="1100" fill="var(--paper,#ffffff)" stroke="none"/>
   ${text(40, 38, 'DURABLE SUMMARIES / SOURCE, JOB AND MODEL HAVE DIFFERENT OWNERS', 'label', 145)}
   ${text(40, 84, 'Follow the source. Keep the result’s owner.', 'display', 100)}
   ${box(40, 112, 1360, 87, 'region')}

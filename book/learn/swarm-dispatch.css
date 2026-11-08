@@ -1,13 +1,42 @@
-.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:28px 0}
-.metrics>div{border:1px solid var(--stroke);border-radius:6px;padding:18px}.metrics dt{font-size:13px;color:var(--muted)}
-.metrics dd{margin:8px 0 0}.metrics strong{display:block;font-size:29px;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums}
-.metrics small{display:block;font-size:12px;color:var(--muted);margin-top:9px}.metrics #dependent{font-size:23px}
-select{display:block;margin-top:8px;font:inherit;background:var(--paper);color:var(--ink);border:1px solid var(--stroke);padding:9px;max-width:100%}
-.diagram svg{height:auto;min-width:1040px}.diagram:focus-visible,pre:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
-.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.actions button{text-align:left;min-height:48px}
-.replay-controls{display:flex;flex-wrap:wrap;gap:10px}.replay-controls button{margin-bottom:4px}summary{cursor:pointer;color:var(--accent);padding:14px 0}
-pre{padding:20px;background:var(--region);border:1px solid var(--stroke);border-radius:6px;overflow:auto;max-height:500px;font-size:13px;line-height:1.6}
-#checkpoint-summary{font-size:15px;min-height:70px}#scenario-description{max-width:850px}.scope strong{color:var(--ink);font-weight:600}
-@media(max-width:1000px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:650px){.actions{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:430px){.metrics{grid-template-columns:minmax(0,1fr)}}
+/* The dispatch replay: recorded boundaries to choose from, and a checkpoint summary that keeps its room. */
+.metrics #dependent {
+  font-size: var(--text-lg);
+}
+.diagram svg {
+  height: auto;
+  min-width: 1040px;
+}
+.actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  min-height: 112px;
+  align-content: start;
+}
+.actions button {
+  min-height: 48px;
+  text-align: left;
+}
+.replay-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+pre {
+  max-height: 500px;
+}
+#checkpoint-summary {
+  max-width: var(--measure);
+  min-height: calc(4 * 1.5em);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+#scenario-description {
+  max-width: var(--measure);
+  min-height: calc(3 * 1.55em);
+}
+@media (max-width: 650px) {
+  .actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

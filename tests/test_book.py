@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 
@@ -10,6 +11,9 @@ import pytest
 from scripts import book_markdown, build_book
 
 ROOT = Path(__file__).resolve().parents[1]
+LEARN = ROOT / "book" / "learn"
+SHEETS = ("styles.css", "scenes.css", "player.css", "reference.css", "lab.css", "branch-context.css",
+          "decision-calibration.css", "swarm-dispatch.css", "response-records.css")
 
 
 SAMPLE = """# Title with `code`
@@ -154,6 +158,37 @@ def test_learning_routes_and_reference_navigation_cover_the_reorganized_course()
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is needed for browser-simulation contract tests")
 def test_learning_simulations_preserve_the_runtime_contracts():
-    result = subprocess.run(["node", "--test", "tests/book_learning.test.mjs"], cwd=ROOT,
-                            capture_output=True, text=True, timeout=30)
+    suites = sorted(str(path.relative_to(ROOT)) for path in (ROOT / "tests").glob("book_*.test.mjs"))
+    result = subprocess.run(["node", "--test", *suites], cwd=ROOT, capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def css_rules(sheet: str) -> list[tuple[str, str]]:
+    """Each (selector, declarations) in a stylesheet, including those inside media queries."""
+    text = re.sub(r"/\*.*?\*/", "", (LEARN / sheet).read_text(encoding="utf-8"), flags=re.S)
+    return [(m[1].strip(), m[2]) for m in re.finditer(r"([^{}@;]+)\{([^{}]*)\}", text)]
+
+
+@pytest.mark.parametrize("sheet", SHEETS)
+def test_a_stylesheet_reads_its_colours_and_faces_from_the_tokens(sheet):
+    for selector, body in css_rules(sheet):
+        assert not re.search(r"#[0-9a-fA-F]{3,8}\b", body), f"{sheet} {selector}: a colour belongs in tokens.css"
+        assert not re.search(r"Georgia|Inter\b|serif;|ui-monospace", body), f"{sheet} {selector}: use --sans or --mono"
+        for size in re.findall(r"font-size:\s*([^;]+);", body):
+            assert size.startswith(("var(--text-", "inherit", "0.875em")), f"{sheet} {selector}: {size} is off the scale"
+
+
+@pytest.mark.parametrize("sheet", SHEETS)
+def test_a_state_change_never_moves_or_resizes_text(sheet):
+    state = re.compile(r"aria-pressed|aria-current|:hover|\.(active|current|selected|is-right|is-wrong|is-checked)\b")
+    for selector, body in css_rules(sheet):
+        if state.search(selector):
+            assert not re.search(r"font-weight|font-size|letter-spacing|transform:", body), f"{sheet}: {selector}"
+
+
+def test_the_fonts_every_page_needs_are_in_the_course():
+    tokens = (LEARN / "tokens.css").read_text(encoding="utf-8")
+    for font in re.findall(r'url\("([^"]+)"\)', tokens):
+        assert (LEARN / font).read_bytes()[:4] == b"wOF2"
+    assert "font-display: optional" in tokens and "font-display: swap" not in tokens
+    assert "SIL Open Font License" in (LEARN / "lab-fonts-OFL.txt").read_text(encoding="utf-8")

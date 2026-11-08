@@ -8,6 +8,7 @@ import { renderScene, sceneModel, stories } from "../book/learn/scenes.mjs";
 import { durableRecovery } from "../book/learn/durable-model.mjs";
 import { nextLesson, pathLessons, pathProgress, resumeLesson } from "../book/learn/learning-path.mjs";
 import { asyncSchedule, compareAsync } from "../book/learn/async-schedule.mjs";
+import { events as filmEvents, films } from "../book/learn/films.mjs";
 
 import {
   contextBudget,
@@ -718,4 +719,73 @@ test("advanced range defaults are representable by native controls", () => {
         `${id}/${control.key}`,
       );
     }
+});
+
+test("a walkthrough keeps one box for all its states", () => {
+  for (const id of Object.keys(stories)) {
+    const frames = stories[id].frames.map((_, frame) => renderScene(id, { mode: "story", frame }));
+    const heights = frames.map((html) => html.match(/viewBox="0 -?\d+ \d+ (\d+(?:\.\d+)?)"/)[1]);
+    assert.equal(new Set(heights).size, 1, `${id} figure heights: ${heights}`);
+    frames.forEach((html, frame) => {
+      const captions = html.match(/<div class="scene-caption text-stack"[^>]*>(.*?)<\/div>/s)[1];
+      assert.equal((captions.match(/<p /g) || []).length, frames.length, `${id} keeps every caption in the box`);
+      assert.equal((captions.match(/class=""/g) || []).length, 1, `${id} state ${frame} shows one caption`);
+    });
+  }
+});
+
+test("component details share one box and show only the selected part", () => {
+  const html = renderScene("messages", { mode: "story", frame: 0 });
+  const box = html.match(/<div class="scene-inspection text-stack">(.*?)<\/div>/s)[1];
+  assert.equal((box.match(/class=""/g) || []).length, 1);
+  assert.ok((box.match(/class="is-off"/g) || []).length >= 1);
+});
+
+test("the loop film runs calls only with budget left and records each batch whole", () => {
+  const run = (maxTurns) => filmEvents("loop", { maxTurns }).events;
+  const full = run(3);
+  assert.equal(full.at(-1).label, 'no tool calls → return "14"');
+  assert.equal(full.filter((e) => e.actor === "tool").length, 3);
+  assert.equal(full.at(-1).counter.value, "3 / 3");
+  // A request never carries a result that has not been committed with its batch.
+  for (const [i, e] of full.entries()) {
+    if (e.actor === "loop" && e.label.startsWith("request")) assert.ok(full[i - 1].bars.history.every((m) => !m.pending));
+  }
+  const limited = run(2);
+  assert.ok(limited.some((e) => e.actor === "error" && e.label.includes("MaxTurnsExceeded")));
+  assert.deepEqual(
+    limited.filter((e) => e.skipped).map((e) => e.label),
+    ["add(5, 9) · never runs"],
+  );
+  assert.equal(limited.at(-1).bars.history.length, 4);
+  assert.ok(limited.at(-1).bars.history.every((m) => !m.pending));
+  const first = run(1);
+  assert.equal(first.filter((e) => e.actor === "tool" && !e.skipped).length, 0);
+  assert.equal(first.at(-1).bars.history.length, 1);
+  assert.deepEqual(run(4).at(-1).label, full.at(-1).label);
+});
+
+test("the compaction film shrinks the request and never the stored session", () => {
+  const sum = (list) => list.reduce((total, s) => total + s.size, 0);
+  const on = filmEvents("compaction", { compact: true });
+  let stored = 0;
+  for (const event of on.events) {
+    assert.ok(sum(event.bars.stored) >= stored, event.label);
+    stored = sum(event.bars.stored);
+  }
+  const at = on.events.findIndex((e) => e.label === "check 1240 ≥ 960");
+  assert.ok(at > 0);
+  assert.ok(on.events.slice(at).some((e) => e.label.startsWith("append")));
+  // Whatever is sent fits: a passing check is below the threshold, and every send is within the window.
+  for (const event of on.events.filter((e) => e.label.startsWith("check") && e.label.includes("<"))) {
+    assert.ok(sum(event.bars.request) < 960, event.label);
+  }
+  for (const event of on.events.filter((e) => e.label.startsWith("send"))) assert.ok(sum(event.bars.request) <= 1200);
+  assert.equal(sum(on.events.at(-1).bars.request), 950);
+  assert.equal(on.events.at(-1).bars.request.at(-1).actor, "reserve");
+  const off = filmEvents("compaction", { compact: false });
+  assert.equal(off.threshold, null);
+  assert.ok(off.events.at(-1).label.includes("ContextLimitExceeded"));
+  assert.equal(off.events.at(-1).counter.over, true);
+  assert.ok(!off.events.some((e) => e.label.startsWith("append")));
 });

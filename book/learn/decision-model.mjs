@@ -110,13 +110,13 @@ export function nativeDecision(fixture, provider, sample) {
 export const escape = (value) => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const percent = (value) => value === null ? "unmeasured" : `${(value * 100).toFixed(0)}%`;
 const styles = `<style>
-  text{font:15px Inter,system-ui,sans-serif;fill:var(--ink,#28312a)}.small{font-size:12px;fill:var(--muted,#66705f)}
-  .axis{stroke:var(--stroke,#cdd2c3);fill:none;stroke-width:1}.bar{fill:var(--accent,#47623b)}
-  .node{fill:var(--paper,#fffefa);stroke:var(--stroke,#cdd2c3)}.region{fill:var(--region,#eef1e8)}
-  .route{stroke:var(--muted,#66705f);fill:none;stroke-width:1.5;marker-end:url(#decision-arrow)}
-  .active{stroke:var(--accent,#47623b);stroke-width:2}.bad{fill:var(--danger,#b0473a)}
-  .muted{stroke:var(--muted,#66705f);fill:none;stroke-dasharray:5 4}.point{fill:var(--paper,#fffefa);stroke:var(--accent,#47623b);stroke-width:2}
-  .gap{stroke:var(--danger,#b0473a);stroke-width:2;fill:none}.ideal{fill:var(--muted,#66705f)}
+  text{font:15px "Lab Sans","Lab Sans Fallback",Arial,sans-serif;fill:var(--ink,#14171c)}.small{font-size:12px;fill:var(--muted,#4a5261)}
+  .axis{stroke:var(--stroke,#c6ccd5);fill:none;stroke-width:1}.bar{fill:var(--accent,#1a4fc4)}
+  .node{fill:var(--paper,#ffffff);stroke:var(--stroke,#c6ccd5)}.region{fill:var(--region,#f4f5f7)}
+  .route{stroke:var(--muted,#4a5261);fill:none;stroke-width:1.5;marker-end:url(#decision-arrow)}
+  .active{stroke:var(--accent,#1a4fc4);stroke-width:2}.bad{fill:var(--danger,#b3261e)}
+  .muted{stroke:var(--muted,#4a5261);fill:none;stroke-dasharray:5 4}.point{fill:var(--paper,#ffffff);stroke:var(--accent,#1a4fc4);stroke-width:2}
+  .gap{stroke:var(--danger,#b3261e);stroke-width:2;fill:none}.ideal{fill:var(--muted,#4a5261)}
 </style>`;
 
 export function decisionFlow(report, row) {
@@ -124,8 +124,8 @@ export function decisionFlow(report, row) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="410" viewBox="0 0 1200 410" role="img" aria-labelledby="decision-flow-title decision-flow-desc">
     <title id="decision-flow-title">A probability gate selects a route; authority remains a separate boundary</title>
     <desc id="decision-flow-desc">Case ${escape(row.id)}: ${row.refused ? "no usable decision" : `top probability ${row.top}, margin ${row.gap}`}. Route ${escape(row.route)}. The true label is available only in this evaluation fixture.</desc>
-    <defs><marker id="decision-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--muted,#66705f)"/></marker></defs>${styles}
-    <rect width="1200" height="410" fill="var(--paper,#fffefa)"/>
+    <defs><marker id="decision-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--muted,#4a5261)"/></marker></defs>${styles}
+    <rect width="1200" height="410" fill="var(--paper,#ffffff)"/>
     <text x="30" y="33">CLOSED ANSWERS → HOST POLICY → WORKFLOW</text>
     <text class="small" x="30" y="57">Authored probabilities · the gate does not see the evaluation label</text>
     <text class="small" x="30" y="100">OPTION</text><text class="small" x="175" y="100">PROBABILITY</text>
@@ -164,7 +164,7 @@ export function decisionCharts(report) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="530" viewBox="0 0 1200 530" role="img" aria-labelledby="decision-chart-title decision-chart-desc">
     <title id="decision-chart-title">Coverage versus accepted errors, beside a labeled reliability diagram</title>
     <desc id="decision-chart-desc">Current coverage ${percent(report.coverage)}, selective error ${percent(report.selective_error)}. Reliability includes all ${report.answered} answered examples, independently of the acceptance threshold.</desc>${styles}
-    <rect width="1200" height="530" fill="var(--paper,#fffefa)"/>
+    <rect width="1200" height="530" fill="var(--paper,#ffffff)"/>
     <text x="30" y="33">WHAT DOES THE THRESHOLD BUY?</text><text x="640" y="33">DO THE PROBABILITIES MATCH OUTCOMES?</text>
     <text class="small" x="30" y="60">Discrete policy settings · filled marker = current setting</text>
     <text class="small" x="640" y="60">Circle = observed bin · vertical segment = calibration gap</text>

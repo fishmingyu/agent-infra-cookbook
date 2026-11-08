@@ -4,17 +4,18 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Keep answering. What must survive? · The Agent Lab</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="shared-budget.css"><link rel="stylesheet" href="response-records.css">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="lab.css"><link rel="stylesheet" href="response-records.css">
+<link rel="preload" href="lab-sans.woff2" as="font" type="font/woff2" crossorigin><script>try{if(JSON.parse(localStorage.getItem("agent-lab-theme-v1"))==="dark")document.documentElement.dataset.theme="dark"}catch{}</script>
 <style>.automatic-figure svg{min-width:1120px}</style>
 <script type="module" src="automatic-summaries-ui.mjs"></script>
 </head>
 <body>
-<main class="budget-app">
-<header><a href="../index.html">← The Agent Lab</a>
-<p class="eyebrow">AUTOMATIC SUMMARIES / FOREGROUND DECISIONS / DURABLE OWNERSHIP</p>
+<a class="skip" href="#main">Skip to the experiment</a>
+<header><a href="../index.html">← The Agent Lab</a><span>Automatic summaries: foreground decisions, durable ownership</span></header>
+<main id="main" class="budget-app">
 <h1>Keep answering.<br>What must survive?</h1>
 <p class="intro">The context reaches 80%. A summary starts, and your assistant keeps working.
-Predict when it may continue, when it must wait, and which saved decision prevents paying twice after restart.</p></header>
+Predict when it may continue, when it must wait, and which saved decision prevents paying twice after restart.</p>
 <section class="control-panel" aria-label="Predict the next action">
 <label for="scenario">Change the runtime condition</label><select id="scenario" disabled></select>
 <fieldset id="prediction" disabled><legend id="decision-question">Loading the actual runtime record…</legend>
