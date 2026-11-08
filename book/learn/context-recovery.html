@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which decision survived restart? · The Agent Lab</title>
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="lab.css"><link rel="stylesheet" href="response-records.css">
+<link rel="preload" href="lab-sans.woff2" as="font" type="font/woff2" crossorigin><script>try{if(JSON.parse(localStorage.getItem("agent-lab-theme-v1"))==="dark")document.documentElement.dataset.theme="dark"}catch{}</script>
+<script type="module" src="control-ui.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the experiment</a>
+<header><a href="../index.html">← The Agent Lab</a><span>Context: summary fallback, restart</span></header>
+<main id="main" class="budget-app">
+<h1>Which decision<br>survived restart?</h1>
+<p class="intro">The prefix was refused. The transcript summary survived. The process stopped before linking it.
+Should a new process start over—or continue the same summary stage?</p>
+<section class="control-panel" aria-label="Predict and inspect">
+<label for="scenario">Choose a recovery condition</label><select id="scenario" disabled></select>
+<fieldset id="prediction" disabled><legend id="decision-question">Loading the runtime record…</legend>
+<label><input type="radio" name="prediction" value="continue"> Continue the saved decision</label>
+<label><input type="radio" name="prediction" value="hold"> Hold changed policy or missing prior state</label>
+<label><input type="radio" name="prediction" value="budget"> Keep only the original remaining turns</label>
+</fieldset>
+<div class="buttons"><button id="run" disabled>Check my prediction</button>
+<button id="skip" disabled>Explore the record</button></div>
+<p id="feedback" role="status"></p><p id="load-error" role="alert"></p>
+</section>
+<section aria-label="Context-control recovery replay">
+<div class="buttons"><button id="back" disabled>Previous</button><button id="next" disabled>Next boundary</button>
+<button id="download" disabled>Download SVG</button></div>
+<label for="stage">Recorded boundary <span id="step">—</span></label>
+<input id="stage" type="range" min="0" max="0" value="0" disabled>
+<div class="metrics"><p>Physical dispatches <strong id="calls">—</strong></p>
+<p>Logical generation turn <strong id="turn">—</strong></p><p>Actual page reads <strong id="reads">—</strong></p></div>
+<p class="scope">Public offline Python journals with authored replies and real SQLite failures.
+Controls select saved checkpoints and execute no Python. Inspector text is excerpted with sizes and digests;
+identities are aliases. Scroll across the figure on a small screen.</p>
+<div id="diagram" class="diagram" role="region" tabindex="0" aria-live="polite"
+aria-label="Control, model, response, history and accounting stores; scroll horizontally on small screens"></div>
+<details><summary>Inspect the recorded cursor, frozen requests, response links and turn budget</summary>
+<pre id="evidence"></pre></details>
+</section>
+<section class="control-panel" id="debug"><h2>Find the unsafe shortcut</h2><p>Which restart rule changes the task budget?</p>
+<button data-line="0">Keep the original input’s generation turns separate from physical model attempts.</button>
+<button data-line="1">Every restarted process receives the full original max_turns again.</button>
+<button data-line="2">Use complete assistant publications to reconcile a history/control write gap.</button>
+<p id="debug-feedback" role="status"></p></section>
+<footer><a href="../docs/reference/context-recovery.html">Read the context recovery contract →</a>
+<a href="model-steps.html">Explore model-step identity →</a>
+<a href="phase-scheduler.html">Who owns a background phase after restart? →</a>
+<p>Stop and join the old owner before recovery. These records cover foreground child activations;
+background work, arbitrary hooks and cross-host scheduling have separate ownership contracts.</p></footer>
+</main>
+</body></html>

@@ -28,7 +28,7 @@ from agent.errors import (
     MaxTurnsExceeded,
     RateLimitError,
 )
-from agent.model import (DEFAULT_MODEL, Client, ScriptedClient, StreamAccumulator, chat, chat_stream,
+from agent.model import (DEFAULT_MODEL, Client, ModelLimits, ScriptedClient, StreamAccumulator, chat, chat_stream,
                          extract_response, iter_sse_data)
 from agent.tools import Tool, ToolRegistry, run_context
 from agent.tools.shell.command import command_tool
@@ -58,6 +58,7 @@ __all__ = [
     "InternalServerError",
     "JSONSession",
     "MaxTurnsExceeded",
+    "ModelLimits",
     "Policy",
     "RateLimitError",
     "Request",

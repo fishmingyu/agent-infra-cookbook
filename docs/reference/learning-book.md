@@ -81,6 +81,103 @@ The [static principle figure](../assets/interactive-inputs.svg) is generated
 from the final normal snapshot with the same `inputFigure` renderer. Regenerate
 it after the JSON using Node's module loader; tests compare it with that output.
 
+## Owned descendant replay
+
+The [child-tree experiment](../../book/learn/child-tree.html) is the next link
+from the branch-context experiment. Its nine conditions and 36 checkpoints come
+from `uv run python -m scripts.tree_learning`; `--check` compares the saved data.
+Public Tree/Child/Branch APIs perform admission, actual nested model/tool runs,
+subtree closure, target routing, copy rejection and receipt acknowledgment.
+Displayed UI views and model replies are authored fixture inputs. Barrier-driven
+cases record a suspended invocation and join it after the last selected checkpoint.
+Real process death is verified separately in runtime tests.
+
+The authored topology is one root, reviewer and checker. Solid SVG edges encode
+creation ancestry; dashed edges encode each input's frozen reply destination.
+Capacity and outbox panels show projected committed records. Source ids are
+canonical aliases; full transcripts and opaque invocation guards are omitted.
+The browser selects records and exports their standalone SVG, without dispatching
+Python or evaluating live model quality. The static principle figure is rendered
+from the final later-request case by the same pure `treeFigure` function.
+
+## Model-step continuation replay
+
+The [cold-input experiment](../../book/learn/model-steps.html) presents ten
+conditions and 26 checkpoints. Regenerate its canonical records with
+`uv run python -m scripts.model_step_learning`; `--check` compares the fixture.
+The generator invokes public ChildJournal, ModelJournal, ResponseJournal,
+TokenLedger and Agent APIs. Actual SQLite failures and controlled invocation
+stops illustrate cross-journal boundaries; real subprocess death remains in
+the runtime tests.
+
+Its figure follows input/history/purpose identity through frozen requests and
+physical response bindings, then separates current authority, tool checkpoints
+and allowance state. Physical dispatch counters and fixture effect counts are
+observations, not live billing or model-quality measurements. A known result
+can coexist with unsettled usage, and identical wire prompts still belong to
+different accepted inputs. The browser selects saved records and executes no
+Python. The same renderer generates its reference figure and SVG downloads.
+
+## Foreground context recovery replay
+
+The [context recovery experiment](../../book/learn/context-recovery.html) contains
+seven conditions and 22 checkpoints from public Agent, ChildJournal, ModelJournal,
+ResponseJournal and TokenLedger APIs. Generate them with
+`uv run python -m scripts.control_learning`; `--check` compares the canonical data.
+The primary sequence captures live dispatch, failed publication, recovery and
+completion boundaries in example 42. Other cases exercise current hooks,
+provider windows, fresh notices, exact prepared requests, cumulative turns and
+late mode activation. Actual SQLite failures interrupt storage; real process
+death remains in the runtime tests.
+
+The diagram shows atomic model/control admission, independent response capture,
+whole history and allowance. Its summary cursor distinguishes prefix from
+transcript occurrence two. Large message text is explicitly excerpted with full
+item digests and original text byte counts; identifiers are aliases, so inspector
+data cannot be restored as runtime records. Physical dispatch and tool counters
+are fixture observations, not speed, quality or provider billing measurements.
+The browser only selects records. Prediction edits reset the comparison, and
+the same renderer supplies reference diagrams and SVG downloads.
+
+## Background phase scheduler replay
+
+The [phase scheduler experiment](../../book/learn/phase-scheduler.html) presents
+eight conditions and 23 public-runtime checkpoints. Regenerate the canonical
+records with `uv run python -m scripts.scheduler_learning`; `--check` compares
+the saved data. The generator runs actual DurableTasks and PhaseScheduler APIs,
+controlled worker threads and real SQLite publication failures. Example 43
+adds actual durable child/model/response journals and a shared ledger; model
+dispatch counts stay at two when a phase reuses a committed child answer.
+
+The figure separates task-side claims and atomic invocation tokens from worker
+reservations, local Futures, deadlines and independent model spend. An external
+live invocation demonstrates why matching revision+1 is insufficient. Source
+checkpoint bodies retain digests; invocation ids are aliases. Python storage
+checks the original envelopes before this projection, whose aliased data cannot
+be restored as runnable records. Injected clock values, raw invocation counters
+and thread liveness are fixture observations, not live speed or model-quality
+measurements. Real process death is tested separately in the runtime suite.
+Prediction edits reset the comparison; the same renderer supplies reference
+diagrams and SVG downloads, with horizontal keyboard scrolling on small screens.
+
+## Owned dependency wait replay
+
+The [owned wait experiment](../../book/learn/dependency-waits.html) adds six
+conditions and 47 actual-runtime records from phase, child, model and token
+journals. `uv run python -m scripts.dependency_learning` regenerates them;
+`--check` compares the saved canonical projection. Actual controlled threads
+and SQLite failures expose cancelled live invocations, missing end receipts,
+known paid child output, held parent results and fail-fast owned joins. Eight
+real process-exit boundaries remain in the runtime tests.
+
+Its figure distinguishes solid immutable owner edges from dashed active waits,
+then shows the only worker, exact accepted input ids, checked invocation ends
+and the independent ledger. Task inspection explains the selected state.
+Predictions, slider changes and exports only navigate saved records. Replies,
+clock values and token counts are fixtures; aliases and selected fields cannot
+be restored as runnable journal archives. The reference and SVG download share
+the same renderer.
+
 ## Files and ownership
 
 | File | Owns |
@@ -91,6 +188,12 @@ it after the JSON using Node's module loader; tests compare it with that output.
 | [predict.mjs](../../book/learn/predict.mjs) | Prediction surfaces, their edits, the comparison with a run, and the debugging trace view |
 | [async-schedule.mjs](../../book/learn/async-schedule.mjs) | Discrete-event schedules for one LLM and concurrent functions under four delivery policies |
 | [durable-model.mjs](../../book/learn/durable-model.mjs) | Five crash boundaries, conservative replay, result reuse and independent backend idempotency |
+| [model-step-model.mjs](../../book/learn/model-step-model.mjs) | Durable input/history identities, logical-to-physical bindings and recovery owners from public runtime records |
+| [model_step_learning.py](../../scripts/model_step_learning.py) | Ten executable offline continuation conditions and canonical projected checkpoints |
+| [control-model.mjs](../../book/learn/control-model.mjs) | Runtime cursor, prefix/transcript stages and the independent model, response, history and allowance boundaries |
+| [control_learning.py](../../scripts/control_learning.py) | Seven executable foreground recovery conditions and canonical projected checkpoints |
+| [scheduler-model.mjs](../../book/learn/scheduler-model.mjs) | Task claims, invocation ownership, persistent capacity and host wakeup evidence |
+| [scheduler_learning.py](../../scripts/scheduler_learning.py) | Eight executable scheduling conditions and 23 canonical projected checkpoints |
 | [engineering.mjs](../../book/learn/engineering.mjs) | Authored architecture, sequence, pipeline, lifetime, dependency, state and evidence figures; component shapes, wrapped text, wire labels, the generated legend and the layout geometry the tests check |
 | [scenes.mjs](../../book/learn/scenes.mjs) | Simulation-derived state, mechanism walkthroughs and component inspection |
 | [films.mjs](../../book/learn/films.mjs) | The film of every question, by lesson id, and `events()`, which lists a film's events in order |
@@ -381,3 +484,17 @@ Each prediction is checked against an independent model result and each debuggin
 trace has one causal contract violation. Settings are illustrative: no real process,
 backend, permission change, provider cache or model performance is simulated as
 measured evidence. Python examples 17–24 exercise the runtime instead.
+
+## Generative response replay
+
+The [response experiment](../../book/learn/response-records.html) has nine
+conditions and 19 snapshots generated with public APIs by
+[scripts/response_learning.py](../../scripts/response_learning.py). Rebuild with
+`uv run python -m scripts.response_learning`; `--check` compares the saved
+fixture. An actual SQLite history failure and stopped iterator/receipt failures
+show independent capture, publication and allowance state. Real process loss
+is tested separately. Replies and captions are authored. Opaque identities and
+variable callback times are omitted from the fixture; runtime storage retains
+those times. The browser selects recorded checkpoints, displays raw output and
+exports the same SVG mechanism figure as the static reference. It sends no
+model request and measures no provider latency or quality.

@@ -38,6 +38,14 @@ for what it returns outside a tool.
 `registry.only(names)` returns a registry of the named tools with the same result
 limit, for a [hook](../phase6-context-engineering.md) that offers fewer tools to
 one request; a name the registry does not know raises `ValueError`.
+`registry.with_tools(extra_tools)` returns an independent registration map with
+the same executor and result limit. Subclass `execute` policy still handles old
+and new calls; extending a restricted view retains hidden-tool restrictions.
+Names cannot replace existing registrations. The registry is shallow-copied,
+retaining host-owned executor state; a subclass with special copy semantics can
+override `with_tools`. Guards, approval and normal result observation still
+apply. Rebuilding a plain registry from a custom executor's tool list would
+discard that execution boundary.
 `execute(call, approve, cancel, check=..., context=...)` asks `check(name,
 arguments)` about each call to a known tool with object arguments, before
 approval: a reason it returns answers the call with a `Refused` error. The loop

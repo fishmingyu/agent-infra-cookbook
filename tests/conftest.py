@@ -17,8 +17,9 @@ def no_host_proxy(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def no_window_lookup(monkeypatch):
-    """Runs never ask the network for a context window; tests about the lookup replace this."""
-    monkeypatch.setattr("agent.model.client.context_window", lambda *args, **kwargs: None)
+    """Runs never ask the network for model limits; tests about the lookup replace this."""
+    from agent.model.client import ModelLimits
+    monkeypatch.setattr("agent.model.client.model_limits", lambda *args, **kwargs: ModelLimits())
 
 
 @pytest.fixture

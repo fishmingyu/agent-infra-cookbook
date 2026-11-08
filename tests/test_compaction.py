@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from agent import Agent, Hook, JSONSession, RateLimitError, SQLiteSession, Tool
-from agent.model.client import context_window
+from agent.model.client import context_window, model_limits
 from agent.context.compaction import SUMMARY_PROMPT, estimate_tokens, model_view, plan_compaction, split_point, transcript
 from agent.model.client import ScriptedClient
 
@@ -191,18 +191,33 @@ def test_summary_length_cap(window, request_tokens, expected):
     assert summary_max_tokens(window, request_tokens) == expected
 
 
-def test_a_summary_request_too_large_for_the_window_leaves_out_the_oldest_messages():
+def test_a_summary_request_too_large_for_the_window_shortens_a_long_message():
     session = JSONSession()
     session.add_items([{"role": "user", "content": "old " * 2000}, {"role": "assistant", "content": "noted"}])
     session.add_items([{"role": "user", "content": "next"}, {"role": "assistant", "content": "ok"}])
     sent = []
     def respond(messages, **options):
         sent.append(messages[1]["content"])
-        assert len(json.dumps(messages).encode()) // 3 + options["max_tokens"] <= 500  # it fits the window
+        assert len(json.dumps(messages).encode()) // 3 + options["max_tokens"] <= 1500  # it fits the window
         return reply("Short.")
-    assert Agent(model="m", context_window=500).compact(session, client=ScriptedClient(respond))
-    assert "earlier messages left out" in sent[0] and "old old" not in sent[0]
+    assert Agent(model="m", context_window=1500).compact(session, client=ScriptedClient(respond))
+    assert "earlier messages left out" not in sent[0] and "old old" in sent[0] and "bytes omitted" in sent[0]
     assert len(session.get_items()) == 5  # the stored history still holds every message
+
+
+def test_a_summary_request_that_shortening_cannot_fit_leaves_out_the_oldest_messages():
+    session = JSONSession()
+    session.add_items([{"role": role, "content": f"START-{n} " + "x" * 6000}
+                       for n in range(40) for role in ("user", "assistant")])
+    session.add_items([{"role": "user", "content": "next"}, {"role": "assistant", "content": "ok"}])
+    sent = []
+    def respond(messages, **options):
+        sent.append(messages[1]["content"])
+        assert len(json.dumps(messages).encode()) // 3 + options["max_tokens"] <= 8000  # it fits the window
+        return reply("Short.")
+    assert Agent(model="m", context_window=8000).compact(session, client=ScriptedClient(respond))
+    assert "earlier messages left out" in sent[0] and "START-0 " not in sent[0] and "START-39 " in sent[0]
+    assert len(session.get_items()) == 83  # the stored history still holds every message
 
 
 @pytest.mark.parametrize("count", [1000, 2000])
@@ -540,7 +555,13 @@ def test_a_marker_may_keep_from_inside_a_turn_but_never_from_a_tool_result(sessi
 
 # ---- the context window lookup ----
 
-def test_context_window_is_read_once_per_base_url():
+@pytest.fixture
+def real_lookup(monkeypatch):
+    """The model list lookup itself, which the suite otherwise replaces."""
+    monkeypatch.setattr("agent.model.client.model_limits", model_limits)
+
+
+def test_context_window_is_read_once_per_base_url(real_lookup):
     requests = []
 
     class Models(BaseHTTPRequestHandler):
@@ -568,7 +589,7 @@ def test_context_window_is_read_once_per_base_url():
         server.server_close()
 
 
-def test_an_api_without_a_model_list_is_asked_once():
+def test_an_api_without_a_model_list_is_asked_once(real_lookup):
     requests = []
 
     class NoModels(BaseHTTPRequestHandler):

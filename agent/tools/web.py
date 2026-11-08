@@ -59,6 +59,14 @@ _LOCAL_SUFFIXES = (".localhost", ".local", ".internal")
 _METADATA_HOSTS = {"metadata", "metadata.goog", "metadata.google.internal", "metadata.amazonaws.com"}
 _METADATA_ADDRESSES = {ipaddress.ip_address(a) for a in ("100.100.100.200", "fd00:ec2::254")}
 _NAT64 = ipaddress.ip_network("64:ff9b::/96")
+# Not public, though `is_global` says otherwise on some Python versions, or on all of them for fec0::/10.
+_NOT_PUBLIC = tuple(ipaddress.ip_network(network) for network in (
+    "192.0.0.0/24",    # IETF protocol assignments
+    "64:ff9b:1::/48",  # local-use NAT64
+    "3fff::/20",       # documentation
+    "5f00::/16",       # SRv6 segment identifiers
+    "fec0::/10",       # site-local, deprecated but still routed internally
+))
 _allow_private = contextvars.ContextVar("allow_private", default=False)
 
 
@@ -91,7 +99,7 @@ def blocked_reason(address: str, *, allow_private: bool = False) -> str | None:
         return "a link-local or cloud metadata address"
     if ip.is_multicast:
         return "a multicast address"  # is_global is true for some multicast ranges
-    if allow_private or ip.is_global:
+    if allow_private or (ip.is_global and not any(ip in network for network in _NOT_PUBLIC)):
         return None
     return "not a public address"
 

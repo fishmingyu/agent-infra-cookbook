@@ -247,6 +247,24 @@ function sidebar() {
   </aside>`;
 }
 
+// Standalone pages in book/learn, each testing one runtime contract: [page, lab, question].
+const EXPERIMENTS = [
+  ["shared-budget", "Shared budget", "Can two workers spend the same tokens?"],
+  ["decision-calibration", "Probability", "Can a stricter router make more mistakes?"],
+  ["branch-context", "Branches", "Which history changes when a saved handoff arrives late?"],
+  ["interactive-inputs", "Input", "When can a new instruction take effect?"],
+  ["swarm-dispatch", "Dispatch", "The artifact survived. Must the model run again?"],
+  ["swarm-recovery", "Ownership", "Can a replaced worker still publish?"],
+  ["child-tree", "Descendants", "Who still owns the child after restart?"],
+  ["response-records", "Responses", "Which model output survived the failed save?"],
+  ["model-steps", "Model steps", "Where does a cold workflow resume?"],
+  ["context-recovery", "Context", "Which decision survived restart?"],
+  ["phase-scheduler", "Scheduler", "Who owns the phase after restart?"],
+  ["compaction-jobs", "Summaries", "The source committed. Why is the job still running?"],
+  ["automatic-summaries", "Automatic summaries", "Keep answering. What must survive?"],
+  ["dependency-waits", "Dependencies", "Two children. One worker. Now what?"],
+];
+
 function home() {
   const { completed, total } = pathProgress(lessons, progress);
   const resume = resumeLesson(lessons, progress);
@@ -306,21 +324,12 @@ function home() {
     <section class="labs-section" aria-labelledby="labs-title">
       <h2 id="labs-title">Standalone labs</h2>
       <ul class="lab-list">
-        ${[
-          ["shared-budget", "Budget lab", "Can two workers spend the same tokens?"],
-          ["decision-calibration", "Probability lab", "Can a stricter router make more mistakes?"],
-          ["branch-context", "Branch lab", "Which history changes when a saved handoff arrives late?"],
-          ["interactive-inputs", "Input lab", "When can a new instruction take effect?"],
-          ["swarm-dispatch", "Dispatch lab", "The artifact survived. Must the model run again?"],
-          ["swarm-recovery", "Ownership lab", "Can a replaced worker still publish?"],
-        ]
-          .map(
-            ([page, name, question]) =>
-              html`<li>
-                <a href="learn/${page}.html"><strong>${name}</strong><span>${question}</span></a>
-              </li>`,
-          )
-          .join("")}
+        ${EXPERIMENTS.map(
+          ([page, name, question]) =>
+            html`<li>
+              <a href="learn/${page}.html"><strong>${name}</strong><span>${question}</span></a>
+            </li>`,
+        ).join("")}
       </ul>
     </section>
     <section class="path-section" aria-labelledby="path-title">

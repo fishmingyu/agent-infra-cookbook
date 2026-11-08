@@ -40,6 +40,11 @@ MULTICAST = "a multicast address"
     ("64:ff9b::a9fe:a9fe", METADATA),
     ("2002:7f00:1::", PRIVATE),          # 6to4 for 127.0.0.1
     ("64:ff9b:1::1", PRIVATE),           # local-use NAT64
+    # Each of these is global to `is_global` on some Python this project supports.
+    ("192.0.0.8", PRIVATE),              # IETF protocol assignments
+    ("3fff::1", PRIVATE),                # documentation
+    ("5f00::1", PRIVATE),                # SRv6 segment identifiers
+    ("fec0::1", PRIVATE),                # site-local
 ])
 def test_blocked_reason(address, reason):
     assert blocked_reason(address) == reason

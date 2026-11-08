@@ -74,7 +74,7 @@ def as_stream(respond):
 
 def agent(**options):
     options = {"model": "m", "tools": [ADD], "system_prompt": "Be brief.", "compact_at": 0.5,
-               "context_window": 1000, "summarize_with_prefix": True, **options}
+               "context_window": 1200, "summarize_with_prefix": True, **options}
     return Agent(**options)
 
 
@@ -94,7 +94,7 @@ def test_after_a_run_the_summary_resends_its_last_request(streaming):
     (turn,), (summary,) = provider.turn_requests(), provider.summary_requests()
     assert summary["messages"][:-1] == [*turn["messages"], {"role": "assistant", "content": "one " * 100}]
     assert summary["tools"] == turn["tools"] and summary["model"] == turn["model"]  # the same prefix, for the cache
-    assert "All of it will be replaced" in summary["messages"][-1]["content"]  # nothing is kept after this one
+    assert "replaced by your summary" in summary["messages"][-1]["content"]  # nothing is kept after this one
     assert result.compacted and result.compactions == [{"prompt_tokens": 7}]
     assert markers(session)[0]["summary"] == "Short summary."
 
@@ -103,21 +103,19 @@ def test_before_a_request_the_summary_resends_the_previous_one_and_what_followed
     # At compact_at 0.8 the prefix form needs a window over about 41k tokens: the 20% left must hold
     # the summary, up to 8192 tokens.
     pages = Tool("read", "Read a page.", {"type": "object", "properties": {"name": {"type": "string"}}},
-                 lambda name: f"{name}: " + "w" * 30_000)
+                 lambda name: f"{name}: " + "w" * 40_500)
     def page(name, prompt_tokens):
         usage = {"prompt_tokens": prompt_tokens, "completion_tokens": 10}
         return reply(calls=[call(name, "read", name=name)], usage=usage)
-    provider = Provider([page("a", 1000), page("b", 15_000), page("c", 30_000),
+    provider = Provider([page("a", 100), page("b", 13_500), page("c", 27_000),
                          reply("done", usage={"prompt_tokens": 20_000, "completion_tokens": 5})])
     session = JSONSession()
     result = agent(tools=[pages], compact_at=0.8, context_window=50_000).run(
         "read a, b and c", session=session, client=ScriptedClient(provider.respond))
     turns, (summary,) = provider.turn_requests(), provider.summary_requests()
     previous = turns[2]["messages"]  # the request whose answer, page c, took the context past compact_at
-    added = summary["messages"][len(previous):-1]
-    assert summary["messages"][:len(previous)] == previous
-    assert [m["role"] for m in added] == ["assistant", "tool"] and added[0]["tool_calls"][0]["id"] == "c"
-    assert "Its last" in summary["messages"][-1]["content"]
+    # The batch for page c stays after the summary, so the prefix ends where the previous request ended.
+    assert summary["messages"][:-1] == previous and "replaced by your summary" in summary["messages"][-1]["content"]
     assert result.content == "done" and result.compacted
 
 

@@ -89,6 +89,14 @@ To run the full example live, omit `--offline`. A live model can return differen
 call IDs, arguments, or plain text. Use `--tools my-tools.json` to replace the
 registration list.
 
+## Extend a registry while retaining its executor
+
+Hooks can offer additional tools with `registry.with_tools(extra_tools)`. The
+new registry keeps the source's result limit and custom execution policy for
+both old and new tools; its registration map is independent. Duplicate names
+fail before any handler runs. Extending `registry.only(names)` also preserves
+that restricted visibility. See the [tool reference](reference/tools.md).
+
 ## Boundaries
 
 - Schemas are sent unchanged. The registry checks that arguments are a JSON

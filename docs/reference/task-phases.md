@@ -48,7 +48,8 @@ copies. The host protects database files; checkpoints can contain sensitive data
 
 `Workflow(name, version, phases, replay_safe=...)` supplies trusted Python
 callbacks again on every reopen. A callback receives one task snapshot and
-returns `Continue(phase, state, until=None)` or `Complete(result)`. State and
+returns `Continue(phase, state, until=None)`, `Wait(phase, state, on, policy)`,
+`Complete(result)` or `Failed(result)`. State and
 results must be JSON-serializable with finite numbers. A continuation must change
 the phase or state; increment a persisted poll counter when re-entering the same
 phase after a wait. Returning without progress is refused rather than looping.
@@ -57,6 +58,26 @@ Definitions, credentials and active Python objects are not stored. A missing
 workflow, different version or missing phase blocks invocation without mutation.
 Opening, `get`, `events`, `ready` and `next_wake` never execute or recover work.
 There is no automatic migration of a checkpoint to a new handler contract.
+
+[Owned dependency waits](dependency-waits.md) add an immutable `owner` at
+admission, parked `waiting` checkpoints and exact selected dependency outcomes.
+Waits return without retaining a handler. `Complete` and `Failed` decide outcomes;
+they remain `completing` until owned work settles. A cancelled invocation needs
+checked end/join evidence before a dependency can collect it. These records use
+version two; ordinary version-one snapshots keep their existing shape.
+
+An initialized store reopens without schema writes, so a current host guard may
+read it while another connection holds the task write fence. `retry` explicitly
+requeues a reconciled uncertain phase while preserving its started-attempt count,
+original/current replay consent and cap. It does not authorize a nested model
+retry or settle an external effect.
+
+`guard_running(id, revision, invocation_id=...)` holds the exact running claim's
+write fence during a short external publication. `cancel(..., before_commit=...)`
+can check that external receipt before committing cancellation. These callbacks
+must not mutate the task or dispatch models/tools under the fence. The external
+commit and later task checkpoint remain separate transactions; see
+[durable summary publication](compaction-jobs.md) for that composition.
 
 ## What wakes a sleeping task?
 
@@ -121,6 +142,23 @@ may require another model request; a phase checkpoint alone cannot reconstruct
 or account for a lost model attempt. Existing tool-journal replay rules still
 govern external tools. Label a whole phase replay-safe only when every nested
 effect is safe to revisit or is protected by durable idempotency/reconciliation.
+
+## Dispatch a background phase
+
+The [phase scheduler](phase-scheduler.md) supplies persistent shared worker
+reservations and bounded off-thread dispatch. Its task factory opens a fresh
+connection for each worker. `advance(..., expected_revision=...,
+invocation_id=...)` commits an invocation receipt with the running claim; the
+scheduler uses that receipt to avoid recovering another caller's live phase.
+`journal_id`, `tasks()` and `invocation(task, revision)` provide passive identity
+and inspection. Plain `advance` keeps its existing behavior.
+
+The scheduler's receipt and this journal's phase checkpoint have separate
+transactions. Explicit stopped-owner reconciliation handles the gap without
+resetting attempts or replaying known completed phases. Example 43 composes the
+scheduler with ChildJournal, ModelJournal and TokenLedger to retain a paid answer
+across a failed phase checkpoint. Automatic durable background compaction still
+needs a frozen source job and its publication contract.
 
 ## Scope and evidence
 

@@ -99,6 +99,11 @@
   line-height: 1.6;
   margin-top: 14px;
 }
+.prose img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
 .prose h1 {
   font: 600 var(--text-2xl) / 1.2 var(--sans);
   letter-spacing: -0.015em;

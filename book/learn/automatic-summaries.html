@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keep answering. What must survive? · The Agent Lab</title>
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="lab.css"><link rel="stylesheet" href="response-records.css">
+<link rel="preload" href="lab-sans.woff2" as="font" type="font/woff2" crossorigin><script>try{if(JSON.parse(localStorage.getItem("agent-lab-theme-v1"))==="dark")document.documentElement.dataset.theme="dark"}catch{}</script>
+<style>.automatic-figure svg{min-width:1120px}</style>
+<script type="module" src="automatic-summaries-ui.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the experiment</a>
+<header><a href="../index.html">← The Agent Lab</a><span>Automatic summaries: foreground decisions, durable ownership</span></header>
+<main id="main" class="budget-app">
+<h1>Keep answering.<br>What must survive?</h1>
+<p class="intro">The context reaches 80%. A summary starts, and your assistant keeps working.
+Predict when it may continue, when it must wait, and which saved decision prevents paying twice after restart.</p>
+<section class="control-panel" aria-label="Predict the next action">
+<label for="scenario">Change the runtime condition</label><select id="scenario" disabled></select>
+<fieldset id="prediction" disabled><legend id="decision-question">Loading the actual runtime record…</legend>
+<label><input type="radio" name="prediction" value="continue"> Continue with the saved foreground decision</label>
+<label><input type="radio" name="prediction" value="collect"> Collect the existing owned summary</label>
+<label><input type="radio" name="prediction" value="hold"> Hold until the host reconciles the missing authority</label>
+</fieldset>
+<div class="buttons"><button id="run" disabled>Check my prediction</button>
+<button id="skip" disabled>Explore the record</button></div>
+<p id="feedback" role="status"></p><p id="load-error" role="alert"></p>
+</section>
+<section aria-label="Automatic summary replay">
+<div class="buttons"><button id="back" disabled>Previous</button><button id="next" disabled>Next boundary</button>
+<button id="download" disabled>Download SVG</button></div>
+<label for="stage">Recorded boundary <span id="step">—</span></label>
+<input id="stage" type="range" min="0" max="0" value="0" disabled>
+<div class="metrics"><p>Foreground model calls <strong id="foreground">—</strong></p>
+<p>Summary model calls <strong id="summary">—</strong></p>
+<p>Committed logical turn <strong id="turn">—</strong></p></div>
+<p class="scope">Actual offline Agent thresholds, ModelJournal-owned child activations and source/job/control records.
+Failures use SQLite and current runtime boundaries. Replies and token counts are authored fixtures.
+This is a replay of saved evidence; the request layout shows ordering, without measured durations.</p>
+<div id="diagram" class="diagram automatic-figure" role="region" tabindex="0" aria-live="polite"
+aria-label="Foreground generations, independent summary worker and durable ownership checkpoints; scroll horizontally on small screens"></div>
+<details><summary>Inspect the actual control, source receipt, model ownership, attempt budget and spend</summary>
+<pre id="evidence"></pre></details>
+</section>
+<section class="control-panel" id="debug"><h2>Find the lost decision</h2>
+<p>The paid summary is unhelpful. Which checkpoint can make a restarted input buy it again?</p>
+<button data-line="0">Save that this window gave up together with clearing the background handle.</button>
+<button data-line="1">Clear the handle first. Save the unhelpful decision in a later checkpoint.</button>
+<button data-line="2">Keep the old handle until the new view and gave_up decisions can commit together.</button>
+<p id="debug-feedback" role="status"></p></section>
+<footer><a href="../docs/reference/automatic-durable-summaries.html">Read the automatic runtime contract →</a>
+<a href="compaction-jobs.html">Explore independent source and task recovery →</a>
+<a href="context-recovery.html">Explore prepared requests and remaining turns →</a>
+<p>The host supplies current clients and guards. Unknown paid output and cold owners require explicit reconciliation.
+Arbitrary hook state, ownership-graph restoration, native generative protocols and cross-host scheduling remain open.</p></footer>
+</main>
+</body></html>

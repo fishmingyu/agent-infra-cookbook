@@ -35,12 +35,15 @@ Run.audit retains authoritative tool-execution failure metadata. Trace fingerpri
 
 `Budget` stops a run before a model request that could take it past its token
 limit: the usage reported so far, compaction summaries included, plus the
-estimated input, plus the request's output limit. That limit is the request's
+input, plus the request's output limit. The input is the size known from reported
+tokens in a session run, and the whole estimate otherwise. The output limit is the request's
 own `max_tokens` when set, which `Budget` never lowers; otherwise it is
 `reserve_output`, an estimate that a longer answer can exceed. A stop raises
 `TokenBudgetExceeded`, which evaluation counts as `budget_exceeded`. A response
 without usage, or a route to a model missing from `windows`, raises
-`ConfigError`, an evaluation `error`: the budget cannot be enforced. A summary
+`ConfigError`, an evaluation `error`: the budget cannot be enforced. A configured
+`windows[model]` is checked against the same input; place `Budget` after any
+hook that adds to the request. A summary
 request is counted once reported, not stopped in advance, and finishing a
 recorded batch during recovery sends no request and is not checked. A stable
 configuration prefix is not evidence of a provider cache hit, and the budget is
@@ -147,3 +150,12 @@ The application supplies reset/observation/graders and model-window configuratio
 Keep world-facing validation in tool handlers and backends. A diagram or scripted
 success does not establish live-model reliability. See [runtime design](design.md)
 for the layer, run-record and whole-batch contracts that remain in effect.
+
+## Preserve what the model actually returned
+
+The [response journal](reference/response-records.md) complements request facts
+with complete raw JSON, HTTP errors and timed SSE lines. Captures bind physical
+attempts and frozen requests. Known output, application success, conversation
+publication and token settlement are separate evidence. The interactive
+[response lab](../book/learn/response-records.html) lets readers inspect these
+boundaries after actual offline failures and explicit recovery.

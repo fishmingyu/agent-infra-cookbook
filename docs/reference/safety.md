@@ -54,7 +54,10 @@ NAT, documentation and others, as `ipaddress` defines them); multicast; and
 link-local and cloud metadata addresses such as `169.254.169.254`. An IPv4
 address inside an IPv6 one (`::ffff:127.0.0.1`, NAT64 `64:ff9b::7f00:1`,
 6to4 `2002:7f00:1::`) is checked as IPv4: `is_global` alone calls the NAT64
-form and some multicast addresses public.
+form and some multicast addresses public. The answer of `is_global` also depends
+on the Python version, so the ranges it has got wrong (`192.0.0.0/24`, local-use
+NAT64 `64:ff9b:1::/48`, documentation `3fff::/20`, SRv6 `5f00::/16`, site-local
+`fec0::/10`) are refused by name.
 
 A refusal raises `BlockedAddressError`, which the model receives as feedback:
 

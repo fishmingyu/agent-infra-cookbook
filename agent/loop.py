@@ -14,7 +14,7 @@ from typing import Callable, Generator, Iterable, Iterator, Protocol, runtime_ch
 
 from agent.errors import APIError, AgentError, Cancelled, ContextLimitExceeded, ExtractionError, MaxTurnsExceeded
 from agent.messages import model_messages, notice
-from agent.model.client import Client, ModelClient
+from agent.model.client import Client, ModelClient, ModelLimits, client_limits
 from agent.model.output import check_schema, parse_output, response_format
 from agent.model.response import Response, respond
 from agent.tools.registry import ToolRegistry, cancellation
@@ -30,6 +30,8 @@ class Run:
     content: str | None = None  # the final answer
     reasoning: str | None = None
     output: object = None  # the final answer decoded, when the run has an output schema
+    context_ratio: float = 1.0  # a session run's size of a request: its estimate times this, plus the offset
+    context_offset: int = 0
     audit: list[dict] = field(default_factory=list)  # execution metadata and extension observations, not model context
 
     @property
@@ -54,6 +56,7 @@ class Request:
     context: object = None  # what the caller passed as the run's `context`
     system_message: dict | None = field(default=None, repr=False)  # the system message as given, sent unless changed
     recovery: bool = False  # prepared only to finish a recorded tool batch: no model request is sent
+    limits: Callable[[str], ModelLimits] | None = field(default=None, repr=False)  # what a model allows; see Loop
 
     def chat_messages(self) -> list[dict]:
         if self.system_message is not None and self.system_message["content"] == self.system:
@@ -141,7 +144,12 @@ class Loop:
                          to send that request once more, such as a compacted
                          view, or None to let the error stop the run
         on_messages(b)   persist each completed batch before it enters Run.messages; errors propagate
+        continuing(run) True to finish a previously prepared request before selecting inputs or draining inbox
+        on_response(run) persist received usage/model metadata before response checks or tool dispatch
+        on_history(run)  observe a successfully published complete batch, after Run.messages is current
         checkpoint       optional ToolCheckpoint; recover pending work, journal intent and checked results
+        limits(model)    a model's ModelLimits, which each Request carries for a hook choosing where to send it;
+                         without it, the client is asked and an unreachable list means unknown limits
 
     Requests go through `client`: by default a `Client` that reads the environment,
     or a `ScriptedClient` for offline runs. `params` join the request body, such
@@ -156,7 +164,11 @@ class Loop:
                  inbox: Callable[[], list[dict]] | None = None,
                  inputs: Callable[[str], list[dict]] | None = None,
                  on_messages: Callable[[list[dict]], None] | None = None,
-                 checkpoint: ToolCheckpoint | None = None, **params):
+                 continuing: Callable[[Run], bool] | None = None,
+                 on_response: Callable[[Run], None] | None = None,
+                 on_history: Callable[[Run], None] | None = None,
+                 checkpoint: ToolCheckpoint | None = None,
+                 limits: Callable[[str], ModelLimits] | None = None, **params):
         if max_turns < 1:
             raise ValueError("max_turns must be a positive integer")  # no request would be made, nor an answer
         if params.get("n", 1) != 1:
@@ -167,8 +179,10 @@ class Loop:
         self.hooks, self.context, self.output_schema = list(hooks), context, output_schema
         self.prepare, self.recheck, self.inbox, self.on_messages = prepare, recheck, inbox, on_messages
         self.overflow = overflow
+        self.continuing, self.on_response, self.on_history = continuing, on_response, on_history
         self.inputs = inputs
         self.checkpoint = checkpoint
+        self.limits = limits if limits is not None else self._client_limits
         if output_schema is not None:
             check_schema(output_schema)  # a reference the check cannot follow would let any answer pass
             params.setdefault("response_format", response_format(output_schema))
@@ -180,7 +194,7 @@ class Loop:
         try:
             if self.checkpoint is not None and (pending := self.checkpoint.pending()) is not None:
                 # Rebuild current permissions, retaining the original offered capability boundary.
-                request = self._request(run, model_messages(run.messages), recovery=True)
+                request = self.prepare_request(run, model_messages(run.messages), recovery=True)
                 offered = {tool["function"]["name"]: tool for tool in pending["tools"]}
                 names = []
                 for tool in request.tools.definitions():
@@ -199,18 +213,19 @@ class Loop:
             input_ready = False
             for turn in range(1, self.max_turns + 1):
                 self._stop_if_cancelled("before a model request")
-                if not input_ready:
+                continuing = self.continuing is not None and self.continuing(run)
+                if not input_ready and not continuing:
                     yield from self._inputs(run, "request")
                 input_ready = False
-                if self.inbox is not None:
+                if self.inbox is not None and not continuing:
                     self._commit(run, self.inbox())
                 sent = model_messages(run.messages) if self.prepare is None else (yield from self.prepare(run))
-                request = self._request(run, sent)
+                request = self.prepare_request(run, sent)
                 if self.recheck is not None:
                     while (smaller := (yield from self.recheck(run, request, sent))) is not None:
                         self._stop_if_cancelled("while rebuilding a model request")
                         sent = smaller
-                        request = self._request(run, smaller)
+                        request = self.prepare_request(run, smaller)
                 try:
                     response = yield from self._respond(run, request)
                 except ContextLimitExceeded as error:  # sent once more, smaller, if the runtime can make it so
@@ -218,13 +233,13 @@ class Loop:
                     if smaller is None:
                         raise
                     self._stop_if_cancelled("before a model request")
-                    request = self._request(run, smaller)
+                    request = self.prepare_request(run, smaller)
                     if self.recheck is not None:
                         sent = smaller
                         while (smaller := (yield from self.recheck(run, request, sent))) is not None:
                             self._stop_if_cancelled("while rebuilding a model request")
                             sent = smaller
-                            request = self._request(run, smaller)
+                            request = self.prepare_request(run, smaller)
                     response = yield from self._respond(run, request)
                 calls = response.tool_calls
                 if not calls:
@@ -270,13 +285,19 @@ class Loop:
             yield {"type": "input", "message": entry}
         return bool(entries)
 
-    def _request(self, run: Run, sent: list[dict], *, recovery: bool = False) -> Request:
-        """The request for the messages to send, as the hooks change it."""
+    def _client_limits(self, model: str) -> ModelLimits:
+        try:
+            return client_limits(self.client, model)
+        except APIError:
+            return ModelLimits()
+
+    def prepare_request(self, run: Run, sent: list[dict], *, recovery: bool = False) -> Request:
+        """Build current request policy for a view, without sending it; hooks may be called again on revalidation."""
         system, first = "", None
         if sent and sent[0]["role"] == "system" and isinstance(sent[0].get("content"), str):
             system, first, sent = sent[0]["content"], sent[0], sent[1:]
         request = Request(system, sent, self.tools, self.model, dict(self.params), run, self.context, first,
-                          recovery)
+                          recovery, self.limits)
         with cancellation(self.cancel):
             for hook in self.hooks:
                 request = hook.before_request(request)
@@ -290,13 +311,20 @@ class Loop:
         try:
             response = yield from respond(self.client, request.chat_messages(), request.model, stream=self.stream,
                                           **params)
-        except (APIError, KeyboardInterrupt) as error:
-            partial = getattr(error, "partial", None)
+        except (APIError, ContextLimitExceeded, KeyboardInterrupt) as error:  # a refusal's cause is the API error
+            partial = getattr(error, "partial", None) or getattr(error.__cause__, "partial", None)
             if partial and partial.get("usage") is not None:
                 run.usage.append(partial["usage"])
+            if self.on_response is not None:
+                try:
+                    self.on_response(run)
+                except BaseException as storage:
+                    raise storage from error
             raise
         run.usage.append(response.usage)  # billed even when the checks below reject it
         run.models.append(response.model)
+        if self.on_response is not None:
+            self.on_response(run)
         _check_response(response)
         return response
 
@@ -372,6 +400,8 @@ class Loop:
                 self.on_messages(batch)
             if self.checkpoint is not None:
                 run.messages.extend(batch)
+            if self.on_history is not None:
+                self.on_history(run)
 
     def _stop_if_cancelled(self, when: str) -> None:
         if self.cancel is not None and self.cancel.is_set():

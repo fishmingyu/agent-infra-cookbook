@@ -83,6 +83,13 @@ final body for reconstruction and records transport outcomes independently of
 accounting. Observer failures propagate; only actual transport failures can
 trigger automatic retries. Streaming admission remains lazy until iteration.
 
+`Client.with_observer(bind)` and `ScriptedClient.with_observer(bind)` return an
+independent client that retains its configured transport and existing observer.
+The optional `with_origin(ModelOrigin)` factory lets the runtime identify the
+actual Session, generation/summary purpose and frozen history snapshot without
+adding provider parameters. The [model-step journal](reference/model-steps.md)
+uses these seams to correlate cold child activations with captured responses.
+
 - The client uses the Chat Completions protocol. Native Anthropic Messages and
   Google GenerateContent endpoints require a different transport.
 - `load_env()` is explicit and reads `.env` from the current directory. Existing
@@ -97,3 +104,10 @@ trigger automatic retries. Streaming admission remains lazy until iteration.
 Read [client.py](../agent/model/client.py) for requests and retries,
 [extract.py](../agent/model/extract.py) for parsing, and [stream.py](../agent/model/stream.py)
 for SSE assembly. The next step is [Phase 2: Tools](phase2-tools.md).
+
+## Keep the response before parsing
+
+An opt-in [response journal](reference/response-records.md) retains the raw JSON
+or ordered SSE lines before parsing or delivery. Accounting, captured output
+and conversation publication remain independent. An exact-request offline
+client can reuse complete known output without another transport request.

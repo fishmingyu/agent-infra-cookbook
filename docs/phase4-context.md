@@ -122,8 +122,22 @@ agent = Agent.from_files(compact_at=0.8, context_window=128_000)
 Use `compact_at=None` to disable automatic compaction, or
 `agent.compact(session)` to request a summary now. Without an explicit window,
 the client reads the API's model catalog; an unknown window skips automatic
-compaction. Without token usage, pre-request checks use estimates and the
-post-run check is skipped.
+compaction. To correct the catalog for some models, give their limits in a
+file, read by `Agent.from_files(models_path=...)` or `--models`, and by default
+from config/models.json when it exists:
+
+```json
+{"version": 1, "models": {"qwen/qwen3-32b": {"context_window": 40960, "max_output": 8192}}}
+```
+
+Each request is checked against the window of the model it goes to, so a hook
+that sends a request to a model with a smaller window compacts first; see
+[Model limits](reference/sessions.md#model-limits). Sizes come from the tokens the API last reported for the session,
+which `SQLiteSession` stores as it goes and `JSONSession` holds in memory and
+writes on `save()`, plus estimates of the messages since. With no report that
+still matches, as after a compaction, pre-request checks estimate the whole view.
+Estimates are scaled by how the model's last reported request compared with its estimate.
+Without token usage on the last response, the post-run check is skipped.
 
 Request hooks can defer most of a large tool catalog. Automatic context control
 initially estimates schema cost after those hooks select definitions, then uses
@@ -170,7 +184,11 @@ refused is compacted at once, the wait this option avoids. Runs with
 `compact_after_run=False`, which subagents and evaluation trials use on a session nothing keeps, compact as
 without the option, so that no summary is paid for and dropped. A summary's
 usage is reported on the run that stores or discards it, which can be a later
-run than the one that started it.
+run than the one that started it. The optional
+[durable summary adapter](reference/automatic-durable-summaries.md) retains
+its frozen jobs beyond that Session's lifetime, so background work during
+`compact_after_run=False` runs is supported there too. That flag still skips
+the final compaction check. The default transient mode keeps the behavior above.
 
 Between runs nothing stores a finished summary on its own: the agent is a
 library, and only the thread that uses the session may write to it. Call
@@ -201,8 +219,9 @@ A summary is requested by default as a transcript under its own system prompt.
 Its first token already differs from the conversation's, so a provider's prompt
 cache serves none of it, though compaction runs when the conversation is
 longest. With `summarize_with_prefix=True`, an automatic summary instead resends
-the run's last request as it went out, with the same system prompt and tools,
-then the messages added since and the instruction last:
+the run's last request as it went out, with the same system prompt and tools, up
+to the first message that stays after the summary, then the instruction. If that
+message came after the request, the messages added since come first:
 
 ```python
 agent = Agent.from_files(summarize_with_prefix=True)
@@ -213,8 +232,7 @@ then reads most of the request from its cache. Without such a cache it costs
 more than the transcript, which shortens tool results, so the option is off by
 default. The summary is requested from the model of that last request; a
 manual `compact()`, a request too large to leave room for the summary, or a
-reply that calls a tool or is no summary falls back to the transcript. At
-`compact_at=0.8` the prefix fits only windows over about 41,000 tokens. In the
+reply that calls a tool or is no summary falls back to the transcript. In the
 CLI, pass `--summarize-with-prefix`. Evaluation reports show the cached prompt
 tokens when every request reports them.
 
@@ -300,7 +318,7 @@ known-response recovery, cancellation, input budgets and independent accounting.
 - Ctrl+C stops a run in the main thread; another thread sets the run's
   `cancel` event, which takes effect before the next request or tool call.
 - Compaction needs a session to store its marker; a run without one is sent as
-  it is. The size before a request is estimated; the API decides whether it fits.
+  it is. The size before a request is partly estimated; the API decides whether it fits.
   A request it refuses for its size is compacted and sent once more; refused
   again, or with nothing to summarize, it raises `ContextLimitExceeded` and
   stops the run. Completed batches stay stored. A first message larger than the
@@ -309,6 +327,21 @@ known-response recovery, cancellation, input budgets and independent accounting.
 - Failed or unhelpful linear compactions leave the previous context unchanged. They are
   not retried before later model requests at the same window in that run; the
   independent post-run check may try again.
+
+## Which context decision survives a restart?
+
+A saved answer does not record whether its runtime was using a prefix summary,
+falling back to a transcript or skipping an unhelpful summary at that window.
+The [context recovery reference](reference/context-recovery.md) adds opt-in
+foreground checkpoints to durable child inputs. Example 42 kills an actual
+SQLite write after the transcript arrives, reopens its exact fallback stage and
+finishes with one prefix dispatch, one transcript dispatch and three page reads.
+The accepted input retains its remaining generation turns. Current request
+policy and provider windows are revalidated; unknown usage remains independent.
+
+Open the [recovery experiment](../book/learn/context-recovery.html) to predict
+which summary stage resumes and inspect the separate durable stores. Then change
+the current request policy or provider window and explain why restore holds.
 
 See the [session reference](reference/sessions.md) for validation, storage
 formats, recovery and compaction rules. Read [session.py](../agent/context/session.py),

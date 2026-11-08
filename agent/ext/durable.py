@@ -19,7 +19,8 @@ import time
 import uuid
 from typing import Iterable
 
-from agent.context.session import JSONSession, Session
+from agent.context.session import JSONSession, Session, load_context_report, store_context_report
+from agent.context.publication import CompactionPublications
 from agent.errors import Paused
 from agent.loop import ToolCheckpoint
 from agent.messages import check_tool_calls
@@ -162,6 +163,31 @@ class DurableSession(Session, ToolCheckpoint):
             return None
         return {'request_id': request_id, 'prompt': row[0], 'status': 'pending' if row[1] is None else 'completed',
                 'answer': _read(row[1]) if row[1] is not None else None}
+
+    def compaction_identity(self) -> dict:
+        """Allocate/read the persistent source identity without changing inputs, tools or conversation history."""
+        with self._db:
+            self._db.execute('BEGIN IMMEDIATE')
+            return CompactionPublications(self._db, 'durable', 'default', create=True).identity
+
+    def compaction_receipt(self, journal_id: str, job_id: str) -> dict | None:
+        """Read checked publication evidence; changed/removed published history requires reconciliation."""
+        with self._db:
+            self._db.execute('BEGIN')
+            return CompactionPublications(self._db, 'durable', 'default').get(journal_id, job_id, self.get_items)
+
+    def publish_compaction(self, journal_id: str, job_id: str, snapshot: list[dict], marker: dict,
+                           *, source_identity: dict) -> dict:
+        """Publish a source-bound compaction and its receipt atomically, retaining later complete batches.
+
+        A pending tool intent blocks new publication until its batch finishes. Existing receipts are read
+        without executing tools or settling an input. Call from the Session's coordinating thread.
+        """
+        with self._db:
+            self._db.execute('BEGIN IMMEDIATE')
+            return CompactionPublications(self._db, 'durable', 'default', create=True).publish(
+                journal_id, job_id, snapshot, marker, source_identity=source_identity, history=self.get_items,
+                append=self._append, validate=self._validate, pending=lambda: self.pending() is not None)
 
     def pending(self) -> dict | None:
         """Return the unpublished {id, message, tools} checkpoint, or None; never execute a tool."""
@@ -332,6 +358,15 @@ class DurableSession(Session, ToolCheckpoint):
 
     def pop_item(self) -> dict | None:
         raise ValueError("durable history cannot be popped; use a new database for a new conversation")
+
+    def get_context_report(self) -> dict | None:
+        report = super().get_context_report()
+        return report if report is not None else load_context_report(self._db, 'conversation')
+
+    def set_context_report(self, report: dict) -> None:
+        """Keep the report with the conversation, so a later owner of this file sizes requests from it."""
+        super().set_context_report(report)
+        store_context_report(self._db, 'conversation', report)
 
     def clear(self) -> None:
         raise ValueError("durable admission and task history cannot be cleared independently")
