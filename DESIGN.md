@@ -240,6 +240,9 @@ allows the key point to move once when playback starts. During playback the note
 reserves three lines so the key point stays in place between events. No replacement
 teaching copy is added, and the instructions stay visible while stepping.
 
+The Swarm recovery figure uses the shared `--sans` stack, with matching standalone
+SVG fallbacks, instead of its former Inter/system stack.
+
 ## Do's and Don'ts
 
 - Do let a heading state the point in sentence case.
