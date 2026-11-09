@@ -59,7 +59,8 @@ fixed box. Each row says who acted (you, the loop, the model, a tool, the
 session, the runtime) and what changed, in the runtime's own terms; a bar shows
 what the run holds after each event; the panel highlights the line of a short
 Python sketch that did it and says why it matters. The reader can play, step,
-scrub or click any event.
+scrub or click any event. The original playback instructions stay visible below
+the controls; the reading panel explains the current event and its key point.
 
 1. **Watch.** The default run is the instructive one: the mechanism working as
    designed, with sizes and counts the reader can follow.

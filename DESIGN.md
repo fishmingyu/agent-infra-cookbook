@@ -228,6 +228,18 @@ Each question's film is `book/learn/film-<id>.mjs`, written with `film-kit.mjs` 
 contracts by the `tests/book_films_*.test.mjs` suites; `book/learn/player.mjs` only plays them. A bar may name its
 threshold line (`thresholdLabel`) and say its own total (`total`) when a sum would mean nothing.
 
+All films use ink-coloured code, green strings, blue Python keywords and muted
+comments from the existing tokens. Source links use secondary colour, and the
+key-point label uses ink. Every film separates its key point with a thin rule.
+Fonts, type sizes and line heights use the shared player styles.
+
+Each film's original playback instructions remain visible below its bottom
+controls. Before playback the reading panel contains the code and existing key
+point; event-note space appears with the first event. This compact initial layout
+allows the key point to move once when playback starts. During playback the note
+reserves three lines so the key point stays in place between events. No replacement
+teaching copy is added, and the instructions stay visible while stepping.
+
 ## Do's and Don'ts
 
 - Do let a heading state the point in sentence case.

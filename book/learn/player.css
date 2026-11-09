@@ -409,12 +409,21 @@
 .player-line {
   display: block;
   padding: 0 8px;
-  color: var(--faint);
+  color: var(--ink);
   white-space: pre;
+}
+.player-syntax-string {
+  color: var(--ok);
+}
+.player-syntax-keyword {
+  color: var(--accent-ink);
+}
+.player-syntax-comment {
+  color: var(--faint);
 }
 .player-line.is-current {
   background: var(--accent-pale);
-  color: var(--accent-ink);
+  color: var(--ink);
 }
 .player-code a {
   display: inline-flex;
@@ -422,16 +431,27 @@
   gap: 4px;
   margin-top: 6px;
   font: 400 var(--text-xs) / 1.4 var(--mono);
+  color: var(--faint);
+}
+.player-code a:hover {
+  color: var(--accent-ink);
+}
+.player-key {
+  border-top: 1px solid var(--line-strong);
+  padding-top: 12px;
 }
 .player-key .label {
   display: block;
+  color: var(--ink);
   margin-bottom: 4px;
 }
 
 .player-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  row-gap: 6px;
   padding: 8px 14px;
   border-top: 1px solid var(--line);
 }
@@ -563,4 +583,10 @@
     grid-template-columns: 76px minmax(0, 1fr) auto 14px;
     gap: 8px;
   }
+}
+
+/* Original playback instructions are always visible below each film's controls. */
+.player-instructions {
+  flex: 0 0 100%; margin: 0; color: var(--muted);
+  font: 400 var(--text-sm)/1.5 var(--sans);
 }

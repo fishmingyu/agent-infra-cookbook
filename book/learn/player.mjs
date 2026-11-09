@@ -57,8 +57,30 @@ function logMarkup(run, at) {
     .join("");
 }
 
+const PYTHON_KEYWORDS = new Set([
+  "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del",
+  "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal",
+  "not", "or", "pass", "raise", "return", "try", "while", "with", "yield",
+]);
+
+function pythonLine(line) {
+  const tokens = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#[^\n]*|\b[A-Za-z_]\w*\b/g;
+  let at = 0, markup = "";
+  for (const match of line.matchAll(tokens)) {
+    const value = match[0];
+    const kind = value.startsWith("#") ? "comment" : /^["']/.test(value) ? "string"
+      : PYTHON_KEYWORDS.has(value) ? "keyword" : null;
+    markup += escape(line.slice(at, match.index));
+    markup += kind ? `<span class="player-syntax-${kind}">${escape(value)}</span>` : escape(value);
+    at = match.index + value.length;
+  }
+  return markup + escape(line.slice(at));
+}
+
 function codeMarkup(code) {
-  return code.map((line, index) => `<span class="player-line" data-line="${index}">${escape(line) || " "}</span>`).join("");
+  return code.map((line, index) => `<span class="player-line" data-line="${index}">${
+    pythonLine(line) || " "
+  }</span>`).join("");
 }
 
 export function playerMarkup(id) {
@@ -121,6 +143,7 @@ export function playerMarkup(id) {
       }"><i data-progress></i></div>
       <span class="player-seen">${glyph("eye")} you see it</span>
       <span class="player-step" data-step></span>
+      <p class="player-instructions">${escape(spec.intro)}</p>
     </footer>
   </section>`;
 }
@@ -232,9 +255,11 @@ export function mountPlayer(root) {
     el.querySelector("[data-count-label]").textContent = counter.label;
     el.querySelector("[data-count-detail]").textContent = counter.detail;
 
-    el.querySelector("[data-now]").innerHTML = event
+    const now = el.querySelector("[data-now]");
+    now.hidden = !event;
+    now.innerHTML = event
       ? `<div class="player-now-head">${chip(event.actor, event.tag)}<code title="${escape(event.label)}">${escape(event.label)}</code></div><p>${escape(event.note)}</p>`
-      : `<p>${escape(spec.intro)}</p>`;
+      : "";
     for (const line of el.querySelectorAll(".player-line")) line.classList.toggle("is-current", Boolean(event) && Number(line.dataset.line) === event.line);
     el.querySelector("[data-key-point]").textContent = event ? run.phases[event.phase].takeaway : run.phases[0].takeaway;
     el.querySelector("[data-progress]").style.width = `${((where.at + 1) / run.events.length) * 100}%`;
