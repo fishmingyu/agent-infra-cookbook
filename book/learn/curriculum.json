@@ -125,11 +125,11 @@
       "concepts": [
         {
           "title": "The model sees a request",
-          "text": "In this chat-completions runtime, each call carries an explicit messages array. Reusing a client or a model name does not restore an old conversation."
+          "text": "Each call carries an explicit messages array. Reusing a client or a model name does not restore an old conversation."
         },
         {
           "title": "The application carries the thread",
-          "text": "Keep the user message and the assistant reply, then add the new message. A session automates that bookkeeping; it does not add a hidden memory channel."
+          "text": "Keep the user message and the assistant reply, then add the new message. A session automates that bookkeeping."
         }
       ],
       "code": "messages = [{\"role\": \"user\", \"content\": \"My name is Ada.\"}]\nmessages.append({\"role\": \"assistant\", \"content\": \"Hello, Ada.\"})\nmessages.append({\"role\": \"user\", \"content\": \"What is my name?\"})\nraw = client.chat(messages, model=\"your-model\")",
@@ -282,7 +282,7 @@
         },
         {
           "title": "Execution has a boundary",
-          "text": "The registry decodes object arguments and checks approval. The handler checks the values it trusts. Errors become tool messages so the model can correct its next call."
+          "text": "The registry decodes object arguments and checks approval. Errors become tool messages so the model can correct its next call."
         }
       ],
       "code": "tool = Tool(\"add\", \"Add two numbers\", schema, lambda a, b: a + b)\ntools = ToolRegistry([tool])\nmessage = tools.execute(call)\n# {\"role\": \"tool\", \"tool_call_id\": \"call_1\", \"content\": \"5\"}",
@@ -418,7 +418,7 @@
         },
         {
           "title": "A request budget is not a tool budget",
-          "text": "max_turns counts model requests. If the last permitted response still asks for tools, this runtime raises MaxTurnsExceeded before executing those calls. Earlier completed batches remain recoverable."
+          "text": "max_turns counts model requests. If the last permitted response still asks for tools, the loop raises MaxTurnsExceeded before executing those calls."
         }
       ],
       "code": "for turn in range(1, max_turns + 1):\n    response = ask_model(messages)\n    if not response.tool_calls:\n        return response.content\n    if turn == max_turns:\n        raise MaxTurnsExceeded(max_turns)\n    messages.extend(execute_whole_batch(response))",
@@ -741,11 +741,11 @@
       "concepts": [
         {
           "title": "Rebuild instead of mutating history",
-          "text": "before_request returns a Request, usually with dataclasses.replace. A reminder or a narrower tool list lasts for that request. The next request starts from history again."
+          "text": "before_request returns a new Request. A reminder or a narrower tool list lasts for that request. The next request starts from history again."
         },
         {
           "title": "Resume needs context too",
-          "text": "context is passed per run and is not stored in the session. Pass it again when resuming. Hooks can refuse tool arguments before approval and mask results before recording; hooks remain trusted Python policies, not process sandboxes."
+          "text": "context is passed per run and is not stored in the session. Pass it again when resuming. Hooks can refuse tool arguments before approval and mask results before recording."
         }
       ],
       "code": "class ForPerson(Hook):\n    def before_request(self, request):\n        if request.context[\"role\"] == \"viewer\":\n            return replace(\n                request, tools=request.tools.only([\"read_file\"])\n            )\n        return request",
@@ -895,11 +895,7 @@
       "concepts": [
         {
           "title": "Output needs room too",
-          "text": "The runtime adds max_tokens or max_completion_tokens to its size estimate. Hooks that enlarge messages, tool schemas, or the output cap trigger another check before sending."
-        },
-        {
-          "title": "Summaries have limits",
-          "text": "Compaction needs older history worth summarizing and can fail or stop helping. It preserves completed protocol batches. The provider makes the final decision about whether a request fits."
+          "text": "The runtime adds max_tokens to its size estimate. Hooks that enlarge the request trigger another check before sending."
         }
       ],
       "code": "agent = Agent(\n    context_window=1200,\n    compact_at=0.8,\n)\nresult = agent.run(\"Continue.\", session=session, max_tokens=200)\n# Session: originals + marker. Request: summary + recent turns.",
@@ -1050,11 +1046,11 @@
       "concepts": [
         {
           "title": "Syntax and shape are separate checks",
-          "text": "The loop decodes the answer and checks the supported JSON Schema subset. It rejects non-finite numbers and distinguishes booleans from numbers, including inside enum and const containers."
+          "text": "The loop decodes the answer, then checks it against the JSON Schema."
         },
         {
           "title": "Correction is another model turn",
-          "text": "Each rejected answer remains in history followed by a notice naming the problem. A valid answer sets run.output. Exhausting max_turns raises MaxTurnsExceeded with the run and its correction history attached."
+          "text": "Each rejected answer remains in history followed by a notice naming the problem. A valid answer sets run.output."
         }
       ],
       "code": "schema = {\"type\": \"object\", \"properties\": {\n    \"name\": {\"type\": \"string\"},\n    \"role\": {\"enum\": [\"viewer\", \"editor\"]},\n}, \"required\": [\"name\", \"role\"]}\nresult = agent.run(\"Give Ada’s contact.\", output_schema=schema)\nprint(result.output)",
@@ -1209,7 +1205,7 @@
         },
         {
           "title": "Remembering is an effect",
-          "text": "Untrusted text can plant a fact that reaches later conversations. needs_approval=True asks before saving. Memory is a plain JSON store with atomic replacement, not a secret vault or a vector retrieval service."
+          "text": "Untrusted text can plant a fact that reaches later conversations. needs_approval=True asks before saving."
         }
       ],
       "code": "memory = Memory(\n    \"memory.json\", scope=lambda ctx: ctx[\"user\"],\n    needs_approval=True,\n)\nagent = Agent(tools=memory.tools(), hooks=[memory.hook()])\nagent.run(\"I prefer short answers.\", context={\"user\": \"ada\"})",
@@ -1362,11 +1358,11 @@
         },
         {
           "title": "Retrieve with provenance",
-          "text": "BM25 lexical ranking runs over current, unexpired facts in the trusted scope. Results include source and revision and remain tool-result data."
+          "text": "BM25 lexical ranking runs over current, unexpired facts in the trusted scope. Results include source and revision."
         },
         {
           "title": "Bind identity outside the query",
-          "text": "The application derives scope from run context. Mentioning another user in a query does not change that scope. Knowledge writes can require approval."
+          "text": "The application derives scope from run context. Mentioning another user in a query does not change that scope."
         }
       ],
       "code": "with Knowledge(\"facts.sqlite\", scope=identity_scope) as memory:\n    agent = Agent(tools=memory.tools())\n    result = agent.run(task, context=current_identity, approve=ask)\n# save_knowledge supersedes by key; forget_knowledge adds a tombstone.",
@@ -1520,15 +1516,15 @@
       "concepts": [
         {
           "title": "Selection is per request",
-          "text": "Catalog reconstructs activation from successful discovery receipts in the current conversation. It keeps no shared activated set across unrelated runs."
+          "text": "Catalog reconstructs activation from successful discovery receipts in the current conversation."
         },
         {
           "title": "Skill loading is text access",
-          "text": "The standard-library reader supports a documented subset of frontmatter and bounded resource reads. Traversal and escaping symlinks are rejected; scripts are never executed."
+          "text": "The reader loads frontmatter and bounded resources as text. Scripts are never executed."
         },
         {
           "title": "Discovery cannot grant permission",
-          "text": "A request hook only narrows the registry it receives. Removing a capability in another policy hook keeps it removed after discovery. Skill allowed-tools metadata grants no authority here."
+          "text": "A request hook only narrows the registry it receives. Removing a capability in another policy hook keeps it removed after discovery."
         }
       ],
       "code": "catalog = Catalog(candidates, [Skill.load(\"skills/calendar\")])\nagent = Agent(tools=catalog.tools(), hooks=[catalog.hook()])\n# find_tools selects a candidate for a later request.\n# read_skill loads text separately; policy still applies.",
@@ -1703,19 +1699,15 @@
       "concepts": [
         {
           "title": "MCP is a connection and protocol layer",
-          "text": "The client handles discovery, transport, requests, resources, prompts, authentication, and lifecycle. Adapted server tools join the same registry as local tools."
+          "text": "The client handles transport, discovery and lifecycle. Adapted server tools join the same registry as local tools."
         },
         {
           "title": "Freshness is not permission",
-          "text": "McpServers.update() refreshes changed lists and preserves a deliberately narrowed registry. Untrusted server tools and resource reads still require approval. A server with no initial tools can acquire its first tools later."
+          "text": "McpServers.update() refreshes changed lists and preserves a deliberately narrowed registry. Untrusted server tools and resource reads still require approval."
         },
         {
           "title": "Keep the catalog large and the loaded set small",
-          "text": "Schema preloading is a function-calling decision. Catalog can defer local functions and MCP-adapted tools alike, keep common tools resident and load selected schemas after search. The MCP protocol itself does not require every definition to enter the model context."
-        },
-        {
-          "title": "Cache behavior belongs to the model API",
-          "text": "Anthropic documents inline tool_reference expansion for deferred tools, preserving its cached prefix. This cookbook uses a Chat Completions tools array that changes after discovery; its example does not establish that same cache behavior."
+          "text": "Catalog can defer local functions and MCP-adapted tools alike, keep common tools resident and load selected schemas after search."
         }
       ],
       "code": "catalog = Catalog(servers.tools,\n    always=[\"mcp__expenses__read_policy\"])\n# Refresh MCP discovery, then apply permission policy,\n# then narrow with catalog.hook().\n# Register catalog.search_tool() alongside server tools.",
@@ -1876,12 +1868,8 @@
           "text": "A fixed DAG gives each step a tool, arguments and prerequisite ids. Unknown tools, unknown dependencies and cycles are refused before effects."
         },
         {
-          "title": "Keep failure status authoritative",
-          "text": "ToolRegistry.perform() returns failure metadata separately from bounded display text. Truncating an error cannot turn a failed tool into verified evidence."
-        },
-        {
           "title": "Replanning has consequences",
-          "text": "Revising arguments invalidates the selected step and its descendants, preserving independent verified work. It does not undo external effects; use read-only or idempotent tools when repetition is possible."
+          "text": "Revising arguments invalidates the selected step and its descendants, preserving independent verified work. It does not undo external effects."
         }
       ],
       "code": "plan = Plan(steps, tools, verify=check_actual_result)\nagent = Agent(tools=plan.tools())\n# run_step requires verified prerequisites.\n# revise_step invalidates the step and its descendants.",
@@ -2038,7 +2026,7 @@
       "concepts": [
         {
           "title": "A small language has a smaller authority surface",
-          "text": "ProgramTools interprets a Python subset without eval or exec. The whole supported AST, call shapes and reserved names are checked before dispatch."
+          "text": "ProgramTools interprets a Python subset without eval or exec. The whole program is checked before dispatch."
         },
         {
           "title": "Every inner call still crosses a boundary",
@@ -2046,7 +2034,7 @@
         },
         {
           "title": "Failure is still possible after effects",
-          "text": "Instruction, call and data budgets bound execution. Runtime data errors or budget exhaustion can happen after earlier calls, so programs are not transactions and do not roll back effects."
+          "text": "Instruction, call and data budgets bound execution. A budget can run out after earlier calls, and programs do not roll back effects."
         }
       ],
       "code": "program = ProgramTools(read_tools, check=policy.check, max_calls=20)\nagent = Agent(tools=program.tools())\n# Model supplies a supported program that assigns result.\n# Only result and the call count return to model context.",
@@ -2187,15 +2175,15 @@
       "concepts": [
         {
           "title": "Completion is not context visibility",
-          "text": "A function may finish while the LLM is decoding another call. A dependent call becomes eligible only after the result is received and prefilling completes. A safe token interrupt and a new API request are different delivery mechanisms."
+          "text": "A function may finish while the LLM is decoding another call. A dependent call becomes eligible only after the result is received and prefilling completes."
         },
         {
           "title": "Background receipts preserve whole conversation batches",
-          "text": "AsyncTools returns a task id as the immediate tool result. Its executor runs in background threads. A completion arrives later as a notice. wait_tasks waits for any completion and leaves reports queued for the next request, so no tool-call batch is left half answered. Original guards and approval apply before dispatch; completion redaction uses filter_result."
+          "text": "AsyncTools returns a task id as the immediate tool result. A completion arrives later as a notice. wait_tasks waits for any completion and leaves reports queued for the next request, so no tool-call batch is left half answered."
         },
         {
           "title": "A schedule is a hypothesis with costs",
-          "text": "One LLM decodes sequentially. Independent functions can overlap with it and each other, but prefill, API request overhead, and the order of ready branches alter the critical path. The displayed durations are synthetic, not paper measurements or a provider benchmark. Each policy greedily chooses visible ready tasks; the rows are example schedules, not optimal latency bounds."
+          "text": "One LLM decodes sequentially. Independent functions can overlap with it and each other, but prefill, API request overhead, and the order of ready branches alter the critical path."
         }
       ],
       "code": "with AsyncTools([read_html, read_xls, fetch_contacts]) as background:\n    agent = Agent(\n        tools=background.tools(),\n        inbox=background.finished,\n    )\n    result = agent.run(task)\n# Wrapped calls return receipts. Completions enter a later request.\n# wait_tasks waits for any result, never the entire active batch.",
@@ -2355,7 +2343,7 @@
         },
         {
           "title": "Resume does not replay stored calls",
-          "text": "resume() continues the unfinished request using saved results. It does not guarantee exactly-once external effects: a model may ask for a new execution, and a crash before recording can leave an ambiguous effect. Use idempotent handlers when repetition matters."
+          "text": "resume() continues the unfinished request using saved results. A crash before recording can leave an ambiguous effect; use idempotent handlers when repetition matters."
         }
       ],
       "code": "with SQLiteSession(\"sessions.db\", \"task-1\") as session:\n    try:\n        agent.run(\"Append the line.\", session=session)\n    except APIError:\n        pass\n    # A completed batch is already committed.\n    result = agent.resume(session)",
@@ -2517,11 +2505,11 @@
       "concepts": [
         {
           "title": "Content is not authority",
-          "text": "A page can contain instructions that look convincing. This cookbook does not detect prompt injection. Treat the content as source material, then enforce the tool’s capabilities independently."
+          "text": "A page can contain instructions that look convincing. Treat the content as source material, then enforce the tool’s capabilities independently."
         },
         {
           "title": "A hook is a policy, not process isolation",
-          "text": "before_tool can refuse arguments before approval. It cannot grant approval or replace an isolating sandbox. LocalSandbox does not provide the same confinement as the real sandbox backends."
+          "text": "before_tool can refuse arguments before approval. It cannot grant approval or replace an isolating sandbox."
         }
       ],
       "code": "class Guard(Hook):\n    def before_tool(self, name, arguments, request):\n        if name == \"write_file\":\n            path = arguments.get(\"path\", \"\")\n            if not path.startswith(\"drafts/\"):\n                return \"Write only under drafts/.\"\n# Use an isolating sandbox for actual shell execution.",
@@ -2681,10 +2669,6 @@
         {
           "title": "Check actual arguments before effects",
           "text": "Capabilities narrows request tools and checks the current tool arguments before approval. A rule must return exactly True; unknown identities and rule failures deny."
-        },
-        {
-          "title": "Keep the remaining boundaries",
-          "text": "Provenance is not injection detection. Handlers and backend/OS policy still constrain world-facing effects. Nested programs and plans require the explicit inner check callback."
         }
       ],
       "code": "policy = Capabilities(rules_by_identity, untrusted=[\"read_page\"])\nagent = Agent(tools=tools, hooks=[policy])\nagent.run(task, context={\"user\": \"ada\"})\n# Nested orchestration also receives check=policy.check.",
@@ -2835,19 +2819,15 @@
       "concepts": [
         {
           "title": "Persist before dispatch; publish after commit",
-          "text": "The tool journal holds the original assistant call and offered tool definitions before dispatch. Each filtered result is saved separately. A complete assistant/tool batch and its checkpoint publication commit atomically."
+          "text": "The tool journal holds the assistant call before dispatch. Each result is saved separately. A complete assistant/tool batch and its checkpoint commit atomically."
         },
         {
           "title": "Replay safety is an application contract",
-          "text": "An interrupted attempt reruns only when the tool was declared replay-safe originally and remains so now, within its persisted attempt budget. A changed schema stops recovery. Current guards, approval and run context apply to new attempts."
+          "text": "An interrupted attempt reruns only when the tool was declared replay-safe originally and remains so now, within its persisted attempt budget."
         },
         {
           "title": "Three identities solve different problems",
-          "text": "request_id deduplicates a submitted input. The batch/call identity finds the same durable tool task. A backend operation_id can deduplicate the external effect only when that backend enforces the key atomically. A local intent or memo alone cannot prove an external effect happened."
-        },
-        {
-          "title": "A small slice of Pi Durable",
-          "text": "This chapter adapts intent-first commits, result reuse, replay declarations and deduplicated input admission from Pi Durable. It does not implement its generic task scheduler, forks, durable child conversations, streaming transcript, sleeps or migrations."
+          "text": "request_id deduplicates a submitted input. The batch/call identity finds the same durable tool task. A backend operation_id can deduplicate the external effect only when that backend enforces the key atomically."
         }
       ],
       "code": "with DurableSession(\"work.sqlite\", replay_safe=[\"record_order\"]) as session:\n    admitted = session.submit(\"job-41\", \"Record order #41.\")\n    if admitted[\"status\"] == \"pending\":\n        result = session.resume(agent, context=current_identity)\n# Reopen the same file after a crash and submit job-41 again.\n# The handler must reuse a backend-enforced operation_id.",
@@ -2999,15 +2979,15 @@
       "concepts": [
         {
           "title": "Pause is durable state",
-          "text": "The approval request and release of the not-yet-executed attempt share a SQLite transaction. A reopened process pauses again without spending the attempt budget."
+          "text": "The approval request and the release of the not-yet-executed attempt share one transaction. A reopened process pauses again without spending the attempt budget."
         },
         {
           "title": "Resolution belongs to the host",
-          "text": "A trusted application calls resolve(id, approved, actor). It is not an agent tool. Conflicting decisions are rejected and reviewer identity is retained."
+          "text": "A trusted application calls resolve(id, approved, actor). It is not an agent tool."
         },
         {
           "title": "Keep policy current",
-          "text": "After approval, current guards still apply. Rejection is enforced by the journal, changed arguments do not reuse approval, and cancellation retires pending requests."
+          "text": "After approval, current guards still apply. Changed arguments do not reuse approval."
         }
       ],
       "code": "try:\n    session.resume(agent, approve=session.approve)\nexcept Paused:\n    pending = session.pending_approvals\n# Trusted host, possibly in a later process:\nsession.resolve(pending[0][\"id\"], approved=True, actor=\"reviewer\")\nsession.resume(agent, approve=session.approve)",
@@ -3326,10 +3306,6 @@
         {
           "title": "Publication is one transaction",
           "text": "Task ownership, task revision and artifact base revision are checked with the artifact write and completion update. A conflict leaves both states unchanged."
-        },
-        {
-          "title": "Mail needs an acknowledgment contract",
-          "text": "Mailbox reads are repeatable until the recipient explicitly acknowledges a message. Draft path checks and static symlink refusal are not an OS sandbox."
         }
       ],
       "code": "with Board(\"board.sqlite\", \"drafts\", [\"ada\", \"bo\"]) as board:\n    ada = Agent(tools=board.tools(\"ada\"))\n    bo = Agent(tools=board.tools(\"bo\"))\n# Claims and publications carry expected revisions.\n# A stale write must be inspected and merged explicitly.",
@@ -3478,7 +3454,7 @@
         },
         {
           "title": "Report errors without hiding them",
-          "text": "Wrong answers and budget exhaustion count as scored failures. API errors are reported separately. A scripted fixture verifies the harness, not the capability or reliability of a real model."
+          "text": "Wrong answers and budget exhaustion count as scored failures. API errors are reported separately."
         }
       ],
       "code": "report = run_eval(\n    agent, load_tasks(\"evals/arithmetic.json\"),\n    trials=3, record=\"results.jsonl\",\n)\nprint(format_report(report))\n# Name the source, outcomes, coverage, and usage.",
@@ -3636,15 +3612,15 @@
       "concepts": [
         {
           "title": "Extend the evaluation harness",
-          "text": "run_eval accepts per-trial prepare, observe and grade callbacks. The application resets the world, captures JSON state after execution/cleanup, and adds checks beyond final text. Grading errors remain errors."
+          "text": "run_eval accepts per-trial prepare, observe and grade callbacks. The application resets the world, captures JSON state after execution, and adds checks beyond final text."
         },
         {
           "title": "Keep metadata on the Run",
-          "text": "Run.audit retains authoritative tool-execution failure metadata. Trace fingerprints the request preparation it sees without logging prompt or argument text. Trace should follow request-mutating hooks."
+          "text": "Run.audit retains tool-execution failure metadata. Trace fingerprints each request without logging prompt or argument text."
         },
         {
           "title": "Budget estimates and measured usage differ",
-          "text": "Budget counts this invocation's reported tokens and known summaries, reserves output and can route through configured windows. Missing usage stops later requests. A stable configuration prefix is not evidence of a provider cache hit or a hard billing ceiling."
+          "text": "Budget counts this invocation's reported tokens and reserves output. Missing usage stops later requests."
         }
       ],
       "code": "agent = Agent(hooks=[Budget(5000, reserve_output=256), Trace()])\nreport = run_eval(agent, tasks, prepare=reset_world,\n    observe=read_backend_state, grade=check_actual_outcome)\n# Fixture runs validate the harness, not live model quality.",
