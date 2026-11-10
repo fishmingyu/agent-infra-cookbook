@@ -1,0 +1,95 @@
+"""Provided.
+
+One model response: send a request through a client and read what comes back.
+
+The loop asks for a `Response` and does not care how it arrived: as one JSON body,
+or as an SSE stream whose text is yielded while it arrives, from a `Client` over
+HTTP or a `ScriptedClient` offline; both are a `ModelClient`.
+"""
+
+from dataclasses import dataclass
+import re
+from typing import Generator
+
+from agent.errors import AgentError, APIStatusError, ContextLimitExceeded
+from agent.model.client import ModelClient
+from agent.model.extract import extract_response
+from agent.model.stream import streamed
+
+
+@dataclass
+class Response:
+    """An assistant response: the whole message, kept for replay, and the fields the loop reads."""
+
+    message: dict
+    content: str | None
+    reasoning: str | None
+    refusal: str | None
+    tool_calls: list[dict]
+    finish_reason: str | None
+    usage: dict | None
+    model: str | None
+
+
+def respond(client: ModelClient, messages: list[dict], model: str, *, stream: bool,
+            **params) -> Generator[dict, None, Response]:
+    """Request one response; when streaming, yield its text pieces as `{"type", "text"}` events.
+
+    An API refusal of a request that does not fit the context window, or of an
+    output over its limit, is raised as the AgentError it means. Other failures
+    keep the fields recovered before them, such as usage, in `partial`.
+    """
+    try:
+        if stream:
+            return (yield from streamed(client.chat_stream(messages=messages, model=model, **params)))
+        return Response(**extract_response(client.chat(messages=messages, model=model, **params),
+                                           include_message=True))
+    except APIStatusError as error:
+        refused = context_limit_error(error) or output_limit_error(error)
+        if refused is not None:
+            raise refused from error
+        raise
+
+
+# How providers word a context overflow, as Pi and LangChain match them; see docs/reference/agent-loop.md.
+_OVERFLOW = re.compile(r"maximum context length is \d+ tokens|context[_ ]length[_ ]exceeded"
+                       r"|exceeds the context window|prompt (?:is )?too long"
+                       r"|output tokens and your prompt contains \d+ input tokens"
+                       r"|should not exceed max_num_tokens \(\d+\)", re.IGNORECASE)
+_NOT_OVERFLOW = re.compile(r"rate limit|too many requests", re.IGNORECASE)
+_OPENROUTER_COUNTS = re.compile(r"maximum context length is (\d+) tokens\. However, you requested about (\d+) tokens")
+# Some providers behind OpenRouter state the request's size but not the window, others the window alone.
+_REQUEST_COUNTS = re.compile(r"requested (\d+) output tokens and your prompt contains (\d+) input tokens",
+                             re.IGNORECASE)
+_WINDOW_ONLY = re.compile(r"should not exceed max_num_tokens \((\d+)\)", re.IGNORECASE)
+
+
+def context_limit_error(error: APIStatusError) -> ContextLimitExceeded | None:
+    """A ContextLimitExceeded for an API error that reports context overflow, else None. An error inside
+    a response body without a code has status 0 and counts as one too, by its message: that body can hold
+    what was generated before the failure, and a streamed one never does."""
+    text = error.message if error.status == 0 else f"{error.message}\n{error.body}"
+    if error.status not in (0, 400, 413) or not _OVERFLOW.search(text) or _NOT_OVERFLOW.search(text):
+        return None
+    counts, sizes, limit = _OPENROUTER_COUNTS.search(text), _REQUEST_COUNTS.search(text), _WINDOW_ONLY.search(text)
+    window, requested = (int(counts[1]), int(counts[2])) if counts else (None, None)
+    if sizes and not counts:
+        requested = int(sizes[1]) + int(sizes[2])
+    if limit and not counts:
+        window = int(limit[1])
+    detail = (f" (about {requested} tokens for a window of {window})" if requested and window
+              else f" ({requested} tokens requested)" if requested
+              else f" (a window of {window})" if window else "")
+    return ContextLimitExceeded(f"the request does not fit the model's context window{detail}: {error.message}",
+                                requested=requested, window=window)
+
+
+# A refusal of a response that would pass max_tokens or the model's output limit, sent as HTTP 400.
+_OUTPUT_LIMIT = re.compile(r"max_tokens or model output limit was reached", re.IGNORECASE)
+
+
+def output_limit_error(error: APIStatusError) -> AgentError | None:
+    """An AgentError for an API error that reports the output limit, as finish_reason "length" would."""
+    if error.status != 400 or not _OUTPUT_LIMIT.search(f"{error.message}\n{error.body}"):
+        return None
+    return AgentError(f"model did not finish normally: length (refused with HTTP 400: {error.message})")
