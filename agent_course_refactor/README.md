@@ -1,6 +1,6 @@
-# agent-course-refactor: lessons 01-05, re-laid out
+# agent_course_refactor: lessons 01-05, re-laid out
 
-The same course as [`agent-course/`](../agent-course/), on a re-laid-out copy of the runtime: a function a learner
+The same course as [`agent_course/`](../agent_course/), on a re-laid-out copy of the runtime: a function a learner
 writes sits in a file that holds only that lesson's functions, and what is provided sits in the files beside it.
 Each module's docstring starts with `Lesson NN · name: you write ...`, `Provided`, or `No lesson`.
 The functions below keep their signature and docstring and end in a TODO and a `NotImplementedError`.
@@ -27,5 +27,5 @@ the book build test, which needs a git checkout. It starts from `agent/` plus th
 the `loop-sections` branch. Private names that now cross between files became public, such as `Loop._commit` to
 `Loop.commit`.
 
-This is a draft for review, like `agent-course/`. It cannot run as it is: its modules import from `agent.`, and the
+This is a draft for review, like `agent_course/`. It cannot run as it is: its modules import from `agent.`, and the
 lesson scripts are not included.

@@ -1,4 +1,4 @@
-# agent-course: lessons 01-05
+# agent_course: lessons 01-05
 
 A copy of [`agent/`](../agent/) with the functions of the book's first five lessons left for the learner to write.
 Nothing is moved or renamed: every file has the same path and content as in `agent/`, except the functions below,
