@@ -44,6 +44,60 @@ test("the messages film sends only what the app puts in the request", () => {
   assert.equal(alone.at(-1).counter.value, "1 / 4");
 });
 
+test("the system film puts the current rule in front of each request and never in the list", () => {
+  for (const rule of ["sentence", "french"]) {
+    const all = run("system", { rule });
+    const posts = all.filter((e) => e.label.startsWith("chat("));
+    assert.equal(posts.length, 2);
+    for (const post of posts) {
+      const [head, ...rest] = post.bars.request;
+      assert.equal(head.actor, "session", "the rule is the first segment of the request");
+      assert.deepEqual(labels(rest), labels(post.bars.kept));
+    }
+    // The rule is never stored: no state of the app's list holds it.
+    for (const e of all) assert.ok(e.bars.kept.every((m) => m.actor !== "session"), e.label);
+    assert.equal(posts[0].bars.request[0].label, "one sentence");
+    assert.equal(all.at(-1).bars.kept.length, 4);
+  }
+  const same = run("system", { rule: "sentence" });
+  assert.equal(same.filter((e) => e.label.startsWith("system = ")).length, 1);
+  assert.equal(same.filter((e) => e.label.startsWith("chat(")).at(-1).bars.request[0].label, "one sentence");
+
+  const french = run("system", { rule: "french" });
+  assert.equal(french.length, same.length + 1, "replacing the rule adds one row");
+  const second = french.filter((e) => e.label.startsWith("chat(")).at(-1);
+  assert.equal(second.bars.request[0].label, "in French");
+  // Replacing the rule rewrites no stored message: the first exchange is the same in both runs.
+  assert.deepEqual(labels(french.at(-1).bars.kept).slice(0, 3), labels(same.at(-1).bars.kept).slice(0, 3));
+  assert.notEqual(french.at(-1).bars.kept[3].label, same.at(-1).bars.kept[3].label);
+  assert.ok(french.some((e) => e.actor === "model" && e.seen && e.label.includes("Un morceau")));
+});
+
+test("replacing the system prompt updates the visible request in place", () => {
+  const all = run("system", { rule: "french" });
+  const at = index(all, (e) => e.label === 'system = "Answer in French."');
+  const before = all[at - 1];
+  const changed = all[at];
+  assert.equal(before.view.title, "Next request preview");
+  assert.equal(changed.view.title, "Next request preview");
+  assert.equal(before.view.code[0], 'system = "Answer in one sentence."');
+  assert.equal(changed.view.code[0], 'system = "Answer in French."');
+  assert.equal(changed.view.line, 0);
+  assert.deepEqual(changed.bars.request.map((m) => m.id), before.bars.request.map((m) => m.id));
+  assert.deepEqual(changed.bars.request.slice(1), before.bars.request.slice(1));
+  assert.deepEqual(changed.bars.kept, before.bars.kept);
+  assert.equal(changed.bars.request[0].message.content, "Answer in French.");
+  assert.equal(before.bars.request[0].message.content, "Answer in one sentence.");
+  // Once a request is visible, the between-turn transition never blanks it.
+  for (const e of all.slice(2)) assert.ok(e.bars.request.length > 0, e.label);
+  const sent = all.filter((e) => e.label.startsWith("chat("));
+  for (const e of sent) {
+    assert.equal(e.view.title, "Sent request");
+    const shown = e.view.code.slice(2, -1).map((line) => JSON.parse(line.replace(/,$/, "")));
+    assert.deepEqual(shown, e.bars.request.map((m) => m.message));
+  }
+});
+
 test("the tools film runs a handler only after the registry resolves and decodes the call", () => {
   const handled = (all) => all.filter((e) => e.actor === "tool" && !e.skipped);
   const proposal = (all) => all.find((e) => e.label.startsWith("tool_calls:"));

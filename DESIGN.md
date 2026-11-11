@@ -214,11 +214,12 @@ under a question's title, and a lesson that has one is a single page: the film, 
   or a request filling its window. Something not yet recorded is hatched in its actor's colour. A bar drawn past its
   window marks the excess in `danger`.
 - **The line that ran.** The panel shows the lesson's code with the current line highlighted, then what the event did,
-  then the point of its phase. The code comes first because it never changes, so nothing below it shifts.
+  then the point of its phase. System prompt instead shows the current request snapshot, with its current rule
+  and messages, and distinguishes the next request preview from a sent request.
 - **One setting.** A film exposes the one condition the lesson is about, as a segmented control. Changing it plays the
-  run again.
-- **Motion.** A new row fades in and a bar part grows or shrinks to its new width. Nothing else animates, and nothing
-  does with reduced motion.
+  run again. System prompt keeps the corresponding phase and step so its two rules can be compared in place.
+- **Motion.** A new row fades in and a bar part grows or shrinks to its new width. A replaced bar label fades in
+  at the same position. Nothing animates with reduced motion.
 
 - **Room for text.** A row's tag fits eight characters and its label should stay near 45, so it fits one line beside
   the tag; the panel shows the label on one line and reserves three lines for the note. The counter's detail stays
@@ -227,6 +228,10 @@ under a question's title, and a lesson that has one is a single page: the film, 
 Each question's film is `book/learn/film-<id>.mjs`, written with `film-kit.mjs` and checked against the runtime's
 contracts by the `tests/book_films_*.test.mjs` suites; `book/learn/player.mjs` only plays them. A bar may name its
 threshold line (`thresholdLabel`) and say its own total (`total`) when a sum would mean nothing.
+
+The System prompt check asks readers to assemble a request from instruction and user-message cards,
+then add the next question while keeping the system prompt and history. Its completion has no recall
+card. Completion cards retain status and navigation without repeating the takeaway above the check.
 
 All films use ink-coloured code, green strings, blue Python keywords and muted
 comments from the existing tokens. Source links use secondary colour, and the

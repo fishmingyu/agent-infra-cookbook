@@ -1,6 +1,7 @@
 // Every lesson's film, by lesson id. A lesson whose module exports `film = null` keeps its four steps.
 import { ACTORS } from "./film-kit.mjs";
 import { film as messagesFilm } from "./film-messages.mjs";
+import { film as systemFilm } from "./film-system.mjs";
 import { film as toolsFilm } from "./film-tools.mjs";
 import { film as loopFilm } from "./film-loop.mjs";
 import { film as streamFilm } from "./film-stream.mjs";
@@ -29,6 +30,7 @@ export { ACTORS };
 export const films = Object.fromEntries(
   Object.entries({
     messages: messagesFilm,
+    system: systemFilm,
     tools: toolsFilm,
     loop: loopFilm,
     stream: streamFilm,

@@ -82,6 +82,16 @@ print(result.content)
 Use `tools_path` and `system_prompt_path` to load different files, or construct
 `Agent(tools=my_tools, system_prompt="My instructions.")` directly.
 
+The system prompt is not part of the conversation. Each request carries the
+current one in front of the messages, and a session never stores it:
+
+```bash
+uv run python -m examples.47_system_prompt --offline
+```
+
+The example replaces `agent.system_prompt` between two requests and prints the
+roles each request carries and the roles the session holds.
+
 ## Stream the loop
 
 Using the configured `agent` above:

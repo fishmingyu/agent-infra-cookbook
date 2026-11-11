@@ -2195,6 +2195,57 @@ dialog::backdrop {
   color: var(--ok);
   background: var(--ok-pale);
 }
+.request-cards {
+  list-style: none;
+  margin: 16px 0;
+  padding: 0;
+}
+.request-cards li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.request-cards p {
+  flex: 1 1 260px;
+  margin: 0;
+}
+.request-preview pre {
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.request-preview code {
+  font: 400 var(--text-xs) / 1.6 var(--mono);
+}
+.request-followup,
+.request-preview {
+  margin-top: 24px;
+}
+.request-options {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.request-options button {
+  text-align: left;
+  white-space: normal;
+}
+.request-options button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-pale);
+}
+.request-feedback {
+  margin: 12px 0;
+  font-size: var(--text-sm);
+}
 .pr-trace {
   background: var(--surface);
   border: 1px solid var(--line-strong);

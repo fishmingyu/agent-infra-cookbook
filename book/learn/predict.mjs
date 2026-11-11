@@ -413,9 +413,55 @@ export function comparison(lesson, state) {
 
 // ---------- apply: find the line that breaks the contract ----------
 
+export function assembleRequest(exercise, roles, next = false) {
+  const ready = exercise.parts.every((part) => roles[part.id]);
+  const correct = ready && exercise.parts.every((part) => roles[part.id] === part.role);
+  const messages = ready ? ["system", "user"].flatMap((role) => {
+    const content = exercise.parts.filter((part) => roles[part.id] === role).map((part) => part.text).join("\n");
+    return content ? [{ role, content }] : [];
+  }) : [];
+  if (next && correct) messages.push(
+    { role: "assistant", content: exercise.followup.reply },
+    { role: "user", content: exercise.followup.question },
+  );
+  return { ready: Boolean(ready), correct: Boolean(correct), messages };
+}
+
+export function assemblyComplete(exercise, state) {
+  return Boolean(state.submitted && assembleRequest(exercise, state.roles).correct &&
+    state.next === exercise.followup.answer);
+}
+
+function assemblyView(exercise, state) {
+  const result = assembleRequest(exercise, state.roles, state.next === exercise.followup.answer);
+  const locked = state.submitted && result.correct;
+  const next = exercise.followup.options.find((option) => option.id === state.next);
+  return `<div class="step-intro"><p>${emphasis(exercise.prompt)}</p></div>
+    <ul class="request-cards">${exercise.parts.map((part) => `<li>
+      <p>${escape(part.text)}</p>
+      <div class="pr-seg" role="group" aria-label="${escape(`Role for ${part.text}`)}">${[
+        ["system", "System prompt"], ["user", "User message"],
+      ].map(([role, label]) => `<button type="button" data-action="assemble-role" data-part="${part.id}"
+        data-role="${role}" aria-pressed="${state.roles[part.id] === role}" ${locked ? "disabled" : ""}>${label}</button>`).join("")}</div>
+    </li>`).join("")}</ul>
+    ${!locked ? `<button type="button" class="button secondary" data-action="assemble-check"
+      ${result.ready ? "" : "disabled"}>Check request</button>` : ""}
+    ${state.submitted ? `<p class="request-feedback" role="status">${result.correct
+      ? "Both instructions belong in system. The password question belongs in user."
+      : "Check the roles: general instructions belong in system; the current question belongs in user."}</p>` : ""}
+    ${result.ready ? `<div class="request-preview"><h3>Request preview</h3>
+      <pre><code>${escape(JSON.stringify(result.messages, null, 2))}</code></pre></div>` : ""}
+    ${locked ? `<div class="request-followup"><h3>The next turn</h3><p>${emphasis(exercise.followup.prompt)}</p>
+      <div class="request-options" role="group" aria-label="The next turn">${exercise.followup.options.map((option) =>
+        `<button type="button" class="button secondary" data-action="assemble-next" data-choice="${option.id}"
+        aria-pressed="${state.next === option.id}" ${assemblyComplete(exercise, state) ? "disabled" : ""}>${escape(option.text)}</button>`).join("")}</div>
+      ${next ? `<p class="request-feedback" role="status">${escape(next.why)}</p>` : ""}</div>` : ""}`;
+}
+
 // `inline` renders the prompt alone, as a paragraph, for a page that gives the check its own heading.
-export function debugView(lesson, picks, inline = false) {
+export function debugView(lesson, picks, inline = false, assembly = { roles: {} }) {
   const d = lesson.debug;
+  if (d.type === "assemble") return assemblyView(d, assembly);
   const found = picks.includes(d.answer);
   return `<div class="step-intro">${
     inline

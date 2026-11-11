@@ -122,7 +122,7 @@
         "action": "Send request"
       },
       "takeaway": "The model has **no memory**. It knows what was said before only because your program **sends the message history with every request**. The runtime calls that history a **session**.",
-      "concepts": [{"title": "Every message has a role", "text": "The **role** says who wrote a message.", "rows": [{"actor": "you", "tag": "user", "text": "A message you wrote."}, {"actor": "model", "tag": "assistant", "text": "A message the model wrote."}, {"actor": "session", "tag": "system", "text": "The top-level rules for the whole conversation."}, {"actor": "tool", "tag": "tool", "text": "A tool's result."}, {"actor": "runtime", "tag": "app", "aside": true, "text": "Not a role. The grey rows in the film show what the app does between messages."}]}],
+      "concepts": [{"title": "Every message has a role", "text": "The **role** says who wrote a message.", "rows": [{"actor": "you", "tag": "user", "text": "A message you wrote."}, {"actor": "model", "tag": "assistant", "text": "A message the model wrote."}, {"actor": "session", "tag": "system", "text": "The top-level rules for the whole conversation. The [next lesson](#/lesson/system/0) is about them."}, {"actor": "tool", "tag": "tool", "text": "A tool's result. [Lesson 4](#/lesson/tools/0) introduces tools."}, {"actor": "runtime", "tag": "app", "aside": true, "text": "Not a role. The grey rows in the film show what the app does between messages."}]}],
       "code": "messages = [{\"role\": \"user\", \"content\": \"My name is Ada.\"}]\nmessages.append({\"role\": \"assistant\", \"content\": \"Hello, Ada.\"})\nmessages.append({\"role\": \"user\", \"content\": \"What is my name?\"})\nraw = client.chat(messages, model=\"your-model\")",
       "source": "agent/model/client.py",
       "doc": "docs/phase1-model.html",
@@ -178,6 +178,133 @@
       "prerequisites": [],
       "project": "Choose which expense details the assistant must include in this request.",
       "referenceLabel": "Phase 1 · Model requests"
+    },
+    {
+      "id": "system",
+      "group": "runtime",
+      "title": "System prompt",
+      "short": "System prompt",
+      "summary": "Set general instructions that apply across turns.",
+      "minutes": 5,
+      "scenario": "A chat app is told to answer in one sentence. After the first answer, its author changes the rule to ‘Answer in French.’",
+      "predict": {
+        "type": "marks",
+        "prompt": "What does changing the rule change?",
+        "instructions": "The first reply was one English sentence, and the app stored it. For each rule the app holds before the second request, mark what happens to the stored reply and to the next answer.",
+        "figure": "The second request · 'And what is a token?'",
+        "columns": [
+          {
+            "id": "same",
+            "label": "The rule stays ‘Answer in one sentence.’",
+            "condition": {
+              "rule": "sentence"
+            }
+          },
+          {
+            "id": "french",
+            "label": "The rule becomes ‘Answer in French.’",
+            "condition": {
+              "rule": "french"
+            }
+          }
+        ],
+        "rows": [
+          {
+            "id": "stored",
+            "label": "The stored first reply is rewritten",
+            "options": [
+              "yes",
+              "no"
+            ]
+          },
+          {
+            "id": "language",
+            "label": "The second answer is in",
+            "options": [
+              "English",
+              "French"
+            ]
+          }
+        ],
+        "answer": {
+          "same": {
+            "stored": "no",
+            "language": "English"
+          },
+          "french": {
+            "stored": "no",
+            "language": "French"
+          }
+        },
+        "feedback": {
+          "right": "The rule lives outside the message list. Each request is built with the current rule at the front, so a new rule holds from the next request and rewrites nothing.",
+          "stored=yes": "The rule is not in the message list, and changing it edits no message. The English reply stays as it was stored.",
+          "language=French@same": "The second request carries the same rule as the first, and nothing in it asks for French.",
+          "language=English@french": "The second request carries the new rule at the front. The English reply behind it is history, not a rule."
+        }
+      },
+      "lab": {
+        "title": "Change the rule between two requests",
+        "intro": "Send the second request with the same rule or with a new one. Inspect the request and the stored list in the simulation.",
+        "action": "Send request"
+      },
+      "takeaway": "The **system prompt** sets the general instructions and constraints for the conversation. It **usually stays the same across turns**, but the app can change it when needed.",
+      "concepts": [],
+      "code": "system = \"Answer in one sentence.\"\nfor q in questions:\n    messages.append({\"role\": \"user\", \"content\": q})\n    head = {\"role\": \"system\", \"content\": system}\n    raw = client.chat([head, *messages], MODEL)\n    r = extract_response(raw, include_message=True)\n    messages.append(r[\"message\"])\n    system = \"Answer in French.\"",
+      "source": "agent/loop.py",
+      "doc": "docs/phase3-agent-loop.html",
+      "example": "uv run python -m examples.47_system_prompt --offline",
+      "debug": {
+        "type": "assemble",
+        "prompt": "Build a request for a customer support assistant. Choose a role for each card.",
+        "parts": [
+          {
+            "id": "identity",
+            "text": "You are a customer support assistant.",
+            "role": "system"
+          },
+          {
+            "id": "style",
+            "text": "Reply in concise Chinese.",
+            "role": "system"
+          },
+          {
+            "id": "question",
+            "text": "How do I reset my password?",
+            "role": "user"
+          }
+        ],
+        "followup": {
+          "prompt": "The user now asks: **How do I change my email address?** What should the app do?",
+          "question": "How do I change my email address?",
+          "reply": "在登录页面选择“忘记密码”，按提示操作。",
+          "answer": "append",
+          "options": [
+            {
+              "id": "append",
+              "text": "Keep the system prompt and add the new user message.",
+              "why": "Keep the general instructions. Add the new user message after the earlier exchange."
+            },
+            {
+              "id": "system",
+              "text": "Replace the system prompt with the new question.",
+              "why": "The question is a new task, not a change to the assistant’s general instructions."
+            },
+            {
+              "id": "history",
+              "text": "Replace the earlier password question.",
+              "why": "Keep the earlier exchange as history and append the new question."
+            }
+          ]
+        }
+      },
+      "hints": ["Separate general instructions from the current user question."],
+      "path": "core",
+      "prerequisites": [
+        "messages"
+      ],
+      "project": "Write the one rule the report assistant must follow in every request.",
+      "referenceLabel": "Phase 3 · Agent loop"
     },
     {
       "id": "tools",

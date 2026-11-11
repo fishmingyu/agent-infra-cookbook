@@ -88,6 +88,7 @@ export function playerMarkup(id) {
   const where = place(id);
   const run = events(id, where.settings);
   const at = Math.min(where.at, run.events.length - 1);
+  const view = run.events[at]?.view || run.initialView;
   return `<section class="player" data-player="${id}" data-bars="${spec.bars.length}" aria-label="${escape(spec.title)}" tabindex="-1">
     <header class="player-head">
       <div class="player-title"><h2>${escape(spec.title)}</h2><p>${escape(spec.subtitle)}</p>
@@ -105,7 +106,7 @@ export function playerMarkup(id) {
             )
             .join("")}</div></div>`,
       )
-      .join("")}<span class="player-hint">Change it and the run plays again.</span></div></div>
+      .join("")}<span class="player-hint">${escape(spec.settingHint || "Change it and the run plays again.")}</span></div></div>
       <div class="player-count" aria-live="off"><strong data-count-value></strong><span data-count-label></span><small data-count-detail></small></div>
     </header>
     <div class="player-bars">${spec.bars
@@ -127,7 +128,7 @@ export function playerMarkup(id) {
         <div class="player-start" ${at >= 0 ? "hidden" : ""}><button type="button" class="button primary" data-p="play">${glyph("play")} Play the run</button></div>
       </div>
       <aside class="player-panel" aria-live="polite">
-        <div class="player-code"><pre><code>${codeMarkup(run.code)}</code></pre><a href="source/${spec.source}.html">${escape(spec.source)} ${glyph(
+        <div class="player-code${view ? " player-inspection" : ""}"><span class="label" data-code-title ${view ? "" : "hidden"}>${escape(view?.title)}</span><pre><code>${codeMarkup(view?.code || run.code)}</code></pre><a href="source/${spec.source}.html">${escape(spec.source)} ${glyph(
           "arrow",
         )}</a></div>
         <div class="player-now" data-now></div>
@@ -154,6 +155,7 @@ function paintBar(box, segments, bar, animate) {
   let cursor = null;
   for (const segment of segments) {
     let el = live.get(String(segment.id));
+    const replaced = el && el.dataset.label !== segment.label;
     const width = `${(segment.size / scaleOf(bar)) * 100}%`;
     if (el) live.delete(String(segment.id));
     else {
@@ -168,9 +170,14 @@ function paintBar(box, segments, bar, animate) {
     }
     el.className = `player-seg actor-${segment.actor}${segment.pending ? " is-pending" : ""}${el.classList.contains("is-growing") ? " is-growing" : ""}`;
     el.title = `${segment.label} · ${segment.size} ${bar.unit}${segment.size === 1 ? "" : "s"}${segment.pending ? " · not yet recorded" : ""}`;
+    el.dataset.label = segment.label;
     // A part is named only when its name fits at the bar's width; its title always names it.
     const room = (segment.size / scaleOf(bar)) * box.clientWidth;
     el.textContent = room >= segment.label.length * 8 + 12 ? segment.label : "";
+    if (replaced && animate) el.animate(
+      [{ opacity: 0.2, transform: "translateY(3px)" }, { opacity: 1, transform: "translateY(0)" }],
+      { duration: 360, easing: "ease-out" },
+    );
     if (!fresh.some(([item]) => item === el)) el.style.width = width;
     const want = cursor ? cursor.nextElementSibling : box.firstElementChild;
     if (want !== el) box.insertBefore(el, want);
@@ -260,7 +267,12 @@ export function mountPlayer(root) {
     now.innerHTML = event
       ? `<div class="player-now-head">${chip(event.actor, event.tag)}<code title="${escape(event.label)}">${escape(event.label)}</code></div><p>${escape(event.note)}</p>`
       : "";
-    for (const line of el.querySelectorAll(".player-line")) line.classList.toggle("is-current", Boolean(event) && Number(line.dataset.line) === event.line);
+    const view = event?.view || run.initialView;
+    if (view) {
+      el.querySelector(".player-code code").innerHTML = codeMarkup(view.code);
+      el.querySelector("[data-code-title]").textContent = view.title;
+    }
+    for (const line of el.querySelectorAll(".player-line")) line.classList.toggle("is-current", Boolean(event) && Number(line.dataset.line) === (view ? view.line : event.line));
     el.querySelector("[data-key-point]").textContent = event ? run.phases[event.phase].takeaway : run.phases[0].takeaway;
     el.querySelector("[data-progress]").style.width = `${((where.at + 1) / run.events.length) * 100}%`;
     el.querySelector("[data-p=seek]").setAttribute("aria-valuenow", String(where.at + 1));
@@ -318,6 +330,9 @@ export function mountPlayer(root) {
       clearTimeout(player.timer);
       show(Math.round(((event.clientX - box.left) / box.width) * run.events.length) - 1);
     } else if (action === "set") {
+      const current = run.events[where.at];
+      const phase = current && run.phases[current.phase].title;
+      const phaseStep = current && run.events.filter((e) => e.phase === current.phase).indexOf(current);
       where.settings[button.dataset.key] = JSON.parse(button.dataset.value);
       for (const option of button.parentElement.children) option.setAttribute("aria-pressed", String(option === button));
       clearTimeout(player.timer);
@@ -325,6 +340,13 @@ export function mountPlayer(root) {
       log.innerHTML = logMarkup(run, -1);
       el.querySelector(".player-code code").innerHTML = codeMarkup(run.code);
       el.querySelector("[data-p=seek]").setAttribute("aria-valuemax", String(run.events.length));
+      if (spec.replayOnChange === false && current) {
+        player.playing = false;
+        const matches = run.events.filter((e) => run.phases[e.phase].title === phase);
+        const next = matches[Math.min(phaseStep, matches.length - 1)];
+        show(run.events.indexOf(next), { animate: true });
+        return;
+      }
       where.at = -1;
       play();
     }

@@ -18,8 +18,8 @@ while both columns scroll together. Narrow screens keep the stacked page flow.
 Sending preserves the selected view so streaming
 can be observed from its first event. Starting a request with Send immediately
 marks this introduction complete, even if the request later fails. The Next link
-only navigates. The introduction counts once toward the 13-lesson core route and
-24-lesson full course, including when its completion was saved by an earlier
+only navigates. The introduction counts once toward the 14-lesson core route and
+25-lesson full course, including when its completion was saved by an earlier
 version. Its completion immediately updates the sidebar counter and progress bar;
 continuing preserves existing lesson ids and saved completions. Its pure request builder and response projection
 live in [request-model.mjs](../../book/learn/request-model.mjs); the UI keeps
@@ -236,6 +236,12 @@ the same renderer.
 
 ## Files and ownership
 
+The System prompt film supplies an `initialView` and per-event `view` snapshots
+for the right panel. Each snapshot carries its title, code and highlighted line;
+other films keep their static code sketches. Its request bar retains a next-request
+preview between turns and replaces the system segment in place. With
+`replayOnChange: false`, changing its setting keeps the corresponding phase and step.
+
 | File | Owns |
 | --- | --- |
 | [curriculum.json](../../book/learn/curriculum.json) | Groups, questions, predictions with their answers and misconception feedback, debugging traces, concept explanations, sketches, reference paths, example commands and self-explanation prompts |
@@ -351,6 +357,13 @@ A debugging trace has a `prompt`, an optional `context` line, `lines` of `source
 and `why`, and the zero-based `answer`. Exactly one line, the answer, explains
 itself starting "This is it"; every other line says why it is fine or a symptom.
 
+The System prompt check uses `type: "assemble"`: readers assign instruction and
+question cards to message roles, inspect the constructed request, then choose
+how to add the next user question. Completion requires both steps. The next
+request retains the original system prompt and conversation. This lesson has
+no `recall` card; other lessons may keep one. Completion cards do not repeat
+the takeaway already shown above the check.
+
 Source paths are repository-relative Python files. Reference paths name the
 generated `.html` chapter. Sketches show a core idea and are labeled simplified;
 the source link takes the reader to the actual implementation. Example commands
@@ -390,7 +403,7 @@ rules for new work. A first run still grows the page once, below the figure,
 since the result it reveals has no earlier size to hold.
 
 The home page selects `core` (the default) or `full`. Resume and completion links
-follow that route. Progress counts only its members, while all 23 questions stay
+follow that route. Progress counts only its members, while all 24 questions stay
 visible and directly accessible. A core-route completion can switch to the full
 course. Reordering lessons keeps ids and saved completions intact. Resetting
 progress keeps the selected route.

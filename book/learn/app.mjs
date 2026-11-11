@@ -7,6 +7,8 @@ import { hasFilm, mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { renderScene } from "./scenes.mjs";
 import {
   CONFIDENCE,
+  assembleRequest,
+  assemblyComplete,
   checkedColumn,
   comparison,
   debugView,
@@ -136,6 +138,7 @@ function state(id) {
       sceneParts: {},
       sceneTime: null,
       recallShown: false,
+      assembly: { roles: {}, submitted: false, next: null, mistake: false },
     });
   return states.get(id);
 }
@@ -542,7 +545,7 @@ ${conceptRows(concept.rows)}
               </div>`
           : ""}
         ${route.step === 3
-          ? html`${debugView(lesson, s.picks)}${s.picks.includes(lesson.debug.answer)
+          ? html`${debugView(lesson, s.picks, false, s.assembly)}${checkComplete(lesson, s)
               ? completion(lesson)
               : ""}`
           : ""}
@@ -606,8 +609,14 @@ const conceptRows = (rows) =>
       </ul>`
     : "";
 
+function checkComplete(lesson, s) {
+  return lesson.debug.type === "assemble"
+    ? assemblyComplete(lesson.debug, s.assembly)
+    : s.picks.includes(lesson.debug.answer);
+}
+
 function filmBody(lesson, s) {
-  const found = s.picks.includes(lesson.debug.answer);
+  const found = checkComplete(lesson, s);
   return html`<div class="lesson-body film-body">
     <div class="lesson-primary">
       ${playerMarkup(lesson.id)}
@@ -631,7 +640,7 @@ ${conceptRows(concept.rows)}
         : ""}
       <section class="film-check" aria-label="Check yourself">
         <h2>Check yourself</h2>
-        ${debugView(lesson, s.picks, true)}${found
+        ${debugView(lesson, s.picks, true, s.assembly)}${found
           ? completion(lesson)
           : ""}
       </section>
@@ -671,7 +680,7 @@ function completion(lesson) {
         </div>
       </div>
     </section>
-    <section class="recall-card">
+    ${lesson.recall ? html`<section class="recall-card">
       <h3>${escape(lesson.recall.prompt)}</h3>
       <label for="recall-note">Optional: a few words in your own voice</label
       ><textarea id="recall-note" rows="3" placeholder="Try explaining it to a teammate. What matters most?">
@@ -690,7 +699,7 @@ ${escape(progress.notes?.[lesson.id] || "")}</textarea
             <p>Different words are welcome. Look for the reasoning, rather than an exact phrase.</p>
           </div>`
         : ""}
-    </section>`;
+    </section>` : ""}`;
 }
 
 function highlight(code) {
@@ -840,6 +849,8 @@ function controls(lesson) {
         </details>`;
     case "messages":
       return toggle("history", "Include earlier messages", "Keep the name in the request payload", p.history);
+    case "system":
+      return toggle("rule", "Replace the rule before turn 2", "Hold ‘Answer in French.’ instead", p.rule !== "sentence");
     case "tools":
       return (
         toggle("execute", "Enable the runtime executor", "Resolve and run a registered Python handler", p.execute) +
@@ -1498,6 +1509,34 @@ document.addEventListener("click", async (event) => {
           preventScroll: true,
         },
       );
+    } else if (["assemble-role", "assemble-check", "assemble-next"].includes(action)) {
+      const a = s.assembly;
+      if (action === "assemble-role") {
+        a.roles[button.dataset.part] = button.dataset.role;
+        a.submitted = false;
+        a.next = null;
+      } else if (action === "assemble-check") {
+        a.submitted = true;
+        if (!assembleRequest(lesson.debug, a.roles).correct) a.mistake = true;
+      } else {
+        a.next = button.dataset.choice;
+        if (a.next !== lesson.debug.followup.answer) a.mistake = true;
+      }
+      if (assemblyComplete(lesson.debug, a) && !progress.completed.includes(lesson.id)) {
+        progress.completed.push(lesson.id);
+        progress.firstTry[lesson.id] = !a.mistake;
+        persist();
+      }
+      const scroll = window.scrollY;
+      render(false);
+      window.scrollTo(0, scroll);
+      const focus = action === "assemble-role"
+        ? `[data-part="${button.dataset.part}"][data-role="${button.dataset.role}"]`
+        : action === "assemble-next" ? `[data-choice="${button.dataset.choice}"]` : '[data-action="assemble-check"]';
+      const target = document.querySelector(`${focus}:not(:disabled)`) ||
+        document.querySelector('.request-followup button:not(:disabled)') ||
+        document.querySelector('.completion-actions a');
+      target?.focus({ preventScroll: true });
     } else if (action === "debug-pick") {
       const line = Number(button.dataset.line);
       if (!s.picks.includes(line)) s.picks.push(line);
@@ -1546,6 +1585,7 @@ document.addEventListener("click", async (event) => {
       s.locked = false;
       s.checked = [];
       s.picks = [];
+      s.assembly = { roles: {}, submitted: false, next: null, mistake: false };
       s.hint = 0;
       s.result = null;
       s.cursor = 0;

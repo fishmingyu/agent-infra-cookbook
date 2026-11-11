@@ -1,8 +1,8 @@
 # The Agent Lab and reference book
 
-The entry page is an interactive, question-driven course in English. Its 23
+The entry page is an interactive, question-driven course in English. Its 24
 experiments follow six guiding questions, from a model request to a checked
-outcome. Start with the recommended 13-lesson core route (a live introduction and 12 questions), then explore the
+outcome. Start with the recommended 14-lesson core route (a live introduction and 13 questions), then explore the
 11 optional deep dives or select the full course. Every question
 starts with a prediction the reader builds in a figure and locks, lets the
 reader change a condition and see the run check that prediction, explains a

@@ -220,6 +220,24 @@ def arithmetic_stream():
     return respond
 
 
+def system_prompt_chat():
+    """Answer as the system message of each request asks: in one sentence, or in French."""
+    answers = {
+        ("Answer in one sentence.", "What is a context window?"): "The text a model can read at once.",
+        ("Answer in one sentence.", "And what is a token?"): "A piece of a word the model reads.",
+        ("Answer in French.", "And what is a token?"): "Un morceau de mot que le modèle lit.",
+    }
+
+    def respond(messages, **kwargs):
+        rule = messages[0]["content"] if messages[0]["role"] == "system" else None
+        if (rule, messages[-1]["content"]) not in answers:
+            raise RuntimeError("unexpected offline system prompt or question")
+        message = {"role": "assistant", "content": answers[rule, messages[-1]["content"]]}
+        return json.dumps({"choices": [{"index": 0, "message": message, "finish_reason": "stop"}]})
+
+    return respond
+
+
 def session_chat(*, fail_after_tool=False):
     """Use actual arithmetic results, optionally failing once before the answer."""
     failed = False

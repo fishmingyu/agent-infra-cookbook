@@ -32,11 +32,11 @@ full reference remains a click away; it is not a prerequisite to the experiment.
 
 ## Six stages, one report assistant
 
-The [learning routes](learning-path.md) organize 23 questions around six concerns:
+The [learning routes](learning-path.md) organize 24 questions around six concerns:
 running an agent, managing knowledge, organizing work, controlling and recovering
 execution, coordinating agents, and evaluating outcomes. The recommended core
-route has 13 lessons (the live introduction and 12 questions); 11 optional deep
-dives complete the 24-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
+route has 14 lessons (the live introduction and 13 questions); 11 optional deep
+dives complete the 25-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
 Prerequisites are suggestions rather than access gates.
 
 Use the same expense-report assistant to connect the stages. Each group names
@@ -188,6 +188,7 @@ identical architecture.
 | Question | What the experiment makes visible |
 | --- | --- |
 | Does the model remember your name? | Only included messages provide conversation evidence |
+| System prompt | General instructions apply across turns; a new user question does not replace them |
 | Who actually executes a tool call? | A structured proposal is separate from handler execution |
 | Why isn’t one model request enough? | Tool results feed another request; the final turn cannot execute pending calls |
 | Can a tool run before its arguments finish streaming? | Display fragments do not establish a validated response or a completed effect |

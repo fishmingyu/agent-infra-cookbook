@@ -93,13 +93,13 @@ model call and inspect its actual JSON body, response and SSE events. See the
 
 This table follows implementation phases. For a guided first read, start with
 the [learning routes and reference map](docs/learning-path.md): six guiding
-questions, a 13-lesson core route (a live introduction and 12 questions) and 11 optional deep dives.
+questions, a 14-lesson core route (a live introduction and 13 questions) and 11 optional deep dives.
 
 | Phase | What you build | Example |
 | --- | --- | --- |
 | [1. Talk to the model](docs/phase1-model.md) | HTTP requests, response parsing and streaming | `01_chat`, `02_stream` |
 | [2. Tools](docs/phase2-tools.md) | Function schemas and tool execution | `03_tools` |
-| [3. Agent loop](docs/phase3-agent-loop.md) | Tool feedback, stop conditions and streaming | `04_agent_loop`, `05_web_tools` |
+| [3. Agent loop](docs/phase3-agent-loop.md) | Tool feedback, stop conditions and streaming | `04_agent_loop`, `05_web_tools`, `47_system_prompt` |
 | [4. Context](docs/phase4-context.md) | Keep sessions, fork histories, adopt source-bound handoffs and resume saved summary decisions | `06_session`, `37_branches`, `42_context_recovery` |
 | [5. Sandbox & safety](docs/phase5-safety.md) | Tool approval, address checks and sandboxed commands | `08_safety` |
 | [5. Evaluation](docs/phase5-evaluation.md) | Versioned tasks, repeated trials, pass rates and usage | `09_eval` |
@@ -165,9 +165,9 @@ Boundaries section says what it leaves out.
 
 ## Learn interactively
 
-The Agent Lab organizes 23 browser experiments into six stages: run an agent,
+The Agent Lab organizes 24 browser experiments into six stages: run an agent,
 manage its knowledge, organize its work, control and recover, coordinate agents,
-and evaluate the outcome. A recommended 13-lesson core route begins with Talk to an LLM; the full course includes 11 optional deep dives. Each question
+and evaluate the outcome. A recommended 14-lesson core route begins with Talk to an LLM; the full course includes 11 optional deep dives. Each question
 names its prerequisites and the next question on the selected route.
 
 Follow one report assistant as a shared design exercise: predict what happens,

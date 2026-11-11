@@ -410,6 +410,17 @@
   min-width: max-content;
   font: 400 var(--text-xs) / 1.6 var(--mono);
 }
+.player-code > .label:not([hidden]) {
+  display: block;
+  margin-bottom: 6px;
+}
+.player-inspection code {
+  min-width: 0;
+}
+.player-inspection .player-line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .player-line {
   display: block;
   padding: 0 8px;

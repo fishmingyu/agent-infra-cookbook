@@ -142,10 +142,19 @@ def test_learning_questions_link_to_existing_implementation_and_reference_source
         assert lesson["group"] in groups
         assert (ROOT / lesson["source"]).is_file(), lesson["source"]
         assert (ROOT / lesson["doc"].replace(".html", ".md")).is_file(), lesson["doc"]
-        assert len(lesson["recall"]["rubric"]) >= 2
+        if lesson.get("recall"):
+            assert len(lesson["recall"]["rubric"]) >= 2
         assert lesson["predict"]["type"] in ("turns", "marks"), lesson["id"]
-        lines = lesson["debug"]["lines"]
-        assert 0 <= lesson["debug"]["answer"] < len(lines)
+        check = lesson["debug"]
+        if check.get("type") == "assemble":
+            assert len(check["parts"]) >= 2
+            assert len({part["id"] for part in check["parts"]}) == len(check["parts"])
+            assert {part["role"] for part in check["parts"]} == {"system", "user"}
+            assert all(part["text"] for part in check["parts"])
+            assert sum(option["id"] == check["followup"]["answer"] for option in check["followup"]["options"]) == 1
+            continue
+        lines = check["lines"]
+        assert 0 <= check["answer"] < len(lines)
         assert [line["why"].startswith("This is it") for line in lines].count(True) == 1, lesson["id"]
 
 
@@ -169,6 +178,43 @@ def test_learning_simulations_preserve_the_runtime_contracts():
     suites = sorted(str(path.relative_to(ROOT)) for path in (ROOT / "tests").glob("book_*.test.mjs"))
     result = subprocess.run(["node", "--test", *suites], cwd=ROOT, capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js exports the film's teaching code")
+def test_system_lesson_code_sends_the_current_rule_on_both_requests():
+    from agent import ScriptedClient, extract_response
+
+    result = subprocess.run([
+        "node", "--input-type=module", "-e",
+        'import { events } from "./book/learn/films.mjs"; '
+        'console.log(JSON.stringify(["sentence", "french"].map(rule => '
+        '({rule, code: events("system", {rule}).code.join("\\n")}))))',
+    ], cwd=ROOT, capture_output=True, text=True, check=True, timeout=10)
+    variants = json.loads(result.stdout)
+    lesson = next(item for item in json.loads((LEARN / "curriculum.json").read_text())["lessons"]
+                  if item["id"] == "system")
+    variants.append({"rule": "french", "code": lesson["code"]})
+    for variant in variants:
+        sent = []
+
+        def respond(messages, **kwargs):
+            sent.append(json.loads(json.dumps(messages)))
+            content = "Bonjour." if messages[0]["content"] == "Answer in French." else "One sentence."
+            return json.dumps({"choices": [{"message": {"role": "assistant", "content": content}}]})
+
+        history = []
+        exec(variant["code"], {"messages": history, "ask": "First question?",
+                               "questions": ["First question?", "Second question?"],
+                               "MODEL": "test", "client": ScriptedClient(respond),
+                               "extract_response": extract_response})
+        assert len(sent) == 2
+        assert sent[0][0] == {"role": "system", "content": "Answer in one sentence."}
+        expected = "Answer in French." if variant["rule"] == "french" else "Answer in one sentence."
+        assert sent[1][0] == {"role": "system", "content": expected}
+        assert sent[1][1:] == history[:3]
+        assert history[1]["content"] == "One sentence."
+        assert history[-1]["content"] == ("Bonjour." if variant["rule"] == "french" else "One sentence.")
+        assert [message["role"] for message in history] == ["user", "assistant", "user", "assistant"]
 
 
 def css_rules(sheet: str) -> list[tuple[str, str]]:
