@@ -347,7 +347,7 @@ starts with. The `turns` prediction (the loop) has the `given` first calls, the
 for the misconceptions `early`, `repeat`, `extra` and `other`. Answers must be
 what the simulation shows under each condition; a test checks every one.
 
-A debugging trace has a `prompt`, a `context` line, `lines` of `source`, `text`
+A debugging trace has a `prompt`, an optional `context` line, `lines` of `source`, `text`
 and `why`, and the zero-based `answer`. Exactly one line, the answer, explains
 itself starting "This is it"; every other line says why it is fine or a symptom.
 

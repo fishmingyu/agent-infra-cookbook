@@ -1231,11 +1231,12 @@ summary {
 .takeaway {
   margin: 0 0 24px;
 }
-.takeaway h2 {
+.takeaway h2,
+.film-check > h2 {
   margin: 0 0 4px;
-  color: var(--muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-body);
   font-weight: 600;
+  line-height: 1.45;
 }
 .concepts {
   margin-bottom: 24px;
@@ -2675,12 +2676,57 @@ details.nav-group:not([open]) {
   font-size: var(--text-xs);
   font-weight: 600;
 }
+.takeaway strong,
+.film-check .step-intro strong {
+  font-weight: 600;
+}
 .takeaway p {
-  max-width: var(--measure);
+  max-width: 720px;
   margin: 0;
-  font-size: var(--text-lg);
-  font-weight: 500;
-  line-height: 1.35;
+  font-size: var(--text-body);
+  line-height: 1.55;
+}
+.film-check .step-intro p {
+  max-width: 720px;
+  color: var(--ink);
+}
+.film-body .concepts {
+  border-top: 0;
+}
+.film-body .concepts > section {
+  padding: 0;
+  border-bottom: 0;
+}
+.film-body .concepts p {
+  max-width: 720px;
+  color: var(--ink);
+}
+.concept-rows {
+  display: grid;
+  gap: 2px;
+  max-width: 720px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.concept-rows li {
+  display: grid;
+  /* The chip column fits "assistant", nine monospace characters. */
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-body);
+  line-height: 1.45;
+}
+.concept-rows .is-aside {
+  background: color-mix(in srgb, var(--actor-runtime) 10%, transparent);
+}
+.concepts a {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .hero-note {
   margin: 14px 0 0;

@@ -58,7 +58,7 @@
       "short": "Message history",
       "summary": "See what a model can know from a single request.",
       "minutes": 5,
-      "scenario": "You told an assistant your name is Ada. On the next request you ask, ‘What is my name?’",
+      "scenario": "You told a model your name is Ada. On the next request you ask, ‘What is my name?’",
       "predict": {
         "type": "marks",
         "prompt": "What reaches the model, and can it know the name?",
@@ -121,29 +121,19 @@
         "intro": "Send the same question with and without the earlier messages. Inspect the actual message list in the simulation.",
         "action": "Send request"
       },
-      "takeaway": "A conversation exists because your program sends its history.",
-      "concepts": [
-        {
-          "title": "The model sees a request",
-          "text": "Each call carries an explicit messages array. Reusing a client or a model name does not restore an old conversation."
-        },
-        {
-          "title": "The application carries the thread",
-          "text": "Keep the user message and the assistant reply, then add the new message. A session automates that bookkeeping."
-        }
-      ],
+      "takeaway": "The model has **no memory**. It knows what was said before only because your program **sends the message history with every request**. The runtime calls that history a **session**.",
+      "concepts": [{"title": "Every message has a role", "text": "The **role** says who wrote a message.", "rows": [{"actor": "you", "tag": "user", "text": "A message you wrote."}, {"actor": "model", "tag": "assistant", "text": "A message the model wrote."}, {"actor": "session", "tag": "system", "text": "The top-level rules for the whole conversation."}, {"actor": "tool", "tag": "tool", "text": "A tool's result."}, {"actor": "runtime", "tag": "app", "aside": true, "text": "Not a role. The grey rows in the film show what the app does between messages."}]}],
       "code": "messages = [{\"role\": \"user\", \"content\": \"My name is Ada.\"}]\nmessages.append({\"role\": \"assistant\", \"content\": \"Hello, Ada.\"})\nmessages.append({\"role\": \"user\", \"content\": \"What is my name?\"})\nraw = client.chat(messages, model=\"your-model\")",
       "source": "agent/model/client.py",
       "doc": "docs/phase1-model.html",
       "example": "uv run python -m examples.01_chat",
       "debug": {
-        "prompt": "Users say the assistant forgets their name after a restart. Find the line that causes it.",
-        "context": "chat app · the first question after a restart",
+        "prompt": "Users say the chat app forgets their name **after a restart**. Click the line that causes it.",
         "answer": 2,
         "lines": [
           {
             "source": "app",
-            "text": "session = JSONSession.load('chat.json') · 2 messages",
+            "text": "session = Session.load('chat.json') · 2 messages",
             "why": "Loading the saved conversation is the right start: both earlier messages are back in memory."
           },
           {
@@ -154,7 +144,7 @@
           {
             "source": "app",
             "text": "messages = [{'role': 'user', 'content': 'What is my name?'}]",
-            "why": "This is it. The request is built from the new input alone, so the loaded history never reaches the model. Send session.get_items() followed by the new message."
+            "why": "This is it. The request is built from the new input alone, so the loaded history never reaches the model. It should be session + [the new message]."
           },
           {
             "source": "client",
@@ -168,7 +158,7 @@
           },
           {
             "source": "app",
-            "text": "session.add_items([user, assistant]) · 4 messages",
+            "text": "session += [question, answer] · 4 messages",
             "why": "Storing the new exchange is fine; the history is intact. It just was not sent."
           }
         ]

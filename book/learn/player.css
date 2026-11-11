@@ -293,6 +293,10 @@
   color: var(--ink);
   text-align: left;
 }
+/* A row that is not a message, such as the app's own work between two of them. */
+.player-row.is-aside button {
+  background: color-mix(in srgb, var(--actor-runtime) 10%, transparent);
+}
 .player-row button:hover {
   background: var(--hover);
 }

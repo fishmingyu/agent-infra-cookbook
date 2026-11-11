@@ -15,7 +15,7 @@ const index = (list, test) => {
 test("the messages film sends only what the app puts in the request", () => {
   for (const history of [true, false]) {
     const all = run("messages", { history });
-    const posts = all.filter((e) => e.label.startsWith("POST"));
+    const posts = all.filter((e) => e.label.startsWith("chat("));
     assert.equal(posts.length, 2);
     // A request is built from the app's own list, and only from what that list has recorded.
     for (const post of posts) {
@@ -28,7 +28,7 @@ test("the messages film sends only what the app puts in the request", () => {
     assert.equal(all.at(-1).bars.kept.length, 4, "the app keeps the same list either way");
   }
   const full = run("messages", { history: true });
-  const [, second] = full.filter((e) => e.label.startsWith("POST"));
+  const [, second] = full.filter((e) => e.label.startsWith("chat("));
   assert.deepEqual(labels(second.bars.request), labels(second.bars.kept));
   assert.equal(second.bars.request[0].label, "my name is Ada");
   assert.ok(full.some((e) => e.actor === "model" && e.seen && e.label.includes("Ada")));
@@ -36,7 +36,7 @@ test("the messages film sends only what the app puts in the request", () => {
   assert.equal(full.at(-1).counter.value, "3 / 4");
 
   const alone = run("messages", { history: false });
-  const [, last] = alone.filter((e) => e.label.startsWith("POST"));
+  const [, last] = alone.filter((e) => e.label.startsWith("chat("));
   assert.deepEqual(labels(last.bars.request), ["what is my name?"]);
   assert.ok(labels(last.bars.kept).includes("my name is Ada"), "the fact is kept but not sent");
   assert.ok(alone.some((e) => e.skipped && e.actor === "model" && e.label.includes("My name is Ada")));

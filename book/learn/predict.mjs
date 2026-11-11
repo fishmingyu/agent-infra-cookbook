@@ -7,6 +7,18 @@ const escape = (value) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
 
+// Lesson text marks its few key phrases as **phrase** and a link to another lesson as [text](#/lesson/id/0);
+// everything else is escaped.
+const LESSON_LINK = /\[([^\]]+)\]\((#\/[^)\s]+)\)/g;
+export const emphasis = (value) =>
+  escape(value)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(LESSON_LINK, '<a href="$2">$1</a>');
+export const plain = (value) =>
+  String(value ?? "")
+    .replace(/\*\*/g, "")
+    .replace(LESSON_LINK, "$1");
+
 export const CONFIDENCE = [
   ["guess", "Guessing"],
   ["fair", "Fairly sure"],
@@ -401,12 +413,17 @@ export function comparison(lesson, state) {
 
 // ---------- apply: find the line that breaks the contract ----------
 
-export function debugView(lesson, picks) {
+// `inline` renders the prompt alone, as a paragraph, for a page that gives the check its own heading.
+export function debugView(lesson, picks, inline = false) {
   const d = lesson.debug;
   const found = picks.includes(d.answer);
-  return `<div class="step-intro"><h2>${escape(d.prompt)}</h2>
-      <p>Click a line. Every click explains itself; only your first click is recorded.</p></div>
-    <div class="pr-trace"><div class="pr-trace-head"><code>${escape(d.context)}</code></div>
+  return `<div class="step-intro">${
+    inline
+      ? `<p>${emphasis(d.prompt)}</p>`
+      : `<h2>${escape(plain(d.prompt))}</h2>
+      <p>Click a line. Every click explains itself; only your first click is recorded.</p>`
+  }</div>
+    <div class="pr-trace">${d.context ? `<div class="pr-trace-head"><code>${escape(d.context)}</code></div>` : ""}
       <ol>${d.lines
         .map(
           (line, i) =>

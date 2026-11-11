@@ -45,7 +45,7 @@ function logMarkup(run, at) {
           ? `<li class="player-phase" data-phase-start="${index}" ${index > at ? "hidden" : ""}>${escape(run.phases[event.phase].title)}</li>`
           : "";
       phase = event.phase;
-      return `${head}<li class="player-row actor-${event.actor}${event.skipped ? " is-skipped" : ""}" data-at="${index}" ${
+      return `${head}<li class="player-row actor-${event.actor}${event.skipped ? " is-skipped" : ""}${event.aside ? " is-aside" : ""}" data-at="${index}" ${
         index > at ? "hidden" : ""
       }><button type="button" data-p="jump" data-at="${index}" ${index === at ? 'aria-current="step"' : ""}>${chip(
         event.actor,

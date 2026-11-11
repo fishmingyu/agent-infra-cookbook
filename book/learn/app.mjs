@@ -5,7 +5,18 @@ import { nextLesson, pathLessons, pathProgress, resumeLesson } from "./learning-
 import { mountRequest } from "./request-ui.mjs";
 import { hasFilm, mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { renderScene } from "./scenes.mjs";
-import { CONFIDENCE, checkedColumn, comparison, debugView, edit, emptyPrediction, ready, surface } from "./predict.mjs";
+import {
+  CONFIDENCE,
+  checkedColumn,
+  comparison,
+  debugView,
+  edit,
+  emphasis,
+  emptyPrediction,
+  plain,
+  ready,
+  surface,
+} from "./predict.mjs";
 
 const app = document.querySelector("#app");
 const searchDialog = document.querySelector("#search-dialog");
@@ -501,7 +512,7 @@ function lessonPage(lesson) {
           ? html`<div id="story-picture">${lessonPicture(lesson, "story")}</div>
               <div class="takeaway">
                 <h2>The idea to keep</h2>
-                <p>${escape(lesson.takeaway)}</p>
+                <p>${emphasis(lesson.takeaway)}</p>
               </div>
               <div class="concepts">
                 ${lesson.concepts
@@ -509,7 +520,8 @@ function lessonPage(lesson) {
                     (concept) =>
                       html`<section>
                         <h3>${escape(concept.title)}</h3>
-                        <p>${escape(concept.text)}</p>
+                        <p>${emphasis(concept.text)}</p>
+${conceptRows(concept.rows)}
                       </section>`,
                   )
                   .join("")}
@@ -532,9 +544,7 @@ function lessonPage(lesson) {
         ${route.step === 3
           ? html`${debugView(lesson, s.picks)}${s.picks.includes(lesson.debug.answer)
               ? completion(lesson)
-              : html`<div class="challenge-note">
-                  ${icon("bulb")} Later lines are often symptoms. Look for the first line that breaks a contract.
-                </div>`}`
+              : ""}`
           : ""}
       </div>
     </div>`}
@@ -580,6 +590,22 @@ function lessonPage(lesson) {
 }
 
 // A lesson with a film is one page: the film, the idea it shows, then a check.
+// A concept may list rows drawn like a film's: an actor's chip, then a line of text. `aside` marks a row that
+// is not a message, as it does in a film.
+const conceptRows = (rows) =>
+  rows
+    ? html`<ul class="concept-rows">
+        ${rows
+          .map(
+            (row) =>
+              html`<li class="${row.aside ? "is-aside" : ""}">
+                <span class="player-chip actor-${row.actor}">${escape(row.tag)}</span><span>${emphasis(row.text)}</span>
+              </li>`,
+          )
+          .join("")}
+      </ul>`
+    : "";
+
 function filmBody(lesson, s) {
   const found = s.picks.includes(lesson.debug.answer);
   return html`<div class="lesson-body film-body">
@@ -587,26 +613,27 @@ function filmBody(lesson, s) {
       ${playerMarkup(lesson.id)}
       <div class="takeaway">
         <h2>The idea to keep</h2>
-        <p>${escape(lesson.takeaway)}</p>
+        <p>${emphasis(lesson.takeaway)}</p>
       </div>
-      <div class="concepts">
-        ${lesson.concepts
-          .map(
-            (concept) =>
-              html`<section>
-                <h3>${escape(concept.title)}</h3>
-                <p>${escape(concept.text)}</p>
-              </section>`,
-          )
-          .join("")}
-      </div>
+      ${lesson.concepts.length
+        ? html`<div class="concepts">
+            ${lesson.concepts
+              .map(
+                (concept) =>
+                  html`<section>
+                    <h3>${escape(concept.title)}</h3>
+                    <p>${emphasis(concept.text)}</p>
+${conceptRows(concept.rows)}
+                  </section>`,
+              )
+              .join("")}
+          </div>`
+        : ""}
       <section class="film-check" aria-label="Check yourself">
-        <span class="label">Check yourself</span>
-        ${debugView(lesson, s.picks)}${found
+        <h2>Check yourself</h2>
+        ${debugView(lesson, s.picks, true)}${found
           ? completion(lesson)
-          : html`<div class="challenge-note">
-              ${icon("bulb")} Later lines are often symptoms. Look for the first line that breaks a contract.
-            </div>`}
+          : ""}
       </section>
     </div>
   </div>`;
@@ -620,7 +647,6 @@ function completion(lesson) {
       <span class="completion-symbol">${icon("check")}</span>
       <div>
         <h2>Question complete</h2>
-        <p>${escape(lesson.takeaway)}</p>
         ${!next || next.group !== lesson.group
           ? html`<div class="stage-checkpoint">
               <span class="label">Stage design checkpoint</span>
@@ -1305,7 +1331,7 @@ function runLab(stepped = false) {
 
 function search(query = "") {
   const matched = coursePages().filter((lesson) =>
-    `${lesson.title} ${lesson.summary} ${lesson.short} ${lesson.takeaway ?? ""}`
+    `${lesson.title} ${lesson.summary} ${lesson.short} ${plain(lesson.takeaway)}`
       .toLowerCase()
       .includes(query.toLowerCase().trim()),
   );
@@ -1523,7 +1549,8 @@ document.addEventListener("click", async (event) => {
       s.hint = 0;
       s.result = null;
       s.cursor = 0;
-      navigate(lesson.id, 0);
+      if (route.step === 0) render(false);
+      else navigate(lesson.id, 0);
     } else if (action === "recall") {
       s.recallShown = true;
       const scroll = window.scrollY;
