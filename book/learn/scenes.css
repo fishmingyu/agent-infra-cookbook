@@ -191,6 +191,11 @@
 .runtime-map {
   margin-top: 8px;
 }
+.runtime-map .engineering-art {
+  min-width: 800px;
+  max-width: 840px;
+  margin-inline: auto;
+}
 .runtime-map-caption {
   padding: 12px 20px 16px;
   font-size: var(--text-sm);

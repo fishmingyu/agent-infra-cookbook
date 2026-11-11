@@ -1357,7 +1357,7 @@ document.addEventListener("click", async (event) => {
     diagramZoom =
       action === "diagram-fit" ? 1 : Math.max(0.5, Math.min(3, diagramZoom * (action === "diagram-in" ? 1.25 : 0.8)));
     const svg = diagramDialog.querySelector("svg");
-    svg.style.width = action === "diagram-fit" ? "100%" : `${1200 * diagramZoom}px`;
+    svg.style.width = action === "diagram-fit" ? "100%" : `${svg.viewBox.baseVal.width * diagramZoom}px`;
     document.querySelector("#diagram-scale").textContent =
       action === "diagram-fit" ? "Fit" : `${Math.round(diagramZoom * 100)}%`;
   } else if (action === "theme") {

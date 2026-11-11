@@ -113,10 +113,11 @@ const style = `
   .e-pill.is-active .e-pill-text{fill:var(--fig-accent-ink,#123a94)}
   .e-pill.is-blocked rect{stroke:var(--fig-danger,#b3261e)}
   .e-pill.is-blocked .e-pill-text{fill:var(--fig-danger,#b3261e)}
-  .e-badge rect{fill:var(--fig-accent,#1a4fc4)}
-  .e-badge-text{fill:var(--fig-bg,#ffffff);font-size:10.5px;font-weight:700}
-  .e-badge:hover rect,.e-badge:focus rect{fill:var(--fig-accent-ink,#123a94)}
-  .e-badge-key{fill:var(--fig-accent,#1a4fc4)}
+  .e-badge rect{fill:var(--fig-node,#ffffff);stroke:var(--fig-stroke,#c6ccd5);stroke-width:1}
+  .e-badge-text{fill:var(--fig-muted,#4a5261);font-size:10.5px;font-weight:700}
+  .e-badge:hover rect,.e-badge:focus rect{stroke:var(--fig-accent,#1a4fc4)}
+  .e-badge:hover .e-badge-text,.e-badge:focus .e-badge-text{fill:var(--fig-accent-ink,#123a94)}
+  .e-badge-key{fill:var(--fig-node,#ffffff);stroke:var(--fig-stroke,#c6ccd5)}
   .e-route{fill:none;stroke:var(--fig-line,#8a93a1);stroke-width:1.2;stroke-linejoin:round;stroke-linecap:round}
   .e-route.is-active{stroke:var(--fig-accent,#1a4fc4);stroke-width:2}.e-route.is-policy{stroke-dasharray:5 4}
   .e-route.is-reply{stroke-dasharray:1.5 4}.e-route.is-blocked{stroke:var(--fig-danger,#b3261e);stroke-dasharray:4 4}
@@ -403,7 +404,7 @@ const KINDS = {
 };
 
 // The line styles and component kinds this figure draws, wrapped onto as many rows as needed.
-function legend(found, top, activeLabel = "observed path") {
+function legend(found, top, activeLabel = "observed path", width = WIDTH) {
   const items = [];
   const lineIcon = (cls, marker) =>
     `<path class="e-route ${cls}" d="M0 7H24"${marker ? ` marker-end="url(#ARROW${marker})"` : ""}/>`;
@@ -425,7 +426,7 @@ function legend(found, top, activeLabel = "observed path") {
     row = 0;
   const parts = items.map(([icon, label]) => {
     const w = 32 + sansWidth(label, SIZE.legend) + 24;
-    if (x + w > WIDTH - 35) {
+    if (x + w > width - 35) {
       x = 35;
       row += 1;
     }
@@ -435,7 +436,7 @@ function legend(found, top, activeLabel = "observed path") {
     return markup;
   });
   return {
-    markup: `<path class="e-divider" d="M35 ${top}H${WIDTH - 35}"/>${parts.join("")}`,
+    markup: `<path class="e-divider" d="M35 ${top}H${width - 35}"/>${parts.join("")}`,
     height: 28 + (row + 1) * 24,
     text: items.map(([, label]) => label).join(", "),
   };
@@ -467,206 +468,244 @@ const ORDER = [
   "trajectory",
 ];
 
-// The home map. The agent loop is one ring through four components; the rest attaches to it.
+// The home map. Numbered tabs connect the compact runtime topology to its questions.
 function architecture(lessons = []) {
-  const ask = (...ids) =>
-    ids.map((id) => {
-      const index = lessons.length ? lessons.findIndex((l) => l.id === id) : ORDER.indexOf(id);
-      const lesson = lessons[index];
-      return { id, n: String(index + 1).padStart(2, "0"), title: lesson?.short || lesson?.title || id };
+  const ids = lessons.length ? lessons.map((l) => l.id) : ORDER;
+  const open = (id) => `#/lesson/${id}/0`;
+  const W = 200,
+    H = 64;
+  const col = { L: 24, M: 320, R: 616 };
+  const mid = { L: col.L + W / 2, M: col.M + W / 2, R: col.R + W / 2 };
+  const row = { top: 14, a: 208, b: 420, gate: 536, out: 636 };
+  const d = 5; // half the gap between a call and its reply
+
+  // A part: its name opens its own question, and each numbered tab opens a question built on it.
+  const part = (id, x, y, name, sub, options = {}) => {
+    const { kind = "process", lesson = "", questions = [], tabs = "right",
+      active = false, minor = false, w = W, h = H } = options;
+    const lid = kind === "store" ? LID : 0;
+    const cx = x + w / 2;
+    const nameY = y + lid + (h - lid) / 2 + 5 - (sub ? 10 : 0);
+    record("boxes", {
+      id,
+      x,
+      y,
+      w,
+      h,
+      kind,
+      active,
+      blocked: false,
+      need: nameY + (sub ? 20 : 0) + 12 - y,
+      width: Math.max(sansWidth(name, minor ? SIZE.label : 16), sansWidth(sub, 12.5)) + 32,
     });
-  const col = { A: [40, 150], B: [250, 160], C: [520, 160], D: [760, 160], E: [1000, 160] };
-  const row = { r0: 96, r1: 206, r2: 376, r3: 516 };
-  const node = (id, c, r, name, options = {}) => {
-    const [x, w] = col[c];
-    const lesson = options.lessons?.[0];
-    return block(id, x, row[r], w, 54, name, [], {
-      part: options.part || "model",
-      href: lesson ? `#/lesson/${lesson.id}/2` : "",
-      ...options,
-    });
+    const asked = questions
+      .filter((q) => ids.includes(q))
+      .sort((a, b) => ids.indexOf(a) - ids.indexOf(b))
+      .map((q) => ({
+        id: q,
+        n: String(ids.indexOf(q) + 1).padStart(2, "0"),
+        title: lessons[ids.indexOf(q)]?.short || lessons[ids.indexOf(q)]?.title || q,
+      }));
+    if (asked.length) record("badges", id);
+    const badges = asked
+      .map((q, i) => {
+        const bx = tabs === "split"
+          ? x + i * (w - 26) / Math.max(1, asked.length - 1)
+          : tabs === "left" ? x + 12 + i * 30 : x + w - 12 - (asked.length - i) * 30 + 4;
+        record("labels", { x: bx, y: y - 9, w: 26, h: 18, text: q.n, owner: id });
+        return `<a class="e-badge" href="${open(q.id)}" aria-label="Question ${esc(q.n)}: ${esc(q.title)}">
+        <title>Question ${esc(q.n)} · ${esc(q.title)}</title>
+        <rect x="${bx}" y="${y - 9}" width="26" height="18" rx="9"/>
+        ${text(bx + 13, y + 4, q.n, "e-badge-text", "middle")}</a>`;
+      })
+      .join("");
+    const body = `<g class="e-block k-${kind} ${active ? "is-active" : ""}" data-scene-node="${esc(id)}"
+      data-component="${esc(id)}">${shape(kind, x, y, w, h)}
+      ${text(cx, nameY, name, minor ? "e-label" : "e-name", "middle")}
+      ${sub ? text(cx, nameY + 20, sub, "e-body", "middle") : ""}</g>`;
+    return (lesson && ids.includes(lesson) ? `<a href="${open(lesson)}">${body}</a>` : body) + badges;
   };
-  const ring = "M330 233H600V403H330Z";
-  const chevron = (x, y, angle) =>
-    `<path class="e-chevron" d="M-5 -5L3 0L-5 5" transform="translate(${x} ${y}) rotate(${angle})"/>`;
-  record("wires", { active: true });
+
+  // A call and what comes back, as two lines side by side. The call goes down or right; the dotted line is the reply.
+  const down = (x, top, bottom, call, reply, y, active = false) => [
+    wire(
+      [
+        [x - d, top],
+        [x - d, bottom - 2],
+      ],
+      call,
+      { x: x - d - 8, y, anchor: "end", active },
+    ),
+    wire(
+      [
+        [x + d, bottom],
+        [x + d, top + 2],
+      ],
+      reply,
+      { x: x + d + 8, y, anchor: "start", reply: true, active },
+    ),
+  ];
+  const across = (left, right, y, call, reply) => [
+    wire(
+      [
+        [left, y - d],
+        [right - 2, y - d],
+      ],
+      call,
+      { x: (left + right) / 2, y: y - d - 7, anchor: "middle" },
+    ),
+    wire(
+      [
+        [right, y + d],
+        [left + 2, y + d],
+      ],
+      reply,
+      { x: (left + right) / 2, y: y + d + 17, anchor: "middle", reply: true },
+    ),
+  ];
+  const run = row.b - 48;
+  const leave = col.L + W - 8; // where the loop's lines to the session and to tools leave it
+  const exit = mid.L; // where the loop's lines to tools leave it, left of the hooks
+  const enter = mid.M + 30; // where the loop's lines enter tools, clear of its tabs
+  const gate = 38;
+  const under = 12; // a smaller part hangs this far below the part it belongs to
+  const stub = (x, y) => wire([[x, y], [x, y + under]], "", { arrow: false });
   return {
-    title: "The model proposes. The runtime closes the loop.",
-    subtitle: "Runtime topology: the agent loop, its inputs, and the boundaries each question explores",
-    top: 40,
-    height: 668,
+    title: "One loop, and what it reaches.",
+    subtitle: "The parts that carry a run, and the questions about each",
+    width: 840,
+    top: 0,
+    height: 720,
     kind: "System architecture",
     activeLabel: "the agent loop",
     groups: [
-      boundary(224, 58, 722, 530, "Agent runtime · one run"),
-      boundary(978, 150, 204, 438, "Outside the process", true),
+      boundary(16, 96, 808, 496, "Agent runtime"),
+      boundary(16, 604, 808, 102, "Outside", true),
     ],
     nodes: [
-      node("memory", "A", "r0", "Memory store", {
-        kind: "store",
-        lessons: ask("memory", "retrieval"),
-        part: "archive",
+      part("interface", col.L, row.top, "Interface", "CLI, apps, scripts", {
+        kind: "external",
+        h: 58,
+        questions: ["eval", "trajectory"],
       }),
-      node("context", "A", "r1", "Run context", { kind: "data", lessons: ask("context"), part: "request" }),
-      node("output", "C", "r0", "Output check", { kind: "gate", lessons: ask("output") }),
-      node("run-output", "D", "r0", "run.output", { kind: "data" }),
-      node("prepare", "B", "r1", "Request prep", { lessons: ask("messages", "compaction", "skills"), active: true }),
-      node("loop", "C", "r1", "Loop controller", { lessons: ask("loop", "planning"), active: true }),
-      node("client", "D", "r1", "ModelClient", { lessons: ask("stream") }),
-      node("provider", "E", "r1", "Model API", { kind: "external" }),
-      node("journal", "A", "r2", "Task journal", {
-        kind: "store",
-        lessons: ask("durable", "approvals"),
-        part: "archive",
+      // Several agents working together. No line: it is not one part of a run but more runs of this picture.
+      part("multi", col.R, 118, "Multi-agent", "subagents, swarm", {
+        lesson: "subagents",
+        w: W,
+        h: 56,
+        questions: ["subagents", "coordination"],
       }),
-      node("session", "B", "r2", "Session", { kind: "store", lessons: ask("sessions"), active: true, part: "archive" }),
-      node("registry", "C", "r2", "ToolRegistry", {
-        lessons: ask("tools", "safety", "program"),
+      part("loop", col.L, row.a, "Loop", "call model, run tools, repeat", {
+        lesson: "loop",
         active: true,
-        part: "tools",
+        tabs: "left",
+        questions: ["loop", "planning"],
       }),
-      node("sandbox", "D", "r2", "Shell sandbox", {
-        kind: "gate",
-        lessons: ask("safety", "capabilities"),
-        part: "tools",
+      part("context", col.M, row.a, "Context", "manages what the model sees", {
+        lesson: "compaction",
+        questions: ["system", "compaction", "skills"],
       }),
-      node("world", "E", "r2", "Files & network", { kind: "external", part: "tools" }),
-      node("async", "B", "r3", "Async executor", { lessons: ask("async"), part: "tools" }),
-      node("subagents", "C", "r3", "Subagent tools", { lessons: ask("subagents", "coordination"), part: "tools" }),
-      node("mcp", "D", "r3", "MCP client", { lessons: ask("mcp"), part: "tools" }),
-      node("server", "E", "r3", "MCP server", { kind: "external", part: "tools" }),
-      block("eval", 224, 610, 722, 44, "Evaluation harness", [], {
-        part: "model",
-        align: "start",
-        lessons: ask("eval", "trajectory"),
-        href: "#/lesson/eval/2",
+      part("session", col.R, row.a, "Session", "saved message history", {
+        kind: "store",
+        lesson: "sessions",
+        questions: ["messages", "sessions"],
       }),
+      part("client", col.L, row.b, "Model client", "calls, streaming, retries", {
+        lesson: "stream",
+        questions: ["request", "stream"],
+      }),
+      part("tools", col.M, row.b, "Tools", "lookup, approval, limits", {
+        lesson: "tools",
+        tabs: "left",
+        questions: ["tools", "program", "async"],
+      }),
+      part("mcp", col.R, row.b, "MCP client", "tools from MCP servers", { lesson: "mcp", questions: ["mcp"] }),
+      // Smaller parts hang from the part they belong to, or sit on the line they check.
+      part("output", mid.L + 40 - 62, 140, "Output check", "", {
+        lesson: "output", questions: ["output"], minor: true, w: 124, h: 34,
+      }),
+      part("hooks", col.L + W - 84, row.a + H + under, "Hooks", "", {
+        lesson: "context", questions: ["context"], minor: true, w: 84, h: 40,
+      }),
+      part("memory", col.M + W - 144, row.a + H + under, "External memory", "", {
+        kind: "store", lesson: "memory", questions: ["memory", "retrieval"], minor: true, w: 144, h: 44,
+      }),
+      part("journal", mid.R - 72, row.a + H + under, "Journal", "", {
+        kind: "store", lesson: "durable", questions: ["durable", "approvals"], minor: true, w: 144, h: 44,
+      }),
+      part("sandbox", mid.M - 50, row.gate, "Sandbox", "", {
+        lesson: "safety",
+        questions: ["safety", "capabilities"],
+        tabs: "split",
+        w: 100,
+        h: gate,
+      }),
+      part("provider", col.L, row.out, "Model API", "LLM provider", { kind: "external", h: 58 }),
+      part("world", col.M, row.out, "Internet / File System", "web pages, local files", { kind: "external", h: 58 }),
+      part("servers", col.R, row.out, "MCP servers", "local or remote", { kind: "external", h: 58 }),
     ],
     wires: [
+      ...down(mid.L + 40, row.top + 58, row.a, "run or resume", "events, result", 88),
       wire(
         [
-          [190, 403],
-          [250, 403],
+          [leave, row.a],
+          [leave, row.a - 16],
+          [mid.R, row.a - 16],
+          [mid.R, row.a - 2],
         ],
-        "",
-        { policy: true },
+        "save each step",
+        { x: mid.M - 60, y: row.a - 23, anchor: "middle" },
       ),
       wire(
         [
-          [680, 233],
-          [760, 233],
+          [col.M, row.a + H / 2],
+          [col.L + W + 2, row.a + H / 2],
         ],
-        "",
-        { start: true },
+        "model's view",
+        { x: (col.L + W + col.M) / 2, y: row.a + H / 2 - 7, anchor: "middle" },
       ),
       wire(
         [
-          [920, 233],
-          [1000, 233],
+          [col.M + W, row.a + H / 2],
+          [col.R - 2, row.a + H / 2],
         ],
-        "HTTP",
-        { start: true },
+        "selects from",
+        { x: (col.M + W + col.R) / 2, y: row.a + H / 2 - 7, anchor: "middle" },
+      ),
+      ...down(mid.L - 40, row.a + H, row.b, "request", "response", row.b - 14, true),
+      // Both legs keep the reply on the right, as every vertical pair does, so the reply takes the upper run.
+      wire(
+        [
+          [exit - d, row.a + H],
+          [exit - d, run + d],
+          [enter - d, run + d],
+          [enter - d, row.b - 2],
+        ],
+        "execute",
+        { x: (exit + enter) / 2, y: run + d + 17, anchor: "middle", active: true },
       ),
       wire(
         [
-          [600, 206],
-          [600, 150],
+          [enter + d, row.b],
+          [enter + d, run - d],
+          [exit + d, run - d],
+          [exit + d, row.a + H + 2],
         ],
-        "final",
+        "result",
+        { x: (exit + enter) / 2, y: run - d - 7, anchor: "middle", reply: true, active: true },
       ),
-      wire(
-        [
-          [680, 123],
-          [760, 123],
-        ],
-        "valid",
-      ),
-      wire(
-        [
-          [190, 123],
-          [290, 123],
-          [290, 206],
-        ],
-        "facts",
-      ),
-      wire(
-        [
-          [190, 233],
-          [250, 233],
-        ],
-        "context",
-        { policy: true },
-      ),
-      wire(
-        [
-          [680, 395],
-          [760, 395],
-        ],
-        "shell",
-      ),
-      wire(
-        [
-          [920, 403],
-          [1000, 403],
-        ],
-        "effects",
-      ),
-      wire(
-        [
-          [680, 420],
-          [720, 420],
-          [720, 456],
-          [1080, 456],
-          [1080, 430],
-        ],
-        "other tools",
-        { side: "below" },
-      ),
-      wire(
-        [
-          [330, 516],
-          [330, 492],
-          [840, 492],
-          [840, 516],
-        ],
-        "",
-        { arrow: false },
-      ),
-      wire(
-        [
-          [600, 516],
-          [600, 492],
-        ],
-        "",
-        { arrow: false },
-      ),
-      wire(
-        [
-          [600, 492],
-          [600, 430],
-        ],
-        "tools",
-        { dot: true },
-      ),
-      wire(
-        [
-          [1000, 543],
-          [920, 543],
-        ],
-        "tools/list",
-      ),
+      ...across(col.M + W, col.R, row.b + H / 2, "execute", "result"),
+      ...down(mid.L, row.b + H, row.out, "request", "response", row.b + H + 26),
+      ...down(mid.M, row.b + H, row.gate, "access", "data", row.gate - 22),
+      wire([[mid.M, row.gate + gate], [mid.M, row.out]], "", { arrow: false }), // the sandbox is the way out
+      ...down(mid.R, row.b + H, row.out, "execute", "result", row.b + H + 26),
+      stub(col.L + W - 64, row.a + H),
+      stub(col.M + W - 100, row.a + H),
+      stub(mid.R - 26, row.a + H),
+      wire([[col.M + W - 40, row.b], [col.M + W - 40, row.a + H + under + 46]], "read, write", {
+        x: col.M + W - 32, y: run + 4, anchor: "start",
+      }),
     ],
-    extra:
-      `<path class="e-ring" d="${ring}"/>${chevron(470, 233, 0)}${chevron(600, 322, 90)}${chevron(470, 403, 180)}
-      ${chevron(330, 318, -90)}<circle class="e-pulse" r="4.5"><animateMotion dur="7s" repeatCount="indefinite"
-      path="${ring}"/></circle>` +
-      caption(465, 222, "request", "e-wire-label is-active", "middle", SIZE.wire) +
-      caption(612, 326, "tool_calls", "e-wire-label is-active", "start", SIZE.wire) +
-      caption(465, 422, "complete batch", "e-wire-label is-active", "middle", SIZE.wire) +
-      caption(318, 322, "history", "e-wire-label is-active", "end", SIZE.wire) +
-      caption(40, 82, "INPUTS", "e-caps", "start", SIZE.caps),
-    front: caption(392, 637, "reruns whole runs and scores each trial", "e-label", "start", SIZE.label, "eval"),
-    behind: true,
   };
 }
 
@@ -2619,17 +2658,20 @@ export function engineeringSpec(model, options = {}) {
 export function engineeringHeight(model, options = {}) {
   const spec = engineeringSpec(model, options);
   const bottom = Math.max(spec.height, ...spec.layout.notes.map((n) => n.y + n.h + 24));
-  const key = spec.legend === false ? { height: 0 } : legend(spec.layout, bottom, spec.activeLabel);
+  const key = spec.legend === false ? { height: 0 } : legend(spec.layout, bottom, spec.activeLabel, spec.width);
   return bottom + key.height - spec.top;
 }
 
 export function renderEngineering(model, options = {}) {
   const spec = engineeringSpec(model, options);
+  const width = spec.width || WIDTH;
   const prefix = `eng-${model.id}-${options.mode || "overview"}-${options.expanded ? "large" : "inline"}`;
   const selected = options.part || model.nodes?.[0]?.id;
   const bottom = Math.max(spec.height, ...spec.layout.notes.map((n) => n.y + n.h + 24));
   const key =
-    spec.legend === false ? { markup: "", height: 0, text: "" } : legend(spec.layout, bottom, spec.activeLabel);
+    spec.legend === false
+      ? { markup: "", height: 0, text: "" }
+      : legend(spec.layout, bottom, spec.activeLabel, spec.width);
   const height = Math.max(bottom + key.height - spec.top, options.minHeight || 0);
   const scoped = style.replace(
     /([^{}]+)\{/g,
@@ -2648,9 +2690,9 @@ export function renderEngineering(model, options = {}) {
   const marker = (suffix, cls) => `<marker id="${prefix}-arrow${suffix}" viewBox="0 0 10 10" markerWidth="8"
       markerHeight="8" refX="9.5" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
       <path class="e-head ${cls}" d="M0 1L10 5L0 9Z"/></marker>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" id="${prefix}" width="${WIDTH}" height="${height}"
+  return `<svg xmlns="http://www.w3.org/2000/svg" id="${prefix}" width="${width}" height="${height}"
     class="engineering-art" data-figure="${model.id}"
-    viewBox="0 ${spec.top} ${WIDTH} ${height}" role="${model.id === "runtime" ? "group" : "img"}"
+    viewBox="0 ${spec.top} ${width} ${height}" role="${model.id === "runtime" ? "group" : "img"}"
     aria-labelledby="${prefix}-title ${prefix}-desc">
     <title id="${prefix}-title">${esc(spec.title)}</title><desc id="${prefix}-desc">${esc(spec.subtitle)}.
       ${esc(model.caption || "Select a subsystem to explore its learning question.")}${
@@ -2668,7 +2710,7 @@ export function renderEngineering(model, options = {}) {
       <style>${scoped
         .replaceAll("#HATCH", `#${prefix}-hatch`)
         .replaceAll("#PREFILL", `#${prefix}-prefill`)}</style></defs>
-    <rect class="e-bg" x="0" y="${spec.top}" width="${WIDTH}" height="${height}"/>
+    <rect class="e-bg" x="0" y="${spec.top}" width="${width}" height="${height}"/>
     ${body
       .replaceAll("#ARROW", `#${prefix}-arrow`)
       .replaceAll("#PREFILL", `#${prefix}-prefill`)
@@ -2680,15 +2722,14 @@ export function renderRuntimeMap(lessons = []) {
   const model = {
     id: "runtime",
     lessons,
-    caption: "The runtime owns context, execution policy, recording, and the return path.",
+    caption: "The loop calls the model and the tools; context decides what the model sees from the saved history.",
   };
   return `<figure class="runtime-map visual-scene" data-visual="runtime" data-scene-mode="overview">
-    <div class="scene-heading"><h2>The model proposes. The runtime closes the loop.</h2>
+    <div class="scene-heading"><h2>One loop, and what it reaches.</h2>
       <div class="diagram-actions"><button data-action="diagram-expand">Expand diagram</button>
       <button data-action="diagram-download">Save SVG</button></div></div>
     <div class="engineering-viewport" tabindex="0" aria-label="Agent runtime architecture diagram">
       ${renderEngineering(model)}</div><figcaption class="runtime-map-caption">
-      Each numbered tab opens that question; select a component to see its mechanism. A complete tool batch is
-      recorded before the next model request.
+      Each numbered tab opens that question. Select a part to open the question about it.
     </figcaption></figure>`;
 }

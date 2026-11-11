@@ -358,10 +358,11 @@ result. Loop diagrams use only events revealed by the playback cursor. Subagent
 diagrams inspect a schedule time without changing the schedule. `renderScene`
 passes that state to authored engineering figures, with native buttons for
 inspecting component contracts. `renderRuntimeMap(lessons)` draws the home map;
-each lesson's numbered tab is a link to `#/lesson/<id>/0`, and a component links
-to its lesson's Understand step.
+each lesson's numbered tab is a link to `#/lesson/<id>/0`, and a part links to
+the question about it.
 
-A figure is authored in fixed coordinates on a 1200-unit-wide canvas. `block`
+A figure is authored in fixed coordinates on a 1200-unit-wide canvas, or on the
+`width` its spec names, as the home map does. `block`
 draws a component of one of five kinds (`process`, `external`, `store`, `gate`,
 `data`), centres a title that stands alone, and wraps body text to the box
 width; `wire` routes an arrow and puts its label beside the longest segment
