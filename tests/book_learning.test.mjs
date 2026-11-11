@@ -6,7 +6,7 @@ import { engineeringSpec, renderEngineering, renderRuntimeMap } from "../book/le
 import { assembleRequest, assemblyComplete, compare, debugView, edit, emptyPrediction, ready } from "../book/learn/predict.mjs";
 import { renderScene, sceneModel, stories } from "../book/learn/scenes.mjs";
 import { durableRecovery } from "../book/learn/durable-model.mjs";
-import { nextLesson, pathLessons, pathProgress, resumeLesson } from "../book/learn/learning-path.mjs";
+import { lessonNumber, nextLesson, pathLessons, pathProgress, resumeLesson, unitPages } from "../book/learn/learning-path.mjs";
 import { asyncSchedule, compareAsync } from "../book/learn/async-schedule.mjs";
 import { events as filmEvents, films } from "../book/learn/films.mjs";
 
@@ -50,6 +50,22 @@ test("saved ids survive reordering and route changes without counting deep dives
   const completed = pathLessons(lessons, "core").map((lesson) => lesson.id);
   assert.equal(resumeLesson(lessons, { completed, path: "core", last: "trajectory" }), undefined);
   assert.equal(resumeLesson(lessons, { completed, path: "full", last: "trajectory" }).id, "stream");
+});
+
+test("the parts of a unit share its number and leave the later numbers alone", () => {
+  const pages = [curriculum.introduction, ...curriculum.lessons];
+  const page = (id) => pages.find((item) => item.id === id);
+  const number = (id) => lessonNumber(pages, page(id));
+  assert.deepEqual(["request", "messages", "system", "tools", "loop"].map(number), ["01", "02a", "02b", "03", "04"]);
+  assert.equal(number(pages.at(-1).id), String(pages.filter((item) => !item.parent).length).padStart(2, "0"));
+  assert.deepEqual(unitPages(pages, page("system")).map((item) => item.id), ["messages", "system"]);
+  assert.deepEqual(unitPages(pages, page("messages")), unitPages(pages, page("system")));
+  assert.deepEqual(unitPages(pages, page("tools")), []);
+  assert.equal(page("messages").unit, "Messages");
+  // A part is still a lesson of its own on the route.
+  assert.equal(nextLesson(pages, page("messages"), "core").id, "system");
+  const map = renderRuntimeMap(pages);
+  for (const label of ["02a", "02b", "03"]) assert.ok(map.includes(`>${label}<`), label);
 });
 
 test("the live introduction counts once in core and full progress, including saved completions", () => {

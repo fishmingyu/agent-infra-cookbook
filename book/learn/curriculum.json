@@ -53,6 +53,7 @@
   "lessons": [
     {
       "id": "messages",
+      "unit": "Messages",
       "group": "runtime",
       "title": "Does the model remember your name?",
       "short": "Message history",
@@ -122,7 +123,7 @@
         "action": "Send request"
       },
       "takeaway": "The model has **no memory**. It knows what was said before only because your program **sends the message history with every request**. The runtime calls that history a **session**.",
-      "concepts": [{"title": "Every message has a role", "text": "The **role** says who wrote a message.", "rows": [{"actor": "you", "tag": "user", "text": "A message you wrote."}, {"actor": "model", "tag": "assistant", "text": "A message the model wrote."}, {"actor": "session", "tag": "system", "text": "The top-level rules for the whole conversation. The [next lesson](#/lesson/system/0) is about them."}, {"actor": "tool", "tag": "tool", "text": "A tool's result. [Lesson 4](#/lesson/tools/0) introduces tools."}, {"actor": "runtime", "tag": "app", "aside": true, "text": "Not a role. The grey rows in the film show what the app does between messages."}]}],
+      "concepts": [{"title": "Every message has a role", "text": "The **role** says who wrote a message.", "rows": [{"actor": "you", "tag": "user", "text": "A message you wrote."}, {"actor": "model", "tag": "assistant", "text": "A message the model wrote."}, {"actor": "session", "tag": "system", "text": "The top-level rules for the whole conversation. [Part b](#/lesson/system/0) of this lesson is about them."}, {"actor": "tool", "tag": "tool", "text": "A tool's result. [Lesson 3](#/lesson/tools/0) introduces tools."}, {"actor": "runtime", "tag": "app", "aside": true, "text": "Not a role. The grey rows in the film show what the app does between messages."}]}],
       "code": "messages = [{\"role\": \"user\", \"content\": \"My name is Ada.\"}]\nmessages.append({\"role\": \"assistant\", \"content\": \"Hello, Ada.\"})\nmessages.append({\"role\": \"user\", \"content\": \"What is my name?\"})\nraw = client.chat(messages, model=\"your-model\")",
       "source": "agent/model/client.py",
       "doc": "docs/phase1-model.html",
@@ -181,6 +182,7 @@
     },
     {
       "id": "system",
+      "parent": "messages",
       "group": "runtime",
       "title": "System prompt",
       "short": "System prompt",

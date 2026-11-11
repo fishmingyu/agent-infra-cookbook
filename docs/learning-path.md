@@ -58,7 +58,7 @@ These reflections are ungraded and have no side effects.
 
 ## Recommended first pass
 
-Talk to an LLM → Message history → Tools & execution → The agent loop → Hooks & run context → Context & compaction → Structured output → Plans & verification → Sessions & recovery → Approval & safety → Injection & authority → Evaluation & evidence → Outcomes & resource evidence.
+Talk to an LLM → Message history → System prompt → Tools & execution → The agent loop → Hooks & run context → Context & compaction → Structured output → Plans & verification → Sessions & recovery → Approval & safety → Injection & authority → Evaluation & evidence → Outcomes & resource evidence.
 
 Each question opens with a film of its mechanism: play one run, change the one
 condition it exposes and watch the outcome change, then find the faulty line in a
@@ -66,7 +66,9 @@ new trace. Return to the deep dives when the core contracts make sense. Times ar
 
 ## Find the implementation
 
-Question numbers follow teaching order. **Phase numbers follow implementation
+Question numbers follow teaching order. A question taught in parts keeps one
+number and gives each part a letter: 02a and 02b are the two parts of Messages,
+and each is a lesson of its own in the route totals. **Phase numbers follow implementation
 order** and remain stable in filenames, examples and existing links. A phase can
 support more than one question: Phase 4 covers both context compaction and
 sessions, and Phase 6 covers request hooks, output and long-term memory. The
@@ -78,30 +80,30 @@ appear once; this table links each learning question to its owning guide.
 | Question | Route | Implementation guide |
 | --- | --- | --- |
 | 01. Talk to an LLM | Introduction | [Phase 1 · Model requests](phase1-model.md) |
-| 02. Does the model remember your name? | Core | [Phase 1 · Model requests](phase1-model.md) |
-| 03. System prompt | Core | [Phase 3 · Agent loop](phase3-agent-loop.md) |
-| 04. Who actually executes a tool call? | Core | [Phase 2 · Tool execution](phase2-tools.md) |
-| 05. Why isn’t one model request enough? | Core | [Phase 3 · Agent loop](phase3-agent-loop.md) |
-| 06. Can a tool run before its arguments finish streaming? | Deep dive | [API reference · Streaming events](reference/agent-loop.md) |
-| 07. Why should two users see different tools? | Core | [Phase 6 · Context engineering](phase6-context-engineering.md) |
-| 08. What happens when the conversation no longer fits? | Core | [Phase 4 · Context and sessions](phase4-context.md) |
-| 09. Valid JSON. Wrong answer shape. What should happen? | Core | [Phase 6 · Structured output](phase6-context-engineering.md) |
-| 10. A new conversation starts. Which facts should follow? | Deep dive | [Phase 6 · Long-term memory](phase6-context-engineering.md) |
-| 11. An updated fact expired. Does the old one come back? | Deep dive | [Phase 11 · Retrieval memory](phase11-retrieval.md) |
-| 12. Must every tool and Skill fit in the first prompt? | Deep dive | [Phase 9 · Skills and discovery](phase9-skills.md) |
-| 13. The server added a tool. Why can’t the model use it? | Deep dive | [Phase 5 · MCP client](phase5-mcp.md) |
-| 14. A step finished. May its dependents start? | Core | [Phase 10 · Plans and verification](phase10-planning.md) |
-| 15. Which intermediate results need another model turn? | Deep dive | [Phase 12 · Programmatic tools](phase12-programmatic.md) |
-| 16. Can the LLM keep working while a tool runs? | Deep dive | [Phase 7 · Asynchronous tools](phase7-async-tools.md) |
-| 17. The tool finished. The connection died. What now? | Core | [Phase 4 · Context and sessions](phase4-context.md) |
-| 18. A web page asks the agent to write a secret. Who says no? | Core | [Phase 5 · Sandbox and safety](phase5-safety.md) |
-| 19. Can a webpage grant permission to write a private file? | Core | [Phase 15 · Injection and authority](phase15-capabilities.md) |
-| 20. The process died. Which work may run again? | Deep dive | [Phase 8 · Durable execution](phase8-durable.md) |
-| 21. The reviewer replied tomorrow. Which call may run? | Deep dive | [Phase 13 · Durable approvals](phase13-approvals.md) |
-| 22. Do more agents always finish sooner? | Deep dive | [Phase 5 · Subagents](phase5-subagents.md) |
-| 23. Can a slower worker overwrite a newer result? | Deep dive | [Phase 14 · Agent coordination](phase14-coordination.md) |
-| 24. One answer worked. Is the agent reliable? | Core | [Phase 5 · Evaluation](phase5-evaluation.md) |
-| 25. The answer says “Saved.” Did the task succeed? | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
+| 02a. Does the model remember your name? | Core | [Phase 1 · Model requests](phase1-model.md) |
+| 02b. System prompt | Core | [Phase 3 · Agent loop](phase3-agent-loop.md) |
+| 03. Who actually executes a tool call? | Core | [Phase 2 · Tool execution](phase2-tools.md) |
+| 04. Why isn’t one model request enough? | Core | [Phase 3 · Agent loop](phase3-agent-loop.md) |
+| 05. Can a tool run before its arguments finish streaming? | Deep dive | [API reference · Streaming events](reference/agent-loop.md) |
+| 06. Why should two users see different tools? | Core | [Phase 6 · Context engineering](phase6-context-engineering.md) |
+| 07. What happens when the conversation no longer fits? | Core | [Phase 4 · Context and sessions](phase4-context.md) |
+| 08. Valid JSON. Wrong answer shape. What should happen? | Core | [Phase 6 · Structured output](phase6-context-engineering.md) |
+| 09. A new conversation starts. Which facts should follow? | Deep dive | [Phase 6 · Long-term memory](phase6-context-engineering.md) |
+| 10. An updated fact expired. Does the old one come back? | Deep dive | [Phase 11 · Retrieval memory](phase11-retrieval.md) |
+| 11. Must every tool and Skill fit in the first prompt? | Deep dive | [Phase 9 · Skills and discovery](phase9-skills.md) |
+| 12. The server added a tool. Why can’t the model use it? | Deep dive | [Phase 5 · MCP client](phase5-mcp.md) |
+| 13. A step finished. May its dependents start? | Core | [Phase 10 · Plans and verification](phase10-planning.md) |
+| 14. Which intermediate results need another model turn? | Deep dive | [Phase 12 · Programmatic tools](phase12-programmatic.md) |
+| 15. Can the LLM keep working while a tool runs? | Deep dive | [Phase 7 · Asynchronous tools](phase7-async-tools.md) |
+| 16. The tool finished. The connection died. What now? | Core | [Phase 4 · Context and sessions](phase4-context.md) |
+| 17. A web page asks the agent to write a secret. Who says no? | Core | [Phase 5 · Sandbox and safety](phase5-safety.md) |
+| 18. Can a webpage grant permission to write a private file? | Core | [Phase 15 · Injection and authority](phase15-capabilities.md) |
+| 19. The process died. Which work may run again? | Deep dive | [Phase 8 · Durable execution](phase8-durable.md) |
+| 20. The reviewer replied tomorrow. Which call may run? | Deep dive | [Phase 13 · Durable approvals](phase13-approvals.md) |
+| 21. Do more agents always finish sooner? | Deep dive | [Phase 5 · Subagents](phase5-subagents.md) |
+| 22. Can a slower worker overwrite a newer result? | Deep dive | [Phase 14 · Agent coordination](phase14-coordination.md) |
+| 23. One answer worked. Is the agent reliable? | Core | [Phase 5 · Evaluation](phase5-evaluation.md) |
+| 24. The answer says “Saved.” Did the task succeed? | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
 
 Use the reference to look up APIs, boundaries and the real Python source. Use
 [the local setup](../book/README.md) to build and open the interactive course.

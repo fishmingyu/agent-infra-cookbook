@@ -1,7 +1,7 @@
 import { expandedControls } from "./expanded-models.mjs";
 import { renderRuntimeMap } from "./engineering.mjs";
 import { defaults, forget, newMemory, remember, simulate } from "./labs.mjs";
-import { nextLesson, pathLessons, pathProgress, resumeLesson } from "./learning-path.mjs";
+import { lessonNumber, nextLesson, pathLessons, pathProgress, resumeLesson, unitPages } from "./learning-path.mjs";
 import { mountRequest } from "./request-ui.mjs";
 import { hasFilm, mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
@@ -221,13 +221,26 @@ function sidebar() {
                 .filter((lesson) => lesson.group === group.id)
                 .map((lesson) => {
                   const done = lesson.id === "request" ? progress.introDone : progress.completed.includes(lesson.id);
-                  return html`<a
-                    class="lesson-link ${route.id === lesson.id ? "current" : ""} ${done ? "completed" : ""}"
+                  const unit = unitPages(coursePages(), lesson);
+                  const number = lessonNumber(coursePages(), lesson);
+                  // A unit gets a row of its own above its first part; it is checked when every part is.
+                  const unitDone = unit.every((page) => progress.completed.includes(page.id));
+                  const part = unit.length ? "is-part" : "";
+                  const head =
+                    unit[0] === lesson
+                      ? html`<a
+                          class="lesson-link lesson-unit ${unitDone ? "completed" : ""}"
+                          href="#/lesson/${lesson.id}/0"
+                          ><span class="lesson-number">${unitDone ? icon("check") : number.slice(0, 2)}</span
+                          ><span>${escape(lesson.unit)}</span></a
+                        >`
+                      : "";
+                  return head + html`<a
+                    class="lesson-link ${route.id === lesson.id ? "current" : ""} ${done ? "completed" : ""} ${part}"
                     href="#/lesson/${lesson.id}/0"
                     ${route.id === lesson.id ? 'aria-current="page"' : ""}
                   >
-                    <span class="lesson-number"
-                      >${done ? icon("check") : String(coursePages().indexOf(lesson) + 1).padStart(2, "0")}</span
+                    <span class="lesson-number">${done ? icon("check") : number.slice(unit.length ? 2 : 0)}</span
                     ><span>${escape(lesson.short)}</span>${lesson.path === "deep-dive"
                       ? html`<span class="lesson-depth" title="Optional deep dive" aria-label="Optional deep dive"
                           >${icon("plus")}</span
@@ -379,10 +392,21 @@ function home() {
                   .filter((lesson) => lesson.group === group.id)
                   .map((lesson) => {
                     const done = lesson.id === "request" ? progress.introDone : progress.completed.includes(lesson.id);
-                    return html`<a class="path-row ${done ? "is-complete" : ""}" href="#/lesson/${lesson.id}/0"
-                      ><span class="path-state"
-                        >${done ? icon("check") : String(coursePages().indexOf(lesson) + 1).padStart(2, "0")}</span
-                      >
+                    const unit = unitPages(coursePages(), lesson);
+                    const number = lessonNumber(coursePages(), lesson);
+                    const unitDone = unit.every((page) => progress.completed.includes(page.id));
+                    const head =
+                      unit[0] === lesson
+                        ? html`<div class="path-row path-unit ${unitDone ? "is-complete" : ""}">
+                            <span class="path-state">${unitDone ? icon("check") : number.slice(0, 2)}</span>
+                            <div class="path-row-copy"><h4>${escape(lesson.unit)}</h4></div>
+                            <span class="path-duration">${unit.length} parts</span>
+                          </div>`
+                        : "";
+                    return head + html`<a
+                      class="path-row ${done ? "is-complete" : ""} ${unit.length ? "is-part" : ""}"
+                      href="#/lesson/${lesson.id}/0"
+                      ><span class="path-state">${done ? icon("check") : number.slice(unit.length ? 2 : 0)}</span>
                       <div class="path-row-copy">
                         <h4>${escape(lesson.title)}</h4>
                         <p>${escape(lesson.summary)}</p>
@@ -443,7 +467,7 @@ function predictionPanel(lesson) {
 
 function lessonPage(lesson) {
   const s = state(lesson.id);
-  const number = String(coursePages().indexOf(lesson) + 1).padStart(2, "0");
+  const number = lessonNumber(coursePages(), lesson);
   const group = curriculum.groups.find((item) => item.id === lesson.group);
   const complete = progress.completed.includes(lesson.id);
   const next = nextLesson(lessons, lesson, progress.path);
@@ -565,7 +589,7 @@ ${conceptRows(concept.rows)}
           </div>
         </div>
         <div class="more-item">
-          <h3>Run the real example</h3>
+          <h3>Run example ${number}</h3>
           <p>
             ${lesson.id === "messages"
               ? "This introductory example needs a configured model API key."

@@ -229,6 +229,20 @@ def source_article(path: Path) -> str:
             f'<pre class="source-code"><code>{code}</code></pre></div>')
 
 
+def lesson_numbers(pages: list[dict]) -> dict[str, str]:
+    """Map each lesson id to the number the course shows for it.
+
+    A lesson with a "parent" is a part of that lesson: the unit shares one number and its pages take letters
+    (02a, 02b), so a part does not move the numbers after it.
+    """
+    numbers = {}
+    for position, top in enumerate((page for page in pages if "parent" not in page), 1):
+        unit = [top, *(page for page in pages if page.get("parent") == top["id"])]
+        for letter, page in zip("abcdefgh", unit):
+            numbers[page["id"]] = f"{position:02}{letter if len(unit) > 1 else ''}"
+    return numbers
+
+
 def build(out: Path = HTML) -> None:
     """Write the Agent Lab, every reference and source page and the search index into out, then check its links."""
     if out.exists():
@@ -319,8 +333,10 @@ def build(out: Path = HTML) -> None:
         [(NAME, Path("reference.html")), ("Implementation", None)], around=(order[-2], None)))
 
     course = json.loads((BOOK / "learn" / "curriculum.json").read_text(encoding="utf-8"))
-    for number, lesson in enumerate([course["introduction"], *course["lessons"]], 1):
-        index.append({"page": f"Question {number:02}", "section": lesson["title"],
+    pages = [course["introduction"], *course["lessons"]]
+    numbers = lesson_numbers(pages)
+    for lesson in pages:
+        index.append({"page": f"Question {numbers[lesson['id']]}", "section": lesson["title"],
                       "url": f"index.html#/lesson/{lesson['id']}/0", "text": lesson["summary"]})
     write(Path("search-index.json"), json.dumps(index, ensure_ascii=False, separators=(",", ":")))
     print(f"Built {len(documents)} reference pages and {len(sources)} source pages.", flush=True)

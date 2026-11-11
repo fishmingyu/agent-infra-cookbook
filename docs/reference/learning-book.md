@@ -336,7 +336,12 @@ command, a debugging trace and an optional self-explanation rubric.
 
 Six groups own the teaching order, a guiding `question`, a project `milestone`
 and a design `checkpoint`. Lessons occur in contiguous groups and their array
-order defines question numbers. A lesson's `path` is `core` or `deep-dive`;
+order defines question numbers. A lesson with a `parent` is a part of that
+lesson and follows it directly; the parent names the unit in `unit`. The unit
+shares one number and its pages take letters (02a, 02b), so a part does not
+move the numbers after it, while progress, routes and minutes still count each
+part as a lesson. `lessonNumber` in `learning-path.mjs` and `lesson_numbers` in
+`build_book.py` apply the rule. A lesson's `path` is `core` or `deep-dive`;
 `prerequisites` names earlier lessons, `project` applies its idea to the report
 assistant, and `referenceLabel` names its implementation Phase or API reference.
 Core prerequisites stay inside the core route. The shared report assistant is
@@ -383,8 +388,12 @@ A question page is one column. Under the title, one line gives the question
 number, its route, the expected minutes and the suggested prerequisites. The
 film comes next, then the idea to keep, its two concepts and the Apply trace. After the step, "Go
 deeper" links the reference chapter and the Python source, the runnable
-example and the question's place in the report assistant. The footer links the
-next question on the selected route. Inside a question, the sidebar opens only
+example under the question's number ("Run example 02b"; example files keep their
+own numbers) and the question's place in the report assistant. The footer links the
+next question on the selected route. In the sidebar and the learning path a unit
+has a row of its own with the number, linked to its first part in the sidebar;
+its parts sit one step in under their letters, and the unit's row is checked
+when every part is. Inside a question, the sidebar opens only
 the current stage on first arrival. After that the stages keep their state, so a
 link never moves under the pointer: arriving at a question only opens its stage.
 

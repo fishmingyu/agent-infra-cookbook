@@ -166,8 +166,16 @@ def test_learning_routes_and_reference_navigation_cover_the_reorganized_course()
         assert f"# {number}. {group['question']}" in summary
     pages = [course['introduction'], *course['lessons']]
     assert [page['id'] for page in pages[:2]] == ['request', 'messages']
-    for number, lesson in enumerate(pages, 1):
-        assert f"| {number:02}. {lesson['title']} |" in guide
+    numbers = build_book.lesson_numbers(pages)
+    assert [numbers[page['id']] for page in pages[:4]] == ['01', '02a', '02b', '03']
+    assert numbers[pages[-1]['id']] == f"{sum('parent' not in page for page in pages):02}"
+    for position, lesson in enumerate(pages):
+        assert f"| {numbers[lesson['id']]}. {lesson['title']} |" in guide
+        if 'parent' in lesson:
+            # A part comes right after its unit, in the same stage, and the unit has a name for its row.
+            unit = next(page for page in pages[:position] if page['id'] == lesson['parent'])
+            assert 'unit' in unit and 'parent' not in unit and unit['group'] == lesson['group']
+            assert all(page.get('parent') == unit['id'] for page in pages[pages.index(unit) + 1:position])
         target = lesson['doc'].replace('.html', '.md')
         assert f"(../{target})" in summary
         assert summary.count(f"(../{target})") == 1

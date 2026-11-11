@@ -530,6 +530,20 @@ kbd {
 .path-row:hover {
   background: var(--hover);
 }
+.path-row.path-unit {
+  padding-bottom: 4px;
+  border-bottom-color: transparent;
+}
+.path-row.path-unit:hover {
+  background: none;
+}
+.path-row.is-part {
+  padding-left: 44px;
+}
+.path-row.is-part .path-state {
+  width: 12px;
+  text-align: left;
+}
 .path-state {
   width: 24px;
   flex-shrink: 0;
@@ -2625,6 +2639,17 @@ details.nav-group:not([open]) {
   line-height: 1.3;
   color: var(--muted);
   transition: background 0.15s;
+}
+/* A unit row carries the number; its parts sit one step in and carry a letter. */
+.lesson-link.lesson-unit {
+  color: var(--ink);
+}
+.lesson-link.is-part {
+  padding-left: 42px;
+}
+.lesson-link.is-part .lesson-number {
+  width: 12px;
+  text-align: left;
 }
 
 @media (max-width: 1100px) {

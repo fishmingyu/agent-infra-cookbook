@@ -2,6 +2,7 @@ import { expandedFigure } from "./expanded-figures.mjs";
 import { expandedDefaults } from "./expanded-models.mjs";
 // Authored engineering figures: coordinates express topology, not a shared card layout.
 import { asyncTasks } from "./async-schedule.mjs";
+import { lessonNumber } from "./learning-path.mjs";
 
 const esc = (s) =>
   String(s ?? "").replace(
@@ -474,7 +475,8 @@ function architecture(lessons = []) {
     ids.map((id) => {
       const index = lessons.length ? lessons.findIndex((l) => l.id === id) : ORDER.indexOf(id);
       const lesson = lessons[index];
-      return { id, n: String(index + 1).padStart(2, "0"), title: lesson?.short || lesson?.title || id };
+      const n = lesson ? lessonNumber(lessons, lesson) : String(index + 1).padStart(2, "0");
+      return { id, n, title: lesson?.short || lesson?.title || id };
     });
   const col = { A: [40, 150], B: [250, 160], C: [520, 160], D: [760, 160], E: [1000, 160] };
   const row = { r0: 96, r1: 206, r2: 376, r3: 516 };
