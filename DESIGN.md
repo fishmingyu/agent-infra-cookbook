@@ -233,6 +233,10 @@ The System prompt check asks readers to assemble a request from instruction and 
 then add the next question while keeping the system prompt and history. Its completion has no recall
 card. Completion cards retain status and navigation without repeating the takeaway above the check.
 
+Tools uses a four-stage walkthrough: define the tool, send the request, receive a call and return the result.
+Its paired panes separate Python handlers from descriptions and messages. It keeps Lab Sans and Lab Mono;
+matching tool names, paths and call ids share a highlight. The walkthrough uses scripted data.
+
 All films use ink-coloured code, green strings, blue Python keywords and muted
 comments from the existing tokens. Source links use secondary colour, and the
 key-point label uses ink. Every film separates its key point with a thin rule.

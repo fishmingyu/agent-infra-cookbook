@@ -4,6 +4,7 @@ import { defaults, forget, newMemory, remember, simulate } from "./labs.mjs";
 import { nextLesson, pathLessons, pathProgress, resumeLesson } from "./learning-path.mjs";
 import { mountRequest } from "./request-ui.mjs";
 import { hasFilm, mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
+import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
 import { renderScene } from "./scenes.mjs";
 import {
   CONFIDENCE,
@@ -88,6 +89,7 @@ function stored(key, fallback) {
 
 let requestMarkup = "";
 let releaseRequest = null;
+let releaseTools = null;
 function coursePages() { return [curriculum.introduction, ...lessons]; }
 let curriculum;
 let lessons;
@@ -619,7 +621,7 @@ function filmBody(lesson, s) {
   const found = checkComplete(lesson, s);
   return html`<div class="lesson-body film-body">
     <div class="lesson-primary">
-      ${playerMarkup(lesson.id)}
+      ${lesson.id === "tools" ? toolsWalkthroughMarkup() : playerMarkup(lesson.id)}
       <div class="takeaway">
         <h2>The idea to keep</h2>
         <p>${emphasis(lesson.takeaway)}</p>
@@ -1199,6 +1201,8 @@ function timelineView(tasks, total) {
 function render(focus = true) {
   clearTimeout(timer);
   stopPlayer();
+  releaseTools?.();
+  releaseTools = null;
   releaseRequest?.();
   releaseRequest = null;
   if (searchDialog.open) searchDialog.close();
@@ -1240,6 +1244,7 @@ function render(focus = true) {
 
     },
   });
+  else if (route.id === "tools") releaseTools = mountToolsWalkthrough(app);
   else mountPlayer(app);
   if (route.id === "request") document.querySelector("#request-completed").hidden = !progress.introDone;
   keepNavPlace(navTop);
