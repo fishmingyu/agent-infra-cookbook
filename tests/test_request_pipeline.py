@@ -296,3 +296,122 @@ def test_an_owned_request_callback_expires_when_its_tool_returns():
     with pytest.raises(ValueError, match='running owned tool'):
         callbacks[0]('active.activate', ['late'])
     assert result.extension_state['active'] == {}
+
+
+def test_first_compaction_reserves_extension_prompt_before_request_growth_is_checked():
+    from agent.context.compaction import SUMMARY_PROMPT, estimate_tokens
+    class LargePrompt(Extension):
+        name = 'instructions'
+        def prompt(self, view): return 'P' * 2400
+    session = JSONSession()
+    session.add_items([item for i in range(5) for item in (
+        {'role': 'user', 'content': f'old{i}' + 'H' * 400}, {'role': 'assistant', 'content': 'A' * 400})])
+    calls = []
+    def chat(messages, **params):
+        if messages[0]['content'] == SUMMARY_PROMPT:
+            calls.append('summary')
+            return response('S' * min(600, params['max_tokens'] * 3))
+        calls.append('generation')
+        if estimate_tokens(messages) > 1000:
+            raise ContextLimitExceeded('provider window exceeded', window=1000)
+        return response()
+    result = Agent(model='m', extensions=[LargePrompt()], context_window=1000, compact_at=.8,
+                   client=ScriptedClient(chat)).run('next', session=session, compact_after_run=False)
+    assert result.content == 'done' and calls == ['summary', 'generation']
+
+
+def test_durable_summary_freezes_its_own_window_separately_from_generation(tmp_path):
+    from agent import SQLiteSession
+    from agent.ext.background import DurableSummaries
+    from agent.ext.compaction_jobs import CompactionJobs
+    from agent.model.client import ModelLimits
+    summaries = []
+    def client_for(spec, stage):
+        def chat(model, **params):
+            summaries.append(model)
+            return response('Old work summarized.')
+        return ScriptedClient(chat)
+    directory = tmp_path / 'jobs'
+    with SQLiteSession(tmp_path / 'source.sqlite') as session:
+        session.add_items([{'role': 'user', 'content': 'old ' * 3000}, {'role': 'assistant', 'content': 'done'}])
+        with CompactionJobs(directory, client_for, scope='test', target='fixture', policy_version='v1') as jobs:
+            client = ScriptedClient(lambda **kw: response(), limits={
+                'main': ModelLimits(window=5000), 'cheap': ModelLimits(window=1000, output=80)})
+            agent = Agent(model='main', summary_model='cheap', compact_at=.5, wait_at=.6,
+                          compact_while_running=True, summary_driver=DurableSummaries(jobs), client=client)
+            result = agent.run('next', session=session, compact_after_run=False)
+            assert result.compacted and summaries == ['cheap']
+            spec = jobs.jobs()[0]['state']['spec']
+            assert spec['window'] == 5000 and spec['options']['summary_window'] == 1000
+        with CompactionJobs(directory, client_for, scope='test', target='fixture', policy_version='v1') as reopened:
+            assert reopened.jobs()[0]['state']['spec']['options']['summary_window'] == 1000
+
+
+def test_cold_resume_prepares_the_restored_base_prompt_before_model_dispatch():
+    session = JSONSession()
+    Agent(model='m', system_prompt='Saved original prompt', client=ScriptedClient(
+        lambda **kw: response()), compact_at=None).run('first', session=session)
+    session.add_items([{'role': 'user', 'content': 'continue'}])
+    sent = []
+    result = Agent(model='unused', system_prompt='New host prompt', client=ScriptedClient(
+        lambda messages, **kw: sent.append(messages[0]['content']) or response())).resume(session)
+    assert result.messages[0]['content'] == 'Saved original prompt'
+    assert sent == ['Saved original prompt']
+
+
+@pytest.mark.parametrize('contribution', ['prompt', 'tools'])
+def test_new_assembly_does_not_attribute_previous_usage_to_its_larger_input(contribution):
+    from agent.context.compaction import SUMMARY_PROMPT, estimate_tokens
+    class Growing(Extension):
+        name = 'growing'
+        def prompt(self, view):
+            return 'P' * 1500 if contribution == 'prompt' and view.usage else None
+        def tools(self, view):
+            return [Tool('extra', 'D' * 1500, {}, lambda: None)] if contribution == 'tools' and view.usage else []
+    calls = []
+    def chat(messages, **params):
+        size = estimate_tokens(messages) + estimate_tokens(params.get('tools', []))
+        if messages[0]['content'] == SUMMARY_PROMPT:
+            calls.append('summary')
+            return response('short')
+        calls.append('generation')
+        if size > 1000:
+            raise ContextLimitExceeded('provider window exceeded', window=1000)
+        raw = json.loads(response(calls=[call('read')]) if len(calls) == 1 else response())
+        raw['usage'] = {'prompt_tokens': 100, 'completion_tokens': 10, 'total_tokens': 110}
+        return json.dumps(raw)
+    result = Agent(model='m', tools=[Tool('read', 'Read', {}, lambda: 'X' * 1500)], extensions=[Growing()],
+                   context_window=1000, client=ScriptedClient(chat)).run(
+                       'read', session=JSONSession(), compact_after_run=False)
+    assert result.content == 'done' and calls == ['generation', 'summary', 'generation']
+
+
+def test_cold_prior_usage_keeps_its_prepared_prompt_identity(tmp_path):
+    class Records:
+        saved = None
+        def identity(self): return {'id': 'fixture'}
+        def save(self, history, state): self.saved = json.loads(json.dumps(state))
+        def load(self, history):
+            if self.saved is None: return None
+            return {'state': self.saved, 'pending_generation': None, 'pending_tool': False, 'sequence': 1}
+    records, calls = Records(), []
+    class Client(ScriptedClient):
+        def control_checkpoint(self, session, config): return records
+    def chat(messages, **params):
+        from agent.context.compaction import SUMMARY_PROMPT
+        summary = messages[0]['content'] == SUMMARY_PROMPT
+        calls.append('summary' if summary else 'generation')
+        raw = json.loads(response('short' if summary else 'done'))
+        raw['usage'] = {'prompt_tokens': 500, 'completion_tokens': 1, 'total_tokens': 501}
+        return json.dumps(raw)
+    session = JSONSession()
+    Agent(model='m', system_prompt='Old prompt', context_window=1000, client=Client(chat)).run(
+        'old' * 300, session=session, compact_after_run=False)
+    path = tmp_path / 'session.json'
+    session.save(path)
+    saved = json.loads(path.read_text())
+    saved.pop('context_report', None)  # a backend whose sizing hint does not persist; control must restore it
+    path.write_text(json.dumps(saved))
+    Agent(model='m', system_prompt='P' * 1500, context_window=1000, client=Client(chat)).run(
+        'next' * 100, session=JSONSession.load(path), compact_after_run=False)
+    assert calls == ['generation', 'summary', 'generation']

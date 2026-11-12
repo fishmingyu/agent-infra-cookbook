@@ -180,3 +180,10 @@ Code: [jobs](../../agent/ext/compaction_jobs.py),
 [job tests](../../tests/test_compaction_jobs.py),
 [source tests](../../tests/test_compaction_publication.py),
 [offline example](../../examples/44_compaction_jobs.py).
+
+
+`prepare()` and `prepare_frozen()` accept `summary_window` when the transcript
+model's context differs from the generation `window`. The kept view and its
+reserved prompt/tool space use the generation window; summary input and output
+fit the summary window. This value is frozen in job options and checked again
+after reopening. Old jobs without it retain their existing plan contract.

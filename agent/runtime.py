@@ -388,6 +388,8 @@ class Agent:
         conversation = [user] if session is None else session.get_items()
         if control is not None:
             control.select_model(self.model)
+            if not loop.pipeline.extensions:
+                control.system_prompt = self.system_prompt
         window = (control.window() if control is not None and self.compact_at is not None and loop.route is None
                   else self.context_window)
         run = AgentResult(self._messages(conversation, window))
@@ -530,6 +532,11 @@ class _ContextControl:
         self.cancel = cancel
         self.output = output  # the requested output cap: APIs count it toward the context
         self.definitions = 0 if defer_tools else estimate_tokens(agent.tools.definitions())
+        self.system_prompt = agent.system_prompt
+        self.selected_definitions = None
+        if agent.extensions and (context := latest(session.get_log(), 'context')) is not None:
+            self.system_prompt = session.get_snapshot(context['prompt'])['system']
+            self.definitions = estimate_tokens(session.get_snapshot(context['tools']))
         self.known: dict[str, ModelLimits] = {}  # limits looked up during this run
         self.gave_up: set[int] = set()  # windows at which compaction stopped helping
         self.sent: list[dict] | None = None  # the last view sent, for a durable control record
@@ -726,8 +733,14 @@ class _ContextControl:
 
     def assembled(self, request) -> None:
         """Reserve selected prompt sections and tools before deciding whether history must be compacted."""
-        self.definitions = estimate_tokens(request.tools.definitions())
-        self.hooked = estimate_tokens(request.chat_messages()) - estimate_tokens(request.run.messages)
+        self.remember(request.run)
+        self.system_prompt = request.system
+        self.selected_definitions = self.definitions = estimate_tokens(request.tools.definitions())
+
+    def messages(self, items, window=None):
+        """The prepared view includes assembled prompt sections, so its first summary reserves their space."""
+        system = [{"role": "system", "content": self.system_prompt}] if self.system_prompt else []
+        return [*system, *model_view(items, window or self.agent.context_window)]
 
     def final_size(self, request) -> int:
         """The calibrated final input estimate shared by every extension check."""
@@ -736,10 +749,10 @@ class _ContextControl:
     def check_switch(self) -> None:
         """Fit the current session before accepting a new default; failure retains its previous model."""
         window = self.window(self.agent.model)
-        size = estimate_tokens(self.agent._messages(self.session.get_items(), window)) + self.definitions + self.output
+        size = estimate_tokens(self.messages(self.session.get_items(), window)) + self.definitions + self.output
         if self.agent.compact_on_switch or window and size >= window:
             self.compact(window)
-            size = (estimate_tokens(self.agent._messages(self.session.get_items(), window))
+            size = (estimate_tokens(self.messages(self.session.get_items(), window))
                     + self.definitions + self.output)
         if window and size >= window:
             raise ContextLimitExceeded("the session cannot fit the selected model's context window")
@@ -749,8 +762,10 @@ class _ContextControl:
     def summary_model(self) -> str:
         return self.agent.summary_model or self.agent.model
 
-    def select_model(self, model: str) -> None:
+    def select_model(self, model: str, run: AgentResult | None = None) -> None:
         """Use one route decision for preparation, compaction and final checks of this request."""
+        if run is not None:
+            self.remember(run)
         self.request_model = model
         self.ratio = self.ratios.get(model, 1.0)
 
@@ -786,7 +801,7 @@ class _ContextControl:
         compact_at = self.agent.compact_at
         window = ((self.window() if self.agent.route is not None else self._answered_window(run))
                   if compact_at is not None else self.agent.context_window)
-        view = self.agent._messages(items, window)
+        view = self.messages(items, window)
         self.checked = None  # the window and the size this request was checked at, for recheck()
         self.measured_at = window
         self.ratio = self.ratios.get(self.request_model if self.agent.route is not None else
@@ -893,7 +908,7 @@ class _ContextControl:
                 self.gave_up.add(window)
             self.save()
             return None
-        view = self.agent._messages(self.session.get_items(), window)
+        view = self.messages(self.session.get_items(), window)
         if self._measured(run, view) + self.output + extra >= self.agent.compact_at * window:
             self.gave_up.add(window)
         self.has_response = False
@@ -924,7 +939,7 @@ class _ContextControl:
             if not self._background_ready():
                 yield {"type": "compacting"}
             if self._store_background(run)[0]:
-                view = agent._messages(self.session.get_items(), window)
+                view = self.messages(self.session.get_items(), window)
         if view is None or (window and self._measured(run, view) + self.output >= agent.compact_at * window):
             plan = self._plan(window)
             if plan is not None:
@@ -934,7 +949,7 @@ class _ContextControl:
                             'cause': {'status': cause.status, 'body': cause.body, 'message': cause.message}
                             if isinstance(cause, APIStatusError) else None}
                 if self._try(run, window, plan, source='overflow', overflow=overflow)[0]:
-                    view = agent._messages(self.session.get_items(), window)
+                    view = self.messages(self.session.get_items(), window)
         if view is not None:  # the retry's recheck starts from this size, not the refused one
             self.sent = view
             self.has_response = False
@@ -1023,7 +1038,7 @@ class _ContextControl:
                             'model': self.summary_model,
                             'stage': 'prefix' if prefix is not None else 'transcript', 'source': source,
                             'extra': extra, 'size': size, 'after_definitions': after_definitions,
-                            'resume_view': self.agent._messages(items, window), 'past_usage': [], 'overflow': overflow}
+                            'resume_view': self.messages(items, window), 'past_usage': [], 'overflow': overflow}
             self.phase = 'summary'
             return self.perform_summary(run)
         chat = origin_client(self.client, self.session, 'summary', lambda: items, run.audit.append).chat
@@ -1096,7 +1111,7 @@ class _ContextControl:
         kept = pending['source'] == 'recheck' and not compacted
         if pending['source'] == 'recheck' and compacted:
             self.measured_at = window
-        view = self.agent._messages(self.session.get_items(), self.measured_at if kept else window)
+        view = self.messages(self.session.get_items(), self.measured_at if kept else window)
         known = (self.checked[1] - self.output + self._calibrated(estimate_tokens(current[len(items):]))
                  if kept else None)
         measured = self._measured(run, view, known)
@@ -1134,7 +1149,7 @@ class _ContextControl:
         if not self.agent.summarize_with_prefix or self.last is None or not window:
             return None
         request, sent = self.last
-        view = self.agent._messages(items, window)
+        view = self.messages(items, window)
         if view[:len(sent)] != sent:  # compacted, or rebuilt for another window, since that request
             return None
         system = 1 if sent and sent[0]["role"] == "system" else 0
@@ -1177,14 +1192,13 @@ class _ContextControl:
               items: list[dict] | None = None) -> CompactionPlan | None:
         items = self.session.get_items() if items is None else items
         summary_window = self.limits(self.summary_model).window
-        window = min((n for n in (window, summary_window) if n), default=None)
         plan = plan_compaction(items, window, max_tokens=max_tokens, reserve_tokens=self._reserve(window, extra),
-                               ratio=self.ratio)
+                               ratio=self.ratio, summary_window=summary_window)
         return capped_plan(plan, self.limits(self.summary_model).output)  # the model that writes a transcript summary
 
     def _reserve(self, window: int | None, extra: int = 0) -> int:
         """What the view after a summary must leave room for besides its history."""
-        return (self._calibrated(estimate_tokens(self.agent._messages([], window)) + self.definitions)
+        return (self._calibrated(estimate_tokens(self.messages([], window)) + self.definitions)
                 + self.output + extra)
 
     def _while_running(self, run: AgentResult, window: int, size: int,
@@ -1207,7 +1221,7 @@ class _ContextControl:
             if unkept:  # an unkept summary is not paid for again at this window
                 self.gave_up.add(window)
             if stored:
-                view = agent._messages(self.session.get_items(), window)
+                view = self.messages(self.session.get_items(), window)
                 size = self._measured(run, view) + self.output
                 if not added and size + extra >= agent.compact_at * window:
                     self.gave_up.add(window)  # nothing came after it, so summarizing again would not help either
@@ -1232,7 +1246,9 @@ class _ContextControl:
             owner = self.checkpoint.identity() if self.checkpoint is not None else None
             handle = driver.start(self.session, snapshot=snapshot, plan=plan, model=self.summary_model,
                                   window=window, prefix=prefix, reserve_tokens=self._reserve(window, extra),
-                                  owner=owner, ratio=self.ratio, output_limit=self.limits(self.summary_model).output)
+                                  owner=owner, ratio=self.ratio, output_limit=self.limits(self.summary_model).output,
+                                  **({'summary_window': self.window(self.summary_model)}
+                                     if self.window(self.summary_model) != window else {}))
             if handle is not None:
                 self.background_job = {'handle': handle, 'reported': False}
                 self.agent._summary_jobs[self.agent._summary_key(self.session)] = self.background_job
@@ -1353,18 +1369,21 @@ class _ContextControl:
             self.ratios.update({self.request_model: self.ratio, **({answered: self.ratio} if answered else {})})
         self.last_tokens = _reported_tokens(usage)
         self.last_prompt = prompt if type(prompt) is int and prompt > 0 else None
+        system = self.system_prompt
+        if self.sent is not None:
+            system = self.sent[0]['content'] if self.sent and self.sent[0]['role'] == 'system' else ''
         report = {"tokens": self.last_tokens, "entries": covered,
-                  "digest": self._digest(items[:covered], self.measured_at),
+                  "digest": self._digest(items[:covered], self.measured_at, system=system),
                   "definitions": self.definitions, "hooked": self.hooked, "ratios": self.ratios}
         try:
             self.session.set_context_report(report)
         except Exception:  # the answer is already stored: this costs only an estimate later
             pass
 
-    def _digest(self, covered: list[dict], window: int | None) -> str:
+    def _digest(self, covered: list[dict], window: int | None, *, system: str | None = None) -> str:
         """What a report was measured with: the history it covers, the system prompt, the model, and the window,
         which decides how much of that history a view keeps."""
-        measured = [self.agent.system_prompt, self.request_model, window, covered]
+        measured = [self.system_prompt if system is None else system, self.request_model, window, covered]
         return hashlib.sha256(json.dumps(measured, sort_keys=True).encode()).hexdigest()
 
     def _known_size(self, items: list[dict], window: int | None) -> int | None:
@@ -1381,8 +1400,11 @@ class _ContextControl:
         if (self._digest(items[:report["entries"]], window) != report["digest"]
                 or any(item["role"] == "compaction" for item in rest)):
             return None
-        self.definitions, self.hooked = report["definitions"], report["hooked"]
-        return max(0, report["tokens"] + self._calibrated(estimate_tokens(model_messages(rest)))
+        self.hooked = report["hooked"]
+        definitions = report["definitions"] if self.selected_definitions is None else self.selected_definitions
+        adjusted = self._calibrated(definitions - report["definitions"])
+        self.definitions = definitions
+        return max(0, report["tokens"] + adjusted + self._calibrated(estimate_tokens(model_messages(rest)))
                    - self._calibrated(report["hooked"]))
 
 

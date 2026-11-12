@@ -172,3 +172,10 @@ pin those facts, actual dispatch counts and current-activation reports.
 Native generative protocols, cross-host
 ownership, ownership-graph restoration and live/equal-budget evaluation remain
 separate accepted gaps; this adapter alone does not finish the frontier work.
+
+
+A dedicated `summary_model` has its own transcript input window and output limit.
+The runtime freezes these separately from the generation window and revalidates
+them with the job. Assembled extension prompt sections and tool schemas reserve
+space before the first compaction plan, including when a summary runs in the
+background. A cached prefix keeps the original generation model and its limits.

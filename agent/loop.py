@@ -186,13 +186,13 @@ class ExtensionPipeline:
     def begin(self, request):
         self.assembly = None
         assembled = self.assemble(request)
-        self.assembly = (assembled.tools, deepcopy(self.sections), self.allowed)
+        self.assembly = (assembled.tools, deepcopy(self.sections), self.allowed, assembled.system)
         return assembled
 
     def assemble(self, request):
         if self.assembly is not None:
-            tools, self.sections, self.allowed = self.assembly
-            system = self.system(request.system)
+            tools, self.sections, self.allowed, assembled_system = self.assembly
+            system = request.system if request.system == assembled_system else self.system(request.system)
             return self.restrict(replace(request, tools=tools, system=system))
         self.allowed, self.owners, self.sections = None, {}, []
         additions = []
@@ -386,7 +386,7 @@ class Loop:
                  checkpoint: ToolCheckpoint | None = None,
                  limits: Callable[[str], ModelLimits] | None = None,
                  route: Callable[[RouteView], str | None] | None = None,
-                 on_model: Callable[[str], None] | None = None,
+                 on_model: Callable[[str, Run], None] | None = None,
                  extensions: Iterable[Extension] = (), history: Callable | None = None,
                  on_request: Callable | None = None, request_size: Callable | None = None,
                  on_assembly: Callable | None = None, **params):
@@ -456,7 +456,9 @@ class Loop:
                     self.current_model = self.model if selected is None else selected
                     self.current_limits = self.limits(self.current_model)
                     if self.on_model is not None:
-                        self.on_model(self.current_model)
+                        self.on_model(self.current_model, run)
+                    self.begin_request(run)
+                elif self.pipeline.extensions:
                     self.begin_request(run)
                 sent = model_messages(run.messages) if self.prepare is None else (yield from self.prepare(run))
                 request = self.prepare_request(run, sent)

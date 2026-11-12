@@ -227,7 +227,7 @@ def capped_plan(plan: CompactionPlan | None, allowed: int | None) -> CompactionP
 
 def plan_compaction(items: list[dict], window: int | None = None, *,
                     max_tokens: int | None = None, reserve_tokens: int = 0,
-                    ratio: float = 1.0) -> CompactionPlan | None:
+                    ratio: float = 1.0, summary_window: int | None = None) -> CompactionPlan | None:
     """Plan a summary of the older part of `items`; None when there is nothing to summarize or no room.
 
     When the window is known and the summary request would not leave room for the
@@ -239,6 +239,7 @@ def plan_compaction(items: list[dict], window: int | None = None, *,
     (the system prompt, tool definitions and the next request's output cap).
     Whether these fit the window is judged with estimates scaled by `ratio`, the
     caller's reported tokens per estimated token; the keep budgets stay in estimates.
+    summary_window separately bounds the transcript request when its model differs from the generation model.
     """
     view, synthetic = _view(items, window)
     last = next((item for item in reversed(conversation_items(items))
@@ -266,13 +267,17 @@ def plan_compaction(items: list[dict], window: int | None = None, *,
     fixed = sum(_json_size(message) for message in prompt)
     head_size = _json_size(head) - 2 if head else 0
 
+    request_window = summary_window if summary_window is not None else window
+
     def fits(tokens: int) -> tuple[bool, int | None]:
         """Whether a request of `tokens` leaves room for the summary, and the cap to ask for."""
         if max_tokens is not None:  # the caller's cap must fit as it is
-            return not window or tokens + max_tokens <= window, None
-        cap = summary_max_tokens(window, tokens)
+            return not request_window or tokens + max_tokens <= request_window, None
+        cap = summary_max_tokens(request_window, tokens)
         cap = min(cap, room) if cap is not None else None
-        return cap is not None and (not window or cap >= min(SUMMARY_MAX_TOKENS, window // 4, room)), cap
+        enough = cap is not None and (not request_window or
+                                      cap >= min(SUMMARY_MAX_TOKENS, request_window // 4, room))
+        return enough, cap
 
     sizes = [size for size in (head_size, *lengths) if size]
     size = fixed + sum(sizes) + 4 * max(0, len(sizes) - 1)
@@ -280,9 +285,10 @@ def plan_compaction(items: list[dict], window: int | None = None, *,
     if enough:
         prompt[1]["content"] = "\n\n".join(part for part in [head, *parts] if part)
         return CompactionPlan(view, split, prompt, cap, 0)
-    if not window:
+    if not request_window:
         return None
-    limit = window - max_tokens if max_tokens is not None else window - min(SUMMARY_MAX_TOKENS, window // 4, room)
+    output = max_tokens if max_tokens is not None else min(SUMMARY_MAX_TOKENS, request_window // 4, room)
+    limit = request_window - output
     for omitted in range(len(rest)):
         note = f"[... {omitted} earlier messages left out so that this request fits ...]" if omitted else ""
         room_for_parts = (int(limit / ratio) * BYTES_PER_TOKEN - fixed - head_size - _json_size(note)

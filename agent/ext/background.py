@@ -136,7 +136,7 @@ class DurableSummaries:
         return deepcopy(handle['owner']['control'])
 
     def start(self, source, *, snapshot, plan, model, window, prefix, reserve_tokens, owner=None, ratio=1.0,
-              output_limit=None):
+              output_limit=None, summary_window=None):
         """Admit one exact runtime freeze, returning its durable descriptor; schedule no worker here."""
         identity = self._identity(source)
         pending = self.pending(source)
@@ -151,10 +151,12 @@ class DurableSummaries:
                                      'model': model, 'window': window, 'prefix': prefix_body,
                                      'reserve_tokens': reserve_tokens, 'owner': origin,
                                      **({'ratio': ratio} if ratio != 1.0 else {}),
-                                     **({'output_limit': output_limit} if output_limit is not None else {})})
+                                     **({'output_limit': output_limit} if output_limit is not None else {}),
+                                     **({'summary_window': summary_window} if summary_window is not None else {})})
         task = self.jobs.prepare_frozen(job, source, snapshot=snapshot, plan=plan, model=model,
                                         window=window, prefix_body=prefix_body, reserve_tokens=reserve_tokens,
-                                        owner=origin, ratio=ratio, output_limit=output_limit)
+                                        owner=origin, ratio=ratio, output_limit=output_limit,
+                                        summary_window=summary_window)
         return self._handle(task) if task is not None else None
 
     def receipt(self, source, handle):

@@ -37,7 +37,10 @@ change the default. A run restores settings into its own agent copy, so another
 session sharing the configured `Agent` keeps its settings.
 
 `summary_model` selects the transcript summarizer and its input/output limits;
-`None` uses the default model. The CLI exposes `--summary-model`. A cached-prefix
+`None` uses the default model. The summary input window and generation window
+are planned separately: a smaller summarizer does not shrink the retained
+generation budget. Durable jobs freeze both windows for cold revalidation. The CLI
+exposes `--summary-model`. A cached-prefix
 summary retains the **original request's model**, tool definitions and prefix,
 and uses that model's limits. Its transcript fallback uses `summary_model`.
 Compaction markers record the actual summary model and the context snapshot.
