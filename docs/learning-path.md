@@ -38,7 +38,8 @@ ahead without completing it. The first
 simulated question is “Does the model remember your name?” Every question stays
 accessible. “Before this” links identify concepts to know before jumping in;
 “Next on your route” follows the route selected on the home page. Completing a
-question checks its debugging trace, not an implemented project or live model.
+simulated lesson usually checks a debugging trace; System prompt instead checks
+two assembled requests. Neither activity proves an implemented project or live model.
 
 ## One assistant, six stages
 
