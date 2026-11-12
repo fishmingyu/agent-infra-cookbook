@@ -148,7 +148,7 @@ class JSONSession(Session):
 
     @classmethod
     def load(cls, path: str | Path):
-        """Restore a validated conversation; configuration stays with the caller."""
+        """Restore conversation and typed configuration; executable handlers and run context stay with the caller."""
         data = json.loads(Path(path).read_text(encoding="utf-8"), parse_constant=_invalid_number)
         if not isinstance(data, dict) or type(data.get("version")) is not int or data["version"] != 1:
             raise ValueError("unsupported session format version")
@@ -160,10 +160,7 @@ class JSONSession(Session):
         if not isinstance(snapshots, dict) or any(snapshot_id(value) != key for key, value in snapshots.items()):
             raise ValueError("invalid configuration snapshots")
         session._configuration_snapshots = snapshots
-        for item in messages:
-            if item.get("role") == "context":
-                session.get_snapshot(item["tools"])
-                session.get_snapshot(item["prompt"])
+        check_snapshots(session, messages)
         session._context_report = checked_report(data.get("context_report"))
         return session
 

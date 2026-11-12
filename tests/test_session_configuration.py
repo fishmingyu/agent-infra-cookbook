@@ -127,3 +127,18 @@ def test_durable_configuration_snapshots_reopen(tmp_path):
     with DurableSession(path) as session:
         assert session.get_log()[:4] == records
         assert session.get_snapshot(records[1]['prompt'])['base'] == 'Be concise.'
+
+
+@pytest.mark.parametrize('tools,prompt', [
+    ({}, {'base': '', 'sections': [], 'system': ''}),
+    ([], {'base': '', 'sections': 'invalid', 'system': ''}),
+])
+def test_json_reload_rejects_hash_consistent_but_malformed_snapshot_bodies(tmp_path, tools, prompt):
+    from agent.context.configuration import snapshot_id
+    tool_id, prompt_id = snapshot_id(tools), snapshot_id(prompt)
+    path = tmp_path / 'malformed.json'
+    path.write_text(json.dumps({'version': 1, 'messages': [
+        {'role': 'context', 'tools': tool_id, 'prompt': prompt_id}],
+        'snapshots': {tool_id: tools, prompt_id: prompt}}))
+    with pytest.raises(ValueError, match='configuration snapshot'):
+        JSONSession.load(path)

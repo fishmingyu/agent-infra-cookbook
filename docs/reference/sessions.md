@@ -27,7 +27,7 @@ database, so a child's next input starts from what its last one measured.
 A report that no longer matches is ignored, so a backend need not clear it, and a
 failure in either method costs only estimates: the run goes on.
 
-`Session` defines four operations:
+`Session` defines four conversation operations:
 
 Session objects need no hash or equality implementation. Pending background
 summaries are associated with a session's identity and released when that
@@ -35,7 +35,7 @@ session is no longer owned by its caller.
 
 | Method | Behavior |
 | --- | --- |
-| `get_items()` | Return an independent copy of the full history, including nested parts and reasoning metadata |
+| `get_items()` | Return an independent copy of conversation history, including nested parts and reasoning metadata |
 | `add_items(items)` | Append a complete batch, or leave storage unchanged on failure |
 | `pop_item()` | Remove and return the latest message |
 | `clear()` | Remove every message |
@@ -530,3 +530,10 @@ They survive compaction and follow the chosen fork/rewind point. A cold resume
 restores them before runtime control; they are excluded from provider and summary
 messages. See [request configuration](request-pipeline.md#full-session-log) for
 snapshot formats, extension migration/removal and legacy-session behavior.
+
+
+Custom backends also preserve `get_log()` (conversation plus typed configuration),
+`put_snapshot(value)` and `get_snapshot(address)`. Their default implementations
+support an in-memory backend; a persistent backend must save the snapshots with
+its log. Returning conversation alone is insufficient evidence for a cold control
+restore. Referenced snapshots are checked before configuration is trusted.
