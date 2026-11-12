@@ -148,9 +148,12 @@ equivalent cache-hit claim. Deferral is not an MCP wire-protocol field.
 5. **Close**: stdin is closed; after two seconds the process group gets SIGTERM,
    then after two more SIGKILL.
 
-A request the server sends to the client, such as `roots/list` or
-`sampling/createMessage`, is answered with "method not supported". Lines on
-stdout that are not JSON are skipped.
+A request the server sends to the client on its own, outside a result, such as
+an older server's `roots/list` or `sampling/createMessage`, is answered with
+"method not supported". A 2026-07-28 server asks for these inside a result
+instead, and the client answers when given the callback; see
+[Input the server asks for](#input-the-server-asks-for). Lines on stdout that
+are not JSON are skipped.
 
 A server can change its tools while it runs. Its
 `notifications/tools/list_changed` sets `server.changed`, and `refresh()` lists
@@ -385,8 +388,8 @@ A late answer to a cancelled request is ignored.
   request, and does not speak the deprecated HTTP+SSE transport.
   The address checks of the web tools do not apply: the URL comes from your
   configuration, not from the model.
-- No sampling, roots or elicitation, which 2026-07-28 deprecates; no resource
-  templates or subscriptions. Prompts with images or audio show placeholders.
+- No resource templates (`resources/templates/list`) or resource subscriptions
+  (`resources/subscribe`). Prompts with images or audio show placeholders.
 - A new tool list reaches the agent through `update()`, before the next request.
 - An HTTP server is not reconnected: a lost connection fails the call, and the
   next call tries again.
