@@ -95,7 +95,7 @@ def test_after_a_run_the_summary_resends_its_last_request(streaming):
     assert summary["messages"][:-1] == [*turn["messages"], {"role": "assistant", "content": "one " * 100}]
     assert summary["tools"] == turn["tools"] and summary["model"] == turn["model"]  # the same prefix, for the cache
     assert "replaced by your summary" in summary["messages"][-1]["content"]  # nothing is kept after this one
-    assert result.compacted and result.compactions == [{"prompt_tokens": 7}]
+    assert result.compacted and result.compaction_usage == [{"prompt_tokens": 7}]
     assert markers(session)[0]["summary"] == "Short summary."
 
 
@@ -200,8 +200,8 @@ def test_a_reply_that_is_no_summary_falls_back_to_the_transcript(first):
     prefix, transcript = provider.summary_requests()
     assert is_prefix_summary(prefix["messages"]) and is_transcript_summary(transcript["messages"])
     assert result.compacted and markers(session)[0]["summary"] == "Short summary."
-    assert result.compactions[-1] == {"prompt_tokens": 7}  # the tool call's usage is counted before it
-    assert len(result.compactions) == (2 if isinstance(first, str) else 1)
+    assert result.compaction_usage[-1] == {"prompt_tokens": 7}  # the tool call's usage is counted before it
+    assert len(result.compaction_usage) == (2 if isinstance(first, str) else 1)
 
 
 class BackgroundProvider(Provider):
@@ -246,7 +246,7 @@ def test_background_summaries_reuse_the_prefix_and_keep_later_turns(tmp_path, st
         first = background_run(runtime, session, client, "first " * 100, streaming)
         assert provider.started.wait(5) and runtime.has_pending_compaction(session)
         second = background_run(runtime, session, client, "second question", streaming)
-        assert not first.compactions and not second.compactions
+        assert not first.compaction_usage and not second.compaction_usage
         finish_background(runtime, session, provider)
         result = background_run(runtime, session, client, "third question", streaming)
         turn, second_turn, third_turn = provider.turn_requests()
@@ -258,7 +258,7 @@ def test_background_summaries_reuse_the_prefix_and_keep_later_turns(tmp_path, st
         assert "second question" in json.dumps(third_turn["messages"])
         assert "second answer" in json.dumps(third_turn["messages"])
         assert len(transcript) == int(fallback) and all(is_transcript_summary(r["messages"]) for r in transcript)
-        assert result.compacted and result.compactions == ([usage] if fallback else []) + [{"prompt_tokens": 7}]
+        assert result.compacted and result.compaction_usage == ([usage] if fallback else []) + [{"prompt_tokens": 7}]
         assert markers(session)[0]["added"] == 3  # second turn and the third question admitted before collection
         assert not runtime.has_pending_compaction(session)
     finally:
@@ -278,7 +278,7 @@ def test_background_prefix_and_failed_fallback_keep_both_partial_usage_records()
     assert provider.started.wait(5)
     finish_background(runtime, session, provider)
     result = runtime.run("next", session=session, client=client)
-    assert result.compactions == [{"prompt_tokens": 4}, {"prompt_tokens": 5}]
+    assert result.compaction_usage == [{"prompt_tokens": 4}, {"prompt_tokens": 5}]
     assert result.content == "done" and not result.compacted and not markers(session)
     assert not runtime.has_pending_compaction(session)
 
@@ -323,10 +323,10 @@ def test_cancellation_during_a_background_prefix_wait_preserves_both_fallback_re
                 cancel.set()
                 if ready_before_resume:
                     finish_background(runtime, session, provider)
-    assert runtime.has_pending_compaction(session) and stopped.value.run.compactions == []
+    assert runtime.has_pending_compaction(session) and stopped.value.run.compaction_usage == []
     finish_background(runtime, session, provider)
     result = runtime.resume(session, client=client)
-    assert result.compacted and result.compactions == [{"prompt_tokens": 9}, {"prompt_tokens": 7}]
+    assert result.compacted and result.compaction_usage == [{"prompt_tokens": 9}, {"prompt_tokens": 7}]
     assert not runtime.has_pending_compaction(session)
 
 
@@ -350,11 +350,11 @@ def test_a_failed_store_retries_a_background_prefix_without_repeating_either_req
     session.fail = True
     with pytest.raises(OSError, match="storage unavailable") as stopped:
         runtime.run("next", session=session, client=client)
-    assert stopped.value.run.compactions == [{"prompt_tokens": 9}, {"prompt_tokens": 7}]
+    assert stopped.value.run.compaction_usage == [{"prompt_tokens": 9}, {"prompt_tokens": 7}]
     assert runtime.has_pending_compaction(session)
     session.fail = False
     result = runtime.resume(session, client=client)
-    assert result.compacted and result.compactions == []
+    assert result.compacted and result.compaction_usage == []
     assert len(provider.summary_requests()) == 2 and len(markers(session)) == 1
 
 

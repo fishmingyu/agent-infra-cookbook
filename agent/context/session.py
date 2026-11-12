@@ -20,10 +20,18 @@ import sqlite3
 from tempfile import NamedTemporaryFile
 from typing import Callable
 
-from agent.messages import check_tool_calls, is_request
+from agent.messages import CONFIGURATION_ROLES, check_tool_calls, conversation_items, is_request
+from agent.context.configuration import SnapshotStore, check_context, check_record, snapshot_id
 from agent.context.publication import CompactionPublications, check_compaction_receipt
 
 RATIO_LIMITS = (0.5, 2.0)  # how far reported tokens may move an estimate
+
+
+def check_snapshots(session, items: list[dict]) -> None:
+    """Require context records to reference existing, intact snapshots before accepting stored history."""
+    for item in items:
+        if item.get("role") == "context":
+            check_context(session.get_snapshot(item["tools"]), session.get_snapshot(item["prompt"]))
 
 
 class Session(ABC):
@@ -66,6 +74,25 @@ class Session(ABC):
         not raise, since that costs only an estimate later. By default it lasts as long as this object."""
         self._context_report = report
 
+    def get_log(self) -> list[dict]:
+        """Full typed log including request configuration; legacy backends return their conversation."""
+        return self.get_items()
+
+    def put_snapshot(self, value) -> str:
+        """Store immutable JSON configuration; backends must persist it with their session format."""
+        digest = snapshot_id(value)
+        if not hasattr(self, "_configuration_snapshots"):
+            self._configuration_snapshots = {}
+        self._configuration_snapshots[digest] = json.loads(json.dumps(value, allow_nan=False))
+        return digest
+
+    def get_snapshot(self, digest: str):
+        """Read immutable JSON configuration; missing or altered content raises ValueError."""
+        snapshots = getattr(self, "_configuration_snapshots", {})
+        if digest not in snapshots or snapshot_id(snapshots[digest]) != digest:
+            raise ValueError(f"missing or altered configuration snapshot: {digest}")
+        return deepcopy(snapshots[digest])
+
 
 class JSONSession(Session):
     """Messages in memory; nothing reaches disk until `save()`."""
@@ -75,26 +102,37 @@ class JSONSession(Session):
         self._context_report: dict | None = None
 
     def get_items(self) -> list[dict]:
+        return conversation_items(self.get_log())
+
+    def get_log(self) -> list[dict]:
         return deepcopy(self._messages)
 
     def add_items(self, items: list[dict]) -> None:
         # The JSON round trip copies the batch and rejects what save() could not write.
         batch = json.loads(json.dumps(items, allow_nan=False))
-        _validate_batch(batch, empty=not self._messages, history=lambda: self._messages)
+        empty = not any(item["role"] not in CONFIGURATION_ROLES for item in self._messages)
+        _validate_batch(batch, empty=empty, history=lambda: self._messages)
+        check_snapshots(self, batch)
         self._messages.extend(batch)
 
     def pop_item(self) -> dict | None:
+        while self._messages and self._messages[-1].get("role") in CONFIGURATION_ROLES:
+            self._messages.pop()
         return self._messages.pop() if self._messages else None
 
     def clear(self) -> None:
         self._messages = []
         self._context_report = None
+        self._configuration_snapshots = {}
 
     def save(self, path: str | Path) -> None:
         """Explicitly save full history; failed writes leave the old file intact."""
         path = Path(path)
         report = self.get_context_report()
         report = {"context_report": report} if report is not None else {}
+        snapshots = getattr(self, "_configuration_snapshots", {})
+        if snapshots:
+            report["snapshots"] = snapshots
         text = json.dumps({"version": 1, "messages": self._messages, **report},
                           ensure_ascii=False, allow_nan=False, indent=2) + "\n"
         temporary = None
@@ -118,6 +156,14 @@ class JSONSession(Session):
         validate_history(messages)
         session = cls()
         session._messages = messages
+        snapshots = data.get("snapshots", {})
+        if not isinstance(snapshots, dict) or any(snapshot_id(value) != key for key, value in snapshots.items()):
+            raise ValueError("invalid configuration snapshots")
+        session._configuration_snapshots = snapshots
+        for item in messages:
+            if item.get("role") == "context":
+                session.get_snapshot(item["tools"])
+                session.get_snapshot(item["prompt"])
         session._context_report = checked_report(data.get("context_report"))
         return session
 
@@ -141,43 +187,64 @@ class SQLiteSession(Session):
                     "session_id TEXT NOT NULL, message TEXT NOT NULL)")
                 self._connection.execute(
                     "CREATE INDEX IF NOT EXISTS messages_by_session ON messages (session_id, id)")
-            validate_history(self.get_items())
+            validate_history(self.get_log())
+            check_snapshots(self, self.get_log())
         except BaseException:
             self._connection.close()
             raise
 
     def get_items(self) -> list[dict]:
+        return conversation_items(self.get_log())
+
+    def get_log(self) -> list[dict]:
         rows = self._connection.execute(
             "SELECT message FROM messages WHERE session_id = ? ORDER BY id", (self.session_id,))
         return [json.loads(text, parse_constant=_invalid_number) for (text,) in rows]
+
+    def put_snapshot(self, value) -> str:
+        with self._connection:
+            return SnapshotStore(self._connection, self.session_id).put(value)
+
+    def get_snapshot(self, digest: str):
+        return SnapshotStore(self._connection, self.session_id).get(digest)
 
     def add_items(self, items: list[dict]) -> None:
         # Serialize and check first: a rejected batch leaves the database untouched.
         rows = [(self.session_id, json.dumps(item, ensure_ascii=False, allow_nan=False))
                 for item in items]
         _validate_batch([json.loads(text) for _, text in rows], empty=self._is_empty(), history=self.get_items)
+        check_snapshots(self, [json.loads(text) for _, text in rows])
         with self._connection:
             self._connection.executemany(
                 "INSERT INTO messages (session_id, message) VALUES (?, ?)", rows)
 
     def pop_item(self) -> dict | None:
         with self._connection:
-            row = self._connection.execute(
-                "SELECT id, message FROM messages WHERE session_id = ? ORDER BY id DESC LIMIT 1",
-                (self.session_id,)).fetchone()
-            if row is None:
-                return None
-            self._connection.execute("DELETE FROM messages WHERE id = ?", (row[0],))
-        return json.loads(row[1], parse_constant=_invalid_number)
+            while True:
+                row = self._connection.execute(
+                    "SELECT id, message FROM messages WHERE session_id = ? ORDER BY id DESC LIMIT 1",
+                    (self.session_id,)).fetchone()
+                if row is None:
+                    return None
+                self._connection.execute("DELETE FROM messages WHERE id = ?", (row[0],))
+                item = json.loads(row[1], parse_constant=_invalid_number)
+                if item.get("role") not in CONFIGURATION_ROLES:
+                    return item
 
     def conversations(self) -> list[tuple[str, int, dict]]:
         """Every conversation in this database as (session_id, message count, first message),
         the most recently written first."""
-        rows = self._connection.execute(
-            "SELECT counts.session_id, counts.n, messages.message FROM (SELECT session_id, COUNT(*) AS n, "
-            "MIN(id) AS first, MAX(id) AS last FROM messages GROUP BY session_id) AS counts "
-            "JOIN messages ON messages.id = counts.first ORDER BY counts.last DESC")
-        return [(id, count, json.loads(text, parse_constant=_invalid_number)) for id, count, text in rows]
+        groups = {}
+        for identity, sequence, text in self._connection.execute(
+                "SELECT session_id, id, message FROM messages ORDER BY id"):
+            item = json.loads(text, parse_constant=_invalid_number)
+            if item.get("role") in CONFIGURATION_ROLES:
+                continue
+            group = groups.setdefault(identity, [0, item, sequence])
+            group[0] += 1
+            group[2] = sequence
+        return [(identity, count, first) for identity, (count, first, _) in
+                sorted(groups.items(), key=lambda row: row[1][2], reverse=True)]
 
     def compaction_identity(self) -> dict:
         """Allocate/read persistent source identity for summary jobs; change no conversation history."""
@@ -209,8 +276,9 @@ class SQLiteSession(Session):
                                  history=self.get_items, append=append, validate=validate_history)
 
     def _is_empty(self) -> bool:
-        return self._connection.execute(
-            "SELECT 1 FROM messages WHERE session_id = ? LIMIT 1", (self.session_id,)).fetchone() is None
+        rows = self._connection.execute("SELECT message FROM messages WHERE session_id=? ORDER BY id",
+                                        (self.session_id,))
+        return not any(json.loads(text)["role"] not in CONFIGURATION_ROLES for (text,) in rows)
 
     def clear(self) -> None:
         with self._connection:
@@ -275,7 +343,8 @@ def checked_report(report: object) -> dict | None:
 
 
 def _has_marker(batch: list[dict]) -> bool:
-    return any(isinstance(item, dict) and item.get("role") in ("compaction", "branch_summary", "input")
+    roles = ("compaction", "branch_summary", "input", *CONFIGURATION_ROLES)
+    return any(isinstance(item, dict) and item.get("role") in roles
                for item in batch)
 
 
@@ -308,10 +377,16 @@ def validate_history(messages, *, first: bool = True) -> None:
     roles: list[str] = []  # roles of the non-marker messages so far
     for index, message in enumerate(messages):
         if not isinstance(message, dict) or message.get("role") not in ("user", "assistant", "tool", "notice",
-                                                                         "compaction", "branch_summary", "input"):
+                                                                         "compaction", "branch_summary", "input",
+                                                                         *CONFIGURATION_ROLES):
             raise ValueError("session messages require user, assistant, tool, notice, "
                              "compaction, branch_summary or input roles")
         role = message["role"]
+        if role in CONFIGURATION_ROLES:
+            if pending:
+                raise ValueError("configuration cannot split a tool batch")
+            check_record(message)
+            continue
         if role == "compaction":
             _validate_marker(message, roles, first=first, pending=bool(pending))
             continue
@@ -325,7 +400,7 @@ def validate_history(messages, *, first: bool = True) -> None:
             raise ValueError("message content must be text or a list of parts; only assistants may omit it")
         if role == "notice" and not isinstance(content, str):
             raise ValueError("a notice must be text")
-        if first and index == 0 and not is_request(message):
+        if first and len(roles) == 1 and not is_request(message):
             raise ValueError("session must start with a user message")
         if pending and role != "tool":
             raise ValueError("tool calls must be followed by all their results")

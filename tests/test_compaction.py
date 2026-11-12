@@ -307,7 +307,7 @@ def test_post_run_compaction_can_be_disabled_without_disabling_pre_request_compa
         result = getattr(agent, method)("next", **options)
     if streaming:
         result = list(result)[-1]["result"]
-    assert len(summaries) == 1 and result.compactions == [summary_usage]
+    assert len(summaries) == 1 and result.compaction_usage == [summary_usage]
     assert result.compacted and result.usage == [final_usage]
     assert session.get_items()[-1]["content"] == "Answer. " * 100
 
@@ -338,7 +338,7 @@ def test_the_summary_request_is_accounted_for(summary_finish, stored):
         return reply("answer", usage={"prompt_tokens": 900, "completion_tokens": 50})
     result = Agent(model="m", context_window=1000).run("task " * 400, session=JSONSession(), client=ScriptedClient(respond))
     assert result.compacted is stored
-    assert result.compactions[-1] == summary_usage  # paid for even when the summary is not kept
+    assert result.compaction_usage[-1] == summary_usage  # paid for even when the summary is not kept
     assert result.usage == [{"prompt_tokens": 900, "completion_tokens": 50}]
 
 
@@ -361,7 +361,7 @@ def test_auto_summary_does_not_inherit_task_parameters():
 
 def test_no_compaction_usage_without_a_summary_request():
     respond, _ = scripted(["answer"], usage={"prompt_tokens": 10})
-    assert Agent(model="m", context_window=1000).run("task", session=JSONSession(), client=ScriptedClient(respond)).compactions == []
+    assert Agent(model="m", context_window=1000).run("task", session=JSONSession(), client=ScriptedClient(respond)).compaction_usage == []
 
 
 def test_failed_summary_keeps_history_and_the_answer():
@@ -645,7 +645,7 @@ def test_a_growing_turn_is_compacted_between_batches_and_continues():
     assert any("w" * 900 in (m.get("content") or "") for m in before)
     assert "Read a and b." in after[0]["content"] and after[1] == {"role": "user", "content": "read a, b and c"}
     assert after[2]["tool_calls"][0]["id"] == "c"  # the latest batch, kept from its assistant message
-    assert result.compacted and result.compactions == [{"prompt_tokens": 300, "completion_tokens": 20}]
+    assert result.compacted and result.compaction_usage == [{"prompt_tokens": 300, "completion_tokens": 20}]
     assert result.usage[-1] == {"prompt_tokens": 500, "completion_tokens": 5}  # summaries are not model turns
     stored = [m["role"] for m in session.get_items()]
     assert stored.count("tool") == 3 and "compaction" in stored  # nothing was deleted
@@ -686,7 +686,7 @@ def test_failed_windows_are_remembered_when_the_router_returns_to_a_model(monkey
 
     result = reading_agent(compact_at=0.1).run("next", session=session, client=ScriptedClient(respond, windows=lambda model, **kw: windows[model]))
     assert result.content == "done" and summaries == [1, 1]  # 1000 and 1200; not 1000 again
-    assert result.compactions == [{"cost": 0.25}, {"cost": 0.25}] and not result.compacted
+    assert result.compaction_usage == [{"cost": 0.25}, {"cost": 0.25}] and not result.compacted
 
 
 def test_nothing_to_compact_yet_does_not_stop_later_compaction():
@@ -804,7 +804,7 @@ def test_no_summary_when_fixed_context_leaves_no_room(method):
             else:
                 for event in agent.run_stream("next", session=session, client=ScriptedClient(respond)):
                     events.append(event)
-        assert caught.value.run.compactions == [] and events == []
+        assert caught.value.run.compaction_usage == [] and events == []
         assert session.get_items() == [*original, {"role": "user", "content": "next"}]
 
 
@@ -819,7 +819,7 @@ def test_a_failed_summary_still_counts_its_known_cost():
     session = JSONSession()
     session.add_items([{"role": "user", "content": "old " * 300}, {"role": "assistant", "content": "ok " * 300}])
     result = Agent(model="m", compact_at=0.5, context_window=1000).run("next", session=session, client=ScriptedClient(respond))
-    assert result.compactions == [{"prompt_tokens": 100, "completion_tokens": 50, "cost": 0.25}]
+    assert result.compaction_usage == [{"prompt_tokens": 100, "completion_tokens": 50, "cost": 0.25}]
     assert not result.compacted
 
 
@@ -838,7 +838,7 @@ def test_a_failed_run_still_reports_the_summaries_it_paid_for(failure, streaming
             list(agent.run_stream("next", session=session, client=ScriptedClient(respond, stream=as_stream(respond))))
         else:
             agent.run("next", session=session, client=ScriptedClient(respond))
-    assert caught.value.run.compactions == [{"prompt_tokens": 400, "completion_tokens": 5}]
+    assert caught.value.run.compaction_usage == [{"prompt_tokens": 400, "completion_tokens": 5}]
 
 
 @pytest.mark.parametrize("streaming", [False, True])
@@ -863,7 +863,7 @@ def test_an_interrupted_post_run_summary_keeps_completed_history_and_usage(strea
             agent.run("next", session=session, client=ScriptedClient(respond))
     assert len(summaries) == 2  # a successful summary before the answer, then an interrupted one after it
     assert caught.value.run.usage == [final_usage]
-    assert caught.value.run.compactions == [summary_usage]
+    assert caught.value.run.compaction_usage == [summary_usage]
     stored = session.get_items()
     assert stored[-1] == {"role": "assistant", "content": "Answer. " * 100}
     assert caught.value.run.messages == [item for item in stored if item["role"] != "compaction"]
@@ -873,8 +873,11 @@ def test_an_interrupted_post_run_summary_keeps_completed_history_and_usage(strea
     ({"compact_at": 0.8}, None),                  # a fresh task: nothing to store a summary in
     ({"compact_at": None}, JSONSession()),        # automatic compaction is off
 ])
-def test_no_window_lookup_without_automatic_compaction(options, session, monkeypatch):
-    Agent(model="m", **options).run("task", session=session, client=ScriptedClient(lambda **kw: reply("ok"), windows=lambda *a, **k: pytest.fail("no lookup needed")))
+def test_selected_limits_are_resolved_even_without_automatic_compaction(options, session, monkeypatch):
+    looked_up = []
+    client = ScriptedClient(lambda **kw: reply("ok"), windows=lambda model: looked_up.append(model))
+    assert Agent(model="m", **options).run("task", session=session, client=client).content == "ok"
+    assert looked_up == ["m"]
 
 
 def test_an_unknown_window_sends_the_request_unchanged():
@@ -919,7 +922,7 @@ def test_a_tool_loop_that_would_overflow_is_compacted_in_time():
     session = JSONSession()
     result = reading_agent(compact_at=0.8, context_window=1000).run("read six pages", session=session, client=ScriptedClient(respond))
     assert result.content == "done" and refused == []
-    assert summaries and result.compacted and len(result.compactions) == len(summaries)
+    assert summaries and result.compacted and len(result.compaction_usage) == len(summaries)
     assert [m["role"] for m in session.get_items()].count("tool") == 6  # every page is still stored
 
 
@@ -948,7 +951,7 @@ def test_a_request_refused_as_too_large_is_compacted_and_sent_once_more(streamin
     else:
         result = agent.run("read six pages", session=session, client=client)
     assert result.content == "done" and refused and summaries  # refused, compacted at the reported window, resent
-    assert result.compacted and len(result.compactions) == len(summaries)
+    assert result.compacted and len(result.compaction_usage) == len(summaries)
     assert [m["role"] for m in session.get_items()].count("tool") == 6  # nothing was lost or repeated
 
 
@@ -968,7 +971,7 @@ def test_a_request_still_too_large_after_compacting_stops_the_run():
     with pytest.raises(ContextLimitExceeded) as caught:
         Agent(model="m", context_window=100_000).run("next", session=session, client=ScriptedClient(respond))
     assert len(sent) == 2  # sent once more after compacting, then the error stops the run
-    assert caught.value.run.compacted and len(caught.value.run.compactions) == 1
+    assert caught.value.run.compacted and len(caught.value.run.compaction_usage) == 1
 
 
 def routed_provider(window_tokens, pages, model="x/small"):
@@ -1124,7 +1127,7 @@ def test_deferred_schemas_do_not_trigger_compaction_before_the_discovery_hook(an
     agent = Agent(model='offline', tools=catalog.tools(), hooks=[catalog.hook()], context_window=4000,
                   compact_at=0.8, client=ScriptedClient(chat))
     result = agent.run('Next', session=answered, compact_after_run=False)
-    assert result.compacted is False and result.compactions == []
+    assert result.compacted is False and result.compaction_usage == []
     assert [len(request['tools']) for request in requests] == [2, 3, 3]
 
 

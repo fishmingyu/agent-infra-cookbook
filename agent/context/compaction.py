@@ -29,7 +29,8 @@ import json
 from typing import Callable
 
 from agent.model.extract import content_text, extract_response
-from agent.messages import is_request, model_messages, truncate_middle
+from agent.messages import (BYTES_PER_TOKEN, conversation_items, estimate_tokens, is_request,
+                            json_size as _json_size, model_messages, truncate_middle)
 
 SUMMARY_PROMPT = """You are compacting a conversation so that it can continue within a limited context window.
 Write a handoff summary for the assistant that will continue it. Include:
@@ -52,7 +53,6 @@ SUMMARY_PREFIX = ("The earlier part of this conversation was summarized to save 
                   "The messages after the summary can include the current request "
                   "and its latest steps. Build on the work already done and avoid repeating it.")
 
-BYTES_PER_TOKEN = 3  # approximate UTF-8 bytes per token
 KEEP_TOKENS = 20_000
 KEEP_SHARE = 0.25
 REQUEST_TOKENS = 20_000
@@ -61,16 +61,6 @@ TRANSCRIPT_TOOL_CHARS = 2000
 SUMMARY_MAX_TOKENS = 8192
 MIN_KEPT_TOKENS = 256  # shortened below this, a message says too little to keep in a summary request
 CUT_MARKER_BYTES = 64  # room for the marker truncate_middle adds
-
-
-def estimate_tokens(messages: list[dict]) -> int:
-    """Estimate tokens from the UTF-8 size of the messages' JSON."""
-    size = sum(_json_size(message) for message in messages)
-    return -(-size // BYTES_PER_TOKEN)
-
-
-def _json_size(value) -> int:
-    return len(json.dumps(value, ensure_ascii=False).encode("utf-8", errors="backslashreplace"))
 
 
 def budgets(window: int | None) -> tuple[int, int]:
@@ -88,6 +78,7 @@ def model_view(items: list[dict], window: int | None = None) -> list[dict]:
 
 def _view(items: list[dict], window: int | None) -> tuple[list[dict], int]:
     """The view, and how many of its leading messages were built from the marker rather than stored."""
+    items = conversation_items(items)
     last = max((i for i, item in enumerate(items) if item["role"] == "compaction"), default=None)
     if last is None:
         return items, 0
@@ -174,7 +165,7 @@ def transcript(messages: list[dict]) -> str:
     characters: they are usually the largest part, and the summary needs their gist.
     """
     lines = []
-    for message in messages:
+    for message in conversation_items(messages):
         role = message["role"]
         text = content_text(message.get("content"))
         if text:
@@ -250,7 +241,8 @@ def plan_compaction(items: list[dict], window: int | None = None, *,
     caller's reported tokens per estimated token; the keep budgets stay in estimates.
     """
     view, synthetic = _view(items, window)
-    last = next((item for item in reversed(items) if item['role'] not in ('compaction', 'branch_summary')), None)
+    last = next((item for item in reversed(conversation_items(items))
+                 if item['role'] not in ('compaction', 'branch_summary')), None)
     answered = last is not None and last['role'] == 'assistant' and not last.get('tool_calls')
     split = split_point(view, synthetic, window, answered=answered)
     if split == 0:

@@ -414,7 +414,7 @@ processes. `TokenLedger` instead owns a persistent scope shared by explicitly
 bound clients. The model layer's `on_attempt` callback admits each physical
 dispatch, including retries, without importing budget policy. Raw request
 messages and keys do not enter the ledger. Summary usage is charged when its
-request finishes, independently of later collection into `Run.compactions`.
+request finishes, independently of later collection into `Run.compaction_usage`.
 Native decision clients bind the same observer explicitly. Complete raw usage
 is recorded before answer validation or post-I/O cancellation; a malformed
 answer does not erase token use. A truncated HTTP error excerpt cannot establish
@@ -526,3 +526,28 @@ prefix/fallback plans and preserves later notices or a newer marker. Actual Run
 metrics remain invocation-local; its audit exposes the durable logical position.
 Child activations leave idle follow-ups queued for a new `ChildJournal.send`
 input, preserving one conversation answer and outcome per accepted input.
+
+### Request ownership and session configuration
+
+The [ordered pipeline](reference/request-pipeline.md) assigns each decision one
+owner. The loop selects a route before preparation and invokes extension roles;
+context control owns compaction and the final calibrated input estimate. Checks
+observe immutable final requests. Extension allow sets intersect after all
+contributions and legacy hooks. Rebuilding applies transforms to the new prepared
+view, while retaining the same route and ordered prompt/tool contributions.
+
+Extension implementations are registered once; mutable extension state belongs
+to `Run.extension_state`. Only an extension's owned tool may queue a namespaced
+state action. The runtime publishes whole replacement states with the complete
+tool batch in one session transaction. Tool journals retain unpublished state
+alongside a saved result so restarting does not lose an activation or rerun a
+known effect. Traces observe dispatches and committed changes.
+
+The context layer owns typed configuration records and immutable snapshots.
+`get_log()` is authoritative history; `get_items()` and `model_messages()` are
+conversation projections. Compaction never removes model, context, extension or
+state records. Runtime restoration precedes control validation. Control records
+reference session configuration and retain frozen paid/pending request positions;
+they do not independently own the system prompt or tool catalog. Extension set
+changes during unfinished work stop for reconciliation, version changes require
+migration, and removing a security extension needs an explicit host callback.

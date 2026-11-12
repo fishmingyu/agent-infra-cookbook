@@ -35,7 +35,7 @@ from agent.tools.shell.command import command_tool
 from agent.tools.shell.sandbox import Policy, Sandbox, choose
 from agent.tools.web import BlockedAddressError, get_json, get_text, private_addresses_allowed
 from agent.context import JSONSession, Session, SQLiteSession
-from agent.loop import Hook, Request, Run, run_agent, stream_agent
+from agent.loop import Extension, ExtensionView, RequestView, Hook, Request, RouteView, Run, run_agent, stream_agent
 from agent.runtime import Agent, AgentResult
 
 __all__ = [
@@ -53,6 +53,8 @@ __all__ = [
     "ConfigError",
     "ContextLimitExceeded",
     "DEFAULT_MODEL",
+    "Extension",
+    "ExtensionView",
     "ExtractionError",
     "Hook",
     "InternalServerError",
@@ -62,6 +64,8 @@ __all__ = [
     "Policy",
     "RateLimitError",
     "Request",
+    "RequestView",
+    "RouteView",
     "Run",
     "SQLiteSession",
     "Sandbox",

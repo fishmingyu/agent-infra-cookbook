@@ -105,7 +105,7 @@ questions, a 14-lesson core route (a live introduction and 13 questions) and 11 
 | [5. Evaluation](docs/phase5-evaluation.md) | Versioned tasks, repeated trials, pass rates and usage | `09_eval` |
 | [5. Subagents](docs/phase5-subagents.md) | Background delegation; persistent child/input identity, activation outcomes and parent delivery | `10_subagents`, `32_durable_children` |
 | [5. MCP client](docs/phase5-mcp.md) | MCP connections, lifecycle and on-demand tool-schema loading | `11_mcp`, `25_mcp_discovery` |
-| [6. Context engineering](docs/phase6-context-engineering.md) | Hooks that shape each request and tool call from the run's context; structured output; long-term memory | `12_context`, `13_output`, `14_memory` |
+| [6. Context engineering](docs/phase6-context-engineering.md) | Route before assembly, compact before final checks, and restore typed extension state; hooks, output and memory | `12_context`, `13_output`, `14_memory`, `48_request_pipeline` |
 | [7. Asynchronous tools](docs/phase7-async-tools.md) | Background execution, first-completion waiting and request-boundary result delivery | `15_async_tools` |
 | [8. Durable execution](docs/phase8-durable.md) | Journal tools, retain owned descendants, preserve model/context decisions, wait for tasks and publish source-bound summaries | `16_durable`, `31_task_phases`, `38_interactive_inputs`, `39_child_tree`, `41_model_steps`, `43_phase_scheduler`, `44_compaction_jobs`, `45_automatic_summaries`, `46_dependency_waits` |
 | [9. Skills & discovery](docs/phase9-skills.md) | Discover relevant context on demand, then intersect it with current authority. | `17_skills` |

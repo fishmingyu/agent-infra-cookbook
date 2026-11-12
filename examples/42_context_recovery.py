@@ -68,7 +68,7 @@ def demo(path, on_stage=None):
     result = models.activate_child(children, child, target='offline fixture', policy_version='report-v1')
     stage('resume')
     return {'answer': result['answer'], 'calls': calls, 'reads': reads, 'spent': ledger.snapshot()['spent'],
-            'summary_usage': sum(item['total_tokens'] for item in result['compactions']),
+            'summary_usage': sum(item['total_tokens'] for item in result['compaction_usage']),
             'generation_usage': sum(item['total_tokens'] for item in result['usage'])}
 
 

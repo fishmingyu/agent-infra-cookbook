@@ -15,6 +15,7 @@ from uuid import uuid4
 import json
 import sqlite3
 
+from agent.context.configuration import latest
 from agent.context.compaction import (CompactionPlan, capped_plan, estimate_tokens, marker_from_summary,
                                       plan_compaction, summary_output_limit)
 from agent.context.session import RATIO_LIMITS, validate_history
@@ -49,6 +50,15 @@ def _read(text):
     def invalid(value):
         raise ValueError('non-finite summary response value')
     return json.loads(text, object_pairs_hook=unique, parse_constant=invalid)
+
+
+def _configured_summary(spec, stage, marker):
+    if marker is None:
+        return None
+    # Old jobs remain byte-for-byte compatible; new jobs carry configuration provenance.
+    if 'context' not in spec['options']:
+        return marker
+    return {**marker, 'context': spec['options']['context'], 'summary_model': spec['bodies'][stage]['model']}
 
 
 class _FrozenRequest(Hook):
@@ -199,6 +209,7 @@ class CompactionJobs:
             reply = extract_response(response['payload'])
             marker, _ = marker_from_summary(spec['snapshot'], CompactionPlan(**spec['plan']),
                                             response['payload'], spec['window'])
+            marker = _configured_summary(spec, stage, marker)
             if reply['tool_calls'] or marker is None or marker != artifact.get('marker'):
                 raise ValueError('summary artifact is not a usable owned summary')
         if task['phase'] == 'publish' and state.get('artifact') is None:
@@ -282,6 +293,8 @@ class CompactionJobs:
             options['freeze_digest'] = _digest(frozen)
             options['runtime_owner'] = deepcopy(frozen['owner'])
         summary_output_limit(params)
+        if hasattr(source, 'get_log'):
+            options['context'] = latest(source.get_log(), 'context')
         with self._tasks() as tasks:
             try:
                 existing = self._check(tasks.get(job))
@@ -433,6 +446,7 @@ class CompactionJobs:
             if partial is not None and partial.get('usage') is not None:
                 report['reported_usage'] = partial['usage']
             report['error'] = {'type': type(error).__name__, 'message': str(error)}
+        marker = _configured_summary(spec, stage, marker)
         state['reports'].append(report)
         if marker is not None:
             state['artifact'] = {'stage': stage, 'response_id': response['id'], 'marker': marker,

@@ -275,3 +275,18 @@ For [background tools](phase7-async-tools.md), `after_tool` processes the dispat
 receipt. Later completion redaction belongs to `AsyncTools.filter_result`, before
 completion content is retained or delivered. A pending function cannot modify an
 in-flight request or bypass the request's tool guard and approval policy.
+
+## Decide, assemble, then check
+
+The [request pipeline](reference/request-pipeline.md) puts model selection before
+context preparation. Run [example 48](../examples/48_request_pipeline.py): the
+first request discovers `read_calendar`, the complete tool batch commits its
+activation, and the second request offers it. Reopening the saved session keeps
+that activation even when its discovery messages are no longer in the model view.
+
+Register `Memory`, `Catalog`, `Capabilities`, `Budget` and `Trace` once in
+`Agent(extensions=[...])`. Prompt/tool contributions precede compaction, permission
+sets intersect, transforms rebuild from the compacted view, and budget checks
+read the final calibrated size. `route` chooses the model once for that request;
+`summary_model` chooses transcript summaries. Existing hooks remain compatible,
+with a deprecation warning for changing the model during request mutation.

@@ -140,7 +140,7 @@ def test_failure_before_first_response_retains_user_for_resume():
     with pytest.raises(RateLimitError):
         Agent(system_prompt="Old instructions").run("Task", session=session, client=ScriptedClient(fail))
     def finish(messages, **kwargs):
-        assert messages == [{"role": "system", "content": "New instructions"},
+        assert messages == [{"role": "system", "content": "Old instructions"},
                             {"role": "user", "content": "Task"}]
         return reply("done")
     Agent(system_prompt="New instructions").resume(session, client=ScriptedClient(finish))
@@ -158,7 +158,10 @@ def test_save_load_preserves_unicode_parts_and_opaque_metadata(arithmetic, tmp_p
     restored = JSONSession.load(path)
     assert restored.get_items() == session.get_items()
     assert "\u8ba1\u7b97" in path.read_text(encoding="utf-8")
-    assert json.loads(path.read_text()) == {"version": 1, "messages": session.get_items()}
+    saved = json.loads(path.read_text())
+    assert saved['version'] == 1 and saved['messages'] == session.get_log()
+    assert len(saved['snapshots']) == 2
+    assert restored.get_log() == session.get_log()
     agent.run("Another task", session=restored, client=ScriptedClient(lambda **kw: reply("done")))
     assert len(restored.get_items()) == len(session.get_items()) + 2
 

@@ -66,10 +66,10 @@ def test_cold_transcript_fallback_reuses_known_output_without_resending_the_pref
         activate(models, children, child)
     assert calls == ['generation'] * 3 + ['prefix', 'transcript']
     assert effects == ['a', 'b', 'c']
-    assert caught.value.run.compactions == [{'prompt_tokens': 5, 'completion_tokens': 5, 'total_tokens': 10}]
+    assert caught.value.run.compaction_usage == [{'prompt_tokens': 5, 'completion_tokens': 5, 'total_tokens': 10}]
     control = models.controls(children, child)[-1]
     assert control['state']['summary']['stage'] == 'transcript'
-    assert control['state']['summary']['past_usage'] == caught.value.run.compactions
+    assert control['state']['summary']['past_usage'] == caught.value.run.compaction_usage
     restart(models, children, child)
     children, responses, models, ledger = install(tmp_path, calls, effects)
     result = activate(models, children, child)
@@ -77,7 +77,7 @@ def test_cold_transcript_fallback_reuses_known_output_without_resending_the_pref
     assert calls == ['generation'] * 3 + ['prefix', 'transcript', 'generation']
     assert effects == ['a', 'b', 'c'] and ledger.snapshot()['spent'] == 66_065
     assert len(models.steps(children, child)) == len(responses.attempts()) == 6
-    assert result['compactions'] == [{'prompt_tokens': 10, 'completion_tokens': 5, 'total_tokens': 15}]
+    assert result['compaction_usage'] == [{'prompt_tokens': 10, 'completion_tokens': 5, 'total_tokens': 15}]
     assert result['turns'] == 1 and result['usage'] == [
         {'prompt_tokens': 20_005, 'completion_tokens': 5, 'total_tokens': 20_010}]
 
@@ -223,7 +223,7 @@ def test_a_newer_committed_marker_supersedes_the_frozen_summary_without_replayin
     assert result['status'] == 'completed' and manual_calls == ['manual']
     markers = [item for item in result['messages'] if item['role'] == 'compaction']
     assert len(markers) == 1 and markers[0]['summary'] == 'The newer host summary.'
-    assert result['compactions'] == [] and calls.count('prefix') == calls.count('transcript') == 1
+    assert result['compaction_usage'] == [] and calls.count('prefix') == calls.count('transcript') == 1
 
 
 def test_changed_provider_window_is_rechecked_before_restoring_a_saved_control_decision(tmp_path):
@@ -587,7 +587,7 @@ def test_cold_overflow_summary_preserves_the_original_turn_request_and_failure(t
     if not helpful:
         assert result['status'] == 'failed' and 'ContextLimitExceeded' in result['error']
         assert calls == ['generation', 'generation', 'summary'] and len(responses.attempts()) == 3
-        assert result['usage'] == [] and result['compactions'] == [{'total_tokens': 7}]
+        assert result['usage'] == [] and result['compaction_usage'] == [{'total_tokens': 7}]
         [error] = errors
         assert (error.requested, error.window) == (1500, 1000)
         assert isinstance(error.__cause__, APIStatusError) and error.__cause__.status == 400
@@ -597,7 +597,7 @@ def test_cold_overflow_summary_preserves_the_original_turn_request_and_failure(t
     assert result['status'] == 'completed' and result['answer'] == 'Recovered answer.'
     assert calls == ['generation', 'generation', 'summary', 'generation']
     assert len(responses.attempts()) == 4 and result['turns'] == 1
-    assert result['compactions'] == [{'total_tokens': 7}] and result['usage'] == [{'total_tokens': 7}]
+    assert result['compaction_usage'] == [{'total_tokens': 7}] and result['usage'] == [{'total_tokens': 7}]
     assert models.controls(children, child)[-1]['state']['logical_turn'] == 1
 
 

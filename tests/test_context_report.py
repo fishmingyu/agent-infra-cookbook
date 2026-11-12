@@ -771,7 +771,7 @@ def test_budget_ignores_a_summary_that_reported_no_usage():
     session.add_items([{"role": "user", "content": "old " * 900}, {"role": "assistant", "content": "ok"}])
     result = Agent(model="m", tools=[], system_prompt="", context_window=1000, compact_at=0.5,
                    hooks=[Budget(10**6)]).run("now", session=session, client=ScriptedClient(respond))
-    assert result.content == "ok" and result.compactions and not any(result.compactions)
+    assert result.content == "ok" and result.compaction_usage and not any(result.compaction_usage)
 
 
 def test_a_retry_with_no_known_window_starts_from_a_whole_estimate():

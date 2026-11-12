@@ -89,7 +89,7 @@ def test_owned_child_runs_background_work_even_though_its_after_run_flag_is_fals
                    for step in models.steps(children, child))
         assert len(jobs.jobs()) == 1 and jobs.jobs()[0]['result']['status'] == 'published'
         assert 'Short summary.' in json.dumps(calls[-1]['body']['messages'])
-        assert children.outcomes(child)[0]['compactions'] == [SUMMARY_USAGE]
+        assert children.outcomes(child)[0]['compaction_usage'] == [SUMMARY_USAGE]
 
 
 def test_checked_source_receipt_closes_the_source_to_foreground_control_commit_gap(tmp_path):
@@ -104,7 +104,7 @@ def test_checked_source_receipt_closes_the_source_to_foreground_control_commit_g
         with patch.object(ModelControlCheckpoint, 'save', lost):
             with pytest.raises(sqlite3.OperationalError, match='after source commit') as caught:
                 activate(models, children, child)
-        assert caught.value.run.compactions == [SUMMARY_USAGE] and caught.value.run.compacted
+        assert caught.value.run.compaction_usage == [SUMMARY_USAGE] and caught.value.run.compacted
         assert len(calls) == 5 and jobs.jobs()[0]['status'] == 'completed'
         before = models.controls(children, child)[-1]
         assert before['state']['background_job']['reported'] and before['state']['turn_open']
@@ -116,7 +116,7 @@ def test_checked_source_receipt_closes_the_source_to_foreground_control_commit_g
         outcome = activate(models, children, child)
         assert outcome['status'] == 'completed' and outcome['answer'] == 'All pages checked.'
         assert len(calls) == 6 and len(jobs.jobs()) == 1
-        assert outcome['compactions'] == []
+        assert outcome['compaction_usage'] == []
         assert models.controls(children, child)[-1]['state']['logical_turn'] == 5
         assert models.controls(children, child)[-1]['state']['background_job'] is None
         assert len(models.steps(children, child)) == 5
@@ -171,7 +171,7 @@ def test_the_unhelpful_decision_commits_with_descriptor_clear_and_survives_cold_
         result = activate(models, children, child)
         assert result['status'] == 'completed' and result['answer'] == 'All pages checked.'
         assert len(jobs.jobs()) == 1 and sum(call['kind'] == 'summary' for call in calls) == 1
-        assert result['compactions'] == [] and models.controls(children, child)[-1]['state']['gave_up'] == [50_000]
+        assert result['compaction_usage'] == [] and models.controls(children, child)[-1]['state']['gave_up'] == [50_000]
 
 
 WORKER = r'''

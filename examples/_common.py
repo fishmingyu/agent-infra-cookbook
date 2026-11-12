@@ -34,8 +34,9 @@ def print_agent_result(result, subagents: list[dict] = ()) -> None:
     print("content:       ", result.content)
     print("model turns:   ", result.turns)
     # Model turns, every summary request, then the requests of the subagents reported during the run.
-    children = [usage for child in subagents for usage in (*child["usage"], *child["compactions"])]
-    requests = [*result.usage, *result.compactions, *children]
+    children = [usage for child in subagents for usage in
+                (*child["usage"], *child.get("compaction_usage", child.get("compactions", [])))]
+    requests = [*result.usage, *result.compaction_usage, *children]
     totals = {}
     for field in ("prompt_tokens", "completion_tokens", "cost"):
         values = [(usage or {}).get(field) for usage in requests]

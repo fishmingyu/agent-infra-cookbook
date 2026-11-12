@@ -64,7 +64,7 @@ class _Child:
     error: str | None = None
     turns: int = 0
     usage: list = field(default_factory=list)
-    compactions: list = field(default_factory=list)  # usage of the child's own summary requests
+    compaction_usage: list = field(default_factory=list)  # usage of the child's own summary requests
     messages: list = field(default_factory=list)
     reported: bool = False
     thread: threading.Thread | None = None
@@ -80,7 +80,7 @@ class _Child:
         """What the caller keeps: the report, the task, and the child's turns, usage, summary usage
         and messages, unabridged, including the run's progress when it failed or was cancelled."""
         return {**self.report(), "task": self.task, "turns": self.turns, "usage": list(self.usage),
-                "compactions": list(self.compactions), "messages": list(self.messages)}
+                "compaction_usage": list(self.compaction_usage), "messages": list(self.messages)}
 
 
 class Subagents:
@@ -290,7 +290,7 @@ class Subagents:
             child.status, child.answer, child.error = status, answer, error
             if ran is not None:
                 child.turns = ran.turns
-                child.usage, child.compactions = list(ran.usage), list(ran.compactions)
+                child.usage, child.compaction_usage = list(ran.usage), list(ran.compaction_usage)
                 child.messages = list(ran.messages)
             record = child.record()
         if self.on_finish is not None:

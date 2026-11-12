@@ -76,7 +76,7 @@ def snapshot(children, responses, models, child, *, title, note, calls, reads, b
             'responses': [{'id': response_names[row['id']], 'state': row['state'], 'complete': row['complete']}
                           for row in receipts],
             'outcome': None if latest is None else {
-                key: latest.get(key) for key in ('status', 'answer', 'turns', 'usage', 'compactions')}}
+                key: latest.get(key) for key in ('status', 'answer', 'turns', 'usage', 'compaction_usage')}}
 
 
 def record():

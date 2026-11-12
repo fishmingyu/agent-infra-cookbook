@@ -16,8 +16,10 @@ import sqlite3
 from uuid import uuid4
 
 from agent.context.branch_summary import branch_summary_plan, branch_summary_result
-from agent.context.session import Session, load_context_report, store_context_report, validate_history
+from agent.context.session import Session, check_snapshots, load_context_report, store_context_report, validate_history
+from agent.context.configuration import SnapshotStore
 from agent.errors import APIStatusError, Cancelled, ExtractionError
+from agent.messages import CONFIGURATION_ROLES, conversation_items
 
 
 def _json(value):
@@ -599,14 +601,27 @@ class BranchSession(Session):
     def _adopt(self, branch):
         self.branch_id, self.name = branch['id'], branch['name']
         self.head, self.revision = branch['head'], branch['revision']
+        check_snapshots(self, self.get_log())
 
     def get_items(self):
         """Read the pinned immutable view; a local partial undo remains visible until completed."""
+        return conversation_items(self.get_log())
+
+    def get_log(self):
         with self.journal._connection() as db:
             return [node['item'] for node in self.journal._lineage(db, self.head)]
 
+    def put_snapshot(self, value) -> str:
+        with self.journal._connection(True) as db:
+            return SnapshotStore(db, "branches").put(value)
+
+    def get_snapshot(self, digest: str):
+        with self.journal._connection() as db:
+            return SnapshotStore(db, "branches").get(digest)
+
     def add_items(self, items):
         """Validate and append a whole batch, or leave cursor/history unchanged on any failure."""
+        check_snapshots(self, items)
         with self.journal._connection(True) as db:
             branch = self.journal._current(db, self)
             changed = self.journal._append(db, branch, items)
@@ -642,7 +657,7 @@ class BranchSession(Session):
         from agent.context.publication import CompactionPublications
         with self.journal._connection() as db:
             return CompactionPublications(db, 'branch', self.branch_id).get(journal_id, job_id,
-                lambda: [node['item'] for node in self.journal._lineage(db, self.head)])
+                lambda: conversation_items([node['item'] for node in self.journal._lineage(db, self.head)]))
 
     def publish_compaction(self, journal_id: str, job_id: str, snapshot: list[dict], marker: dict,
                            *, source_identity: dict) -> dict:
@@ -660,7 +675,7 @@ class BranchSession(Session):
                 changed = self.journal._append(db, branch, items)
             result = CompactionPublications(db, 'branch', self.branch_id, create=True).publish(
                 journal_id, job_id, snapshot, marker, source_identity=source_identity,
-                history=lambda: [node['item'] for node in self.journal._lineage(db, self.head)],
+                history=lambda: conversation_items([node['item'] for node in self.journal._lineage(db, self.head)]),
                 append=append, validate=validate_history)
         if changed is not None:
             self._adopt(changed)
@@ -672,10 +687,16 @@ class BranchSession(Session):
             branch = self.journal._current(db, self)
             if self.head is None:
                 return None
-            node = self.journal._node(db, self.head)
-            changed = self.journal._move(db, branch, node['parent'], 'popped')
+            head, item = self.head, None
+            while head is not None:
+                node = self.journal._node(db, head)
+                head = node['parent']
+                if node['item']['role'] not in CONFIGURATION_ROLES:
+                    item = node['item']
+                    break
+            changed = self.journal._move(db, branch, head, 'popped')
         self._adopt(changed)
-        return node['item']
+        return item
 
     def clear(self):
         """Move this cursor to an empty history; retain every old immutable node and transition."""

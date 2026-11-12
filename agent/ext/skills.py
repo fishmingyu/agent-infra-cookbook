@@ -18,8 +18,8 @@ from pathlib import Path
 import re
 from typing import Callable, Iterable
 
-from agent.loop import Hook, Request
-from agent.tools.registry import Tool, ToolRegistry
+from agent.loop import Extension, Hook, Request
+from agent.tools.registry import Tool, ToolRegistry, run_context
 
 NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 MAX_FILE = 100_000
@@ -202,6 +202,32 @@ class Catalog:
         return Tool("find_tools", "Search deferred tool names and descriptions before using them; "
                     "matches become available on the next request. Search again if a needed tool is absent.",
                     {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}, self.find)
+
+    def extension(self):
+        """Persist activation as owned state instead of searching a possibly compacted transcript."""
+        catalog = self
+        class Discovery(Extension):
+            name = "skills"
+            def prompt(self, view):
+                rows = "\n".join(f"- {s.name}: {s.description}" for s in catalog.skills.values())
+                heading = "Available skills (read_skill loads instructions; permissions remain unchanged):\n"
+                return heading + rows if rows else None
+            def tools(self, view):
+                active = set(view.state.get("active", ())) | catalog.always
+                def find(query):
+                    receipt = catalog.find(query)
+                    run_context().request("skills.activate", receipt["activated"])
+                    return receipt
+                controls = catalog.tools()[-2:]
+                return [*(t for t in catalog.candidates if t.name in active),
+                        replace(controls[0], function=find), controls[1]]
+            def request(self, action, value, state):
+                if action != "skills.activate" or not isinstance(value, list) or any(
+                        not isinstance(name, str) or name not in {t.name for t in catalog.candidates}
+                        for name in value):
+                    raise ValueError("invalid skill activation")
+                return {"active": sorted(set(state.get("active", [])) | set(value))}
+        return Discovery()
 
     def hook(self) -> Hook:
         """The request hook: hides candidates not yet activated and lists the skills in the system prompt. Put it

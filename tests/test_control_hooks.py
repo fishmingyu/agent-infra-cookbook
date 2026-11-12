@@ -70,4 +70,4 @@ def test_summary_progress_storage_error_is_not_treated_as_a_model_fallback_failu
                   compact_at=0.8, summarize_with_prefix=True)
     with pytest.raises(APIConnectionError, match='control storage is unavailable') as caught:
         agent.run('Read pages a, b and c', session=JSONSession(), compact_after_run=False)
-    assert calls == ['generation'] * 3 and caught.value.run.compactions == []
+    assert calls == ['generation'] * 3 and caught.value.run.compaction_usage == []

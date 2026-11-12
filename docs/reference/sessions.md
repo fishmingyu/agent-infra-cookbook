@@ -363,7 +363,7 @@ agent's summary, it is discarded. A stored marker's `keep` adds the messages
 appended after the copy, so the kept part still starts where the summary left
 it, and its `added` counts them, so the view sends them whole instead of fitting
 them into the keep budget (see the format below). The summary's usage joins
-`result.compactions` of the run that stores or discards it, which can be a later
+`result.compaction_usage` of the run that stores or discards it, which can be a later
 run than the one that started it, and so counts toward that run's budget.
 
 After a summary is stored, the same checks apply to the new view: the messages
@@ -472,12 +472,12 @@ view is not requested again in the other form. Reuse of a provider's cache is
 best effort: it depends on the provider, and an unchanged prefix is necessary,
 not sufficient.
 
-`result.compactions` lists the usage of every summary request made during and
+`result.compaction_usage` lists the usage of every summary request made during and
 after the run, in order, whether or not the summary was kept, including the
 usage a failed summary's error reports, and `result.compacted` says whether any
 marker was stored. `result.usage` holds the run's model requests only. A failed
 session run's `APIError` or `AgentError` carries the same record as `error.run`,
-`compactions` included. Example task totals include both. The
+`compaction_usage` included. Example task totals include both. The
 summary is an additional model request and can incur cost even when it is
 discarded.
 
@@ -520,3 +520,13 @@ JSONSession and SQLiteSession can load/snapshot this role too. Context markers
 cannot interrupt a partial undo's unanswered tool batch. Custom backends can
 reuse `validate_history` from [session.py](../../agent/context/session.py) after
 decoding finite JSON; it validates roles and complete tool-result batches.
+
+## Configuration alongside conversation
+
+`get_items()` returns conversation entries; `get_log()` also retains typed
+`model`, `context`, `state` and `extensions` entries. Tool and prompt bodies are
+immutable content-addressed snapshots, written once and referenced from the log.
+They survive compaction and follow the chosen fork/rewind point. A cold resume
+restores them before runtime control; they are excluded from provider and summary
+messages. See [request configuration](request-pipeline.md#full-session-log) for
+snapshot formats, extension migration/removal and legacy-session behavior.

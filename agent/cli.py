@@ -13,7 +13,8 @@ import threading
 from typing import Callable
 from uuid import uuid4
 
-from agent import (APIError, Agent, AgentError, AgentResult, ContextLimitExceeded, Hook, JSONSession, Session,
+from agent import (APIError, Agent, AgentError, AgentResult, ContextLimitExceeded, Extension, Hook, JSONSession,
+                   Session,
                    SQLiteSession, ToolRegistry, load_env)
 from agent.ext.memory import Memory
 from agent.ext.skills import Catalog
@@ -380,6 +381,7 @@ def _parser() -> argparse.ArgumentParser:
                 "interrupted, and /resume continues the request. Subagents keep running; /cancel\n"
                 "stops them, and exiting does too."),
     )
+    parser.add_argument("--summary-model", help="model for transcript summaries; defaults to --model")
     parser.add_argument("--model", help="override OPENROUTER_MODEL")
     parser.add_argument("--tools", type=Path, help="replace the default tool registration file")
     parser.add_argument("--system-prompt", type=Path, help="replace the default system prompt file")
@@ -499,16 +501,14 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
         print(_sandbox_status(setup.sandbox, policy))
     else:
         print("run_command is not available on Windows.")
-    hooks = []
+    hooks, extensions = [], []
     if args.mcp is not None:
         roots = [{"uri": args.workspace.resolve().as_uri(), "name": "workspace"}]
         setup.mcp = McpServers.from_file(args.mcp, elicit=_elicit, sample=_sampler(args.model), roots=roots).start()
-        tools += [*setup.mcp.tools(), *setup.mcp.resource_tools()]
-        hooks.append(_McpTools(setup.mcp))
+        extensions.append(_McpTools(setup.mcp, deferred=args.mcp_tool_search))
         if args.mcp_tool_search:
             catalog = Catalog(setup.mcp.tools, always=args.mcp_always)
-            tools.append(catalog.search_tool())
-            hooks.append(catalog.hook())
+            extensions.append(catalog)
             print(f"MCP tool schemas: on demand; {len(catalog.always)} always loaded")
         for server in setup.mcp.servers:
             counts = ", ".join(_count(found, kind) for found, kind in (
@@ -516,13 +516,12 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
             print(f"MCP server {server.name}: {counts}" + ("" if server.trusted else "; each tool call needs approval"))
     if args.memory is not None:
         memory = Memory(args.memory, needs_approval=True)
-        tools += memory.tools()
-        hooks.append(memory.hook())
+        extensions.append(memory)
         print(f"Memory {args.memory}: {len(memory.facts())} saved; each save needs approval")
     settings = {"model": args.model, "system_prompt": system_prompt, "context_window": args.context_window,
-                "client": client,
+                "client": client, "summary_model": args.summary_model,
                 "compact_while_running": args.compact_while_running,
-                "summarize_with_prefix": args.summarize_with_prefix, "hooks": hooks}
+                "summarize_with_prefix": args.summarize_with_prefix, "hooks": hooks, "extensions": extensions}
     if args.subagents:
         child = Agent(tools=tools, **settings)
         setup.subagents = Subagents([Subagent("general", "a copy of you with the same tools, for a separate task",
@@ -536,8 +535,19 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
 class _McpTools(Hook):
     """Before each request, the MCP servers' current tools: a server may announce a new list."""
 
-    def __init__(self, servers: McpServers):
-        self.servers = servers
+    def __init__(self, servers: McpServers, *, deferred=False):
+        self.servers, self.deferred = servers, deferred
+
+    def extension(self):
+        servers, deferred = self.servers, self.deferred
+        class Refresh(Extension):
+            name = "mcp"
+            order = 10
+            def tools(self, view):
+                for server in servers.servers:
+                    server.refresh()
+                return [*([] if deferred else servers.tools()), *servers.resource_tools()]
+        return Refresh()
 
     def before_request(self, request):
         return replace(request, tools=self.servers.update(request.tools))

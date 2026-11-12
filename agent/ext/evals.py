@@ -68,12 +68,21 @@ class Trial:
     error: str | None = None
     turns: int | None = None
     usage: list[dict | None] = field(default_factory=list)
-    compactions: list[dict | None] = field(default_factory=list)  # usage of each summary request
+    compaction_usage: list[dict | None] = field(default_factory=list)  # usage of each summary request
     subagents: list[dict] = field(default_factory=list)  # records of the subagents the trial started
     seconds: float = 0.0
     messages: list[dict] = field(default_factory=list)  # the run's full conversation
     audit: list[dict] = field(default_factory=list)  # run-local execution and request metadata
     environment: object = None  # JSON snapshot supplied by the application after execution/cleanup
+    @classmethod
+    def from_record(cls, record: dict):
+        """Read a saved trial, including summary usage written under its former key."""
+        record = dict(record)
+        record.pop("source", None)
+        if "compactions" in record:
+            record.setdefault("compaction_usage", record.pop("compactions"))
+        return cls(**record)
+
     pending_calls: list[dict] = field(default_factory=list)  # calls left unexecuted by the budget
 
 
@@ -179,7 +188,7 @@ def run_trial(agent, task: EvalTask, trial: int, client=None, subagents=None, *,
             _keep_usage(record, error)
         else:
             record.answer, record.turns, record.usage = result.content, result.turns, list(result.usage)
-            record.compactions, record.messages = list(result.compactions), list(result.messages)
+            record.compaction_usage, record.messages = list(result.compaction_usage), list(result.messages)
             record.audit = list(result.audit)
             record.failed_checks = check_answer(result.content, task.expect)
             record.outcome = "failed" if record.failed_checks else "passed"
@@ -208,7 +217,7 @@ def _keep_usage(record: Trial, error: APIError | AgentError) -> None:
         run = error.run
         record.usage, record.messages = list(run.usage), list(run.messages)
         record.audit = list(run.audit)
-        record.compactions = list(run.compactions)
+        record.compaction_usage = list(run.compaction_usage)
 
 
 def run_eval(agent, tasks: Iterable[EvalTask], *, trials: int = 1,
@@ -280,10 +289,11 @@ def usage_totals(trials: Iterable[Trial]) -> dict:
     """
     trials = list(trials)
     children = [child for trial in trials for child in trial.subagents]
-    entries = [entry for trial in trials for entry in (*trial.usage, *trial.compactions)]
-    entries += [entry for child in children for entry in (*child["usage"], *child["compactions"])]
+    entries = [entry for trial in trials for entry in (*trial.usage, *trial.compaction_usage)]
+    entries += [entry for child in children for entry in
+                (*child["usage"], *child.get("compaction_usage", child.get("compactions", [])))]
     totals: dict = {"requests": sum(len(trial.usage) for trial in trials),
-                    "summaries": sum(len(trial.compactions) for trial in trials),
+                    "summaries": sum(len(trial.compaction_usage) for trial in trials),
                     "subagents": len(children)}
     for name in ("prompt_tokens", "completion_tokens", "cost"):
         values = [(entry or {}).get(name) for entry in entries]

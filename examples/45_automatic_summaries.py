@@ -49,7 +49,7 @@ def demo(directory):
             release.set()
     with SQLiteSession(path / 'source.sqlite') as source, open_jobs() as jobs:
         pending = DurableSummaries(jobs).pending(source)
-    return {'admitted': admitted, 'overlap': overlap, 'reports': len(result.compactions),
+    return {'admitted': admitted, 'overlap': overlap, 'reports': len(result.compaction_usage),
             'markers': len(marker), 'added': marker[0]['added'], 'calls': calls, 'pending': pending,
             'answer': result.content}
 

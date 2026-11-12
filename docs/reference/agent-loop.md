@@ -85,7 +85,7 @@ The exception retains those calls in `pending_calls` for diagnostics.
 Multiple-choice requests (`n` other than 1) are unsupported.
 
 `Agent` runs return an `AgentResult`, a `Run` that also records the session's
-summary requests in `compactions` (the usage of each, in order) and whether one
+summary requests in `compaction_usage` (the usage of each, in order) and whether one
 was stored in `compacted`. The printed summary adds token usage and cost across
 every turn and any compaction request. A total field is shown as `?` if a
 request omits it; known partial cost is not presented as full cost.
@@ -346,3 +346,11 @@ executor checks or inherited hooks run; a child run can establish its own guards
 and audit in that worker. Hook observations belong on this Run, not on exceptions or shared
 hook instances. Audit entries are not automatically sent to the model or persisted
 in conversation sessions. The evaluation harness can retain them in trial records.
+
+## Ordered extensions
+
+`Agent(extensions=[...], route=..., summary_model=...)` separates the decision of
+which model to use from request assembly, compaction, transformations and final
+read-only checks. `Request.limits` is the selected model's fixed `ModelLimits`.
+See [the request pipeline contract](request-pipeline.md) for all roles, owned
+state requests, legacy hook migration and cold-session restoration.

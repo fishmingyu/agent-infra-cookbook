@@ -147,7 +147,7 @@ def test_off_by_default_the_run_waits_for_its_summary():
     session, model = JSONSession(), Model([reply("one " * 200, usage=BUSY)])
     model.allow()
     result = make_agent(compact_while_running=False).run("old " * 200, session=session, client=model)
-    assert result.compacted and result.compactions == [SUMMARY_USAGE] and len(markers(session)) == 1
+    assert result.compacted and result.compaction_usage == [SUMMARY_USAGE] and len(markers(session)) == 1
     assert model.summary_threads == [True]
 
 
@@ -200,7 +200,7 @@ def test_a_run_past_compact_at_returns_while_its_summary_is_made():
     agent = make_agent()
     result = agent.run("old " * 200, session=session, client=model)
     assert model.started.wait(5)  # being made ...
-    assert not result.compacted and result.compactions == [] and not markers(session)  # ... but not stored
+    assert not result.compacted and result.compaction_usage == [] and not markers(session)  # ... but not stored
     assert agent.has_pending_compaction(session) and model.summary_threads == [False]
     model.allow()
 
@@ -224,7 +224,7 @@ def test_the_next_run_starts_at_once_and_switches_to_the_summary_between_request
     assert "old " * 200 in sent_text(before)  # the first request used the current context
     assert "Short summary." in after[0]["content"] and "old " * 200 not in sent_text(after)  # ... then the summary
     assert [m["role"] for m in after[1:]] == ["user", "assistant", "tool"]  # with what this run added meanwhile
-    assert result.content == "5" and result.compacted and result.compactions == [SUMMARY_USAGE]
+    assert result.content == "5" and result.compacted and result.compaction_usage == [SUMMARY_USAGE]
     stored = session.get_items()
     assert stored[-2]["role"] == "compaction"  # after the complete tool batch
     assert (stored[-2]["keep"], stored[-2]["added"]) == (3, 3)
@@ -271,7 +271,7 @@ def test_a_run_that_skips_the_check_after_it_compacts_as_without_the_option():
     model = Model([reply(calls=[add_call("c1", 1, 1)], usage={"prompt_tokens": 850}), reply("2", usage=SMALL)])
     model.allow()
     result = make_agent().run("add", session=session, client=model, compact_after_run=False)
-    assert result.compacted and result.compactions == [SUMMARY_USAGE] and model.summary_threads == [True]
+    assert result.compacted and result.compaction_usage == [SUMMARY_USAGE] and model.summary_threads == [True]
     assert not make_agent().has_pending_compaction(session)
 
 
@@ -303,7 +303,7 @@ def test_past_wait_at_without_a_running_summary_the_session_is_compacted_now():
     session, model = JSONSession(), Model([reply("one " * 200, usage=FULL)])
     model.allow()
     result = make_agent().run("old " * 200, session=session, client=model)
-    assert result.compacted and result.compactions == [SUMMARY_USAGE] and model.summary_threads == [True]
+    assert result.compacted and result.compaction_usage == [SUMMARY_USAGE] and model.summary_threads == [True]
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="sends SIGINT to its own process")
@@ -405,7 +405,7 @@ def test_a_stored_summary_still_past_wait_at_is_followed_by_compaction_now():
     result, agent, session, model = run_with_a_large_result("x" * 3000, permits=2)
     assert model.summaries == 2 and len(markers(session)) == 2  # the background summary, then one at once
     assert model.summary_threads == [False, True]
-    assert result.compactions == [SUMMARY_USAGE, SUMMARY_USAGE] and result.compacted
+    assert result.compaction_usage == [SUMMARY_USAGE, SUMMARY_USAGE] and result.compacted
     assert "x" * 3000 not in sent_text(model.requests[-1])  # the request went out within the window
 
 
@@ -462,12 +462,12 @@ def test_a_failed_store_keeps_the_finished_summary_and_accounts_for_it_only_once
     with pytest.raises(OSError, match='storage unavailable') as stopped:
         agent.run('next', session=session, client=model)
     assert agent.has_pending_compaction(session) and not markers(session)
-    assert stopped.value.run.compactions == [SUMMARY_USAGE]
+    assert stopped.value.run.compaction_usage == [SUMMARY_USAGE]
     assert len(model.requests) == 1
     session.fail = False
     result = agent.resume(session, client=model)
-    assert result.content == 'two' and result.compacted and result.compactions == []
-    assert stopped.value.run.compactions == [SUMMARY_USAGE]
+    assert result.content == 'two' and result.compacted and result.compaction_usage == []
+    assert stopped.value.run.compaction_usage == [SUMMARY_USAGE]
     assert model.summaries == 1 and len(markers(session)) == 1
     assert not agent.has_pending_compaction(session)
 
@@ -512,7 +512,7 @@ def test_a_stale_summary_is_discarded_but_accounted_for(session):
     model.allow()
     finish(agent, session)
     result = agent.run("next", session=session, client=model)
-    assert not result.compacted and result.compactions == [SUMMARY_USAGE]
+    assert not result.compacted and result.compaction_usage == [SUMMARY_USAGE]
     assert not markers(session) and "rewritten" in sent_text(model.requests[-1])
 
 

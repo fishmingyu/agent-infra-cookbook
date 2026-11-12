@@ -29,7 +29,7 @@ def test_control_fixture_matches_public_journals_and_the_claimed_restart_decisio
     assert final_dispatch['control']['summary'] is None
     assert completed['calls'] == ['generation'] * 3 + ['prefix', 'transcript', 'generation']
     assert completed['reads'] == ['a', 'b', 'c'] and completed['budget']['spent'] == 66_065
-    assert completed['outcome']['compactions'] == [
+    assert completed['outcome']['compaction_usage'] == [
         {'prompt_tokens': 10, 'completion_tokens': 5, 'total_tokens': 15}]
     assert completed['control']['logical_turn'] == 4 and completed['outcome']['turns'] == 1
     for key, dispatch_count in [('prefix', 4), ('window', 4), ('prepared', 1), ('late', 1)]:

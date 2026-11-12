@@ -380,13 +380,13 @@ def test_each_trial_compacts_in_its_own_session(tmp_path):
     report = run_eval(agent, [long], trials=2, fixture=compacting_fixture(final), record=path)
     summary = {"prompt_tokens": 50, "completion_tokens": 20, "cost": 0.5}
     for trial in report.tasks[0].trials:
-        assert trial.outcome == "passed" and trial.compactions == [summary]
+        assert trial.outcome == "passed" and trial.compaction_usage == [summary]
         assert [m["role"] for m in trial.messages] == ["user", "assistant", "tool", "assistant"]  # no other trial's
     assert usage_totals(report.tasks[0].trials) == {"requests": 4, "summaries": 2, "subagents": 0,
                                                     "cached_tokens": None, "prompt_tokens": 3100,
                                                     "completion_tokens": 62, "cost": 5.0}
     assert "requests 4  summaries 2  prompt tokens 3100" in format_report(report)
-    assert [json.loads(line)["compactions"] for line in path.read_text().splitlines()] == [[summary], [summary]]
+    assert [json.loads(line)["compaction_usage"] for line in path.read_text().splitlines()] == [[summary], [summary]]
 
 
 def test_a_trial_that_fails_after_compacting_keeps_the_summary_usage():
@@ -394,7 +394,7 @@ def test_a_trial_that_fails_after_compacting_keeps_the_summary_usage():
     long = task(prompt="Compute 2 + 3. " + "Background. " * 150, max_turns=2)
     trial = run_trial(agent, long, 1, ScriptedClient(compacting_fixture(reply(calls=[{"a": 5, "b": 0}]))(long, 1)))
     assert trial.outcome == "budget_exceeded"
-    assert trial.compactions == [{"prompt_tokens": 50, "completion_tokens": 20, "cost": 0.5}]
+    assert trial.compaction_usage == [{"prompt_tokens": 50, "completion_tokens": 20, "cost": 0.5}]
 
 
 def test_trials_do_not_summarize_after_the_final_answer():
@@ -406,7 +406,7 @@ def test_trials_do_not_summarize_after_the_final_answer():
         assert messages[0] != {"role": "system", "content": SUMMARY_PROMPT}
         return reply("5", usage=usage)
     trial = run_trial(agent, task(prompt="Background. " * 100 + "Compute 2 + 3.", max_turns=1), 1, ScriptedClient(respond))
-    assert trial.outcome == "passed" and trial.compactions == []
+    assert trial.outcome == "passed" and trial.compaction_usage == []
     assert usage_totals([trial]) == {"requests": 1, "summaries": 0, "subagents": 0, "cached_tokens": None, **usage}
 
 
@@ -480,7 +480,7 @@ def test_the_next_trial_starts_only_after_the_last_ones_subagents_stop(tmp_path)
 def test_a_childs_summary_requests_count_in_the_totals():
     trial = run_trial(Agent(model="m"), task(), 1, ScriptedClient(scripted(reply("5", usage={"prompt_tokens": 1, "cost": 1}))))
     trial.subagents = [{"usage": [{"prompt_tokens": 2, "cost": 1}],
-                        "compactions": [{"prompt_tokens": 3, "cost": 0.25}]}]
+                        "compaction_usage": [{"prompt_tokens": 3, "cost": 0.25}]}]
     assert usage_totals([trial])["cost"] == 2.25 and usage_totals([trial])["prompt_tokens"] == 6
 
 

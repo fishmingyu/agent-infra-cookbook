@@ -68,7 +68,11 @@ def agent_with(respond, records, **options):
 def reopened(session):
     """The conversation as a later owner opens it, from a kind of Session that keeps no report across objects."""
     fresh = JSONSession()
-    fresh.add_items(session.get_items())
+    for item in session.get_log():
+        if item['role'] == 'context':
+            for name in ('tools', 'prompt'):
+                fresh.put_snapshot(session.get_snapshot(item[name]))
+    fresh.add_items(session.get_log())
     return fresh
 
 

@@ -19,11 +19,12 @@ import time
 import uuid
 from typing import Iterable
 
-from agent.context.session import JSONSession, Session, load_context_report, store_context_report
+from agent.context.session import Session, check_snapshots, load_context_report, store_context_report, validate_history
+from agent.context.configuration import SnapshotStore
 from agent.context.publication import CompactionPublications
 from agent.errors import Paused
 from agent.loop import ToolCheckpoint
-from agent.messages import check_tool_calls
+from agent.messages import CONFIGURATION_ROLES, check_tool_calls, conversation_items
 from agent.model.extract import content_text
 
 
@@ -77,17 +78,28 @@ class DurableSession(Session, ToolCheckpoint):
                     UNIQUE(batch_id, call_id));
                 PRAGMA user_version = 1;
             """)
-            self._validate(self.get_items())
+            self._validate(self.get_log())
             self.pending()  # validate a stored intent before any recovery can act on it
         except BaseException:
             self._db.close()
             raise
 
     def _validate(self, items: list[dict]) -> None:
-        JSONSession().add_items(items)
+        validate_history(items)
+        check_snapshots(self, items)
 
     def get_items(self) -> list[dict]:
+        return conversation_items(self.get_log())
+
+    def get_log(self) -> list[dict]:
         return [_read(text) for (text,) in self._db.execute("SELECT message FROM durable_messages ORDER BY seq")]
+
+    def put_snapshot(self, value) -> str:
+        with self._db:
+            return SnapshotStore(self._db, "durable").put(value)
+
+    def get_snapshot(self, digest: str):
+        return SnapshotStore(self._db, "durable").get(digest)
 
     def _append(self, items: list[dict]) -> None:
         self._db.executemany("INSERT INTO durable_messages (message) VALUES (?)", [(_json(m),) for m in items])
@@ -107,15 +119,16 @@ class DurableSession(Session, ToolCheckpoint):
         with self._db:
             self._append(items)
             if publish:
-                results = {result["tool_call_id"]: result for result in items[1:]}
+                results = {result["tool_call_id"]: result for result in items[1:] if result["role"] == "tool"}
                 for call in items[0]["tool_calls"]:
                     self._store(call, results[call["id"]], pending["id"])
                 self._db.execute("UPDATE durable_batches SET published = 1 WHERE id = ?", (pending["id"],))
                 self._db.execute("UPDATE durable_approvals SET decision = 'retired', resolved = ? "
                                  "WHERE batch_id = ? AND decision = 'pending'", (time.time(), pending["id"]))
-            if items and items[-1]["role"] == "assistant" and not items[-1].get("tool_calls"):
+            last = next((item for item in reversed(items) if item["role"] not in CONFIGURATION_ROLES), None)
+            if last and last["role"] == "assistant" and not last.get("tool_calls"):
                 self._db.execute("UPDATE durable_inputs SET answer = ? WHERE answer IS NULL",
-                                 (_json(content_text(items[-1]["content"])),))
+                                 (_json(content_text(last["content"])),))
 
     def submit(self, request_id: str, prompt: str) -> dict:
         """Admit a user input once; return {request_id, status, answer} on both first and repeated submission.
@@ -270,8 +283,13 @@ class DurableSession(Session, ToolCheckpoint):
                                (id, call["id"])).fetchone()
         if row is None:
             raise ValueError("result has no durable call")
-        if row[0] is not None and _read(row[0]) != result:
-            raise ValueError("cannot replace a stored tool result")
+        if row[0] is not None:
+            stored = _read(row[0])
+            # Extension state is journal evidence until the complete batch publishes typed state records.
+            published = {key: value for key, value in stored.items() if key != "extension_state"}
+            if stored != result and published != result:
+                raise ValueError("cannot replace a stored tool result")
+            return
         self._db.execute("UPDATE durable_calls SET result = ? WHERE batch_id = ? AND call_id = ?",
                          (_json(result), id, call["id"]))
 
