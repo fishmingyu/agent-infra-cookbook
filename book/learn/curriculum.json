@@ -393,67 +393,54 @@
         "intro": "Enable or disable the executor, then send the same tool call. The model’s output stays the same; the side effect does not.",
         "action": "Process tool call"
       },
-      "takeaway": "The model proposes. The runtime decides. The tool acts.",
-      "concepts": [
-        {
-          "title": "A name is not an implementation",
-          "text": "The model sees a function name, description, and argument schema. The registry keeps the actual Python handler and resolves that name locally."
-        },
-        {
-          "title": "Execution has a boundary",
-          "text": "The registry decodes object arguments and checks approval. Errors become tool messages so the model can correct its next call."
-        }
-      ],
+      "takeaway": "The model **only writes** a tool call: a name, arguments and an id. **Your program runs the function** and sends the result back as a tool message.",
+      "concepts": [],
       "code": "tool = Tool(\"add\", \"Add two numbers\", schema, lambda a, b: a + b)\ntools = ToolRegistry([tool])\nmessage = tools.execute(call)\n# {\"role\": \"tool\", \"tool_call_id\": \"call_1\", \"content\": \"5\"}",
       "source": "agent/tools/registry.py",
       "doc": "docs/phase2-tools.html",
       "example": "uv run python -m examples.03_tools --offline",
       "debug": {
-        "prompt": "This request offered only read_file, yet a file was deleted. Find the line where the runtime broke its contract.",
-        "context": "request.tools = [read_file]",
-        "answer": 1,
+        "prompt": "The model asked for **read_file**, and the app crashed before it read anything. Click the line that causes it.",
+        "context": "handlers = {\"read_file\": read_file}",
+        "answer": 3,
         "lines": [
           {
-            "source": "model",
-            "text": "tool_calls: delete_file(path='notes.txt') · id c1",
-            "why": "A model can propose any name. Proposing is not permission."
+            "source": "app",
+            "text": "request → model · 2 messages · tools: read_file",
+            "why": "The request carries the messages and the tool definition. The Python function is not in it, and does not need to be."
           },
           {
-            "source": "registry",
-            "text": "resolve 'delete_file' in the process-wide handler table → found",
-            "why": "This is it. A call resolves only against the tools this request offered. delete_file was not offered, so the runtime answers with an unknown-tool error and runs nothing."
+            "source": "assistant",
+            "text": "tool_calls: read_file · arguments: '{\"path\":\"notes.txt\"}' · id call_1",
+            "why": "A normal reply. The model wrote a name and arguments; nothing has read the file."
           },
           {
-            "source": "registry",
-            "text": "decode arguments → {'path': 'notes.txt'}",
-            "why": "Decoding is fine on its own; the call should have stopped one line earlier."
+            "source": "app",
+            "text": "function = handlers[call[\"function\"][\"name\"]]",
+            "why": "Looking up the name in the program's own table is right. It finds the Python function."
           },
           {
-            "source": "hooks",
-            "text": "before_tool(delete_file) → allow",
-            "why": "A hook can judge only what reaches it. The call should not have got this far."
+            "source": "app",
+            "text": "args = call[\"function\"][\"arguments\"]",
+            "why": "This is it. The arguments are JSON text, exactly as the model wrote them. The program has to parse them with json.loads before it can pass path to the function."
           },
           {
-            "source": "handler",
-            "text": "delete_file('notes.txt') → ok",
-            "why": "The deleted file is the symptom."
-          },
-          {
-            "source": "session",
-            "text": "add_items([assistant c1, tool c1: 'ok'])",
-            "why": "Recording follows execution. The record is accurate; the execution should not have happened."
+            "source": "app",
+            "text": "result = function(**args) → TypeError: must be a mapping, not str",
+            "why": "The crash appears here, but args was already wrong one line earlier. This is the symptom."
           }
         ]
       },
       "hints": [
-        "Watch the handler-execution count when the executor is disabled.",
-        "The tool schema travels to the model. The Python function stays in the runtime."
+        "Compare the arguments in the model's reply with what a Python function call needs.",
+        "The tool definition travels to the model. The Python function stays in your program."
       ],
       "recall": {
-        "prompt": "Explain what happens between a model proposing add(2, 3) and Python returning 5.",
+        "prompt": "Explain what happens between the model writing read_file(path=\"notes.txt\") and the file's text reaching the next request.",
         "rubric": [
-          "A proposal is structured model output.",
-          "The registry resolves, checks, and executes the handler."
+          "The model's reply is a name, arguments as JSON text and an id. Nothing has run yet.",
+          "The program looks up the function, parses the arguments and calls it.",
+          "The result goes back as a tool message with the call's id."
         ]
       },
       "path": "core",
