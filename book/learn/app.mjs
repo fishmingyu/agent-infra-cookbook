@@ -26,6 +26,7 @@ const searchDialog = document.querySelector("#search-dialog");
 const resetDialog = document.querySelector("#reset-dialog");
 const diagramDialog = document.querySelector("#diagram-dialog");
 let diagramZoom = 1;
+let diagramFitWidth = 0;
 const STORAGE = "agent-lab-progress-v1";
 const THEME = "agent-lab-theme-v1";
 const steps = ["Predict", "Experiment", "Understand", "Apply"];
@@ -1447,13 +1448,17 @@ document.addEventListener("click", async (event) => {
       for (const node of diagramDialog.querySelectorAll("[data-scene-node]")) node.removeAttribute("data-scene-node");
       diagramZoom = 1;
       diagramDialog.showModal();
+      diagramFitWidth = diagramDialog.querySelector("svg").getBoundingClientRect().width;
     }
   } else if (action === "diagram-close") diagramDialog.close();
   else if (["diagram-in", "diagram-out", "diagram-fit"].includes(action)) {
     diagramZoom =
       action === "diagram-fit" ? 1 : Math.max(0.5, Math.min(3, diagramZoom * (action === "diagram-in" ? 1.25 : 0.8)));
     const svg = diagramDialog.querySelector("svg");
-    svg.style.width = action === "diagram-fit" ? "100%" : `${1200 * diagramZoom}px`;
+    if (action === "diagram-fit") {
+      svg.style.width = "100%";
+      diagramFitWidth = svg.getBoundingClientRect().width;
+    } else svg.style.width = `${diagramFitWidth * diagramZoom}px`;
     document.querySelector("#diagram-scale").textContent =
       action === "diagram-fit" ? "Fit" : `${Math.round(diagramZoom * 100)}%`;
   } else if (action === "theme") {

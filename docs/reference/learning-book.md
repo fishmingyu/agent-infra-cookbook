@@ -448,10 +448,11 @@ result. Loop diagrams use only events revealed by the playback cursor. Subagent
 diagrams inspect a schedule time without changing the schedule. `renderScene`
 passes that state to authored engineering figures, with native buttons for
 inspecting component contracts. `renderRuntimeMap(lessons)` draws the home map;
-each lesson's numbered tab is a link to `#/lesson/<id>/0`, and a component links
-to its lesson's Understand step.
+each lesson's numbered tab is a link to `#/lesson/<id>/0`, and a part links to
+the question about it.
 
-A figure is authored in fixed coordinates on a 1200-unit-wide canvas. `block`
+A figure is authored in fixed coordinates on a 1200-unit-wide canvas, or on the
+`width` its spec names, as the home map does. `block`
 draws a component of one of five kinds (`process`, `external`, `store`, `gate`,
 `data`), centres a title that stands alone, and wraps body text to the box
 width; `wire` routes an arrow and puts its label beside the longest segment
@@ -478,6 +479,15 @@ No image service or chart library is needed. Each exported SVG embeds its
 styling and legend and uses unique ids for patterns and markers. A larger dialog
 supports zoom and panning; mobile viewports preserve topology through internal
 scrolling.
+
+Zoom percentages use the diagram's actual fitted width, independent of its SVG viewBox. Opening a dialog and
+selecting Fit each capture that baseline; the next 125% action enlarges it by one quarter. After resizing, Fit
+captures the new available width. The optional browser regression checks the home map at phone and wide desktop
+sizes, including resize, panning, Escape and focus return:
+
+```bash
+node scripts/check_diagram_zoom.mjs --url http://127.0.0.1:3000/ --playwright /path/to/playwright-core --browser /path/to/chromium
+```
 
 Browser storage uses `agent-lab-progress-v1` for completed lesson ids, whether
 each trace was debugged on the first click (`firstTry`), the last visited lesson

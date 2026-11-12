@@ -712,9 +712,9 @@ const contains = (outer, a) =>
 
 test("figures keep text inside components and labels clear of them", () => {
   for (const [name, model, options] of figureStates()) {
-    const { layout, height, top } = engineeringSpec(model, options);
+    const { layout, height, top, width = 1200 } = engineeringSpec(model, options);
     const bottom = Math.max(height, ...layout.notes.map((n) => n.y + n.h));
-    const canvas = { x: 0, y: top, w: 1200, h: bottom - top };
+    const canvas = { x: 0, y: top, w: width, h: bottom - top };
     for (const box of layout.boxes) {
       assert.ok(box.need <= box.h, `${name}: ${box.id} needs ${box.need}px of height, has ${box.h}`);
       assert.ok(box.width <= box.w, `${name}: ${box.id} needs ${Math.ceil(box.width)}px of width, has ${box.w}`);
@@ -742,6 +742,18 @@ test("the runtime map links every question and exported figures carry their own 
   const figure = renderEngineering(sceneModel("tools", { mode: "question" }), { mode: "question" });
   assert.ok(figure.includes("check or policy gate") && figure.includes("Legend:"));
   assert.equal(new Set(figure.match(/id="[^"]+"/g)).size, figure.match(/id="[^"]+"/g).length);
+});
+
+test("the runtime map assigns message history to Session independently of lesson order", () => {
+  for (const lessons of [curriculum.lessons, [...curriculum.lessons].reverse()]) {
+    const { nodes } = engineeringSpec({ id: "runtime", lessons });
+    const part = (id) => nodes.find((node) => node.includes(`data-component="${id}"`));
+    const n = lessonNumber(lessons, lessons.find((lesson) => lesson.id === "messages"));
+    assert.ok(part("session").includes(`class="e-badge" href="#/lesson/messages/0" aria-label="Question ${n}:`));
+    assert.ok(!part("context").includes("#/lesson/messages/0"));
+    assert.ok(part("context").includes('class="e-badge" href="#/lesson/compaction/0"'));
+    assert.ok(part("hooks").includes('class="e-badge" href="#/lesson/context/0"'));
+  }
 });
 
 test("durable recovery distinguishes intent, attempts, external effects and saved results", () => {
