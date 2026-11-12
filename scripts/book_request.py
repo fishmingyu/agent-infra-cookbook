@@ -147,11 +147,40 @@ class RequestHandler(SimpleHTTPRequestHandler):
                 return [redact(item) for item in value]
             return value
 
+        def redact_json(text):
+            try:
+                value = json.loads(text)
+            except ValueError:
+                return redact(text)
+            safe = redact(value)
+            return text if safe == value else json.dumps(safe, ensure_ascii=True)
+
         def emit(kind, **fields):
-            # Redact payloads before encoding; envelope names and event types are protocol, not provider text.
-            encoded = json.dumps({"type": kind, **redact(fields)}, ensure_ascii=True)
+            # SSE frames are sanitized by emit_sse; raw JSON retains its member names.
+            safe = fields if kind == "sse" else {
+                name: redact_json(value) if kind == "raw" and name == "text" else redact(value)
+                for name, value in fields.items()}
+            encoded = json.dumps({"type": kind, **safe}, ensure_ascii=True)
             self.wfile.write((encoded + "\n").encode())
             self.wfile.flush()
+
+        def emit_sse(lines):
+            # An SSE event can carry JSON across several data lines. Redact the decoded values once complete.
+            data = "\n".join(line[5:].lstrip(" ") for line in lines if line.startswith("data:"))
+            safe = data if data.strip() == "[DONE]" else redact_json(data)
+            replaced = False
+            for line in lines:
+                if line.startswith("data:"):
+                    if safe == data:
+                        emit("sse", text=line)
+                    elif not replaced:
+                        for part in safe.split("\n"):
+                            emit("sse", text="data: " + part)
+                        replaced = True
+                else:
+                    field, separator, value = line.partition(":")
+                    emit("sse", text=field + separator + redact(value) if separator else redact(line))
+            emit("sse", text="")
 
         terminal = {}
 
@@ -182,8 +211,17 @@ class RequestHandler(SimpleHTTPRequestHandler):
         params = {name: value for name, value in body.items() if name not in ("messages", "model", "stream")}
         try:
             if body["stream"]:
-                for line in client.chat_stream(body["messages"], body["model"], **params):
-                    emit("sse", text=line)
+                lines = []
+                try:
+                    for line in client.chat_stream(body["messages"], body["model"], **params):
+                        if line:
+                            lines.append(line)
+                        else:
+                            emit_sse(lines)
+                            lines = []
+                finally:
+                    if lines:
+                        emit_sse(lines)
             else:
                 client.chat(body["messages"], body["model"], **params)
             if terminal.get("kind") == "stream_incomplete":
