@@ -415,3 +415,30 @@ def test_cold_prior_usage_keeps_its_prepared_prompt_identity(tmp_path):
     Agent(model='m', system_prompt='P' * 1500, context_window=1000, client=Client(chat)).run(
         'next' * 100, session=JSONSession.load(path), compact_after_run=False)
     assert calls == ['generation', 'summary', 'generation']
+
+
+def test_cold_prepared_request_rechecks_current_sections_when_they_are_removed():
+    class Facts(Extension):
+        name = 'facts'
+        def prompt(self, view):
+            return 'Private facts for Ada' if view.context['user'] == 'Ada' else None
+    class Records:
+        saved = None
+        def identity(self): return {'id': 'fixture'}
+        def save(self, history, state): self.saved = json.loads(json.dumps(state))
+        def load(self, history):
+            if self.saved is None: return None
+            state = json.loads(json.dumps(self.saved))
+            return {'state': state, 'pending_generation': {
+                'view': state['sent'], 'request': state['ready_request']}, 'pending_tool': False, 'sequence': 1}
+    records, session = Records(), JSONSession()
+    class Client(ScriptedClient):
+        def control_checkpoint(self, session, config): return records
+    def fail(**params): raise OSError('before dispatch')
+    with pytest.raises(OSError, match='before dispatch'):
+        Agent(model='m', extensions=[Facts()], compact_at=None, context_window=1000,
+              client=Client(fail)).run('hello', session=session, context={'user': 'Ada'})
+    with pytest.raises(ConfigError, match='request changed'):
+        Agent(model='m', extensions=[Facts()], compact_at=None, context_window=1000, client=Client(
+            lambda **params: pytest.fail('stale private section dispatched'))).resume(
+                session, context={'user': 'Bob'})

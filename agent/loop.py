@@ -192,7 +192,7 @@ class ExtensionPipeline:
     def assemble(self, request):
         if self.assembly is not None:
             tools, self.sections, self.allowed, assembled_system = self.assembly
-            system = request.system if request.system == assembled_system else self.system(request.system)
+            system = assembled_system if self.extensions else request.system
             return self.restrict(replace(request, tools=tools, system=system))
         self.allowed, self.owners, self.sections = None, {}, []
         additions = []

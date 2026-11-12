@@ -159,7 +159,9 @@ A cold `resume()` loads configuration, restores default model/base prompt and
 extension state, reconciles the manifest, then validates runtime control.
 Reinstall tool functions and extension implementations in Python; serialized
 schemas do not restore executable handlers. Pending tool definitions and prepared
-requests still undergo their existing exact-policy checks. A new user turn uses
+requests still undergo their existing exact-policy checks. Current extension
+sections replace a frozen view's sections before that check, so a removed section
+cannot survive through a prepared-request replay. A new user turn uses
 the currently configured base prompt/default and records any changes. Legacy
 sessions with no configuration records start with the current configuration.
 
