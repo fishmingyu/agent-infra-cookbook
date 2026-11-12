@@ -5,6 +5,7 @@ import { lessonNumber, nextLesson, pathLessons, pathProgress, resumeLesson, unit
 import { mountRequest } from "./request-ui.mjs";
 import { highlightPython } from "./highlight.mjs";
 import { hasFilm, mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
+import { mountStreamReplay, streamReplayMarkup } from "./stream-replay.mjs";
 import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
 import { renderScene } from "./scenes.mjs";
 import {
@@ -92,6 +93,7 @@ function stored(key, fallback) {
 let requestMarkup = "";
 let releaseRequest = null;
 let releaseTools = null;
+let releaseStream = null;
 function coursePages() { return [curriculum.introduction, ...lessons]; }
 let curriculum;
 let lessons;
@@ -647,7 +649,7 @@ function filmBody(lesson, s) {
   const found = checkComplete(lesson, s);
   return html`<div class="lesson-body film-body">
     <div class="lesson-primary">
-      ${lesson.id === "tools" ? toolsWalkthroughMarkup() : playerMarkup(lesson.id)}
+      ${lesson.id === "tools" ? toolsWalkthroughMarkup() : lesson.id === "stream" ? streamReplayMarkup() : playerMarkup(lesson.id)}
       <div class="takeaway">
         <h2>The idea to keep</h2>
         <p>${emphasis(lesson.takeaway)}</p>
@@ -1216,6 +1218,8 @@ function render(focus = true) {
   stopPlayer();
   releaseTools?.();
   releaseTools = null;
+  releaseStream?.();
+  releaseStream = null;
   releaseRequest?.();
   releaseRequest = null;
   if (searchDialog.open) searchDialog.close();
@@ -1258,6 +1262,7 @@ function render(focus = true) {
     },
   });
   else if (route.id === "tools") releaseTools = mountToolsWalkthrough(app);
+  else if (route.id === "stream") releaseStream = mountStreamReplay(app);
   else mountPlayer(app);
   if (route.id === "request") document.querySelector("#request-completed").hidden = !progress.introDone;
   keepNavPlace(navTop);

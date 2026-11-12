@@ -244,6 +244,10 @@ Tools uses a four-stage walkthrough: define the tool, send the request, receive 
 Its paired panes separate Python handlers from descriptions and messages. It keeps Lab Sans and Lab Mono;
 matching tool names, paths and call ids share a highlight. The walkthrough uses scripted data.
 
+Streaming replays a recorded response in the first lesson's response panel instead of a film: the answer
+assembled so far on the left, the raw lines and the stream events on the right. A switch turns the stream off,
+and the same response then arrives whole. It sends nothing, and says so under the panel.
+
 A film's code is coloured by the book's one rule for code, described under
 "Colors". Source links use secondary colour, and the
 key-point label uses ink. Every film separates its key point with a thin rule.

@@ -583,7 +583,7 @@
       "group": "runtime",
       "title": "Can a tool run before its arguments finish streaming?",
       "short": "Streaming & boundaries",
-      "summary": "See why a text fragment is not an execution receipt.",
+      "summary": "Show text as it arrives; run a call only when the response is complete.",
       "minutes": 5,
       "scenario": "A stream has produced the fragment {\"a\": 2, but the rest of the tool arguments has not arrived.",
       "predict": {
@@ -654,17 +654,8 @@
         "intro": "Choose whether to wait for the complete response. The stream fragments are identical in both runs.",
         "action": "Play stream"
       },
-      "takeaway": "Stream the presentation. Validate the complete response before effects.",
-      "concepts": [
-        {
-          "title": "Fragments belong to the display",
-          "text": "A stream can yield visible content before the response passes all checks. A tool_call event announces a call; it is not evidence that a handler ran."
-        },
-        {
-          "title": "History has a stronger contract",
-          "text": "Synchronous and streaming runs share one loop. The entire assistant/tool batch is recorded before the first tool_result event is yielded."
-        }
-      ],
+      "takeaway": "With streaming, the response **arrives in pieces**. The app can **show text as it arrives**, but it runs a tool call **only after the whole response has finished normally**.",
+      "concepts": [],
       "code": "with closing(agent.run_stream(\"Compute 2 + 3.\")) as events:\n    for event in events:\n        if event[\"type\"] == \"content\":\n            print(event[\"text\"], end=\"\")\n        elif event[\"type\"] == \"tool_result\":\n            show(event[\"message\"])",
       "source": "agent/model/stream.py",
       "doc": "docs/reference/agent-loop.html",
@@ -675,32 +666,32 @@
         "answer": 3,
         "lines": [
           {
-            "source": "stream",
+            "source": "assistant",
             "text": "delta content: 'Let me add those.'",
             "why": "Text can be displayed as it arrives."
           },
           {
-            "source": "stream",
+            "source": "assistant",
             "text": "delta tool_call add · arguments '{\"a\": 2, \"b\"'",
             "why": "A fragment of the arguments; nothing is complete yet."
           },
           {
-            "source": "stream",
+            "source": "assistant",
             "text": "delta tool_call arguments '\": 3}'",
             "why": "The arguments now happen to parse, but the response has not finished."
           },
           {
-            "source": "runtime",
+            "source": "app",
             "text": "arguments parse → execute add(2, 3) → 5",
             "why": "This is it. The runtime executes only after the whole response has arrived and finished normally. This stream had not finished, and it is about to end with finish_reason 'length'."
           },
           {
-            "source": "stream",
+            "source": "assistant",
             "text": "finish_reason: 'length'",
             "why": "A truncated response. The runtime raises 'model did not finish normally: length' and runs none of its calls."
           },
           {
-            "source": "runtime",
+            "source": "app",
             "text": "record assistant + tool result",
             "why": "A consequence of line 04: a result from a response that never completed."
           }
@@ -711,10 +702,11 @@
         "Even complete argument text must wait for the response’s finish-state checks."
       ],
       "recall": {
-        "prompt": "Explain why a tool_call event cannot prove an external effect happened.",
+        "prompt": "Explain why the app may print streamed text at once but has to wait before it runs a streamed tool call.",
         "rubric": [
-          "An event can announce intent before a handler executes.",
-          "The runtime records the complete batch before yielding tool results."
+          "Text is only shown, so nothing breaks if the response stops early.",
+          "A tool call arrives in pieces, so it runs only from a complete response.",
+          "finish_reason has to be stop or tool_calls; after length no call runs."
         ]
       },
       "path": "deep-dive",
