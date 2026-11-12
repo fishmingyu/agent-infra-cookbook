@@ -429,15 +429,6 @@
   color: var(--ink);
   white-space: pre;
 }
-.player-syntax-string {
-  color: var(--ok);
-}
-.player-syntax-keyword {
-  color: var(--accent-ink);
-}
-.player-syntax-comment {
-  color: var(--faint);
-}
 .player-line.is-current {
   background: var(--accent-pale);
   color: var(--ink);

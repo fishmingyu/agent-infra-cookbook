@@ -1307,13 +1307,6 @@ summary {
   overflow-x: auto;
   font: var(--text-xs)/1.6 var(--mono);
 }
-.code-keyword {
-  color: var(--accent-ink);
-  font-weight: 600;
-}
-.code-comment {
-  color: var(--faint);
-}
 .code-source {
   display: flex;
   flex-wrap: wrap;
@@ -2914,4 +2907,23 @@ li {
   .step-nav {
     margin: 16px 0 20px;
   }
+}
+
+/* Code, wherever the book shows it: one colour per kind of token. book_markdown.py and highlight.mjs set the classes. */
+.syntax-key,
+.syntax-keyword {
+  color: var(--accent-ink);
+}
+.syntax-keyword,
+.syntax-def {
+  font-weight: 600;
+}
+.syntax-string {
+  color: var(--ok);
+}
+.syntax-number {
+  color: var(--warn);
+}
+.syntax-comment {
+  color: var(--faint);
 }

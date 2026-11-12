@@ -127,8 +127,13 @@ Each colour has one job, so a reader can learn the page's meaning once.
 | Failure | `danger`, `danger-pale` | Refused, failed, wrong. |
 | Data | `series-1`..`series-3` | Marks in a chart with a label beside them. Dark text sits on them in both themes. |
 | Actors | `actor-*`, `actor-*-fill` | Who did each thing in a film: you, the app's loop or the runtime, the model, a tool, the session, an error. You and the model are shown by the role of their messages, `user` and `assistant`. Used only in films. |
+| Code | `accent-ink`, `ok`, `warn`, `faint` | Inside code only: a key or keyword, a string, a number or literal, a comment. A keyword and a defined name are also semibold. |
 
 `hover` is a neutral wash in `tokens.css`, so a pointer over something never reads as selected.
+
+Code is coloured by one rule wherever the book shows it: a lesson's sketch, a film's code panel, a request or
+response body, and the reference's Python and JSON. `highlight.mjs` marks it in the browser and `book_markdown.py`
+in the build, with the same `syntax-*` classes; `styles.css` holds their colours once.
 
 ## Typography
 
@@ -239,8 +244,8 @@ Tools uses a four-stage walkthrough: define the tool, send the request, receive 
 Its paired panes separate Python handlers from descriptions and messages. It keeps Lab Sans and Lab Mono;
 matching tool names, paths and call ids share a highlight. The walkthrough uses scripted data.
 
-All films use ink-coloured code, green strings, blue Python keywords and muted
-comments from the existing tokens. Source links use secondary colour, and the
+A film's code is coloured by the book's one rule for code, described under
+"Colors". Source links use secondary colour, and the
 key-point label uses ink. Every film separates its key point with a thin rule.
 Fonts, type sizes and line heights use the shared player styles.
 

@@ -272,16 +272,17 @@ preview between turns and replaces the system segment in place. With
 | [films.mjs](../../book/learn/films.mjs) | The film of every question, by lesson id, and `events()`, which lists a film's events in order |
 | [film-kit.mjs](../../book/learn/film-kit.mjs) | The actors and the recorder a film is written with: each event keeps the bars and counter as they stand after it, a `loop` event is marked as one of the app's grey rows, and the chips of you and the model read `user` and `assistant` |
 | `film-<id>.mjs` | One question's film: its scenario as phases of events, the code sketch they point at, its bars and its one setting |
+| [highlight.mjs](../../book/learn/highlight.mjs) | The one rule that colours code: `highlightJSON` and `highlightPython` mark keys, strings, numbers and literals, keywords, defined names and comments with `syntax-*` classes. Every lesson, film and panel calls it |
 | [player.mjs](../../book/learn/player.mjs) | Plays a film in one fixed box: rows, bars, the highlighted code line, one setting, transport controls and visible playback instructions |
 | [tokens.css](../../book/learn/tokens.css) | The book's fonts, colours for both themes, type scale and reading measure. `DESIGN.md` says what each is for |
 | [scenes.css](../../book/learn/scenes.css) | Figure presentation and the `--fig-*` theme colours, preserved topology, expansion and inspection controls |
 | [player.css](../../book/learn/player.css) | The film player: its fixed box, actor colours, bars and the phone layout |
-| `tools-walkthrough.mjs`, `tools-walkthrough.css` | The Tools lesson's four stages, scripted read_file fixture, paired code/message panes and scoped type/highlight styles; the app releases playback when leaving the lesson |
+| `tools-walkthrough.mjs`, `tools-walkthrough.css` | The Tools lesson's four stages, scripted read_file fixture, paired code/message panes, scoped type styles and the mark that matching names share; the app releases playback when leaving the lesson |
 | [app.mjs](../../book/learn/app.mjs) | Routes, accessible controls, experiment playback, feedback, notes, local progress and search |
-| [styles.css](../../book/learn/styles.css) | Responsive workbench layout, focus and reduced-motion presentation |
+| [styles.css](../../book/learn/styles.css) | Responsive workbench layout, focus and reduced-motion presentation, and the colours of the `syntax-*` classes for the course and the reference |
 | [lab.css](../../book/learn/lab.css) | The frame the standalone labs share; each may add its own small stylesheet |
 | [build_book.py](../../scripts/build_book.py) | Reference and source pages in the course's frame, their navigation and search index, course installation and link checks |
-| [book_markdown.py](../../scripts/book_markdown.py) | Markdown to HTML for the subset the docs use, with GitHub heading ids, and Python highlighting |
+| [book_markdown.py](../../scripts/book_markdown.py) | Markdown to HTML for the subset the docs use, with GitHub heading ids, and Python and JSON marked with the classes `highlight.mjs` uses |
 | [reference.css](../../book/learn/reference.css) | Reference reading column, outline, tables, code, source pages and search results |
 | [reference.mjs](../../book/learn/reference.mjs) | Reference theme switch, contents menu, search and the outline's current section |
 
@@ -318,7 +319,8 @@ browser. Links in the Markdown are resolved against the original file and point
 at the page built from their target, keeping fragments such as `#quickstart`. A
 link to a file without a page fails the build. Heading ids follow GitHub's rule,
 so a fragment that works on GitHub works in the book. Python code is coloured
-with `tokenize`; a snippet that does not tokenize stays plain. A Mermaid block
+with `tokenize`; a snippet that does not tokenize stays plain. JSON blocks and
+`.json` source pages are coloured too, by the same rule as the course. A Mermaid block
 is shown as its source with a link to the page on GitHub, which draws it.
 
 The Markdown subset is what the docs use: headings, paragraphs, fenced code,

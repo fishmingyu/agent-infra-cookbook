@@ -3,6 +3,7 @@ import { renderRuntimeMap } from "./engineering.mjs";
 import { defaults, forget, newMemory, remember, simulate } from "./labs.mjs";
 import { lessonNumber, nextLesson, pathLessons, pathProgress, resumeLesson, unitPages } from "./learning-path.mjs";
 import { mountRequest } from "./request-ui.mjs";
+import { highlightPython } from "./highlight.mjs";
 import { hasFilm, mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
 import { renderScene } from "./scenes.mjs";
@@ -561,7 +562,7 @@ ${conceptRows(concept.rows)}
                   <span>A simplified sketch of the core idea</span
                   ><button class="text-button" data-action="copy-code">Copy</button>
                 </div>
-                <pre><code>${highlight(lesson.code)}</code></pre>
+                <pre><code>${highlightPython(lesson.code)}</code></pre>
                 <a href="${linkSource(lesson.source)}" class="code-source"
                   >Read the real implementation <span>${escape(lesson.source)} ${icon("arrow")}</span></a
                 >
@@ -727,19 +728,6 @@ ${escape(progress.notes?.[lesson.id] || "")}</textarea
           </div>`
         : ""}
     </section>` : ""}`;
-}
-
-function highlight(code) {
-  return code
-    .split("\n")
-    .map((line) => {
-      if (line.trim().startsWith("#")) return html`<span class="code-comment">${escape(line)}</span>`;
-      return escape(line).replace(
-        /\b(class|def|if|else|elif|for|in|return|raise|with|as|try|except|from|import|not|None|True|False)\b/g,
-        '<span class="code-keyword">$1</span>',
-      );
-    })
-    .join("\n");
 }
 
 function toggle(key, title, detail, checked, disabled = false) {

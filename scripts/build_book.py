@@ -12,9 +12,9 @@ import subprocess
 from urllib.parse import unquote, urlsplit, urlunsplit
 
 try:  # imported as scripts.build_book
-    from .book_markdown import escape, highlight_python, render
+    from .book_markdown import escape, highlight_json, highlight_python, render
 except ImportError:  # run as python3 scripts/build_book.py
-    from book_markdown import escape, highlight_python, render
+    from book_markdown import escape, highlight_json, highlight_python, render
 
 ROOT = Path(__file__).resolve().parents[1]
 BOOK = ROOT / "book"
@@ -220,7 +220,7 @@ def on_github(name: str, kind: str = "blob") -> str:
 def source_article(path: Path) -> str:
     text = path.read_text(encoding="utf-8").rstrip("\n")
     name = path.relative_to(ROOT).as_posix()
-    code = highlight_python(text) if path.suffix == ".py" else escape(text)
+    code = {".py": highlight_python, ".json": highlight_json}.get(path.suffix, escape)(text)
     count = text.count("\n") + 1
     gutter = "\n".join(f'<span id="L{n}">{n}</span>' for n in range(1, count + 1))
     return (f'<h1 class="source-title"><code>{escape(name)}</code></h1>'

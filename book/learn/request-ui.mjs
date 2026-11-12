@@ -1,3 +1,4 @@
+import { highlightJSON } from "./highlight.mjs";
 import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE } from "./request-model.mjs";
 
 export function mountRequest(root, { onSend = () => {} } = {}) {
@@ -47,18 +48,6 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
   let state = { ...initial }, lastSent = null, showingSent = false, busy = false, configured = {}, online = false;
   let result = emptyResult(), raw = "", eventRows = [], started = 0, first = null, sse = "", providerError = "", timer;
   const escape = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  function highlighted(body) {
-    const source = JSON.stringify(body, null, 2);
-    const pattern = /"(?:\\.|[^"\\])*"|\b(?:true|false|null|-?\d+(?:\.\d+)?)\b/g;
-    let at = 0, html = "";
-    for (const match of source.matchAll(pattern)) {
-      const token = match[0], start = match.index;
-      const kind = !token.startsWith('"') ? "rq-number" : source.slice(start + token.length).trimStart().startsWith(":") ? "rq-key" : "rq-string";
-      html += escape(source.slice(at, start)) + `<span class="${kind}">${escape(token)}</span>`;
-      at = start + token.length;
-    }
-    return html + escape(source.slice(at));
-  }
 
   function syncForm(writeValues = true) {
     if (writeValues) for (const [key, id] of Object.entries(fields)) {
@@ -73,7 +62,7 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     let error = null;
     try { requestBody(state); } catch (problem) { error = problem; }
     const body = showingSent && lastSent ? lastSent.body : requestDraft(state);
-    $("request-body").innerHTML = highlighted(body);
+    $("request-body").innerHTML = highlightJSON(JSON.stringify(body, null, 2));
     $("request-url").textContent = showingSent && lastSent ? lastSent.url :
       `${state.base.replace(/\/$/, "")}/chat/completions`;
     $("request-url").title = $("request-url").textContent;
@@ -105,7 +94,7 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     $("answer-result").hidden = false;
     $("answer").textContent = result.content;
     $("calls-section").hidden = !result.calls.length;
-    $("calls").textContent = JSON.stringify(result.calls, null, 2);
+    $("calls").innerHTML = highlightJSON(JSON.stringify(result.calls, null, 2));
     $("finish").textContent = [result.model, result.finish && `finish_reason: ${result.finish}`].filter(Boolean).join(" · ");
     metrics();
   }
@@ -114,7 +103,7 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     const elapsed = ((performance.now() - started) / 1000).toFixed(2);
     eventRows.push({ elapsed, kind, detail });
     $("event-count").textContent = String(eventRows.length);
-    $("events").innerHTML = eventRows.slice(-100).map(row => `<li><time>${row.elapsed} s</time><code>${escape(row.kind)}</code><span>${escape(row.detail)}</span></li>`).join("");
+    $("events").innerHTML = eventRows.slice(-100).map(row => `<li><time>${row.elapsed} s</time><code>${escape(row.kind)}</code><span>${row.kind === "SSE" ? highlightJSON(row.detail) : escape(row.detail)}</span></li>`).join("");
   }
   function consume(event) {
     if (event.type === "request") {
@@ -129,11 +118,13 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
         else if (sse.includes("[DONE]")) addEvent("SSE", "[DONE]");
         sse = "";
       } else sse += event.text + "\n";
-      $("raw").textContent = raw;
+      // Only the new line is marked and added, so a long stream costs one line per event.
+      if (raw === event.text + "\n") $("raw").textContent = "";
+      $("raw").insertAdjacentHTML("beforeend", highlightJSON(event.text) + "\n");
     } else if (event.type === "raw") {
       if (first === null) first = (performance.now() - started) / 1000;
       raw = event.text;
-      try { const data = JSON.parse(raw); $("raw").textContent = JSON.stringify(data, null, 2); project(data); renderResult(); }
+      try { const data = JSON.parse(raw); $("raw").innerHTML = highlightJSON(JSON.stringify(data, null, 2)); project(data); renderResult(); }
       catch (error) { $("raw").textContent = raw; if (error instanceof SyntaxError) return; throw error; }
       addEvent("body", `${raw.length} characters received`);
     } else if (event.type === "http") {

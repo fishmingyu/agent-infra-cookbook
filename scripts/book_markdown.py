@@ -90,6 +90,22 @@ def inline(text: str, link: Callable[[str], str]) -> str:
     return "".join(out)
 
 
+# The classes of book/learn/highlight.mjs, whose colours styles.css holds: the book colours code by one rule.
+JSON_TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|\b(?:true|false|null)\b|-?\b\d+(?:\.\d+)?\b')
+
+
+def highlight_json(code: str) -> str:
+    """Mark keys, strings, and numbers and literals in JSON text. A string followed by a colon is a key."""
+    out, pos = [], 0
+    for match in JSON_TOKEN.finditer(code):
+        token = match[0]
+        key = code[match.end():].lstrip().startswith(":")
+        kind = "number" if not token.startswith('"') else "key" if key else "string"
+        out.append(escape(code[pos:match.start()]) + f'<span class="syntax-{kind}">{escape(token)}</span>')
+        pos = match.end()
+    return "".join(out) + escape(code[pos:])
+
+
 def highlight_python(code: str) -> str:
     """Mark keywords, defined names, strings, numbers and comments; escaped plain text if the code won't tokenize."""
     try:
@@ -105,13 +121,13 @@ def highlight_python(code: str) -> str:
     for token in tokens:
         kind = None
         if token.type == tokenize.NAME:
-            kind = "def" if defining else "kw" if keyword.iskeyword(token.string) else None
+            kind = "def" if defining else "keyword" if keyword.iskeyword(token.string) else None
         elif token.type in strings:
-            kind = "str"
+            kind = "string"
         elif token.type == tokenize.NUMBER:
-            kind = "num"
+            kind = "number"
         elif token.type == tokenize.COMMENT:
-            kind = "com"
+            kind = "comment"
         defining = token.type == tokenize.NAME and token.string in ("def", "class")
         if kind is None:
             continue
@@ -119,15 +135,18 @@ def highlight_python(code: str) -> str:
         end = starts[token.end[0] - 1] + token.end[1]
         if start < pos:
             continue
-        out.append(escape(code[pos:start]) + f'<span class="tok-{kind}">{escape(code[start:end])}</span>')
+        out.append(escape(code[pos:start]) + f'<span class="syntax-{kind}">{escape(code[start:end])}</span>')
         pos = end
     out.append(escape(code[pos:]))
     result = "".join(out)
     return result if plain(result) == code else escape(code)
 
 
+HIGHLIGHT = {"python": highlight_python, "json": highlight_json}
+
+
 def code_block(language: str, code: str, github: str | None) -> str:
-    body = highlight_python(code) if language == "python" else escape(code)
+    body = HIGHLIGHT.get(language, escape)(code)
     block = f'<pre><code class="language-{language or "text"}">{body}</code></pre>'
     if language == "mermaid":
         drawn = f' <a href="{html.escape(github)}">GitHub draws it</a>.' if github else ""

@@ -70,9 +70,6 @@
 .rq-headers pre { font-size: var(--text-xs); margin: 12px 0 0; white-space: pre-wrap; }
 .request-page pre { font-family: var(--mono); line-height: 1.6; tab-size: 2; }
 .rq-json { height: 325px; margin: 0; padding: 16px 24px 24px; overflow: auto; background: var(--sunken); font-size: var(--text-xs); border-top: 1px solid var(--line); }
-.rq-key { color: var(--accent-ink); }
-.rq-string { color: var(--ok); }
-.rq-number { color: var(--warn); }
 .rq-wire-note { display: flex; justify-content: space-between; gap: 12px; padding: 10px 24px; color: var(--faint); font-size: var(--text-xs); }
 .rq-response { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .rq-status { color: var(--faint); font-size: var(--text-xs); }

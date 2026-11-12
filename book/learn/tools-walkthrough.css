@@ -34,10 +34,6 @@
 .tools-walkthrough .tw-python code { font-size: var(--text-sm); }
 .tw-code-line { display: block; white-space: pre-wrap; }
 .tw-focus-line { margin-inline: -8px; padding-inline: 8px; border-radius: var(--radius-sm); background: var(--accent-pale); }
-.tools-walkthrough .tw-property { color: var(--muted); }
-.tools-walkthrough .tw-string { color: var(--actor-you); }
-.tools-walkthrough .tw-keyword { color: var(--accent-ink); }
-.tools-walkthrough .tw-comment { color: var(--faint); }
 .tools-walkthrough .tw-match { padding: 1px 2px; border-radius: 2px; background: var(--accent-pale); color: var(--accent-ink); font: inherit; font-weight: 600; }
 .tw-binding { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 .tw-binding code { font: 600 var(--text-sm) / 1.55 var(--mono); color: var(--accent-ink); }
