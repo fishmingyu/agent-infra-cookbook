@@ -334,7 +334,7 @@ def test_parent_and_background_summary_reserve_before_a_child_can_dispatch(ledge
                     compact_while_running=True, summarize_with_prefix=True)
     session = JSONSession()
     result = runtime.run('first ' * 100, session=session)
-    assert started.wait(5) and result.compactions == []
+    assert started.wait(5) and result.compaction_usage == []
     snapshot = larger.snapshot()
     assert snapshot['spent'] == 600 and snapshot['held'] > 0
     called = []
@@ -348,7 +348,7 @@ def test_parent_and_background_summary_reserve_before_a_child_can_dispatch(ledge
         release.set()
         runtime.apply_pending_compaction(session, wait=True)
     assert larger.snapshot()['spent'] == 630 and larger.snapshot()['held'] == 0
-    assert result.compactions == []  # later runtime collection cannot double-charge the ledger
+    assert result.compaction_usage == []  # later runtime collection cannot double-charge the ledger
 
 
 def test_real_subagent_loops_share_the_parent_client_scope(ledger):

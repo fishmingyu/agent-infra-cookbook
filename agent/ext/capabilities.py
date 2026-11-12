@@ -10,8 +10,8 @@ pass the same before_tool check through run_guard().
 from dataclasses import replace
 import json
 
-from agent.loop import Hook
-from agent.tools.registry import run_context
+from agent.loop import Extension, Hook
+from agent.tools.registry import ToolRequestContext, run_context
 
 
 class Capabilities(Hook):
@@ -30,7 +30,26 @@ class Capabilities(Hook):
         self.principal = principal
         self.untrusted = frozenset(untrusted)
 
+    def extension(self):
+        """Intersect permissions after every tool contribution, and retain nested-call checks and provenance."""
+        policy = self
+        class Permissions(Extension):
+            name = "capabilities"
+            security = True
+            def allowed_tools(self, view): return set(policy.rules.get(policy.identity(view.context), {}))
+            def allow_call(self, call, view):
+                if policy.allowed(call["name"], call["arguments"], view.context):
+                    return None
+                return "operation exceeds the current capability"
+            def after_tool(self, call, message, request): return policy.after_tool(call, message, request)
+            def observe(self, event):
+                if event["type"] == "call_check" and event["extension"] == self.name:
+                    return {"kind": "capability", "tool": event["call"]["name"],
+                            "principal": policy.identity(event["context"]), "allowed": event["allowed"]}
+        return Permissions()
+
     def identity(self, context):
+        context = context.value if isinstance(context, ToolRequestContext) else context
         try:
             identity = self.principal(context)
             return identity if isinstance(identity, str) and identity in self.rules else None
@@ -38,6 +57,7 @@ class Capabilities(Hook):
             return None
 
     def allowed(self, name, arguments, context):
+        context = context.value if isinstance(context, ToolRequestContext) else context
         identity = self.identity(context)
         rule = self.rules.get(identity, {}).get(name)
         if rule is None:

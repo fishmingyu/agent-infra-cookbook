@@ -1,4 +1,4 @@
-"""Generate deterministic branch-learning snapshots through public runtime/storage interfaces."""
+"""Generate the conversation projection of public branch records; configuration remains in the source log."""
 
 import argparse
 import json
@@ -10,6 +10,7 @@ import agent.context.branches as branch_module
 from agent.context.branches import BranchJournal
 from agent.context.compaction import model_view
 from agent.ext.budget import TokenLedger
+from agent.messages import CONFIGURATION_ROLES
 from examples._offline import budget_chat, sequence_chat
 
 
@@ -63,9 +64,10 @@ def scenario(key, title, intro):
         def snapshot(action, explanation, error=None):
             branches, paths = [], {}
             for session in (main, source, target):
-                nodes = tree.nodes(session.head)
+                raw = tree.nodes(session.head)
+                archive.update((node['id'], node) for node in raw)
+                nodes = [node for node in raw if node['item']['role'] not in CONFIGURATION_ROLES]
                 for node in nodes:
-                    archive[node['id']] = node
                     alias(node['id'])
                 branches.append({'name': session.name, 'head': alias(session.head), 'revision': session.revision})
                 paths[session.name] = [alias(node['id']) for node in nodes]
@@ -77,17 +79,25 @@ def scenario(key, title, intro):
                        'raw_saved': state['raw'] is not None,
                        'text': state['result']['text'] if state['result'] else None,
                        'source': alias(intent['source']), 'prepared_target': alias(intent['target_head']),
-                       'ancestor': alias(intent['ancestor']), 'selected': [alias(id) for id in intent['selected']],
+                       'ancestor': alias(intent['ancestor']), 'selected': [alias(id) for id in intent['selected']
+                           if archive[id]['item']['role'] not in CONFIGURATION_ROLES],
                        'omitted_batches': intent['omitted'], 'published_node': alias(state['published_node'])}
             nodes = []
             for id, node in archive.items():
                 item = node['item']
+                if item['role'] in CONFIGURATION_ROLES:
+                    continue
+                parent = node['parent']
+                while parent is not None and archive[parent]['item']['role'] in CONFIGURATION_ROLES:
+                    parent = archive[parent]['parent']
+                batch = [n for n in archive.values() if n['batch'] == node['batch']
+                         and n['item']['role'] not in CONFIGURATION_ROLES]
                 if item['role'] == 'branch_summary':
                     item = {**item, 'journal_id': 'learning-journal', 'summary_id': 'handoff',
                             **{field: alias(item[field]) for field in
                                ('source_head', 'ancestor', 'prepared_target', 'published_target')}}
-                nodes.append({'id': alias(id), 'parent': alias(node['parent']), 'branch': branch_names[node['branch']],
-                              'position': node['position'], 'size': node['size'], 'item': item})
+                nodes.append({'id': alias(id), 'parent': alias(parent), 'branch': branch_names[node['branch']],
+                              'position': batch.index(node), 'size': len(batch), 'item': item})
             frames.append({'case': key, 'case_title': title, 'action': action,
                            'explanation': explanation, 'error': error,
                            'base': alias(main.head), 'branches': branches, 'paths': paths, 'nodes': nodes,

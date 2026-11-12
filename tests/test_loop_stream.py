@@ -354,7 +354,7 @@ def test_run_stream_compacts_before_the_last_event(monkeypatch):
         events.append(event)
     assert [event["type"] for event in events] == ["content", "compacting", "done"]
     done = events[-1]["result"]
-    assert done.compacted and done.compactions == [{"total_tokens": 3}] and summaries == ["m"]
+    assert done.compacted and done.compaction_usage == [{"total_tokens": 3}] and summaries == ["m"]
     assert session.get_items()[-1]["role"] == "compaction"
 
 
@@ -452,7 +452,7 @@ def test_run_stream_compacts_before_a_request_that_may_not_fit(monkeypatch):
     assert [event["type"] for event in events] == ["compacting", "content", "done"]
     assert "old " * 300 not in json.dumps(requests[0]["messages"])  # the request went out compacted
     done = events[-1]["result"]
-    assert done.compacted and summaries == ["m"] and len(done.compactions) == 1
+    assert done.compacted and summaries == ["m"] and len(done.compaction_usage) == 1
     assert [m["role"] for m in session.get_items()] == ["user", "assistant", "user", "compaction", "assistant"]
 
 

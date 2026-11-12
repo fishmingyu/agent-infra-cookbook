@@ -151,7 +151,9 @@ def test_result_filter_is_committed_before_recovery_can_reuse_a_result(tmp_path)
 def test_storage_failure_does_not_publish_uncommitted_history_to_run_or_next_request(tmp_path):
     class FailPublish(DurableSession):
         def add_items(self, items):
-            raise sqlite3.OperationalError('store unavailable')
+            if items and items[0].get('tool_calls'):
+                raise sqlite3.OperationalError('store unavailable')
+            super().add_items(items)
     tool = Tool('record_order', 'Record', {}, lambda **kw: {'recorded': True})
     with FailPublish(tmp_path / 'db.sqlite') as session:
         session.submit('one', 'Record')

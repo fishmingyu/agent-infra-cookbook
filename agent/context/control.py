@@ -7,6 +7,7 @@ stacks and run context do not belong in this record.
 
 from typing import Protocol
 
+from agent.context.configuration import check_record
 from agent.context.session import RATIO_LIMITS
 
 
@@ -45,6 +46,15 @@ def check_control_state(value: dict) -> dict:
     if (not isinstance(value, dict) or not required <= value.keys()
             or type(value['version']) is not int or value['version'] not in (1, 2)):
         fail()
+    configuration = value.get('configuration')
+    if configuration is not None:
+        if not isinstance(configuration, dict) or set(configuration) != {'model', 'context', 'extensions'}:
+            fail()
+        for role, record in configuration.items():
+            if record is not None:
+                if not isinstance(record, dict) or record.get('role') != role:
+                    fail()
+                check_record(record)
     if value['version'] == 2:
         if 'background_job' not in value:
             fail()
@@ -106,6 +116,8 @@ def check_control_state(value: dict) -> dict:
                 or summary.get('size') is not None and not integer(summary['size'])
                 or summary.get('after_definitions') is not None and not integer(summary['after_definitions'])
                 or summary.get('prefix') is not None and not prefix(summary['prefix'])):
+            fail()
+        if 'model' in summary and (not isinstance(summary['model'], str) or not summary['model'].strip()):
             fail()
         plan = summary.get('plan')
         if (not isinstance(plan, dict) or not {'view', 'split', 'prompt', 'max_tokens', 'omitted'} <= plan.keys()

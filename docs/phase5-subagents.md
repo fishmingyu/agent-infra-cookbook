@@ -131,7 +131,7 @@ it.
 ## Usage and records
 
 `subagents.delivered` lists the records of the children reported to the parent,
-in order: the report fields, plus `task`, `turns`, `usage`, `compactions`, the
+in order: the report fields, plus `task`, `turns`, `usage`, `compaction_usage`, the
 usage of the child's own summary requests, and `messages`. A record joins it when
 the parent hears of the child, so a run that fails, even after its answer, loses
 none. The examples' task summary adds the children's requests and summaries to

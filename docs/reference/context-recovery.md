@@ -128,7 +128,7 @@ It does not restore cursors, reconcile history, dispatch or settle usage. Restor
 also checks model positions and the logical turn against actual complete
 assistant publications, then gives the new Loop its remaining turn allowance.
 `Run.audit` records the restored logical position and remaining allowance;
-`Run.turns`, `usage` and `compactions` describe this invocation's consumed results.
+`Run.turns`, `usage` and `compaction_usage` describe this invocation's consumed results.
 An unknown ledger reservation remains the ledger's responsibility.
 
 Child activations accept request-time steering through `inputs`. A new question

@@ -11,14 +11,31 @@ from dataclasses import replace
 import hashlib
 import json
 import math
+import warnings
 
 from agent.context.compaction import estimate_tokens
 from agent.errors import ConfigError, TokenBudgetExceeded
-from agent.loop import Hook
+from agent.loop import Extension, Hook
 
 
 class Trace(Hook):
     """Place after request-mutating hooks to fingerprint the preparation it sees; no prompt/argument text is logged."""
+
+    def extension(self):
+        """Observe only actual dispatches, after all rebuilds and final checks."""
+        class DispatchTrace(Extension):
+            name = "trace"
+            def observe(self, event):
+                if event["type"] != "request": return None
+                request = event["request"]
+                prefix = {"model": request.model, "system": request.system,
+                          "tools": request.tools}
+                encoded = json.dumps(prefix, sort_keys=True, ensure_ascii=True, default=dict).encode()
+                digest = hashlib.sha256(encoded).hexdigest()
+                return {"kind": "request_preparation", "model": request.model, "prefix_sha256": digest,
+                        "tools": [tool["function"]["name"] for tool in request.tools],
+                        "estimated_input": event["input_tokens"]}
+        return DispatchTrace()
 
     def before_request(self, request):
         if request.recovery:  # finishing a recorded batch sends no request
@@ -52,16 +69,46 @@ class Budget(Hook):
         if any(not math.isfinite(value) or value < 1 for value in (max_tokens, reserve_output)):
             raise ValueError('token budget and output reservation must be positive and finite')
         self.max_tokens, self.reserve = max_tokens, reserve_output
+        if choose is not None:
+            warnings.warn("Budget(choose=...) is deprecated; use Agent(route=...)", DeprecationWarning, stacklevel=2)
+        if windows is not None:
+            warnings.warn("Budget(windows=...) is deprecated; context control owns model windows",
+                          DeprecationWarning, stacklevel=2)
         self.choose = choose
         self.windows = dict(windows or {})
         if any(not math.isfinite(value) or value < 1 for value in self.windows.values()):
             raise ValueError('model windows must be positive and finite')
 
+    def extension(self):
+        """Check spending against the final calibrated size, after context control has compacted it."""
+        budget = self
+        class Spending(Extension):
+            name = "budget"
+            order = 100
+            def check(self, request, view):
+                spent = 0
+                for usage in (*view.usage, *view.compaction_usage):
+                    usage = usage or {}
+                    total = usage.get("total_tokens")
+                    if total is None and all(type(usage.get(k)) is int for k in ("prompt_tokens", "completion_tokens")):
+                        total = usage["prompt_tokens"] + usage["completion_tokens"]
+                    if type(total) is not int or total < 0:
+                        raise ConfigError("cannot enforce the token budget: a response reported no valid usage")
+                    spent += total
+                output = request.params.get("max_completion_tokens", request.params.get("max_tokens", budget.reserve))
+                if type(output) is not int or output < 1:
+                    raise ValueError("output reservation must be a positive integer")
+                size = view.input_tokens or estimate_tokens(request.messages) + estimate_tokens(request.tools)
+                if spent + size + output > budget.max_tokens:
+                    raise TokenBudgetExceeded(f"the next request could exceed the token budget: "
+                                              f"{spent} reported, {size} input, {output} output")
+        return Spending()
+
     def before_request(self, request):
         if request.recovery:
             return request
         spent = 0
-        summaries = [usage for usage in getattr(request.run, 'compactions', []) if usage is not None]
+        summaries = [usage for usage in getattr(request.run, 'compaction_usage', []) if usage is not None]
         for usage in [*request.run.usage, *summaries]:
             usage = usage or {}
             total = usage.get('total_tokens')

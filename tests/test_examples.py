@@ -408,7 +408,7 @@ def test_branch_example_preserves_source_effects_and_reuses_one_paid_handoff(cap
     from importlib import import_module
     import_module('examples.37_branches').main()
     assert capsys.readouterr().out == (
-        'shared prefix nodes: 2\nsource tool effects: 1\nchanged target holds publication: True\n'
+        'shared prefix nodes: 5\nsource tool effects: 1\nchanged target holds publication: True\n'
         'stored role: branch_summary\nsource branch unchanged: True\nsummary calls: 1; known summary usage: 80\n'
         'resumed target: Continue the current request.\nsource effects after handoff: 1\n')
 
@@ -477,3 +477,12 @@ def test_system_prompt_example_sends_the_current_rule_and_stores_no_system_messa
         'system:    Answer in French.', 'user:      And what is a token?',
         'request:   system, user, assistant, user', 'assistant: Un morceau de mot que le modèle lit.',
         'session:   user, assistant, user, assistant']
+
+
+def test_request_pipeline_routes_discovers_and_restores_the_owned_state(capsys):
+    from importlib import import_module
+    import_module('examples.48_request_pipeline').main()
+    assert capsys.readouterr().out == (
+        'models: small, large\noffered first: find_tools, read_skill\n'
+        'offered next: read_calendar, find_tools, read_skill\ndispatched trace records: 2\n'
+        'restored tools: read_calendar\nconfiguration reaches provider: False\nanswer: Monday at ten\n')

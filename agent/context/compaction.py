@@ -29,7 +29,8 @@ import json
 from typing import Callable
 
 from agent.model.extract import content_text, extract_response
-from agent.messages import is_request, model_messages, truncate_middle
+from agent.messages import (BYTES_PER_TOKEN, conversation_items, estimate_tokens, is_request,
+                            json_size as _json_size, model_messages, truncate_middle)
 
 SUMMARY_PROMPT = """You are compacting a conversation so that it can continue within a limited context window.
 Write a handoff summary for the assistant that will continue it. Include:
@@ -52,7 +53,6 @@ SUMMARY_PREFIX = ("The earlier part of this conversation was summarized to save 
                   "The messages after the summary can include the current request "
                   "and its latest steps. Build on the work already done and avoid repeating it.")
 
-BYTES_PER_TOKEN = 3  # approximate UTF-8 bytes per token
 KEEP_TOKENS = 20_000
 KEEP_SHARE = 0.25
 REQUEST_TOKENS = 20_000
@@ -61,16 +61,6 @@ TRANSCRIPT_TOOL_CHARS = 2000
 SUMMARY_MAX_TOKENS = 8192
 MIN_KEPT_TOKENS = 256  # shortened below this, a message says too little to keep in a summary request
 CUT_MARKER_BYTES = 64  # room for the marker truncate_middle adds
-
-
-def estimate_tokens(messages: list[dict]) -> int:
-    """Estimate tokens from the UTF-8 size of the messages' JSON."""
-    size = sum(_json_size(message) for message in messages)
-    return -(-size // BYTES_PER_TOKEN)
-
-
-def _json_size(value) -> int:
-    return len(json.dumps(value, ensure_ascii=False).encode("utf-8", errors="backslashreplace"))
 
 
 def budgets(window: int | None) -> tuple[int, int]:
@@ -88,6 +78,7 @@ def model_view(items: list[dict], window: int | None = None) -> list[dict]:
 
 def _view(items: list[dict], window: int | None) -> tuple[list[dict], int]:
     """The view, and how many of its leading messages were built from the marker rather than stored."""
+    items = conversation_items(items)
     last = max((i for i, item in enumerate(items) if item["role"] == "compaction"), default=None)
     if last is None:
         return items, 0
@@ -174,7 +165,7 @@ def transcript(messages: list[dict]) -> str:
     characters: they are usually the largest part, and the summary needs their gist.
     """
     lines = []
-    for message in messages:
+    for message in conversation_items(messages):
         role = message["role"]
         text = content_text(message.get("content"))
         if text:
@@ -236,7 +227,7 @@ def capped_plan(plan: CompactionPlan | None, allowed: int | None) -> CompactionP
 
 def plan_compaction(items: list[dict], window: int | None = None, *,
                     max_tokens: int | None = None, reserve_tokens: int = 0,
-                    ratio: float = 1.0) -> CompactionPlan | None:
+                    ratio: float = 1.0, summary_window: int | None = None) -> CompactionPlan | None:
     """Plan a summary of the older part of `items`; None when there is nothing to summarize or no room.
 
     When the window is known and the summary request would not leave room for the
@@ -248,9 +239,11 @@ def plan_compaction(items: list[dict], window: int | None = None, *,
     (the system prompt, tool definitions and the next request's output cap).
     Whether these fit the window is judged with estimates scaled by `ratio`, the
     caller's reported tokens per estimated token; the keep budgets stay in estimates.
+    summary_window separately bounds the transcript request when its model differs from the generation model.
     """
     view, synthetic = _view(items, window)
-    last = next((item for item in reversed(items) if item['role'] not in ('compaction', 'branch_summary')), None)
+    last = next((item for item in reversed(conversation_items(items))
+                 if item['role'] not in ('compaction', 'branch_summary')), None)
     answered = last is not None and last['role'] == 'assistant' and not last.get('tool_calls')
     split = split_point(view, synthetic, window, answered=answered)
     if split == 0:
@@ -274,13 +267,17 @@ def plan_compaction(items: list[dict], window: int | None = None, *,
     fixed = sum(_json_size(message) for message in prompt)
     head_size = _json_size(head) - 2 if head else 0
 
+    request_window = summary_window if summary_window is not None else window
+
     def fits(tokens: int) -> tuple[bool, int | None]:
         """Whether a request of `tokens` leaves room for the summary, and the cap to ask for."""
         if max_tokens is not None:  # the caller's cap must fit as it is
-            return not window or tokens + max_tokens <= window, None
-        cap = summary_max_tokens(window, tokens)
+            return not request_window or tokens + max_tokens <= request_window, None
+        cap = summary_max_tokens(request_window, tokens)
         cap = min(cap, room) if cap is not None else None
-        return cap is not None and (not window or cap >= min(SUMMARY_MAX_TOKENS, window // 4, room)), cap
+        enough = cap is not None and (not request_window or
+                                      cap >= min(SUMMARY_MAX_TOKENS, request_window // 4, room))
+        return enough, cap
 
     sizes = [size for size in (head_size, *lengths) if size]
     size = fixed + sum(sizes) + 4 * max(0, len(sizes) - 1)
@@ -288,9 +285,10 @@ def plan_compaction(items: list[dict], window: int | None = None, *,
     if enough:
         prompt[1]["content"] = "\n\n".join(part for part in [head, *parts] if part)
         return CompactionPlan(view, split, prompt, cap, 0)
-    if not window:
+    if not request_window:
         return None
-    limit = window - max_tokens if max_tokens is not None else window - min(SUMMARY_MAX_TOKENS, window // 4, room)
+    output = max_tokens if max_tokens is not None else min(SUMMARY_MAX_TOKENS, request_window // 4, room)
+    limit = request_window - output
     for omitted in range(len(rest)):
         note = f"[... {omitted} earlier messages left out so that this request fits ...]" if omitted else ""
         room_for_parts = (int(limit / ratio) * BYTES_PER_TOKEN - fixed - head_size - _json_size(note)

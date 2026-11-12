@@ -34,13 +34,13 @@ def test_foreground_continues_and_only_a_complete_batch_precedes_publication(tmp
     with SQLiteSession(tmp_path / 'source.sqlite') as source:
         with configured(tmp_path, model, add) as (agent, jobs):
             first = agent.run('old ' * 200, session=source)
-            assert model.started.wait(10) and not first.compacted and first.compactions == []
+            assert model.started.wait(10) and not first.compacted and first.compaction_usage == []
             assert agent.has_pending_compaction(source) and model.summary_threads == [False]
             result, _ = run(agent, 'add 2 and 3', source, model, streaming=streaming)
             before, after = model.requests[-2:]
             assert 'old ' * 200 in sent_text(before) and 'Short summary.' in sent_text(after)
             assert [item['role'] for item in after[1:]] == ['user', 'assistant', 'tool']
-            assert result.content == '5' and result.compacted and result.compactions == [SUMMARY_USAGE]
+            assert result.content == '5' and result.compacted and result.compaction_usage == [SUMMARY_USAGE]
             marker = markers(source)[0]
             assert marker['keep'] == marker['added'] == 3
             assert source.get_items()[-2] == marker and not agent.has_pending_compaction(source)
@@ -59,7 +59,7 @@ def test_a_fresh_agent_and_reopened_source_collect_the_original_ready_job(tmp_pa
     with SQLiteSession(tmp_path / 'source.sqlite') as source, configured(tmp_path, model) as (agent, jobs):
         assert agent.has_pending_compaction(source) and model.summaries == 1
         result = agent.run('next', session=source)
-        assert result.content == 'two' and result.compacted and result.compactions == [SUMMARY_USAGE]
+        assert result.content == 'two' and result.compacted and result.compaction_usage == [SUMMARY_USAGE]
         assert len(jobs.jobs()) == model.summaries == len(markers(source)) == 1
 
 
@@ -74,7 +74,7 @@ def test_a_hard_window_wait_is_cancellable_and_retains_the_owned_late_result(tmp
                 for event in agent.run_stream('add 1 and 2', session=source, cancel=cancel):
                     if event['type'] == 'compacting':
                         cancel.set()
-            assert caught.value.run.compactions == [] and agent.has_pending_compaction(source)
+            assert caught.value.run.compaction_usage == [] and agent.has_pending_compaction(source)
         finally:
             model.allow()
         jobs.wait(10)
@@ -138,7 +138,7 @@ def test_actual_hook_selected_prefix_and_transcript_models_keep_the_original_fre
             jobs.poll()
             jobs.wait(10)
             result = agent.run('Next question.', session=source, compact_after_run=False)
-            assert result.compacted and result.compactions == [SUMMARY_USAGE, SUMMARY_USAGE]
+            assert result.compacted and result.compaction_usage == [SUMMARY_USAGE, SUMMARY_USAGE]
             assert [body['model'] for body in calls] == ['routed-prefix', 'transcript']
             assert all('Arrived after' not in json.dumps(body['messages']) for body in calls)
             assert markers(source)[0]['added'] == 2

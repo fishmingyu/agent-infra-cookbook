@@ -120,7 +120,7 @@ def record_case(path, kind):
                             for step in jobs.models.steps(jobs.children, member['id'])]},
             'budget': {key: budget[key] for key in ('spent', 'held', 'uncertain', 'in_flight')},
             'outcome': None if outcome is None else {'status': outcome['status'], 'answer': outcome['answer'],
-                'current_summary_reports': len(outcome['compactions'] or []), 'resumed': resumed},
+                'current_summary_reports': len(outcome['compaction_usage'] or []), 'resumed': resumed},
             'observation': observation})
 
     class ObservedSummaries(DurableSummaries):

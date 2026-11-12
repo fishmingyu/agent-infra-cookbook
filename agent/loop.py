@@ -6,18 +6,22 @@ changes what one request sends, or which tool calls run, without changing histor
 """
 
 import contextvars
+from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
 import json
 import threading
+from types import MappingProxyType
+import warnings
 from typing import Callable, Generator, Iterable, Iterator, Protocol, runtime_checkable
 
-from agent.errors import APIError, AgentError, Cancelled, ContextLimitExceeded, ExtractionError, MaxTurnsExceeded
-from agent.messages import model_messages, notice
+from agent.errors import (APIError, AgentError, Cancelled, ConfigError, ContextLimitExceeded,
+                          ExtractionError, MaxTurnsExceeded)
+from agent.messages import estimate_tokens, model_messages, notice
 from agent.model.client import Client, ModelClient, ModelLimits, client_limits
 from agent.model.output import check_schema, parse_output, response_format
 from agent.model.response import Response, respond
-from agent.tools.registry import ToolRegistry, cancellation
+from agent.tools.registry import ToolRegistry, cancellation, extension_context
 
 
 @dataclass
@@ -32,6 +36,7 @@ class Run:
     output: object = None  # the final answer decoded, when the run has an output schema
     context_ratio: float = 1.0  # a session run's size of a request: its estimate times this, plus the offset
     context_offset: int = 0
+    extension_state: dict = field(default_factory=dict)  # whole per-extension state, committed with tool batches
     audit: list[dict] = field(default_factory=list)  # execution metadata and extension observations, not model context
 
     @property
@@ -41,6 +46,30 @@ class Run:
     @property
     def model(self) -> str | None:
         return self.models[-1] if self.models else None
+
+
+def _readonly(value):
+    if isinstance(value, Mapping):
+        return MappingProxyType({key: _readonly(item) for key, item in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_readonly(item) for item in value)
+    if isinstance(value, (set, frozenset)):
+        return frozenset(_readonly(item) for item in value)
+    return value
+
+
+@dataclass(frozen=True)
+class RouteView:
+    """Inputs to one model decision, before building the request; containers are read-only snapshots."""
+
+    default_model: str
+    context: object
+    usage: tuple
+    compaction_usage: tuple = ()
+
+    def __post_init__(self):
+        for name in ("context", "usage", "compaction_usage"):
+            object.__setattr__(self, name, _readonly(getattr(self, name)))
 
 
 @dataclass
@@ -56,12 +85,199 @@ class Request:
     context: object = None  # what the caller passed as the run's `context`
     system_message: dict | None = field(default=None, repr=False)  # the system message as given, sent unless changed
     recovery: bool = False  # prepared only to finish a recorded tool batch: no model request is sent
-    limits: Callable[[str], ModelLimits] | None = field(default=None, repr=False)  # what a model allows; see Loop
+    limits: ModelLimits = field(default_factory=ModelLimits, repr=False)  # the decided model's limits
 
     def chat_messages(self) -> list[dict]:
         if self.system_message is not None and self.system_message["content"] == self.system:
             return [self.system_message, *self.messages]  # as the caller wrote it, with any other fields
         return [{"role": "system", "content": self.system}, *self.messages] if self.system else list(self.messages)
+
+
+@dataclass(frozen=True)
+class ExtensionView:
+    """Read-only request inputs; state belongs only to this extension, history is never compacted away."""
+
+    context: object
+    history: tuple
+    model: str
+    limits: ModelLimits
+    state: object
+    usage: tuple
+    compaction_usage: tuple
+    input_tokens: int = 0
+
+    @property
+    def size(self):
+        """The final calibrated input estimate, shared with context control."""
+        return self.input_tokens
+
+    def __post_init__(self):
+        for name in ("context", "history", "state", "usage", "compaction_usage"):
+            object.__setattr__(self, name, _readonly(getattr(self, name)))
+
+
+@dataclass(frozen=True)
+class RequestView:
+    """The final request as a check or observer sees it; no mutable registry, parameters or Run escapes."""
+
+    system: str
+    messages: tuple
+    tools: tuple
+    model: str
+    params: object
+    limits: ModelLimits
+
+    @classmethod
+    def of(cls, request):
+        return cls(request.system, _readonly(request.chat_messages()), _readonly(request.tools.definitions()),
+                   request.model, _readonly(request.params), request.limits)
+
+
+class Extension:
+    """Register request roles once. Policy sets intersect; checks run after compaction and every transform.
+
+    request(action, value, state) returns a complete JSON state, queued only by this extension's own tools.
+    It becomes visible after the entire tool batch is stored. observe sees dispatched requests, committed
+    tools and compactions; returning an audit entry optionally adds it to the Run without model context.
+    """
+
+    name = "extension"
+    version = 1
+    order = 50
+    security = False
+
+    def prompt(self, view): return None
+    def tools(self, view): return []
+    def allowed_tools(self, view): return None
+    def transform(self, messages, view): return messages
+    def check(self, request, view): return None
+    def allow_call(self, call, view): return None
+    def observe(self, event): return None
+    def initial_state(self): return {}
+
+    def request(self, action, value, state):
+        raise ValueError(f"extension {self.name} has no action {action}")
+
+
+class ExtensionPipeline:
+    """One run's ordered adapters, policy and queued state; persistence is a runtime callback."""
+
+    def __init__(self, extensions=(), *, history=None, record=None):
+        self.extensions = sorted((item.extension() if hasattr(item, "extension") else item for item in extensions),
+                                 key=lambda item: item.order)
+        names = [item.name for item in self.extensions]
+        if len(set(names)) != len(names):
+            raise ValueError("extension names must be unique")
+        self.history, self.record = history, record
+        self.pending = {}
+        self.owners = {}
+        self.sections = []
+        self.allowed = None
+        self.input_tokens = 0
+        self.assembly = None
+
+    def view(self, extension, request):
+        history = self.history() if self.history is not None else request.run.messages
+        return ExtensionView(request.context, tuple(history), request.model, request.limits,
+                             request.run.extension_state.get(extension.name, extension.initial_state()),
+                             tuple(request.run.usage), tuple(getattr(request.run, "compaction_usage", ())),
+                             self.input_tokens)
+
+    def begin(self, request):
+        self.assembly = None
+        assembled = self.assemble(request)
+        self.assembly = (assembled.tools, deepcopy(self.sections), self.allowed, assembled.system)
+        return assembled
+
+    def assemble(self, request):
+        if self.assembly is not None:
+            tools, self.sections, self.allowed, assembled_system = self.assembly
+            system = assembled_system if self.extensions else request.system
+            return self.restrict(replace(request, tools=tools, system=system))
+        self.allowed, self.owners, self.sections = None, {}, []
+        additions = []
+        for extension in self.extensions:
+            view = self.view(extension, request)
+            if (section := extension.prompt(view)):
+                self.sections.append({"extension": extension.name, "text": section})
+            for tool in extension.tools(view):
+                self.owners[tool.name] = extension
+                function = tool.function
+                additions.append(replace(tool, function=self.owned(extension, function, request)))
+            permitted = extension.allowed_tools(view)
+            if permitted is not None:
+                self.allowed = set(permitted) if self.allowed is None else self.allowed & set(permitted)
+        tools = request.tools.with_tools(additions) if additions else request.tools
+        system = self.system(request.system)
+        return self.restrict(replace(request, system=system, tools=tools))
+
+    def system(self, base):
+        return "\n\n".join([base, *(row["text"] for row in self.sections)]).strip() if self.sections else base
+
+    def owned(self, extension, function, request):
+        def owned(**arguments):
+            before = deepcopy(self.pending)
+            owner, active = threading.current_thread(), True
+            def enqueue(action, value):
+                if not active or threading.current_thread() is not owner:
+                    raise ValueError("extension state requests belong to the running owned tool")
+                if not action.startswith(extension.name + "."):
+                    raise ValueError("a tool can request changes only from its owning extension")
+                state = self.pending.get(extension.name,
+                    request.run.extension_state.get(extension.name, extension.initial_state()))
+                changed = extension.request(action, value, deepcopy(state))
+                # State is durable finite JSON, not arbitrary Python objects.
+                self.pending[extension.name] = json.loads(json.dumps(changed, allow_nan=False))
+            try:
+                with extension_context(enqueue):
+                    return function(**arguments)
+            except BaseException:
+                self.pending = before
+                raise
+            finally:
+                active = False
+        return owned
+
+    def restrict(self, request):
+        if self.allowed is not None:
+            names = (t.name for t in request.tools if t.name in self.allowed)
+            request = replace(request, tools=request.tools.only(names))
+        return request
+
+    def transform(self, request):
+        messages = deepcopy(request.messages)
+        for extension in self.extensions:
+            messages = extension.transform(messages, self.view(extension, request))
+        return self.restrict(replace(request, messages=messages))
+
+    def check(self, request):
+        frozen = RequestView.of(request)
+        for extension in self.extensions:
+            if (reason := extension.check(frozen, self.view(extension, request))) is not None:
+                raise ConfigError(reason)
+
+    def allow_call(self, name, arguments, request):
+        call = _readonly({"name": name, "arguments": arguments})
+        for extension in self.extensions:
+            reason = extension.allow_call(call, self.view(extension, request))
+            self.observe({"type": "call_check", "extension": extension.name, "call": call,
+                          "context": request.context, "allowed": reason is None}, request.run)
+            if reason is not None:
+                return reason
+        return None
+
+    def observe(self, event, run):
+        for extension in self.extensions:
+            record = extension.observe(_readonly(event))
+            if record is not None:
+                run.audit.append(deepcopy(record))
+
+    def commit(self, batch, run):
+        records = [{"role": "state", "extension": name, "value": value} for name, value in self.pending.items()]
+        if self.record is not None:
+            self.record([*batch, *records])
+        run.extension_state.update(deepcopy(self.pending))
+        self.pending.clear()
 
 
 class Hook:
@@ -168,7 +384,12 @@ class Loop:
                  on_response: Callable[[Run], None] | None = None,
                  on_history: Callable[[Run], None] | None = None,
                  checkpoint: ToolCheckpoint | None = None,
-                 limits: Callable[[str], ModelLimits] | None = None, **params):
+                 limits: Callable[[str], ModelLimits] | None = None,
+                 route: Callable[[RouteView], str | None] | None = None,
+                 on_model: Callable[[str, Run], None] | None = None,
+                 extensions: Iterable[Extension] = (), history: Callable | None = None,
+                 on_request: Callable | None = None, request_size: Callable | None = None,
+                 on_assembly: Callable | None = None, **params):
         if max_turns < 1:
             raise ValueError("max_turns must be a positive integer")  # no request would be made, nor an answer
         if params.get("n", 1) != 1:
@@ -183,6 +404,10 @@ class Loop:
         self.inputs = inputs
         self.checkpoint = checkpoint
         self.limits = limits if limits is not None else self._client_limits
+        self.route, self.on_model = route, on_model
+        self.pipeline = ExtensionPipeline(extensions, history=history, record=on_messages)
+        self.on_request, self.request_size, self.on_assembly = on_request, request_size, on_assembly
+        self.current_model, self.current_limits = self.model, None
         if output_schema is not None:
             check_schema(output_schema)  # a reference the check cannot follow would let any answer pass
             params.setdefault("response_format", response_format(output_schema))
@@ -192,7 +417,10 @@ class Loop:
     def run(self, run: Run) -> Generator[dict, None, Run]:
         """Yield the run's events and return it finished; an error that stops it carries it as `run`."""
         try:
+            for extension in self.pipeline.extensions:
+                run.extension_state.setdefault(extension.name, deepcopy(extension.initial_state()))
             if self.checkpoint is not None and (pending := self.checkpoint.pending()) is not None:
+                self.begin_request(run)
                 # Rebuild current permissions, retaining the original offered capability boundary.
                 request = self.prepare_request(run, model_messages(run.messages), recovery=True)
                 offered = {tool["function"]["name"]: tool for tool in pending["tools"]}
@@ -219,6 +447,19 @@ class Loop:
                 input_ready = False
                 if self.inbox is not None and not continuing:
                     self._commit(run, self.inbox())
+                if not continuing:
+                    view = RouteView(self.model, self.context, tuple(run.usage),
+                                     tuple(getattr(run, "compaction_usage", ()) ))
+                    selected = self.route(view) if self.route is not None else None
+                    if selected is not None and (not isinstance(selected, str) or not selected.strip()):
+                        raise ValueError("route must return a nonempty model name or None")
+                    self.current_model = self.model if selected is None else selected
+                    self.current_limits = self.limits(self.current_model)
+                    if self.on_model is not None:
+                        self.on_model(self.current_model, run)
+                    self.begin_request(run)
+                elif self.pipeline.extensions:
+                    self.begin_request(run)
                 sent = model_messages(run.messages) if self.prepare is None else (yield from self.prepare(run))
                 request = self.prepare_request(run, sent)
                 if self.recheck is not None:
@@ -291,20 +532,48 @@ class Loop:
         except APIError:
             return ModelLimits()
 
+    def begin_request(self, run):
+        sent = model_messages(run.messages)
+        first = sent[0] if sent and sent[0]["role"] == "system" else None
+        request = Request(first["content"] if first else "", sent[1:] if first else sent, self.tools,
+                          self.current_model, dict(self.params), run, self.context, first,
+                          limits=self.current_limits or self.limits(self.current_model))
+        assembled = self.pipeline.begin(request)
+        if self.on_assembly is not None:
+            self.on_assembly(assembled)
+
     def prepare_request(self, run: Run, sent: list[dict], *, recovery: bool = False) -> Request:
         """Build current request policy for a view, without sending it; hooks may be called again on revalidation."""
         system, first = "", None
         if sent and sent[0]["role"] == "system" and isinstance(sent[0].get("content"), str):
             system, first, sent = sent[0]["content"], sent[0], sent[1:]
-        request = Request(system, sent, self.tools, self.model, dict(self.params), run, self.context, first,
-                          recovery, self.limits)
+        model = self.current_model
+        limits = self.current_limits if self.current_limits is not None else self.limits(model)
+        request = Request(system, sent, self.tools, model, dict(self.params), run, self.context, first,
+                          recovery, limits)
+        request = self.pipeline.assemble(request)
         with cancellation(self.cancel):
             for hook in self.hooks:
+                before = request.model
                 request = hook.before_request(request)
-        return request
+                if request.model != before:
+                    warnings.warn("changing request.model in a hook is deprecated; use Agent(route=...)",
+                                  DeprecationWarning, stacklevel=2)
+                    request = replace(request, limits=self.limits(request.model))
+        return self.pipeline.transform(request)
 
     def _respond(self, run: Run, request: Request) -> Generator[dict, None, Response]:
         """Request one response, record its usage and model, and reject one the loop cannot use."""
+        self.pipeline.input_tokens = (self.request_size(request) if self.request_size is not None else
+                                      estimate_tokens(request.chat_messages())
+                                      + estimate_tokens(request.tools.definitions()))
+        self.pipeline.check(request)
+        self._stop_if_cancelled("after final request checks")
+        if self.on_request is not None:
+            self.on_request(request, self.pipeline.sections)
+        self._stop_if_cancelled("before observing a model dispatch")
+        self.pipeline.observe({"type": "request", "request": RequestView.of(request),
+                               "input_tokens": self.pipeline.input_tokens}, run)
         definitions = request.tools.definitions()
         params = {**request.params, **({"tools": definitions} if definitions else {})}
         self._stop_if_cancelled("before a model request")
@@ -337,15 +606,22 @@ class Loop:
                 with cancellation(self.cancel):
                     saved = self.checkpoint.claim(call) if self.checkpoint is not None else None
                     result = saved if saved is not None else self._call(call, request)
-                    results.append(result)
+                    self.pipeline.pending.update(deepcopy(result.get("extension_state", {})))
                     if self.checkpoint is not None:
-                        self.checkpoint.record(call, result)
+                        stored = {**result, **({"extension_state": deepcopy(self.pipeline.pending)}
+                                              if self.pipeline.pending else {})}
+                        self.checkpoint.record(call, stored)
+                    results.append({key: value for key, value in result.items() if key != "extension_state"})
         except (KeyboardInterrupt, Cancelled) as error:
             # Record what ran, so a resumed request neither repeats nor forgets it.
             remaining = calls[len(results):]
             unfinished = _unfinished(remaining, error, self._stage)
             if self.checkpoint is not None:
                 unfinished = [self.checkpoint.saved(call) or result for call, result in zip(remaining, unfinished)]
+                for result in unfinished:
+                    self.pipeline.pending.update(deepcopy(result.get("extension_state", {})))
+                unfinished = [{key: value for key, value in result.items() if key != "extension_state"}
+                              for result in unfinished]
             self._commit(run, [message, *results, *unfinished])
             raise
         batch = [message, *results]
@@ -356,6 +632,9 @@ class Loop:
         """Run one call with the tools the request offered, as the hooks allow, and return its message."""
         def guard(name: str, arguments: dict) -> str | None:
             try:
+                extension_reason = self.pipeline.allow_call(name, arguments, request)
+                if extension_reason is not None:
+                    return extension_reason
                 return next((reason for hook in self.hooks
                              if (reason := hook.before_tool(name, arguments, request)) is not None), None)
             except Exception as error:  # a guard that fails lets nothing through
@@ -365,17 +644,21 @@ class Loop:
             reason = guard(name, arguments)
             self._stage = None
             return reason
-        token = _guard.set((threading.current_thread(), guard) if self.hooks else None)
+        previous_state = deepcopy(self.pipeline.pending)
+        token = _guard.set((threading.current_thread(), guard) if self.hooks or self.pipeline.extensions else None)
         try:
             execution = request.tools.perform(call, self._ask if self.approve is not None else None, self.cancel,
-                                              check=check if self.hooks else None, context=self.context)
+                                              check=check if self.hooks or self.pipeline.extensions else None,
+                                              context=self.context)
         finally:
             _guard.reset(token)
+        if execution.failed is not False:
+            self.pipeline.pending = previous_state
         recorded = {"kind": "tool_execution", "call_id": call["id"], "tool": call["function"]["name"],
                     "failed": execution.failed, "ran": execution.ran}
         request.run.audit.append(recorded)
         message = execution.message
-        for hook in self.hooks:
+        for hook in [*self.hooks, *(e for e in self.pipeline.extensions if hasattr(e, "after_tool"))]:
             try:
                 message = hook.after_tool(call, message, request)
             except Exception as error:  # nor does a rewrite that fails, such as a mask for secrets
@@ -396,12 +679,19 @@ class Loop:
         if batch:
             if self.checkpoint is None:
                 run.messages.extend(batch)
-            if self.on_messages is not None:
-                self.on_messages(batch)
+            self.pipeline.commit(batch, run)
             if self.checkpoint is not None:
                 run.messages.extend(batch)
             if self.on_history is not None:
                 self.on_history(run)
+            for item in batch:
+                if item.get("role") in ("tool", "compaction"):
+                    event = {"type": item["role"], "message": item}
+                    if item['role'] == 'tool':
+                        event['call'] = next((call for message in reversed(run.messages)
+                                              for call in message.get('tool_calls') or []
+                                              if call['id'] == item['tool_call_id']), None)
+                    self.pipeline.observe(event, run)
 
     def _stop_if_cancelled(self, when: str) -> None:
         if self.cancel is not None and self.cancel.is_set():

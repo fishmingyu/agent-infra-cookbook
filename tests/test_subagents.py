@@ -342,8 +342,8 @@ def test_a_childs_summary_requests_are_in_its_record():
     subagents = Subagents([Subagent("general", "d", child)], client=ScriptedClient(child_chat))
     subagents.spawn("general", "Read twice.")
     subagents.wait("agent-1", timeout=5)
-    assert subagents.delivered[0]["compactions"] and all(u == {"prompt_tokens": 50, "cost": 0.25}
-                                                        for u in subagents.delivered[0]["compactions"])
+    assert subagents.delivered[0]["compaction_usage"] and all(u == {"prompt_tokens": 50, "cost": 0.25}
+                                                        for u in subagents.delivered[0]["compaction_usage"])
 
 
 def test_a_child_inherits_context_settings_but_not_the_parents_cancel():

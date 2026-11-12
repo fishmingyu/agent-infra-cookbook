@@ -5733,7 +5733,7 @@
                 "role": "compaction",
                 "content": "Read pages a, b and c. Their evidence is retained.",
                 "text_bytes": 50,
-                "sha256": "cebda8ea89be463df2607151dc62cc3fe1aa582d4b88cea820c93a558524f1d6",
+                "sha256": "ebd4fd1eebce8c238f0f35e83d85b297a37f279804ae030a0784f704a2b52cc8",
                 "keep": 2
               }
             ],
@@ -5887,17 +5887,17 @@
               ],
               [
                 "generation",
-                "526d75df7aea5687931e3eae38adadc4b2bb47ca9fb38ea989f794aaeacc7d54",
-                1
-              ],
-              [
-                "generation",
                 "b3b62f7fc8d98a37d7171c095c4903cd181e17a1b8be40d9bd501fd86728d284",
                 1
               ],
               [
                 "generation",
                 "b80c24d2e4048a845be25cb3b8bb90cc3f6a9ffd3305750cd604e727643aa5ff",
+                1
+              ],
+              [
+                "generation",
+                "c0dde0e91d73075496145e1ce7416751df399e96289e09492e232feb7f83d35d",
                 1
               ],
               [
@@ -6472,7 +6472,7 @@
             {
               "id": "m6",
               "purpose": "generation",
-              "point": "526d75df7aea5687931e3eae38adadc4b2bb47ca9fb38ea989f794aaeacc7d54",
+              "point": "c0dde0e91d73075496145e1ce7416751df399e96289e09492e232feb7f83d35d",
               "ordinal": 1,
               "state": "active",
               "request": {
@@ -6618,7 +6618,7 @@
                   "role": "compaction",
                   "content": "Read pages a, b and c. Their evidence is retained.",
                   "text_bytes": 50,
-                  "sha256": "cebda8ea89be463df2607151dc62cc3fe1aa582d4b88cea820c93a558524f1d6",
+                  "sha256": "ebd4fd1eebce8c238f0f35e83d85b297a37f279804ae030a0784f704a2b52cc8",
                   "keep": 2
                 }
               ]
@@ -6765,7 +6765,7 @@
                 "role": "compaction",
                 "content": "Read pages a, b and c. Their evidence is retained.",
                 "text_bytes": 50,
-                "sha256": "cebda8ea89be463df2607151dc62cc3fe1aa582d4b88cea820c93a558524f1d6",
+                "sha256": "ebd4fd1eebce8c238f0f35e83d85b297a37f279804ae030a0784f704a2b52cc8",
                 "keep": 2
               },
               {
@@ -6925,17 +6925,17 @@
               ],
               [
                 "generation",
-                "526d75df7aea5687931e3eae38adadc4b2bb47ca9fb38ea989f794aaeacc7d54",
-                1
-              ],
-              [
-                "generation",
                 "b3b62f7fc8d98a37d7171c095c4903cd181e17a1b8be40d9bd501fd86728d284",
                 1
               ],
               [
                 "generation",
                 "b80c24d2e4048a845be25cb3b8bb90cc3f6a9ffd3305750cd604e727643aa5ff",
+                1
+              ],
+              [
+                "generation",
+                "c0dde0e91d73075496145e1ce7416751df399e96289e09492e232feb7f83d35d",
                 1
               ],
               [
@@ -7510,7 +7510,7 @@
             {
               "id": "m6",
               "purpose": "generation",
-              "point": "526d75df7aea5687931e3eae38adadc4b2bb47ca9fb38ea989f794aaeacc7d54",
+              "point": "c0dde0e91d73075496145e1ce7416751df399e96289e09492e232feb7f83d35d",
               "ordinal": 1,
               "state": "known",
               "request": {
@@ -7656,7 +7656,7 @@
                   "role": "compaction",
                   "content": "Read pages a, b and c. Their evidence is retained.",
                   "text_bytes": 50,
-                  "sha256": "cebda8ea89be463df2607151dc62cc3fe1aa582d4b88cea820c93a558524f1d6",
+                  "sha256": "ebd4fd1eebce8c238f0f35e83d85b297a37f279804ae030a0784f704a2b52cc8",
                   "keep": 2
                 }
               ]
@@ -7705,7 +7705,7 @@
                 "total_tokens": 20010
               }
             ],
-            "compactions": [
+            "compaction_usage": [
               {
                 "completion_tokens": 5,
                 "prompt_tokens": 10,
@@ -9894,7 +9894,7 @@
             "answer": null,
             "turns": 0,
             "usage": [],
-            "compactions": []
+            "compaction_usage": []
           }
         }
       ]
@@ -12083,7 +12083,7 @@
             "answer": null,
             "turns": 0,
             "usage": [],
-            "compactions": []
+            "compaction_usage": []
           }
         }
       ]
@@ -13411,7 +13411,7 @@
                 "role": "compaction",
                 "content": "Read pages a, b and c. Their evidence is retained.",
                 "text_bytes": 50,
-                "sha256": "be838071446e07eea503614f8dff96c551de954ed681a638553596f5fb7e141c",
+                "sha256": "7cfeed4e261690371ea94d4db437777ada00ed192b99e4e957074247d89eaada",
                 "keep": 3,
                 "added": 1
               },
@@ -13596,17 +13596,17 @@
               ],
               [
                 "generation",
+                "a60e42e853277f6fd4d291473c4d515fab638067a003373fac958c70136284c7",
+                1
+              ],
+              [
+                "generation",
                 "b3b62f7fc8d98a37d7171c095c4903cd181e17a1b8be40d9bd501fd86728d284",
                 1
               ],
               [
                 "generation",
                 "b80c24d2e4048a845be25cb3b8bb90cc3f6a9ffd3305750cd604e727643aa5ff",
-                1
-              ],
-              [
-                "generation",
-                "dc95c1e8adc01e2303c046ad7afdd62503ee70942b6a7b94ced1d7ab9ebe1a40",
                 1
               ],
               [
@@ -14205,7 +14205,7 @@
             {
               "id": "m6",
               "purpose": "generation",
-              "point": "dc95c1e8adc01e2303c046ad7afdd62503ee70942b6a7b94ced1d7ab9ebe1a40",
+              "point": "a60e42e853277f6fd4d291473c4d515fab638067a003373fac958c70136284c7",
               "ordinal": 1,
               "state": "known",
               "request": {
@@ -14369,7 +14369,7 @@
                   "role": "compaction",
                   "content": "Read pages a, b and c. Their evidence is retained.",
                   "text_bytes": 50,
-                  "sha256": "be838071446e07eea503614f8dff96c551de954ed681a638553596f5fb7e141c",
+                  "sha256": "7cfeed4e261690371ea94d4db437777ada00ed192b99e4e957074247d89eaada",
                   "keep": 3,
                   "added": 1
                 }
@@ -14419,7 +14419,7 @@
                 "total_tokens": 20010
               }
             ],
-            "compactions": [
+            "compaction_usage": [
               {
                 "completion_tokens": 5,
                 "prompt_tokens": 10,
@@ -14828,7 +14828,7 @@
             "answer": null,
             "turns": 0,
             "usage": [],
-            "compactions": []
+            "compaction_usage": []
           }
         }
       ]
@@ -15418,7 +15418,7 @@
                 "total_tokens": 7
               }
             ],
-            "compactions": []
+            "compaction_usage": []
           }
         },
         {
@@ -15804,7 +15804,7 @@
                 "total_tokens": 7
               }
             ],
-            "compactions": []
+            "compaction_usage": []
           }
         }
       ]
@@ -15841,7 +15841,7 @@
             "answer": null,
             "turns": 0,
             "usage": [],
-            "compactions": []
+            "compaction_usage": []
           }
         },
         {
@@ -15869,7 +15869,7 @@
             "answer": null,
             "turns": 0,
             "usage": [],
-            "compactions": []
+            "compaction_usage": []
           }
         }
       ]

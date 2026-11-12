@@ -46,7 +46,9 @@ the final answer. The next run can use those results without asking the user
 to repeat them.
 
 `session.get_items()` returns a copy of the full history. The agent prepends its
-current system prompt for each run; sessions store conversation messages only.
+current system prompt for each new run. `get_items()` exposes conversation
+messages; `get_log()` also retains typed model, prompt/tool snapshot, extension
+and state records. A cold resume restores that configuration before continuing.
 Calling `run()` without a session still starts a fresh task.
 
 ## Save and reopen
@@ -324,7 +326,7 @@ known-response recovery, cancellation, input budgets and independent accounting.
   stops the run. Completed batches stay stored. A first message larger than the
   window has nothing older to summarize. A router's first request is checked against the router's own
   listing; later ones use the window of the model that answered.
-- Failed or unhelpful linear compactions leave the previous context unchanged. They are
+- Failed or unhelpful linear compaction_usage leave the previous context unchanged. They are
   not retried before later model requests at the same window in that run; the
   independent post-run check may try again.
 

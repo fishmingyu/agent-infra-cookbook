@@ -143,7 +143,7 @@ request omits the field.
 When a trial compacts, `summaries` follows `requests` and counts the summary
 requests that [sessions](reference/sessions.md#compaction-trigger) describes;
 their tokens and cost are part of the totals. Each record lists their usage in
-`compactions`. An agent with [subagents](phase5-subagents.md#usage-and-records)
+`compaction_usage`. An agent with [subagents](phase5-subagents.md#usage-and-records)
 adds `subagents N`, and its children's requests and summaries to the totals.
 
 ## Records

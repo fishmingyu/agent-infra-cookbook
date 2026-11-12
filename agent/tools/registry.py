@@ -9,6 +9,7 @@ replaced by a marker, before it reaches the conversation.
 
 import contextvars
 from contextlib import contextmanager
+from collections.abc import Mapping
 import importlib
 import json
 import threading
@@ -180,6 +181,7 @@ class ToolRegistry:
         normal return value, even an object named error, is not a failure. When an overriding `execute()`
         reports no execution for the call, `failed` is None: treat it as unknown, never as success.
         """
+        context = context.value if isinstance(context, ToolRequestContext) else context
         if type(self).execute is ToolRegistry.execute:
             return self._run(call, approve, cancel, check, context)
         seen = []
@@ -208,12 +210,15 @@ class ToolRegistry:
                 reason = answer if isinstance(answer, str) and answer else "rejected by user"
                 return ToolExecution(_message(call, json.dumps({"error": {"type": "Rejected", "message": reason}})),
                                      True, ran=False)
+        context = context.value if isinstance(context, ToolRequestContext) else context
         tokens = _cancel.set(cancel), _context.set(context)
         failed, text = False, False
         try:
             result = tool.function(**arguments)
+            result = result.value if isinstance(result, ToolRequestContext) else result
             text = isinstance(result, str)
-            content = result if text else json.dumps(result, ensure_ascii=False, allow_nan=False)
+            content = (result if text else
+                       json.dumps(result, ensure_ascii=False, allow_nan=False, default=_context_value))
             content.encode("utf-8")
         except Exception as error:
             failed, text = True, False
@@ -330,3 +335,32 @@ def _failure(error: Exception) -> str:
 
 def _message(call: dict, content: str) -> dict:
     return {"role": "tool", "tool_call_id": call["id"], "content": content}
+
+
+class ToolRequestContext(Mapping):
+    """The caller context plus an extension-owned state request; only an owned tool receives this proxy."""
+
+    def __init__(self, value, request):
+        self.value, self.request = value, request
+
+    def __getitem__(self, key): return self.value[key]
+    def __iter__(self): return iter(self.value or {})
+    def __len__(self): return len(self.value or {})
+    def __getattr__(self, name): return getattr(self.value, name)
+
+
+@contextmanager
+def extension_context(request):
+    """Give one owned handler a request callback; nested registry executions reset ownership."""
+    value = _context.get()
+    token = _context.set(ToolRequestContext(value, request))
+    try:
+        yield
+    finally:
+        _context.reset(token)
+
+
+def _context_value(value):
+    if isinstance(value, ToolRequestContext):
+        return value.value
+    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")

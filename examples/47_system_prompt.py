@@ -1,4 +1,4 @@
-"""A system prompt goes in front of every request, is replaced between two requests, and is never stored."""
+"""A system prompt precedes each request; configuration is kept separately from conversation messages."""
 
 import argparse
 
@@ -25,7 +25,7 @@ def main(argv=None):
 
     for question, rule in [("What is a context window?", None), ("And what is a token?", "Answer in French.")]:
         if rule:
-            agent.system_prompt = rule  # the session is not touched
+            agent.system_prompt = rule  # the next request records configuration outside conversation messages
         print("system:   ", agent.system_prompt)
         print("user:     ", question)
         result = agent.run(question, session=session, **options)

@@ -156,3 +156,5 @@ the target composition without claiming it already exists.
 - [x] Add durable scheduled resumptions and task phases with an injected clock and real process-restart tests.
 - [x] Journal child-task admission and outcomes so recovery distinguishes known completion from an unknown external effect.
 - [ ] Complete cross-host execution ownership, context-control restoration and equal-budget topology evaluation.
+
+- [x] [Request ownership](docs/reference/request-pipeline.md): decide models before assembly, intersect extension policy, check final size, and restore typed configuration and owned state from content-addressed session records. Offline example 48 covers routing, discovery and cold restoration.

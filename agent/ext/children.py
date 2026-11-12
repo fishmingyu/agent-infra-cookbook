@@ -52,6 +52,14 @@ def _read(value):
     return json.loads(value, parse_constant=invalid)
 
 
+def saved_outcome(value):
+    """Read historical summary-usage keys without rewriting immutable stored evidence."""
+    if value is not None and "compactions" in value:
+        value = {**value, "compaction_usage": value.get("compaction_usage", value["compactions"])}
+        value.pop("compactions")
+    return value
+
+
 class ChildJournal:
     """One parent's persistent children; use a dedicated file and reinstall definitions on every reopen.
 
@@ -158,7 +166,7 @@ class ChildJournal:
                 or any(type(item[k]) is not int or item[k] < 0 for k in ('id', 'revision', 'attempts'))
                 or item['replay_safe'] not in (0, 1) or item['approved_retry'] not in (0, 1)):
             raise ValueError('invalid stored child input')
-        item['record'] = _read(item['record']) if item['record'] is not None else None
+        item['record'] = saved_outcome(_read(item['record'])) if item['record'] is not None else None
         return item
 
     def _path(self, child):
@@ -355,7 +363,7 @@ class ChildJournal:
                 'turns': ran.turns if ran is not None else None,
                 'usage': list(ran.usage) if ran is not None else None,
                 'models': list(ran.models) if ran is not None else None,
-                'compactions': list(ran.compactions) if ran is not None else None, 'messages': messages}
+                'compaction_usage': list(ran.compaction_usage) if ran is not None else None, 'messages': messages}
 
     def recover(self, child, revision, *, actor, reason, allow_replay=True) -> dict:
         """After joining the old owner, reuse its saved answer or fence a bounded safe retry; otherwise hold.
@@ -495,7 +503,7 @@ class ChildJournal:
         """Every captured activation outcome, including failures before a retry, with immutable outbox ids."""
         with self._connection() as db:
             self._member(db, child)
-            return [{'event_id': row['id'], **_read(row['record'])} for row in db.execute(
+            return [{'event_id': row['id'], **saved_outcome(_read(row['record']))} for row in db.execute(
                 'SELECT id, record FROM child_outbox WHERE child = ? ORDER BY id', (child,))]
 
     def tools(self, dispatch, *, stop=None) -> list[Tool]:

@@ -134,7 +134,7 @@ Trace identities never replace current application identity, guards or approvals
 uncertain revision and never dispatches a worker. It reads the explicit
 `DurableSession.submission(request_id)` record rather than identifying history
 by message text. A committed answer survives the gap before the activation
-outcome/outbox commit. Its recovered `turns`, `usage`, `models` and `compactions`
+outcome/outbox commit. Its recovered `turns`, `usage`, `models` and `compaction_usage`
 remain **unknown** (`None`), not zero. Ordinary outcomes copy those fields from
 the actual `Run`, including failed responses and partial usage.
 

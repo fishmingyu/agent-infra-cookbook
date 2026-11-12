@@ -15,8 +15,8 @@ import threading
 from typing import Callable
 
 from agent.errors import ConfigError
-from agent.loop import Hook, Request
-from agent.tools.registry import Tool, run_context
+from agent.loop import Extension, Hook, Request
+from agent.tools.registry import ToolRequestContext, Tool, run_context
 
 MAX_FACTS = 50  # per scope; remember refuses more until one is forgotten
 MAX_FACT_CHARS = 500
@@ -49,6 +49,7 @@ class Memory:
     def scope_of(self, context=None) -> str:
         """The scope for a run's `context`, by default that of the run whose tool is executing."""
         context = run_context() if context is None else context
+        context = context.value if isinstance(context, ToolRequestContext) else context
         return self.scope(context) if self.scope is not None else "default"
 
     def facts(self, scope: str = "default") -> list[dict]:
@@ -97,6 +98,17 @@ class Memory:
                       {"type": "object", "properties": {"id": {"type": "integer"}},
                        "required": ["id"], "additionalProperties": False}, self.forget)
         return [remember, forget]
+
+    def extension(self):
+        """Contribute scoped facts before context sizing, and register the memory tools once."""
+        memory = self
+        class Facts(Extension):
+            name = "memory"
+            def prompt(self, view):
+                facts = memory.facts(memory.scope_of(view.context))
+                return HEADING + "\n" + "\n".join(f"[{f['id']}] {f['text']}" for f in facts) if facts else None
+            def tools(self, view): return memory.tools()
+        return Facts()
 
     def hook(self) -> Hook:
         """A hook that lists the facts of the run's scope after each request's system prompt."""

@@ -6,7 +6,7 @@ that the loop calls before every request.
 """
 
 from concurrent.futures import Future, wait
-from copy import deepcopy
+from copy import copy, deepcopy
 from dataclasses import asdict, dataclass, field, replace
 import hashlib
 import json
@@ -16,6 +16,7 @@ import threading
 from typing import Callable, Generator, Iterable, Iterator
 from weakref import ReferenceType, ref
 
+from agent.context.configuration import latest
 from agent.context.compaction import (SUMMARY_MAX_TOKENS, CompactionPlan, capped_plan, compaction_marker,
                                       estimate_tokens, marker_from_summary, model_view, plan_compaction,
                                       prefix_summary_request, summary_max_tokens, summary_output_limit)
@@ -40,7 +41,12 @@ CALIBRATE_FROM = 1000  # estimated tokens: below this, what a request adds aroun
 class AgentResult(Run):
     """A run of an `Agent`: the loop's record, plus summary work collected for its session."""
 
-    compactions: list[dict | None] = field(default_factory=list)  # usage of each summary request, in order
+    compaction_usage: list[dict | None] = field(default_factory=list)  # usage of each summary request, in order
+    @property
+    def compactions(self):
+        """Compatibility alias for callers from before compaction_usage was named explicitly."""
+        return self.compaction_usage
+
     compacted: bool = False  # a summary was stored during or after the run
 
 
@@ -70,6 +76,11 @@ class Agent:
         wait_at: float = 0.9,
         summarize_with_prefix: bool = False,
         summary_driver: SummaryDriver | None = None,
+        route: Callable | None = None,
+        summary_model: str | None = None,
+        compact_on_switch: bool = False,
+        extensions=(),
+        confirm_extension_removal: Callable | None = None,
     ):
         """`client` sends the requests; the default reads the environment.
         `compact_at` is the share of the context window at which a session is
@@ -115,6 +126,12 @@ class Agent:
         self.wait_at = wait_at
         self._background: dict[int, _Background] = {}
         self.summary_driver = summary_driver
+        self.route = route
+        self.summary_model = summary_model
+        self.compact_on_switch = compact_on_switch
+        self._model_switch = None
+        self.extensions = list(extensions)
+        self.confirm_extension_removal = confirm_extension_removal
         self._summary_jobs: dict[str, dict] = {}
 
         self.summarize_with_prefix = summarize_with_prefix
@@ -124,6 +141,27 @@ class Agent:
         self.system_prompt = system_prompt
         self.model = model if model is not None else os.environ.get("OPENROUTER_MODEL", DEFAULT_MODEL)
         self.client = client if client is not None else Client()
+
+    def set_model(self, model: str, *, session: Session | None = None) -> None:
+        """Change the default for later requests, checking a supplied session before accepting a smaller window.
+
+        An unfittable switch raises ContextLimitExceeded and retains the previous default. Without a session,
+        the same check is deferred to the first request; routing remains a per-request decision.
+        """
+        if isinstance(session, ToolCheckpoint) and session.pending() is not None:
+            raise ConfigError("finish the pending tool batch before changing the default model")
+        previous = self.model
+        if model == previous:
+            return
+        self.model, self._model_switch = model, previous
+        if session is not None:
+            try:
+                control = _ContextControl(self, session, self.client)
+                control.check_switch()
+                session.add_items([{"role": "model", "model": model}])
+            except BaseException:
+                self.model, self._model_switch = previous, None
+                raise
 
     @classmethod
     def from_files(
@@ -249,13 +287,13 @@ class Agent:
             return False
         return self._store_pending(session, [])[0]
 
-    def _store_pending(self, session: Session, compactions: list, *, cancel=None) -> tuple[bool, bool, int]:
+    def _store_pending(self, session: Session, compaction_usage: list, *, cancel=None) -> tuple[bool, bool, int]:
         """Wait for the background summary of `session` and store it if it still applies.
 
         It applies while the session still begins with the snapshot it summarized
         and no marker was stored since. The marker then also keeps every message
         added meanwhile, counted as `added` so that the view sends them whole. Its
-        usage joins the first collector's `compactions`, even on a storage error;
+        usage joins the first collector's `compaction_usage`, even on a storage error;
         retrying a finished result does not report it again. Returns whether it was stored, whether
         a summary was paid for but not kept, and how many messages were added after
         the snapshot. An interrupt while waiting leaves it pending for a later check.
@@ -273,12 +311,12 @@ class Agent:
             if not pending.future.done():  # interrupted while waiting: still pending for a later check
                 raise
             del self._background[id(session)]
-            compactions.extend(pending.usage)
+            compaction_usage.extend(pending.usage)
             if not isinstance(error, APIError):
                 raise
             return False, True, 0
         if not pending.reported:
-            compactions.extend(pending.usage)
+            compaction_usage.extend(pending.usage)
             pending.reported = True
         if marker is None:
             del self._background[id(session)]
@@ -290,7 +328,7 @@ class Agent:
             return False, False, 0  # stale: another summary or a change to the history came first
         if added:
             marker = {**marker, "keep": marker["keep"] + len(added), "added": len(added)}
-        session.add_items([marker])
+        session.add_items([_configured_marker(session, marker, self.summary_model or self.model)])
         del self._background[id(session)]
         return True, False, len(added)
 
@@ -312,8 +350,18 @@ class Agent:
                     recheck=control.recheck if control is not None else None,
                     overflow=control.overflow if control is not None else None,
                     limits=control.limits if control is not None else self._limits_for(client),
+                    route=options.pop("route", self.route),
+                    on_model=control.select_model if control is not None else None,
+                    extensions=options.pop("extensions", self.extensions),
+                    history=session.get_items if session is not None else None,
+                    on_assembly=control.assembled if control is not None else None,
+                    request_size=control.final_size if control is not None else None,
                     inbox=options.pop('inbox', self.inbox), hooks=hooks, **options)
-        return self._steps(loop, user, session, control, compact_after_run)
+        owner = copy(self)
+        owner.route = loop.route
+        if control is not None:
+            control.agent = owner
+        return owner._steps(loop, user, session, control, compact_after_run, model_owner=self)
 
     def _limits_for(self, client: ModelClient) -> Callable[[str], ModelLimits]:
         """A run's lookup of model limits without a session: `context_window` for every model when set."""
@@ -322,13 +370,43 @@ class Agent:
         return lambda model: _client_limits(client, model)
 
     def _steps(self, loop: Loop, user: dict | None, session: Session | None, control: "_ContextControl | None",
-               compact_after_run: bool) -> Generator[dict, None, AgentResult]:
+               compact_after_run: bool, model_owner=None) -> Generator[dict, None, AgentResult]:
+        configuration = _SessionConfiguration(self, session, loop.pipeline) if session is not None else None
+        if configuration is not None:
+            configuration.restore(new_turn=user is not None)
+            loop.model = loop.current_model = self.model
+            loop.on_request = configuration.record_request
+            old_assembly = loop.on_assembly
+            def assembled(request):
+                if old_assembly is not None and loop.pipeline.extensions:
+                    old_assembly(request)
+                if loop.checkpoint is None or loop.checkpoint.pending() is None:
+                    configuration.record_request(request, loop.pipeline.sections)
+            loop.on_assembly = assembled
         if session is not None and user is not None:
             session.add_items(_new_request(session, user))
         conversation = [user] if session is None else session.get_items()
-        window = control.window() if control is not None and self.compact_at is not None else self.context_window
+        if control is not None:
+            control.select_model(self.model)
+            if not loop.pipeline.extensions:
+                control.system_prompt = self.system_prompt
+        window = (control.window() if control is not None and self.compact_at is not None and loop.route is None
+                  else self.context_window)
         run = AgentResult(self._messages(conversation, window))
+        if configuration is not None:
+            run.extension_state = deepcopy(configuration.states)
+            loop.pipeline.record = configuration.record_batch
         try:
+            if control is not None and self._model_switch is not None:
+                previous = self._model_switch
+                try:
+                    control.check_switch()
+                    if model_owner is not None:
+                        model_owner._model_switch = None
+                except BaseException:
+                    if model_owner is not None:
+                        model_owner.model, model_owner._model_switch = previous, None
+                    raise
             if control is not None:
                 control.bind(loop, run, compact_after_run)
             if session is not None:
@@ -349,6 +427,88 @@ class Agent:
         """The current system prompt, then what the model should see of the conversation."""
         system = [{"role": "system", "content": self.system_prompt}] if self.system_prompt else []
         return [*system, *model_view(conversation, window or self.context_window)]
+
+
+def _configured_marker(session, marker, summary_model):
+    context = latest(session.get_log(), "context")
+    return {**marker, "context": context, "summary_model": marker.get("summary_model", summary_model)}
+
+
+class _SessionConfiguration:
+    """Restore authoritative configuration before runtime control; record changes before dispatch.
+
+    Conversation access remains a projection. Whole extension states join tool batches in the same write;
+    immutable tool/prompt bodies are stored once and referenced by SHA-256 from the append-only log.
+    """
+
+    def __init__(self, agent, session, pipeline):
+        self.agent, self.session, self.pipeline = agent, session, pipeline
+        self.states = {}
+        self.manifest = [{"name": e.name, "version": e.version, "security": e.security} for e in pipeline.extensions]
+        self.base = agent.system_prompt
+        self.pending = []
+
+    def restore(self, *, new_turn):
+        log = self.session.get_log()
+        saved_manifest = latest(log, "extensions")
+        saved_model, context = latest(log, "model"), latest(log, "context")
+        previous = {e["name"]: {**e, "security": e.get("security", False)}
+                    for e in saved_manifest["enabled"]} if saved_manifest else {}
+        current = {e.name: e for e in self.pipeline.extensions}
+        self.states = {row["extension"]: deepcopy(row["value"]) for row in log if row["role"] == "state"}
+        items = [item for item in self.session.get_items() if item["role"] not in ("compaction", "branch_summary")]
+        pending = isinstance(self.session, ToolCheckpoint) and self.session.pending() is not None
+        unfinished = pending or bool(items and items[-1]["role"] != "assistant")
+        changed = saved_manifest is not None and previous != {e["name"]: e for e in self.manifest}
+        if changed and self.agent.has_pending_compaction(self.session):
+            unfinished = True
+        if changed and unfinished:
+            raise ConfigError("extensions changed while work is unfinished; reconcile the session before resuming")
+        for name, entry in previous.items():
+            if name not in current and entry.get("security", False):
+                confirm = self.agent.confirm_extension_removal
+                if confirm is None or confirm(name, deepcopy(self.states.get(name))) is not True:
+                    raise ConfigError(f"removing security extension {name} requires application confirmation")
+            if name in current and entry["version"] != current[name].version:
+                migrate = getattr(current[name], "migrate", None)
+                if migrate is None:
+                    raise ConfigError(f"extension {name} changed version without a state migration")
+                self.states[name] = migrate(entry["version"], deepcopy(self.states.get(name, {})))
+                self.pending.append({"role": "state", "extension": name, "value": self.states[name]})
+            if name not in current and name in self.states:
+                self.pending.append({"role": "notice",
+                                     "content": f"Extension {name} is disabled; its saved state is inactive."})
+        if saved_model is not None and self.agent._model_switch is None and not new_turn:
+            self.agent.model = saved_model["model"]
+        if context is not None:
+            prompt = self.session.get_snapshot(context["prompt"])
+            if not new_turn:
+                self.base = prompt["base"]
+                self.agent.system_prompt = self.base
+            # Functions come from current Python registrations; old definitions are recovery evidence.
+            self.session.get_snapshot(context["tools"])
+        for name, extension in current.items():
+            if name not in self.states:
+                self.states[name] = extension.initial_state()
+                self.pending.append({"role": "state", "extension": name, "value": self.states[name]})
+        if saved_manifest is None or changed:
+            self.pending.append({"role": "extensions", "enabled": self.manifest})
+        if saved_model is None or saved_model["model"] != self.agent.model:
+            self.pending.append({"role": "model", "model": self.agent.model})
+
+    def record_batch(self, batch):
+        self.session.add_items([*batch, *self.pending])
+        self.pending.clear()
+
+    def record_request(self, request, sections):
+        tools = self.session.put_snapshot(request.tools.definitions())
+        prompt = self.session.put_snapshot({"base": self.base, "sections": sections, "system": request.system})
+        context = {"role": "context", "tools": tools, "prompt": prompt, "model": request.model}
+        if latest(self.session.get_log(), "context") != context:
+            self.pending.append(context)
+        if self.pending:
+            self.session.add_items(self.pending)
+            self.pending.clear()
 
 
 class _ContextControl:
@@ -372,6 +532,11 @@ class _ContextControl:
         self.cancel = cancel
         self.output = output  # the requested output cap: APIs count it toward the context
         self.definitions = 0 if defer_tools else estimate_tokens(agent.tools.definitions())
+        self.system_prompt = agent.system_prompt
+        self.selected_definitions = None
+        if agent.extensions and (context := latest(session.get_log(), 'context')) is not None:
+            self.system_prompt = session.get_snapshot(context['prompt'])['system']
+            self.definitions = estimate_tokens(session.get_snapshot(context['tools']))
         self.known: dict[str, ModelLimits] = {}  # limits looked up during this run
         self.gave_up: set[int] = set()  # windows at which compaction stopped helping
         self.sent: list[dict] | None = None  # the last view sent, for a durable control record
@@ -400,13 +565,14 @@ class _ContextControl:
 
     def bind(self, loop: Loop, run: AgentResult, compact_after_run: bool) -> None:
         """Bind an optional owned checkpoint after the actual Run exists, and restore its control position."""
+        self.run, self.pipeline = run, loop.pipeline
         factory = getattr(self.client, 'control_checkpoint', None)
         if factory is None:
             return
-        config = {'version': 1, 'model': self.agent.model, 'system': self.agent.system_prompt,
-                  'tools': self.agent.tools.definitions(), 'compact_at': self.agent.compact_at,
+        config = {'version': 1, 'session_configuration': 1, 'compact_at': self.agent.compact_at,
                   'context_window': self.agent.context_window, 'wait_at': self.agent.wait_at,
-                  'summarize_with_prefix': self.agent.summarize_with_prefix, 'background': self.background,
+                  'summarize_with_prefix': self.agent.summarize_with_prefix, 'summary_model': self.agent.summary_model,
+                  'background': self.background,
                   'compact_after_run': compact_after_run, 'output': self.output,
                   'params': loop.params, 'stream': loop.stream, 'max_turns': loop.max_turns}
         if self.agent.summary_driver is not None:
@@ -419,6 +585,11 @@ class _ContextControl:
                   if self.agent.summary_driver is not None else self.checkpoint.load(self.session.get_items()))
         if loaded is not None:
             state = check_control_state(loaded['state'])
+            saved_configuration = state.get("configuration")
+            if saved_configuration is not None:
+                log = self.session.get_log()
+                if any(record is not None and record not in log for record in saved_configuration.values()):
+                    raise ConfigError("saved runtime control points to missing session configuration")
             for model, previous in state['windows'].items():
                 try:
                     current = client_limits(self.client, model)
@@ -445,6 +616,8 @@ class _ContextControl:
             for name, stored in state.get('sizing', {}).items():  # a record saved before these has none
                 setattr(self, name, deepcopy(stored))
             self.ratio = self.ratios.get(self.answered_model or self.request_model, 1.0)
+            loop.current_model = self.request_model
+            loop.current_limits = self.limits(self.request_model)
             self.unmeasured = self.has_response and self.pending_generation is None
             remaining = loop.max_turns - self.logical_turn + int(self.turn_open and not loaded['pending_tool'])
             run.audit.append({'type': 'control_restored', 'sequence': loaded['sequence'], 'phase': self.phase,
@@ -469,11 +642,16 @@ class _ContextControl:
         loop.continuing = lambda actual: (self.pending_generation is not None or
                                          old_continuing is not None and old_continuing(actual))
 
+    def configuration(self):
+        """Pointers into the authoritative session log, without copying prompt bodies or tool definitions."""
+        log = self.session.get_log()
+        return {role: latest(log, role) for role in ("model", "context", "extensions")}
+
     def snapshot(self) -> dict:
         """Versioned control data; no current run context, credentials or historical Run metrics."""
         return deepcopy({'version': 2 if self.agent.summary_driver is not None else 1,
                          **({'background_job': self.background_job} if self.agent.summary_driver is not None else {}),
-                         'definitions': self.definitions,
+                         'configuration': self.configuration(), 'definitions': self.definitions,
                          'windows': {model: limits.window for model, limits in self.known.items()},
                          'gave_up': sorted(self.gave_up), 'sent': self.sent, 'reported': self.reported,
                          'has_response': self.has_response, 'answered_model': self.answered_model,
@@ -543,7 +721,7 @@ class _ContextControl:
         refusal stated. An explicit `context_window` holds for every model and skips the lookup, so no output
         limit is known with it. The window is the smaller of the window and the input limit, since compaction
         can only shrink the input. Each limit is None when unknown."""
-        model = model or self.agent.model
+        model = model or self.request_model
         if self.agent.context_window:
             found = ModelLimits(window=self.agent.context_window)
         else:
@@ -552,6 +730,44 @@ class _ContextControl:
             found = self.known[model]
         window = min((limit for limit in (found.window, found.input) if limit), default=None)
         return replace(found, window=min(window, self.stated) if window and self.stated else window or self.stated)
+
+    def assembled(self, request) -> None:
+        """Reserve selected prompt sections and tools before deciding whether history must be compacted."""
+        self.remember(request.run)
+        self.system_prompt = request.system
+        self.selected_definitions = self.definitions = estimate_tokens(request.tools.definitions())
+
+    def messages(self, items, window=None):
+        """The prepared view includes assembled prompt sections, so its first summary reserves their space."""
+        system = [{"role": "system", "content": self.system_prompt}] if self.system_prompt else []
+        return [*system, *model_view(items, window or self.agent.context_window)]
+
+    def final_size(self, request) -> int:
+        """The calibrated final input estimate shared by every extension check."""
+        return max(0, self._calibrated(self.request_tokens) + request.run.context_offset)
+
+    def check_switch(self) -> None:
+        """Fit the current session before accepting a new default; failure retains its previous model."""
+        window = self.window(self.agent.model)
+        size = estimate_tokens(self.messages(self.session.get_items(), window)) + self.definitions + self.output
+        if self.agent.compact_on_switch or window and size >= window:
+            self.compact(window)
+            size = (estimate_tokens(self.messages(self.session.get_items(), window))
+                    + self.definitions + self.output)
+        if window and size >= window:
+            raise ContextLimitExceeded("the session cannot fit the selected model's context window")
+        self.agent._model_switch = None
+
+    @property
+    def summary_model(self) -> str:
+        return self.agent.summary_model or self.agent.model
+
+    def select_model(self, model: str, run: AgentResult | None = None) -> None:
+        """Use one route decision for preparation, compaction and final checks of this request."""
+        if run is not None:
+            self.remember(run)
+        self.request_model = model
+        self.ratio = self.ratios.get(model, 1.0)
 
     def window(self, model: str | None = None) -> int | None:
         """The context window `model` has in this run; see `limits`."""
@@ -583,11 +799,13 @@ class _ContextControl:
         items = self.session.get_items()
         self.remember(run, items)
         compact_at = self.agent.compact_at
-        window = self._answered_window(run) if compact_at is not None else self.agent.context_window
-        view = self.agent._messages(items, window)
+        window = ((self.window() if self.agent.route is not None else self._answered_window(run))
+                  if compact_at is not None else self.agent.context_window)
+        view = self.messages(items, window)
         self.checked = None  # the window and the size this request was checked at, for recheck()
         self.measured_at = window
-        self.ratio = self.ratios.get(run.model or self.request_model, 1.0)
+        self.ratio = self.ratios.get(self.request_model if self.agent.route is not None else
+                                     run.model or self.request_model, 1.0)
         # What hooks add is checked in recheck(), each time anew.
         size = self._measured(run, view, self._known_size(items, window))
         if compact_at is not None and window:
@@ -690,7 +908,7 @@ class _ContextControl:
                 self.gave_up.add(window)
             self.save()
             return None
-        view = self.agent._messages(self.session.get_items(), window)
+        view = self.messages(self.session.get_items(), window)
         if self._measured(run, view) + self.output + extra >= self.agent.compact_at * window:
             self.gave_up.add(window)
         self.has_response = False
@@ -721,7 +939,7 @@ class _ContextControl:
             if not self._background_ready():
                 yield {"type": "compacting"}
             if self._store_background(run)[0]:
-                view = agent._messages(self.session.get_items(), window)
+                view = self.messages(self.session.get_items(), window)
         if view is None or (window and self._measured(run, view) + self.output >= agent.compact_at * window):
             plan = self._plan(window)
             if plan is not None:
@@ -731,7 +949,7 @@ class _ContextControl:
                             'cause': {'status': cause.status, 'body': cause.body, 'message': cause.message}
                             if isinstance(cause, APIStatusError) else None}
                 if self._try(run, window, plan, source='overflow', overflow=overflow)[0]:
-                    view = agent._messages(self.session.get_items(), window)
+                    view = self.messages(self.session.get_items(), window)
         if view is not None:  # the retry's recheck starts from this size, not the refused one
             self.sent = view
             self.has_response = False
@@ -773,6 +991,13 @@ class _ContextControl:
                 yield {"type": "compacting"}
                 self._try(run, window, plan)
 
+    def store_marker(self, marker):
+        marker = _configured_marker(self.session, marker, self.summary_model)
+        self.session.add_items([marker])
+        if hasattr(self, "pipeline"):
+            self.run.compacted = True
+            self.pipeline.observe({"type": "compaction", "message": marker}, self.run)
+
     def compact(self, window: int | None, *, plan: CompactionPlan | None = None,
                 **params) -> tuple[bool, dict | None]:
         """Request a summary when there is something to summarize, and store its marker if it shrinks the view.
@@ -788,10 +1013,10 @@ class _ContextControl:
             return False, None
         items = self.session.get_items()
         chat = origin_client(self.client, self.session, 'summary', lambda: items).chat
-        marker, usage = compaction_marker(items, self.agent.model, chat,
+        marker, usage = compaction_marker(items, self.summary_model, chat,
                                           window=window, plan=plan, **params)
         if marker is not None:
-            self.session.add_items([marker])
+            self.store_marker(marker)
         return marker is not None, usage
 
     def _try(self, run: AgentResult, window: int, plan: CompactionPlan, *, source='prepare', extra=0,
@@ -810,19 +1035,20 @@ class _ContextControl:
         prefix = self._prefix_options(window, plan, items)
         if self.checkpoint is not None:
             self.summary = {'items': items, 'window': window, 'plan': asdict(plan), 'prefix': prefix,
+                            'model': self.summary_model,
                             'stage': 'prefix' if prefix is not None else 'transcript', 'source': source,
                             'extra': extra, 'size': size, 'after_definitions': after_definitions,
-                            'resume_view': self.agent._messages(items, window), 'past_usage': [], 'overflow': overflow}
+                            'resume_view': self.messages(items, window), 'past_usage': [], 'overflow': overflow}
             self.phase = 'summary'
             return self.perform_summary(run)
         chat = origin_client(self.client, self.session, 'summary', lambda: items, run.audit.append).chat
         try:
-            marker = _request_summary(items, self.agent.model, chat, window, plan, prefix,
-                                      run.compactions)
+            marker = _request_summary(items, self.summary_model, chat, window, plan, prefix,
+                                      run.compaction_usage)
         except APIError:
             return False, True
         if marker is not None:
-            self.session.add_items([marker])
+            self.store_marker(marker)
             run.compacted = True
         return marker is not None, True
 
@@ -832,7 +1058,7 @@ class _ContextControl:
         items, window = pending['items'], pending['window']
         if pending['stage'] == 'prefix':
             self.revalidate_prefix()
-        start, previous = len(run.compactions), deepcopy(pending['past_usage'])
+        start, previous = len(run.compaction_usage), deepcopy(pending['past_usage'])
         storage_failed = False
         def progress(stage, usage):
             nonlocal storage_failed
@@ -846,8 +1072,9 @@ class _ContextControl:
         chat = origin_client(self.client, self.session, 'summary', lambda: items, run.audit.append,
                              self.snapshot).chat
         try:
-            marker = _request_summary(items, self.agent.model, chat, window, CompactionPlan(**pending['plan']),
-                                      pending['prefix'], run.compactions, stage=pending['stage'], progress=progress)
+            marker = _request_summary(items, pending.get('model', self.summary_model), chat, window,
+                                      CompactionPlan(**pending['plan']), pending['prefix'], run.compaction_usage,
+                                      stage=pending['stage'], progress=progress)
         except APIError:
             if storage_failed:
                 raise
@@ -862,7 +1089,7 @@ class _ContextControl:
         if marker is not None:
             if added:
                 marker = {**marker, 'keep': marker['keep'] + len(added), 'added': len(added)}
-            self.session.add_items([marker])
+            self.store_marker(marker)
             run.compacted = True
         self.summary, self.phase = None, 'idle'
         return marker is not None, True
@@ -884,7 +1111,7 @@ class _ContextControl:
         kept = pending['source'] == 'recheck' and not compacted
         if pending['source'] == 'recheck' and compacted:
             self.measured_at = window
-        view = self.agent._messages(self.session.get_items(), self.measured_at if kept else window)
+        view = self.messages(self.session.get_items(), self.measured_at if kept else window)
         known = (self.checked[1] - self.output + self._calibrated(estimate_tokens(current[len(items):]))
                  if kept else None)
         measured = self._measured(run, view, known)
@@ -922,7 +1149,7 @@ class _ContextControl:
         if not self.agent.summarize_with_prefix or self.last is None or not window:
             return None
         request, sent = self.last
-        view = self.agent._messages(items, window)
+        view = self.messages(items, window)
         if view[:len(sent)] != sent:  # compacted, or rebuilt for another window, since that request
             return None
         system = 1 if sent and sent[0]["role"] == "system" else 0
@@ -949,6 +1176,8 @@ class _ContextControl:
             tokens = int(self.last_prompt * share) + self._calibrated(estimate_tokens(messages[-1:]))
         else:
             tokens = self._calibrated(estimate_tokens(messages) + definitions)
+        prefix_window = self.window(request["model"])
+        window = min((n for n in (window, prefix_window) if n), default=window)
         cap = summary_max_tokens(window, tokens)
         if cap is not None and plan.max_tokens is not None:
             cap = min(cap, plan.max_tokens)  # the summary must also leave room for the view after it
@@ -962,13 +1191,14 @@ class _ContextControl:
     def _plan(self, window: int | None, *, max_tokens: int | None = None, extra: int = 0,
               items: list[dict] | None = None) -> CompactionPlan | None:
         items = self.session.get_items() if items is None else items
+        summary_window = self.limits(self.summary_model).window
         plan = plan_compaction(items, window, max_tokens=max_tokens, reserve_tokens=self._reserve(window, extra),
-                               ratio=self.ratio)
-        return capped_plan(plan, self.limits(self.agent.model).output)  # the model that writes a transcript summary
+                               ratio=self.ratio, summary_window=summary_window)
+        return capped_plan(plan, self.limits(self.summary_model).output)  # the model that writes a transcript summary
 
     def _reserve(self, window: int | None, extra: int = 0) -> int:
         """What the view after a summary must leave room for besides its history."""
-        return (self._calibrated(estimate_tokens(self.agent._messages([], window)) + self.definitions)
+        return (self._calibrated(estimate_tokens(self.messages([], window)) + self.definitions)
                 + self.output + extra)
 
     def _while_running(self, run: AgentResult, window: int, size: int,
@@ -991,7 +1221,7 @@ class _ContextControl:
             if unkept:  # an unkept summary is not paid for again at this window
                 self.gave_up.add(window)
             if stored:
-                view = agent._messages(self.session.get_items(), window)
+                view = self.messages(self.session.get_items(), window)
                 size = self._measured(run, view) + self.output
                 if not added and size + extra >= agent.compact_at * window:
                     self.gave_up.add(window)  # nothing came after it, so summarizing again would not help either
@@ -1014,9 +1244,11 @@ class _ContextControl:
         driver = self.agent.summary_driver
         if driver is not None:
             owner = self.checkpoint.identity() if self.checkpoint is not None else None
-            handle = driver.start(self.session, snapshot=snapshot, plan=plan, model=self.agent.model,
+            handle = driver.start(self.session, snapshot=snapshot, plan=plan, model=self.summary_model,
                                   window=window, prefix=prefix, reserve_tokens=self._reserve(window, extra),
-                                  owner=owner, ratio=self.ratio, output_limit=self.limits(self.agent.model).output)
+                                  owner=owner, ratio=self.ratio, output_limit=self.limits(self.summary_model).output,
+                                  **({'summary_window': self.window(self.summary_model)}
+                                     if self.window(self.summary_model) != window else {}))
             if handle is not None:
                 self.background_job = {'handle': handle, 'reported': False}
                 self.agent._summary_jobs[self.agent._summary_key(self.session)] = self.background_job
@@ -1024,7 +1256,7 @@ class _ContextControl:
                 driver.schedule(self.session, handle)
             return
         chat = origin_client(self.client, self.session, 'summary', lambda: snapshot).chat
-        model, future = self.agent.model, Future()
+        model, future = self.summary_model, Future()
         usage = []
 
         def work() -> None:
@@ -1045,7 +1277,7 @@ class _ContextControl:
             pending = self._pending_background_job()
             def report(reports):
                 if not pending['reported']:
-                    run.compactions.extend(deepcopy(item['reported_usage']) for item in reports)
+                    run.compaction_usage.extend(deepcopy(item['reported_usage']) for item in reports)
                     run.audit.append({'type': 'background_summary_collected', 'handle': deepcopy(pending['handle']),
                                       'reports': deepcopy(reports)})
                     pending['reported'] = True
@@ -1055,10 +1287,18 @@ class _ContextControl:
             run.compacted = run.compacted or outcome['stored']
             del self.agent._summary_jobs[self.agent._summary_key(self.session)]
             self.background_job = None
+            if outcome['stored']:
+                self.observe_background(run)
             return outcome['applied'], outcome['unkept'], outcome['added']
-        stored, unkept, added = self.agent._store_pending(self.session, run.compactions, cancel=self.cancel)
+        stored, unkept, added = self.agent._store_pending(self.session, run.compaction_usage, cancel=self.cancel)
         run.compacted = run.compacted or stored
+        if stored:
+            self.observe_background(run)
         return stored, unkept, added
+
+    def observe_background(self, run):
+        marker = next(item for item in reversed(self.session.get_items()) if item['role'] == 'compaction')
+        self.pipeline.observe({'type': 'compaction', 'message': marker}, run)
 
     def _pending_background_job(self) -> dict | None:
         if self.background_job is None:
@@ -1129,18 +1369,21 @@ class _ContextControl:
             self.ratios.update({self.request_model: self.ratio, **({answered: self.ratio} if answered else {})})
         self.last_tokens = _reported_tokens(usage)
         self.last_prompt = prompt if type(prompt) is int and prompt > 0 else None
+        system = self.system_prompt
+        if self.sent is not None:
+            system = self.sent[0]['content'] if self.sent and self.sent[0]['role'] == 'system' else ''
         report = {"tokens": self.last_tokens, "entries": covered,
-                  "digest": self._digest(items[:covered], self.measured_at),
+                  "digest": self._digest(items[:covered], self.measured_at, system=system),
                   "definitions": self.definitions, "hooked": self.hooked, "ratios": self.ratios}
         try:
             self.session.set_context_report(report)
         except Exception:  # the answer is already stored: this costs only an estimate later
             pass
 
-    def _digest(self, covered: list[dict], window: int | None) -> str:
+    def _digest(self, covered: list[dict], window: int | None, *, system: str | None = None) -> str:
         """What a report was measured with: the history it covers, the system prompt, the model, and the window,
         which decides how much of that history a view keeps."""
-        measured = [self.agent.system_prompt, self.request_model, window, covered]
+        measured = [self.system_prompt if system is None else system, self.request_model, window, covered]
         return hashlib.sha256(json.dumps(measured, sort_keys=True).encode()).hexdigest()
 
     def _known_size(self, items: list[dict], window: int | None) -> int | None:
@@ -1157,8 +1400,11 @@ class _ContextControl:
         if (self._digest(items[:report["entries"]], window) != report["digest"]
                 or any(item["role"] == "compaction" for item in rest)):
             return None
-        self.definitions, self.hooked = report["definitions"], report["hooked"]
-        return max(0, report["tokens"] + self._calibrated(estimate_tokens(model_messages(rest)))
+        self.hooked = report["hooked"]
+        definitions = report["definitions"] if self.selected_definitions is None else self.selected_definitions
+        adjusted = self._calibrated(definitions - report["definitions"])
+        self.definitions = definitions
+        return max(0, report["tokens"] + adjusted + self._calibrated(estimate_tokens(model_messages(rest)))
                    - self._calibrated(report["hooked"]))
 
 
@@ -1183,7 +1429,8 @@ def _request_summary(items: list[dict], model: str, chat: Callable, window: int,
             usage.append(reply["usage"])
             if not reply["tool_calls"] and reply["finish_reason"] == "stop" and not reply["refusal"]:
                 if (reply["content"] or "").strip():
-                    return marker_from_summary(items, plan, raw, window)[0]
+                    marker = marker_from_summary(items, plan, raw, window)[0]
+                    return {**marker, "summary_model": prefix["model"]} if marker is not None else None
     if progress is not None:
         progress('transcript', usage)
     try:
@@ -1193,7 +1440,7 @@ def _request_summary(items: list[dict], model: str, chat: Callable, window: int,
             usage.append(error.partial["usage"])
         raise
     usage.append(reported)
-    return marker
+    return {**marker, "summary_model": model} if marker is not None else None
 
 
 def load_system_prompt(path: str | Path | None = None) -> str:

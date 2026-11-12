@@ -12,6 +12,34 @@ by role instead of by their text:
     {"role": "input", ...}                   admitted steering/follow-up input; starts a user turn
 """
 
+from collections.abc import Mapping
+import json
+
+BYTES_PER_TOKEN = 3  # approximate UTF-8 bytes per token
+
+
+def json_size(value) -> int:
+    """UTF-8 size of conversation JSON, including read-only mapping views."""
+    def mapping(item):
+        if isinstance(item, Mapping):
+            return dict(item)
+        raise TypeError(f"not JSON serializable: {type(item).__name__}")
+    return len(json.dumps(value, ensure_ascii=False, default=mapping).encode("utf-8", errors="backslashreplace"))
+
+
+def estimate_tokens(messages) -> int:
+    """Estimate tokens from JSON bytes, excluding typed configuration records."""
+    size = sum(json_size(message) for message in messages if message.get("role") not in CONFIGURATION_ROLES)
+    return -(-size // BYTES_PER_TOKEN)
+
+
+CONFIGURATION_ROLES = frozenset(("model", "context", "state", "extensions"))
+
+
+def conversation_items(entries: list[dict]) -> list[dict]:
+    """Conversation entries only; configuration remains available through a session's full log."""
+    return [entry for entry in entries if entry.get("role") not in CONFIGURATION_ROLES]
+
 
 def notice(text: str) -> dict:
     return {"role": "notice", "content": text}
@@ -51,7 +79,7 @@ def model_messages(entries: list[dict]) -> list[dict]:
                       'the current request and policy still apply.')
             return {'role': 'user', 'content': prefix + '\n\n' + entry['content']}
         return {'role': 'user', 'content': entry['content']} if entry['role'] == 'notice' else entry
-    return [project(entry) for entry in entries]
+    return [project(entry) for entry in conversation_items(entries)]
 
 
 def truncate_middle(text: str, max_bytes: int) -> str:
