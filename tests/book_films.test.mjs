@@ -15,6 +15,10 @@ function settingsOf(spec) {
   );
 }
 
+test("a chip names you and the model by the role of their messages, and the loop as the app", () => {
+  assert.deepEqual([ACTORS.you, ACTORS.model, ACTORS.tool, ACTORS.loop], ["user", "assistant", "tool", "app"]);
+});
+
 for (const [id, spec] of Object.entries(films)) {
   test(`the ${id} film fits the player`, () => {
     assert.ok(curriculum.lessons.some((lesson) => lesson.id === id), `${id} is a lesson`);
@@ -41,7 +45,7 @@ for (const [id, spec] of Object.entries(films)) {
         assert.ok(phase.takeaway.length <= 140, `${where}: takeaway fits three lines: ${phase.takeaway}`);
       }
       // The default run is the full story; a setting may end it early.
-      const fewest = spec.controls.every((c) => settings[c.key] === spec.defaults[c.key]) ? 10 : 5;
+      const fewest = spec.controls.every((c) => settings[c.key] === spec.defaults[c.key]) ? 8 : 5;
       assert.ok(run.events.length >= fewest && run.events.length <= 30, `${where}: ${fewest} to 30 events, not ${run.events.length}`);
       assert.ok(run.events.some((e) => e.seen), `${where}: something the reader of the real program would see`);
       for (const event of run.events) {

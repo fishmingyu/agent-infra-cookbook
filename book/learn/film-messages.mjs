@@ -27,7 +27,7 @@ function messagesFilm({ history = true } = {}) {
   const send = (messages) => request.splice(0, request.length, ...messages.map((m) => ({ ...m })));
   const commit = () => kept.forEach((m) => delete m.pending);
 
-  f.phase("Turn 1", "The app sends its list, and the model answers from it. The app must keep the reply itself.");
+  f.phase("Turn 1", "The app sends its list and the model answers from it, keeping no record. The app must keep the reply itself.");
   kept.push(f.segment("you", "my name is Ada", 1));
   f.event("you", '"My name is Ada."', 'You type the first message. The app keeps it in its list, messages, with role "user".', {
     size: "+1 msg",
@@ -52,18 +52,14 @@ function messagesFilm({ history = true } = {}) {
     line: 3,
   });
 
-  f.phase("Between requests", "Nothing links one call to the next. The model keeps no record of the request it just answered.");
-  send([]);
-  f.event("model", "recall turn 1 on the next call", "Each call is read alone. Reusing the same client or the same model name brings nothing back.", {
-    skipped: true,
-  });
-
   f.phase(
     "Turn 2 · the request",
     history
       ? "The app appends your question and sends its whole list. The fact about Ada travels as messages[0]."
       : "The app still holds both earlier messages, but this request carries only your question.",
   );
+  // Nothing of the first request is left: the next one is built from the app's list alone.
+  send([]);
   kept.push(f.segment("you", "what is my name?", 1));
   f.event("you", '"What is my name?"', "Your second message joins the app's list, which now holds 3 messages.", {
     size: "+1 msg",
@@ -93,14 +89,6 @@ function messagesFilm({ history = true } = {}) {
     history
       ? "The model finds the name in the request it was sent. Conversation memory is the list your program keeps and resends."
       : "The model answered correctly from what it was sent. The bug is the line that built the request.",
-  );
-  f.event(
-    "model",
-    history ? 'reads messages[0]: "My name is Ada."' : 'finds "My name is Ada." in its input',
-    history
-      ? "The name is evidence inside this request. The model needs no memory of turn 1."
-      : "The request holds one message, the question. Nothing in it names you.",
-    { skipped: !history, line: 6 },
   );
   kept.push(f.segment("model", history ? "Your name is Ada." : "I don't know.", 1, { pending: true }));
   f.event(

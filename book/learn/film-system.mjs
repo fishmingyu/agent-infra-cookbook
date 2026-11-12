@@ -93,9 +93,7 @@ function systemFilm({ rule = "sentence" } = {}) {
   );
   preview = true;
   send();
-  record("model", "keep the rule for the next call", "Each call is stateless. The app keeps the next request preview here.", {
-    skipped: true,
-  });
+  record("runtime", "next request · not sent", "Each call is stateless. The app keeps the next request preview here.", { ...APP });
   if (changed) {
     current = RULES[rule];
     head = { ...head, label: current.short, message: { role: "system", content: current.text } };
@@ -139,14 +137,6 @@ function systemFilm({ rule = "sentence" } = {}) {
     changed
       ? "The new rule holds from the very next request, and no stored message was rewritten."
       : "The rule holds because this request carried it. The model did not remember it.",
-  );
-  record(
-    "model",
-    `reads the rule first: "${current.text}"`,
-    changed
-      ? "The request also carries an English reply. The rule in front says how to answer now."
-      : "The rule is evidence inside this request. The model needs no memory of turn 1.",
-    { line: 4, viewLine: 2 },
   );
   kept.push(f.segment("model", changed ? "Un morceau de mot." : "A piece of a word.", 1, {
     pending: true,

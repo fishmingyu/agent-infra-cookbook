@@ -59,7 +59,7 @@ function memoryFilm({ scope = "user" } = {}) {
       : 'With scope=None the fact lands in the one shared scope, "default", which every run reads, whoever it acts for.',
   );
   open("ada");
-  say("you", "you", 30);
+  say("you", "user", 30);
   f.event(
     "you",
     "ada: I prefer short answers.",
@@ -116,7 +116,7 @@ function memoryFilm({ scope = "user" } = {}) {
       : "A new session starts empty, and the hook lists the fact again. So far a shared scope looks no different.",
   );
   open("ada");
-  say("you", "you", 30);
+  say("you", "user", 30);
   f.event("you", "ada: What is a context window?", "A new session and a new Memory read from the same file. None of conversation 1's messages is here.", {
     size: "+30",
     seen: true,
@@ -141,7 +141,7 @@ function memoryFilm({ scope = "user" } = {}) {
       : 'Every run reads "default", so Bo\'s request carries Ada\'s preference. Nothing raises an error.',
   );
   open("bo");
-  say("you", "you", 40);
+  say("you", "user", 40);
   f.event(
     "you",
     "bo: What is a context window? I like detail.",

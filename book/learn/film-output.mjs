@@ -61,7 +61,7 @@ function outputFilm({ maxTurns = 3 } = {}) {
   const commit = () => history.forEach((m) => delete m.pending);
 
   f.phase("Ask with a schema", "The schema is checked once, then sent as response_format. Asking a provider for JSON is a request, not a guarantee.");
-  history.push(f.segment("you", "you", 1));
+  history.push(f.segment("you", "user", 1));
   f.event("you", `"Give Ada's contact."`, "The program needs an object with a name and a role it can read without guessing.", {
     size: "+1 msg",
     seen: true,

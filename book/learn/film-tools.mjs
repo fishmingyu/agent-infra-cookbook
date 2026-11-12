@@ -45,7 +45,7 @@ function toolsFilm({ call = "valid" } = {}) {
     tag: "registry",
     line: 1,
   });
-  conversation.push(f.segment("you", "you", 1));
+  conversation.push(f.segment("you", "user", 1));
   f.event("you", '"Use add to calculate 2 + 3."', "Your request, with one tool offered beside it.", { size: "+1 msg", seen: true, line: 1 });
   f.event("model", "POST /chat/completions · tools=[add]", "Offering add gives the model a name it can propose, nothing more.", { tag: "provider", line: 1 });
 

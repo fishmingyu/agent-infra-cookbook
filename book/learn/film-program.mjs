@@ -45,7 +45,7 @@ function programFilm({ mode = "program" } = {}) {
         ? "Every tool result becomes a message. The model needs another request to read it and pick the next call."
         : "The model writes the loop once. One tool, run_program, carries the whole orchestration.",
     );
-    request.push(f.segment("you", "you", 40));
+    request.push(f.segment("you", "user", 40));
     f.event("you", ASK, "Four members, one expense record each, one sum.", { size: "+40", seen: true });
     requests = 1;
   };

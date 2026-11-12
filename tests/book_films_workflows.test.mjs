@@ -55,7 +55,7 @@ test("the program film keeps intermediate rows out of the model's context and st
   assert.ok(inner.every(([, i]) => i > checked && i < second));
   assert.ok(inner.filter(([e]) => e.tag === "expense").every(([, i]) => i > guarded));
   // Only {result, calls} returns.
-  assert.deepEqual(program.at(-1).bars.request.map((s) => s.label), ["you", "program", "result", "answer"]);
+  assert.deepEqual(program.at(-1).bars.request.map((s) => s.label), ["user", "program", "result", "answer"]);
 
   const calls = events("program", { mode: "calls" }).events;
   assert.equal(calls.at(-1).counter.value, "6");

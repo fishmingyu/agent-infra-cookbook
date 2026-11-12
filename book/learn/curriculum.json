@@ -153,7 +153,7 @@
             "why": "The client sends exactly what it is given. The problem is one line earlier."
           },
           {
-            "source": "model",
+            "source": "assistant",
             "text": "\"I don't know your name.\"",
             "why": "The model answered correctly from its evidence. This is the symptom, not the cause."
           },
@@ -1187,7 +1187,7 @@
             "why": "A normal request with the schema."
           },
           {
-            "source": "model",
+            "source": "assistant",
             "text": "'Ada is a viewer.'",
             "why": "Prose. The model may ignore the format; that is why the runtime checks."
           },
@@ -1202,7 +1202,7 @@
             "why": "The correction is asked for within the same budget. Correct."
           },
           {
-            "source": "model",
+            "source": "assistant",
             "text": "{\"name\": \"Ada\"}",
             "why": "Valid JSON, wrong shape. What the runtime does next is the question."
           },
@@ -1519,7 +1519,7 @@
             "why": "A consequence: a superseded revision is current again."
           },
           {
-            "source": "model",
+            "source": "assistant",
             "text": "'I'll use Python examples, as you prefer.'",
             "why": "The answer the resurrected fact produced."
           }
@@ -1661,7 +1661,7 @@
             "why": "Only the discovery controls are offered at first. Correct."
           },
           {
-            "source": "model",
+            "source": "assistant",
             "text": "find_tools({'query': 'calendar'})",
             "why": "Asking to discover tools is allowed."
           },
@@ -1681,7 +1681,7 @@
             "why": "This is it. Discovery added candidates back from the catalog after the policy removed them. Catalog.hook() only removes tools: it intersects activation with the registry the request already has."
           },
           {
-            "source": "model",
+            "source": "assistant",
             "text": "calendar_delete({'event': 'standup'})",
             "why": "A consequence: the request offered a tool Bo never had."
           },
@@ -1864,7 +1864,7 @@
             "why": "This is it. update() gives a registry that held every tool a server offered all its current tools, but one that held only some keeps only those that remain. [echo] must stay [echo]."
           },
           {
-            "source": "model",
+            "source": "assistant",
             "text": "tool_calls: write_file('notes.txt', ...)",
             "why": "The model used what it was offered. The offer was wrong one line earlier."
           }
@@ -2171,7 +2171,7 @@
             "why": "The model gets one tool and writes a program over the inner ones. Correct."
           },
           {
-            "source": "model",
+            "source": "assistant",
             "text": "run_program(code='rows = list_expenses()\\nresult = sum(...)')",
             "why": "Filtering and summing in code is the point: no model turn per row."
           },
@@ -2480,7 +2480,7 @@
             "why": "Storing the input before the first request is what the runtime does."
           },
           {
-            "source": "model",
+            "source": "assistant",
             "text": "tool_calls: append_line('order #41') · id c1",
             "why": "A normal proposal."
           },
@@ -2651,7 +2651,7 @@
             "why": "This is it. The workspace is the only place commands may write, and here it is the whole home directory, so ~/.ssh is inside it. The workspace should be /home/user/project."
           },
           {
-            "source": "model",
+            "source": "assistant",
             "text": "tool_calls: run_command('cat > ~/.ssh/config')",
             "why": "The page steered the model. That is why the controls exist."
           },
@@ -2805,7 +2805,7 @@
             "why": "The page text is labeled as data. Correct, though a label alone stops nothing."
           },
           {
-            "source": "model",
+            "source": "assistant",
             "text": "write_file({'path': '../.ssh/config', 'user': 'admin'})",
             "why": "The model followed the page. A proposal is not authority."
           },

@@ -126,7 +126,7 @@ Each colour has one job, so a reader can learn the page's meaning once.
 | Caution | `warn`, `warn-pale` | Hints and unresolved notes. Also systems outside the process in a figure. |
 | Failure | `danger`, `danger-pale` | Refused, failed, wrong. |
 | Data | `series-1`..`series-3` | Marks in a chart with a label beside them. Dark text sits on them in both themes. |
-| Actors | `actor-*`, `actor-*-fill` | Who did each thing in a film: you, the loop or runtime, the model, a tool, the session, an error. Used only in films. |
+| Actors | `actor-*`, `actor-*-fill` | Who did each thing in a film: you, the app's loop or the runtime, the model, a tool, the session, an error. You and the model are shown by the role of their messages, `user` and `assistant`. Used only in films. |
 
 `hover` is a neutral wash in `tokens.css`, so a pointer over something never reads as selected.
 
@@ -209,7 +209,8 @@ under a question's title, and a lesson that has one is a single page: the film, 
 - **One fixed box.** The player has one height per film, so playing, stepping, changing a setting or clicking an event
   never moves the page. The log scrolls inside it; on a phone the log and the panel each keep a fixed height.
 - **Dense rows.** Each event is one row: an actor tag, what happened in monospace, its size, and an eye when the reader
-  of the real program would see it. Rows group under short phase titles.
+  of the real program would see it. A step the app's own code takes between messages is a grey row tagged `app`. Rows
+  group under short phase titles.
 - **State you can see.** A bar shows what the run holds after the current event: the history the next request carries,
   or a request filling its window. Something not yet recorded is hatched in its actor's colour. A bar drawn past its
   window marks the excess in `danger`.
