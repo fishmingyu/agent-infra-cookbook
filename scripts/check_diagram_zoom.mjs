@@ -33,6 +33,10 @@ try {
       const refitted = await rendered();
       await page.locator('[data-action="diagram-in"]').click();
       assert.ok(Math.abs((await rendered()) / refitted - 1.25) < 0.01, "Fit did not update the zoom baseline");
+      const viewport = page.locator("#diagram-dialog .diagram-dialog-content");
+      await viewport.focus();
+      await page.keyboard.press("ArrowRight");
+      await page.waitForFunction(el => el.scrollLeft > 0, await viewport.elementHandle());
       await page.keyboard.press("Escape");
       assert.equal(await page.locator("#diagram-dialog").evaluate(el => el.open), false);
       assert.equal(await opener.evaluate(el => el === document.activeElement), true);
