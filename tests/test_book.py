@@ -167,7 +167,7 @@ def test_learning_routes_and_reference_navigation_cover_the_reorganized_course()
     pages = [course['introduction'], *course['lessons']]
     assert [page['id'] for page in pages[:2]] == ['request', 'messages']
     numbers = build_book.lesson_numbers(pages)
-    assert [numbers[page['id']] for page in pages[:4]] == ['01', '02a', '02b', '03']
+    assert [numbers[page['id']] for page in pages[:4]] == ['01', '02-a', '02-b', '03']
     assert numbers[pages[-1]['id']] == f"{sum('parent' not in page for page in pages):02}"
     for position, lesson in enumerate(pages):
         assert f"| {numbers[lesson['id']]}. {lesson['title']} |" in guide

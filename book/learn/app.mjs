@@ -241,7 +241,7 @@ function sidebar() {
                     href="#/lesson/${lesson.id}/0"
                     ${route.id === lesson.id ? 'aria-current="page"' : ""}
                   >
-                    <span class="lesson-number">${done ? icon("check") : number.slice(unit.length ? 2 : 0)}</span
+                    <span class="lesson-number">${done ? icon("check") : number.slice(unit.length ? 3 : 0)}</span
                     ><span>${escape(lesson.short)}</span>${lesson.path === "deep-dive"
                       ? html`<span class="lesson-depth" title="Optional deep dive" aria-label="Optional deep dive"
                           >${icon("plus")}</span
@@ -407,7 +407,7 @@ function home() {
                     return head + html`<a
                       class="path-row ${done ? "is-complete" : ""} ${unit.length ? "is-part" : ""}"
                       href="#/lesson/${lesson.id}/0"
-                      ><span class="path-state">${done ? icon("check") : number.slice(unit.length ? 2 : 0)}</span>
+                      ><span class="path-state">${done ? icon("check") : number.slice(unit.length ? 3 : 0)}</span>
                       <div class="path-row-copy">
                         <h4>${escape(lesson.title)}</h4>
                         <p>${escape(lesson.summary)}</p>
@@ -478,14 +478,14 @@ function lessonPage(lesson) {
   return html`<main id="main" class="main lesson-main" tabindex="-1">
     <header class="lesson-heading">
       <nav class="lesson-crumbs" aria-label="Breadcrumb">
-        <a href="#/">Learning path</a>${icon("chevron")}<span
-          >Stage ${curriculum.groups.indexOf(group) + 1} · ${escape(group.label)}</span
-        >
+        <a href="#/">Learning path</a><span
+          >${icon("chevron")}Stage ${curriculum.groups.indexOf(group) + 1} · ${escape(group.label)}</span
+        ><span aria-current="page">${icon("chevron")}Lesson ${number}</span>
       </nav>
       <h1>${escape(lesson.title)}</h1>
       <p class="lesson-summary">${escape(lesson.summary)}</p>
       <p class="lesson-meta">
-        <span>Question ${number}</span><span>${lesson.path === "core" ? "Core route" : "Optional deep dive"}</span
+        <span>${lesson.path === "core" ? "Core route" : "Optional deep dive"}</span
         ><span>${icon("clock")} ~${lesson.minutes} min</span
         ><span>${before ? html`After ${before}` : "No earlier question needed"}</span>${complete
           ? html`<span class="lesson-done"

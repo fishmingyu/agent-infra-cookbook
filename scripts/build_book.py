@@ -233,13 +233,13 @@ def lesson_numbers(pages: list[dict]) -> dict[str, str]:
     """Map each lesson id to the number the course shows for it.
 
     A lesson with a "parent" is a part of that lesson: the unit shares one number and its pages take letters
-    (02a, 02b), so a part does not move the numbers after it.
+    (02-a, 02-b), so a part does not move the numbers after it.
     """
     numbers = {}
     for position, top in enumerate((page for page in pages if "parent" not in page), 1):
         unit = [top, *(page for page in pages if page.get("parent") == top["id"])]
         for letter, page in zip("abcdefgh", unit):
-            numbers[page["id"]] = f"{position:02}{letter if len(unit) > 1 else ''}"
+            numbers[page["id"]] = f"{position:02}-{letter}" if len(unit) > 1 else f"{position:02}"
     return numbers
 
 

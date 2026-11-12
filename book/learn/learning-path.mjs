@@ -29,11 +29,11 @@ export function unitPages(lessons, lesson) {
   return parts.length ? [top, ...parts] : [];
 }
 
-// The parts of a unit share one number and take a letter (02a, 02b), so a part does not move the numbers after it.
+// The parts of a unit share one number and take a letter (02-a, 02-b), so a part does not move the numbers after it.
 export function lessonNumber(lessons, lesson) {
   const unit = unitPages(lessons, lesson);
   const base = String(lessons.filter((item) => !item.parent).indexOf(unit[0] || lesson) + 1).padStart(2, "0");
-  return unit.length ? base + "abcdefgh"[unit.indexOf(lesson)] : base;
+  return unit.length ? `${base}-${"abcdefgh"[unit.indexOf(lesson)]}` : base;
 }
 
 export function nextLesson(lessons, current, path) {

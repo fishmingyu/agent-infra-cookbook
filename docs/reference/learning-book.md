@@ -4,7 +4,7 @@
 
 [request.html](../../book/learn/request.html) supplies the first course entry,
 **Talk to an LLM**, at `index.html#/lesson/request/0`. The existing course shell
-keeps its directory, Stage 1 breadcrumb and top navigation; old standalone links
+keeps its directory, its breadcrumb (Stage 1, then Lesson 01) and top navigation; old standalone links
 redirect here. The home learning path, runtime map and course search link to the
 introduction; Message history links back to it.
 Input and request options lead the form, with model connection settings collapsed
@@ -349,7 +349,7 @@ Six groups own the teaching order, a guiding `question`, a project `milestone`
 and a design `checkpoint`. Lessons occur in contiguous groups and their array
 order defines question numbers. A lesson with a `parent` is a part of that
 lesson and follows it directly; the parent names the unit in `unit`. The unit
-shares one number and its pages take letters (02a, 02b), so a part does not
+shares one number and its pages take letters (02-a, 02-b), so a part does not
 move the numbers after it, while progress, routes and minutes still count each
 part as a lesson. `lessonNumber` in `learning-path.mjs` and `lesson_numbers` in
 `build_book.py` apply the rule. A lesson's `path` is `core` or `deep-dive`;

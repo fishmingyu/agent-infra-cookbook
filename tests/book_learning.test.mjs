@@ -56,7 +56,7 @@ test("the parts of a unit share its number and leave the later numbers alone", (
   const pages = [curriculum.introduction, ...curriculum.lessons];
   const page = (id) => pages.find((item) => item.id === id);
   const number = (id) => lessonNumber(pages, page(id));
-  assert.deepEqual(["request", "messages", "system", "tools", "loop"].map(number), ["01", "02a", "02b", "03", "04"]);
+  assert.deepEqual(["request", "messages", "system", "tools", "loop"].map(number), ["01", "02-a", "02-b", "03", "04"]);
   assert.equal(number(pages.at(-1).id), String(pages.filter((item) => !item.parent).length).padStart(2, "0"));
   assert.deepEqual(unitPages(pages, page("system")).map((item) => item.id), ["messages", "system"]);
   assert.deepEqual(unitPages(pages, page("messages")), unitPages(pages, page("system")));
@@ -65,7 +65,7 @@ test("the parts of a unit share its number and leave the later numbers alone", (
   // A part is still a lesson of its own on the route.
   assert.equal(nextLesson(pages, page("messages"), "core").id, "system");
   const map = renderRuntimeMap(pages);
-  for (const label of ["02a", "02b", "03"]) assert.ok(map.includes(`>${label}<`), label);
+  for (const label of ["02-a", "02-b", "03"]) assert.ok(map.includes(`>${label}<`), label);
 });
 
 test("the live introduction counts once in core and full progress, including saved completions", () => {
