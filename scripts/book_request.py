@@ -64,7 +64,7 @@ def validate_request(data: object) -> tuple[str, str, dict]:
     key = data.get("api_key", "")
     if not isinstance(key, str):
         raise ValueError("API key must be text.")
-    key = key.strip() or os.environ.get(PROVIDERS.get(base, ""), "")
+    key = (key.strip() or os.environ.get(PROVIDERS.get(base, ""), "")).strip()
     if not key and url.hostname in ("localhost", "127.0.0.1", "::1"):
         key = "not-required"
     if not key:
@@ -133,9 +133,23 @@ class RequestHandler(SimpleHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
 
+        spellings = sorted({key, json.dumps(key)[1:-1], json.dumps(key, ensure_ascii=False)[1:-1]},
+                           key=len, reverse=True)
+
+        def redact(value):
+            if isinstance(value, str):
+                for secret in spellings:
+                    value = value.replace(secret, "[redacted]")
+                return value
+            if isinstance(value, dict):
+                return {name: redact(item) for name, item in value.items()}
+            if isinstance(value, list):
+                return [redact(item) for item in value]
+            return value
+
         def emit(kind, **fields):
-            # Credentials stay out of inspection events, including provider error echoes.
-            encoded = json.dumps({"type": kind, **fields}, ensure_ascii=True).replace(key, "[redacted]")
+            # Redact payloads before encoding; envelope names and event types are protocol, not provider text.
+            encoded = json.dumps({"type": kind, **redact(fields)}, ensure_ascii=True)
             self.wfile.write((encoded + "\n").encode())
             self.wfile.flush()
 

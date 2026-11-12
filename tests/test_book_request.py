@@ -39,16 +39,19 @@ def endpoints(tmp_path):
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream" if body["stream"] else "application/json")
             self.end_headers()
+            content = self.headers.get("Authorization") if body["model"] == "credential-echo" else "hello"
             if body["stream"]:
-                for delta in ({"content": "hel"}, {"content": "lo"}):
+                deltas = [{"content": content}] if body["model"] == "credential-echo" else [
+                    {"content": "hel"}, {"content": "lo"}]
+                for delta in deltas:
                     event = json.dumps({"choices": [{"index": 0, "delta": delta}]})
                     self.wfile.write(("data: " + event + "\n\n").encode())
                 self.wfile.write(b'data: {"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":2}}\n\n')
                 if body["model"] != "cutoff":
                     self.wfile.write(b'data: [DONE]\n\n')
             else:
-                self.wfile.write(b'{"choices":[{"message":{"role":"assistant","content":"hello"},'
-                                 b'"finish_reason":"stop"}],"usage":{"prompt_tokens":12,"completion_tokens":2}}')
+                self.wfile.write(json.dumps({"choices": [{"message": {"role": "assistant", "content": content},
+                    "finish_reason": "stop"}], "usage": {"prompt_tokens": 12, "completion_tokens": 2}}).encode())
 
         def log_message(self, *args):
             pass
@@ -106,6 +109,36 @@ def test_provider_errors_keep_the_raw_body_without_retry(endpoints):
     assert next(event for event in events if event["type"] == "http")["status"] == 429
     assert "slow down" in next(event for event in events if event["type"] == "raw")["text"]
     assert len(observed) == 1
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("key", ["plain-test-key", r"test\escaped", 'test"quoted', "clé-key", "done", "type"])
+def test_credentials_are_redacted_without_changing_event_envelopes(endpoints, stream, key):
+    api, bridge, observed = endpoints
+    events = post(bridge, {"base_url": api, "api_key": key, "body": {
+        "model": "credential-echo", "messages": [{"role": "user", "content": key}], "stream": stream}})
+    assert observed[0][2] == "Bearer " + key
+    assert events[0]["type"] == "request" and events[-1]["type"] == "done"
+    assert events[0]["body"]["messages"][0]["content"] == "[redacted]"
+    if stream:
+        text = next(e["text"] for e in events if e["type"] == "sse" and '"delta"' in e["text"])
+        echoed = json.loads(text.removeprefix("data: "))["choices"][0]["delta"]["content"]
+    else:
+        text = next(e["text"] for e in events if e["type"] == "raw")
+        echoed = json.loads(text)["choices"][0]["message"]["content"]
+    assert echoed == "Bearer [redacted]"
+
+
+def test_environment_credentials_are_normalized_before_inspection(endpoints, monkeypatch):
+    from scripts.book_request import PROVIDERS
+    api, bridge, observed = endpoints
+    monkeypatch.setitem(PROVIDERS, api, "BOOK_TEST_KEY")
+    monkeypatch.setenv("BOOK_TEST_KEY", " server-secret ")
+    events = post(bridge, {"base_url": api, "body": {
+        "model": "credential-echo", "messages": [{"role": "user", "content": "hello"}], "stream": False}})
+    assert observed[0][2] == "Bearer server-secret"
+    assert "server-secret" not in json.dumps(events)
+    assert events[-1]["type"] == "done"
 
 
 def test_another_origin_cannot_use_server_credentials(endpoints):

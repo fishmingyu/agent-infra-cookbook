@@ -52,9 +52,19 @@ Send disabled. The local API rejects cross-origin POSTs and plaintext remote
 endpoints. A disconnected browser cannot establish whether provider work or
 billing stopped.
 
+Credentials are normalized before dispatch. Inspection redacts payload strings before NDJSON encoding, including
+literal and JSON-escaped spellings in raw JSON/SSE. Event types and field names remain intact even when a key
+matches a protocol word. Offline echo fixtures cover quotes, backslashes, Latin-1, environment whitespace and
+terminal completion in both transport modes.
+
 Offline checks use a real local HTTP fixture for JSON, SSE, errors, redaction,
 and origin isolation; `node --test tests/book_request.test.mjs` checks option
 omission, independent messages and delta assembly. Neither suite calls a model.
+
+The Tools walkthrough's `toolsStep()` supplies the same authored state to its controller and offline tests.
+Definition, request and proposal states have no execution result; the final state carries the scripted file
+content with the original call identity. Returning to a proposal clears that displayed result. This fixture
+performs no model or filesystem I/O.
 
 The [decision calibration lab](../../book/learn/decision-calibration.html)
 adds a prediction, live probability/margin controls, coverage/error and

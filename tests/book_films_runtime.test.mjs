@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { events } from "../book/learn/films.mjs";
+import { toolsStep } from "../book/learn/tools-walkthrough.mjs";
 
 const run = (id, settings = {}) => events(id, settings).events;
 const labels = (segments) => segments.map((s) => s.label);
@@ -11,6 +12,24 @@ const index = (list, test) => {
   assert.ok(at >= 0, `no event matches ${test}`);
   return at;
 };
+
+test("the tool walkthrough keeps a proposed call separate from its correlated execution result", () => {
+  const states = [0, 1, 2, 3].map(toolsStep);
+  assert.deepEqual(states.map(s => s.name), ["Define the tool", "Send the request", "Receive a call", "Return the result"]);
+  for (const state of states.slice(0, 3)) assert.equal(state.result, null);
+  const text = state => state.panes.replace(/<[^>]+>/g, "").replaceAll("&quot;", '"');
+  assert.match(text(states[0]), /def read_file\(path\)/);
+  assert.match(text(states[1]), /"system"/);
+  assert.match(text(states[1]), /"user"/);
+  assert.match(text(states[2]), /"call_1"/);
+  assert.match(text(states[2]), /Nothing|Function calls run: 0/);
+  assert.deepEqual(states[3].result, {
+    role: "tool", tool_call_id: "call_1", content: "Team sync: Thursday at 10:00.",
+  });
+  assert.match(text(states[3]), /Function calls run: 1/);
+  assert.match(text(states[3]), /"tool_call_id": "call_1"/);
+  assert.equal(toolsStep(2).result, null, "returning to a proposal does not retain an execution result");
+});
 
 test("the messages film sends only what the app puts in the request", () => {
   for (const history of [true, false]) {

@@ -3,11 +3,11 @@
 The entry page is an interactive, question-driven course in English. Its 24
 experiments follow six guiding questions, from a model request to a checked
 outcome. Start with the recommended 14-lesson core route (a live introduction and 13 questions), then explore the
-11 optional deep dives or select the full course. Every question
-starts with a prediction the reader builds in a figure and locks, lets the
-reader change a condition and see the run check that prediction, explains a
-small Python sketch, and ends with a trace to debug and an optional explanation
-in the reader's own words.
+11 optional deep dives or select the full course. Each simulated lesson opens with
+a film or a step-by-step walkthrough of a concrete task. The reader changes a
+condition, inspects the result, then debugs a different trace. An optional
+prediction follows the example. The Tools lesson follows a definition, request,
+proposed call and correlated result without executing a real file read.
 
 One report assistant connects the stages: read expenses, prepare a draft,
 control its effects, coordinate optional workers and verify the saved result.

@@ -60,9 +60,12 @@ These reflections are ungraded and have no side effects.
 
 Talk to an LLM → Message history → System prompt → Tools & execution → The agent loop → Hooks & run context → Context & compaction → Structured output → Plans & verification → Sessions & recovery → Approval & safety → Injection & authority → Evaluation & evidence → Outcomes & resource evidence.
 
-Each question opens with a film of its mechanism: play one run, change the one
-condition it exposes and watch the outcome change, then find the faulty line in a
-new trace. Return to the deep dives when the core contracts make sense. Times are editorial estimates, not measured completion times.
+Message history and System prompt form the two parts of Messages. Their films show what the application keeps
+and what each request sends. Tools follows four stages: define the handler and schema, send the descriptions,
+receive the model's proposal, then run the scripted fixture and return its correlated result. Other simulated
+lessons open with a film: change its condition, inspect the outcome, then debug a new trace. Optional predictions
+follow the examples. Return to the deep dives when the core contracts make sense. Times are editorial estimates,
+not measured completion times.
 
 ## Find the implementation
 

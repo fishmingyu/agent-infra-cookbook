@@ -89,7 +89,7 @@ measured outcomes. Every question remains accessible regardless of progress.
 ## Engineering figures
 
 The standalone claim-recovery experiment, linked from the home page, extends
-the coordination lesson without changing the 23-question route or progress
+the coordination lesson without changing the course route or progress
 keys. It follows one task across admission, expiry, recovery, reassignment and
 publication. Worker lifetimes occupy separate lanes from the SQLite journal;
 a dependency DAG opens only when completion commits. Prediction, policy controls,

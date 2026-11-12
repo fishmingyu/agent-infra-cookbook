@@ -112,6 +112,13 @@ function executeCall() {
 
 let savedStage = 0;
 
+// One authored state. Only the final state runs the local fixture; no model or filesystem I/O.
+export function toolsStep(index) {
+  const current = stages[index];
+  const result = index === 3 ? executeCall() : null;
+  return { name: current.name, title: current.title, note: current.note, result, panes: current.panes(result) };
+}
+
 export function toolsWalkthroughMarkup() {
   return `<section class="tools-walkthrough" aria-label="From a tool definition to a file read" tabindex="-1">
     <header class="tw-head"><h2>From a tool definition to a file read</h2><span>Scripted walkthrough</span></header>
@@ -128,15 +135,14 @@ export function mountToolsWalkthrough(root) {
   const el = root.querySelector(".tools-walkthrough");
   if (!el) return;
   let stage = savedStage, timer = 0, playing = false;
-  let result = stage === 3 ? executeCall() : null;
   const nextButton = el.querySelector('[data-tw="next"]');
   const playButton = el.querySelector('[data-tw="play"]');
 
   function paint() {
     savedStage = stage;
-    const current = stages[stage];
+    const current = toolsStep(stage);
     el.querySelector(".tw-scene").innerHTML = `<div class="tw-scene-heading"><h3>${emphasis(current.title)}</h3></div>
-      <div class="tw-panes">${current.panes(result)}</div><p class="tw-note">${emphasis(current.note)}</p>`;
+      <div class="tw-panes">${current.panes}</div><p class="tw-note">${emphasis(current.note)}</p>`;
     el.querySelectorAll("[data-tw-stage]").forEach((button, index) => {
       button.setAttribute("aria-current", index === stage ? "step" : "false");
     });
@@ -149,7 +155,6 @@ export function mountToolsWalkthrough(root) {
   function pause() { clearTimeout(timer); playing = false; }
   function go(to) {
     stage = to;
-    result = stage === 3 ? executeCall() : null;
     paint();
   }
   function tick() {
