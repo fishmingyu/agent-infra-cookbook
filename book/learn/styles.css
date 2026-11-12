@@ -530,6 +530,20 @@ kbd {
 .path-row:hover {
   background: var(--hover);
 }
+.path-row.path-unit {
+  padding-bottom: 4px;
+  border-bottom-color: transparent;
+}
+.path-row.path-unit:hover {
+  background: none;
+}
+.path-row.is-part {
+  padding-left: 44px;
+}
+.path-row.is-part .path-state {
+  width: 12px;
+  text-align: left;
+}
 .path-state {
   width: 24px;
   flex-shrink: 0;
@@ -1231,11 +1245,12 @@ summary {
 .takeaway {
   margin: 0 0 24px;
 }
-.takeaway h2 {
+.takeaway h2,
+.film-check > h2 {
   margin: 0 0 4px;
-  color: var(--muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-body);
   font-weight: 600;
+  line-height: 1.45;
 }
 .concepts {
   margin-bottom: 24px;
@@ -2194,6 +2209,57 @@ dialog::backdrop {
   color: var(--ok);
   background: var(--ok-pale);
 }
+.request-cards {
+  list-style: none;
+  margin: 16px 0;
+  padding: 0;
+}
+.request-cards li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.request-cards p {
+  flex: 1 1 260px;
+  margin: 0;
+}
+.request-preview pre {
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.request-preview code {
+  font: 400 var(--text-xs) / 1.6 var(--mono);
+}
+.request-followup,
+.request-preview {
+  margin-top: 24px;
+}
+.request-options {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.request-options button {
+  text-align: left;
+  white-space: normal;
+}
+.request-options button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-pale);
+}
+.request-feedback {
+  margin: 12px 0;
+  font-size: var(--text-sm);
+}
 .pr-trace {
   background: var(--surface);
   border: 1px solid var(--line-strong);
@@ -2574,6 +2640,17 @@ details.nav-group:not([open]) {
   color: var(--muted);
   transition: background 0.15s;
 }
+/* A unit row carries the number; its parts sit one step in and carry a letter. */
+.lesson-link.lesson-unit {
+  color: var(--ink);
+}
+.lesson-link.is-part {
+  padding-left: 42px;
+}
+.lesson-link.is-part .lesson-number {
+  width: 12px;
+  text-align: left;
+}
 
 @media (max-width: 1100px) {
   .more-grid {
@@ -2675,12 +2752,57 @@ details.nav-group:not([open]) {
   font-size: var(--text-xs);
   font-weight: 600;
 }
+.takeaway strong,
+.film-check .step-intro strong {
+  font-weight: 600;
+}
 .takeaway p {
-  max-width: var(--measure);
+  max-width: 720px;
   margin: 0;
-  font-size: var(--text-lg);
-  font-weight: 500;
-  line-height: 1.35;
+  font-size: var(--text-body);
+  line-height: 1.55;
+}
+.film-check .step-intro p {
+  max-width: 720px;
+  color: var(--ink);
+}
+.film-body .concepts {
+  border-top: 0;
+}
+.film-body .concepts > section {
+  padding: 0;
+  border-bottom: 0;
+}
+.film-body .concepts p {
+  max-width: 720px;
+  color: var(--ink);
+}
+.concept-rows {
+  display: grid;
+  gap: 2px;
+  max-width: 720px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.concept-rows li {
+  display: grid;
+  /* The chip column fits "assistant", nine monospace characters. */
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-body);
+  line-height: 1.45;
+}
+.concept-rows .is-aside {
+  background: color-mix(in srgb, var(--actor-runtime) 10%, transparent);
+}
+.concepts a {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .hero-note {
   margin: 14px 0 0;

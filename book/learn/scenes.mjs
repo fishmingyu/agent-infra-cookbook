@@ -46,6 +46,15 @@ export const stories = {
       ["Request evidence", "Conversation memory here is a message payload assembled by the application."],
     ],
   },
+  system: {
+    title: "A rule at the front of each request",
+    prompt: "Where does the rule live, and what does the next request carry after the app replaces it?",
+    frames: [
+      ["Same rule", "The request is built from two places: the rule the app holds, then the stored messages."],
+      ["Replace the rule", "The app replaces the rule. The stored messages stay as they were."],
+      ["Next request", "The next request carries the new rule at the front, so the answer follows it."],
+    ],
+  },
   tools: {
     title: "From tool proposal to guarded execution",
     prompt: "Follow assistant.tool_calls through dispatch, argument validation, policy checks, and handler execution.",
@@ -202,6 +211,7 @@ export function sceneModel(id, options = {}) {
       ],
       async: [{ focus: "sync" }, { focus: "parallel" }, { focus: "turn" }],
       messages: [{ history: false }, { history: true }, { history: true }],
+      system: [{ rule: "sentence" }, { rule: "french" }, { rule: "french" }],
       tools: [{ execute: false }, { execute: true, arguments: "invalid" }, { execute: true }],
       stream: [{ wait: false }, { wait: false }, { wait: true }],
       sessions: [{ backend: "json" }, { backend: "json" }, { backend: "sqlite" }],
@@ -381,6 +391,49 @@ export function sceneModel(id, options = {}) {
           observed && p.history,
           observed && !p.history,
         ),
+        edge("request", "model", "send payload", observed),
+      ];
+      break;
+    }
+    case "system": {
+      const french = p.rule !== "sentence";
+      nodes = [
+        node(
+          "rule",
+          "System prompt",
+          "note",
+          [french ? "Answer in French." : "Answer in one sentence."],
+          "The app holds the rule outside its message list and may replace it between requests.",
+          "violet",
+        ),
+        node(
+          "archive",
+          "Session history",
+          "chat",
+          ["What is a context window?", "The text a model can read at once.", "And what is a token?"],
+          "The stored conversation holds user and assistant messages. It holds no system message.",
+          "violet",
+        ),
+        node(
+          "request",
+          "Request.messages",
+          "envelope",
+          observed ? result.payload.request.map((m) => `${m.role}: ${m.content}`) : ["system: ?", "3 stored messages"],
+          "Each request is built again: the current rule first, then the stored messages in order.",
+        ),
+        node(
+          "model",
+          "Model API",
+          "model",
+          observed ? [`Answer language: ${french ? "French" : "English"}`] : ["Which rule arrives?"],
+          "The model reads the rule in this request. The experiment uses a scripted answer.",
+          "green",
+          observed ? "complete" : "idle",
+        ),
+      ];
+      edges = [
+        edge("rule", "request", "put first", observed),
+        edge("archive", "request", "append in order", observed),
         edge("request", "model", "send payload", observed),
       ];
       break;

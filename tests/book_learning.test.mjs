@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { engineeringSpec, renderEngineering, renderRuntimeMap } from "../book/learn/engineering.mjs";
-import { compare, edit, emptyPrediction, ready } from "../book/learn/predict.mjs";
+import { assembleRequest, assemblyComplete, compare, debugView, edit, emptyPrediction, ready } from "../book/learn/predict.mjs";
 import { renderScene, sceneModel, stories } from "../book/learn/scenes.mjs";
 import { durableRecovery } from "../book/learn/durable-model.mjs";
-import { nextLesson, pathLessons, pathProgress, resumeLesson } from "../book/learn/learning-path.mjs";
+import { lessonNumber, nextLesson, pathLessons, pathProgress, resumeLesson, unitPages } from "../book/learn/learning-path.mjs";
 import { asyncSchedule, compareAsync } from "../book/learn/async-schedule.mjs";
 import { events as filmEvents, films } from "../book/learn/films.mjs";
 
@@ -27,8 +27,8 @@ const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.jso
 test("the core route skips deep dives while the full course follows the same stable lesson links", () => {
   const lessons = curriculum.lessons;
   const lesson = (id) => lessons.find((item) => item.id === id);
-  assert.equal(pathLessons(lessons, "core").length, 12);
-  assert.equal(pathLessons(lessons, "full").length, 23);
+  assert.equal(pathLessons(lessons, "core").length, 13);
+  assert.equal(pathLessons(lessons, "full").length, 24);
   assert.equal(nextLesson(lessons, lesson("loop"), "core").id, "context");
   assert.equal(nextLesson(lessons, lesson("loop"), "full").id, "stream");
   assert.equal(nextLesson(lessons, lesson("output"), "core").id, "planning");
@@ -43,13 +43,51 @@ test("saved ids survive reordering and route changes without counting deep dives
   const progress = { completed: ["messages", "memory", "durable", "messages", "old-id"], last: "retrieval" };
   const before = structuredClone(progress);
   assert.equal(pathProgress(lessons, progress).completed, 1);
-  assert.equal(resumeLesson(lessons, progress).id, "tools");
+  assert.equal(resumeLesson(lessons, progress).id, "system");
   assert.equal(pathProgress(lessons, { ...progress, path: "full" }).completed, 3);
   assert.equal(resumeLesson(lessons, { ...progress, path: "full" }).id, "retrieval");
   assert.deepEqual(progress, before);
   const completed = pathLessons(lessons, "core").map((lesson) => lesson.id);
   assert.equal(resumeLesson(lessons, { completed, path: "core", last: "trajectory" }), undefined);
   assert.equal(resumeLesson(lessons, { completed, path: "full", last: "trajectory" }).id, "stream");
+});
+
+test("the parts of a unit share its number and leave the later numbers alone", () => {
+  const pages = [curriculum.introduction, ...curriculum.lessons];
+  const page = (id) => pages.find((item) => item.id === id);
+  const number = (id) => lessonNumber(pages, page(id));
+  assert.deepEqual(["request", "messages", "system", "tools", "loop"].map(number), ["01", "02a", "02b", "03", "04"]);
+  assert.equal(number(pages.at(-1).id), String(pages.filter((item) => !item.parent).length).padStart(2, "0"));
+  assert.deepEqual(unitPages(pages, page("system")).map((item) => item.id), ["messages", "system"]);
+  assert.deepEqual(unitPages(pages, page("messages")), unitPages(pages, page("system")));
+  assert.deepEqual(unitPages(pages, page("tools")), []);
+  assert.equal(page("messages").unit, "Messages");
+  // A part is still a lesson of its own on the route.
+  assert.equal(nextLesson(pages, page("messages"), "core").id, "system");
+  const map = renderRuntimeMap(pages);
+  for (const label of ["02a", "02b", "03"]) assert.ok(map.includes(`>${label}<`), label);
+});
+
+test("the live introduction counts once in core and full progress, including saved completions", () => {
+  const pages = [curriculum.introduction, ...curriculum.lessons];
+  const fresh = { path: "core", completed: [] };
+  assert.equal(pathProgress(pages, fresh).total, 14);
+  assert.equal(pathProgress(pages, fresh).completed, 0);
+  assert.equal(resumeLesson(pages, fresh).id, "request");
+  const sent = { ...fresh, introDone: true };
+  assert.equal(pathProgress(pages, sent).completed, 1);
+  assert.equal(resumeLesson(pages, sent).id, "messages");
+  const saved = { ...sent, completed: ["messages", "messages", "memory", "request"] };
+  assert.equal(pathProgress(pages, saved).completed, 2);
+  const full = pathProgress(pages, { ...saved, path: "full" });
+  assert.equal(full.total, 25);
+  assert.equal(full.completed, 3);
+  const allDone = { ...sent, completed: curriculum.lessons.map(lesson => lesson.id) };
+  assert.equal(pathProgress(pages, allDone).completed, 14);
+  assert.equal(resumeLesson(pages, allDone), undefined);
+  assert.equal(pathProgress(pages, { ...allDone, path: "full" }).completed, 25);
+  assert.equal(resumeLesson(pages, { ...allDone, path: "full" }), undefined);
+
 });
 
 test("the six stages have earlier prerequisites and every core prerequisite stays on the core route", () => {
@@ -368,6 +406,7 @@ const observed = {
     earlier: yes(r.payload.some((m) => m.content === "My name is Ada.")),
     name: yes(stat(r, "Earlier facts") !== "0"),
   }),
+  system: (r) => ({ stored: yes(stat(r, "Stored messages rewritten") !== "0"), language: stat(r, "Answer language") }),
   tools: (r) => ({ runs: yes(stat(r, "Handler") !== "0"), result: yes(stat(r, "Tool results") !== "0") }),
   stream: (r) => {
     const ran = stat(r, "Successful") !== "0";
@@ -457,6 +496,10 @@ test("every wrong mark is explained and every trace has one culprit", () => {
                 `${lesson.id}: no feedback for ${row.id}=${option} in ${column.id}`,
               );
     const d = lesson.debug;
+    if (d.type === "assemble") {
+      assert.ok(d.followup.options.every((option) => option.why.length > 10), lesson.id);
+      continue;
+    }
     assert.ok(d.lines[d.answer], lesson.id);
     assert.equal(d.lines.filter((line) => line.why.startsWith("This is it")).length, 1, lesson.id);
     assert.ok(d.lines[d.answer].why.startsWith("This is it"), lesson.id);
@@ -465,6 +508,33 @@ test("every wrong mark is explained and every trace has one culprit", () => {
       lesson.id,
     );
   }
+});
+
+test("request assembly checks roles and preserves instructions and history on the next turn", () => {
+  const lesson = curriculum.lessons.find((lesson) => lesson.id === "system");
+  const check = lesson.debug;
+  assert.equal(lesson.recall, undefined);
+  assert.equal(assembleRequest(check, {}).ready, false);
+  for (let mask = 0; mask < 8; mask++) {
+    const roles = Object.fromEntries(check.parts.map((part, i) => [part.id, mask & (1 << i) ? "user" : "system"]));
+    const result = assembleRequest(check, roles);
+    assert.equal(result.ready, true);
+    assert.equal(result.correct, roles.identity === "system" && roles.style === "system" && roles.question === "user");
+    for (const part of check.parts) assert.ok(result.messages.some((m) => m.role === roles[part.id] && m.content.includes(part.text)));
+    assert.equal(assemblyComplete(check, { roles, submitted: false, next: check.followup.answer }), false);
+    assert.equal(assemblyComplete(check, { roles, submitted: true, next: check.followup.answer }), result.correct);
+  }
+  const roles = { identity: "system", style: "system", question: "user" };
+  const first = assembleRequest(check, roles).messages;
+  const next = assembleRequest(check, roles, true).messages;
+  assert.deepEqual(next.slice(0, 2), first);
+  assert.deepEqual(next.slice(2), [{ role: "assistant", content: check.followup.reply },
+    { role: "user", content: check.followup.question }]);
+  assert.equal(first[0].content, "You are a customer support assistant.\nReply in concise Chinese.");
+  assert.equal(assemblyComplete(check, { roles, submitted: true, next: "system" }), false);
+  const html = debugView(lesson, [], true, { roles, submitted: true, next: check.followup.answer });
+  assert.ok(html.includes("How do I change my email address?"));
+  assert.ok(!html.includes("20 messages"));
 });
 
 test("a locked prediction is checked only under a condition it predicted", () => {
@@ -666,8 +736,9 @@ test("figures keep text inside components and labels clear of them", () => {
 });
 
 test("the runtime map links every question and exported figures carry their own legend", () => {
-  const map = renderRuntimeMap(curriculum.lessons);
-  for (const lesson of curriculum.lessons) assert.ok(map.includes(`href="#/lesson/${lesson.id}/0"`), lesson.id);
+  const pages = [curriculum.introduction, ...curriculum.lessons];
+  const map = renderRuntimeMap(pages);
+  for (const lesson of pages) assert.ok(map.includes(`href="#/lesson/${lesson.id}/0"`), lesson.id);
   const figure = renderEngineering(sceneModel("tools", { mode: "question" }), { mode: "question" });
   assert.ok(figure.includes("check or policy gate") && figure.includes("Legend:"));
   assert.equal(new Set(figure.match(/id="[^"]+"/g)).size, figure.match(/id="[^"]+"/g).length);
@@ -677,7 +748,7 @@ test("the runtime map assigns message history to Session independently of lesson
   for (const lessons of [curriculum.lessons, [...curriculum.lessons].reverse()]) {
     const { nodes } = engineeringSpec({ id: "runtime", lessons });
     const part = (id) => nodes.find((node) => node.includes(`data-component="${id}"`));
-    const n = String(lessons.findIndex((lesson) => lesson.id === "messages") + 1).padStart(2, "0");
+    const n = lessonNumber(lessons, lessons.find((lesson) => lesson.id === "messages"));
     assert.ok(part("session").includes(`class="e-badge" href="#/lesson/messages/0" aria-label="Question ${n}:`));
     assert.ok(!part("context").includes("#/lesson/messages/0"));
     assert.ok(part("context").includes('class="e-badge" href="#/lesson/compaction/0"'));

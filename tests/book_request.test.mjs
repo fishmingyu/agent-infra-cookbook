@@ -1,0 +1,67 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE } from "../book/learn/request-model.mjs";
+
+test("disabled options are absent and every request has only its own input", () => {
+  const body = requestBody({ ...initial });
+  assert.deepEqual(body.messages, [{ role: "user", content: initial.message }]);
+  assert.equal(body.stream_options.include_usage, true);
+  for (const field of ["temperature", "top_p", "response_format", "tools", "stop"]) assert.equal(field in body, false);
+  const next = requestBody({ ...initial, stream: false, message: "new input", systemOn: true });
+  assert.equal("stream_options" in next, false);
+  assert.equal(next.messages.length, 2);
+  assert.equal(next.messages[1].content, "new input");
+});
+
+test("enabled controls map onto their actual API fields", () => {
+  const body = requestBody({ ...initial, temperatureOn: true, temperature: 0, topPOn: true,
+    topP: 0.8, json: true, message: "Return a JSON object.", toolsOn: true, stopOn: true, stop: "END\nSTOP" });
+  assert.equal(body.temperature, 0);
+  assert.equal(body.top_p, 0.8);
+  assert.deepEqual(body.response_format, { type: "json_object" });
+  assert.equal(body.tools[0].function.name, "add");
+  assert.deepEqual(body.stop, ["END", "STOP"]);
+  assert.equal(body.tool_choice, "auto");
+  assert.throws(() => requestBody({ ...initial, toolsOn: true, tools: "{" }));
+  assert.throws(() => requestBody({ ...initial, message: " " }));
+});
+
+test("SSE deltas assemble content and tool arguments without dropping usage", () => {
+  const result = emptyResult();
+  for (const data of [
+    { choices: [{ delta: { content: "hel", tool_calls: [{ index: 0, id: "c1", function: { name: "add", arguments: '{"a":' } }] } }] },
+    { choices: [{ delta: { content: "lo", tool_calls: [{ index: 0, function: { arguments: "2}" } }] }, finish_reason: "tool_calls" }] },
+    { choices: [], usage: { prompt_tokens: 10, completion_tokens: 2 } },
+  ]) acceptResponse(result, readSSE("data: " + JSON.stringify(data)));
+  assert.equal(result.content, "hello");
+  assert.equal(result.calls[0].function.arguments, '{"a":2}');
+  assert.equal(result.usage.prompt_tokens, 10);
+  assert.equal(result.finish, "tool_calls");
+  assert.equal(readSSE("data: [DONE]"), null);
+  assert.throws(() => acceptResponse(result, { error: { message: "refused" } }), /refused/);
+});
+
+test("JSON mode requires an instruction in messages that are actually sent", () => {
+  assert.throws(() => requestBody({ ...initial, json: true }), /JSON mode needs a JSON instruction/);
+  assert.throws(() => requestBody({ ...initial, json: true, system: "Return JSON.", systemOn: false }), /JSON mode/);
+  const system = requestBody({ ...initial, json: true, systemOn: true, system: "Return JSON." });
+  assert.deepEqual(system.response_format, { type: "json_object" });
+  const user = requestBody({ ...initial, json: true, message: "Return a json object with an answer field." });
+  assert.equal(user.messages[0].content, "Return a json object with an answer field.");
+  assert.equal("response_format" in requestBody({ ...initial }), false);
+});
+
+test("invalid drafts still reflect edits while sending stays validated", () => {
+  const empty = { ...initial, message: "" };
+  assert.equal(requestDraft(empty).messages[0].content, "");
+  assert.throws(() => requestBody(empty), /Write a user message/);
+  const json = { ...initial, json: true, message: "An edited message without the required format instruction." };
+  assert.equal(requestDraft(json).messages[0].content, json.message);
+  assert.deepEqual(requestDraft(json).response_format, { type: "json_object" });
+  assert.throws(() => requestBody(json), /JSON mode/);
+  const tools = { ...initial, toolsOn: true, tools: "{", message: "A new input while editing tools." };
+  assert.equal(requestDraft(tools).tools, "{");
+  assert.equal(requestDraft(tools).messages[0].content, tools.message);
+  assert.throws(() => requestBody(tools));
+  assert.deepEqual(requestDraft(initial), requestBody(initial));
+});

@@ -1,13 +1,13 @@
 # The Agent Lab and reference book
 
-The entry page is an interactive, question-driven course in English. Its 23
+The entry page is an interactive, question-driven course in English. Its 24
 experiments follow six guiding questions, from a model request to a checked
-outcome. Start with the recommended 12-question core route, then explore the
-11 optional deep dives or select the full course. Every question
-starts with a prediction the reader builds in a figure and locks, lets the
-reader change a condition and see the run check that prediction, explains a
-small Python sketch, and ends with a trace to debug and an optional explanation
-in the reader's own words.
+outcome. Start with the recommended 14-lesson core route (a live introduction and 13 questions), then explore the
+11 optional deep dives or select the full course. Each simulated lesson opens with
+a film or a step-by-step walkthrough of a concrete task. The reader changes a
+condition, inspects the result, then debugs a different trace. An optional
+prediction follows the example. The Tools lesson follows a definition, request,
+proposed call and correlated result without executing a real file read.
 
 One report assistant connects the stages: read expenses, prepare a draft,
 control its effects, coordinate optional workers and verify the saved result.
@@ -24,7 +24,16 @@ architectures, sequences, lifetimes, dependency graphs, state projections and
 evidence charts. Figures follow the page's light or dark theme, carry their own
 legend and support expansion, zoom and SVG export.
 
-Experiments are deterministic browser simulations. They do not call a model,
+The first directory entry, [Talk to an LLM](learn/request.html), is an ungraded
+live introduction before Message history: compose one
+Chat Completions request, change its options, and inspect its actual dispatch
+and raw JSON or SSE response. Start it with the local `serve` command below.
+Use `DEEPSEEK_API_KEY` or `OPENAI_API_KEY` in the server environment or the
+repository's ignored `.env`, or enter a key in the page. Keys are not saved in
+browser storage. Static hosting supports request previews; sending requires
+the local Python server. Every send is independent and does not execute tools.
+
+Other experiments are deterministic browser simulations. They do not call a model,
 execute Python or shell tools, or write to the runtime's memory store. Progress,
 theme preference and optional explanation notes stay in the current browser;
 sample memory facts last only in the current tab. No account is needed.

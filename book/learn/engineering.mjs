@@ -2,6 +2,7 @@ import { expandedFigure } from "./expanded-figures.mjs";
 import { expandedDefaults } from "./expanded-models.mjs";
 // Authored engineering figures: coordinates express topology, not a shared card layout.
 import { asyncTasks } from "./async-schedule.mjs";
+import { lessonNumber } from "./learning-path.mjs";
 
 const esc = (s) =>
   String(s ?? "").replace(
@@ -444,6 +445,7 @@ function legend(found, top, activeLabel = "observed path", width = WIDTH) {
 
 const ORDER = [
   "messages",
+  "system",
   "tools",
   "loop",
   "stream",
@@ -503,7 +505,7 @@ function architecture(lessons = []) {
       .sort((a, b) => ids.indexOf(a) - ids.indexOf(b))
       .map((q) => ({
         id: q,
-        n: String(ids.indexOf(q) + 1).padStart(2, "0"),
+        n: lessons.length ? lessonNumber(lessons, lessons[ids.indexOf(q)]) : String(ids.indexOf(q) + 1).padStart(2, "0"),
         title: lessons[ids.indexOf(q)]?.short || lessons[ids.indexOf(q)]?.title || q,
       }));
     if (asked.length) record("badges", id);
@@ -1142,6 +1144,111 @@ function messages(m) {
       505,
       "Ownership",
       "Stored conversation and the next request are distinct data structures. Only included facts cross the boundary.",
+    ),
+  };
+}
+
+function system(m) {
+  const sent = !!m.result;
+  const french = m.settings.rule !== "sentence";
+  const rule = french ? "Answer in French." : "Answer in one sentence.";
+  return {
+    title: "The system prompt joins each request at the boundary",
+    subtitle: "Data-flow diagram · the rule the app holds + stored messages → one request → model API",
+    height: 670,
+    kind: "Data flow",
+    groups: [boundary(35, 130, 790, 370, "Application process"), boundary(870, 130, 295, 370, "Model provider", true)],
+    nodes: [
+      block("rule", 70, 175, 280, 100, "System prompt", [rule], {
+        part: "rule",
+        tag: "KEPT OUTSIDE THE LIST",
+        kind: "data",
+        active: sent && french,
+      }),
+      block(
+        "history",
+        70,
+        305,
+        280,
+        160,
+        "Conversation history",
+        ["user: What is a context window?", "assistant: The text a model can read at once.", "user: And what is a token?"],
+        { part: "archive", tag: "STORED BY THE APP", kind: "store" },
+      ),
+      block(
+        "payload",
+        480,
+        175,
+        310,
+        290,
+        "Request.messages",
+        sent
+          ? [
+              { text: `1 · system: ${rule}`, tone: "ok" },
+              "2 · user: What is a context window?",
+              "3 · assistant: The text a model can read at once.",
+              "4 · user: And what is a token?",
+            ]
+          : ["1 · system: the current rule", { text: "then the stored messages, in order", tone: "muted" }],
+        { part: "request", tag: "ACTUAL PAYLOAD", kind: "data", active: sent },
+      ),
+      block(
+        "model",
+        905,
+        175,
+        225,
+        290,
+        "Model invocation",
+        [
+          "reads the rule first",
+          sent
+            ? { text: french ? "answers in French" : "answers in one sentence", tone: "ok" }
+            : { text: "answer: pending", tone: "muted" },
+        ],
+        { part: "model", tag: "STATELESS CALL", kind: "external", active: sent },
+      ),
+    ],
+    wires: [
+      wire(
+        [
+          [350, 225],
+          [480, 225],
+        ],
+        "put first",
+        { active: sent },
+      ),
+      wire(
+        [
+          [350, 385],
+          [480, 385],
+        ],
+        "then the list",
+        { active: sent },
+      ),
+      wire(
+        [
+          [790, 320],
+          [905, 320],
+        ],
+        "serialize",
+        { active: sent },
+      ),
+      wire(
+        [
+          [1017, 465],
+          [1017, 550],
+          [210, 550],
+          [210, 465],
+        ],
+        "assistant reply → appended to the history by the app",
+        { active: sent, reply: true },
+      ),
+    ],
+    extra: note(
+      35,
+      585,
+      "Ownership",
+      "The rule and the conversation are separate data. Each request is assembled from both, so replacing the rule edits no stored message.",
     ),
   };
 }
@@ -2625,6 +2732,7 @@ export function engineeringSpec(model, options = {}) {
     durable: durability,
     async: asynchrony,
     messages,
+    system,
     tools,
     loop,
     stream,

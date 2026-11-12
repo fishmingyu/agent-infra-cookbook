@@ -84,7 +84,13 @@ def test_the_book_builds_with_the_standard_library_and_every_local_link_resolves
     out = tmp_path / "html"
     build_book.build(out)  # ends with check(), which raises on a broken local link, anchor or asset
 
-    assert (out / "index.html").read_text() == (ROOT / "book" / "learn" / "index.html").read_text()
+    entry = (out / "index.html").read_text()
+    assert re.search(r'learn/app\.mjs\?v=[0-9a-f]{12}', entry)
+    assert re.sub(r"\?v=[0-9a-f]{12}", "", entry) == (ROOT / "book" / "learn" / "index.html").read_text()
+    assert re.search(r'request-model\.mjs\?v=[0-9a-f]{12}',
+                     (out / "learn" / "request-ui.mjs").read_text())
+    # Resource versions must not rewrite filenames shown in the teaching code.
+    assert 'Memory("memory.json", scope=scope,' in (out / "learn" / "film-memory.mjs").read_text()
     assert 'id="quickstart"' in (out / "reference.html").read_text()
     # Reading links keep the runnable experiment and original figure; source pages remain separate.
     chapter = (out / "docs" / "reference" / "child-tree.html").read_text()
@@ -136,10 +142,19 @@ def test_learning_questions_link_to_existing_implementation_and_reference_source
         assert lesson["group"] in groups
         assert (ROOT / lesson["source"]).is_file(), lesson["source"]
         assert (ROOT / lesson["doc"].replace(".html", ".md")).is_file(), lesson["doc"]
-        assert len(lesson["recall"]["rubric"]) >= 2
+        if lesson.get("recall"):
+            assert len(lesson["recall"]["rubric"]) >= 2
         assert lesson["predict"]["type"] in ("turns", "marks"), lesson["id"]
-        lines = lesson["debug"]["lines"]
-        assert 0 <= lesson["debug"]["answer"] < len(lines)
+        check = lesson["debug"]
+        if check.get("type") == "assemble":
+            assert len(check["parts"]) >= 2
+            assert len({part["id"] for part in check["parts"]}) == len(check["parts"])
+            assert {part["role"] for part in check["parts"]} == {"system", "user"}
+            assert all(part["text"] for part in check["parts"])
+            assert sum(option["id"] == check["followup"]["answer"] for option in check["followup"]["options"]) == 1
+            continue
+        lines = check["lines"]
+        assert 0 <= check["answer"] < len(lines)
         assert [line["why"].startswith("This is it") for line in lines].count(True) == 1, lesson["id"]
 
 
@@ -149,8 +164,18 @@ def test_learning_routes_and_reference_navigation_cover_the_reorganized_course()
     summary = (ROOT / "book" / "SUMMARY.md").read_text(encoding="utf-8")
     for number, group in enumerate(course['groups'], 1):
         assert f"# {number}. {group['question']}" in summary
-    for number, lesson in enumerate(course['lessons'], 1):
-        assert f"| {number:02}. {lesson['title']} |" in guide
+    pages = [course['introduction'], *course['lessons']]
+    assert [page['id'] for page in pages[:2]] == ['request', 'messages']
+    numbers = build_book.lesson_numbers(pages)
+    assert [numbers[page['id']] for page in pages[:4]] == ['01', '02a', '02b', '03']
+    assert numbers[pages[-1]['id']] == f"{sum('parent' not in page for page in pages):02}"
+    for position, lesson in enumerate(pages):
+        assert f"| {numbers[lesson['id']]}. {lesson['title']} |" in guide
+        if 'parent' in lesson:
+            # A part comes right after its unit, in the same stage, and the unit has a name for its row.
+            unit = next(page for page in pages[:position] if page['id'] == lesson['parent'])
+            assert 'unit' in unit and 'parent' not in unit and unit['group'] == lesson['group']
+            assert all(page.get('parent') == unit['id'] for page in pages[pages.index(unit) + 1:position])
         target = lesson['doc'].replace('.html', '.md')
         assert f"(../{target})" in summary
         assert summary.count(f"(../{target})") == 1
@@ -161,6 +186,43 @@ def test_learning_simulations_preserve_the_runtime_contracts():
     suites = sorted(str(path.relative_to(ROOT)) for path in (ROOT / "tests").glob("book_*.test.mjs"))
     result = subprocess.run(["node", "--test", *suites], cwd=ROOT, capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js exports the film's teaching code")
+def test_system_lesson_code_sends_the_current_rule_on_both_requests():
+    from agent import ScriptedClient, extract_response
+
+    result = subprocess.run([
+        "node", "--input-type=module", "-e",
+        'import { events } from "./book/learn/films.mjs"; '
+        'console.log(JSON.stringify(["sentence", "french"].map(rule => '
+        '({rule, code: events("system", {rule}).code.join("\\n")}))))',
+    ], cwd=ROOT, capture_output=True, text=True, check=True, timeout=10)
+    variants = json.loads(result.stdout)
+    lesson = next(item for item in json.loads((LEARN / "curriculum.json").read_text())["lessons"]
+                  if item["id"] == "system")
+    variants.append({"rule": "french", "code": lesson["code"]})
+    for variant in variants:
+        sent = []
+
+        def respond(messages, **kwargs):
+            sent.append(json.loads(json.dumps(messages)))
+            content = "Bonjour." if messages[0]["content"] == "Answer in French." else "One sentence."
+            return json.dumps({"choices": [{"message": {"role": "assistant", "content": content}}]})
+
+        history = []
+        exec(variant["code"], {"messages": history, "ask": "First question?",
+                               "questions": ["First question?", "Second question?"],
+                               "MODEL": "test", "client": ScriptedClient(respond),
+                               "extract_response": extract_response})
+        assert len(sent) == 2
+        assert sent[0][0] == {"role": "system", "content": "Answer in one sentence."}
+        expected = "Answer in French." if variant["rule"] == "french" else "Answer in one sentence."
+        assert sent[1][0] == {"role": "system", "content": expected}
+        assert sent[1][1:] == history[:3]
+        assert history[1]["content"] == "One sentence."
+        assert history[-1]["content"] == ("Bonjour." if variant["rule"] == "french" else "One sentence.")
+        assert [message["role"] for message in history] == ["user", "assistant", "user", "assistant"]
 
 
 def css_rules(sheet: str) -> list[tuple[str, str]]:

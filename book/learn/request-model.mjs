@@ -1,0 +1,81 @@
+// Pure request construction and response projection. No network or stored history.
+export const initial = {
+  base: "https://api.deepseek.com", model: "deepseek-flash", message: "Explain what an HTTP request is in two sentences.",
+  stream: true, systemOn: false, system: "You are a concise, helpful assistant.",
+  limitOn: true, limit: 1024, temperatureOn: false, temperature: 0.7, topPOn: false, topP: 1,
+  json: false, toolsOn: false, stopOn: false, stop: "END",
+  tools: JSON.stringify([{ type: "function", function: { name: "add", description: "Add two numbers.",
+    parameters: { type: "object", properties: { a: { type: "number" }, b: { type: "number" } },
+      required: ["a", "b"], additionalProperties: false } } }], null, 2),
+};
+// Drafts remain inspectable while the user is editing incomplete or invalid fields.
+export function requestDraft(s) {
+  const messages = [];
+  if (s.systemOn) messages.push({ role: "system", content: s.system });
+  messages.push({ role: "user", content: s.message });
+  const body = { model: s.model.trim(), messages, stream: s.stream };
+  if (s.stream) body.stream_options = { include_usage: true };
+  if (s.limitOn) body.max_tokens = s.limit;
+  if (s.temperatureOn) body.temperature = s.temperature;
+  if (s.topPOn) body.top_p = s.topP;
+  if (s.json) body.response_format = { type: "json_object" };
+  if (s.toolsOn) {
+    try { body.tools = JSON.parse(s.tools); } catch { body.tools = s.tools; }
+    body.tool_choice = "auto";
+  }
+  if (s.stopOn) body.stop = s.stop.split("\n").filter(Boolean);
+  return body;
+}
+
+// Only validated bodies cross the network boundary.
+export function requestBody(s) {
+  if (!s.model.trim()) throw new Error("Enter a model ID.");
+  if (!s.message.trim()) throw new Error("Write a user message before sending.");
+  const body = requestDraft(s);
+  if (s.limitOn && (!Number.isInteger(s.limit) || s.limit < 1 || s.limit > 32768)) {
+    throw new Error("Output limit must be 1–32768.");
+  }
+  for (const [on, key, max] of [[s.temperatureOn, "temperature", 2], [s.topPOn, "topP", 1]]) {
+    if (on && (!Number.isFinite(s[key]) || s[key] < 0 || s[key] > max)) {
+      throw new Error(`${key} is outside its range.`);
+    }
+  }
+  if (s.json && !body.messages.some(message => /json/i.test(message.content))) {
+    throw new Error('JSON mode needs a JSON instruction in a sent message. For example: "Return a JSON object."');
+  }
+  if (s.toolsOn) {
+    const tools = JSON.parse(s.tools);
+    if (!Array.isArray(tools) || !tools.length) throw new Error("Tools must be a nonempty JSON array.");
+  }
+  if (s.stopOn && (!body.stop.length || body.stop.length > 4)) {
+    throw new Error("Enter 1–4 stop sequences, one per line.");
+  }
+  return body;
+}
+export function emptyResult() {
+  return { content: "", reasoning: "", calls: [], usage: null, finish: null, model: null };
+}
+export function acceptResponse(result, data) {
+  if (data.error) throw new Error(data.error.message || JSON.stringify(data.error));
+  if (data.usage) result.usage = data.usage;
+  if (data.model) result.model = data.model;
+  const choice = data.choices?.[0];
+  if (!choice) return result;
+  const message = choice.delta || choice.message || {};
+  result.content += message.content || "";
+  result.reasoning += message.reasoning_content || message.reasoning || "";
+  if (choice.finish_reason) result.finish = choice.finish_reason;
+  for (const [position, call] of (message.tool_calls || []).entries()) {
+    const index = call.index ?? position;
+    const prev = result.calls[index] ||= { id: "", type: "function", function: { name: "", arguments: "" } };
+    if (call.id) prev.id = call.id;
+    prev.function.name += call.function?.name || "";
+    prev.function.arguments += call.function?.arguments || "";
+  }
+  return result;
+}
+export function readSSE(event) {
+  const data = event.split("\n").filter(line => line.startsWith("data:")).map(line => line.slice(5).trimStart()).join("\n");
+  if (!data || data === "[DONE]") return null;
+  return JSON.parse(data);
+}
