@@ -5,7 +5,7 @@ experiments follow six guiding questions, from a model request to a checked
 outcome. Start with the recommended 14-lesson core route (a live introduction and 13 questions), then explore the
 11 optional deep dives or select the full course. Each simulated lesson opens with
 a film or a step-by-step walkthrough of a concrete task. The reader changes a
-condition, inspects the result, then debugs a different trace. An optional
+condition, inspects the result, then debugs a different trace or assembles a request. An optional
 prediction follows the example. The Tools lesson follows a definition, request,
 proposed call and correlated result without executing a real file read.
 
@@ -16,13 +16,13 @@ do not execute a complete report application. Each question names its suggested
 prerequisites, its place in that assistant and the next question on the selected
 route. Direct links and progress use stable question ids.
 
-Each question has an engineering figure, an experiment diagram that responds to
-the controls, and a three-state mechanism explanation. The home page maps the
-whole runtime, pins each question to its component and lists the standalone
-experiments, each testing one contract on its own page; lessons use
-architectures, sequences, lifetimes, dependency graphs, state projections and
-evidence charts. Figures follow the page's light or dark theme, carry their own
-legend and support expansion, zoom and SVG export.
+Most lessons show a mechanism film beside its Python sketch. Message history
+and System prompt keep the application's list separate from the outgoing request;
+System prompt ends with two request-assembly checks. Tools uses a four-stage
+walkthrough with paired Python and JSON panes. The home map locates each lesson
+in the runtime, while standalone experiments and the reference provide the
+complete engineering figures. Those figures follow the light or dark theme,
+carry a legend and support expansion, zoom and SVG export.
 
 The first directory entry, [Talk to an LLM](learn/request.html), is an ungraded
 live introduction before Message history: compose one
