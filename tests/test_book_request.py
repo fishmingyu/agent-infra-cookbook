@@ -39,12 +39,14 @@ def endpoints(tmp_path):
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream" if body["stream"] else "application/json")
             self.end_headers()
-            content = self.headers.get("Authorization") if body["model"] == "credential-echo" else "hello"
+            content = self.headers.get("Authorization") if body["model"].startswith("credential-echo") else "hello"
             if body["stream"]:
-                deltas = [{"content": content}] if body["model"] == "credential-echo" else [
+                deltas = [{"content": content}] if body["model"].startswith("credential-echo") else [
                     {"content": "hel"}, {"content": "lo"}]
                 for delta in deltas:
                     event = json.dumps({"choices": [{"index": 0, "delta": delta}]})
+                    if body["model"] == "credential-echo-multiline":
+                        event = event.replace('{"choices": ', '{"choices":\ndata: ', 1)
                     self.wfile.write(("data: " + event + "\n\n").encode())
                 self.wfile.write(b'data: {"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":2}}\n\n')
                 if body["model"] != "cutoff":
@@ -112,7 +114,8 @@ def test_provider_errors_keep_the_raw_body_without_retry(endpoints):
 
 
 @pytest.mark.parametrize("stream", [False, True])
-@pytest.mark.parametrize("key", ["plain-test-key", r"test\escaped", 'test"quoted', "clé-key", "done", "type"])
+@pytest.mark.parametrize("key", ["plain-test-key", r"test\escaped", 'test"quoted', "clé-key", "done", "type",
+                                 "choices", "data"])
 def test_credentials_are_redacted_without_changing_event_envelopes(endpoints, stream, key):
     api, bridge, observed = endpoints
     events = post(bridge, {"base_url": api, "api_key": key, "body": {
@@ -127,6 +130,16 @@ def test_credentials_are_redacted_without_changing_event_envelopes(endpoints, st
         text = next(e["text"] for e in events if e["type"] == "raw")
         echoed = json.loads(text)["choices"][0]["message"]["content"]
     assert echoed == "Bearer [redacted]"
+
+
+def test_multiline_sse_redaction_preserves_provider_members_and_framing(endpoints):
+    api, bridge, _ = endpoints
+    events = post(bridge, {"base_url": api, "api_key": "choices", "body": {
+        "model": "credential-echo-multiline", "messages": [{"role": "user", "content": "hello"}], "stream": True}})
+    text = next(e["text"] for e in events if e["type"] == "sse" and '"delta"' in e["text"])
+    assert text.startswith("data:")
+    assert json.loads(text[5:])["choices"][0]["delta"]["content"] == "Bearer [redacted]"
+    assert events[-1]["type"] == "done"
 
 
 def test_environment_credentials_are_normalized_before_inspection(endpoints, monkeypatch):
