@@ -51,7 +51,7 @@ export function recoveryFigure(state) {
     A comparison depends on completed source A and source B.</desc>
     <defs><marker id="swarm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="var(--muted,#66705f)"/></marker></defs>
     <style>
-      text{font-family:Inter,system-ui,sans-serif;fill:var(--ink,#28312a);font-size:15px}
+      text{font-family:var(--sans,"Lab Sans","Lab Sans Fallback",Arial,sans-serif);fill:var(--ink,#28312a);font-size:15px}
       .small{font-size:12px;fill:var(--muted,#66705f)}.label{font-size:12px;letter-spacing:1px;font-weight:650}
       .lane{stroke:var(--stroke,#d4d9cb);stroke-width:1}.region{fill:var(--region,#eef1e8)}
       .route{stroke:var(--muted,#66705f);stroke-width:1.5;fill:none;marker-end:url(#swarm-arrow);color:var(--muted,#66705f)}

@@ -11,6 +11,7 @@ export const defaults = {
   durable: { ...durableDefaults },
   async: { ...asyncDefaults },
   messages: { history: true },
+  system: { rule: "sentence" },
   tools: { execute: false, arguments: "valid" },
   loop: { maxTurns: 3 },
   stream: { wait: true },
@@ -228,6 +229,31 @@ export function simulate(id, settings = {}, memory = newMemory()) {
         events: [
           row("CLIENT", `Send ${payload.length} messages`),
           row("MODEL", p.history ? "Your name is Ada." : "I do not have your name in this conversation.", "model"),
+        ],
+      };
+    }
+    case "system": {
+      const changed = p.rule !== "sentence";
+      const stored = [
+        { role: "user", content: "What is a context window?" },
+        { role: "assistant", content: "The text a model can read at once." },
+        { role: "user", content: "And what is a token?" },
+      ];
+      const system = { role: "system", content: changed ? "Answer in French." : "Answer in one sentence." };
+      return {
+        tone: "success",
+        title: changed ? "The new rule holds from this request." : "The same rule is sent again.",
+        note: "The rule is not in the stored list. The request is built with the current rule at the front.",
+        stats: [
+          stat("Answer language", changed ? "French" : "English"),
+          stat("Stored messages rewritten", 0),
+          stat("System messages in the stored list", 0),
+        ],
+        payload: { request: [system, ...stored], stored_messages: stored },
+        events: [
+          ...(changed ? [row("APP", 'system = "Answer in French."', "note")] : []),
+          row("CLIENT", `Send the rule and ${stored.length} messages`),
+          row("MODEL", changed ? "Un morceau de mot que le modèle lit." : "A piece of a word the model reads.", "model"),
         ],
       };
     }

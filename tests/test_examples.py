@@ -466,3 +466,14 @@ def test_durable_background_summary_recovers_publication_without_repeating_its_p
         'physical dispatch order: prefix, foreground, transcript\nforeground answer: 42 samples\n'
         'summary usage: 14\nforeground usage: 7\nshared spent: 21\npublished markers: 1\n'
         'retained later entries: 2\n')
+
+
+def test_system_prompt_example_sends_the_current_rule_and_stores_no_system_message(capsys):
+    from importlib import import_module
+    import_module('examples.47_system_prompt').main(['--offline'])
+    assert capsys.readouterr().out.splitlines() == [
+        'system:    Answer in one sentence.', 'user:      What is a context window?',
+        'request:   system, user', 'assistant: The text a model can read at once.',
+        'system:    Answer in French.', 'user:      And what is a token?',
+        'request:   system, user, assistant, user', 'assistant: Un morceau de mot que le modèle lit.',
+        'session:   user, assistant, user, assistant']

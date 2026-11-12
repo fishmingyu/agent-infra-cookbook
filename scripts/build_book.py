@@ -1,6 +1,7 @@
 """Build or serve the book: the Agent Lab, the reference chapters and the source pages. Fail on a broken local link."""
 
 import argparse
+from hashlib import sha256
 from html.parser import HTMLParser
 import json
 import os
@@ -228,6 +229,20 @@ def source_article(path: Path) -> str:
             f'<pre class="source-code"><code>{code}</code></pre></div>')
 
 
+def lesson_numbers(pages: list[dict]) -> dict[str, str]:
+    """Map each lesson id to the number the course shows for it.
+
+    A lesson with a "parent" is a part of that lesson: the unit shares one number and its pages take letters
+    (02a, 02b), so a part does not move the numbers after it.
+    """
+    numbers = {}
+    for position, top in enumerate((page for page in pages if "parent" not in page), 1):
+        unit = [top, *(page for page in pages if page.get("parent") == top["id"])]
+        for letter, page in zip("abcdefgh", unit):
+            numbers[page["id"]] = f"{position:02}{letter if len(unit) > 1 else ''}"
+    return numbers
+
+
 def build(out: Path = HTML) -> None:
     """Write the Agent Lab, every reference and source page and the search index into out, then check its links."""
     if out.exists():
@@ -237,6 +252,22 @@ def build(out: Path = HTML) -> None:
         if path.is_file() and path.name != "index.html":
             shutil.copy2(path, out / "learn" / path.name)
     shutil.copy2(BOOK / "learn" / "index.html", out / "index.html")
+    # Version the interactive assets together so a rebuilt book cannot mix old and new modules.
+    assets = sorted(path for path in (BOOK / "learn").iterdir()
+                    if path.is_file() and path.suffix in (".mjs", ".css", ".html", ".json"))
+    revision = sha256(Path(__file__).read_bytes() + b"".join(
+        path.name.encode() + path.read_bytes() for path in assets)).hexdigest()[:12]
+    references = [
+        re.compile(r"(\bfrom\s*|\bimport\s*(?:\(\s*)?)([\"'])([^\"'\s?]+\.mjs)\2"),
+        re.compile(r"(\bnew\s+URL\(\s*)([\"'])([^\"'\s?]+\.(?:mjs|css|json|html))\2"),
+    ]
+    html_assets = re.compile(r"(\b(?:src|href)=)([\"'])([^\"'\s?]+\.(?:mjs|css))\2")
+    for path in [out / "index.html", *sorted((out / "learn").iterdir())]:
+        if path.is_file() and path.suffix in (".html", ".mjs"):
+            text = path.read_text(encoding="utf-8")
+            for pattern in [*references, *([html_assets] if path.suffix == ".html" else [])]:
+                text = pattern.sub(lambda match: f"{match[1]}{match[2]}{match[3]}?v={revision}{match[2]}", text)
+            path.write_text(text, encoding="utf-8")
     # Figures in docs/assets keep their place next to the chapters that show them.
     assets = {path: path.relative_to(ROOT) for path in sorted((ROOT / "docs" / "assets").rglob("*"))
               if path.is_file() and not path.is_symlink()}
@@ -302,8 +333,10 @@ def build(out: Path = HTML) -> None:
         [(NAME, Path("reference.html")), ("Implementation", None)], around=(order[-2], None)))
 
     course = json.loads((BOOK / "learn" / "curriculum.json").read_text(encoding="utf-8"))
-    for number, lesson in enumerate(course["lessons"], 1):
-        index.append({"page": f"Question {number:02}", "section": lesson["title"],
+    pages = [course["introduction"], *course["lessons"]]
+    numbers = lesson_numbers(pages)
+    for lesson in pages:
+        index.append({"page": f"Question {numbers[lesson['id']]}", "section": lesson["title"],
                       "url": f"index.html#/lesson/{lesson['id']}/0", "text": lesson["summary"]})
     write(Path("search-index.json"), json.dumps(index, ensure_ascii=False, separators=(",", ":")))
     print(f"Built {len(documents)} reference pages and {len(sources)} source pages.", flush=True)
@@ -329,6 +362,12 @@ class Page(HTMLParser):
 def check(out: Path = HTML) -> None:
     """Check local links, fragments and assets in the built book, and each question's reference and source pages."""
     pages = {path.resolve(): Page(path) for path in out.rglob("*.html")}
+    curriculum = out / "learn" / "curriculum.json"
+    course = json.loads(curriculum.read_text(encoding="utf-8")) if curriculum.exists() else {}
+    lessons = course.get("lessons", [])
+    if course.get("introduction"):
+        lessons = [course["introduction"], *lessons]
+    routes = {"/"} | {f"/lesson/{lesson['id']}/{step}" for lesson in lessons for step in range(4)}
     failures = []
     checked = 0
     for path, page in pages.items():
@@ -344,11 +383,11 @@ def check(out: Path = HTML) -> None:
             checked += 1
             if not target.is_file():
                 failures.append(f"{path.relative_to(out)}: missing {link}")
-            elif parts.fragment and target in pages and unquote(parts.fragment) not in pages[target].ids:
+            elif (parts.fragment and target in pages and unquote(parts.fragment) not in pages[target].ids
+                  and not (target == (out / "index.html").resolve() and parts.fragment in routes)):
                 failures.append(f"{path.relative_to(out)}: missing anchor {link}")
-    curriculum = out / "learn" / "curriculum.json"
     if curriculum.exists():
-        for lesson in json.loads(curriculum.read_text(encoding="utf-8"))["lessons"]:
+        for lesson in lessons:
             for link in (lesson["doc"], f"source/{lesson['source']}.html"):
                 checked += 1
                 if not (out / link).is_file():
@@ -371,11 +410,18 @@ def main() -> None:
         check()
     else:
         from functools import partial
-        from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+        from http.server import ThreadingHTTPServer
+        import sys
+
+        sys.path.insert(0, str(ROOT))
+        from scripts.book_request import RequestHandler
+        from agent import load_env
+
+        load_env()
 
         if not (HTML / "index.html").is_file():
             parser.error("Build the book first: python3 scripts/build_book.py build")
-        handler = partial(SimpleHTTPRequestHandler, directory=str(HTML))
+        handler = partial(RequestHandler, directory=str(HTML))
         with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
             print(f"Local book: http://127.0.0.1:{args.port}/", flush=True)
             try:

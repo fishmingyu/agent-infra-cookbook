@@ -142,6 +142,26 @@ weight never signals state.
 A fixed header and sidebar, then one column. Running text stops at `--measure` (66ch, about 75 characters); figures and
 code may use the full width. Nothing that a reader moves between should change the box it sits in.
 
+The live **Talk to an LLM** introduction is the first item in the course directory,
+inside the existing course shell. Its form leads with message input and request
+options; Input and its User message label share one line above a compact, resizable
+textarea. Each configuration entry has a help control showing its short explanation on
+hover, keyboard focus or tap, connected with `aria-describedby`. Response metrics
+and view tabs have hover descriptions. The response leads the inspector, with
+Send in its header. Request, Answer, Raw response and Events share one tabbed
+inspector and the same output area. The reply uses a scoped 16px Georgia/serif
+font for model output, while the surrounding interface keeps Lab Sans. A single
+compact measurement row sits below the output, and the wider inspector gives
+reply text more room. The two columns stretch to the same height inside one shared scroll area.
+On wide screens its height fits the space below the page heading; the measurement
+row stays pinned to its bottom edge. The active output fills the right column,
+and longer content scrolls both columns together.
+Both column headers and the view tabs stay visible while scrolling. Reasoning
+remains available in Raw response.
+Provider, model and credentials sit in a collapsed connection section.
+The request and response inspector remains beside the form on wide screens and
+follows it on narrow screens. It has no separate top-level navigation tab.
+
 **Text must not move a reader's place.** These rules exist because each one fixed a visible jump:
 
 - A state change alters colour or background only, never `font-weight`, size or tracking, so a label keeps its width.
@@ -166,10 +186,16 @@ track. Circles only for step numbers and the completion mark.
 
 ## Components
 
+The Request workbench uses a configuration column and a wider inspection column
+inside one outlined surface. Request preview, last-sent snapshot and response
+remain distinct. On wide screens, both columns share a bounded scroll area with
+pinned headers and metrics; input edits do not clear the last response. Optional fields expand
+in the configuration column. Status uses text as well as semantic colour.
+
 - **Buttons:** one primary per view, `button-primary`. Hover changes the background and never moves the button.
 - **Step tabs:** four equal columns, sticky under the header. On a phone each number stacks over its name.
 - **Sidebar:** a contents list. The current link is `accent-pale`; a plain number marks position and a drawn plus marks
-  an optional question.
+  an optional question. A unit's row carries the number in `ink`; its parts sit one step in and carry a letter.
 - **Panels:** an experiment is one outlined panel, with its sections divided by rules. Never an outlined card inside it.
 - **Films:** a lesson's run, played event by event in one box. See "Films" below.
 - **Figures:** see "Figures belong to the page" in [the teaching design](docs/learning-design.md). Their colours read
@@ -188,11 +214,12 @@ under a question's title, and a lesson that has one is a single page: the film, 
   or a request filling its window. Something not yet recorded is hatched in its actor's colour. A bar drawn past its
   window marks the excess in `danger`.
 - **The line that ran.** The panel shows the lesson's code with the current line highlighted, then what the event did,
-  then the point of its phase. The code comes first because it never changes, so nothing below it shifts.
+  then the point of its phase. System prompt instead shows the current request snapshot, with its current rule
+  and messages, and distinguishes the next request preview from a sent request.
 - **One setting.** A film exposes the one condition the lesson is about, as a segmented control. Changing it plays the
-  run again.
-- **Motion.** A new row fades in and a bar part grows or shrinks to its new width. Nothing else animates, and nothing
-  does with reduced motion.
+  run again. System prompt keeps the corresponding phase and step so its two rules can be compared in place.
+- **Motion.** A new row fades in and a bar part grows or shrinks to its new width. A replaced bar label fades in
+  at the same position. Nothing animates with reduced motion.
 
 - **Room for text.** A row's tag fits eight characters and its label should stay near 45, so it fits one line beside
   the tag; the panel shows the label on one line and reserves three lines for the note. The counter's detail stays
@@ -201,6 +228,29 @@ under a question's title, and a lesson that has one is a single page: the film, 
 Each question's film is `book/learn/film-<id>.mjs`, written with `film-kit.mjs` and checked against the runtime's
 contracts by the `tests/book_films_*.test.mjs` suites; `book/learn/player.mjs` only plays them. A bar may name its
 threshold line (`thresholdLabel`) and say its own total (`total`) when a sum would mean nothing.
+
+The System prompt check asks readers to assemble a request from instruction and user-message cards,
+then add the next question while keeping the system prompt and history. Its completion has no recall
+card. Completion cards retain status and navigation without repeating the takeaway above the check.
+
+Tools uses a four-stage walkthrough: define the tool, send the request, receive a call and return the result.
+Its paired panes separate Python handlers from descriptions and messages. It keeps Lab Sans and Lab Mono;
+matching tool names, paths and call ids share a highlight. The walkthrough uses scripted data.
+
+All films use ink-coloured code, green strings, blue Python keywords and muted
+comments from the existing tokens. Source links use secondary colour, and the
+key-point label uses ink. Every film separates its key point with a thin rule.
+Fonts, type sizes and line heights use the shared player styles.
+
+Each film's original playback instructions remain visible below its bottom
+controls. Before playback the reading panel contains the code and existing key
+point; event-note space appears with the first event. This compact initial layout
+allows the key point to move once when playback starts. During playback the note
+reserves three lines so the key point stays in place between events. No replacement
+teaching copy is added, and the instructions stay visible while stepping.
+
+The Swarm recovery figure uses the shared `--sans` stack, with matching standalone
+SVG fallbacks, instead of its former Inter/system stack.
 
 ## Do's and Don'ts
 

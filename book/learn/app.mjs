@@ -1,10 +1,25 @@
 import { expandedControls } from "./expanded-models.mjs";
 import { renderRuntimeMap } from "./engineering.mjs";
 import { defaults, forget, newMemory, remember, simulate } from "./labs.mjs";
-import { nextLesson, pathLessons, pathProgress, resumeLesson } from "./learning-path.mjs";
+import { lessonNumber, nextLesson, pathLessons, pathProgress, resumeLesson, unitPages } from "./learning-path.mjs";
+import { mountRequest } from "./request-ui.mjs";
 import { hasFilm, mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
+import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
 import { renderScene } from "./scenes.mjs";
-import { CONFIDENCE, checkedColumn, comparison, debugView, edit, emptyPrediction, ready, surface } from "./predict.mjs";
+import {
+  CONFIDENCE,
+  assembleRequest,
+  assemblyComplete,
+  checkedColumn,
+  comparison,
+  debugView,
+  edit,
+  emphasis,
+  emptyPrediction,
+  plain,
+  ready,
+  surface,
+} from "./predict.mjs";
 
 const app = document.querySelector("#app");
 const searchDialog = document.querySelector("#search-dialog");
@@ -72,6 +87,10 @@ function stored(key, fallback) {
   }
 }
 
+let requestMarkup = "";
+let releaseRequest = null;
+let releaseTools = null;
+function coursePages() { return [curriculum.introduction, ...lessons]; }
 let curriculum;
 let lessons;
 let progress = stored(STORAGE, {});
@@ -121,6 +140,7 @@ function state(id) {
       sceneParts: {},
       sceneTime: null,
       recallShown: false,
+      assembly: { roles: {}, submitted: false, next: null, mistake: false },
     });
   return states.get(id);
 }
@@ -131,7 +151,7 @@ function linkSource(path) {
 
 function readRoute() {
   const match = location.hash.match(/^#\/lesson\/([a-z-]+)(?:\/(\d))?$/);
-  if (match && lessons.some((lesson) => lesson.id === match[1])) {
+  if (match && coursePages().some((lesson) => lesson.id === match[1])) {
     return { id: match[1], step: Math.max(0, Math.min(3, Number(match[2] || 0))) };
   }
   return { id: null, step: 0 };
@@ -179,8 +199,8 @@ function header() {
 const stageChoices = new Map();
 
 function sidebar() {
-  const { completed: count, total } = pathProgress(lessons, progress);
-  const current = route.id ? lessons.find((lesson) => lesson.id === route.id).group : null;
+  const { completed: count, total } = pathProgress(coursePages(), progress);
+  const current = route.id ? coursePages().find((lesson) => lesson.id === route.id).group : null;
   return html`<aside class="sidebar" aria-label="Learning path">
     <div class="sidebar-head">
       <a class="overview-link ${route.id ? "" : "selected"}" href="#/"
@@ -197,17 +217,30 @@ function sidebar() {
               ${(stageChoices.get(group.id) ?? (!current || group.id === current)) ? "open" : ""}
             >
               <summary><h2>${escape(group.label)}</h2>${icon("chevron")}</summary>
-              ${lessons
+              ${coursePages()
                 .filter((lesson) => lesson.group === group.id)
                 .map((lesson) => {
-                  const done = progress.completed.includes(lesson.id);
-                  return html`<a
-                    class="lesson-link ${route.id === lesson.id ? "current" : ""} ${done ? "completed" : ""}"
+                  const done = lesson.id === "request" ? progress.introDone : progress.completed.includes(lesson.id);
+                  const unit = unitPages(coursePages(), lesson);
+                  const number = lessonNumber(coursePages(), lesson);
+                  // A unit gets a row of its own above its first part; it is checked when every part is.
+                  const unitDone = unit.every((page) => progress.completed.includes(page.id));
+                  const part = unit.length ? "is-part" : "";
+                  const head =
+                    unit[0] === lesson
+                      ? html`<a
+                          class="lesson-link lesson-unit ${unitDone ? "completed" : ""}"
+                          href="#/lesson/${lesson.id}/0"
+                          ><span class="lesson-number">${unitDone ? icon("check") : number.slice(0, 2)}</span
+                          ><span>${escape(lesson.unit)}</span></a
+                        >`
+                      : "";
+                  return head + html`<a
+                    class="lesson-link ${route.id === lesson.id ? "current" : ""} ${done ? "completed" : ""} ${part}"
                     href="#/lesson/${lesson.id}/0"
                     ${route.id === lesson.id ? 'aria-current="page"' : ""}
                   >
-                    <span class="lesson-number"
-                      >${done ? icon("check") : String(lessons.indexOf(lesson) + 1).padStart(2, "0")}</span
+                    <span class="lesson-number">${done ? icon("check") : number.slice(unit.length ? 2 : 0)}</span
                     ><span>${escape(lesson.short)}</span>${lesson.path === "deep-dive"
                       ? html`<span class="lesson-depth" title="Optional deep dive" aria-label="Optional deep dive"
                           >${icon("plus")}</span
@@ -228,7 +261,7 @@ function sidebar() {
       <div
         class="progress-track"
         role="progressbar"
-        aria-label="${progress.path === "core" ? "Core route" : "Full course"} questions completed"
+        aria-label="${progress.path === "core" ? "Core route" : "Full course"} lessons completed"
         aria-valuenow="${count}"
         aria-valuemin="0"
         aria-valuemax="${total}"
@@ -266,10 +299,10 @@ const EXPERIMENTS = [
 ];
 
 function home() {
-  const { completed, total } = pathProgress(lessons, progress);
-  const resume = resumeLesson(lessons, progress);
-  const start = resume || pathLessons(lessons, progress.path)[0];
-  const core = pathLessons(lessons, "core");
+  const { completed, total } = pathProgress(coursePages(), progress);
+  const resume = resumeLesson(coursePages(), progress);
+  const start = !progress.introDone ? curriculum.introduction : resume || pathLessons(coursePages(), progress.path)[0];
+  const core = pathLessons(coursePages(), "core");
   return html`<main id="main" class="main home-main" tabindex="-1">
     <section class="hero" aria-labelledby="hero-title">
       <div>
@@ -280,8 +313,8 @@ function home() {
         </p>
         <div class="path-choice" role="group" aria-label="Choose a learning route">
           ${[
-            ["core", "Core route", `${core.length} questions · recommended first`],
-            ["full", "Full course", `${lessons.length} questions · includes deep dives`],
+            ["core", "Core route", `${core.length} lessons · recommended first`],
+            ["full", "Full course", `${coursePages().length} lessons · includes deep dives`],
           ]
             .map(
               ([path, title, detail]) =>
@@ -292,16 +325,18 @@ function home() {
             .join("")}
         </div>
         <a class="button primary hero-cta" href="#/lesson/${start.id}/0"
-          >${!resume
+          >${!progress.introDone
+            ? "Start with Talk to an LLM"
+            : !resume
             ? "Review this route"
             : completed || resume.id === progress.last
               ? "Continue your route"
               : "Start with the first question"}
           ${icon("arrow")}</a
         >
-        <p class="hero-note">No API key and nothing to install. Experiments run in your browser.</p>
+        <p class="hero-note">Begin with a live model request, then explore the simulated lessons. Live sending is optional.</p>
       </div>
-      ${renderRuntimeMap(lessons)}
+      ${renderRuntimeMap(coursePages())}
     </section>
     <section class="how-it-works" aria-labelledby="how-title">
       <h2 id="how-title">How each question works</h2>
@@ -353,18 +388,29 @@ function home() {
                   : ""}
               </div>
               <div class="path-rows">
-                ${lessons
+                ${coursePages()
                   .filter((lesson) => lesson.group === group.id)
                   .map((lesson) => {
-                    const done = progress.completed.includes(lesson.id);
-                    return html`<a class="path-row ${done ? "is-complete" : ""}" href="#/lesson/${lesson.id}/0"
-                      ><span class="path-state"
-                        >${done ? icon("check") : String(lessons.indexOf(lesson) + 1).padStart(2, "0")}</span
-                      >
+                    const done = lesson.id === "request" ? progress.introDone : progress.completed.includes(lesson.id);
+                    const unit = unitPages(coursePages(), lesson);
+                    const number = lessonNumber(coursePages(), lesson);
+                    const unitDone = unit.every((page) => progress.completed.includes(page.id));
+                    const head =
+                      unit[0] === lesson
+                        ? html`<div class="path-row path-unit ${unitDone ? "is-complete" : ""}">
+                            <span class="path-state">${unitDone ? icon("check") : number.slice(0, 2)}</span>
+                            <div class="path-row-copy"><h4>${escape(lesson.unit)}</h4></div>
+                            <span class="path-duration">${unit.length} parts</span>
+                          </div>`
+                        : "";
+                    return head + html`<a
+                      class="path-row ${done ? "is-complete" : ""} ${unit.length ? "is-part" : ""}"
+                      href="#/lesson/${lesson.id}/0"
+                      ><span class="path-state">${done ? icon("check") : number.slice(unit.length ? 2 : 0)}</span>
                       <div class="path-row-copy">
                         <h4>${escape(lesson.title)}</h4>
                         <p>${escape(lesson.summary)}</p>
-                        ${lesson.path === "core" ? "" : '<span class="path-tier">Deep dive</span>'}
+                        ${lesson.path === "introduction" ? '<span class="path-tier">Introduction · live request optional</span>' : lesson.path === "core" ? "" : '<span class="path-tier">Deep dive</span>'}
                       </div>
                       <span class="path-duration">~${lesson.minutes} min</span>${icon("arrow", "path-arrow")}</a
                     >`;
@@ -421,12 +467,12 @@ function predictionPanel(lesson) {
 
 function lessonPage(lesson) {
   const s = state(lesson.id);
-  const number = String(lessons.indexOf(lesson) + 1).padStart(2, "0");
+  const number = lessonNumber(coursePages(), lesson);
   const group = curriculum.groups.find((item) => item.id === lesson.group);
   const complete = progress.completed.includes(lesson.id);
   const next = nextLesson(lessons, lesson, progress.path);
-  const before = lesson.prerequisites
-    .map((id) => html`<a href="#/lesson/${id}/0">${escape(lessons.find((item) => item.id === id).short)}</a>`)
+  const before = (lesson.id === "messages" ? [curriculum.introduction.id, ...lesson.prerequisites] : lesson.prerequisites)
+    .map((id) => html`<a href="#/lesson/${id}/0">${escape(coursePages().find((item) => item.id === id).short)}</a>`)
     .join('<span aria-hidden="true">, </span>');
   return html`<main id="main" class="main lesson-main" tabindex="-1">
     <header class="lesson-heading">
@@ -495,7 +541,7 @@ function lessonPage(lesson) {
           ? html`<div id="story-picture">${lessonPicture(lesson, "story")}</div>
               <div class="takeaway">
                 <h2>The idea to keep</h2>
-                <p>${escape(lesson.takeaway)}</p>
+                <p>${emphasis(lesson.takeaway)}</p>
               </div>
               <div class="concepts">
                 ${lesson.concepts
@@ -503,7 +549,8 @@ function lessonPage(lesson) {
                     (concept) =>
                       html`<section>
                         <h3>${escape(concept.title)}</h3>
-                        <p>${escape(concept.text)}</p>
+                        <p>${emphasis(concept.text)}</p>
+${conceptRows(concept.rows)}
                       </section>`,
                   )
                   .join("")}
@@ -524,11 +571,9 @@ function lessonPage(lesson) {
               </div>`
           : ""}
         ${route.step === 3
-          ? html`${debugView(lesson, s.picks)}${s.picks.includes(lesson.debug.answer)
+          ? html`${debugView(lesson, s.picks, false, s.assembly)}${checkComplete(lesson, s)
               ? completion(lesson)
-              : html`<div class="challenge-note">
-                  ${icon("bulb")} Later lines are often symptoms. Look for the first line that breaks a contract.
-                </div>`}`
+              : ""}`
           : ""}
       </div>
     </div>`}
@@ -544,7 +589,7 @@ function lessonPage(lesson) {
           </div>
         </div>
         <div class="more-item">
-          <h3>Run the real example</h3>
+          <h3>Run example ${number}</h3>
           <p>
             ${lesson.id === "messages"
               ? "This introductory example needs a configured model API key."
@@ -574,33 +619,56 @@ function lessonPage(lesson) {
 }
 
 // A lesson with a film is one page: the film, the idea it shows, then a check.
-function filmBody(lesson, s) {
-  const found = s.picks.includes(lesson.debug.answer);
-  return html`<div class="lesson-body film-body">
-    <div class="lesson-primary">
-      ${playerMarkup(lesson.id)}
-      <div class="takeaway">
-        <h2>The idea to keep</h2>
-        <p>${escape(lesson.takeaway)}</p>
-      </div>
-      <div class="concepts">
-        ${lesson.concepts
+// A concept may list rows drawn like a film's: an actor's chip, then a line of text. `aside` marks a row that
+// is not a message, as it does in a film.
+const conceptRows = (rows) =>
+  rows
+    ? html`<ul class="concept-rows">
+        ${rows
           .map(
-            (concept) =>
-              html`<section>
-                <h3>${escape(concept.title)}</h3>
-                <p>${escape(concept.text)}</p>
-              </section>`,
+            (row) =>
+              html`<li class="${row.aside ? "is-aside" : ""}">
+                <span class="player-chip actor-${row.actor}">${escape(row.tag)}</span><span>${emphasis(row.text)}</span>
+              </li>`,
           )
           .join("")}
+      </ul>`
+    : "";
+
+function checkComplete(lesson, s) {
+  return lesson.debug.type === "assemble"
+    ? assemblyComplete(lesson.debug, s.assembly)
+    : s.picks.includes(lesson.debug.answer);
+}
+
+function filmBody(lesson, s) {
+  const found = checkComplete(lesson, s);
+  return html`<div class="lesson-body film-body">
+    <div class="lesson-primary">
+      ${lesson.id === "tools" ? toolsWalkthroughMarkup() : playerMarkup(lesson.id)}
+      <div class="takeaway">
+        <h2>The idea to keep</h2>
+        <p>${emphasis(lesson.takeaway)}</p>
       </div>
+      ${lesson.concepts.length
+        ? html`<div class="concepts">
+            ${lesson.concepts
+              .map(
+                (concept) =>
+                  html`<section>
+                    <h3>${escape(concept.title)}</h3>
+                    <p>${emphasis(concept.text)}</p>
+${conceptRows(concept.rows)}
+                  </section>`,
+              )
+              .join("")}
+          </div>`
+        : ""}
       <section class="film-check" aria-label="Check yourself">
-        <span class="label">Check yourself</span>
-        ${debugView(lesson, s.picks)}${found
+        <h2>Check yourself</h2>
+        ${debugView(lesson, s.picks, true, s.assembly)}${found
           ? completion(lesson)
-          : html`<div class="challenge-note">
-              ${icon("bulb")} Later lines are often symptoms. Look for the first line that breaks a contract.
-            </div>`}
+          : ""}
       </section>
     </div>
   </div>`;
@@ -614,7 +682,6 @@ function completion(lesson) {
       <span class="completion-symbol">${icon("check")}</span>
       <div>
         <h2>Question complete</h2>
-        <p>${escape(lesson.takeaway)}</p>
         ${!next || next.group !== lesson.group
           ? html`<div class="stage-checkpoint">
               <span class="label">Stage design checkpoint</span>
@@ -639,7 +706,7 @@ function completion(lesson) {
         </div>
       </div>
     </section>
-    <section class="recall-card">
+    ${lesson.recall ? html`<section class="recall-card">
       <h3>${escape(lesson.recall.prompt)}</h3>
       <label for="recall-note">Optional: a few words in your own voice</label
       ><textarea id="recall-note" rows="3" placeholder="Try explaining it to a teammate. What matters most?">
@@ -658,7 +725,7 @@ ${escape(progress.notes?.[lesson.id] || "")}</textarea
             <p>Different words are welcome. Look for the reasoning, rather than an exact phrase.</p>
           </div>`
         : ""}
-    </section>`;
+    </section>` : ""}`;
 }
 
 function highlight(code) {
@@ -808,6 +875,8 @@ function controls(lesson) {
         </details>`;
     case "messages":
       return toggle("history", "Include earlier messages", "Keep the name in the request payload", p.history);
+    case "system":
+      return toggle("rule", "Replace the rule before turn 2", "Hold ‘Answer in French.’ instead", p.rule !== "sentence");
     case "tools":
       return (
         toggle("execute", "Enable the runtime executor", "Resolve and run a registered Python handler", p.execute) +
@@ -1156,6 +1225,10 @@ function timelineView(tasks, total) {
 function render(focus = true) {
   clearTimeout(timer);
   stopPlayer();
+  releaseTools?.();
+  releaseTools = null;
+  releaseRequest?.();
+  releaseRequest = null;
   if (searchDialog.open) searchDialog.close();
   if (diagramDialog.open) diagramDialog.close();
   const previous = route.id;
@@ -1163,18 +1236,41 @@ function render(focus = true) {
   const navTop = document.querySelector(".lesson-nav")?.scrollTop ?? 0;
   document.querySelectorAll("details.nav-group").forEach((stage) => stageChoices.set(stage.dataset.stage, stage.open));
   route = readRoute();
-  if (route.id && route.id !== previous) stageChoices.set(lessons.find((lesson) => lesson.id === route.id).group, true);
+  if (route.id && route.id !== previous) stageChoices.set(coursePages().find((lesson) => lesson.id === route.id).group, true);
   if (route.id) {
     progress.last = route.id;
     persist();
   }
   document.title = route.id
-    ? `${lessons.find((lesson) => lesson.id === route.id).title} — The Agent Lab`
+    ? `${coursePages().find((lesson) => lesson.id === route.id).title} — The Agent Lab`
     : "The Agent Lab — Learn by asking";
   app.innerHTML =
-    header() + sidebar() + (route.id ? lessonPage(lessons.find((lesson) => lesson.id === route.id)) : home());
+    header() + sidebar() + (route.id === "request" ? requestMarkup : route.id ? lessonPage(lessons.find((lesson) => lesson.id === route.id)) : home());
   document.body.classList.remove("menu-open");
-  mountPlayer(app);
+  if (route.id === "request") releaseRequest = mountRequest(document.querySelector("#main"), {
+    onSend() {
+      if (progress.introDone) return;
+      progress.introDone = true;
+      persist();
+      document.querySelector("#request-completed").hidden = false;
+      document.querySelector(".progress-foot span").textContent = storageAvailable ?
+        "Saved on this device" : "Progress available for this visit";
+      const link = document.querySelector('.lesson-link[href="#/lesson/request/0"]');
+      link?.classList.add("completed");
+      const number = link?.querySelector(".lesson-number");
+      if (number) number.innerHTML = icon("check");
+      const { completed, total } = pathProgress(coursePages(), progress);
+      document.querySelector(".progress-label strong").innerHTML = `${completed}<span> / ${total}</span>`;
+      const meter = document.querySelector(".progress-track");
+      meter.setAttribute("aria-valuenow", completed);
+      meter.setAttribute("aria-valuemax", total);
+      meter.querySelector("i").style.width = `${completed / total * 100}%`;
+
+    },
+  });
+  else if (route.id === "tools") releaseTools = mountToolsWalkthrough(app);
+  else mountPlayer(app);
+  if (route.id === "request") document.querySelector("#request-completed").hidden = !progress.introDone;
   keepNavPlace(navTop);
   if (focus) {
     // Within a question the tabs stay where the reader left them. A new question starts at the top.
@@ -1274,8 +1370,8 @@ function runLab(stepped = false) {
 }
 
 function search(query = "") {
-  const matched = lessons.filter((lesson) =>
-    `${lesson.title} ${lesson.summary} ${lesson.short} ${lesson.takeaway}`
+  const matched = coursePages().filter((lesson) =>
+    `${lesson.title} ${lesson.summary} ${lesson.short} ${plain(lesson.takeaway)}`
       .toLowerCase()
       .includes(query.toLowerCase().trim()),
   );
@@ -1375,7 +1471,7 @@ document.addEventListener("click", async (event) => {
     progress.path = button.dataset.path === "full" ? "full" : "core";
     persist();
     if (button.dataset.start) {
-      const next = resumeLesson(lessons, progress) || pathLessons(lessons, progress.path)[0];
+      const next = !progress.introDone ? curriculum.introduction : resumeLesson(coursePages(), progress) || pathLessons(coursePages(), progress.path)[0];
       navigate(next.id);
     } else {
       const scroll = window.scrollY;
@@ -1389,7 +1485,7 @@ document.addEventListener("click", async (event) => {
   } else if (action === "reset-progress") {
     resetDialog.innerHTML = html`<div class="reset-content">
       <h2 id="reset-title">Start with a fresh workbench?</h2>
-      <p>This clears completed questions and your notes on this device. Your reference book is unaffected.</p>
+      <p>This clears completed lessons and your notes on this device. Your reference book is unaffected.</p>
       <div>
         <button class="button secondary" data-action="cancel-reset">Keep my progress</button
         ><button class="button primary" data-action="confirm-reset">Reset progress</button>
@@ -1442,6 +1538,34 @@ document.addEventListener("click", async (event) => {
           preventScroll: true,
         },
       );
+    } else if (["assemble-role", "assemble-check", "assemble-next"].includes(action)) {
+      const a = s.assembly;
+      if (action === "assemble-role") {
+        a.roles[button.dataset.part] = button.dataset.role;
+        a.submitted = false;
+        a.next = null;
+      } else if (action === "assemble-check") {
+        a.submitted = true;
+        if (!assembleRequest(lesson.debug, a.roles).correct) a.mistake = true;
+      } else {
+        a.next = button.dataset.choice;
+        if (a.next !== lesson.debug.followup.answer) a.mistake = true;
+      }
+      if (assemblyComplete(lesson.debug, a) && !progress.completed.includes(lesson.id)) {
+        progress.completed.push(lesson.id);
+        progress.firstTry[lesson.id] = !a.mistake;
+        persist();
+      }
+      const scroll = window.scrollY;
+      render(false);
+      window.scrollTo(0, scroll);
+      const focus = action === "assemble-role"
+        ? `[data-part="${button.dataset.part}"][data-role="${button.dataset.role}"]`
+        : action === "assemble-next" ? `[data-choice="${button.dataset.choice}"]` : '[data-action="assemble-check"]';
+      const target = document.querySelector(`${focus}:not(:disabled)`) ||
+        document.querySelector('.request-followup button:not(:disabled)') ||
+        document.querySelector('.completion-actions a');
+      target?.focus({ preventScroll: true });
     } else if (action === "debug-pick") {
       const line = Number(button.dataset.line);
       if (!s.picks.includes(line)) s.picks.push(line);
@@ -1490,10 +1614,12 @@ document.addEventListener("click", async (event) => {
       s.locked = false;
       s.checked = [];
       s.picks = [];
+      s.assembly = { roles: {}, submitted: false, next: null, mistake: false };
       s.hint = 0;
       s.result = null;
       s.cursor = 0;
-      navigate(lesson.id, 0);
+      if (route.step === 0) render(false);
+      else navigate(lesson.id, 0);
     } else if (action === "recall") {
       s.recallShown = true;
       const scroll = window.scrollY;
@@ -1595,6 +1721,18 @@ try {
   if (!response.ok) throw new Error(`Course content returned HTTP ${response.status}.`);
   curriculum = await response.json();
   lessons = curriculum.lessons;
+  const templateResponse = await fetch(new URL("./request.html", import.meta.url));
+  if (!templateResponse.ok) throw new Error("The request lesson could not load.");
+  const template = new DOMParser().parseFromString(await templateResponse.text(), "text/html");
+  const requestMain = template.querySelector("main");
+  requestMain.className = "main request-main request-page request-embedded";
+  requestMain.tabIndex = -1;
+  for (const link of requestMain.querySelectorAll("a[href]")) {
+    link.href = new URL(link.getAttribute("href"), new URL("./request.html", import.meta.url)).href;
+  }
+  const nextLink = requestMain.querySelector(".rq-footer a");
+  nextLink.href = "#/lesson/messages/0";
+  requestMarkup = requestMain.outerHTML;
   progress.completed = progress.completed.filter((id) => lessons.some((lesson) => lesson.id === id));
   persist();
   render(false);

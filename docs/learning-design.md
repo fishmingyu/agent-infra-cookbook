@@ -1,5 +1,20 @@
 # Learning through questions
 
+The [Talk to an LLM](../book/learn/request.html) is the first entry in the course directory, before message history:
+the reader writes one input and toggles optional request fields. Model connection
+settings are secondary and collapsed below the input controls. The page uses the
+existing course shell, with no separate top-level navigation entry. Sending is
+optional for exploring the course, and continuing to message history does not
+require an API key. This introduction is marked complete when a valid Send starts
+a request, without waiting for a successful response. The Next link only navigates.
+Disabled options are omitted rather than set to provider defaults. A live preview
+shows the proposed JSON; after Send, a separate snapshot shows the body observed
+by the actual client before dispatch, with credentials redacted. Parsed output,
+raw JSON/SSE and timestamped events expose the same request from three views.
+No earlier response is accumulated into a later send, and offered tool schemas
+never grant execution. The local preview server performs live I/O only after
+explicit submission; the course's deterministic films remain simulations.
+
 The [durable dispatch replay](../book/learn/swarm-dispatch.html) starts with a
 lost publication return: must the model run again? Learners choose real host
 operation names and inspect three journals, persistent worker capacity and
@@ -17,11 +32,11 @@ full reference remains a click away; it is not a prerequisite to the experiment.
 
 ## Six stages, one report assistant
 
-The [learning routes](learning-path.md) organize 23 questions around six concerns:
+The [learning routes](learning-path.md) organize 24 questions around six concerns:
 running an agent, managing knowledge, organizing work, controlling and recovering
 execution, coordinating agents, and evaluating outcomes. The recommended core
-route has 12 questions; 11 optional deep dives complete the course. Every core
-question's prerequisites are also core questions and occur earlier in the route.
+route has 14 lessons (the live introduction and 13 questions); 11 optional deep
+dives complete the 25-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
 Prerequisites are suggestions rather than access gates.
 
 Use the same expense-report assistant to connect the stages. Each group names
@@ -44,7 +59,8 @@ fixed box. Each row says who acted (you, the loop, the model, a tool, the
 session, the runtime) and what changed, in the runtime's own terms; a bar shows
 what the run holds after each event; the panel highlights the line of a short
 Python sketch that did it and says why it matters. The reader can play, step,
-scrub or click any event.
+scrub or click any event. The original playback instructions stay visible below
+the controls; the reading panel explains the current event and its key point.
 
 1. **Watch.** The default run is the instructive one: the mechanism working as
    designed, with sizes and counts the reader can follow.
@@ -73,7 +89,7 @@ measured outcomes. Every question remains accessible regardless of progress.
 ## Engineering figures
 
 The standalone claim-recovery experiment, linked from the home page, extends
-the coordination lesson without changing the 23-question route or progress
+the coordination lesson without changing the course route or progress
 keys. It follows one task across admission, expiry, recovery, reassignment and
 publication. Worker lifetimes occupy separate lanes from the SQLite journal;
 a dependency DAG opens only when completion commits. Prediction, policy controls,
@@ -172,6 +188,7 @@ identical architecture.
 | Question | What the experiment makes visible |
 | --- | --- |
 | Does the model remember your name? | Only included messages provide conversation evidence |
+| System prompt | General instructions apply across turns; a new user question does not replace them |
 | Who actually executes a tool call? | A structured proposal is separate from handler execution |
 | Why isn’t one model request enough? | Tool results feed another request; the final turn cannot execute pending calls |
 | Can a tool run before its arguments finish streaming? | Display fragments do not establish a validated response or a completed effect |
