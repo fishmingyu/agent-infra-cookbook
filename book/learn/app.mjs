@@ -811,7 +811,7 @@ function controls(lesson) {
       return (
         range(
           "crashAt",
-          "Crash after boundary (1 intent · 2 attempt · 3 effect · 4 result · 5 batch)",
+          "Crash after boundary (1 intent / 2 attempt / 3 effect / 4 result / 5 batch)",
           p.crashAt,
           1,
           5,
