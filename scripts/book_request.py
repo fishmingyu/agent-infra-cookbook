@@ -212,14 +212,16 @@ class RequestHandler(SimpleHTTPRequestHandler):
         try:
             if body["stream"]:
                 lines = []
-                for line in client.chat_stream(body["messages"], body["model"], **params):
-                    if line:
-                        lines.append(line)
-                    else:
+                try:
+                    for line in client.chat_stream(body["messages"], body["model"], **params):
+                        if line:
+                            lines.append(line)
+                        else:
+                            emit_sse(lines)
+                            lines = []
+                finally:
+                    if lines:
                         emit_sse(lines)
-                        lines = []
-                if lines:
-                    emit_sse(lines)
             else:
                 client.chat(body["messages"], body["model"], **params)
             if terminal.get("kind") == "stream_incomplete":

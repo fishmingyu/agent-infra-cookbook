@@ -30,6 +30,16 @@ def endpoints(tmp_path):
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             observed.append((self.path, body, self.headers.get("Authorization")))
+            if body["model"] == "truncated":
+                text = json.dumps({"choices": [{"delta": {
+                    "content": self.headers["Authorization"] + " partial"}}]})
+                payload = ("data: " + text + "\n").encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Content-Length", str(len(payload) + 20))
+                self.end_headers()
+                self.wfile.write(payload)
+                return
             if body["model"] == "refused":
                 self.send_response(429)
                 self.send_header("Content-Type", "application/json")
@@ -140,6 +150,17 @@ def test_multiline_sse_redaction_preserves_provider_members_and_framing(endpoint
     assert text.startswith("data:")
     assert json.loads(text[5:])["choices"][0]["delta"]["content"] == "Bearer [redacted]"
     assert events[-1]["type"] == "done"
+
+
+def test_truncated_stream_retains_and_redacts_data_before_terminal_error(endpoints):
+    api, bridge, _ = endpoints
+    events = post(bridge, {"base_url": api, "api_key": "secret-test-key", "body": {
+        "model": "truncated", "messages": [{"role": "user", "content": "hello"}], "stream": True}})
+    text = next(e["text"] for e in events if e["type"] == "sse" and '"delta"' in e["text"])
+    assert json.loads(text[5:])["choices"][0]["delta"]["content"] == "Bearer [redacted] partial"
+    assert "secret-test-key" not in json.dumps(events)
+    assert events[-1]["type"] == "error"
+    assert not any(e["type"] == "done" for e in events)
 
 
 def test_environment_credentials_are_normalized_before_inspection(endpoints, monkeypatch):

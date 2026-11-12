@@ -30,7 +30,7 @@ submission contains one user message and at most one system message.
 to expose a same-origin, loopback-only `/api/request` bridge. It reuses `Client`
 with retries disabled and its admission observer to capture the final request
 body. NDJSON envelopes carry the redacted request, provider HTTP outcome, raw
-JSON or SSE lines and terminal completion/error. SSE lines retain their order;
+JSON or SSE lines and terminal completion/error. SSE events retain their order;
 the displayed event time is the browser's receipt time, not provider generation
 time. First-event time measures the first returned data event, not first token.
 No response history is persisted and tool calls are displayed without execution.
@@ -55,7 +55,8 @@ billing stopped.
 Credentials are normalized before dispatch. Inspection redacts payload strings before NDJSON encoding, including
 literal and JSON-escaped spellings in raw JSON/SSE. Event types and field names remain intact even when a key
 matches a protocol word. Offline echo fixtures cover quotes, backslashes, Latin-1, environment whitespace and
-terminal completion in both transport modes.
+terminal completion in both transport modes. Redaction preserves JSON member names and SSE framing; a changed
+multiline JSON event can be re-encoded on one data line. Pending data remains inspectable if a stream fails.
 
 Offline checks use a real local HTTP fixture for JSON, SSE, errors, redaction,
 and origin isolation; `node --test tests/book_request.test.mjs` checks option
