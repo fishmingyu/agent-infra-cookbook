@@ -414,7 +414,7 @@ function home() {
                       <div class="path-row-copy">
                         <h4>${escape(lesson.title)}</h4>
                         <p>${escape(lesson.summary)}</p>
-                        ${lesson.path === "introduction" ? '<span class="path-tier">Introduction · live request optional</span>' : lesson.path === "core" ? "" : '<span class="path-tier">Deep dive</span>'}
+                        ${lesson.path === "introduction" ? '<span class="path-tier">Introduction</span>' : lesson.path === "core" ? "" : '<span class="path-tier">Deep dive</span>'}
                       </div>
                       <span class="path-duration">~${lesson.minutes} min</span>${icon("arrow", "path-arrow")}</a
                     >`;

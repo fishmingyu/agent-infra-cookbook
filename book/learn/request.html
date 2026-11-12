@@ -32,7 +32,7 @@
     <span aria-current="page">Lesson 01</span>
   </nav>
   <div class="rq-heading"><div><h1>Talk to an LLM.</h1>
-    <p>Connect to a model, send a message, and explore the request and response.</p>
+    <p>Send a message to a scripted model, and explore the request and the response.</p>
     <p class="lesson-meta"><span>Core route</span><span>
       <svg class="icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
         stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -40,20 +40,20 @@
   </div>
   <div class="rq-workbench" role="region" aria-label="Request workbench" tabindex="0">
     <form id="request-form" class="rq-config">
-      <div class="rq-section-heading"><h2>Compose request</h2><button type="button" id="reset" title="Restore the example input and request settings, and clear the typed API key." class="rq-text-button">Reset</button></div>
+      <div class="rq-section-heading"><h2>Compose request</h2><button type="button" id="reset" title="Restore the example input and request settings." class="rq-text-button">Reset</button></div>
       <fieldset class="rq-input"><legend class="rq-input-heading"><span>Input</span>
           <span class="rq-label-with-help"><label for="message">User message</label><span class="rq-hint">
           <button type="button" class="rq-help-trigger" aria-label="Explain user message" aria-describedby="message-help">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor"/><path d="M8 7v4m0-7v1" stroke="currentColor" stroke-width="1.3"/></svg></button>
-          <span id="message-help" class="rq-tooltip" role="tooltip">The task or question sent as the user message. Each send starts fresh, without earlier replies.</span></span></span></legend>
-        <textarea id="message" rows="3" aria-describedby="message-help" required></textarea>
+          <span id="message-help" class="rq-tooltip" role="tooltip">The task or question sent as the user message. The scripted model has a reply for each one. Each send starts fresh, without earlier replies.</span></span></span></legend>
+        <select id="message" aria-describedby="message-help" required></select>
 
         <div class="rq-toggle-row"><span class="rq-label-with-help"><label for="system-on">System prompt</label><span class="rq-hint">
           <button type="button" class="rq-help-trigger" aria-label="Explain system prompt" aria-describedby="system-help">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor"/><path d="M8 7v4m0-7v1" stroke="currentColor" stroke-width="1.3"/></svg></button>
-          <span id="system-help" class="rq-tooltip" role="tooltip">Add instructions before the user message, such as “Answer in one sentence.” Off: omit the system message.</span></span></span><input id="system-on" type="checkbox" role="switch" aria-describedby="system-help"></div>
+          <span id="system-help" class="rq-tooltip" role="tooltip">Add instructions before the user message. Here the rule is fixed: “Answer in one sentence.” Off: omit the system message.</span></span></span><input id="system-on" type="checkbox" role="switch" aria-describedby="system-help"></div>
 
-        <div id="system-fields" hidden><label class="sr-only" for="system">System prompt text</label><textarea id="system" rows="2" aria-describedby="system-help"></textarea></div>
+        <div id="system-fields" hidden><label class="sr-only" for="system">System prompt text</label><textarea id="system" rows="2" aria-describedby="system-help" readonly></textarea></div>
       </fieldset>
       <fieldset class="rq-options"><legend>Request options</legend>
         <div class="rq-option"><div class="rq-toggle-row"><span class="rq-label-with-help"><label for="stream">Stream response <code>stream</code></label><span class="rq-hint">
@@ -78,7 +78,7 @@
         <div class="rq-option"><div class="rq-toggle-row"><span class="rq-label-with-help"><label for="temperature-on">Temperature</label><span class="rq-hint">
           <button type="button" class="rq-help-trigger" aria-label="Explain temperature" aria-describedby="temperature-help">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor"/><path d="M8 7v4m0-7v1" stroke="currentColor" stroke-width="1.3"/></svg></button>
-          <span id="temperature-help" class="rq-tooltip" role="tooltip">Lower values favor likely next tokens; higher values allow more variation. Off uses the model’s default.</span></span></span>
+          <span id="temperature-help" class="rq-tooltip" role="tooltip">Lower values favor likely next tokens; higher values allow more variation. Off uses the model’s default. The scripted replies do not change with it.</span></span></span>
           <input id="temperature-on" type="checkbox" role="switch" aria-describedby="temperature-help"></div>
 
           <div id="temperature-fields" class="rq-inline" hidden><label for="temperature">Value</label><input id="temperature" aria-describedby="temperature-help" type="number" min="0" max="2" step="0.1"></div></div>
@@ -86,7 +86,7 @@
           <div class="rq-option"><div class="rq-toggle-row"><span class="rq-label-with-help"><label for="top-p-on">Nucleus sampling <code>top_p</code></label><span class="rq-hint">
           <button type="button" class="rq-help-trigger" aria-label="Explain top p" aria-describedby="top-p-help">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor"/><path d="M8 7v4m0-7v1" stroke="currentColor" stroke-width="1.3"/></svg></button>
-          <span id="top-p-help" class="rq-tooltip" role="tooltip">Sample from tokens whose combined probability reaches p. Lower values narrow the choices; 1 keeps them all.</span></span></span><input id="top-p-on" type="checkbox" role="switch" aria-describedby="top-p-help"></div>
+          <span id="top-p-help" class="rq-tooltip" role="tooltip">Sample from tokens whose combined probability reaches p. Lower values narrow the choices; 1 keeps them all. The scripted replies do not change with it.</span></span></span><input id="top-p-on" type="checkbox" role="switch" aria-describedby="top-p-help"></div>
 
             <div id="top-p-fields" class="rq-inline" hidden><label for="top-p">Value</label><input id="top-p" aria-describedby="top-p-help" type="number" min="0" max="1" step="0.05"></div></div>
           <div class="rq-option"><div class="rq-toggle-row"><span class="rq-label-with-help"><label for="tools-on">Tool definitions</label><span class="rq-hint">
@@ -94,7 +94,7 @@
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor"/><path d="M8 7v4m0-7v1" stroke="currentColor" stroke-width="1.3"/></svg></button>
           <span id="tools-help" class="rq-tooltip" role="tooltip">Describe functions the model may ask to call, including their arguments. This page displays calls without running them.</span></span></span><input id="tools-on" type="checkbox" role="switch" aria-describedby="tools-help"></div>
 
-            <div id="tools-fields" hidden><label for="tools" class="sr-only">Tool definitions JSON</label><textarea id="tools" rows="8" aria-describedby="tools-help" spellcheck="false" class="rq-code-input"></textarea></div></div>
+            <div id="tools-fields" hidden><label for="tools" class="sr-only">Tool definitions JSON</label><textarea id="tools" rows="8" aria-describedby="tools-help" spellcheck="false" class="rq-code-input" readonly></textarea></div></div>
           <div class="rq-option"><div class="rq-toggle-row"><span class="rq-label-with-help"><label for="stop-on">Stop sequences</label><span class="rq-hint">
           <button type="button" class="rq-help-trigger" aria-label="Explain stop sequences" aria-describedby="stop-help">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor"/><path d="M8 7v4m0-7v1" stroke="currentColor" stroke-width="1.3"/></svg></button>
@@ -103,34 +103,6 @@
             <div id="stop-fields" hidden><label for="stop" class="sr-only">Stop sequences, one per line</label><textarea id="stop" rows="2" aria-describedby="stop-help"></textarea><p class="rq-help">One sequence per line, up to four.</p></div></div>
         </details>
       </fieldset>
-      <details class="rq-model-settings"><summary>Model connection <span>Provider, model and API key</span></summary>
-      <fieldset class="rq-connection"><legend class="sr-only">Model connection settings</legend>
-        <span class="rq-label-with-help"><label for="provider">Provider</label><span class="rq-hint">
-          <button type="button" class="rq-help-trigger" aria-label="Explain provider" aria-describedby="provider-help">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor"/><path d="M8 7v4m0-7v1" stroke="currentColor" stroke-width="1.3"/></svg></button>
-          <span id="provider-help" class="rq-tooltip" role="tooltip">Choose a preset endpoint, or Custom for another Chat Completions service. Changing provider clears the typed key.</span></span></span>
-        <select id="provider" aria-describedby="provider-help"><option value="deepseek">DeepSeek</option><option value="openai">OpenAI</option>
-          <option value="custom">OpenAI-compatible endpoint</option></select>
-
-        <div class="rq-field"><span class="rq-label-with-help"><label for="base">Base URL</label><span class="rq-hint">
-          <button type="button" class="rq-help-trigger" aria-label="Explain base URL" aria-describedby="base-help">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor"/><path d="M8 7v4m0-7v1" stroke="currentColor" stroke-width="1.3"/></svg></button>
-          <span id="base-help" class="rq-tooltip" role="tooltip">The API root URL. This page adds /chat/completions; remote endpoints require HTTPS.</span></span></span><input id="base" aria-describedby="base-help" type="url" spellcheck="false" required>
-          </div>
-        <div class="rq-field"><span class="rq-label-with-help"><label for="model">Model ID</label><span class="rq-hint">
-          <button type="button" class="rq-help-trigger" aria-label="Explain model ID" aria-describedby="model-help">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor"/><path d="M8 7v4m0-7v1" stroke="currentColor" stroke-width="1.3"/></svg></button>
-          <span id="model-help" class="rq-tooltip" role="tooltip">The exact model name accepted by this endpoint. It chooses which model generates the response.</span></span></span><input id="model" aria-describedby="model-help" spellcheck="false" required>
-          </div>
-        <div class="rq-field"><span class="rq-label-with-help"><label for="api-key">API key <span class="rq-optional">optional with server key</span></label><span class="rq-hint">
-          <button type="button" class="rq-help-trigger" aria-label="Explain API key" aria-describedby="key-help">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor"/><path d="M8 7v4m0-7v1" stroke="currentColor" stroke-width="1.3"/></svg></button>
-          <span id="key-help" class="rq-tooltip" role="tooltip">Authenticates with your provider. Leave blank to use a matching server key; typed keys are never saved.</span></span></span>
-          <input id="api-key" aria-describedby="key-help connection-note" type="password" autocomplete="off" placeholder="Use local server key" spellcheck="false">
-
-          <p id="connection-note" class="rq-help">Checking the local connection…</p></div>
-      </fieldset>
-      </details>
       <div class="rq-send"><p id="form-error" role="alert"></p></div>
     </form>
     <div class="rq-inspect">
@@ -139,8 +111,8 @@
         <div id="response-error" class="rq-error" role="alert" hidden></div>
         <div class="rq-tabs" role="tablist" aria-label="Request and response views">
           <button id="tab-request" title="Inspect the current request draft or the captured body from the last send." role="tab" aria-selected="false" aria-controls="panel-request" data-view="request" tabindex="-1">Request</button>
-          <button id="tab-answer" title="Text and proposed tool calls assembled from the provider response." role="tab" aria-selected="true" aria-controls="panel-answer" data-view="answer">Answer</button>
-          <button id="tab-raw" title="The provider’s JSON body or raw stream lines, before assembly into the Answer view." role="tab" aria-selected="false" aria-controls="panel-raw" data-view="raw" tabindex="-1">Raw response</button>
+          <button id="tab-answer" title="Text and proposed tool calls assembled from the response." role="tab" aria-selected="true" aria-controls="panel-answer" data-view="answer">Answer</button>
+          <button id="tab-raw" title="The JSON body or raw stream lines, before assembly into the Answer view." role="tab" aria-selected="false" aria-controls="panel-raw" data-view="raw" tabindex="-1">Raw response</button>
           <button id="tab-events" title="Request, response and error events, timed by when this page receives them." role="tab" aria-selected="false" aria-controls="panel-events" data-view="events" tabindex="-1">Events <span id="event-count">0</span></button>
         </div>
         <div class="rq-output-panel" id="panel-answer" role="tabpanel" aria-labelledby="tab-answer">
@@ -155,11 +127,12 @@
         <div id="panel-request" class="rq-output-panel" role="tabpanel" aria-labelledby="tab-request" hidden>
           <div class="rq-request-toolbar"><span id="request-kind" class="rq-badge" title="Preview follows your current inputs. Invalid draft cannot be sent. Sent is the captured body from the last dispatch.">Preview</span><div class="rq-endpoint"><code>POST</code><span id="request-url"></span></div><div class="rq-section-actions"><button id="show-sent" class="rq-text-button" hidden>Show last sent</button><button id="copy" title="Copy the JSON body currently shown, without credentials." class="rq-text-button">Copy JSON</button></div></div>
         <pre id="request-body" class="rq-json" tabindex="0" aria-label="Request body JSON"></pre>
-        <details class="rq-headers"><summary title="HTTP metadata sent with the body. The authorization key is hidden in this view.">Headers <span>Authorization is redacted</span></summary><pre id="request-headers"></pre></details>
+        <details class="rq-headers"><summary title="HTTP metadata sent with the body. This page holds no key.">Headers <span>The key is a placeholder</span></summary><pre id="request-headers"></pre></details>
         <div class="rq-wire-note"><span id="field-count"></span><span>Disabled optional fields are omitted.</span></div>
         </div>
-        <div class="rq-metrics"><div title="The provider’s HTTP result. 200 means the HTTP request succeeded; inspect the reply for its contents."><span>HTTP</span><output id="http-status">—</output></div><div title="Seconds from clicking Send until completion or failure, including the local bridge and network."><span>Elapsed</span><output id="elapsed">—</output></div>
-          <div title="Seconds until the first returned data event reaches this page. It may contain metadata rather than reply text."><span>First event</span><output id="first-event">—</output></div><div title="Input and generated token counts reported by the provider. A dash means no count was returned; tokens are not words."><span>Tokens</span><output id="usage">— / —</output></div></div>
+        <div class="rq-metrics"><div title="The HTTP result. 200 means the HTTP request succeeded; inspect the reply for its contents."><span>HTTP</span><output id="http-status">—</output></div><div title="Seconds from clicking Send until the reply is complete."><span>Elapsed</span><output id="elapsed">—</output></div>
+          <div title="Seconds until the first returned data event reaches this page. It may contain metadata rather than reply text."><span>First event</span><output id="first-event">—</output></div><div title="Input and generated token counts. The scripted model counts a word as a token; a provider’s tokens are not words."><span>Tokens</span><output id="usage">— / —</output></div></div>
+        <div class="rq-wire-note"><span>A scripted model answers here. Its replies are written in advance, and no request leaves this page.</span></div>
       </section>
 
     </div>

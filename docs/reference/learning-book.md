@@ -7,8 +7,7 @@
 keeps its directory, its breadcrumb (Stage 1, then Lesson 01) and top navigation; old standalone links
 redirect here. The home learning path, runtime map and course search link to the
 introduction; Message history links back to it.
-Input and request options lead the form, with model connection settings collapsed
-below them. Configuration explanations appear on hover, focus or tap. Response
+Input and request options make up the form; the user message is one of three presets. Configuration explanations appear on hover, focus or tap. Response
 and Send share the inspector header. Request, Answer, Raw response and Events
 share one tabbed output area; Request retains draft/sent snapshots and Copy JSON.
 The columns stretch to equal height inside one shared scroll area. On wide
@@ -23,44 +22,30 @@ only navigates. The introduction counts once toward the 14-lesson core route and
 version. Its completion immediately updates the sidebar counter and progress bar;
 continuing preserves existing lesson ids and saved completions. Its pure request builder and response projection
 live in [request-model.mjs](../../book/learn/request-model.mjs); the UI keeps
-credentials, the last sent snapshot and results in page memory only. Every
+the last sent snapshot and results in page memory only. Every
 submission contains one user message and at most one system message.
 
-`scripts/build_book.py serve` uses [book_request.py](../../scripts/book_request.py)
-to expose a same-origin, loopback-only `/api/request` bridge. It reuses `Client`
-with retries disabled and its admission observer to capture the final request
-body. NDJSON envelopes carry the redacted request, provider HTTP outcome, raw
-JSON or SSE lines and terminal completion/error. SSE events retain their order;
-the displayed event time is the browser's receipt time, not provider generation
-time. First-event time measures the first returned data event, not first token.
-No response history is persisted and tool calls are displayed without execution.
-JSON mode requires `json` in an actually sent user/system message, as required by
+A scripted model answers, in [scripted-model.mjs](../../book/learn/scripted-model.mjs): the book runs as
+static pages, holds no API key and sends no request. Each preset message has a reply written in advance, and
+the request's own fields shape it: a system prompt asks for one sentence, an offered `add` tool turns the
+addition into a call, JSON mode returns the bare object, a stop sequence ends the text before it, and
+`max_tokens` cuts the reply, even inside a call's arguments, and ends it with `length`. Temperature and
+`top_p` change only the body. A token is one word with the space after it. The page reads the events a
+request would produce: the request with a placeholder key, the HTTP outcome, raw JSON or SSE lines and
+completion. SSE events keep their order; the displayed event time is when the page reads them. First-event
+time measures the first returned data event. No response history is kept and tool calls are displayed
+without execution. JSON mode requires `json` in an actually sent user/system message, as required by
 [DeepSeek’s JSON output guide](https://api-docs.deepseek.com/guides/json_mode/).
 The build versions browser assets together, and the local preview serves them
 with `Cache-Control: no-store`, so rebuilds do not reuse stale modules.
-The request preview follows every edit, including empty input and incomplete
-tool JSON. Invalid drafts are marked explicitly and cannot be sent; validation
-does not leave the previous request body on screen. Copy JSON copies the displayed
-draft or sent snapshot.
-Without the JSON instruction, the UI shows a message beside the switch and disables Send before
-any live request. A disabled system prompt does not satisfy this requirement.
+The request preview follows every edit. Invalid drafts are marked explicitly and cannot be sent; validation
+does not leave the previous request body on screen. Copy JSON copies the displayed draft or sent snapshot.
+Without the JSON instruction, the UI shows a message beside the switch and disables Send.
+A disabled system prompt does not satisfy this requirement.
 
-Server keys are selected only for the exact configured provider URL. A custom
-endpoint needs an explicitly entered key; local unauthenticated servers receive
-a placeholder credential. Hosted static builds offer an editable preview with
-Send disabled. The local API rejects cross-origin POSTs and plaintext remote
-endpoints. A disconnected browser cannot establish whether provider work or
-billing stopped.
-
-Credentials are normalized before dispatch. Inspection redacts payload strings before NDJSON encoding, including
-literal and JSON-escaped spellings in raw JSON/SSE. Event types and field names remain intact even when a key
-matches a protocol word. Offline echo fixtures cover quotes, backslashes, Latin-1, environment whitespace and
-terminal completion in both transport modes. Redaction preserves JSON member names and SSE framing; a changed
-multiline JSON event can be re-encoded on one data line. Pending data remains inspectable if a stream fails.
-
-Offline checks use a real local HTTP fixture for JSON, SSE, errors, redaction,
-and origin isolation; `node --test tests/book_request.test.mjs` checks option
-omission, independent messages and delta assembly. Neither suite calls a model.
+`node --test tests/book_request.test.mjs` checks option omission, independent messages and delta assembly;
+[book_scripted_model.test.mjs](../../tests/book_scripted_model.test.mjs) checks that a stream and a whole
+body assemble the same reply and that each field shapes it as described.
 
 The Tools walkthrough's `toolsStep()` supplies the same authored state to its controller and offline tests.
 Definition, request and proposal states have no execution result; the final state carries the scripted file

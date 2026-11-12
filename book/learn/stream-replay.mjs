@@ -41,7 +41,7 @@ export function replayRequest(stream) {
   return requestDraft({ ...initial, model: "your-model", message: "Compute 2 + 3.", toolsOn: true, stream });
 }
 
-/** What the page receives, in order, as [milliseconds to wait, event]: the events the local server sends. */
+/** What the page receives, in order, as [milliseconds to wait, event]: the events the first lesson's panel reads. */
 export function replay(stream) {
   const events = [[0, { type: "request", method: "POST", url: "/chat/completions" }]];
   if (stream) {

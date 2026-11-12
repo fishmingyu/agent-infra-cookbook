@@ -87,13 +87,13 @@ tools; omit `--offline` to run them live.
 
 ## Tutorial
 
-The book's [Talk to an LLM](book/learn/request.html) lets you compose a live
-model call and inspect its actual JSON body, response and SSE events. See the
+The book's [Talk to an LLM](book/learn/request.html) lets you compose a model
+request and inspect its JSON body, response and SSE events; a scripted model answers. See the
 [local book setup](book/README.md) to build and serve it.
 
 This table follows implementation phases. For a guided first read, start with
 the [learning routes and reference map](docs/learning-path.md): six guiding
-questions, a 14-lesson core route (a live introduction and 13 questions) and 11 optional deep dives.
+questions, a 14-lesson core route (an introduction and 13 questions) and 11 optional deep dives.
 
 | Phase | What you build | Example |
 | --- | --- | --- |

@@ -410,18 +410,18 @@ def main() -> None:
         check()
     else:
         from functools import partial
-        from http.server import ThreadingHTTPServer
-        import sys
+        from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-        sys.path.insert(0, str(ROOT))
-        from scripts.book_request import RequestHandler
-        from agent import load_env
+        class Handler(SimpleHTTPRequestHandler):
+            """Serve the built book unchanged; no-store, so a rebuild never meets a stale module."""
 
-        load_env()
+            def end_headers(self):
+                self.send_header("Cache-Control", "no-store")
+                super().end_headers()
 
         if not (HTML / "index.html").is_file():
             parser.error("Build the book first: python3 scripts/build_book.py build")
-        handler = partial(RequestHandler, directory=str(HTML))
+        handler = partial(Handler, directory=str(HTML))
         with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
             print(f"Local book: http://127.0.0.1:{args.port}/", flush=True)
             try:

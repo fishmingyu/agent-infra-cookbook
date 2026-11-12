@@ -68,7 +68,7 @@ test("the parts of a unit share its number and leave the later numbers alone", (
   for (const label of ["02-a", "02-b", "03"]) assert.ok(map.includes(`>${label}<`), label);
 });
 
-test("the live introduction counts once in core and full progress, including saved completions", () => {
+test("the introduction counts once in core and full progress, including saved completions", () => {
   const pages = [curriculum.introduction, ...curriculum.lessons];
   const fresh = { path: "core", completed: [] };
   assert.equal(pathProgress(pages, fresh).total, 14);

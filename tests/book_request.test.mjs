@@ -54,7 +54,7 @@ test("JSON mode requires an instruction in messages that are actually sent", () 
 test("invalid drafts still reflect edits while sending stays validated", () => {
   const empty = { ...initial, message: "" };
   assert.equal(requestDraft(empty).messages[0].content, "");
-  assert.throws(() => requestBody(empty), /Write a user message/);
+  assert.throws(() => requestBody(empty), /Choose a user message/);
   const json = { ...initial, json: true, message: "An edited message without the required format instruction." };
   assert.equal(requestDraft(json).messages[0].content, json.message);
   assert.deepEqual(requestDraft(json).response_format, { type: "json_object" });

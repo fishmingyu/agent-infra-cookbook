@@ -1,7 +1,8 @@
 // Pure request construction and response projection. No network or stored history.
+// The message and the system prompt are presets: the scripted model has a reply written for each.
 export const initial = {
-  base: "https://api.deepseek.com", model: "deepseek-flash", message: "Explain what an HTTP request is in two sentences.",
-  stream: true, systemOn: false, system: "You are a concise, helpful assistant.",
+  model: "your-model", message: "Explain what an HTTP request is in two sentences.",
+  stream: true, systemOn: false, system: "Answer in one sentence.",
   limitOn: true, limit: 1024, temperatureOn: false, temperature: 0.7, topPOn: false, topP: 1,
   json: false, toolsOn: false, stopOn: false, stop: "END",
   tools: JSON.stringify([{ type: "function", function: { name: "add", description: "Add two numbers.",
@@ -27,10 +28,9 @@ export function requestDraft(s) {
   return body;
 }
 
-// Only validated bodies cross the network boundary.
+// Only a validated body is sent to the scripted model.
 export function requestBody(s) {
-  if (!s.model.trim()) throw new Error("Enter a model ID.");
-  if (!s.message.trim()) throw new Error("Write a user message before sending.");
+  if (!s.message.trim()) throw new Error("Choose a user message before sending.");
   const body = requestDraft(s);
   if (s.limitOn && (!Number.isInteger(s.limit) || s.limit < 1 || s.limit > 32768)) {
     throw new Error("Output limit must be 1–32768.");

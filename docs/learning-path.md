@@ -25,13 +25,13 @@ standalone Python examples do not assemble or run that complete application.
 
 The interactive learning page is the book's entry point. It offers two routes:
 
-- **Core route:** 14 lessons (one live introduction and 13 questions), about 97 minutes of estimated activity. Start
+- **Core route:** 14 lessons (one introduction and 13 questions), about 97 minutes of estimated activity. Start
   here to understand a single-agent system with explicit context, verified work,
   controlled effects and outcome checks.
 - **Full course:** all 25 lessons, including 11 optional deep dives into
   streaming, knowledge retrieval, discovery, scheduling, recovery and collaboration.
 
-Both start with **Talk to an LLM**, an introduction for composing and inspecting a live request.
+Both start with **Talk to an LLM**, an introduction for composing a request to a scripted model and inspecting it.
 Clicking Send with valid input completes the introduction as soon as the request
 starts. It counts once toward both route progress totals; learners may still skip
 ahead without completing it. The first

@@ -1,5 +1,6 @@
 import { highlightJSON } from "./highlight.mjs";
 import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE } from "./request-model.mjs";
+import { HEADERS, MESSAGES, scriptedEvents } from "./scripted-model.mjs";
 
 export function mountRequest(root, { onSend = () => {} } = {}) {
   const $ = id => root.querySelector(`#${id}`);
@@ -41,13 +42,14 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
   window.addEventListener("scroll", () => closeHints(), { capture: true, signal: lifetime.signal });
   window.addEventListener("resize", () => closeHints(), { signal: lifetime.signal });
 
-  const fields = { base: "base", model: "model", message: "message", stream: "stream", systemOn: "system-on",
+  const fields = { message: "message", stream: "stream", systemOn: "system-on",
     system: "system", limitOn: "limit-on", limit: "limit", temperatureOn: "temperature-on", temperature: "temperature",
     topPOn: "top-p-on", topP: "top-p", json: "json", toolsOn: "tools-on", tools: "tools", stopOn: "stop-on", stop: "stop" };
   const numeric = new Set(["limit", "temperature", "topP"]);
-  let state = { ...initial }, lastSent = null, showingSent = false, busy = false, configured = {}, online = false;
+  let state = { ...initial }, lastSent = null, showingSent = false, busy = false;
   let result = emptyResult(), raw = "", eventRows = [], started = 0, first = null, sse = "", providerError = "", timer;
   const escape = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  $("message").innerHTML = MESSAGES.map(m => `<option>${escape(m.text)}</option>`).join("");
 
   function syncForm(writeValues = true) {
     if (writeValues) for (const [key, id] of Object.entries(fields)) {
@@ -63,11 +65,9 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     try { requestBody(state); } catch (problem) { error = problem; }
     const body = showingSent && lastSent ? lastSent.body : requestDraft(state);
     $("request-body").innerHTML = highlightJSON(JSON.stringify(body, null, 2));
-    $("request-url").textContent = showingSent && lastSent ? lastSent.url :
-      `${state.base.replace(/\/$/, "")}/chat/completions`;
+    $("request-url").textContent = showingSent && lastSent ? lastSent.url : "/chat/completions";
     $("request-url").title = $("request-url").textContent;
-    $("request-headers").textContent = JSON.stringify(showingSent && lastSent ? lastSent.headers : {
-      "Content-Type": "application/json", Authorization: "Bearer [redacted]" }, null, 2);
+    $("request-headers").textContent = JSON.stringify(showingSent && lastSent ? lastSent.headers : HEADERS, null, 2);
     $("request-kind").textContent = showingSent ? "Sent" : error ? "Invalid draft" : "Preview";
     $("request-kind").classList.toggle("is-sent", showingSent);
     $("request-kind").classList.toggle("is-invalid", !showingSent && Boolean(error));
@@ -75,15 +75,9 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     $("form-error").textContent = error?.message || "";
     $("json-warning").hidden = !error?.message.startsWith("JSON mode");
     $("json-warning").textContent = $("json-warning").hidden ? "" : error.message;
-    $("send").disabled = busy || !online || Boolean(error);
+    $("send").disabled = busy || Boolean(error);
     $("show-sent").hidden = !lastSent;
     $("show-sent").textContent = showingSent ? "Show preview" : "Show last sent";
-  }
-  function connectionNote() {
-    const hasKey = configured[state.base.replace(/\/$/, "")];
-    $("connection-note").textContent = !online ? "Live requests need the local Python preview server. See book setup." :
-      hasKey ? "Local server key available. Leave this blank to use it." : "Enter a key for this endpoint. It stays in this page's memory.";
-    $("api-key").placeholder = hasKey ? "Use local server key" : "Paste your API key";
   }
   function metrics() {
     $("usage").textContent = `${result.usage?.prompt_tokens ?? "—"} / ${result.usage?.completion_tokens ?? "—"}`;
@@ -147,19 +141,12 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     if (focus) $(`tab-${view}`).focus();
   }
   for (const [key, id] of Object.entries(fields)) $(id).addEventListener("input", () => {
-    if (key === "base" && $(id).value !== state.base) $("api-key").value = "";
     state[key] = typeof initial[key] === "boolean" ? $(id).checked : numeric.has(key) ?
       ($(id).value === "" ? NaN : Number($(id).value)) : $(id).value;
-    showingSent = false; syncForm(false); preview(); connectionNote();
-  });
-  $("provider").addEventListener("change", () => {
-    const option = $("provider").value;
-    state.base = option === "deepseek" ? "https://api.deepseek.com" : option === "openai" ? "https://api.openai.com/v1" : "http://127.0.0.1:8000/v1";
-    state.model = option === "deepseek" ? "deepseek-flash" : "";
-    $("api-key").value = ""; showingSent = false; syncForm(); preview(); connectionNote();
+    showingSent = false; syncForm(false); preview();
   });
   $("show-sent").addEventListener("click", () => { showingSent = !showingSent; preview(); });
-  $("reset").addEventListener("click", () => { state = { ...initial }; $("provider").value = "deepseek"; $("api-key").value = ""; showingSent = false; syncForm(); preview(); connectionNote(); });
+  $("reset").addEventListener("click", () => { state = { ...initial }; showingSent = false; syncForm(); preview(); });
   $("copy").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(JSON.stringify(showingSent && lastSent ? lastSent.body : requestDraft(state), null, 2)); $("copy").textContent = "Copied"; }
     catch { $("copy").textContent = "Select JSON to copy"; }
@@ -184,17 +171,13 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     try { localStorage.setItem("agent-lab-theme-v1", JSON.stringify(next)); } catch { /* theme works for this visit */ }
     themeLabel();
   });
-  $("request-form").addEventListener("invalid", event => {
-    const settings = event.target.closest(".rq-model-settings");
-    if (settings) settings.open = true;
-  }, true);
   $("request-form").addEventListener("submit", async event => {
     event.preventDefault(); if (busy) return;
     closeHints();
     let body; try { body = requestBody(state); } catch (error) { $("form-error").textContent = error.message; return; }
     busy = true; result = emptyResult(); raw = ""; sse = ""; providerError = ""; eventRows = []; first = null; started = performance.now();
     $("response-error").hidden = true; $("empty").hidden = true; $("answer-result").hidden = false;
-    $("answer").textContent = "Waiting for the provider…"; $("raw").textContent = "Waiting for response data…";
+    $("answer").textContent = "Waiting for the model…"; $("raw").textContent = "Waiting for response data…";
     $("calls-section").hidden = true; $("finish").textContent = "";
     $("http-status").textContent = "—"; $("event-count").textContent = "0"; $("events").replaceChildren();
     metrics(); status("Sending…", "loading");
@@ -202,27 +185,17 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     controls.forEach(control => { control.disabled = true; }); $("send").disabled = true;
     timer = setInterval(() => { $("elapsed").textContent = `${((performance.now() - started) / 1000).toFixed(1)} s`; }, 100);
     try {
-      const pending = fetch("/api/request", { method: "POST", headers: { "Content-Type": "application/json" },
-        signal: lifetime.signal, body: JSON.stringify({ base_url: state.base, api_key: $("api-key").value, body }) });
+      // The scripted model's events arrive at its own pace; nothing is sent over the network.
       onSend();
-      const response = await pending;
-      if (!response.ok) {
-        let detail; try { detail = (await response.json()).error; } catch { detail = "Run the local book server with scripts/build_book.py serve."; }
-        throw new Error(detail || `Local server returned HTTP ${response.status}.`);
-      }
-      const reader = response.body.getReader(), decoder = new TextDecoder();
-      let buffer = "", complete = false;
-      while (true) {
-        const { value, done } = await reader.read();
-        buffer += decoder.decode(value, { stream: !done });
-        let end; while ((end = buffer.indexOf("\n")) !== -1) {
-          const line = buffer.slice(0, end); buffer = buffer.slice(end + 1);
-          if (line) { const item = JSON.parse(line); if (item.type === "done") complete = true; consume(item); }
-        }
-        if (done) break;
+      let complete = false;
+      for (const [wait, item] of scriptedEvents(body)) {
+        if (wait) await new Promise(resolve => setTimeout(resolve, wait));
+        if (!active) return;
+        if (item.type === "done") complete = true;
+        consume(item);
       }
       if (sse) { const data = readSSE(sse); if (data) { project(data); renderResult(); } }
-      if (!complete) throw new Error("Connection ended before completion. The provider may still have processed the request.");
+      if (!complete) throw new Error("The reply ended before completion.");
       renderResult();
     } catch (error) {
       if (!active) return;
@@ -238,14 +211,6 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     if (!event.target.closest(".rq-hint")) closeHints();
   }, { signal: lifetime.signal });
   syncForm(); themeLabel(); preview();
-  void (async () => {
-  try {
-    const response = await fetch("/api/request/config", { cache: "no-store", signal: lifetime.signal });
-    if (!active) return;
-    if (response.ok) { configured = (await response.json()).providers; online = true; }
-  } catch { /* Static hosting still offers an editable request preview. */ }
-  if (active) { connectionNote(); preview(); }
-  })();
   return () => { active = false; clearInterval(timer); layoutObserver.disconnect(); lifetime.abort(); };
 }
 

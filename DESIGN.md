@@ -147,10 +147,10 @@ weight never signals state.
 A fixed header and sidebar, then one column. Running text stops at `--measure` (66ch, about 75 characters); figures and
 code may use the full width. Nothing that a reader moves between should change the box it sits in.
 
-The live **Talk to an LLM** introduction is the first item in the course directory,
+The **Talk to an LLM** introduction is the first item in the course directory,
 inside the existing course shell. Its form leads with message input and request
-options; Input and its User message label share one line above a compact, resizable
-textarea. Each configuration entry has a help control showing its short explanation on
+options; Input and its User message label share one line above the list of preset
+messages. Each configuration entry has a help control showing its short explanation on
 hover, keyboard focus or tap, connected with `aria-describedby`. Response metrics
 and view tabs have hover descriptions. The response leads the inspector, with
 Send in its header. Request, Answer, Raw response and Events share one tabbed
@@ -163,7 +163,7 @@ row stays pinned to its bottom edge. The active output fills the right column,
 and longer content scrolls both columns together.
 Both column headers and the view tabs stay visible while scrolling. Reasoning
 remains available in Raw response.
-Provider, model and credentials sit in a collapsed connection section.
+A scripted model answers, and a line under the measurements says so.
 The request and response inspector remains beside the form on wide screens and
 follows it on narrow screens. It has no separate top-level navigation tab.
 
