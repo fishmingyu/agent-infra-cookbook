@@ -1,126 +1,139 @@
 import { plural, recorder } from "./film-kit.mjs";
 
 const LOOP_CODE = [
-  "for turn in range(1, max_turns + 1):",
+  "while True:",
   "    response = ask_model(messages)",
   "    if not response.tool_calls:",
   "        return response.content",
-  "    if turn == max_turns:",
-  "        raise MaxTurnsExceeded(max_turns)",
-  "    messages.extend(execute_whole_batch(response))",
+  "    messages.extend(run_calls(response))",
 ];
 
-function loopFilm({ maxTurns = 3 } = {}) {
+// One task per option. The same five lines and the same two tools run each of them; only the replies differ.
+const TASKS = {
+  hello: {
+    ask: "Say hello.",
+    turns: [{ calls: [], answer: "Hello!", note: "No tool is needed, so the first reply is already the answer." }],
+  },
+  files: {
+    ask: "What do a.txt and b.txt say?",
+    turns: [
+      {
+        calls: [
+          ['read_file("a.txt")', '"milk"'],
+          ['read_file("b.txt")', '"eggs"'],
+        ],
+        note: "Neither read needs the other, so one reply asks for both. Nothing has run yet.",
+      },
+      { calls: [], answer: "milk and eggs", note: "The model read both files in the request and has nothing left to ask for." },
+    ],
+  },
+  copy: {
+    ask: "Copy notes.txt to copy.txt.",
+    turns: [
+      {
+        say: "OK.",
+        calls: [['read_file("notes.txt")', '"hi Ada"']],
+        note: "The model cannot ask for the write yet: it has not seen the text.",
+      },
+      {
+        calls: [['write_file("copy.txt", "hi Ada")', '"saved"']],
+        note: "The model read the file in the request. Only now does it know what to write.",
+      },
+      { calls: [], answer: "Copied.", note: "The model read the result of the write in the request and has nothing left to ask for." },
+    ],
+  },
+};
+
+function loopFilm({ task = "copy" } = {}) {
+  const { ask, turns } = TASKS[task];
   let requests = 0;
   let ran = 0;
   const history = [];
   const f = recorder(() => ({
-    value: `${requests} / ${maxTurns}`,
-    label: "model requests",
+    value: String(requests),
+    label: requests === 1 ? "model request" : "model requests",
     detail: `${plural(ran, "tool call")} run · ${plural(history.filter((m) => !m.pending).length, "message")} stored`,
   }));
   f.bars.history = history;
-  const turns = [
-    {
-      calls: [
-        ["add(2, 3)", 5],
-        ["add(4, 5)", 9],
-      ],
-      said: "tool_calls · add(2, 3), add(4, 5)",
-      note: "Two independent additions in one response. The model only proposes them; nothing has run yet.",
-      takeaway: "The model proposes calls; the loop runs them. Both results are recorded together, as one batch.",
-    },
-    {
-      calls: [["add(5, 9)", 14]],
-      said: "tool_calls · add(5, 9)",
-      note: "The model read 5 and 9 from the batch in its input and asks for the last addition.",
-      takeaway: "This request carries the whole first batch. The model knows 5 and 9 only because they are in history.",
-    },
-    {
-      calls: [],
-      said: 'content · "14" · no tool calls',
-      note: "A response without tool calls is the answer.",
-      takeaway: "No tool calls means an answer. Three requests ran three tool calls, in two batches.",
-    },
-  ];
 
-  f.phase("You ask", "Everything the model will know arrives in the messages the loop sends. So far that is one message.");
-  history.push(f.segment("you", "you", 1));
-  f.event("you", "Compute (2 + 3) + (4 + 5).", "Your message is the whole conversation so far.", {
-    size: "+1 msg",
-    seen: true,
-  });
+  f.phase("You ask", "The loop starts with one message: yours.");
+  history.push(f.segment("you", "user", 1));
+  f.event("you", ask, "Your message is the whole conversation so far.", { size: "+1 msg", seen: true });
 
   for (const [index, turn] of turns.entries()) {
     const n = index + 1;
-    const last = n === maxTurns && turn.calls.length > 0;
+    const done = !turn.calls.length;
     f.phase(
       `Request ${n}`,
-      last
-        ? "max_turns counts model requests. The last one allowed still asked for tools, so the loop stops before running them."
-        : turn.takeaway,
+      done
+        ? `No tool calls, so this reply is the answer. ${plural(n, "request")}, and the code never said how many.`
+        : "The reply asks for tools, so it is not the answer. The loop runs them and asks again.",
     );
     requests = n;
-    f.event("loop", `request #${n} → model · ${plural(history.length, "message")}`, `Request ${n} of at most ${maxTurns}. It sends every stored message and the add tool.`, {
+    f.event("loop", `request #${n} → model · ${plural(history.length, "message")}`, n === 1
+      ? "The request sends your message and the two tools on offer: read_file and write_file."
+      : "The same line of code as before. This time the request also carries the earlier replies and their results.", {
       line: 1,
     });
-    const reply = f.segment("model", turn.calls.length ? `calls ×${turn.calls.length}` : "answer", 1, {
-      pending: turn.calls.length > 0,
-    });
-    history.push(reply);
-    f.event("model", turn.said, turn.note, { line: 1, size: "+1 msg" });
-
-    if (!turn.calls.length) {
-      f.event("loop", 'no tool calls → return "14"', "The loop records the answer and returns it. This is the first thing you see since asking.", {
+    // A reply that asks for tools waits, with their results, until the whole batch is appended.
+    history.push(f.segment("model", done ? "answer" : `calls ×${turn.calls.length}`, 1, { pending: !done }));
+    f.event(
+      "model",
+      // One line for each part of the reply: its text, then its tool calls.
+      done
+        ? `content: "${turn.answer}"\nno tool calls`
+        : `${turn.say ? `content: "${turn.say}"\n` : ""}tool_calls: ${turn.calls.map(([call]) => call).join(", ")}`,
+      turn.note,
+      { line: 1, ...(done ? { size: "+1 msg" } : {}) },
+    );
+    // The one check, after every reply.
+    f.event(
+      "loop",
+      done ? "no tool calls → this reply is the answer" : `execute the ${turn.calls.length === 1 ? "tool" : "tools"}`,
+      `After every reply the loop asks one thing: are there tool calls? ${done ? "There are none, so it stops asking." : "There are, so it goes on."}`,
+      { line: 2 },
+    );
+    if (done) {
+      f.event("loop", `return "${turn.answer}"`, "The loop stops here. This is the first thing you see since asking.", {
         line: 3,
         seen: true,
       });
-      return { id: "loop", code: LOOP_CODE, phases: f.phases };
+      break;
     }
-    if (last) {
-      history.pop();
-      f.event("error", `turn ${n} = max_turns → MaxTurnsExceeded`, "The check comes before any call runs. The error carries the pending calls; the response is not recorded.", {
-        line: 5,
-        seen: true,
-      });
-      f.event(
-        "tool",
-        `${turn.calls.map(([call]) => call).join(", ")} · never ${turn.calls.length === 1 ? "runs" : "run"}`,
-        "Pending calls do not execute after the last allowed request.",
-        { line: 5, skipped: true },
-      );
-      f.event("session", `history keeps ${plural(history.length, "message")}`, n > 1
-        ? "Every batch completed before the limit is still in the session, so the run can be inspected or resumed."
-        : "Only your message was recorded. No tool ran.", { line: 5 });
-      return { id: "loop", code: LOOP_CODE, phases: f.phases };
-    }
-    f.event("loop", `turn ${n} < max_turns ${maxTurns} → run the calls`, "There is budget for another request, so the proposed calls run now.", {
-      line: 4,
-    });
     for (const [call, result] of turn.calls) {
       ran += 1;
       history.push(f.segment("tool", String(result), 1, { pending: true }));
-      f.event("tool", `${call} → ${result}`, "The result waits with the batch. It is not in history until the whole batch is.", {
-        line: 6,
-        size: "+1 msg",
+      f.event("tool", `${call} → ${result}`, "The program runs the function. The result waits with the reply until the whole batch is in.", {
+        line: 4,
       });
     }
     for (const message of history) delete message.pending;
-    f.event("session", `commit the batch · assistant + ${plural(turn.calls.length, "result")}`, "The response and all its results enter history together, before the next request is built.", {
-      line: 6,
-      size: `+${turn.calls.length + 1} msgs`,
-    });
+    f.event("loop", `messages.extend(run_calls(response)) · ${plural(history.length, "msg")}`,
+      "The reply and all its results enter the list together, before the next request is built.", {
+        line: 4,
+        size: `+${turn.calls.length + 1} msgs`,
+      });
   }
   return { id: "loop", code: LOOP_CODE, phases: f.phases };
 }
 
 export const film = {
   title: "One run of the agent loop",
-  subtitle: "(2 + 3) + (4 + 5), one model request at a time",
+  subtitle: "Ask, run the calls, ask again, until a reply has none",
   source: "agent/loop.py",
-  bars: [{ key: "history", label: "History the next request carries", capacity: 8, unit: "message" }],
-  controls: [{ key: "maxTurns", label: "max_turns", options: [1, 2, 3, 4].map((n) => ({ value: n, label: String(n) })) }],
-  defaults: { maxTurns: 3 },
-  intro: "Press play to watch one run, or step through it with the arrow keys. Click any event to inspect it.",
+  bars: [{ key: "history", label: "History the next request carries", capacity: 6, unit: "message" }],
+  controls: [
+    {
+      key: "task",
+      label: "task",
+      options: [
+        { value: "hello", label: "hello" },
+        { value: "files", label: "read 2 files" },
+        { value: "copy", label: "read then write" },
+      ],
+    },
+  ],
+  defaults: { task: "copy" },
+  intro: "Press play to watch one run, or step through it with the arrow keys. Then change the task and count the requests.",
   build: loopFilm,
 };

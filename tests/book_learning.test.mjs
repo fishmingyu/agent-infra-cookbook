@@ -824,28 +824,44 @@ test("component details share one box and show only the selected part", () => {
   assert.ok((box.match(/class="is-off"/g) || []).length >= 1);
 });
 
-test("the loop film runs calls only with budget left and records each batch whole", () => {
-  const run = (maxTurns) => filmEvents("loop", { maxTurns }).events;
-  const full = run(3);
-  assert.equal(full.at(-1).label, 'no tool calls → return "14"');
-  assert.equal(full.filter((e) => e.actor === "tool").length, 3);
-  assert.equal(full.at(-1).counter.value, "3 / 3");
-  // A request never carries a result that has not been committed with its batch.
-  for (const [i, e] of full.entries()) {
-    if (e.actor === "loop" && e.label.startsWith("request")) assert.ok(full[i - 1].bars.history.every((m) => !m.pending));
+test("the loop film asks again until a reply has no tool calls, however many requests that takes", () => {
+  const run = (task) => filmEvents("loop", { task }).events;
+  for (const [task, requests, calls, stored] of [
+    ["hello", 1, 0, 2],
+    ["files", 2, 2, 5],
+    ["copy", 3, 2, 6],
+  ]) {
+    const events = run(task);
+    assert.equal(events.at(-1).counter.value, String(requests), task);
+    assert.equal(events.filter((e) => e.actor === "tool").length, calls, task);
+    assert.equal(events.at(-1).bars.history.length, stored, task);
+    // The loop checks every reply: it executes the tools one asks for, and returns the first one without tool calls.
+    assert.equal(events.filter((e) => e.label.startsWith("execute the tool")).length, requests - 1, task);
+    assert.deepEqual(events.slice(-3).map((e) => e.label.split(" · ")[0].split(' "')[0]), ["content:", "no tool calls → this reply is the answer", "return"], task);
+    // The app's own steps are drawn as the grey rows the earlier lessons use.
+    for (const e of events.filter((e) => e.actor === "loop")) assert.ok(e.aside, e.label);
   }
-  const limited = run(2);
-  assert.ok(limited.some((e) => e.actor === "error" && e.label.includes("MaxTurnsExceeded")));
-  assert.deepEqual(
-    limited.filter((e) => e.skipped).map((e) => e.label),
-    ["add(5, 9) · never runs"],
-  );
-  assert.equal(limited.at(-1).bars.history.length, 4);
-  assert.ok(limited.at(-1).bars.history.every((m) => !m.pending));
-  const first = run(1);
-  assert.equal(first.filter((e) => e.actor === "tool" && !e.skipped).length, 0);
-  assert.equal(first.at(-1).bars.history.length, 1);
-  assert.deepEqual(run(4).at(-1).label, full.at(-1).label);
+  // A reply may carry text beside its calls; the loop reads only the calls.
+  const spoken = run("copy").findIndex((e) => e.label === 'content: "OK."\ntool_calls: read_file("notes.txt")');
+  assert.equal(run("copy")[spoken + 1].label, "execute the tool");
+  // One reply may ask for two calls; a call that needs an earlier result waits for the next request.
+  const labels = (task) => run(task).map((e) => e.label);
+  assert.ok(labels("files").some((label) => label.includes('read_file("a.txt"), read_file("b.txt")')));
+  const copy = labels("copy");
+  assert.ok(copy.indexOf('read_file("notes.txt") → "hi Ada"') < copy.indexOf("request #2 → model · 3 messages"));
+  assert.ok(copy.indexOf("request #2 → model · 3 messages") < copy.indexOf('tool_calls: write_file("copy.txt", "hi Ada")'));
+  // A reply and its results enter history as one batch: a request never carries a part of one.
+  for (const task of ["files", "copy"]) {
+    const events = run(task);
+    for (const [i, e] of events.entries()) {
+      if (e.label.startsWith("request #")) assert.ok(events[i - 1].bars.history.every((m) => !m.pending), `${task}: ${e.label}`);
+    }
+    for (const [i, e] of events.entries()) {
+      if (!e.label.startsWith("messages.extend")) continue;
+      assert.ok(events[i - 1].bars.history.some((m) => m.pending), `${task}: the batch waits until it is whole`);
+      assert.ok(e.bars.history.every((m) => !m.pending), `${task}: ${e.label}`);
+    }
+  }
 });
 
 test("the compaction film shrinks the request and never the stored session", () => {

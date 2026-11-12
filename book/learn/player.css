@@ -320,9 +320,11 @@
   color: var(--actor);
   font: 500 var(--text-xs) / 1.2 var(--mono);
 }
+/* A label may hold a line break, when an event carries two things. */
 .player-label {
   font: 400 var(--text-xs) / 1.45 var(--mono);
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 .player-size {
   font: 400 var(--text-xs) / 1 var(--mono);
@@ -378,12 +380,12 @@
   gap: 8px;
   margin-bottom: 6px;
 }
-/* One line: the log row beside it shows the whole label. */
+/* Each line of the label stays one line: the log row beside it shows the whole label. */
 .player-now-head code {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: pre;
   font: 500 var(--text-xs) / 1.45 var(--mono);
   color: var(--ink);
 }

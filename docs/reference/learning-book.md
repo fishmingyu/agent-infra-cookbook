@@ -395,11 +395,12 @@ the earlier four steps, 0 to 3 for Predict, Experiment, Understand and Apply. `#
 to the path. A search dialog finds questions without navigating away; Escape
 closes it. The mobile menu closes when navigating to a question.
 
-A question page is one column. Under the title, one line gives the question
-number, its route, the expected minutes and the suggested prerequisites. The
-film comes next, then the idea to keep, its two concepts and the Apply trace. After the step, "Go
+A question page is one column. The breadcrumb above the title ends with the
+question's number ("Lesson 04", "Lesson 02-b"). Under the title, one line gives its
+route, the expected minutes and the suggested prerequisites. The
+film comes next, then the idea to keep, a note where the question has one, and the Apply trace. After the step, "Go
 deeper" links the reference chapter and the Python source, the runnable
-example under the question's number ("Run example 02b"; example files keep their
+example under the question's number ("Run example 02-b"; example files keep their
 own numbers) and the question's place in the report assistant. The footer links the
 next question on the selected route. In the sidebar and the learning path a unit
 has a row of its own with the number, linked to its first part in the sidebar;

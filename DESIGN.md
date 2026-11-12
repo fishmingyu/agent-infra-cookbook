@@ -222,8 +222,9 @@ under a question's title, and a lesson that has one is a single page: the film, 
 - **Motion.** A new row fades in and a bar part grows or shrinks to its new width. A replaced bar label fades in
   at the same position. Nothing animates with reduced motion.
 
-- **Room for text.** A row's tag fits eight characters and its label should stay near 45, so it fits one line beside
-  the tag; the panel shows the label on one line and reserves three lines for the note. The counter's detail stays
+- **Room for text.** A tag a film sets fits eight characters, in a column as wide as `assistant`, and a label should
+  stay near 45, so it fits one line beside the tag; a label that carries two things, such as a reply's text and its tool calls,
+  puts each on its own line. The panel shows each line of the label on one line and reserves three lines for the note. The counter's detail stays
   on one line. `tests/book_films.test.mjs` holds these limits for every film.
 
 Each question's film is `book/learn/film-<id>.mjs`, written with `film-kit.mjs` and checked against the runtime's

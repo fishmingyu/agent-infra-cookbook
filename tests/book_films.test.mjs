@@ -52,6 +52,7 @@ for (const [id, spec] of Object.entries(films)) {
         const what = `${where}: ${event.label}`;
         assert.ok(event.actor in ACTORS, `${what}: actor ${event.actor}`);
         assert.ok(event.label && event.label.length <= 60, `${what}: label length`);
+        assert.ok(event.label.split("\n").length <= 2, `${what}: a label has two lines at most`);
         assert.ok(event.note && event.note.length <= 130, `${what}: a note fits two lines`);
         assert.ok(!event.tag || event.tag.length <= 8, `${what}: tag fits its chip`);
         assert.ok(!event.size || event.size.length <= 9, `${what}: size`);

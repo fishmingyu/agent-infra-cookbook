@@ -66,10 +66,11 @@ the controls; the reading panel explains the current event and its key point.
 1. **Watch.** The default run is the instructive one: the mechanism working as
    designed, with sizes and counts the reader can follow.
 2. **Change the condition.** One setting exposes the condition the question is
-   about, such as `max_turns` or `compact_at`. Changing it replays the run, and
-   one option shows the failure the question warns about.
-3. **Keep the idea.** Under the film, the idea to keep and two core concepts
-   name the boundary the run exposed. The sketch links to the real source; the
+   about, such as the task or `compact_at`. Changing it replays the run; where
+   the question warns about a failure, one option shows it.
+3. **Keep the idea.** Under the film, the idea to keep names the boundary the
+   run exposed. A note follows it only for something the page has not shown, such
+   as a limit the film does not play. The sketch links to the real source; the
    reference chapter and the runnable example follow under "Go deeper".
 4. **Apply.** Debug a trace: a realistic log of a different run that contains
    one line this runtime cannot produce or that breaks a contract. Later lines

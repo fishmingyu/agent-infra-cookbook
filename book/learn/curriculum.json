@@ -516,15 +516,11 @@
         "intro": "Set the model-request budget, then advance one event at a time. Try a budget of two and watch which tool call never executes.",
         "action": "Run the loop"
       },
-      "takeaway": "An agent repeatedly asks, acts, records, and asks again.",
+      "takeaway": "The program **runs the calls, sends the results back, and asks again**. It stops when the model replies **without a tool call**: that reply is the answer.",
       "concepts": [
         {
-          "title": "Tool results become the next input",
-          "text": "The runtime appends the assistant’s complete tool-call message and every tool result. The next model request receives that whole batch."
-        },
-        {
-          "title": "A request budget is not a tool budget",
-          "text": "max_turns counts model requests. If the last permitted response still asks for tools, the loop raises MaxTurnsExceeded before executing those calls."
+          "title": "A cap on requests",
+          "text": "**max_turns** caps the model requests of one run, 10 by default. At the cap the run ends with MaxTurnsExceeded. Example 04 passes it to run(): lower it and run the example again."
         }
       ],
       "code": "for turn in range(1, max_turns + 1):\n    response = ask_model(messages)\n    if not response.tool_calls:\n        return response.content\n    if turn == max_turns:\n        raise MaxTurnsExceeded(max_turns)\n    messages.extend(execute_whole_batch(response))",
@@ -532,59 +528,34 @@
       "doc": "docs/phase3-agent-loop.html",
       "example": "uv run python -m examples.04_agent_loop --offline",
       "debug": {
-        "prompt": "This run used max_turns=2. One line cannot happen in this runtime. Find the first one.",
-        "context": "Agent(max_turns=2).run('Compute (2 + 3) + (4 + 5).')",
-        "answer": 7,
+        "prompt": "You asked the app to copy notes.txt to copy.txt. It printed **hi Ada** and wrote nothing. Click the line that causes it.",
+        "context": "run(\"Copy notes.txt to copy.txt.\")",
+        "answer": 4,
         "lines": [
           {
-            "source": "loop",
-            "text": "request #1 → model · 1 message · tools: add",
-            "why": "A normal first request: the user message and the tool schema."
+            "source": "app",
+            "text": "request #1 → model · 1 message · tools: read_file, write_file",
+            "why": "A normal first request: your message and the two tool definitions."
           },
           {
-            "source": "model",
-            "text": "tool_calls: add(2,3), add(4,5)",
-            "why": "One response may propose several independent calls."
+            "source": "assistant",
+            "text": "tool_calls: read_file(\"notes.txt\")",
+            "why": "A normal reply. The model cannot write text it has not seen, so it asks for the file first."
           },
           {
-            "source": "registry",
-            "text": "add(2,3) → 5",
-            "why": "Request #1 was not the last permitted request, so its calls may run."
+            "source": "tool",
+            "text": "read_file(\"notes.txt\") → \"hi Ada\"",
+            "why": "The program ran the function the model named. The text is right. It is a tool result, though, not an answer."
           },
           {
-            "source": "registry",
-            "text": "add(4,5) → 9",
-            "why": "The second call of the same batch; both run before anything is recorded."
+            "source": "app",
+            "text": "messages += [reply, \"hi Ada\"] · 3 messages",
+            "why": "Appending the reply and its result is what the next request needs."
           },
           {
-            "source": "session",
-            "text": "add_items(batch #1) · assistant + 2 tool results",
-            "why": "Recording the whole batch before the next request is the contract."
-          },
-          {
-            "source": "loop",
-            "text": "request #2 → model · 4 messages",
-            "why": "Request #2 is still within the budget of two; it is the last one."
-          },
-          {
-            "source": "model",
-            "text": "tool_calls: add(5,9)",
-            "why": "The model may propose a call in its last permitted response. What happens next is the question."
-          },
-          {
-            "source": "registry",
-            "text": "add(5,9) → 14",
-            "why": "This is it. The runtime checks the budget before running the calls of the last permitted response: add(5,9) never runs, and MaxTurnsExceeded is raised right after line 07."
-          },
-          {
-            "source": "session",
-            "text": "add_items(batch #2) · assistant + 1 tool result",
-            "why": "A consequence of line 08. Find the first line that cannot happen."
-          },
-          {
-            "source": "loop",
-            "text": "raise MaxTurnsExceeded(2)",
-            "why": "Raising is right; its position is not. In the real run it follows line 07 directly."
+            "source": "app",
+            "text": "return messages[-1][\"content\"]",
+            "why": "This is it. The last message is a tool result. The reply had a tool call, so the app has to send the result back and ask again; only a reply without tool calls is the answer."
           }
         ]
       },
@@ -593,10 +564,11 @@
         "The runtime checks the last-turn limit before executing the tool calls in that response."
       ],
       "recall": {
-        "prompt": "Explain why this strategy needs three model requests but executes three tool calls in two batches.",
+        "prompt": "Explain why copying notes.txt to copy.txt takes three model requests.",
         "rubric": [
-          "Two independent additions share the first model response.",
-          "A later request reads their results; a final request answers."
+          "The first reply asks for read_file, because the model has not seen the text.",
+          "The second request carries the file's text, and the model asks for write_file with it.",
+          "The third reply has no tool call, so the loop returns it."
         ]
       },
       "path": "core",
