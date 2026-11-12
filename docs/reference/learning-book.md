@@ -480,6 +480,15 @@ styling and legend and uses unique ids for patterns and markers. A larger dialog
 supports zoom and panning; mobile viewports preserve topology through internal
 scrolling.
 
+Zoom percentages use the diagram's actual fitted width, independent of its SVG viewBox. Opening a dialog and
+selecting Fit each capture that baseline; the next 125% action enlarges it by one quarter. After resizing, Fit
+captures the new available width. The optional browser regression checks the home map at phone and wide desktop
+sizes, including resize, panning, Escape and focus return:
+
+```bash
+node scripts/check_diagram_zoom.mjs --url http://127.0.0.1:3000/ --playwright /path/to/playwright-core --browser /path/to/chromium
+```
+
 Browser storage uses `agent-lab-progress-v1` for completed lesson ids, whether
 each trace was debugged on the first click (`firstTry`), the last visited lesson
 and optional self-explanation notes, and `agent-lab-theme-v1` for the theme.
