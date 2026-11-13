@@ -125,7 +125,7 @@ test("the eval film leaves errors out of the denominator and scores budget exhau
     assert.equal(e.bars.scored.length, settled - errors, e.label);
   }
   // Every trial starts from an empty session of its own.
-  assert.equal(api.filter((e) => e.label.startsWith("JSONSession() · empty")).length, 4);
+  assert.equal(api.filter((e) => e.label.startsWith("new session · empty")).length, 4);
   // The connection error moves neither count of the pass rate.
   const error = api.findIndex((e) => e.label === 'outcome = "error" · not scored');
   assert.equal(api[error].counter.value, api[error - 1].counter.value);

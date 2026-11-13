@@ -77,7 +77,7 @@ function toolsFilm({ call = "valid" } = {}) {
       line: 3,
     });
     f.event("tool", "add(a=2, b=3) · never runs", "No Python function ran. Valid JSON was never a receipt.", { skipped: true, line: 7 });
-    f.event("error", "add_items([reply]) → unfinished tool calls", 'JSONSession refuses the reply: "session ends with unfinished tool calls". Every call needs its result.', {
+    f.event("error", "add_items([reply]) → unfinished tool calls", 'The session refuses the reply: "session ends with unfinished tool calls". Every call needs its result.', {
       tag: "session",
       line: 3,
     });

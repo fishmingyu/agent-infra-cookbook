@@ -1027,18 +1027,18 @@
         "intro": "Run the same three requests with no session, with a session that is never saved, and with one saved to a file. Inspect what each request carries.",
         "action": "Run all three"
       },
-      "takeaway": "A **session** holds the conversation **between runs**. Saved to disk, it also **outlives the process**: a new one loads it and goes on.",
+      "takeaway": "A **session** holds the conversation **between runs**. It is a file, so it also **outlives the process**: a new one opens it and goes on.",
       "concepts": [
         {
           "title": "A run keeps nothing by itself",
           "text": "agent.run() is the loop from lesson 4. Once it returns, its messages are gone. Given a session, it reads the earlier messages from it and adds the new ones."
         },
         {
-          "title": "Two ways to reach the disk",
-          "text": "A JSONSession is a list in the process until the app calls save(path). A SQLiteSession writes each addition to its file as it happens, so there is no save() to forget. The next lesson shows when that difference matters."
+          "title": "A session is a file",
+          "text": "The session writes each addition to its file as it happens, so nothing has to be saved before the app closes. A new process opens the same file with the same id and finds the messages. One file can hold several conversations, each under its own id."
         }
       ],
-      "code": "session = JSONSession()\nagent.run(\"Compute 2 + 3.\", session=session)\nagent.run(\"Add 3 to that.\", session=session)\nsession.save(\"chat.json\")\n# A new process starts.\nsession = JSONSession.load(\"chat.json\")\nagent.run(\"Double it.\", session=session)",
+      "code": "session = SQLiteSession(\"chat.db\", \"chat-1\")\nagent.run(\"Compute 2 + 3.\", session=session)\nagent.run(\"Add 3 to that.\", session=session)\n# A new process starts.\nsession = SQLiteSession(\"chat.db\", \"chat-1\")\nagent.run(\"Double it.\", session=session)",
       "source": "agent/context/session.py",
       "doc": "docs/phase4-context.html",
       "example": "uv run python -m examples.06_session --offline",
@@ -1050,7 +1050,7 @@
         "prompt": "Explain where a conversation lives between two runs, and what it takes to continue it after a restart.",
         "rubric": [
           "A run keeps nothing by itself; a session passed to it holds the messages between runs.",
-          "A session outlives the process only if it was written to disk, and the new process must load it."
+          "A session is a file, so it outlives the process; the new process opens the same file and id to continue."
         ]
       },
       "path": "core",
@@ -1150,7 +1150,7 @@
       "concepts": [
         {
           "title": "The effect and the record are different things",
-          "text": "The tool’s file write can succeed even when conversation storage is lost. The runtime records a batch, the assistant message with its tool calls together with their results, only after the calls have run. SQLite commits each batch as it is added; a JSONSession writes when save(path) is called."
+          "text": "The tool’s file write can succeed even when conversation storage is lost. The runtime records a batch, the assistant message with its tool calls together with their results, only after the calls have run. The session commits each batch as it is added."
         },
         {
           "title": "Resume does not replay stored calls",
@@ -1189,7 +1189,7 @@
           {
             "source": "session",
             "text": "SET msg:2 assistant(c1) · committed",
-            "why": "This is it. add_items() must store a batch completely or not at all. Writing it message by message commits a call without its result. SQLiteSession uses one transaction, and the built-in sessions reject a batch with an unanswered call."
+            "why": "This is it. add_items() must store a batch completely or not at all. Writing it message by message commits a call without its result. The built-in session uses one transaction, and it rejects a batch with an unanswered call."
           },
           {
             "source": "process",
