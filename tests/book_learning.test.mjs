@@ -919,7 +919,7 @@ test("the compaction film shrinks the request and never the stored session", () 
     assert.ok(sum(event.bars.stored) >= stored, event.label);
     stored = sum(event.bars.stored);
   }
-  const at = on.events.findIndex((e) => e.label === "check 1240 ≥ 960");
+  const at = on.events.findIndex((e) => e.label === "check 1080 ≥ 960");
   assert.ok(at > 0);
   assert.ok(on.events.slice(at).some((e) => e.label.startsWith("add_items([{\"role\": \"compaction\"")));
   // Whatever is sent fits: a passing check is below the threshold, and every send is within the window.
@@ -927,11 +927,13 @@ test("the compaction film shrinks the request and never the stored session", () 
     assert.ok(sum(event.bars.request) < 960, event.label);
   }
   for (const event of on.events.filter((e) => e.label.startsWith("send"))) assert.ok(sum(event.bars.request) <= 1200);
-  assert.equal(sum(on.events.at(-1).bars.request), 950);
+  // After compaction the request is well below the threshold again, not at it.
+  assert.equal(sum(on.events.at(-1).bars.request), 750);
   assert.equal(on.events.at(-1).bars.request.at(-1).actor, "reserve");
   const off = filmEvents("compaction", { compact: false });
   assert.equal(off.threshold, null);
   assert.ok(off.events.at(-1).label.includes("ContextLimitExceeded"));
+  assert.ok(sum(off.events.at(-1).bars.request) > 1200);
   assert.equal(off.events.at(-1).counter.over, true);
   assert.ok(!off.events.some((e) => e.label.startsWith("add_items([{\"role\": \"compaction\"")));
 });

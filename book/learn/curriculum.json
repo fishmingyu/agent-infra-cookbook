@@ -1298,25 +1298,6 @@
       "source": "agent/context/compaction.py",
       "doc": "docs/phase4-context.html",
       "example": "uv run python -m examples.07_observe",
-      "debug": {
-        "type": "choice",
-        "prompt": "After compaction the request carries 650 units: the system prompt, the tool schemas, the summary and turn 2. The window holds 1,200. **max_tokens is raised from 200 to 600.** Does the request fit?",
-        "answer": 2,
-        "options": [
-          {
-            "text": "Yes: 650 units are sent, well below 1,200",
-            "why": "The reply needs room too. max_tokens is counted together with what is sent, so the request takes 1,250 units."
-          },
-          {
-            "text": "Yes: max_tokens caps the reply, it is not part of the request",
-            "why": "The reply is written into the same window. The size check counts the room it may need together with what is sent."
-          },
-          {
-            "text": "No: 650 + 600 = 1,250 units",
-            "why": "This is it. The size check adds max_tokens to what is sent, so a request is ready only when its reply has room too."
-          }
-        ]
-      },
       "hints": [
         "Compare the whole request with the window, not just the history.",
         "Storing fewer messages is different from sending fewer messages."

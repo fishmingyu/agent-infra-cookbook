@@ -1,12 +1,12 @@
 import { recorder } from "./film-kit.mjs";
 
 const COMPACTION_CODE = [
-  "size = estimate(view) + tools + max_tokens",
+  "size = estimate(view) + tools + max_output_tokens",
   "if compact_at and size >= compact_at * window:",
   "    summary = summarize(older_turns(view))",
   "    session.add_items([marker(summary, keep=3)])",
   "    view = model_view(session)  # summary + recent",
-  "response = send(view, max_tokens)",
+  "response = send(view, max_output_tokens)",
 ];
 
 function compactionFilm({ compact = true } = {}) {
@@ -47,8 +47,8 @@ function compactionFilm({ compact = true } = {}) {
     size: "+120",
     line: 0,
   });
-  request.push(f.segment("reserve", "max_tokens", 200));
-  f.event("runtime", "reserve max_tokens = 200", "The reply needs room too. The estimate counts the output cap, not only the input.", {
+  request.push(f.segment("reserve", "max output", 200));
+  f.event("runtime", "reserve max output tokens = 200", "The reply needs room too. The size counts the most the model may write, not only what is sent.", {
     size: "+200",
     line: 0,
   });
@@ -59,8 +59,8 @@ function compactionFilm({ compact = true } = {}) {
   check("Below the threshold, so the request goes out as it is.");
   say("model", "call", 30);
   f.event("model", 'read_file("q3.csv")', "The model asks for the file.", { size: "+30" });
-  say("tool", "q3.csv", 300);
-  f.event("tool", "q3.csv · 48 rows", "The rows come back as a tool result, and every later request carries them.", { size: "+300" });
+  say("tool", "q3.csv", 340);
+  f.event("tool", "q3.csv · 51 rows", "The rows come back as a tool result, and every later request carries them.", { size: "+340" });
   check("Still below. The model gets the rows.");
   say("model", "reply", 110);
   f.event("model", "Q3 spend was $18,240; travel led.", "The answer you see, also kept in history.", { size: "+110", seen: true });
@@ -68,16 +68,21 @@ function compactionFilm({ compact = true } = {}) {
   f.phase("Turn 2", "Each turn adds to every later request. The next file read pushes the request past the threshold.");
   say("you", "user", 30);
   f.event("you", "Compare it with Q2.", "A short question, but the request already carries all of turn 1.", { size: "+30", seen: true });
-  check("Close to the threshold, but still below it.");
+  check("Closer to the threshold, but still below it.");
   say("model", "call", 30);
   f.event("model", 'read_file("q2.csv")', "Another file read.", { size: "+30" });
-  say("tool", "q2.csv", 320);
-  f.event("tool", "q2.csv · 52 rows", "With these rows the next request no longer leaves room for the reply.", { size: "+320" });
+  say("tool", "q2.csv", 120);
+  f.event("tool", "q2.csv · 18 rows", "A small file, but with turn 1 still in the request it crosses the threshold.", { size: "+120" });
 
   if (!compact) {
-    f.phase("Nothing shrinks", "Without compact_at nothing shrinks the view. The provider refuses, and the session still holds every message.");
-    f.event("loop", `send ${total()} units · window ${window}`, "No threshold is set, so the runtime sends the request as it stands.", { line: 5 });
-    f.event("error", "context length exceeded → ContextLimitExceeded", "The input plus max_tokens is larger than the window. The provider refuses the whole request.", {
+    f.phase("Nothing shrinks", "Without compact_at nothing shrinks the view. It grows with every turn until the provider refuses it.");
+    f.event("loop", `send ${total()} units · window ${window}`, "No threshold is set, so the runtime sends the request as it stands. This one still fits.", { line: 5 });
+    say("model", "reply", 100);
+    f.event("model", "Q3 is up 6% on Q2; travel drove it.", "The answer you see. The request keeps both turns.", { size: "+100", seen: true });
+    say("you", "user", 30);
+    f.event("you", "Which category grew most?", "One more short question.", { size: "+30", seen: true });
+    f.event("loop", `send ${total()} units · window ${window}`, "Nothing was removed, so the request is now larger than the window.", { line: 5 });
+    f.event("error", "context length exceeded → ContextLimitExceeded", "The input plus the max output tokens is larger than the window. The provider refuses the whole request.", {
       seen: true,
     });
     return { id: "compaction", code: COMPACTION_CODE, phases: f.phases, threshold: null };
@@ -98,7 +103,7 @@ function compactionFilm({ compact = true } = {}) {
     line: 4,
     size: `−${older.reduce((sum, s) => sum + s.size, 0) - 90}`,
   });
-  check("Room for the reply again.");
+  check("Well below the threshold again, with room for more turns.");
   f.event("loop", `send ${total()} units`, "The smaller request goes out.", { line: 5 });
   say("model", "reply", 100);
   f.event("model", "Q3 is up 6% on Q2; travel drove it.", "The answer you see. You never notice the summary.", { size: "+100", seen: true });
