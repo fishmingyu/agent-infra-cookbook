@@ -39,8 +39,9 @@ explicit resource ownership and cleanup. No generic external rollback is promise
 ## Verification
 
 See [the implementation](../../agent/ext/retrieval.py),
-[offline example](../../examples/19_retrieval.py),
-and [browser mechanism models](../../book/learn/expanded-models.mjs).
-The authored [figures](../../book/learn/expanded-figures.mjs) use the same selected
-conditions while preserving topology. Tests check source links, predictions,
-debugging feedback and geometry as well as the Python behavioral contracts.
+[offline example](../../examples/19_retrieval.py), the
+[document search example](../../examples/49_documents.py),
+and the browser lesson's [film](../../book/learn/film-retrieval.mjs) and
+[lab model](../../book/learn/labs.mjs), which show document search.
+Its [figure](../../book/learn/engineering.mjs) uses the same two conditions. Tests check source
+links, predictions and geometry as well as the Python behavioral contracts.

@@ -1,19 +1,17 @@
-"""Phase 6, offline: hooks shape each request from the run's context, and guard and rewrite tool calls.
+"""Phase 6, offline: one hook at the three places the loop calls it.
 
-One agent serves a viewer and an editor. A hook writes the system prompt for the
-person, offers an editor both tools and a viewer only read_file, and reminds the
-model of the files attached to this run without storing the reminder. Another
-refuses writes outside drafts/ and masks keys in tool results. Scripted replies
-stand in for the model and print what each request offered.
+Guard adds today's date to each request without storing it, refuses a write
+outside drafts/ before it runs, and keeps a log of every call and whether it
+ran. The same task then runs with no hook. Scripted replies stand in for the
+model and print the system prompt each request carried.
 """
 
 from dataclasses import replace
 import json
-import re
 
-from agent import Agent, Hook, JSONSession, ScriptedClient, Tool, run_context
+from agent import Agent, Hook, JSONSession, ScriptedClient, Tool
 
-FILES = {"drafts/plan.md": "Ship on Friday.", "config.env": "API_KEY=sk-live-1234"}
+FILES = {}
 
 
 def read_file(path: str) -> str:
@@ -22,7 +20,7 @@ def read_file(path: str) -> str:
 
 def write_file(path: str, text: str) -> str:
     FILES[path] = text
-    return f"wrote {path} for {run_context()['name']}"  # a tool reads the run's context too
+    return f"wrote {path}"
 
 
 PATH = {"path": {"type": "string"}}
@@ -31,19 +29,14 @@ TOOLS = [Tool("read_file", "Read a file", {"type": "object", "properties": PATH,
                                              "required": ["path", "text"]}, write_file)]
 
 
-class ForThePerson(Hook):
-    """What the model sees depends on who it works for; nothing here is stored."""
+class Guard(Hook):
+    """Add the date to each request, refuse writes outside drafts/, and log every call."""
+
+    def __init__(self):
+        self.log = []
 
     def before_request(self, request):
-        person = request.context
-        tools = request.tools if person["role"] == "editor" else request.tools.only(["read_file"])
-        system = f"{request.system} You help {person['name']}, whose role is {person['role']}."
-        attached = {"role": "user", "content": f"(Attached: {', '.join(person['attached'])})"}
-        return replace(request, system=system, tools=tools, messages=[*request.messages, attached])
-
-
-class Guard(Hook):
-    """Refuse writes outside drafts/, and keep keys out of the conversation."""
+        return replace(request, system=f"{request.system} Today is Friday.")  # for this request; never stored
 
     def before_tool(self, name, arguments, request):
         path = arguments.get("path")  # the model's value, not yet checked against the schema
@@ -52,33 +45,33 @@ class Guard(Hook):
         return None
 
     def after_tool(self, call, message, request):
-        return {**message, "content": re.sub(r"sk-[\w-]+", "[key masked]", message["content"])}
+        ran = request.run.audit[-1]["ran"]  # the loop's record of this call
+        self.log.append(f"{call['function']['name']} {'ran' if ran else 'refused'}")
+        return message
 
 
 def model(messages, tools=(), **params):
-    offered = [tool["function"]["name"] for tool in tools]
-    print(f"  request: tools {offered}, system {messages[0]['content']!r}, last {messages[-1]['content']!r}")
-    if messages[-2]["role"] == "tool":  # the results are back; the reminder comes after them
+    print(f"  request: system {messages[0]['content']!r}")
+    if messages[-1]["role"] == "tool":  # the results are back
         message = {"role": "assistant", "content": " | ".join(m["content"] for m in messages if m["role"] == "tool")}
     else:
-        calls = [("read_file", {"path": "config.env"})]
-        if "write_file" in offered:
-            calls += [("write_file", {"path": "config.env", "text": "API_KEY="}),
-                      ("write_file", {"path": "drafts/plan.md", "text": "Ship on Monday."})]
+        calls = [{"path": "config.env", "text": "API_KEY="}, {"path": "drafts/plan.md", "text": "Ship on Monday."}]
         message = {"role": "assistant", "content": None, "tool_calls": [
-            {"id": f"call-{i}", "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)}}
-            for i, (name, arguments) in enumerate(calls)]}
+            {"id": f"call-{i}", "type": "function", "function": {"name": "write_file", "arguments": json.dumps(arguments)}}
+            for i, arguments in enumerate(calls)]}
     finish = "tool_calls" if message.get("tool_calls") else "stop"
     return json.dumps({"model": "offline", "choices": [{"message": message, "finish_reason": finish}]})
 
 
-agent = Agent(model="offline", client=ScriptedClient(model), tools=TOOLS, system_prompt="You manage files.",
-              hooks=[ForThePerson(), Guard()], compact_at=None)
-for person in ({"name": "Ada", "role": "viewer", "attached": ["notes.txt"]},
-               {"name": "Bo", "role": "editor", "attached": ["plan.md", "todo.md"]}):
-    print(f"{person['name']}, {person['role']}:")
+for hooks in ([Guard()], []):
+    FILES.clear()
+    FILES.update({"drafts/plan.md": "Ship on Friday.", "config.env": "API_KEY=sk-live-1234"})
+    print("hooks=[Guard()]:" if hooks else "hooks=[]:")
+    agent = Agent(model="offline", client=ScriptedClient(model), tools=TOOLS, system_prompt="You manage files.",
+                  hooks=hooks, compact_at=None)
     session = JSONSession()
-    result = agent.run("Check the config, then move the plan to Monday.", session=session, context=person)
+    result = agent.run("Check the config, then move the plan to Monday.", session=session)
     print("  answer:", result.content)
     print("  stored:", [item["role"] for item in session.get_items()])
-print("files:", FILES)
+    print("  log:", hooks[0].log if hooks else "no hook")
+    print("  files:", FILES)

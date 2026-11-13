@@ -272,16 +272,17 @@ def test_mcp_example_calls_a_real_server_and_asks_for_the_tool_that_is_not_read_
     assert capsys.readouterr().out == MCP_OUTPUT
 
 
-def test_context_example_shapes_requests_per_person_and_stores_none_of_it(monkeypatch, capsys):
+def test_context_example_runs_a_hook_at_three_places_and_stores_none_of_its_request_line(monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["examples.12_context"])
     runpy.run_module("examples.12_context", run_name="__main__")
-    out = capsys.readouterr().out
-    assert "tools ['read_file'], system 'You manage files. You help Ada, whose role is viewer.'" in out
-    assert "tools ['read_file', 'write_file']" in out and "last '(Attached: plan.md, todo.md)'" in out
-    assert "only files under drafts/ may be written" in out and "wrote drafts/plan.md for Bo" in out
-    assert "sk-live" not in out.split("files:")[0]  # masked before the model saw it
-    assert "stored: ['user', 'assistant', 'tool', 'assistant']" in out  # no reminder stored
-    assert "'config.env': 'API_KEY=sk-live-1234'" in out  # the refused write did not run
+    guarded, plain = capsys.readouterr().out.split("hooks=[]:")
+    assert guarded.count("request: system 'You manage files. Today is Friday.'") == 2  # added again for each request
+    assert "only files under drafts/ may be written" in guarded and "wrote drafts/plan.md" in guarded
+    assert "log: ['write_file refused', 'write_file ran']" in guarded
+    assert "stored: ['user', 'assistant', 'tool', 'tool', 'assistant']" in guarded  # messages only, no date line
+    assert "'config.env': 'API_KEY=sk-live-1234'" in guarded  # the refused write did not run
+    assert plain.count("request: system 'You manage files.'") == 2 and "Friday" not in plain.split("files:")[0]
+    assert "wrote config.env | wrote drafts/plan.md" in plain and "'config.env': 'API_KEY='" in plain
 
 
 def test_output_example_sends_back_answers_until_one_matches(monkeypatch, capsys):
@@ -293,12 +294,15 @@ def test_output_example_sends_back_answers_until_one_matches(monkeypatch, capsys
     assert "model turns: 3" in out
 
 
-def test_memory_example_shows_a_saved_fact_in_later_conversations_of_its_scope(monkeypatch, capsys):
+def test_memory_example_shows_a_saved_fact_in_the_next_conversation_until_it_is_forgotten(monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["examples.14_memory"])
     runpy.run_module("examples.14_memory", run_name="__main__")
-    ada, bo = capsys.readouterr().out.split("bo: ")
-    assert ada.split("ada: What is")[1].count("[1] Ada prefers answers in one sentence.") == 1
-    assert "[1]" not in bo.split("file:")[0] and '"ada": [' in bo
+    saved, used, forgotten, after = capsys.readouterr().out.split("you: ")[1:]
+    assert saved.index("approve remember? yes") < saved.index("[1] The user prefers answers in one sentence.")
+    assert used.count("[1] The user prefers answers in one sentence.") == 1  # a new session, and the fact is there
+    assert forgotten.count("[1]") == 1  # listed until forget ran, then gone from the next request
+    assert "[1]" not in after.split("file:")[0]
+    assert '"default": []' in after and '"next_id": 2' in after  # the id is not given out again
 
 
 def test_async_tools_example_fetches_before_html_and_waits_for_send_inputs(capsys):
@@ -486,3 +490,17 @@ def test_request_pipeline_routes_discovers_and_restores_the_owned_state(capsys):
         'models: small, large\noffered first: find_tools, read_skill\n'
         'offered next: read_calendar, find_tools, read_skill\ndispatched trace records: 2\n'
         'restored tools: read_calendar\nconfiguration reaches provider: False\nanswer: Monday at ten\n')
+
+
+def test_documents_example_answers_from_the_best_passage_and_names_it(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["examples.49_documents"])
+    runpy.run_module("examples.49_documents", run_name="__main__")
+    assert capsys.readouterr().out == (
+        "handbook: 4 passages saved\n"
+        "you: How many days of paid leave do staff get?\n"
+        "  request: 2 messages, tools ['search_knowledge']\n"
+        "  request: 4 messages, tools ['search_knowledge']\n"
+        "  found: handbook.md:3-4 · score 3.52 · Full-time staff get 20 days of paid leave a year.\n"
+        "  found: handbook.md:6 · score 2.80 · Part-time staff get paid leave in proportion to their hours.\n"
+        "  answer: Full-time staff get 20 days of paid leave a year. (handbook.md:3-4)\n"
+    )
