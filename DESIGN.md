@@ -199,7 +199,7 @@ in the configuration column. Status uses text as well as semantic colour.
 
 - **Buttons:** one primary per view, `button-primary`. Hover changes the background and never moves the button.
 - **Step tabs:** four equal columns, sticky under the header. On a phone each number stacks over its name.
-- **Sidebar:** a contents list. The current link is `accent-pale`; a plain number marks position and a drawn plus marks
+- **Sidebar:** a contents list. The current link is `accent-pale`; a plain number marks position and a drawn diamond marks
   an optional question. A unit's row carries the number in `ink`; its parts sit one step in and carry a letter.
 - **Panels:** an experiment is one outlined panel, with its sections divided by rules. Never an outlined card inside it.
 - **Films:** a lesson's run, played event by event in one box. See "Films" below.
