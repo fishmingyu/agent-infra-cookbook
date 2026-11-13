@@ -527,6 +527,14 @@
   }
 }
 
+/* A film's code line may have 52 characters. Below a wide screen the log and the panel share the width, which
+   gives such a line more room. The code keeps its size; where a line is still too long, the code scrolls sideways. */
+@media (min-width: 721px) and (max-width: 1463px) {
+  .player-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
 /* A phone stacks the log over the panel; both keep a fixed height. */
 @media (max-width: 720px) {
   .player,

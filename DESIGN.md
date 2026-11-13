@@ -222,6 +222,9 @@ under a question's title, and a lesson that has one is a single page: the film, 
 - **The line that ran.** The panel shows the lesson's code with the current line highlighted, then what the event did,
   then the point of its phase. System prompt instead shows the current request snapshot, with its current rule
   and messages, and distinguishes the next request preview from a sent request.
+- **Code that fits.** A film's code line has at most 52 characters. On a wide screen the log is a little wider than
+  the panel. Below 1464px the two share the width, so the longest line fits without scrolling sideways down to a
+  1356px window. The code keeps one size: on a narrower window a long line scrolls sideways inside the panel.
 - **One setting.** A film exposes the one condition the lesson is about, as a segmented control. Changing it plays the
   run again. System prompt keeps the corresponding phase and step so its two rules can be compared in place.
 - **Motion.** A new row fades in and a bar part grows or shrinks to its new width. A replaced bar label fades in
