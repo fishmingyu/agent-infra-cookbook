@@ -1,9 +1,9 @@
-// The first lesson's model: a script, not a provider. It answers each preset message with a reply written in
+// The book's model for the first and the streaming lessons: a script, not a provider. It answers each preset message with a reply written in
 // advance, shaped by the request's own fields as a provider would shape it: the system prompt, JSON mode, the
 // offered tools, stop sequences and max_tokens. A token here is one word with the space after it, so the counts
 // are simple to check by eye. Nothing leaves the page.
 
-// Milliseconds between two stream chunks, and the words each chunk carries.
+// Milliseconds between two stream chunks by default, and the words each chunk carries.
 const PACE = 140;
 const WORDS = 2;
 
@@ -16,6 +16,8 @@ const REPLIES = {
     short: "An HTTP request is a message a client sends to a server, naming a method, a path, headers and an optional body.",
   },
   add: { text: "2 + 3 = 5.", short: "5.", call: { name: "add", arguments: '{"a": 2, "b": 3}' } },
+  // The streaming lesson's reply says something before its call, so text and arguments arrive in one stream.
+  compute: { text: "Let me add those.", short: "Let me add those.", say: true, call: { name: "add", arguments: '{"a": 2, "b": 3}' } },
   json: {
     text: 'Here is the object:\n\n{"country": "France", "capital": "Paris"}',
     short: 'Here is the object: {"country": "France", "capital": "Paris"}',
@@ -30,6 +32,9 @@ export const MESSAGES = [
   { id: "json", text: "Return a JSON object with the name and capital of France." },
 ];
 
+// Messages the script answers that the first lesson does not offer: the streaming lesson's.
+const OTHER = [{ id: "compute", text: "Compute 2 + 3." }];
+
 /** The headers the page shows. The key is a placeholder: this page never holds one. */
 export const HEADERS = { "Content-Type": "application/json", Authorization: "Bearer <your API key>" };
 
@@ -43,12 +48,14 @@ const words = (value) => tokens(typeof value === "string" ? value : JSON.stringi
  */
 export function scriptedReply(body) {
   const user = body.messages.at(-1).content;
-  const reply = REPLIES[MESSAGES.find((m) => m.text === user)?.id ?? "http"];
+  const known = [...MESSAGES, ...OTHER].find((m) => m.text === user);
+  if (!known) throw new Error(`The scripted model has no reply for ${JSON.stringify(user)}.`);
+  const reply = REPLIES[known.id];
   const oneSentence = body.messages.some((m) => m.role === "system");
   const offered = (body.tools || []).some((tool) => tool.function?.name === reply.call?.name);
   let content = body.response_format && reply.json ? reply.json : oneSentence ? reply.short : reply.text;
   let call = offered ? reply.call : null;
-  if (call) content = "";
+  if (call && !reply.say) content = "";
   let finish = call ? "tool_calls" : "stop";
   for (const stop of body.stop || []) {
     const at = content.indexOf(stop);
@@ -74,25 +81,26 @@ const id = "chatcmpl-scripted";
 
 /**
  * What the page receives for one send, in order, as [milliseconds to wait, event]: the request it would dispatch,
- * then either the stream's lines or one JSON body, the HTTP outcome and the end. The same events the panel of the
- * streaming lesson replays.
+ * then either the stream's lines or one JSON body, the HTTP outcome and the end. `pace` is the wait before each
+ * stream line; a whole body arrives when the same reply streamed would have finished.
  */
-export function scriptedEvents(body) {
+export function scriptedEvents(body, { pace = PACE } = {}) {
   const { content, call, finish, usage } = scriptedReply(body);
   const events = [[0, { type: "request", method: "POST", url: "/chat/completions", body, headers: HEADERS }]];
   if (!body.stream) {
-    const message = { role: "assistant", content: call ? null : content,
+    const message = { role: "assistant", content: call && !content ? null : content,
       ...(call ? { tool_calls: [{ id: "call_1", type: "function", function: call }] } : {}) };
     const data = { id, object: "chat.completion", model: body.model, choices: [{ index: 0, message, finish_reason: finish }], usage };
-    const pause = PACE * (2 + Math.ceil(usage.completion_tokens / WORDS));
+    const streamed = scriptedEvents({ ...body, stream: true, stream_options: { include_usage: true } }, { pace });
+    const pause = streamed.reduce((sum, [wait]) => sum + wait, 0);
     return [...events, [pause, { type: "raw", text: JSON.stringify(data) }], [0, { type: "http", status: 200, outcome: "complete" }],
       [0, { type: "done" }]];
   }
   const chunk = (delta, finishReason = null) => ({ id, object: "chat.completion.chunk", model: body.model,
     choices: [{ index: 0, delta, finish_reason: finishReason }] });
-  const sse = (data) => [[PACE, { type: "sse", text: `data: ${typeof data === "string" ? data : JSON.stringify(data)}` }],
+  const sse = (data) => [[pace, { type: "sse", text: `data: ${typeof data === "string" ? data : JSON.stringify(data)}` }],
     [0, { type: "sse", text: "" }]];
-  events.push([PACE, { type: "http", status: 200, outcome: "streaming" }], ...sse(chunk({ role: "assistant", content: "" })));
+  events.push([pace, { type: "http", status: 200, outcome: "streaming" }], ...sse(chunk({ role: "assistant", content: "" })));
   const text = tokens(content);
   for (let at = 0; at < text.length; at += WORDS) events.push(...sse(chunk({ content: text.slice(at, at + WORDS).join("") })));
   if (call) {

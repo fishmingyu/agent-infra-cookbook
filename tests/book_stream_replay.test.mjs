@@ -72,5 +72,5 @@ test("the request and the panel are the first lesson's, with the stream switch",
   for (const view of ["request", "raw", "events"]) assert.ok(markup.includes(`data-view="${view}"`), view);
   assert.ok(markup.includes('id="answer"') && markup.includes('role="switch"'));
   assert.ok(!markup.includes("player-chip"), "the panel has no actor chips");
-  assert.ok(markup.includes("No request leaves this page."));
+  assert.ok(markup.includes("no request leaves this page."));
 });

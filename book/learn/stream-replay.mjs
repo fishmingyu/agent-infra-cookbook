@@ -1,57 +1,21 @@
-// The streaming lesson: the first lesson's response panel, fed by a recorded response instead of a provider.
-// Nothing leaves the page. Send replays the lines below at a pace slow enough to read, so the reader sees the
+// The streaming lesson: the first lesson's response panel, answered by the book's scripted model.
+// Nothing leaves the page. Send plays the reply at a pace slow enough to read, so the reader sees the
 // message the app has assembled grow beside the lines it arrived as.
 import { highlightJSON } from "./highlight.mjs";
 import { acceptResponse, emptyResult, initial, readSSE, requestDraft } from "./request-model.mjs";
+import { scriptedEvents } from "./scripted-model.mjs";
 
-// Milliseconds between two chunks: slower than a provider, so each one can be read as it lands.
+// Milliseconds between two chunks: slower than the first lesson, so each one can be read as it lands.
 const PACE = 800;
-const USAGE = { prompt_tokens: 62, completion_tokens: 21, total_tokens: 83 };
-const chunk = (delta, finish = null) => ({ choices: [{ index: 0, delta, finish_reason: finish }] });
-const call = (fields) => ({ tool_calls: [{ index: 0, ...fields }] });
-// One response to "Compute 2 + 3." with the add tool on offer, as stream chunks.
-const CHUNKS = [
-  chunk({ role: "assistant", content: "" }),
-  chunk({ content: "Let me add " }),
-  chunk({ content: "those." }),
-  chunk(call({ id: "call_1", type: "function", function: { name: "add", arguments: "" } })),
-  chunk(call({ function: { arguments: '{"a": 2,' } })),
-  chunk(call({ function: { arguments: ' "b": 3}' } })),
-  chunk({}, "tool_calls"),
-  { choices: [], usage: USAGE },
-];
-// The same response as one body, for a request without a stream.
-const BODY = {
-  choices: [
-    {
-      index: 0,
-      message: {
-        role: "assistant",
-        content: "Let me add those.",
-        tool_calls: [{ id: "call_1", type: "function", function: { name: "add", arguments: '{"a": 2, "b": 3}' } }],
-      },
-      finish_reason: "tool_calls",
-    },
-  ],
-  usage: USAGE,
-};
 
 /** The request this lesson shows: the first lesson's body, with the add tool and the stream switch as set. */
 export function replayRequest(stream) {
   return requestDraft({ ...initial, model: "your-model", message: "Compute 2 + 3.", toolsOn: true, stream });
 }
 
-/** What the page receives, in order, as [milliseconds to wait, event]: the events the first lesson's panel reads. */
+/** What the page receives, in order, as [milliseconds to wait, event]: the scripted model's events for that request. */
 export function replay(stream) {
-  const events = [[0, { type: "request", method: "POST", url: "/chat/completions" }]];
-  if (stream) {
-    events.push([PACE, { type: "http", status: 200 }]);
-    for (const data of CHUNKS) events.push([PACE, { type: "sse", text: `data: ${JSON.stringify(data)}` }], [0, { type: "sse", text: "" }]);
-    events.push([PACE / 2, { type: "sse", text: "data: [DONE]" }], [0, { type: "sse", text: "" }]);
-  } else {
-    events.push([PACE * (CHUNKS.length + 1), { type: "raw", text: JSON.stringify(BODY) }], [0, { type: "http", status: 200 }]);
-  }
-  return [...events, [0, { type: "done" }]];
+  return scriptedEvents(replayRequest(stream), { pace: PACE });
 }
 
 /** The answer so far: the message as the app would append it, and how the response ended, null until it has. */
@@ -85,8 +49,8 @@ export function streamReplayMarkup() {
       </div>
     </div>
     <div class="rq-metrics"><div><span>HTTP</span><output id="http-status">—</output></div><div><span>Elapsed</span><output id="elapsed">—</output></div>
-      <div><span>First event</span><output id="first-event">—</output></div><div><span>Tokens</span><output id="usage">— / —</output></div></div>
-    <p class="stream-replay-note">A recorded response is replayed here. No request leaves this page.</p>
+      <div><span>First event</span><output id="first-event">—</output></div><div title="Input and generated token counts. The scripted model counts a word as a token; a provider’s tokens are not words."><span>Tokens</span><output id="usage">— / —</output></div></div>
+    <p class="stream-replay-note">A scripted model answers here. Its replies are written in advance, and no request leaves this page.</p>
   </section>`;
 }
 
