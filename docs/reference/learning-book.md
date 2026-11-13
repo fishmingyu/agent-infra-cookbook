@@ -17,8 +17,8 @@ while both columns scroll together. Narrow screens keep the stacked page flow.
 Sending preserves the selected view so streaming
 can be observed from its first event. Starting a request with Send immediately
 marks this introduction complete, even if the request later fails. The Next link
-only navigates. The introduction counts once toward the 14-lesson core route and
-25-lesson full course, including when its completion was saved by an earlier
+only navigates. The introduction counts once toward the 17-lesson core route and
+27-lesson full course, including when its completion was saved by an earlier
 version. Its completion immediately updates the sidebar counter and progress bar;
 continuing preserves existing lesson ids and saved completions. Its pure request builder and response projection
 live in [request-model.mjs](../../book/learn/request-model.mjs); the UI keeps
@@ -331,9 +331,9 @@ directory, so the test suite, and with it CI, catches a broken link.
 Each lesson has a stable unique `id`, a group id, a title, a scenario, a
 prediction, an experiment description, a takeaway, concept explanations, a
 simplified Python sketch, a source path, a generated reference path, an example
-command, a debugging trace and an optional self-explanation rubric.
+command, an optional end-of-lesson check (`debug`) and an optional self-explanation rubric.
 
-Six groups own the teaching order, a guiding `question`, a project `milestone`
+Eight groups own the teaching order, a `label`, an optional guiding `question` shown in its place, a project `milestone`
 and a design `checkpoint`. Lessons occur in contiguous groups and their array
 order defines question numbers. A lesson with a `parent` is a part of that
 lesson and follows it directly; the parent names the unit in `unit`. The unit
@@ -361,6 +361,13 @@ what the simulation shows under each condition; a test checks every one.
 A debugging trace has a `prompt`, an optional `context` line, `lines` of `source`, `text`
 and `why`, and the zero-based `answer`. Exactly one line, the answer, explains
 itself starting "This is it"; every other line says why it is fine or a symptom.
+
+A lesson without `debug` ends with a button that marks it complete; nothing is graded. A lesson
+has a check only when one fits what it teaches.
+
+A check with `type: "choice"` asks one question: a `prompt`, an optional `context` shown under
+it, `options` of `text` and `why`, and the zero-based `answer`, whose `why` starts "This is it".
+A picked option shows its `why`, and the check is complete once the answer has been picked.
 
 The System prompt check uses `type: "assemble"`: readers assign instruction and
 question cards to message roles, inspect the constructed request, then choose
@@ -413,9 +420,10 @@ rules for new work. A first run still grows the page once, below the figure,
 since the result it reveals has no earlier size to hold.
 
 The home page selects `core` (the default) or `full`. Resume and completion links
-follow that route. Progress counts only its members, while all 24 questions stay
+follow that route. Progress counts only its members, while all 26 questions stay
 visible and directly accessible. A core-route completion can switch to the full
-course. Reordering lessons keeps ids and saved completions intact. Resetting
+course. Reordering lessons keeps ids and saved completions intact. Two lessons changed id (`sessions`
+to `resume`, `context` to `hooks`); `migrateProgress` in `learning-path.mjs` renames them once in saved progress. Resetting
 progress keeps the selected route.
 
 `simulate(id, settings, memory)` returns observations, outcome text and metrics.
@@ -463,7 +471,7 @@ figure can give away the outcome. Experiment diagrams track settings and
 observations. Understand has three explicit frames using scripted contrasting
 conditions. Each figure uses the diagram type appropriate to its mechanism.
 Frame, selected part and inspected schedule time live only in the tab. Diagram text, including sample memory facts,
-is escaped before rendering; a memory scope shows at most three lines of facts.
+is escaped before rendering; the memory store shows at most three lines of facts.
 No image service or chart library is needed. Each exported SVG embeds its
 styling and legend and uses unique ids for patterns and markers. A larger dialog
 supports zoom and panning; mobile viewports preserve topology through internal
@@ -491,7 +499,7 @@ Experiment settings, the prediction, its confidence and lock, the conditions
 already checked, debugging clicks, hint position and sample memory facts live
 in the tab's in-memory state. Reloading resets those experiments while
 retaining saved completion and notes. The sample memory allocator does not
-reuse ids after deletion, and Ada and Bo have separate scopes.
+reuse ids after deletion.
 
 ## Async timing model
 
@@ -525,10 +533,10 @@ condition, feedback for every wrong option, one culprit per debugging trace,
 and that a locked prediction is checked only under a condition it predicted.
 They also pin last-turn tool suppression, complete stored batches, context
 reservations, approval/isolation separation, evaluation denominators, task
-dependencies, narrowed MCP registries, transient run context, bounded output
-repair and scoped non-reused memory ids.
+dependencies, narrowed MCP registries, a hook's refusal and its unstored request line, bounded output
+repair and non-reused memory ids.
 They also check that pictures cannot expose future loop events, start dependent
-work early, lose memory scope isolation or expand a restricted tool selection.
+work early, list a fact the agent has no memory for, or expand a restricted tool selection.
 The MCP experiment also checks equal schema cost for local and MCP tool sources,
 resident/search/matched definitions and that a search cannot bypass stale
 discovery or a current permission restriction. Its units are illustrative;
@@ -566,13 +574,14 @@ execution contract; the browser model does not persist jobs or execute Python.
 ## Advanced experiments and figures
 
 [expanded-models.mjs](../../book/learn/expanded-models.mjs) owns deterministic
-state, evidence, controls and the three-stage mechanism stories for phases 9–16.
-[expanded-figures.mjs](../../book/learn/expanded-figures.mjs) authors eight distinct
+state, evidence, controls and the three-stage mechanism stories for seven later lessons: skills,
+planning, programs, approvals, coordination, capabilities and trajectory.
+[expanded-figures.mjs](../../book/learn/expanded-figures.mjs) authors seven distinct
 topologies using the existing renderer's theme, geometry and interaction primitives.
 Each prediction is checked against an independent model result and each debugging
 trace has one causal contract violation. Settings are illustrative: no real process,
 backend, permission change, provider cache or model performance is simulated as
-measured evidence. Python examples 17–24 exercise the runtime instead.
+measured evidence. Python examples 17, 18 and 20–24 exercise the runtime instead.
 
 ## Generative response replay
 

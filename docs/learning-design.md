@@ -27,13 +27,13 @@ runtime's implementation. The entry point asks what makes a model an agent and
 lets the reader advance a proposed tool call into a simulated execution. The
 full reference remains a click away; it is not a prerequisite to the experiment.
 
-## Six stages, one report assistant
+## Eight stages, one report assistant
 
-The [learning routes](learning-path.md) organize 24 questions around six concerns:
-running an agent, managing knowledge, organizing work, controlling and recovering
-execution, coordinating agents, and evaluating outcomes. The recommended core
-route has 14 lessons (the introduction and 13 questions); 11 optional deep
-dives complete the 25-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
+The [learning routes](learning-path.md) organize 26 questions around eight concerns:
+the basic agent, sessions, context and memory, extending the agent, safety and permissions,
+multi-agent work, long-horizon tasks, and evaluation. The recommended core
+route has 17 lessons (the introduction and 16 questions); 10 optional deep
+dives complete the 27-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
 Prerequisites are suggestions rather than access gates.
 
 Use the same expense-report assistant to connect the stages. Each group names
@@ -44,7 +44,7 @@ report application. This thread connects concepts without replacing their
 mechanism-specific experiments or revealing prediction answers.
 
 Question numbers follow learning order. Phase labels retain implementation
-order, and the reference uses the same six subject areas. A lesson's reference
+order, and the reference uses the same eight subject areas. A lesson's reference
 panel explicitly names its Phase or API reference. Existing lesson ids, routes
 and browser progress remain stable when the teaching order changes.
 
@@ -120,7 +120,9 @@ Each lesson then exposes the relevant mechanism:
 - Agent loop: a sequence diagram with one band per request, activation bars,
   dotted replies and a whole-batch commit before each re-ask.
 - Streaming: incremental display versus complete-response execution release.
-- Sessions: a lifetime diagram of the external effect, process memory, durable
+- Sessions: a stored conversation that a new process reads back and sends before
+  the new message.
+- Resume: a lifetime diagram of the external effect, process memory, durable
   storage and a resumed run on one time axis, cut by the process exit.
 - Durable execution: the task journal, worker and external backend as three
   lanes on one timeline, a movable crash boundary, then the recovery decision.
@@ -133,19 +135,20 @@ Each lesson then exposes the relevant mechanism:
 - Async tools: four dual-resource schedules on one time scale, with safe result
   delivery, prefill, request overhead and readiness dependencies shown separately.
 - MCP: source transport, host catalog, permission, tool search, schema loading and model request.
-- Run context: transient policy inputs and a derived request beside unchanged state.
+- Hooks: a proposed call, the hook that may refuse it, and the handler it reaches or does not.
 - Output: parse, schema validation, correction notices and bounded publication.
-- Memory: scoped persistent facts, identity resolution and a fresh conversation.
+- Memory: saved facts and an empty new session, and what of each reaches a fresh request.
+- Revisions: an append-only archive, the latest row of a key, and the expiry or deletion that leaves it out.
 - Skills: discovery intersected with current permission, metadata before bodies.
 - Plans: a dependency DAG whose edges open only on verification.
-- Retrieval: a revision archive filtered by scope, expiry and tombstones before ranking.
+- Retrieval: saved passages, the search that returns two of them, and the request they enter.
 - Programs: a bounded data plane where intermediate results stay out of the model's context.
 - Approvals: a sequence across a restart, with the decision bound to one exact call.
 - Coordination: separate draft branches and a revision-checked publication.
 - Capabilities: a trust boundary between run context and untrusted page data.
 - Trajectory: answer, trace and environment graded separately, beside a token budget gate.
 
-The discovery, planning, retrieval, program, approval, coordination, capability
+The discovery, planning, program, approval, coordination, capability
 and trajectory experiments expose controls for an unsafe alternative as a
 counterfactual; those controls do not disable policy in the real runtime.
 
@@ -171,7 +174,7 @@ the layout test checks both in every state a figure can show.
 The live diagram follows the experiment's observations. A loop picture must not
 reveal values from future events. The three selectable states in Understand show
 contrasting conditions; when two states share settings, the picture still
-differs, as the sessions walkthrough stops before the process exits in its first
+differs, as the resume walkthrough stops before the process exits in its first
 state. Inspection buttons expose component contracts; the same
 state is available as text. On narrow screens, preserve the authored topology in
 an internally scrollable viewport. Expansion, zoom and standalone SVG export
@@ -194,11 +197,12 @@ identical architecture.
 | Who actually executes a tool call? | A structured proposal is separate from handler execution |
 | Why isn’t one model request enough? | Tool results feed another request; the final turn cannot execute pending calls |
 | Can a tool run before its arguments finish streaming? | Display fragments do not establish a validated response or a completed effect |
-| Why should two users see different tools? | Context and hooks shape a request without mutating stored history |
+| Hooks | Your code runs before a request, before a tool call and after it; what it changes lasts for that one |
 | What happens when the conversation no longer fits? | A smaller context view can coexist with the full stored history |
 | Valid JSON. Wrong answer shape. What should happen? | Validation and bounded repair precede publication of structured output |
-| A new conversation starts. Which facts should follow? | Persistent facts belong to explicit scopes and retain unique identities |
-| An updated fact expired. Does the old one come back? | Select current scoped evidence before ranking; expiry and deletion do not resurrect history |
+| A new conversation starts. Which facts should follow? | Chosen facts outlive a conversation; its messages do not |
+| An updated fact expired. Does the old one come back? | A search reads the latest row of a key; expiry and deletion revive nothing older |
+| The handbook does not fit in the window. What do you send? | A search returns the passages a question needs, each with its source |
 | Must every tool and Skill fit in the first prompt? | Discover relevant context on demand, then intersect it with current authority |
 | The server added a tool. Why can’t the model use it? | Discovery, registry refresh and per-request selection are separate |
 | A step finished. May its dependents start? | Verification releases dependencies; a revision invalidates only the affected subgraph |

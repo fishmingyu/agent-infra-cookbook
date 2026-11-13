@@ -262,118 +262,6 @@ export function expandedFigure(m, a) {
       true,
     );
     height = 1010;
-  } else if (m.id === "retrieval") {
-    title = "Choose the latest revision before applying scope, expiry and deletion";
-    kind = "Version archive, eligibility filters and retrieval";
-    nodes = [
-      node(
-        "archive",
-        55,
-        155,
-        310,
-        205,
-        "Append-only revisions",
-        ["language v1 · Python", "language v2 · Rust · expires 20", "project v1 · Python", "Bo private fact"],
-        { kind: "store" },
-      ),
-      node(
-        "scope",
-        470,
-        155,
-        270,
-        115,
-        "Trusted scope",
-        [`context.user = ${p.scope}`, "query cannot change identity"],
-        { kind: "gate", active: observed },
-      ),
-      node("latest", 470, 365, 270, 115, "Latest per key", ["v2 supersedes v1", "before expiry filtering"], {
-        kind: "gate",
-        part: "filter",
-        active: observed,
-      }),
-      node(
-        "filter",
-        470,
-        575,
-        270,
-        135,
-        "Time and tombstones",
-        [
-          `now = ${p.now}`,
-          p.deleted ? "project is deleted" : "project remains",
-          `${d?.eligible.length ?? "—"} eligible facts`,
-        ],
-        { kind: "gate", active: observed },
-      ),
-      node("rank", 900, 365, 255, 115, "Lexical rank", [`query = ${p.query}`, `limit = ${p.limit}`], {
-        active: observed,
-      }),
-      node(
-        "context",
-        900,
-        575,
-        255,
-        155,
-        "Retrieved evidence",
-        d?.results.length ? d.results.map((r) => `${r.key} · ${r.source}`) : ["No matching current fact"],
-        { kind: "data", part: "rank", active: active(d?.results.length) },
-      ),
-    ];
-    wires = [
-      W(
-        [
-          [365, 210],
-          [470, 210],
-        ],
-        "scope",
-        { active: observed },
-      ),
-      W(
-        [
-          [605, 270],
-          [605, 365],
-        ],
-        "latest",
-        { active: observed },
-      ),
-      W(
-        [
-          [605, 480],
-          [605, 575],
-        ],
-        "eligible",
-        { active: observed },
-      ),
-      W(
-        [
-          [740, 635],
-          [820, 635],
-          [820, 420],
-          [900, 420],
-        ],
-        "",
-        { active: observed },
-      ),
-      W(
-        [
-          [1027, 480],
-          [1027, 575],
-        ],
-        "select",
-        { active: observed },
-      ),
-    ];
-    extra = N(
-      45,
-      815,
-      "No resurrection",
-      [
-        "An expired or deleted latest revision suppresses the older value. It does not reveal a previous preference.",
-        "Results keep source and revision metadata. The browser uses illustrative lexical matches; Python uses BM25.",
-      ],
-      true,
-    );
-    height = 960;
   } else if (m.id === "program") {
     title = "Separate model-visible output from local orchestration data";
     kind = "Control plane and bounded data plane";
@@ -800,7 +688,7 @@ export function expandedFigure(m, a) {
     );
     height = 1055;
   } else if (m.id === "capabilities") {
-    title = "Data can influence a proposal without acquiring authority";
+    title = "Data can influence a proposal without gaining permission";
     kind = "Trust boundaries and argument capability";
     groups = [
       G(35, 110, 335, 535, "Untrusted information"),

@@ -1,4 +1,24 @@
 // Lesson ids stay stable when the teaching order changes, preserving saved progress and links.
+// Two lessons did change id: what "sessions" taught is now "resume", and "context" is "hooks".
+const RENAMED = { sessions: "resume", context: "hooks" };
+export const PROGRESS_IDS = 2;
+
+// Saved progress, with the ids of renamed lessons brought up to date. `ids` marks progress that is already
+// current, so a later completion of the new "sessions" lesson is not renamed in its turn.
+export function migrateProgress(progress) {
+  if (progress.ids === PROGRESS_IDS) return progress;
+  const rename = (id) => RENAMED[id] || id;
+  const renamed = (record) => Object.fromEntries(Object.entries(record).map(([id, value]) => [rename(id), value]));
+  return {
+    ...progress,
+    ids: PROGRESS_IDS,
+    completed: [...new Set(progress.completed.map(rename))],
+    ...(progress.last ? { last: rename(progress.last) } : {}),
+    notes: renamed(progress.notes),
+    firstTry: renamed(progress.firstTry),
+  };
+}
+
 export function pathLessons(lessons, path) {
   return path === "full" ? lessons : lessons.filter((lesson) => lesson.path === "core" || lesson.path === "introduction");
 }

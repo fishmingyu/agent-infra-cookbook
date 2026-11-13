@@ -92,8 +92,8 @@ request and inspect its JSON body, response and SSE events; a scripted model ans
 [local book setup](book/README.md) to build and serve it.
 
 This table follows implementation phases. For a guided first read, start with
-the [learning routes and reference map](docs/learning-path.md): six guiding
-questions, a 14-lesson core route (an introduction and 13 questions) and 11 optional deep dives.
+the [learning routes and reference map](docs/learning-path.md): eight stages,
+a 17-lesson core route (an introduction and 16 questions) and 10 optional deep dives.
 
 | Phase | What you build | Example |
 | --- | --- | --- |
@@ -110,7 +110,7 @@ questions, a 14-lesson core route (an introduction and 13 questions) and 11 opti
 | [8. Durable execution](docs/phase8-durable.md) | Journal tools, retain owned descendants, preserve model/context decisions, wait for tasks and publish source-bound summaries | `16_durable`, `31_task_phases`, `38_interactive_inputs`, `39_child_tree`, `41_model_steps`, `43_phase_scheduler`, `44_compaction_jobs`, `45_automatic_summaries`, `46_dependency_waits` |
 | [9. Skills & discovery](docs/phase9-skills.md) | Discover relevant context on demand, then intersect it with current authority. | `17_skills` |
 | [10. Plans & verification](docs/phase10-planning.md) | Verification releases dependencies; a revision invalidates only the affected subgraph. | `18_planning` |
-| [11. Retrieval memory](docs/phase11-retrieval.md) | Select current scoped evidence before ranking; expiry and deletion do not resurrect history. | `19_retrieval` |
+| [11. Retrieval memory](docs/phase11-retrieval.md) | Select current scoped evidence before ranking; expiry and deletion do not resurrect history. | `19_retrieval`, `49_documents` |
 | [12. Programmatic tools](docs/phase12-programmatic.md) | Move explicit orchestration and data reduction into bounded code while retaining tool policy. | `20_programmatic` |
 | [13. Durable approvals](docs/phase13-approvals.md) | Persist the pending decision and bind it to the exact operation it authorizes. | `21_approvals` |
 | [14. Agent coordination](docs/phase14-coordination.md) | Dispatch verified dependent work through persistent worker slots; choose recovery actions in the interactive replay. | `22_coordination`, `27_swarm_scheduling`, `34_swarm_dispatch` |
@@ -165,9 +165,9 @@ Boundaries section says what it leaves out.
 
 ## Learn interactively
 
-The Agent Lab organizes 24 browser experiments into six stages: run an agent,
-manage its knowledge, organize its work, control and recover, coordinate agents,
-and evaluate the outcome. A recommended 14-lesson core route begins with Talk to an LLM; the full course includes 11 optional deep dives. Each question
+The Agent Lab organizes 26 browser experiments into eight stages: the basic agent,
+sessions, context and memory, extending the agent, safety and permissions, multi-agent,
+long-horizon tasks and evaluation. A recommended 17-lesson core route begins with Talk to an LLM; the full course includes 10 optional deep dives. Each question
 names its prerequisites and the next question on the selected route.
 
 Follow one report assistant as a shared design exercise: predict what happens,

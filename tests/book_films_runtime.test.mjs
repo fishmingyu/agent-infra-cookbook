@@ -201,39 +201,31 @@ test("the stream film runs a call only after a complete, normal response, and re
   assert.ok(cut.some((e) => e.label.startsWith("no retry")));
 });
 
-test("the context film narrows each request, never the registry or the stored session", () => {
-  const offers = (e) => labels(e.bars.request).filter((label) => label.endsWith("_file"));
-  for (const role of ["viewer", "editor", "none"]) {
-    for (const e of run("context", { role })) {
-      assert.ok(e.bars.stored.every((s) => s.actor !== "runtime" && !s.label.endsWith("_file")), `${role}: ${e.label}`);
-      assert.ok(!labels(e.bars.stored).some((label) => /viewer|editor|Ada|Bo\b/.test(label)), `${role}: no role stored`);
-    }
+test("the hooks film refuses the write outside drafts/ and never stores what before_request adds", () => {
+  const at = (list, start) => index(list, (e) => e.label.startsWith(start));
+  const guarded = run("hooks", { guard: true });
+  const open = run("hooks", { guard: false });
+  for (const [name, list] of [["guard", guarded], ["none", open]]) {
+    // The session holds messages only: the line a hook adds to a request is in no stored entry.
+    for (const e of list) assert.ok(!labels(e.bars.stored).some((label) => label.includes("Friday")), `${name}: ${e.label}`);
+    assert.equal(list.at(-1).bars.stored.length, 5, name);
   }
-  const ada = run("context", { role: "viewer" });
-  const posts = ada.filter((e) => e.label.startsWith("POST"));
-  assert.ok(posts.length > 0);
-  for (const post of posts) assert.deepEqual(offers(post), ["read_file"]);
-  // Every request starts from the full registry; the hook's narrowing does not carry over.
-  const rebuilt = index(ada, (e) => e.label.startsWith("request #2"));
-  assert.deepEqual(offers(ada[rebuilt]), ["read_file", "write_file"]);
-  assert.deepEqual(offers(ada[rebuilt + 1]), ["read_file"]);
-  assert.ok(ada.some((e) => e.actor === "error" && e.label.includes("unknown tool")));
-  assert.ok(ada.some((e) => e.skipped && e.actor === "tool" && e.label.startsWith("write_file")));
-  assert.equal(ada.at(-1).bars.stored.at(-2).label, "unknown tool");
-
-  const bo = run("context", { role: "editor" });
-  for (const post of bo.filter((e) => e.label.startsWith("POST"))) assert.deepEqual(offers(post), ["read_file", "write_file"]);
-  assert.ok(bo.some((e) => e.actor === "tool" && !e.skipped && e.label.startsWith("write_file")));
-  assert.equal(bo.at(-1).bars.stored.length, ada.at(-1).bars.stored.length);
-
-  const nobody = run("context", { role: "none" });
-  assert.ok(nobody.some((e) => e.actor === "error" && e.label.includes("TypeError")));
-  assert.ok(nobody.find((e) => e.label.startsWith("POST")).skipped);
-  assert.ok(!nobody.some((e) => e.actor === "model" && !e.skipped));
-  assert.equal(nobody.at(-1).bars.stored.length, 1);
-  assert.deepEqual(nobody.at(-1).bars.request, []);
+  // before_request runs for every request, on a request rebuilt from the session.
+  const adds = guarded.filter((e) => e.label.startsWith("before_request →"));
+  assert.equal(adds.length, 2);
+  for (const e of adds) assert.equal(labels(e.bars.request)[1], "Today is Friday.");
+  assert.ok(!labels(guarded[at(guarded, "request #2")].bars.request).includes("Today is Friday."));
+  // before_tool comes before the refusal, and a refused call has no handler row that ran.
+  assert.ok(at(guarded, 'before_tool("write_file", {"path": "config.env"})') < at(guarded, "Refused:"));
+  assert.ok(guarded.some((e) => e.skipped && e.actor === "tool" && e.label.includes("config.env")));
+  assert.deepEqual(labels(guarded.at(-1).bars.log), ["write_file · refused", "write_file · ran"]);
+  assert.equal(guarded.at(-1).counter.value, "1 / 2");
+  // With no hook both writes run, nothing is logged and no hook row does anything.
+  assert.equal(open.at(-1).counter.value, "2 / 2");
+  assert.equal(open.at(-1).counter.over, true);
+  assert.deepEqual(open.at(-1).bars.log, []);
+  assert.ok(open.filter((e) => /^(before|after)_/.test(e.label)).every((e) => e.skipped));
 });
-
 test("the output film publishes output only after every check, and keeps every rejected answer", () => {
   for (const maxTurns of [1, 2, 3]) {
     const all = run("output", { maxTurns });

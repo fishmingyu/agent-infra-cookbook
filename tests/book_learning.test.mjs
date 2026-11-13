@@ -6,7 +6,15 @@ import { engineeringSpec, renderEngineering, renderRuntimeMap } from "../book/le
 import { assembleRequest, assemblyComplete, compare, debugView, edit, emptyPrediction, ready } from "../book/learn/predict.mjs";
 import { renderScene, sceneModel, stories } from "../book/learn/scenes.mjs";
 import { durableRecovery } from "../book/learn/durable-model.mjs";
-import { lessonNumber, nextLesson, pathLessons, pathProgress, resumeLesson, unitPages } from "../book/learn/learning-path.mjs";
+import {
+  lessonNumber,
+  migrateProgress,
+  nextLesson,
+  pathLessons,
+  pathProgress,
+  resumeLesson,
+  unitPages,
+} from "../book/learn/learning-path.mjs";
 import { asyncSchedule, compareAsync } from "../book/learn/async-schedule.mjs";
 import { events as filmEvents, films } from "../book/learn/films.mjs";
 
@@ -27,13 +35,15 @@ const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.jso
 test("the core route skips deep dives while the full course follows the same stable lesson links", () => {
   const lessons = curriculum.lessons;
   const lesson = (id) => lessons.find((item) => item.id === id);
-  assert.equal(pathLessons(lessons, "core").length, 13);
-  assert.equal(pathLessons(lessons, "full").length, 24);
-  assert.equal(nextLesson(lessons, lesson("loop"), "core").id, "context");
+  assert.equal(pathLessons(lessons, "core").length, 16);
+  assert.equal(pathLessons(lessons, "full").length, 26);
+  assert.equal(nextLesson(lessons, lesson("loop"), "core").id, "sessions");
   assert.equal(nextLesson(lessons, lesson("loop"), "full").id, "stream");
-  assert.equal(nextLesson(lessons, lesson("output"), "core").id, "planning");
-  assert.equal(nextLesson(lessons, lesson("capabilities"), "core").id, "eval");
-  assert.equal(nextLesson(lessons, lesson("capabilities"), "full").id, "durable");
+  assert.equal(nextLesson(lessons, lesson("output"), "core").id, "sessions");
+  assert.equal(nextLesson(lessons, lesson("subagents"), "core").id, "planning");
+  assert.equal(nextLesson(lessons, lesson("sessions"), "core").id, "resume");
+  assert.equal(nextLesson(lessons, lesson("planning"), "core").id, "eval");
+  assert.equal(nextLesson(lessons, lesson("subagents"), "full").id, "coordination");
   assert.equal(nextLesson(lessons, lesson("approvals"), "core").id, "eval");
   assert.equal(nextLesson(lessons, lesson("trajectory"), "core"), undefined);
 });
@@ -50,6 +60,27 @@ test("saved ids survive reordering and route changes without counting deep dives
   const completed = pathLessons(lessons, "core").map((lesson) => lesson.id);
   assert.equal(resumeLesson(lessons, { completed, path: "core", last: "trajectory" }), undefined);
   assert.equal(resumeLesson(lessons, { completed, path: "full", last: "trajectory" }).id, "stream");
+});
+
+test("progress saved under a renamed lesson id follows the lesson's content, once", () => {
+  const saved = {
+    completed: ["messages", "sessions", "context"],
+    last: "context",
+    notes: { sessions: "what survives a crash" },
+    firstTry: { context: true },
+    path: "core",
+  };
+  const moved = migrateProgress(saved);
+  assert.deepEqual(moved.completed, ["messages", "resume", "hooks"]);
+  assert.equal(moved.last, "hooks");
+  assert.deepEqual(moved.notes, { resume: "what survives a crash" });
+  assert.deepEqual(moved.firstTry, { hooks: true });
+  // Progress that is already current keeps a completion of the new "sessions" lesson where it is.
+  const later = { ...moved, completed: [...moved.completed, "sessions"] };
+  assert.equal(migrateProgress(later), later);
+  assert.deepEqual(saved.completed, ["messages", "sessions", "context"]);
+  // Both lessons completed under the old ids collapse to one entry each.
+  assert.deepEqual(migrateProgress({ completed: ["sessions", "resume"], notes: {}, firstTry: {} }).completed, ["resume"]);
 });
 
 test("the parts of a unit share its number and leave the later numbers alone", () => {
@@ -71,7 +102,7 @@ test("the parts of a unit share its number and leave the later numbers alone", (
 test("the introduction counts once in core and full progress, including saved completions", () => {
   const pages = [curriculum.introduction, ...curriculum.lessons];
   const fresh = { path: "core", completed: [] };
-  assert.equal(pathProgress(pages, fresh).total, 14);
+  assert.equal(pathProgress(pages, fresh).total, 17);
   assert.equal(pathProgress(pages, fresh).completed, 0);
   assert.equal(resumeLesson(pages, fresh).id, "request");
   const sent = { ...fresh, introDone: true };
@@ -80,19 +111,20 @@ test("the introduction counts once in core and full progress, including saved co
   const saved = { ...sent, completed: ["messages", "messages", "memory", "request"] };
   assert.equal(pathProgress(pages, saved).completed, 2);
   const full = pathProgress(pages, { ...saved, path: "full" });
-  assert.equal(full.total, 25);
+  assert.equal(full.total, 27);
   assert.equal(full.completed, 3);
   const allDone = { ...sent, completed: curriculum.lessons.map(lesson => lesson.id) };
-  assert.equal(pathProgress(pages, allDone).completed, 14);
+  assert.equal(pathProgress(pages, allDone).completed, 17);
   assert.equal(resumeLesson(pages, allDone), undefined);
-  assert.equal(pathProgress(pages, { ...allDone, path: "full" }).completed, 25);
+  assert.equal(pathProgress(pages, { ...allDone, path: "full" }).completed, 27);
   assert.equal(resumeLesson(pages, { ...allDone, path: "full" }), undefined);
 
 });
 
-test("the six stages have earlier prerequisites and every core prerequisite stays on the core route", () => {
+test("the eight stages have earlier prerequisites and every core prerequisite stays on the core route", () => {
   const { lessons, groups } = curriculum;
-  assert.equal(groups.length, 6);
+  assert.equal(groups.length, 8);
+  assert.equal(curriculum.introduction.group, groups[0].id);
   assert.deepEqual(
     [...new Set(lessons.map((lesson) => lesson.group))],
     groups.map((group) => group.id),
@@ -102,7 +134,7 @@ test("the six stages have earlier prerequisites and every core prerequisite stay
     groups.flatMap((group) => lessons.filter((lesson) => lesson.group === group.id).map((lesson) => lesson.group)),
   );
   for (const group of groups) {
-    assert.ok(group.question && group.milestone && group.checkpoint);
+    assert.ok(group.label && group.milestone && group.checkpoint);
   }
   for (const [index, lesson] of lessons.entries()) {
     assert.ok(lesson.project && lesson.referenceLabel);
@@ -143,12 +175,12 @@ test("omitted conversation facts do not reach the request payload", () => {
 });
 
 test("a JSON session needs an explicit save while SQLite commits the completed batch", () => {
-  assert.equal(simulate("sessions", { backend: "json", save: false }).payload.length, 0);
+  assert.equal(simulate("resume", { backend: "json", save: false }).payload.length, 0);
   for (const settings of [
     { backend: "json", save: true },
     { backend: "sqlite", save: false },
   ]) {
-    const result = simulate("sessions", settings);
+    const result = simulate("resume", settings);
     assert.equal(result.payload.length, 2);
     assert.equal(result.payload[0].role, "assistant");
     assert.equal(result.payload[1].role, "tool");
@@ -312,12 +344,14 @@ test("MCP refresh discovers capabilities without expanding a narrowed registry",
   assert.deepEqual(simulate("mcp", { refresh: true, scope: "narrow" }).lists[1].items, ["echo"]);
 });
 
-test("run context changes a request without becoming a stored conversation entry", () => {
-  const viewer = simulate("context", { role: "viewer" }).payload;
-  const editor = simulate("context", { role: "editor" }).payload;
-  assert.deepEqual(viewer.offered_tools, ["read_file"]);
-  assert.deepEqual(editor.offered_tools, ["read_file", "write_file"]);
-  assert.deepEqual(viewer.stored_messages, editor.stored_messages);
+test("a hook refuses one proposed write and leaves no trace of its request line in the session", () => {
+  const guarded = simulate("hooks", { guard: true }).payload;
+  const open = simulate("hooks", { guard: false }).payload;
+  assert.deepEqual(guarded.written, ["drafts/plan.md"]);
+  assert.deepEqual(open.written, ["config.env", "drafts/plan.md"]);
+  assert.ok(guarded.system.includes("Today is Friday."));
+  assert.ok(!JSON.stringify(guarded.stored_messages).includes("Today is Friday."));
+  assert.ok(!open.system.includes("Today is Friday."));
 });
 
 test("structured output is published only after a matching answer, within the request budget", () => {
@@ -330,17 +364,17 @@ test("structured output is published only after a matching answer, within the re
   assert.equal(simulate("output", { maxTurns: 4 }).stats[0].value, "3");
 });
 
-test("memory keeps people separate and never reuses a forgotten fact id", () => {
+test("memory reaches a new conversation only when the agent has it, and never reuses a forgotten fact id", () => {
   const empty = newMemory();
-  const saved = remember(empty, "ada", "Keep it brief.");
-  assert.equal(empty.scopes.ada.length, 0);
-  assert.equal(simulate("memory", { person: "ada" }, saved).facts.length, 1);
-  assert.equal(simulate("memory", { person: "bo" }, saved).facts.length, 0);
-  const forgotten = forget(saved, "ada", 1);
-  const replacement = remember(forgotten, "ada", "Show examples.");
-  assert.equal(replacement.scopes.ada[0].id, 2);
-  assert.throws(() => forget(replacement, "ada", 1), /No fact has id 1/);
-  assert.throws(() => remember(empty, "ada", " "), /nonempty/);
+  const saved = remember(empty, "default", "Keep it brief.");
+  assert.equal(empty.scopes.default.length, 0);
+  assert.equal(simulate("memory", { memory: true }, saved).facts.length, 1);
+  assert.equal(simulate("memory", { memory: false }, saved).facts.length, 0);
+  const forgotten = forget(saved, "default", 1);
+  const replacement = remember(forgotten, "default", "Show examples.");
+  assert.equal(replacement.scopes.default[0].id, 2);
+  assert.throws(() => forget(replacement, "default", 1), /No fact has id 1/);
+  assert.throws(() => remember(empty, "default", " "), /nonempty/);
 });
 
 test("every published question has a runnable experiment with finite, inspectable results", () => {
@@ -365,11 +399,6 @@ const observed = {
     next: yes(data.verified),
     check: !data.checking ? "skipped" : data.valid ? "pass" : "fail",
     correct: yes(data.verified && data.valid),
-  }),
-  retrieval: ({ data }) => ({
-    count: String(data.results.length),
-    old: data.results.some((fact) => fact.superseded || fact.deleted) ? "retrieved" : "hidden",
-    source: data.results[0]?.source ?? "none",
   }),
   program: ({ data }) => ({
     requests: String(data.requests),
@@ -412,7 +441,8 @@ const observed = {
     const ran = stat(r, "Successful") !== "0";
     return { runs: yes(ran), when: ran ? "after the validated response" : "never" };
   },
-  sessions: (r) => ({
+  sessions: (r) => ({ second: yes(r.payload.run2.length > 1), third: yes(r.payload.run3.length > 1) }),
+  resume: (r) => ({
     file: stat(r, "External effects") === "1" ? "there" : "gone",
     memory: "gone",
     disk: stat(r, "Durable") === "1" ? "there" : "gone",
@@ -442,16 +472,21 @@ const observed = {
     const mark = (tool) => (offered.includes(tool) ? "offered" : "not offered");
     return { echo: mark("echo"), write: mark("write_file"), weather: mark("weather") };
   },
-  context: (r) => ({
-    read: yes(r.payload.offered_tools.includes("read_file")),
-    write: yes(r.payload.offered_tools.includes("write_file")),
-    base: yes(stat(r, "Shared base tools") === "2"),
-    stored: yes(JSON.stringify(r.payload.stored_messages).includes(r.payload.context.role)),
+  hooks: (r) => ({
+    config: yes(r.payload.written.includes("config.env")),
+    plan: yes(r.payload.written.includes("drafts/plan.md")),
+    stored: yes(JSON.stringify(r.payload.stored_messages).includes("Today is Friday.")),
   }),
   output: (r) => ({ output: yes(r.output !== null), rejected: stat(r, "Rejected answers") }),
+  retrieval: (r) => ({
+    passages: String(r.payload.passages.length),
+    fits: yes(r.payload.total <= r.payload.window),
+    source: yes(r.payload.answer !== null),
+  }),
+  revisions: (r) => ({ count: String(r.payload.found.length), old: r.payload.revived ? "returned" : "hidden" }),
   memory: (r) => ({
-    ada: yes(r.facts.some((f) => f.text === "Short answers, please.")),
-    bo: yes(r.facts.some((f) => f.text === "Detailed explanations, please.")),
+    fact: yes(r.facts.some((f) => f.text === "Short answers, please.")),
+    messages: yes(stat(r, "Earlier messages") !== "0"),
   }),
 };
 
@@ -496,8 +531,15 @@ test("every wrong mark is explained and every trace has one culprit", () => {
                 `${lesson.id}: no feedback for ${row.id}=${option} in ${column.id}`,
               );
     const d = lesson.debug;
+    if (!d) continue; // a lesson may end without a check
     if (d.type === "assemble") {
       assert.ok(d.followup.options.every((option) => option.why.length > 10), lesson.id);
+      continue;
+    }
+    if (d.type === "choice") {
+      assert.ok(d.options.length >= 2 && d.options.every((option) => option.text && option.why.length > 10), lesson.id);
+      assert.equal(d.options.filter((option) => option.why.startsWith("This is it")).length, 1, lesson.id);
+      assert.ok(d.options[d.answer].why.startsWith("This is it"), lesson.id);
       continue;
     }
     assert.ok(d.lines[d.answer], lesson.id);
@@ -538,7 +580,7 @@ test("request assembly checks roles and preserves instructions and history on th
 });
 
 test("a locked prediction is checked only under a condition it predicted", () => {
-  const sessions = curriculum.lessons.find((l) => l.id === "sessions");
+  const sessions = curriculum.lessons.find((l) => l.id === "resume");
   let prediction = emptyPrediction(sessions);
   for (const [column, row, value] of [
     ["json", "file", "there"],
@@ -551,7 +593,7 @@ test("a locked prediction is checked only under a condition it predicted", () =>
     prediction = edit(sessions, prediction, { edit: "mark", column, row, value });
   assert.ok(ready(sessions, prediction));
   const run = (settings, locked = true) =>
-    compare(sessions, { prediction, locked, confidence: "sure", settings, result: simulate("sessions", settings) });
+    compare(sessions, { prediction, locked, confidence: "sure", settings, result: simulate("resume", settings) });
   assert.equal(run({ backend: "json", save: false }, false), null);
   const json = run({ backend: "json", save: false });
   assert.equal(json.verdict.right, false);
@@ -607,7 +649,7 @@ test("the dependency picture starts the comparison only after both inputs arrive
   assert.equal(sceneModel("subagents", { ...options, time: 5 }).nodes.find((n) => n.id === "join").state, "complete");
 });
 
-test("visual abstractions retain the archive, capability restriction, and memory scope", () => {
+test("visual abstractions retain the archive, capability restriction, and saved facts", () => {
   const compact = sceneModel("compaction", { mode: "story", frame: 2 });
   assert.equal(compact.nodes.find((n) => n.id === "archive").items[0], "History: 760 units");
   assert.equal(compact.nodes.find((n) => n.id === "window").state, "blocked");
@@ -618,11 +660,13 @@ test("visual abstractions retain the archive, capability restriction, and memory
   const settings = { refresh: true, scope: "narrow", defer: true, found: true };
   const narrowed = sceneModel("mcp", { mode: "live", settings, result: simulate("mcp", settings) });
   assert.deepEqual(narrowed.nodes.find((n) => n.id === "request").items, ["echo", "find_tools"]);
-  const switched = sceneModel("memory", { mode: "story", frame: 1 });
-  assert.equal(switched.edges.find((e) => e.from === "ada").active, false);
-  assert.equal(switched.edges.find((e) => e.from === "bo").active, true);
-  assert.equal(switched.result.facts.length, 0);
-  const memory = remember(newMemory(), "ada", '<img src=x onerror="alert(1)">');
+  const without = sceneModel("memory", { mode: "story", frame: 1 });
+  assert.equal(without.edges.find((e) => e.from === "store").active, false);
+  assert.equal(without.result.facts.length, 0);
+  const withMemory = sceneModel("memory", { mode: "story", frame: 2 });
+  assert.equal(withMemory.edges.find((e) => e.from === "store").active, true);
+  assert.equal(withMemory.result.facts.length, 1);
+  const memory = remember(newMemory(), "default", '<img src=x onerror="alert(1)">');
   const markup = renderScene("memory", { mode: "live", memory, result: simulate("memory", {}, memory) });
   assert.ok(!markup.includes("<img"));
   assert.ok(markup.includes("&lt;img"));
@@ -676,8 +720,8 @@ function figureStates() {
         states.push([`${lesson.id}/${mode}/${frame}`, sceneModel(lesson.id, options), options]);
       }
   const memory = remember(
-    remember(newMemory(), "ada", "I prefer short answers in plain English, without bullet lists or headings."),
-    "ada",
+    remember(newMemory(), "default", "I prefer short answers in plain English, without bullet lists or headings."),
+    "default",
     "Timezone: Europe/Berlin",
   );
   const extremes = [
@@ -687,16 +731,21 @@ function figureStates() {
     ["compaction", { history: 200, output: 100, compact: true }],
     ["eval", { passed: 6, failed: 6, errors: 3, k: 3 }],
     ["eval", { passed: 0, failed: 0, errors: 0, k: 1 }],
-    ["sessions", { backend: "json", save: false }],
-    ["sessions", { backend: "json", save: true }],
+    ["sessions", { session: "none" }],
+    ["sessions", { session: "memory" }],
+    ["resume", { backend: "json", save: false }],
+    ["resume", { backend: "json", save: true }],
     ["subagents", { workers: 1 }],
     ["subagents", { workers: 4 }],
     ["tools", { execute: true, arguments: "invalid" }],
     ["safety", { approval: true, target: "inside" }],
     ["mcp", { refresh: true, scope: "narrow" }],
-    ["context", { role: "editor" }],
+    ["hooks", { guard: false }],
     ["output", { maxTurns: 1 }],
-    ["memory", { person: "bo" }],
+    ["retrieval", { search: false }],
+    ["memory", { memory: false }],
+    ["revisions", { state: "expired" }],
+    ["revisions", { state: "forgotten" }],
     ["async", { htmlTime: 14, summarizeDecode: 10, fetchTime: 12, prefill: 2, turnOverhead: 3, turnBatch: 3 }],
   ];
   for (const [id, settings] of extremes) {
@@ -752,7 +801,7 @@ test("the runtime map assigns message history to Session independently of lesson
     assert.ok(part("session").includes(`class="e-badge" href="#/lesson/messages/0" aria-label="Question ${n}:`));
     assert.ok(!part("context").includes("#/lesson/messages/0"));
     assert.ok(part("context").includes('class="e-badge" href="#/lesson/compaction/0"'));
-    assert.ok(part("hooks").includes('class="e-badge" href="#/lesson/context/0"'));
+    assert.ok(part("hooks").includes('class="e-badge" href="#/lesson/hooks/0"'));
   }
 });
 
@@ -778,10 +827,8 @@ test("durable recovery distinguishes intent, attempts, external effects and save
 test("advanced mechanisms preserve permission, verification, version and outcome boundaries", () => {
   assert.equal(simulate("skills", { discovered: true, permitted: false, body: true }).data.active, false);
   assert.equal(simulate("planning", { revision: true, revisionBudget: 0 }).data.verified, false);
-  assert.equal(
-    simulate("retrieval", { now: 30, query: "Python" }).data.results.some((r) => r.key === "language"),
-    false,
-  );
+  assert.deepEqual(simulate("retrieval", { search: true }).payload.passages, ["handbook.md:3-4", "handbook.md:6"]);
+  assert.equal(simulate("retrieval", { search: false }).payload.answer, null);
   assert.equal(simulate("program", { members: 8, callBudget: 2 }).data.complete, false);
   assert.equal(simulate("approvals", { decision: "approved", changed: true }).data.execute, false);
   assert.equal(simulate("coordination", { stale: true, merge: false }).data.content, "A");
@@ -874,7 +921,7 @@ test("the compaction film shrinks the request and never the stored session", () 
   }
   const at = on.events.findIndex((e) => e.label === "check 1240 ≥ 960");
   assert.ok(at > 0);
-  assert.ok(on.events.slice(at).some((e) => e.label.startsWith("append")));
+  assert.ok(on.events.slice(at).some((e) => e.label.startsWith("add_items([{\"role\": \"compaction\"")));
   // Whatever is sent fits: a passing check is below the threshold, and every send is within the window.
   for (const event of on.events.filter((e) => e.label.startsWith("check") && e.label.includes("<"))) {
     assert.ok(sum(event.bars.request) < 960, event.label);
@@ -886,5 +933,5 @@ test("the compaction film shrinks the request and never the stored session", () 
   assert.equal(off.threshold, null);
   assert.ok(off.events.at(-1).label.includes("ContextLimitExceeded"));
   assert.equal(off.events.at(-1).counter.over, true);
-  assert.ok(!off.events.some((e) => e.label.startsWith("append")));
+  assert.ok(!off.events.some((e) => e.label.startsWith("add_items([{\"role\": \"compaction\"")));
 });

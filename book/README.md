@@ -1,9 +1,9 @@
 # The Agent Lab and reference book
 
-The entry page is an interactive, question-driven course in English. Its 24
-experiments follow six guiding questions, from a model request to a checked
-outcome. Start with the recommended 14-lesson core route (an introduction and 13 questions), then explore the
-11 optional deep dives or select the full course. Each simulated lesson opens with
+The entry page is an interactive, question-driven course in English. Its 26
+experiments follow eight stages, from a model request to a checked
+outcome. Start with the recommended 17-lesson core route (an introduction and 16 questions), then explore the
+10 optional deep dives or select the full course. Each simulated lesson opens with
 a film or a step-by-step walkthrough of a concrete task. The reader changes a
 condition, inspects the result, then debugs a different trace or assembles a request. An optional
 prediction follows the example. The Tools lesson follows a definition, request,
@@ -40,7 +40,7 @@ frame as the course. The original README, roadmap and docs are its source;
 generated source pages let readers follow links to the actual implementation.
 Each page has an outline of its sections, a search across chapters, questions
 and source files, and links to the previous and next chapter. The reference uses
-the same six subject areas; its Phase labels retain the implementation order.
+the same eight subject areas; its Phase labels retain the implementation order.
 The [routes and reference map](../docs/learning-path.md) explain the
 correspondence.
 

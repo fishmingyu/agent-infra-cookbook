@@ -1,196 +1,170 @@
 import { recorder } from "./film-kit.mjs";
 
-// Agent.run and Agent.resume in agent/runtime.py with the sessions in agent/context/session.py.
-// open_session is the helper in examples/06_session.py: SQLiteSession(path, id), or JSONSession.load(path)
-// when the file exists and JSONSession() when it does not. The player draws the code once, for every setting.
-const CODE = [
-  "session = open_session(path, backend)",
-  "try:",
-  "    agent.run(task, session=session)",
-  "except APIError:",
-  "    session.save(path)  # only with JSON+save()",
-  "# killed here; a new process starts",
-  "session = open_session(path, backend)",
-  "result = agent.resume(session)",
+// Agent.run in agent/runtime.py with JSONSession in agent/context/session.py. A run without a session starts
+// from the new message alone; with one it reads the session's messages and adds its own. `session` is the
+// film's setting: none, one that stays in the process, or one saved to a file and loaded by the next process.
+const CODE = {
+  none: ['agent.run("Compute 2 + 3.")', 'agent.run("Add 3 to that.")', "# the app closes; a new process starts", 'agent.run("Double it.")'],
+  memory: [
+    "session = JSONSession()",
+    'agent.run("Compute 2 + 3.", session=session)',
+    'agent.run("Add 3 to that.", session=session)',
+    "# the app closes; a new process starts",
+    "session = JSONSession()  # nothing was saved",
+    'agent.run("Double it.", session=session)',
+  ],
+  file: [
+    "session = JSONSession()",
+    'agent.run("Compute 2 + 3.", session=session)',
+    'agent.run("Add 3 to that.", session=session)',
+    'session.save("chat.json")',
+    "# the app closes; a new process starts",
+    'session = JSONSession.load("chat.json")',
+    'agent.run("Double it.", session=session)',
+  ],
+};
+// The code line of each step, by setting.
+const LINES = {
+  none: { runs: [0, 1, 3], exit: 2 },
+  memory: { open: 0, runs: [1, 2, 5], exit: 3, reopen: 4 },
+  file: { open: 0, runs: [1, 2, 6], save: 3, exit: 4, reopen: 5 },
+};
+// Three runs: the second and third only make sense with the ones before them.
+const RUNS = [
+  { ask: "Compute 2 + 3.", short: "2 + 3", answer: "5" },
+  { ask: "Add 3 to that.", short: "add 3", answer: "8", lost: "Add 3 to what?" },
+  { ask: "Double it.", short: "double", answer: "16", lost: "Double what?" },
 ];
 
-const TASK = "Append order #41 to orders.txt.";
-const ANSWER = "Added order #41 to orders.txt.";
+// What the runtime does with a session is the application's work, not a message, so its rows are grey.
+const APP = { tag: "app", aside: true };
 
-function sessionsFilm({ backend = "sqlite" } = {}) {
-  const sqlite = backend === "sqlite";
-  const saves = backend === "save";
-  const tag = sqlite ? "sqlite" : "json";
-  const memory = [];
+function sessionsFilm({ session: mode = "file" } = {}) {
+  const kept = mode !== "none";
+  const at = LINES[mode];
+  const request = [];
+  const session = [];
   const disk = [];
-  let lines = 0;
+  const count = (n) => `${n} message${n === 1 ? "" : "s"}`;
   const f = recorder(() => ({
-    value: `${lines} line${lines === 1 ? "" : "s"}`,
-    label: "of order #41 in orders.txt",
-    over: lines > 1,
-    detail: `memory ${memory.length} · disk ${disk.length} messages`,
+    value: count(request.length),
+    label: "in the last request",
+    detail: kept ? `session ${session.length} · chat.json ${disk.length}` : "no session",
   }));
-  f.bars.memory = memory;
+  f.bars.request = request;
+  f.bars.session = session;
   f.bars.disk = disk;
-  // A message exists in memory first and is hatched until it is on disk. The loop hands each whole batch
-  // to add_items(); SQLiteSession commits it there, JSONSession keeps it in its list until save().
-  const hold = (actor, label) => memory.push(f.segment(actor, label, 1, { pending: true }));
-  const store = (n) => {
-    if (!sqlite) return;
-    for (const segment of memory.slice(-n)) {
-      delete segment.pending;
-      disk.push({ ...segment });
-    }
-  };
-  const call = () => {
-    hold("model", "call c1");
-    f.event("model", 'tool_calls · append_line("order #41") · c1', "The model proposes one call. It is in this process only, as part of an unfinished batch.", {
-      line: 2,
-      size: "+1 msg",
-    });
-  };
 
-  f.phase(
-    "Act, then store the batch",
-    sqlite
-      ? "The file changes first. SQLiteSession then commits the call and its result in one transaction, before the next request."
-      : "The file changes first. JSONSession keeps the batch in a list in memory; nothing reaches disk until save().",
-  );
-  hold("you", "user");
-  f.event("you", TASK, "One request with an effect outside the conversation.", { seen: true, line: 2 });
-  store(1);
-  f.event(
-    "session",
-    sqlite ? "add_items([user]) · INSERT, COMMIT" : "add_items([user]) · in memory",
-    sqlite ? "The runtime stores your input before the first model request. It is on disk now." : "The runtime stores your input before the first request, in the session's list.",
-    { tag, line: 2, size: "+1 msg" },
-  );
-  f.event("loop", "request #1 → model · 1 message", "The request is built from the stored session.", { line: 2 });
-  call();
-  lines = 1;
-  hold("tool", "result c1");
-  f.event("tool", 'orders.txt += "order #41"', "The effect happens first. Nothing records it until the call returns and its batch is stored.", {
-    tag: "file",
-    line: 2,
-    seen: true,
-    size: "+1 msg",
-  });
-  store(2);
-  f.event(
-    "session",
-    sqlite ? "add_items([call c1, result c1]) · COMMIT" : "add_items([call c1, result c1]) · in memory",
-    sqlite ? "One transaction holds the call and its result. On disk now: a call with its answer." : "The batch is whole and valid, but it lives only in this process.",
-    { tag, line: 2, size: "+2 msgs" },
-  );
-
-  f.phase(
-    "The connection dies",
-    sqlite
-      ? "The batch was committed before the request that failed. The kill takes only process memory."
-      : saves
-        ? "save() in the except clause writes the batch to task-1.json before the process dies."
-        : "Without save() the batch exists only in process memory. The kill takes it; the file keeps the line.",
-  );
-  f.event("loop", "request #2 → model · 3 messages", "The request that would turn the result into an answer.", { line: 2 });
-  f.event("error", "connection reset → APIConnectionError", "The client's retries ran out. The error's run holds the 3 messages; no answer exists.", {
-    line: 3,
-  });
-  if (saves) {
-    for (const segment of memory) {
-      delete segment.pending;
-      disk.push({ ...segment });
+  const run = (index) => {
+    const { ask, short, answer, lost } = RUNS[index];
+    const line = at.runs[index];
+    const knows = index === 0 || session.length > 0;
+    const mine = f.segment("you", short, 1, { pending: true });
+    f.event("you", `"${ask}"`, index ? "It only makes sense with what came before." : "The first message of the conversation.", { seen: true, line });
+    if (kept) {
+      session.push(mine);
+      f.event("runtime", "add_items([user])", "The runtime adds your message to the session before it asks the model.", { ...APP, line });
     }
-    f.event("session", 'session.save("task-1.json") · os.replace', "save() writes a temporary file, then replaces task-1.json in one step. The batch is on disk now.", {
-      tag,
-      line: 4,
-      size: "+3 msgs",
-    });
-  } else {
+    // Hatching marks a message that is only in this process; a request is not where that is shown.
+    request.splice(0, request.length, ...(kept ? session : [mine]).map(({ pending, ...rest }) => rest));
     f.event(
-      "runtime",
-      sqlite ? "except APIError · nothing to save" : "except APIError · no save() call",
-      sqlite ? "SQLite committed the batch inside add_items(). There is nothing left to write." : "The batch sits in the JSONSession's list. Nothing has written it to disk.",
-      { line: 3 },
+      "loop",
+      `request #${index + 1} → model · ${count(request.length)}`,
+      kept ? "The request is built from the session." : "No session was passed, so the request holds the new message alone.",
+      { line },
     );
-  }
-  memory.length = 0;
-  f.event("error", "process killed · memory released", "Everything held only in this process is gone: the run, the error and any JSONSession list.", {
-    line: 5,
-  });
-
-  if (backend === "json") {
-    f.phase("Restart: nothing to resume", "No record survived, so there is nothing to resume. The file still holds the line the lost run wrote.");
-    f.event("session", "task-1.json missing → JSONSession()", "No snapshot was ever saved, so the new process starts with an empty session.", { tag, line: 6 });
-    f.event("error", "resume() → ValueError: no unfinished request", '"session has no unfinished request to resume". Nothing tells the runtime the call ran.', {
-      line: 7,
-    });
-
-    f.phase("Run again, write again", "Nothing records that append_line ran, so the model calls it again. The answer looks the same; the file does not.");
-    hold("you", "user");
-    f.event("you", TASK, "The application retries the task from the start, since no record says it was done.", { seen: true, line: 2 });
-    call();
-    lines = 2;
-    hold("tool", "result c1");
-    f.event("tool", 'orders.txt += "order #41" · again', "A second copy of the line. The first run's effect outlived its record.", {
-      tag: "file",
-      line: 2,
+    f.event("model", `"${knows ? answer : lost}"`, knows ? "The model answers from the messages it was sent." : "Nothing in the request says what to work on. Asking is the correct answer.", {
       seen: true,
-      size: "+1 msg",
+      line,
     });
-    hold("model", "answer");
-    f.event("model", ANSWER, "The answer you would have got the first time. orders.txt now holds the line twice.", { seen: true, line: 2, size: "+1 msg" });
-    return { id: "sessions", code: CODE, phases: f.phases };
+    if (kept) {
+      session.push(f.segment("model", knows ? answer : "?", 1, { pending: true }));
+      f.event("runtime", "add_items([assistant])", "The reply joins the session too. The next run will read both.", { ...APP, line });
+    } else {
+      f.event("runtime", "run() returns · nothing is kept", "The run's messages were its own. They are gone now that it has returned.", { ...APP, skipped: true, line });
+    }
+  };
+  const save = () => {
+    for (const segment of session.filter((s) => s.pending)) {
+      delete segment.pending;
+      disk.push({ ...segment });
+    }
+    f.event("runtime", `session.save("chat.json") · ${count(disk.length)}`, "save() writes the whole session to the file. It is on disk now.", { ...APP, line: at.save });
+  };
+
+  f.phase(
+    "Run 1",
+    kept
+      ? "agent.run() is the loop of lesson 4. Given a session, it adds your message and the reply to it."
+      : "agent.run() is the loop of lesson 4. With no session, its messages are gone when it returns.",
+  );
+  if (kept) f.event("runtime", "JSONSession() · 0 messages", "A session is a list of messages that the runtime keeps for you.", { ...APP, line: at.open });
+  run(0);
+
+  f.phase(
+    "Run 2, same process",
+    mode === "none"
+      ? "A run without a session starts from the new message alone, in the same process and a moment later."
+      : mode === "file"
+        ? "The second run reads the session, so its request carries the first exchange. save() then writes it to chat.json."
+        : "The second run reads the session, so its request carries the first exchange. Nothing writes it to disk.",
+  );
+  run(1);
+  if (mode === "file") save();
+  if (mode === "memory")
+    f.event("runtime", "no save() · chat.json is not written", "The session exists only as a list in this process.", { ...APP, skipped: true, line: at.exit });
+
+  f.phase(
+    "The app closes",
+    mode === "none"
+      ? "The process ends. There was no session to lose."
+      : mode === "file"
+        ? "The process ends, and what it held ends with it. chat.json stays."
+        : "The process ends, and what it held ends with it. The session was nowhere else.",
+  );
+  session.length = 0;
+  request.length = 0;
+  f.event("runtime", "process exits · what it held is gone", "Everything held only in this process is gone.", { ...APP, line: at.exit });
+
+  f.phase(
+    "A new process",
+    mode === "none"
+      ? "Still no session, so this run also has only its own message."
+      : mode === "file"
+        ? "The new process loads chat.json, and the conversation goes on where it stopped."
+        : "No file was written, so the new session is empty. The conversation starts over.",
+  );
+  if (mode === "file") {
+    session.push(...disk.map((s) => ({ ...s })));
+    f.event("runtime", `JSONSession.load("chat.json") · ${count(session.length)}`, "Loading reads the stored messages back into this process.", { ...APP, line: at.reopen });
   }
-
-  f.phase("Restart and reopen", "Opening validates the stored history. It ends with a tool result: an unanswered request that resume() may continue.");
-  for (const segment of disk) memory.push({ ...segment });
-  f.event(
-    "session",
-    sqlite ? 'SQLiteSession(path, "task-1") · 3 rows' : 'JSONSession.load("task-1.json") · 3 msgs',
-    "Opening checks the history: it starts with a user message, and every call has its result.",
-    { tag, line: 6 },
-  );
-  f.event("runtime", '_check_resumable · last role "tool" · ok', "History ends with a tool result, so a request still needs its answer.", { line: 7 });
-
-  f.phase("Resume, without replay", "resume() sends the stored call and its result. It never re-runs a stored call, so the line is written once.");
-  f.event("loop", "resume() → request · 3 messages", "No new user message is added. The request carries the stored call and its result.", { line: 7 });
-  f.event("tool", 'append_line("order #41") · not run again', "resume() does not replay stored calls. The model reads the saved result instead.", {
-    tag: "file",
-    line: 7,
-    skipped: true,
-  });
-  hold("model", "answer");
-  f.event("model", ANSWER, "The answer the lost request would have given.", { seen: true, line: 7, size: "+1 msg" });
-  store(1);
-  f.event(
-    "session",
-    sqlite ? "add_items([answer]) · COMMIT" : "add_items([answer]) · in memory",
-    sqlite ? "The answer is committed too. The whole task is on disk." : "In memory until the next save(). A JSONSession is a snapshot you write yourself.",
-    { tag, line: 7, size: "+1 msg" },
-  );
-  return { id: "sessions", code: CODE, phases: f.phases };
+  if (mode === "memory") f.event("runtime", "JSONSession() · 0 messages", "There is no file to load, so this is a new, empty session.", { ...APP, line: at.reopen });
+  run(2);
+  if (mode === "file") save();
+  return { id: "sessions", code: CODE[mode], phases: f.phases };
 }
 
 export const film = {
-  title: "What survives a crash",
-  subtitle: "A tool appends a line; the process dies before the answer",
+  title: "Where a conversation lives",
+  subtitle: "Three runs: two in one process, one after a restart",
   source: "agent/context/session.py",
   bars: [
-    { key: "memory", label: "Process memory", capacity: 6, unit: "message" },
-    { key: "disk", label: "On disk: sessions.db or task-1.json", capacity: 6, unit: "message" },
+    { key: "request", label: "The request carries", capacity: 5, unit: "message" },
+    { key: "session", label: "The session, in this process", capacity: 6, unit: "message" },
+    { key: "disk", label: "On disk: chat.json", capacity: 6, unit: "message" },
   ],
   controls: [
     {
-      key: "backend",
+      key: "session",
       label: "session",
       options: [
-        { value: "sqlite", label: "SQLite" },
-        { value: "json", label: "JSON" },
-        { value: "save", label: "JSON+save()" },
+        { value: "file", label: "saved" },
+        { value: "memory", label: "not saved" },
+        { value: "none", label: "None" },
       ],
     },
   ],
-  defaults: { backend: "sqlite" },
-  intro: "Press play to watch the run and the crash, or step with the arrow keys. Click any event to inspect it.",
+  defaults: { session: "file" },
+  intro: "Press play to watch three runs, or step with the arrow keys. Compare what each request carries with what the session and the file hold.",
   build: sessionsFilm,
 };

@@ -15,15 +15,18 @@ export const defaults = {
   tools: { execute: false, arguments: "valid" },
   loop: { maxTurns: 3 },
   stream: { wait: true },
-  sessions: { backend: "sqlite", save: false },
+  sessions: { session: "file" },
+  resume: { backend: "sqlite", save: false },
   compaction: { history: 760, output: 200, compact: true },
   safety: { approval: false, target: "outside" },
   eval: { passed: 2, failed: 1, errors: 1, k: 3 },
   subagents: { workers: 2 },
   mcp: { refresh: false, scope: "all", defer: false, found: false, count: 100, source: "mcp" },
-  context: { role: "viewer" },
+  hooks: { guard: true },
   output: { maxTurns: 3 },
-  memory: { person: "ada", text: "I prefer short answers." },
+  retrieval: { search: true },
+  memory: { memory: true, text: "I prefer short answers." },
+  revisions: { state: "live" },
 };
 
 export function loopTrace(maxTurns = 3) {
@@ -98,24 +101,24 @@ export function schedule(workers) {
 }
 
 export function newMemory() {
-  return { nextId: 1, scopes: { ada: [], bo: [] } };
+  return { nextId: 1, scopes: { default: [] } };
 }
 
-export function remember(memory, person, text) {
+export function remember(memory, scope, text) {
   const value = text.trim();
   if (!value || text.length > 500) throw new Error("Use a nonempty fact of at most 500 characters.");
-  if (memory.scopes[person].length >= 50) throw new Error("This scope is full. Forget a fact first.");
+  if (memory.scopes[scope].length >= 50) throw new Error("Memory is full. Forget a fact first.");
   const fact = { id: memory.nextId, text: value };
   return {
     ...memory,
     nextId: memory.nextId + 1,
-    scopes: { ...memory.scopes, [person]: [...memory.scopes[person], fact] },
+    scopes: { ...memory.scopes, [scope]: [...memory.scopes[scope], fact] },
   };
 }
 
-export function forget(memory, person, id) {
-  if (!memory.scopes[person].some((fact) => fact.id === id)) throw new Error(`No fact has id ${id}.`);
-  return { ...memory, scopes: { ...memory.scopes, [person]: memory.scopes[person].filter((f) => f.id !== id) } };
+export function forget(memory, scope, id) {
+  if (!memory.scopes[scope].some((fact) => fact.id === id)) throw new Error(`No fact has id ${id}.`);
+  return { ...memory, scopes: { ...memory.scopes, [scope]: memory.scopes[scope].filter((f) => f.id !== id) } };
 }
 
 export function simulate(id, settings = {}, memory = newMemory()) {
@@ -312,6 +315,46 @@ export function simulate(id, settings = {}, memory = newMemory()) {
       };
     }
     case "sessions": {
+      const mode = ["none", "memory"].includes(p.session) ? p.session : "file";
+      const first = [
+        { role: "user", content: "Compute 2 + 3." },
+        { role: "assistant", content: "5" },
+      ];
+      const second = [
+        { role: "user", content: "Add 3 to that." },
+        { role: "assistant", content: mode === "none" ? "Add 3 to what?" : "8" },
+      ];
+      const run2 = [...(mode === "none" ? [] : first), second[0]];
+      const run3 = [...(mode === "file" ? [...first, ...second] : []), { role: "user", content: "Double it." }];
+      const count = (n) => `${n} message${n === 1 ? "" : "s"}`;
+      return {
+        tone: mode === "file" ? "success" : "note",
+        title:
+          mode === "file"
+            ? "The conversation goes on after the restart."
+            : mode === "memory"
+              ? "The session ended with its process."
+              : "Each run starts from one message.",
+        note:
+          mode === "file"
+            ? "save() wrote the session to chat.json, and the new process loaded it."
+            : mode === "memory"
+              ? "The second run read the session, but nothing wrote it to disk. The new process starts an empty one."
+              : "A run without a session keeps nothing once it returns, in the same process or a new one.",
+        stats: [
+          stat("Messages in run 2's request", run2.length),
+          stat("Messages in run 3's request", run3.length),
+          stat("Messages in chat.json", mode === "file" ? 4 : 0),
+        ],
+        payload: { run2, run3 },
+        events: [
+          row("RUN 2", `${count(run2.length)} · ${second[1].content}`, "model"),
+          row("PROCESS", "The app closes; a new process starts", "note"),
+          row("RUN 3", `${count(run3.length)} · ${mode === "file" ? "16" : "Double what?"}`, "model"),
+        ],
+      };
+    }
+    case "resume": {
       const saved = p.backend === "sqlite" || p.save;
       return {
         tone: saved ? "success" : "note",
@@ -526,32 +569,31 @@ export function simulate(id, settings = {}, memory = newMemory()) {
         ],
       };
     }
-    case "context": {
-      const editor = p.role === "editor";
-      const names = editor ? ["read_file", "write_file"] : ["read_file"];
+    case "hooks": {
+      const guard = p.guard !== false;
+      const written = guard ? ["drafts/plan.md"] : ["config.env", "drafts/plan.md"];
       return {
-        tone: editor ? "success" : "note",
-        title: editor ? "Bo’s request can propose a write." : "Ada’s request cannot resolve write_file.",
-        note:
-          "Run context supplies the role. The hook derives a request; it does not rewrite the " +
-          "shared base registry or store the role in conversation history. Approval still applies " +
-          "where configured.",
-        stats: [stat("Person", editor ? "Bo" : "Ada"), stat("Role", p.role), stat("Shared base tools", 2)],
+        tone: guard ? "success" : "note",
+        title: guard ? "The hook refused the write to config.env." : "Both proposed writes ran.",
+        note: guard
+          ? "before_tool returned a reason for the call outside drafts/. The line before_request added went " +
+            "out with each request and was never stored."
+          : "With hooks=[] nothing runs before a request or around a tool call.",
+        stats: [stat("Writes proposed", 2), stat("Writes that ran", written.length), stat("Hook lines stored", 0)],
         payload: {
-          context: { name: editor ? "Bo" : "Ada", role: p.role },
-          offered_tools: names,
-          stored_messages: [{ role: "user", content: "Update the draft." }],
+          written,
+          system: `You manage files.${guard ? " Today is Friday." : ""}`,
+          stored_messages: [
+            { role: "user", content: "Check the config, then move the plan to Monday." },
+            { role: "assistant", content: "write_file(config.env) · write_file(drafts/plan.md)" },
+            { role: "tool", content: guard ? "Refused: only files under drafts/ may be written" : "wrote config.env" },
+            { role: "tool", content: "wrote drafts/plan.md" },
+          ],
         },
         events: [
-          row("CONTEXT", `Application supplies role=${p.role}`),
-          row("HOOK", `Request offers ${names.join(", ")}`, "saved"),
-          row(
-            "REGISTRY",
-            editor
-              ? "write_file is offered; further guards and approval still apply"
-              : "Unknown tool: write_file · no handler executes",
-            editor ? "success" : "note",
-          ),
+          row("MODEL", "Propose write_file for config.env and drafts/plan.md", "model"),
+          row("HOOK", guard ? "before_tool refuses config.env" : "No hook checks the calls", guard ? "saved" : "note"),
+          row("TOOL", `Wrote ${written.join(", ")}`, guard ? "success" : "note"),
         ],
       };
     }
@@ -600,30 +642,95 @@ export function simulate(id, settings = {}, memory = newMemory()) {
         },
       };
     }
+    case "retrieval": {
+      const search = p.search !== false;
+      const keys = ["handbook.md:3-4", "handbook.md:6", "handbook.md:10-11", "handbook.md:15-16"];
+      const passages = search ? keys.slice(0, 2) : keys;
+      const total = search ? 1090 : 1900;
+      return {
+        tone: search ? "success" : "note",
+        title: search ? "Two passages answer the question." : "The whole handbook does not fit.",
+        note: search
+          ? "The search returned the two best-ranked passages with their keys. The other two stayed in the store."
+          : "Every passage is in the system prompt, and the request is larger than the window.",
+        stats: [
+          stat("Passages in the request", passages.length),
+          stat("Request units", total),
+          stat("Window", 1200),
+          stat("Answer names its passage", search ? "yes" : "no"),
+        ],
+        payload: { passages, total, window: 1200, answer: search ? "20 days a year (handbook.md:3-4)." : null },
+        events: [
+          row("APP", search ? "Save 4 passages and offer search_knowledge" : "Put the handbook in the system prompt"),
+          row(
+            search ? "TOOL" : "PROVIDER",
+            search ? "Return handbook.md:3-4 and handbook.md:6" : "context length exceeded",
+            search ? "saved" : "error",
+          ),
+          row("MODEL", search ? "20 days a year (handbook.md:3-4)." : "No answer", search ? "model" : "note"),
+        ],
+      };
+    }
     case "memory": {
-      const facts = memory.scopes[p.person];
+      const on = p.memory !== false;
+      const facts = on ? memory.scopes.default : [];
       return {
         tone: facts.length ? "success" : "note",
-        title: facts.length
-          ? `${p.person === "ada" ? "Ada" : "Bo"}’s saved facts reach this new request.`
-          : "This person has no saved facts yet.",
+        title: !on
+          ? "Without memory, the new conversation starts with nothing."
+          : facts.length
+            ? "The saved facts reach this new request."
+            : "No fact is saved yet.",
         note:
-          "Sample facts live only in this tab’s simulation. Switch people to inspect scope " +
-          "isolation. A fresh conversation does not delete saved facts.",
+          "Sample facts live only in this tab’s simulation. A new conversation does not delete saved facts, " +
+          "and it holds none of the earlier messages.",
         stats: [
-          stat("Current scope", p.person),
-          stat("Facts in this scope", facts.length),
+          stat("Facts in memory", memory.scopes.default.length),
+          stat("Facts in this request", facts.length),
+          stat("Earlier messages in this request", 0),
           stat("Next fresh id", memory.nextId),
         ],
         facts,
         events: [
-          row("SCOPE", `context.user → ${p.person}`),
+          row("SESSION", "A new conversation starts with an empty session"),
           row(
-            "HOOK",
-            facts.length ? facts.map((f) => `[${f.id}] ${f.text}`).join("\n") : "No memory text added for this scope",
+            "MEMORY",
+            !on
+              ? "No memory: nothing is listed"
+              : facts.length
+                ? facts.map((f) => `[${f.id}] ${f.text}`).join("\n")
+                : "No fact is saved yet",
             facts.length ? "saved" : "note",
           ),
-          row("REQUEST", "Start a new conversation with only this scope’s saved facts", "success"),
+          row("REQUEST", `The request lists ${facts.length} saved fact${facts.length === 1 ? "" : "s"}`, "success"),
+        ],
+      };
+    }
+    case "revisions": {
+      const state = ["expired", "forgotten"].includes(p.state) ? p.state : "live";
+      const found = state === "live" ? [{ key: "language", revision: 2, text: "Use Rust examples.", source: "profile-v2" }] : [];
+      return {
+        tone: found.length ? "success" : "note",
+        title: found.length ? "The current revision is found, with its source." : "Nothing is found, and the older revision stays superseded.",
+        note: {
+          live: "The Rust row is the latest of its key and holds until time 20.",
+          expired: "The latest row expired at 20. The Python row it superseded is not reconsidered.",
+          forgotten: "A tombstone is the latest row of the key, so no revision of it is returned.",
+        }[state],
+        stats: [
+          stat("Rows in the archive", state === "forgotten" ? 4 : 3),
+          stat("Facts found", found.length),
+          stat("Older revisions returned", 0),
+        ],
+        payload: { found, latest: state === "forgotten" ? 3 : 2, revived: false },
+        events: [
+          row("STORE", `Latest row of the key: language r${state === "forgotten" ? 3 : 2}`),
+          row(
+            "FILTER",
+            { live: "expires 20 > now 10: it stays", expired: "expires 20 ≤ now 30: it is out", forgotten: "deleted: it is out" }[state],
+            found.length ? "saved" : "note",
+          ),
+          row("RESULT", found.length ? "language r2 · profile-v2" : "Nothing found", found.length ? "success" : "note"),
         ],
       };
     }

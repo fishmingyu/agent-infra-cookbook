@@ -35,7 +35,7 @@ function capabilitiesFilm({ guard = true } = {}) {
   );
   f.event(
     "runtime",
-    guard ? 'hooks=[policy] · rules for "ada" only' : "hooks=[] · no capability policy",
+    guard ? 'hooks=[policy] · rules for "ada" only' : "hooks=[] · no permission check",
     guard
       ? "Ada may read pages and write under drafts/. Three tools are registered: read_page, write_file and send_mail."
       : "Three tools are registered: read_page, write_file and send_mail. Nothing limits who may use them.",
@@ -123,7 +123,7 @@ function capabilitiesFilm({ guard = true } = {}) {
   f.phase(
     guard ? "Scoped work passes" : "The answer hides it",
     guard
-      ? "The same rule allows the write the task needs. Authority came from Ada's rules and context, never from the page."
+      ? "The same rule allows the write the task needs. It would allow any write under drafts/, whoever asked for it."
       : "The draft is saved too. The answer you see mentions only that, and Run.audit has no decision to inspect.",
   );
   proposed += 1;
@@ -148,7 +148,7 @@ export const film = {
   subtitle: "Ada's draft assistant reads a page that orders a private write",
   source: "agent/ext/capabilities.py",
   bars: [
-    { key: "audit", label: "Run.audit · capability decisions", capacity: 3, unit: "decision" },
+    { key: "audit", label: "Run.audit · permission decisions", capacity: 3, unit: "decision" },
     { key: "files", label: "Files write_file changed", capacity: 2, unit: "file" },
   ],
   controls: [
@@ -162,6 +162,6 @@ export const film = {
     },
   ],
   defaults: { guard: true },
-  intro: "Press play to follow the page's text to the authority check, or step with the arrow keys. Click any event to inspect it.",
+  intro: "Press play to follow the page's text to the permission check, or step with the arrow keys. Click any event to inspect it.",
   build: capabilitiesFilm,
 };

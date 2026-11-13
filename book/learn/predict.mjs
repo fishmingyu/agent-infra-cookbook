@@ -458,10 +458,31 @@ function assemblyView(exercise, state) {
       ${next ? `<p class="request-feedback" role="status">${escape(next.why)}</p>` : ""}</div>` : ""}`;
 }
 
+// A choice check asks one question with a few answers. An answer explains itself when picked, as a trace line does,
+// and the same picks record it: the check is complete once the right answer is among them.
+function choiceView(d, picks, inline) {
+  const found = picks.includes(d.answer);
+  return `<div class="step-intro">${inline ? `<p>${emphasis(d.prompt)}</p>` : `<h2>${escape(plain(d.prompt))}</h2>`}</div>
+    ${d.context ? `<p class="choice-context">${escape(d.context)}</p>` : ""}
+    <div class="request-options" role="group" aria-label="Choose an answer">${d.options
+      .map(
+        (option, i) => `<button type="button" class="button secondary" data-action="debug-pick" data-line="${i}"
+        aria-pressed="${picks.includes(i)}" ${found ? "disabled" : ""}>${escape(option.text)}</button>${
+          picks.includes(i)
+            ? `<p class="request-feedback ${i === d.answer ? "is-right" : "is-wrong"}" role="status">${
+                i === d.answer ? "" : "Not this one. "
+              }${escape(option.why)}</p>`
+            : ""
+        }`,
+      )
+      .join("")}</div>`;
+}
+
 // `inline` renders the prompt alone, as a paragraph, for a page that gives the check its own heading.
 export function debugView(lesson, picks, inline = false, assembly = { roles: {} }) {
   const d = lesson.debug;
   if (d.type === "assemble") return assemblyView(d, assembly);
+  if (d.type === "choice") return choiceView(d, picks, inline);
   const found = picks.includes(d.answer);
   return `<div class="step-intro">${
     inline

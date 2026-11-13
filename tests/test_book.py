@@ -99,7 +99,7 @@ def test_the_book_builds_with_the_standard_library_and_every_local_link_resolves
     assert re.search(r'request-model\.mjs\?v=[0-9a-f]{12}',
                      (out / "learn" / "request-ui.mjs").read_text())
     # Resource versions must not rewrite filenames shown in the teaching code.
-    assert 'Memory("memory.json", scope=scope,' in (out / "learn" / "film-memory.mjs").read_text()
+    assert 'memory = Memory("memory.json",' in (out / "learn" / "film-memory.mjs").read_text()
     assert 'id="quickstart"' in (out / "reference.html").read_text()
     # Reading links keep the runnable experiment and original figure; source pages remain separate.
     chapter = (out / "docs" / "reference" / "child-tree.html").read_text()
@@ -154,13 +154,20 @@ def test_learning_questions_link_to_existing_implementation_and_reference_source
         if lesson.get("recall"):
             assert len(lesson["recall"]["rubric"]) >= 2
         assert lesson["predict"]["type"] in ("turns", "marks"), lesson["id"]
-        check = lesson["debug"]
+        check = lesson.get("debug")
+        if check is None:  # a lesson may end without a check
+            continue
         if check.get("type") == "assemble":
             assert len(check["parts"]) >= 2
             assert len({part["id"] for part in check["parts"]}) == len(check["parts"])
             assert {part["role"] for part in check["parts"]} == {"system", "user"}
             assert all(part["text"] for part in check["parts"])
             assert sum(option["id"] == check["followup"]["answer"] for option in check["followup"]["options"]) == 1
+            continue
+        if check.get("type") == "choice":
+            options = check["options"]
+            assert 0 <= check["answer"] < len(options) and len(options) >= 2
+            assert [option["why"].startswith("This is it") for option in options].count(True) == 1, lesson["id"]
             continue
         lines = check["lines"]
         assert 0 <= check["answer"] < len(lines)
@@ -172,7 +179,7 @@ def test_learning_routes_and_reference_navigation_cover_the_reorganized_course()
     guide = (ROOT / "docs" / "learning-path.md").read_text(encoding="utf-8")
     summary = (ROOT / "book" / "SUMMARY.md").read_text(encoding="utf-8")
     for number, group in enumerate(course['groups'], 1):
-        assert f"# {number}. {group['question']}" in summary
+        assert f"# {number}. {group.get('question', group['label'])}" in summary
     pages = [course['introduction'], *course['lessons']]
     assert [page['id'] for page in pages[:2]] == ['request', 'messages']
     numbers = build_book.lesson_numbers(pages)
