@@ -129,38 +129,53 @@
       "doc": "docs/phase1-model.html",
       "example": "uv run python -m examples.01_chat",
       "debug": {
-        "prompt": "Users say the chat app forgets their name **after a restart**. Click the line that causes it.",
-        "answer": 2,
+        "prompt": "Users say the chat app forgets their name **by the second question**. Click the line that causes it.",
+        "answer": 5,
         "lines": [
           {
             "source": "app",
-            "text": "session = Session.load('chat.json') · 2 messages",
-            "why": "Loading the saved conversation is the right start: both earlier messages are back in memory."
+            "text": "messages = [] · turn 1 starts",
+            "why": "An empty list is the right start for a new conversation."
+          },
+          {
+            "source": "user",
+            "text": "My name is Ada.",
+            "why": "An ordinary first message."
+          },
+          {
+            "source": "app",
+            "text": "messages.append(user) · chat(messages) · 1 message",
+            "why": "The request carries what the list holds. That is all the model can read."
+          },
+          {
+            "source": "assistant",
+            "text": "\"Hello, Ada.\"",
+            "why": "A normal reply to the one message it was sent."
+          },
+          {
+            "source": "app",
+            "text": "messages.append(reply) · 2 messages",
+            "why": "Keeping the reply is right: the list now holds the whole exchange."
+          },
+          {
+            "source": "app",
+            "text": "messages = [] · turn 2 starts",
+            "why": "This is it. Starting each turn with an empty list throws the earlier messages away. The list has to be created once, before the first turn."
           },
           {
             "source": "user",
             "text": "What is my name?",
-            "why": "An ordinary question that depends on earlier context."
+            "why": "An ordinary question that depends on the first turn."
           },
           {
             "source": "app",
-            "text": "messages = [{'role': 'user', 'content': 'What is my name?'}]",
-            "why": "This is it. The request is built from the new input alone, so the loaded history never reaches the model. It should be session + [the new message]."
-          },
-          {
-            "source": "client",
-            "text": "POST /chat/completions · 1 message",
-            "why": "The client sends exactly what it is given. The problem is one line earlier."
+            "text": "messages.append(user) · chat(messages) · 1 message",
+            "why": "The client sends exactly what the list holds. The problem is two lines earlier."
           },
           {
             "source": "assistant",
             "text": "\"I don't know your name.\"",
-            "why": "The model answered correctly from its evidence. This is the symptom, not the cause."
-          },
-          {
-            "source": "app",
-            "text": "session += [question, answer] · 4 messages",
-            "why": "Storing the new exchange is fine; the history is intact. It just was not sent."
+            "why": "The model answered correctly from what it was sent. This is the symptom, not the cause."
           }
         ]
       },
@@ -394,7 +409,12 @@
         "action": "Process tool call"
       },
       "takeaway": "The model **only writes** a tool call: a name, arguments and an id. **Your program runs the function** and sends the result back as a tool message.",
-      "concepts": [],
+      "concepts": [
+        {
+          "title": "One reply, several calls",
+          "text": "A reply may carry more than one tool call. The program runs each and returns one tool message per call, matched by its id. The reply together with all of its results is a **batch**: the next request needs every one of them, so they are kept together."
+        }
+      ],
       "code": "tool = Tool(\"add\", \"Add two numbers\", schema, lambda a, b: a + b)\ntools = ToolRegistry([tool])\nmessage = tools.execute(call)\n# {\"role\": \"tool\", \"tool_call_id\": \"call_1\", \"content\": \"5\"}",
       "source": "agent/tools/registry.py",
       "doc": "docs/phase2-tools.html",
@@ -519,8 +539,12 @@
       "takeaway": "The program **runs the calls, sends the results back, and asks again**. It stops when the model replies **without a tool call**: that reply is the answer.",
       "concepts": [
         {
+          "title": "The loop has a name",
+          "text": "The runtime packages this loop as an **Agent**. agent = Agent(tools=tools) holds the tools, and agent.run(\"Copy notes.txt to copy.txt.\") runs the loop and returns a result whose content is the answer. Later lessons write agent.run() instead of the loop."
+        },
+        {
           "title": "A cap on requests",
-          "text": "**max_turns** caps the model requests of one run, 10 by default. At the cap the run ends with MaxTurnsExceeded. Example 04 passes it to run(): lower it and run the example again."
+          "text": "**max_turns** caps the model requests of one run, 10 by default. At the cap the run ends with MaxTurnsExceeded. Example 04 calls agent.run(prompt, max_turns=5): lower it and run the example again."
         }
       ],
       "code": "for turn in range(1, max_turns + 1):\n    response = ask_model(messages)\n    if not response.tool_calls:\n        return response.content\n    if turn == max_turns:\n        raise MaxTurnsExceeded(max_turns)\n    messages.extend(execute_whole_batch(response))",
