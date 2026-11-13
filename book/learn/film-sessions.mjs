@@ -5,22 +5,15 @@ import { recorder } from "./film-kit.mjs";
 // its own, and the session writes each addition to its file as it happens. `session` is the film's setting: a
 // run with one, or without.
 const CODE = {
-  none: ['agent.run("Compute 2 + 3.")', 'agent.run("Add 3 to that.")', "# the app closes; a new process starts", 'agent.run("Double it.")'],
+  none: ["# no session is passed", 'agent.run("Compute 2 + 3.")', 'agent.run("Add 3 to that.")', 'agent.run("Double it.")'],
   stored: [
     'session = SQLiteSession("chat.db", "chat-1")',
     'agent.run("Compute 2 + 3.", session=session)',
     'agent.run("Add 3 to that.", session=session)',
-    "# the app closes; a new process starts",
-    'session = SQLiteSession("chat.db", "chat-1")',
     'agent.run("Double it.", session=session)',
   ],
 };
-// The code line of each step, by setting.
-const LINES = {
-  none: { runs: [0, 1, 3], exit: 2 },
-  stored: { open: 0, runs: [1, 2, 5], exit: 3, reopen: 4 },
-};
-// Three runs: the second and third only make sense with the ones before them.
+// Three runs in one process: the second and third only make sense with the ones before them.
 const RUNS = [
   { ask: "Compute 2 + 3.", short: "2 + 3", answer: "5" },
   { ask: "Add 3 to that.", short: "add 3", answer: "8", lost: "Add 3 to what?" },
@@ -32,7 +25,6 @@ const APP = { tag: "app", aside: true };
 
 function sessionsFilm({ session: mode = "stored" } = {}) {
   const kept = mode !== "none";
-  const at = LINES[mode];
   const request = [];
   const disk = [];
   const count = (n) => `${n} message${n === 1 ? "" : "s"}`;
@@ -46,8 +38,9 @@ function sessionsFilm({ session: mode = "stored" } = {}) {
 
   const run = (index) => {
     const { ask, short, answer, lost } = RUNS[index];
-    const line = at.runs[index];
-    const knows = index === 0 || disk.length > 0;
+    // Both listings open with one line before the three runs.
+    const line = index + 1;
+    const knows = index === 0 || kept;
     const mine = f.segment("you", short, 1);
     f.event("you", `"${ask}"`, index ? "It only makes sense with what came before." : "The first message of the conversation.", { seen: true, line });
     if (kept) {
@@ -85,38 +78,27 @@ function sessionsFilm({ session: mode = "stored" } = {}) {
   if (kept)
     f.event("runtime", 'open "chat.db", "chat-1" · 0 messages', "A session is a list of messages kept for you in a file. The id names one conversation in that file.", {
       ...APP,
-      line: at.open,
+      line: 0,
     });
   run(0);
 
   f.phase(
-    "Run 2, same process",
-    kept
-      ? "The second run reads the session, so its request carries the first exchange."
-      : "A run without a session starts from the new message alone, in the same process and a moment later.",
+    "Run 2",
+    kept ? "The second run reads the session, so its request carries the first exchange." : "A run without a session starts from the new message alone, a moment later in the same process.",
   );
   run(1);
 
-  f.phase("The app closes", kept ? "The process ends, and what it held ends with it. chat.db is a file, so it stays." : "The process ends. There was no session to lose.");
-  request.length = 0;
-  f.event("runtime", "process exits · what it held is gone", kept ? "Nothing had to be saved first: every message was written when it was added." : "Everything held only in this process is gone.", {
-    ...APP,
-    line: at.exit,
-  });
-
   f.phase(
-    "A new process",
-    kept ? "The new process opens the same file and id, and the conversation goes on where it stopped." : "Still no session, so this run also has only its own message.",
+    "Run 3",
+    kept ? "Each run reads what the session holds and adds to it, so the conversation grows run by run." : "Every run is a first run. Nothing connects one to the next.",
   );
-  if (kept)
-    f.event("runtime", `open "chat.db", "chat-1" · ${count(disk.length)}`, "Opening the same file with the same id finds the stored messages.", { ...APP, line: at.reopen });
   run(2);
   return { id: "sessions", code: CODE[mode], phases: f.phases };
 }
 
 export const film = {
   title: "Where a conversation lives",
-  subtitle: "Three runs: two in one process, one after a restart",
+  subtitle: "Three runs in one process: a question and two follow-ups",
   source: "agent/context/session.py",
   bars: [
     { key: "request", label: "The request carries", capacity: 5, unit: "message" },

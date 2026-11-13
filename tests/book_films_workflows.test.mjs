@@ -1,7 +1,7 @@
 // What the planning, program, async and sessions films teach, pinned against the runtime's contracts.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { events } from "../book/learn/films.mjs";
+import { events, films } from "../book/learn/films.mjs";
 
 const sum = (list) => list.reduce((total, s) => total + s.size, 0);
 
@@ -135,69 +135,58 @@ test("the async film delivers a finished result only at the next request boundar
   assert.equal(run.at(-1).label, plain.at(-1).label);
 });
 
-test("the sessions film carries a conversation between runs and past a restart only with a session", () => {
+test("the sessions film carries a conversation from run to run only with a session", () => {
   const requests = (run) => run.filter((e) => e.label.startsWith("request #")).map((e) => e.bars.request.length);
-  const exit = (run) => run.findIndex((e) => e.label.startsWith("process exits"));
   const by = Object.fromEntries(["none", "stored"].map((session) => [session, events("sessions", { session }).events]));
-  // Messages in the requests of run 1, run 2 (same process) and run 3 (after the restart).
+  // Messages in the requests of the three runs, all in one process.
   assert.deepEqual(requests(by.none), [1, 1, 1]);
   assert.deepEqual(requests(by.stored), [1, 3, 5]);
   for (const [session, run] of Object.entries(by)) {
-    // The process takes its request with it; only the file is left.
-    assert.equal(run[exit(run)].bars.request.length, 0, session);
-    assert.equal(run[exit(run)].bars.disk.length, session === "stored" ? 4 : 0, session);
     // Only add_items() writes to disk, and it writes at once: no step saves the session.
     for (const [i, event] of run.entries())
       if (i && event.bars.disk.length !== run[i - 1].bars.disk.length) assert.ok(event.label.startsWith("add_items("), event.label);
-    assert.ok(run.every((e) => !e.label.includes("save")), session);
+    // The lesson says "session", saves nothing by hand and has no restart: that is the resume lesson.
+    assert.ok(run.every((e) => !/sqlite|json|save|process exits|restart/i.test(`${e.label} ${e.note}`)), session);
   }
   assert.ok(by.none.every((e) => e.bars.disk.length === 0));
-  assert.equal(by.none.at(-2).label, '"Double what?"');
-  assert.equal(by.stored.findLast((e) => e.actor === "model").label, '"16"');
+  assert.deepEqual(
+    by.none.filter((e) => e.actor === "model").map((e) => e.label),
+    ['"5"', '"Add 3 to what?"', '"Double what?"'],
+  );
+  assert.deepEqual(
+    by.stored.filter((e) => e.actor === "model").map((e) => e.label),
+    ['"5"', '"8"', '"16"'],
+  );
   assert.equal(by.stored.at(-1).bars.disk.length, 6);
-  // The lesson says "session"; the class name stays in the code.
-  for (const session of ["none", "stored"]) {
-    const film = events("sessions", { session });
-    assert.ok(film.events.every((e) => !/sqlite|json/i.test(`${e.label} ${e.note}`)), session);
-  }
 });
-test("the resume film keeps the effect, loses what the process held, and resumes only from a stored batch", () => {
+test("the resume film keeps the effect, loses what the process held, and resumes from the stored batch", () => {
+  assert.deepEqual(films.resume.controls, []);
+  const run = events("resume").events;
   // Stored history never holds a call without its result.
   const whole = (list) => list.every((s, i) => s.label !== "call c1" || list[i + 1]?.label === "result c1");
-  const kill = (run) => run.findIndex((e) => e.label.startsWith("process killed"));
-  for (const session of ["stored", "none"]) {
-    const run = events("resume", { session }).events;
-    for (const event of run) assert.ok(whole(event.bars.disk), `${session}: ${event.label}`);
-    // Only add_items() writes to disk; a message is created in the process first.
-    for (const [i, event] of run.entries()) {
-      if (i && event.bars.disk.length !== run[i - 1].bars.disk.length) assert.ok(event.label.startsWith("add_items("), event.label);
-    }
-    // The file write happens before any record of it, with or without a session, and outlives the process.
-    const write = run.findIndex((e) => e.actor === "tool" && !e.skipped);
-    assert.equal(run[write].counter.value, "1 line");
-    assert.equal(run[kill(run)].bars.memory.length, 0);
-    assert.equal(run[kill(run)].counter.value, "1 line");
-    assert.ok(run.every((e) => !/sqlite|json/i.test(`${e.label} ${e.note}`)), session);
+  for (const event of run) assert.ok(whole(event.bars.disk), event.label);
+  // Only add_items() writes to disk; a message is created in the process first.
+  for (const [i, event] of run.entries()) {
+    if (i && event.bars.disk.length !== run[i - 1].bars.disk.length) assert.ok(event.label.startsWith("add_items("), event.label);
   }
-
-  const stored = events("resume", { session: "stored" }).events;
-  const committed = stored.findIndex((e) => e.label.startsWith("add_items([call c1"));
-  assert.deepEqual(stored[committed].bars.disk.map((s) => s.label), ["user", "call c1", "result c1"]);
-  assert.ok(committed < stored.findIndex((e) => e.label.startsWith("request #2")));
-  assert.equal(stored[kill(stored)].bars.disk.length, 3);
+  assert.ok(run.every((e) => !/sqlite|json/i.test(`${e.label} ${e.note}`)));
+  // The file write happens before any record of it, and outlives the process.
+  const kill = run.findIndex((e) => e.label.startsWith("process killed"));
+  const write = run.findIndex((e) => e.actor === "tool" && !e.skipped);
+  const committed = run.findIndex((e) => e.label.startsWith("add_items([call c1"));
+  assert.ok(write < committed && committed < run.findIndex((e) => e.label.startsWith("request #2")));
+  assert.equal(run[write].counter.value, "1 line");
+  assert.deepEqual(run[committed].bars.disk.map((s) => s.label), ["user", "call c1", "result c1"]);
+  // The kill takes what the process held and leaves the stored batch.
+  assert.equal(run[kill].bars.memory.length, 0);
+  assert.equal(run[kill].bars.disk.length, 3);
+  assert.equal(run[kill].counter.value, "1 line");
+  // resume() does not run the stored call again, so the line is written once.
   assert.deepEqual(
-    stored.filter((e) => e.skipped).map((e) => e.label),
+    run.filter((e) => e.skipped).map((e) => e.label),
     ['append_line("order #41") · not run again'],
   );
-  assert.equal(stored.at(-1).counter.value, "1 line");
-  assert.equal(stored.at(-1).bars.disk.length, 4);
-
-  // Without a session nothing is stored, nothing can be resumed, and running again writes the line twice.
-  const none = events("resume", { session: "none" }).events;
-  assert.ok(none.every((e) => e.bars.disk.length === 0));
-  assert.ok(none.some((e) => e.label.includes("nothing to resume")));
-  assert.ok(none.every((e) => !e.label.startsWith("resume()")));
-  assert.equal(none.filter((e) => e.actor === "tool" && !e.skipped).length, 2);
-  assert.equal(none.at(-1).counter.value, "2 lines");
-  assert.equal(none.at(-1).counter.over, true);
+  assert.equal(run.filter((e) => e.actor === "tool" && !e.skipped).length, 1);
+  assert.equal(run.at(-1).counter.value, "1 line");
+  assert.equal(run.at(-1).bars.disk.length, 4);
 });

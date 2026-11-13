@@ -226,7 +226,7 @@ under a question's title, and a lesson that has one is a single page: the film, 
   the panel. Below 1464px the two share the width, so the longest line fits without scrolling sideways down to a
   1356px window. The code keeps one size: on a narrower window a long line scrolls sideways inside the panel.
 - **One setting.** A film exposes the one condition the lesson is about, as a segmented control. Changing it plays the
-  run again. System prompt keeps the corresponding phase and step so its two rules can be compared in place.
+  run again. A film whose lesson compares nothing has no control. System prompt keeps the corresponding phase and step so its two rules can be compared in place.
 - **Motion.** A new row fades in and a bar part grows or shrinks to its new width. A replaced bar label fades in
   at the same position. Nothing animates with reduced motion.
 

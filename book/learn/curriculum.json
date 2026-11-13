@@ -948,9 +948,9 @@
     {
       "id": "sessions",
       "group": "sessions",
-      "title": "The app restarts. Is the conversation still there?",
+      "title": "You ask a follow-up. Does the agent remember?",
       "short": "Session storage",
-      "summary": "Keep a conversation between runs, and on disk so a new process can continue it.",
+      "summary": "Keep a conversation from one run to the next.",
       "minutes": 6,
       "scenario": "You ask the agent to compute 2 + 3, then to add 3 to that. Later you close the app, open it again and say ‘Double it.’",
       "predict": {
@@ -1027,7 +1027,7 @@
         "intro": "Run the same three requests with no session, with a session that is never saved, and with one saved to a file. Inspect what each request carries.",
         "action": "Run all three"
       },
-      "takeaway": "A run keeps nothing by itself. A **session** holds the conversation **between runs**, and it is a file, so it also **outlives the process**.",
+      "takeaway": "A run keeps nothing by itself. A **session** holds the conversation **between runs**: each run reads it, then adds its own messages.",
       "concepts": [],
       "code": "session = SQLiteSession(\"chat.db\", \"chat-1\")\nagent.run(\"Compute 2 + 3.\", session=session)\nagent.run(\"Add 3 to that.\", session=session)\n# A new process starts.\nsession = SQLiteSession(\"chat.db\", \"chat-1\")\nagent.run(\"Double it.\", session=session)",
       "source": "agent/context/session.py",
@@ -1038,10 +1038,10 @@
         "A session in the process and a session in a file end at different times."
       ],
       "recall": {
-        "prompt": "Explain where a conversation lives between two runs, and what it takes to continue it after a restart.",
+        "prompt": "Explain where a conversation lives between two runs.",
         "rubric": [
           "A run keeps nothing by itself; a session passed to it holds the messages between runs.",
-          "A session is a file, so it outlives the process; the new process opens the same file and id to continue."
+          "Each run reads the session’s messages and adds its own, so a later request carries the earlier ones."
         ]
       },
       "path": "core",
@@ -1137,7 +1137,7 @@
         "intro": "Compare SQLite’s per-batch commit with JSON snapshots, then choose whether a JSON snapshot was explicitly saved. The external file survives either way.",
         "action": "Simulate crash"
       },
-      "takeaway": "A tool’s **effect** and the **record** of it are separate. resume() continues from the record and **never runs a stored call again**; an effect with no record is repeated.",
+      "takeaway": "A session is a file, so it **outlives the process**. A tool’s **effect** and the **record** of it are separate: resume() continues from the record and **never runs a stored call again**.",
       "concepts": [],
       "code": "with SQLiteSession(\"sessions.db\", \"task-1\") as session:\n    try:\n        agent.run(\"Append the line.\", session=session)\n    except APIError:\n        pass\n    # A completed batch is already committed.\n    result = agent.resume(session)",
       "source": "agent/context/session.py",
