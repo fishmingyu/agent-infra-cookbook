@@ -603,7 +603,7 @@ function architecture(lessons = []) {
         lesson: "loop",
         active: true,
         tabs: "left",
-        questions: ["loop", "planning"],
+        questions: ["loop", "output", "planning"],
       }),
       part("context", col.M, row.a, "Context", "manages what the model sees", {
         lesson: "compaction",
@@ -625,13 +625,10 @@ function architecture(lessons = []) {
       }),
       part("mcp", col.R, row.b, "MCP client", "tools from MCP servers", { lesson: "mcp", questions: ["mcp"] }),
       // Smaller parts hang from the part they belong to, or sit on the line they check.
-      part("output", mid.L + 40 - 62, 140, "Output check", "", {
-        lesson: "output", questions: ["output"], minor: true, w: 124, h: 34,
-      }),
       part("hooks", col.L + W - 84, row.a + H + under, "Hooks", "", {
         lesson: "hooks", questions: ["hooks"], minor: true, w: 84, h: 40,
       }),
-      part("memory", col.M + W - 144, row.a + H + under, "External memory", "", {
+      part("memory", col.M + W - 144, row.a + H + under, "Memory", "", {
         kind: "store", lesson: "memory", questions: ["retrieval", "memory", "revisions"], minor: true, w: 144, h: 44,
       }),
       part("journal", mid.R - 72, row.a + H + under, "Journal", "", {
@@ -654,8 +651,8 @@ function architecture(lessons = []) {
         [
           [leave, row.a],
           [leave, row.a - 16],
-          [mid.R, row.a - 16],
-          [mid.R, row.a - 2],
+          [mid.R - 40, row.a - 16],
+          [mid.R - 40, row.a - 2],
         ],
         "save each step",
         { x: mid.M - 60, y: row.a - 23, anchor: "middle" },
