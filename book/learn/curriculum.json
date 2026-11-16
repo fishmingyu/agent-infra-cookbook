@@ -465,9 +465,9 @@
       "doc": "docs/phase2-tools.html",
       "example": "uv run python -m examples.03_tools --offline",
       "debug": {
-        "prompt": "The model asked for **read_file**, and the app crashed before it read anything. Click the line that causes it.",
+        "prompt": "The user asked what notes.txt says, and the app printed **None**. Click the line that causes it.",
         "context": "handlers = {\"read_file\": read_file}",
-        "answer": 3,
+        "answer": 2,
         "lines": [
           {
             "source": "app",
@@ -477,27 +477,22 @@
           {
             "source": "assistant",
             "text": "tool_calls: read_file · arguments: '{\"path\":\"notes.txt\"}' · id call_1",
-            "why": "A normal reply. The model wrote a name and arguments; nothing has read the file."
+            "why": "A normal reply. The model wrote a call and no text, so content is null. Nothing has read the file yet."
           },
           {
             "source": "app",
-            "text": "function = handlers[call[\"function\"][\"name\"]]",
-            "why": "Looking up the name in the program's own table is right. It finds the Python function."
+            "text": "print(reply[\"content\"])",
+            "why": "This is it. The reply holds a tool call, not an answer. The program has to run read_file and send the result back as a tool message; here it prints the reply's empty content instead."
           },
           {
             "source": "app",
-            "text": "args = call[\"function\"][\"arguments\"]",
-            "why": "This is it. The arguments are JSON text, exactly as the model wrote them. The program has to parse them with json.loads before it can pass path to the function."
-          },
-          {
-            "source": "app",
-            "text": "result = function(**args) → TypeError: must be a mapping, not str",
-            "why": "The crash appears here, but args was already wrong one line earlier. This is the symptom."
+            "text": "→ None",
+            "why": "The symptom. The model asked for the file instead of answering, so there was no text to print."
           }
         ]
       },
       "hints": [
-        "Compare the arguments in the model's reply with what a Python function call needs.",
+        "Look at what a reply holds when it carries a tool call.",
         "The tool definition travels to the model. The Python function stays in your program."
       ],
       "recall": {
