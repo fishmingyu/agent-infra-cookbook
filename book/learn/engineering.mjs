@@ -612,7 +612,7 @@ function architecture(lessons = []) {
       part("session", col.R, row.a, "Session", "saved message history", {
         kind: "store",
         lesson: "sessions",
-        questions: ["messages", "sessions", "resume"],
+        questions: ["messages", "sessions", "resume", "durable", "approvals"],
       }),
       part("client", col.L, row.b, "Model client", "calls, streaming, retries", {
         lesson: "stream",
@@ -631,9 +631,6 @@ function architecture(lessons = []) {
       part("memory", col.M + W - 144, row.a + H + under, "Memory", "", {
         kind: "store", lesson: "memory", questions: ["retrieval", "memory", "revisions"], minor: true, w: 144, h: 44,
       }),
-      part("journal", mid.R - 72, row.a + H + under, "Journal", "", {
-        kind: "store", lesson: "durable", questions: ["durable", "approvals"], minor: true, w: 144, h: 44,
-      }),
       part("sandbox", mid.M - 50, row.gate, "Sandbox", "", {
         lesson: "safety",
         questions: ["safety", "capabilities"],
@@ -651,8 +648,8 @@ function architecture(lessons = []) {
         [
           [leave, row.a],
           [leave, row.a - 16],
-          [mid.R - 40, row.a - 16],
-          [mid.R - 40, row.a - 2],
+          [col.R + 22, row.a - 16],
+          [col.R + 22, row.a - 2], // left of the session's tabs
         ],
         "save each step",
         { x: mid.M - 60, y: row.a - 23, anchor: "middle" },
@@ -702,7 +699,6 @@ function architecture(lessons = []) {
       ...down(mid.R, row.b + H, row.out, "execute", "result", row.b + H + 26),
       stub(col.L + W - 64, row.a + H),
       stub(col.M + W - 100, row.a + H),
-      stub(mid.R - 26, row.a + H),
       wire([[col.M + W - 40, row.b], [col.M + W - 40, row.a + H + under + 46]], "read, write", {
         x: col.M + W - 32, y: run + 4, anchor: "start",
       }),

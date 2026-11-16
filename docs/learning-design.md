@@ -102,17 +102,17 @@ execution pipeline, dependency DAG or state projection according to the question
 Do not reduce every mechanism to the same row of cards or replace technical
 components with decorative metaphors. Layout carries information.
 
-The home page provides a runtime architecture map at one level of detail:
-parts, not functions. Six main parts carry a run: the loop, context, the
-session, the model client, tools and the MCP client. The loop saves each step to
-the session, context selects from that history and gives the loop the model's
-view, and the loop exchanges requests with the model client and tool calls with
-tools. A smaller part hangs under the main part it belongs to (hooks, memory,
-the journal) or sits on the line it checks (the sandbox). Multi-agent work stands alone inside the runtime: it is more runs of
-the same picture, not one part of a run. The interface is drawn above the
-runtime and the systems it reaches below it. A numbered tab on a part opens a
-question about it, so every question has a place on the map.
-Each lesson then exposes the relevant mechanism:
+The home page provides a runtime architecture map at one level of detail: parts,
+not functions. Six main parts carry a run: the loop, context, the session, the
+model client, tools and the MCP client. The loop saves each step to the session,
+context selects from that history and gives the loop the model's view, and the
+loop exchanges requests with the model client and tool calls with tools. A
+smaller part hangs under the main part it belongs to (hooks, memory) or sits on
+the line it checks (the sandbox). Multi-agent work stands alone inside the
+runtime: it is more runs of the same picture, not one part of a run. The
+interface is drawn above the runtime and the systems it reaches below it. A
+numbered tab on a part opens a question about it, so every question has a place
+on the map. Each lesson then exposes the relevant mechanism:
 
 - Message selection: stored conversation versus serialized request payload.
 - Tool execution: dispatch, argument validation, policy gates, handler and receipt.
