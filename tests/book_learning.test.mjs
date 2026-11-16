@@ -771,7 +771,8 @@ test("figures keep text inside components and labels clear of them", () => {
       for (const other of layout.boxes)
         assert.ok(other === box || !overlaps(box, other), `${name}: ${box.id}/${other.id}`);
       for (const group of layout.groups)
-        assert.ok(contains(group, box) || !overlaps(group, box), `${name}: ${box.id} straddles ${group.label}`);
+        assert.ok(box.edge === group.label || contains(group, box) || !overlaps(group, box),
+          `${name}: ${box.id} straddles ${group.label}`);
       for (const label of layout.labels)
         assert.ok(label.owner === box.id || !overlaps(box, label), `${name}: "${label.text}" covers ${box.id}`);
       for (const note of layout.notes) assert.ok(!overlaps(box, note), `${name}: ${box.id} covers a callout`);

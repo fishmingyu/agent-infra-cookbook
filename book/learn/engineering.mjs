@@ -90,6 +90,8 @@ const style = `
   .e-caps{fill:var(--fig-muted,#4a5261);font-size:${SIZE.caps}px;letter-spacing:.6px;font-weight:600}
   .e-region{fill:var(--fig-region,#3a4a66);fill-opacity:.075}
   .e-region.is-outside{fill:var(--fig-outside,#8a5300);fill-opacity:.1}
+  .e-region.is-ground{fill:var(--fig-external,#f4f5f7);fill-opacity:1}
+  .e-region.is-panel{fill:var(--fig-bg,#ffffff);fill-opacity:1;stroke:var(--fig-stroke,#c6ccd5);stroke-width:1}
   .e-shape{fill:var(--fig-node,#ffffff);stroke:var(--fig-stroke,#c6ccd5);stroke-width:1}
   .e-lid{fill:none;stroke:var(--fig-stroke,#c6ccd5);stroke-width:1}
   .k-external .e-shape{fill:var(--fig-external,#f4f5f7)}
@@ -198,13 +200,17 @@ function caption(x, y, value, cls = "e-label", anchor = "start", size = SIZE.lab
   return text(x, y, value, cls, anchor);
 }
 
-// A tinted region; "outside" marks systems beyond the process. Its name sits inside the top-left corner.
-function boundary(x, y, w, h, label, outside = false) {
+// A tinted region; "outside" marks systems beyond the process. Its name sits inside the top-left corner, or
+// labelX units from the left edge. look "ground" fills it with the inset colour and look "panel" draws a plain
+// outlined panel, so a panel can sit on a ground without the tints mixing.
+function boundary(x, y, w, h, label, outside = false, options = {}) {
+  const { look = "", labelX = 18 } = options;
   const title = label.toUpperCase();
+  const cls = look ? ` is-${look}` : outside ? " is-outside" : "";
   record("groups", { x, y, w, h, label });
-  record("labels", { x: x + 18, y: y + 12, w: sansWidth(title, SIZE.caps) + title.length * 1.3, h: SIZE.caps + 3, text: title });
-  return `<rect class="e-region${outside ? " is-outside" : ""}" x="${x}" y="${y}" width="${w}" height="${h}" rx="12"/>
-    ${text(x + 18, y + 24, title, "e-caps")}`;
+  record("labels", { x: x + labelX, y: y + 12, w: sansWidth(title, SIZE.caps) + title.length * 1.3, h: SIZE.caps + 3, text: title });
+  return `<rect class="e-region${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="12"/>
+    ${text(x + labelX, y + 24, title, "e-caps")}`;
 }
 
 // Five component kinds, told apart by outline: runtime process, external system, stored state, a check
@@ -478,15 +484,15 @@ function architecture(lessons = []) {
   const open = (id) => `#/lesson/${id}/0`;
   const W = 200,
     H = 64;
-  const col = { L: 24, M: 320, R: 616 };
+  const col = { L: 32, M: 320, R: 608 };
   const mid = { L: col.L + W / 2, M: col.M + W / 2, R: col.R + W / 2 };
-  const row = { top: 14, a: 228, b: 420, gate: 536, out: 636 };
+  const row = { a: 228, b: 420, out: 636 };
   const d = 5; // half the gap between a call and its reply
 
   // A part: its name opens its own question, and each numbered tab opens a question built on it.
   const part = (id, x, y, name, sub, options = {}) => {
     const { kind = "process", lesson = "", questions = [], tabs = "right",
-      active = false, minor = false, w = W, h = H } = options;
+      active = false, minor = false, edge = "", w = W, h = H } = options;
     const lid = kind === "store" ? LID : 0;
     const cx = x + w / 2;
     const nameY = y + lid + (h - lid) / 2 + 5 - (sub ? 10 : 0);
@@ -501,6 +507,7 @@ function architecture(lessons = []) {
       blocked: false,
       need: nameY + (sub ? 20 : 0) + 12 - y,
       width: Math.max(sansWidth(name, minor ? SIZE.label : 16), sansWidth(sub, 12.5)) + 32,
+      edge,
     });
     const asked = questions
       .filter((q) => ids.includes(q))
@@ -572,28 +579,36 @@ function architecture(lessons = []) {
   const exit = mid.L; // where the loop's lines to tools leave it, left of the hooks
   const enter = mid.M + 30; // where the loop's lines enter tools, clear of its tabs
   const gate = 38;
+  const runtime = { x: 20, y: 96, w: 800, h: 496 };
+  const bottom = runtime.y + runtime.h;
   const over = 24; // a smaller part sits this far above the part it belongs to
   const stub = (x) => wire([[x, row.a], [x, row.a - over]], "", { arrow: false });
   return {
     title: "One loop, and what it reaches.",
     subtitle: "The parts that carry a run, and the questions about each",
     width: 840,
-    top: 0,
+    top: 4,
     height: 720,
     kind: "System architecture",
     activeLabel: "the agent loop",
     groups: [
-      boundary(16, 96, 808, 496, "Agent runtime"),
-      boundary(16, 604, 808, 102, "Outside", true),
+      boundary(6, 20, 828, 690, "Outside", false, { look: "ground" }),
+      // The interface covers the panel's top-left corner, so the panel's name sits to its right.
+      boundary(runtime.x, runtime.y, runtime.w, runtime.h, "Agent runtime", false, {
+        look: "panel",
+        labelX: col.L + W + 16 - runtime.x,
+      }),
     ],
     nodes: [
-      part("interface", col.L, row.top, "Interface", "CLI, apps, scripts", {
-        kind: "external",
+      // The interface and the sandbox sit on the runtime's edge: one is where a run comes in, the other where
+      // a tool reaches out.
+      part("interface", col.L, runtime.y - 29, "Interface", "CLI, apps, scripts", {
+        edge: "Agent runtime",
         h: 58,
         questions: ["eval", "trajectory"],
       }),
       // Several agents working together. No line: it is not one part of a run but more runs of this picture.
-      part("multi", col.R, 326, "Multi-agent", "subagents, swarm", {
+      part("multi", col.R, 128, "Multi-agent", "subagents, swarm", {
         lesson: "subagents",
         w: W,
         h: 56,
@@ -607,6 +622,7 @@ function architecture(lessons = []) {
       }),
       part("context", col.M, row.a, "Context", "manages what the model sees", {
         lesson: "compaction",
+        tabs: "left",
         questions: ["system", "compaction", "skills"],
       }),
       part("session", col.R, row.a, "Session", "saved message history", {
@@ -625,13 +641,14 @@ function architecture(lessons = []) {
       }),
       part("mcp", col.R, row.b, "MCP client", "tools from MCP servers", { lesson: "mcp", questions: ["mcp"] }),
       // Smaller parts sit above the part they belong to; the sandbox sits on the line it checks.
-      part("hooks", col.L + 48, row.a - over - 40, "Hooks", "", {
-        lesson: "hooks", questions: ["hooks"], minor: true, w: 84, h: 40,
+      part("hooks", col.L + W - 76, row.a - over - 40, "Hooks", "", {
+        lesson: "hooks", questions: ["hooks"], minor: true, w: 76, h: 40,
       }),
-      part("memory", col.M + 16, row.a - over - 44, "Memory", "", {
+      part("memory", col.M + W - 144, row.a - over - 44, "Memory", "", {
         kind: "store", lesson: "memory", questions: ["retrieval", "memory", "revisions"], minor: true, w: 144, h: 44,
       }),
-      part("sandbox", mid.M - 50, row.gate, "Sandbox", "", {
+      part("sandbox", mid.M - 50, bottom - gate / 2, "Sandbox", "", {
+        edge: "Agent runtime",
         lesson: "safety",
         questions: ["safety", "capabilities"],
         tabs: "split",
@@ -643,16 +660,16 @@ function architecture(lessons = []) {
       part("servers", col.R, row.out, "MCP servers", "local or remote", { kind: "external", h: 58 }),
     ],
     wires: [
-      ...down(col.L + W - 40, row.top + 58, row.a, "run or resume", "events, result", 88),
+      ...down(col.L + 108, runtime.y + 29, row.a, "run or resume", "events, result", 142),
       wire(
         [
-          [leave, row.a],
-          [leave, row.a - 92],
-          [col.R + 22, row.a - 92],
-          [col.R + 22, row.a - 2], // left of the session's tabs
+          [col.L + W - 20, row.a + H],
+          [col.L + W - 20, row.a + H + 28],
+          [mid.R, row.a + H + 28],
+          [mid.R, row.a + H + 2],
         ],
         "save each step",
-        { x: mid.M + 60, y: row.a - 99, anchor: "middle" },
+        { x: mid.M, y: row.a + H + 21, anchor: "middle" },
       ),
       wire(
         [
@@ -694,11 +711,11 @@ function architecture(lessons = []) {
       ),
       ...across(col.M + W, col.R, row.b + H / 2, "execute", "result"),
       ...down(mid.L, row.b + H, row.out, "request", "response", row.b + H + 26),
-      ...down(mid.M, row.b + H, row.gate, "access", "data", row.gate - 22),
-      wire([[mid.M, row.gate + gate], [mid.M, row.out]], "", { arrow: false }), // the sandbox is the way out
+      ...down(mid.M, row.b + H, bottom - gate / 2, "access", "data", 536),
+      wire([[mid.M, bottom + gate / 2], [mid.M, row.out]], "", { arrow: false }), // the sandbox is the way out
       ...down(mid.R, row.b + H, row.out, "execute", "result", row.b + H + 26),
-      stub(col.L + 110),
-      stub(col.M + 60),
+      stub(col.L + W - 30),
+      stub(col.M + W - 40),
     ],
   };
 }
