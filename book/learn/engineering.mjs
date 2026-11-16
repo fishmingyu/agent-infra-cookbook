@@ -480,7 +480,7 @@ function architecture(lessons = []) {
     H = 64;
   const col = { L: 24, M: 320, R: 616 };
   const mid = { L: col.L + W / 2, M: col.M + W / 2, R: col.R + W / 2 };
-  const row = { top: 14, a: 208, b: 420, gate: 536, out: 636 };
+  const row = { top: 14, a: 228, b: 420, gate: 536, out: 636 };
   const d = 5; // half the gap between a call and its reply
 
   // A part: its name opens its own question, and each numbered tab opens a question built on it.
@@ -572,8 +572,8 @@ function architecture(lessons = []) {
   const exit = mid.L; // where the loop's lines to tools leave it, left of the hooks
   const enter = mid.M + 30; // where the loop's lines enter tools, clear of its tabs
   const gate = 38;
-  const under = 12; // a smaller part hangs this far below the part it belongs to
-  const stub = (x, y) => wire([[x, y], [x, y + under]], "", { arrow: false });
+  const over = 24; // a smaller part sits this far above the part it belongs to
+  const stub = (x) => wire([[x, row.a], [x, row.a - over]], "", { arrow: false });
   return {
     title: "One loop, and what it reaches.",
     subtitle: "The parts that carry a run, and the questions about each",
@@ -593,7 +593,7 @@ function architecture(lessons = []) {
         questions: ["eval", "trajectory"],
       }),
       // Several agents working together. No line: it is not one part of a run but more runs of this picture.
-      part("multi", col.R, 118, "Multi-agent", "subagents, swarm", {
+      part("multi", col.R, 326, "Multi-agent", "subagents, swarm", {
         lesson: "subagents",
         w: W,
         h: 56,
@@ -624,11 +624,11 @@ function architecture(lessons = []) {
         questions: ["tools", "program", "async"],
       }),
       part("mcp", col.R, row.b, "MCP client", "tools from MCP servers", { lesson: "mcp", questions: ["mcp"] }),
-      // Smaller parts hang from the part they belong to, or sit on the line they check.
-      part("hooks", col.L + W - 84, row.a + H + under, "Hooks", "", {
+      // Smaller parts sit above the part they belong to; the sandbox sits on the line it checks.
+      part("hooks", col.L + 48, row.a - over - 40, "Hooks", "", {
         lesson: "hooks", questions: ["hooks"], minor: true, w: 84, h: 40,
       }),
-      part("memory", col.M + W - 144, row.a + H + under, "Memory", "", {
+      part("memory", col.M + 16, row.a - over - 44, "Memory", "", {
         kind: "store", lesson: "memory", questions: ["retrieval", "memory", "revisions"], minor: true, w: 144, h: 44,
       }),
       part("sandbox", mid.M - 50, row.gate, "Sandbox", "", {
@@ -643,16 +643,16 @@ function architecture(lessons = []) {
       part("servers", col.R, row.out, "MCP servers", "local or remote", { kind: "external", h: 58 }),
     ],
     wires: [
-      ...down(mid.L + 40, row.top + 58, row.a, "run or resume", "events, result", 88),
+      ...down(col.L + W - 40, row.top + 58, row.a, "run or resume", "events, result", 88),
       wire(
         [
           [leave, row.a],
-          [leave, row.a - 16],
-          [col.R + 22, row.a - 16],
+          [leave, row.a - 92],
+          [col.R + 22, row.a - 92],
           [col.R + 22, row.a - 2], // left of the session's tabs
         ],
         "save each step",
-        { x: mid.M - 60, y: row.a - 23, anchor: "middle" },
+        { x: mid.M + 60, y: row.a - 99, anchor: "middle" },
       ),
       wire(
         [
@@ -697,11 +697,8 @@ function architecture(lessons = []) {
       ...down(mid.M, row.b + H, row.gate, "access", "data", row.gate - 22),
       wire([[mid.M, row.gate + gate], [mid.M, row.out]], "", { arrow: false }), // the sandbox is the way out
       ...down(mid.R, row.b + H, row.out, "execute", "result", row.b + H + 26),
-      stub(col.L + W - 64, row.a + H),
-      stub(col.M + W - 100, row.a + H),
-      wire([[col.M + W - 40, row.b], [col.M + W - 40, row.a + H + under + 46]], "read, write", {
-        x: col.M + W - 32, y: run + 4, anchor: "start",
-      }),
+      stub(col.L + 110),
+      stub(col.M + 60),
     ],
   };
 }
