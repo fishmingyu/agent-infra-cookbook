@@ -67,22 +67,45 @@ the controls; the reading panel explains the current event and its key point.
    the question warns about a failure, one option shows it.
 3. **Keep the idea.** Under the film, the idea to keep names the boundary the
    run exposed. A note follows it only for something the page has not shown, such
-   as a limit the film does not play. The sketch links to the real source; the
-   reference chapter and the runnable example follow under "Go deeper".
-4. **Apply.** Debug a trace: a realistic log of a different run that contains
-   one line this runtime cannot produce or that breaks a contract. Later lines
-   are often symptoms; the reader looks for the first cause. Each clicked line
-   explains itself. Record completion when the line is found, and record
-   separately whether the first click found it. Offer an optional
-   self-explanation with key ideas for comparison; do not claim to grade free
-   text without an evaluator. Notes stay on the reader's device.
+   as a limit the film does not play. The idea is one paragraph under a
+   heading; a note is a short name with one line beside it, in rows of equal
+   height, and never a paragraph of its own. "Go deeper" then lists, each as a
+   title and one line, the lesson's chapter, code and example in this book, and
+   one to three pages from other agents. Such a page's title starts with the
+   agent's mark and name and says, in a few words, what is worth reading there.
+4. **Review, where a good one exists.** A review asks the reader to put the
+   lesson's picture back together, on an example the page has not used. It
+   repeats no sentence of the lesson and brings in nothing the lesson did not
+   show. Each of the first four lessons has one, each in a different form:
+   choose the request an app should send (Message history), assemble a request
+   from cards (System prompt), sort the steps of a tool call by who does them
+   (Tools), and put the steps of a run in order (The agent loop). Nothing is
+   marked until the reader asks; then a misplaced piece says why, and the
+   reader corrects it in place. A lesson for which no such activity has been
+   found ends with a button that marks it complete. A review never asks the
+   reader to find a line in a log, and the page asks for no free text, because
+   it could not answer it.
+
+Hooks opens with a flow figure instead of a film. The lesson is about where one
+part stands and what it does to what passes it, which a list of events shows
+poorly. The figure draws the loop, the model client and tools, the four lines
+between them, and the hook standing across three of those lines, with a
+numbered gate on each. There is one stage per place the loop calls a hook, and
+its tab carries the gate's number, the place's name and what this hook does
+there: it adds a saved fact to the request, refuses a write, and masks a secret
+in a result. A request, a tool call and a result travel the lines; at the gate
+each is changed, stopped or let through, and the reader sees it happen. A
+refused call goes straight back to the loop as its own result. The figure names
+parts and shows payloads. It carries no code and no sentences, and it has no
+setting to choose. Tools has a walkthrough in the same frame.
 
 A film is a teaching model, not a recording: its events come from
 `book/learn/film-<id>.mjs`, sizes are illustrative, and the tests pin each
 film to the contract its question teaches.
 
-Completion records a debugged trace, and the first try is the evidence of
-transfer; neither is proof of mastery or a real-model evaluation. Approximate reading times are guidance rather than
+Completion records a finished review or the reader's own mark, and where there
+is a review, whether the first try was right; neither is proof of mastery or a
+real-model evaluation. Approximate reading times are guidance rather than
 measured outcomes. Every question remains accessible regardless of progress.
 
 ## Engineering figures
@@ -189,35 +212,39 @@ with layout and motion rather than labels. The figures in this repository are
 original diagrams of this runtime; they reuse no illustrations and imply no
 identical architecture.
 
-## The questions
+## The lessons
 
-| Question | What the experiment makes visible |
+A lesson's title is its topic. The line under it is one sentence: what the part
+does, or a question about the topic itself. Neither names one example, which a
+reader could not place before the lesson and would take for the whole of it.
+
+| Lesson | What the experiment makes visible |
 | --- | --- |
-| Does the model remember your name? | Only included messages provide conversation evidence |
+| Message history | Only included messages provide conversation evidence |
 | System prompt | General instructions apply across turns; a new user question does not replace them |
-| Who actually executes a tool call? | A structured proposal is separate from handler execution |
-| Why isn’t one model request enough? | Tool results feed another request; the final turn cannot execute pending calls |
-| Can a tool run before its arguments finish streaming? | Display fragments do not establish a validated response or a completed effect |
+| Tools & execution | A structured proposal is separate from handler execution |
+| The agent loop | Tool results feed another request; the final turn cannot execute pending calls |
+| Streaming | Display fragments do not establish a validated response or a completed effect |
 | Hooks | Your code runs before a request, before a tool call and after it; what it changes lasts for that one |
-| What happens when the conversation no longer fits? | A smaller context view can coexist with the full stored history |
-| Valid JSON. Wrong answer shape. What should happen? | Validation and bounded repair precede publication of structured output |
-| A new conversation starts. Which facts should follow? | Chosen facts outlive a conversation; its messages do not |
-| An updated fact expired. Does the old one come back? | A search reads the latest row of a key; expiry and deletion revive nothing older |
-| The handbook does not fit in the window. What do you send? | A search returns the passages a question needs, each with its source |
-| Must every tool and Skill fit in the first prompt? | Discover relevant context on demand, then intersect it with current authority |
-| The server added a tool. Why can’t the model use it? | Discovery, registry refresh and per-request selection are separate |
-| A step finished. May its dependents start? | Verification releases dependencies; a revision invalidates only the affected subgraph |
-| Which intermediate results need another model turn? | Orchestration and data reduction move into bounded code that keeps tool policy |
-| Can the LLM keep working while a tool runs? | Resource overlap, batch barriers and result-delivery boundaries differ |
-| The tool finished. The connection died. What now? | Effects, in-memory records and durable batches have different lifetimes |
-| A web page asks the agent to write a secret. Who says no? | User approval and process isolation are independent controls |
-| Can a webpage grant permission to write a private file? | Untrusted data is labeled; trusted identity and argument rules decide at execution |
-| The process died. Which work may run again? | Intent, attempts, external effects, saved results and safe replay have distinct commit boundaries |
-| The reviewer replied tomorrow. Which call may run? | A pending decision persists and binds to the exact operation it authorizes |
-| Do more agents always finish sooner? | Independent work can overlap, but dependencies remain |
-| Can a slower worker overwrite a newer result? | Bound identities, isolated drafts and revision checks protect shared results |
-| One answer worked. Is the agent reliable? | At-least-one success differs from consistent success; errors remain visible |
-| The answer says “Saved.” Did the task succeed? | Grade actual outcomes, keep trajectory evidence and keep resource measurements explicit |
+| Context compaction | A smaller context view can coexist with the full stored history |
+| Structured output | Validation and bounded repair precede publication of structured output |
+| Saved facts | Chosen facts outlive a conversation; its messages do not |
+| Updates & expiry | A search reads the latest row of a key; expiry and deletion revive nothing older |
+| Retrieval | A search returns the passages a question needs, each with its source |
+| Skills | Discover relevant context on demand, then intersect it with current authority |
+| MCP client | Discovery, registry refresh and per-request selection are separate |
+| Plans & verification | Verification releases dependencies; a revision invalidates only the affected subgraph |
+| Programmatic tools | Orchestration and data reduction move into bounded code that keeps tool policy |
+| Async tools | Resource overlap, batch barriers and result-delivery boundaries differ |
+| Session resume | Effects, in-memory records and durable batches have different lifetimes |
+| Approval & sandbox | User approval and process isolation are independent controls |
+| Permissions | Untrusted data is labeled; trusted identity and argument rules decide at execution |
+| Durable execution | Intent, attempts, external effects, saved results and safe replay have distinct commit boundaries |
+| Durable approvals | A pending decision persists and binds to the exact operation it authorizes |
+| Subagents | Independent work can overlap, but dependencies remain |
+| Agent coordination | Bound identities, isolated drafts and revision checks protect shared results |
+| Evaluation | At-least-one success differs from consistent success; errors remain visible |
+| Outcomes | Grade actual outcomes, keep trajectory evidence and keep resource measurements explicit |
 
 ## Keep the teaching model honest
 

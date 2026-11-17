@@ -1,4 +1,4 @@
-.tools-walkthrough {
+.walkthrough {
   overflow: hidden;
   margin-bottom: 32px;
   border: 1px solid var(--line-strong);
@@ -9,7 +9,7 @@
 .tw-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; }
 .tw-head h2 { margin: 0; font: 600 var(--text-lg) / 1.3 var(--sans); }
 .tw-head > span { flex-shrink: 0; font-size: var(--text-xs); color: var(--faint); }
-.tw-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-block: 1px solid var(--line); }
+.tw-stages { display: grid; grid-template-columns: repeat(var(--tw-count, 4), minmax(0, 1fr)); border-block: 1px solid var(--line); }
 .tw-stages button {
   min-height: 52px; padding: 12px 16px; border: 0; border-bottom: 2px solid transparent;
   background: transparent; color: var(--muted); text-align: left; font: 400 var(--text-sm) / 1.35 var(--sans);
@@ -29,12 +29,12 @@
 .tw-dot-model { background: var(--actor-model); }
 .tw-dot-you { background: var(--actor-you); }
 .tw-dot-tool { background: var(--actor-tool); }
-.tools-walkthrough pre { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; overflow-wrap: anywhere; }
-.tools-walkthrough pre code { display: block; white-space: normal; font: 400 var(--text-xs) / 1.65 var(--mono); color: var(--ink); }
-.tools-walkthrough .tw-python code { font-size: var(--text-sm); }
+.walkthrough pre { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; overflow-wrap: anywhere; }
+.walkthrough pre code { display: block; white-space: normal; font: 400 var(--text-xs) / 1.65 var(--mono); color: var(--ink); }
+.walkthrough .tw-python code { font-size: var(--text-sm); }
 .tw-code-line { display: block; white-space: pre-wrap; }
 .tw-focus-line { margin-inline: -8px; padding-inline: 8px; border-radius: var(--radius-sm); background: var(--accent-pale); }
-.tools-walkthrough .tw-match { padding: 1px 2px; border-radius: 2px; background: var(--accent-pale); color: var(--accent-ink); font: inherit; font-weight: 600; }
+.walkthrough .tw-match { padding: 1px 2px; border-radius: 2px; background: var(--accent-pale); color: var(--accent-ink); font: inherit; font-weight: 600; }
 .tw-binding { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 .tw-binding code { font: 600 var(--text-sm) / 1.55 var(--mono); color: var(--accent-ink); }
 .tw-binding svg { flex-shrink: 0; color: var(--wire); }
@@ -48,7 +48,87 @@
 .tw-controls { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); }
 .tw-controls > span { margin-left: auto; margin-right: 12px; font-size: var(--text-xs); color: var(--faint); }
 .tw-controls .button { gap: 8px; min-height: 36px; padding: 7px 12px; font-size: var(--text-sm); }
-.tools-walkthrough button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.walkthrough button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+/* A flow figure: parts, the lanes between them and the things that travel the lanes, on a stage of fixed size.
+   A narrow page scrolls the stage sideways rather than shrinking it. */
+.flow-viewport { overflow-x: auto; padding: 24px 20px; }
+.flow-stage { position: relative; margin: 0 auto; }
+.flow-lines { position: absolute; inset: 0; }
+.flow-lines path { fill: none; stroke: var(--wire); stroke-width: 1.2; }
+.flow-lines marker path { fill: var(--wire); stroke: none; }
+.flow-part {
+  position: absolute; display: grid; place-items: center; border: 1px solid var(--line-strong);
+  border-radius: var(--radius); background: var(--surface); color: var(--ink); font: 600 var(--text-body) / 1.2 var(--sans);
+}
+/* The loop names its lines along its right edge, so a passing thing never covers a name. */
+.flow-lane { position: absolute; right: 10px; transform: translateY(-50%); font: 400 var(--text-xs) / 1 var(--sans); color: var(--muted); }
+/* The lesson's part: the lanes run through it, and it carries one gate per lane it stands on. */
+.flow-part.is-focus { border-color: var(--accent); background: var(--accent-pale); color: var(--accent-ink); }
+.flow-part.is-focus > span { position: absolute; inset-inline: 0; text-align: center; transform: translateY(-50%); }
+/* A place's number: on its gate in the figure and on its tab, so the two read as one. */
+.flow-n {
+  display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--line-strong);
+  border-radius: 50%; background: var(--surface); color: var(--muted); font: 600 var(--text-xs) / 1 var(--mono);
+  transition: background-color 180ms ease-out, border-color 180ms ease-out, color 180ms ease-out;
+}
+.flow-gate { position: absolute; transform: translate(-50%, -50%); }
+.flow-gate.is-own { border-color: var(--accent); color: var(--accent-ink); }
+.flow-gate.is-active, .flow-places [aria-current="step"] .flow-n {
+  border-color: var(--accent); background: var(--accent); color: var(--on-accent);
+}
+/* A tab is a place: its number, its name, and under the name what the hook does there. */
+.flow-places button { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 12px; min-height: 64px; }
+.flow-places .flow-n { grid-row: 1 / 3; }
+.flow-places strong { font-weight: 600; color: var(--ink); }
+.flow-places small { font-size: var(--text-xs); line-height: 1.35; color: var(--muted); }
+.flow-places [aria-current="step"] strong { color: var(--accent-ink); }
+/* A thing is placed by its centre. Only a stage that is playing lets it travel, and it arrives decelerating. */
+.flow-thing {
+  position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none;
+  transform: translate(calc(var(--x) - 50%), calc(var(--y) - 50%));
+}
+.flow-thing.is-shown { opacity: 1; }
+.is-moving .flow-thing { transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease-out; }
+.flow-card {
+  display: grid; gap: 4px; padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.flow-row { display: flex; align-items: center; gap: 6px; white-space: nowrap; font: 400 var(--text-xs) / 1.2 var(--mono); }
+.flow-row > i { width: 52px; height: 6px; border-radius: 3px; background: var(--line-strong); }
+.flow-mark { flex: none; }
+/* The line a hook adds opens in place, between the messages it sits between. */
+.flow-added {
+  display: grid; grid-template-rows: 0fr; margin-top: -4px;
+  transition: grid-template-rows 260ms cubic-bezier(0.16, 1, 0.3, 1), margin-top 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.flow-added > .flow-row {
+  min-height: 0; overflow: hidden; padding-inline: 6px; border-radius: var(--radius-sm);
+  background: var(--accent-pale); color: var(--accent-ink);
+}
+.has-line .flow-added { grid-template-rows: 1fr; margin-top: 0; }
+.has-line .flow-added > .flow-row { padding-block: 3px; }
+.flow-later { display: none; gap: 4px; }
+.is-second .flow-later { display: flex; }
+/* A tool call is a pill in the colour of the model that wrote it; a result takes the tool's colour. */
+.flow-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid var(--actor-model);
+  border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); white-space: nowrap;
+  font: 400 var(--text-xs) / 1.3 var(--mono);
+  transition: background-color 180ms ease-out, border-color 180ms ease-out, color 180ms ease-out;
+}
+.flow-pill .flow-mark { display: none; }
+.flow-pill.is-result { border-color: var(--actor-tool); }
+.is-stopped .flow-pill { border-color: var(--danger); background: var(--danger-pale); color: var(--danger); }
+.is-stopped .flow-pill .flow-mark { display: block; }
+/* A secret in a result, and the dots that stand for it once a hook has masked it. */
+.flow-secret { color: var(--danger); }
+.flow-masked { display: none; color: var(--muted); }
+.is-masked .flow-secret { display: none; }
+.is-masked .flow-masked { display: inline; }
+/* With reduced motion a thing changes place without travelling; colour and the opening line still show the change. */
+@media (prefers-reduced-motion: reduce) {
+  .is-moving .flow-thing { transition: opacity 200ms ease-out; }
+}
 @media (max-width: 720px) {
   .tw-head { align-items: flex-start; flex-direction: column; gap: 4px; padding: 14px 16px; }
   .tw-stages button { padding: 10px 6px; text-align: center; font-size: var(--text-xs); }

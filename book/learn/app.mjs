@@ -15,12 +15,16 @@ import { mountRequest } from "./request-ui.mjs";
 import { highlightPython } from "./highlight.mjs";
 import { hasFilm, mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountStreamReplay, streamReplayMarkup } from "./stream-replay.mjs";
+import { flowMarkup, hasFlow, mountFlow } from "./flow.mjs";
 import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
 import { renderScene } from "./scenes.mjs";
 import {
   CONFIDENCE,
   assembleRequest,
   assemblyComplete,
+  cardsComplete,
+  cardsResult,
+  cardsStart,
   checkedColumn,
   comparison,
   debugView,
@@ -102,6 +106,7 @@ let requestMarkup = "";
 let releaseRequest = null;
 let releaseTools = null;
 let releaseStream = null;
+let releaseWalk = null;
 function coursePages() { return [curriculum.introduction, ...lessons]; }
 let curriculum;
 let lessons;
@@ -152,8 +157,8 @@ function state(id) {
       sceneFrame: 0,
       sceneParts: {},
       sceneTime: null,
-      recallShown: false,
       assembly: { roles: {}, submitted: false, next: null, mistake: false },
+      cards: null,
     });
   return states.get(id);
 }
@@ -480,6 +485,8 @@ function predictionPanel(lesson) {
 function lessonPage(lesson) {
   const s = state(lesson.id);
   const number = lessonNumber(coursePages(), lesson);
+  // The example's file, from the command that runs it.
+  const example = `examples/${lesson.example.match(/examples\.(\w+)/)[1]}.py`;
   const group = curriculum.groups.find((item) => item.id === lesson.group);
   const complete = progress.completed.includes(lesson.id);
   const next = nextLesson(lessons, lesson, progress.path);
@@ -584,7 +591,7 @@ ${conceptRows(concept.rows)}
               </div>`
           : ""}
         ${route.step === 3
-          ? html`${lesson.debug ? debugView(lesson, s.picks, false, s.assembly) : ""}${checkComplete(lesson, s)
+          ? html`${lesson.debug ? debugView(lesson, s.picks, false, s.assembly, s.cards) : ""}${checkComplete(lesson, s)
               ? completion(lesson)
               : lesson.debug
                 ? ""
@@ -595,28 +602,23 @@ ${conceptRows(concept.rows)}
     <section class="lesson-more" aria-labelledby="lesson-more-title">
       <h2 id="lesson-more-title">Go deeper</h2>
       <div class="more-grid">
-        <div class="more-item">
-          <h3>The reference</h3>
-          <p>${escape(lesson.referenceLabel)}, in the order the runtime was built.</p>
-          <div class="more-links">
-            <a href="${lesson.doc}">Read the reference ${icon("arrow")}</a
-            ><a href="${linkSource(lesson.source)}">Follow the Python ${icon("arrow")}</a>
-          </div>
+        <div>
+          <h3>In this book</h3>
+          <ul class="more-list">
+            ${moreEntry(lesson.doc, lesson.referenceLabel.split(" · ").slice(1).join(" · "), "The full chapter")}
+            ${moreEntry(linkSource(lesson.source), lesson.source, "The code behind this lesson")}
+            ${moreEntry(
+              linkSource(example),
+              example,
+              `<code>${escape(lesson.example)}</code>${lesson.id === "messages" ? " · needs an API key" : ""}`,
+            )}
+          </ul>
         </div>
-        <div class="more-item">
-          <h3>Run example ${number}</h3>
-          <p>
-            ${lesson.id === "messages"
-              ? "This introductory example needs a configured model API key."
-              : "From the repository root. The offline example needs no API key."}
-          </p>
-          <code>${escape(lesson.example)}</code>
-          <div class="more-links"><a href="reference.html#quickstart">Setup instructions ${icon("arrow")}</a></div>
-        </div>
-        <div class="more-item">
-          <h3>Your report assistant</h3>
-          <p>${escape(lesson.project)}</p>
-          <div class="more-links"><a href="docs/learning-path.html">The eight-stage project ${icon("arrow")}</a></div>
+        <div>
+          <h3>In other agents</h3>
+          <ul class="more-list">
+            ${lesson.reading.map((item) => moreEntry(item.href, item.title, escape(item.note), item.source)).join("")}
+          </ul>
         </div>
       </div>
     </section>
@@ -633,7 +635,31 @@ ${conceptRows(concept.rows)}
   </main>`;
 }
 
-// A lesson with a film is one page: the film, the idea it shows, then a check.
+// The mark of each source a lesson links to; the files are logo-<name>.svg.
+const LOGO = {
+  "Claude Code": "claude",
+  "Claude Agent SDK": "claude",
+  Codex: "openai",
+  Pi: "pi",
+  "DeepSeek Harness": "deepseek",
+  OpenCode: "opencode",
+  LangChain: "langchain",
+  "LangChain Deep Agents": "langchain",
+  LangGraph: "langgraph",
+};
+
+// One thing to go on to: its title is the link, and one line under it says what it is. A page from another agent
+// starts with that agent's mark.
+const moreEntry = (href, title, note, source = "") =>
+  html`<li>
+    <a href="${escape(href)}" ${source ? 'rel="noopener"' : ""}
+      >${source ? `<i class="more-logo logo-${LOGO[source]}" aria-hidden="true"></i>` : ""}${escape(title)}
+      ${icon(source ? "external" : "arrow")}</a
+    ><span>${note}</span>
+  </li>`;
+
+// A lesson with a film is one page: the film, or the figure that takes its place, the idea it shows, then a
+// review if it has one.
 // A concept may list rows drawn like a film's: an actor's chip, then a line of text. `aside` marks a row that
 // is not a message, as it does in a film.
 const conceptRows = (rows) =>
@@ -656,6 +682,7 @@ const finishButton = (lesson) =>
 
 function checkComplete(lesson, s) {
   if (!lesson.debug) return progress.completed.includes(lesson.id);
+  if (lesson.debug.type === "cards") return Boolean(s.cards) && cardsComplete(lesson.debug, s.cards);
   return lesson.debug.type === "assemble"
     ? assemblyComplete(lesson.debug, s.assembly)
     : s.picks.includes(lesson.debug.answer);
@@ -665,29 +692,34 @@ function filmBody(lesson, s) {
   const found = checkComplete(lesson, s);
   return html`<div class="lesson-body film-body">
     <div class="lesson-primary">
-      ${lesson.id === "tools" ? toolsWalkthroughMarkup() : lesson.id === "stream" ? streamReplayMarkup() : playerMarkup(lesson.id)}
-      <div class="takeaway">
-        <h2>The idea to keep</h2>
-        <p>${emphasis(lesson.takeaway)}</p>
-      </div>
-      ${lesson.concepts.length
-        ? html`<div class="concepts">
-            ${lesson.concepts
-              .map(
-                (concept) =>
-                  html`<section>
-                    <h3>${escape(concept.title)}</h3>
-                    <p>${emphasis(concept.text)}</p>
-${conceptRows(concept.rows)}
-                  </section>`,
-              )
-              .join("")}
-          </div>`
-        : ""}
+      ${lesson.id === "tools"
+        ? toolsWalkthroughMarkup()
+        : lesson.id === "stream"
+          ? streamReplayMarkup()
+          : hasFlow(lesson.id)
+            ? flowMarkup(lesson.id)
+            : playerMarkup(lesson.id)}
+      <section class="keep" aria-labelledby="keep-title">
+        <h2 id="keep-title">The idea to keep</h2>
+        <p class="keep-idea">${emphasis(lesson.takeaway)}</p>
+        ${lesson.concepts.length
+          ? html`<dl class="keep-notes">
+              ${lesson.concepts
+                .map(
+                  (concept) =>
+                    html`<div>
+                      <dt>${escape(concept.title)}</dt>
+                      <dd>${emphasis(concept.text)}${conceptRows(concept.rows)}</dd>
+                    </div>`,
+                )
+                .join("")}
+            </dl>`
+          : ""}
+      </section>
       ${lesson.debug
         ? html`<section class="film-check" aria-label="Check yourself">
             <h2>Check yourself</h2>
-            ${debugView(lesson, s.picks, true, s.assembly)}${found ? completion(lesson) : ""}
+            ${debugView(lesson, s.picks, true, s.assembly, s.cards)}${found ? completion(lesson) : ""}
           </section>`
         : html`<section class="film-check" aria-label="Finish the lesson">
             ${found ? completion(lesson) : finishButton(lesson)}
@@ -699,7 +731,6 @@ ${conceptRows(concept.rows)}
 function completion(lesson) {
   const next = nextLesson(lessons, lesson, progress.path);
   const group = curriculum.groups.find((item) => item.id === lesson.group);
-  const shown = state(lesson.id).recallShown;
   return html`<section class="completion-card" aria-label="Question complete">
       <span class="completion-symbol">${icon("check")}</span>
       <div>
@@ -726,27 +757,7 @@ function completion(lesson) {
             : ""}
         </div>
       </div>
-    </section>
-    ${lesson.recall ? html`<section class="recall-card">
-      <h3>${escape(lesson.recall.prompt)}</h3>
-      <label for="recall-note">Optional: a few words in your own voice</label
-      ><textarea id="recall-note" rows="3" placeholder="Try explaining it to a teammate. What matters most?">
-${escape(progress.notes?.[lesson.id] || "")}</textarea
-      >
-      <div class="recall-actions">
-        <span>Your note stays on this device. No AI grading.</span
-        ><button class="button secondary" data-action="recall">Compare key ideas ${icon("arrow")}</button>
-      </div>
-      ${shown
-        ? html`<div class="recall-rubric">
-            <strong>Does your explanation cover these ideas?</strong>
-            <ul>
-              ${lesson.recall.rubric.map((idea) => html`<li>${escape(idea)}</li>`).join("")}
-            </ul>
-            <p>Different words are welcome. Look for the reasoning, rather than an exact phrase.</p>
-          </div>`
-        : ""}
-    </section>` : ""}`;
+    </section>`;
 }
 
 function toggle(key, title, detail, checked, disabled = false) {
@@ -1253,6 +1264,8 @@ function render(focus = true) {
   releaseTools = null;
   releaseStream?.();
   releaseStream = null;
+  releaseWalk?.();
+  releaseWalk = null;
   releaseRequest?.();
   releaseRequest = null;
   if (searchDialog.open) searchDialog.close();
@@ -1295,6 +1308,7 @@ function render(focus = true) {
   });
   else if (route.id === "tools") releaseTools = mountToolsWalkthrough(app);
   else if (route.id === "stream") releaseStream = mountStreamReplay(app);
+  else if (hasFlow(route.id)) releaseWalk = mountFlow(app, route.id);
   else mountPlayer(app);
   if (route.id === "request") document.querySelector("#request-completed").hidden = !progress.introDone;
   keepNavPlace(navTop);
@@ -1408,7 +1422,7 @@ function search(query = "") {
           .map(
             (lesson) =>
               html`<a href="#/lesson/${lesson.id}/0" data-action="search-result"
-                ><span>${escape(lesson.title)}<small>${escape(lesson.short)}</small></span
+                ><span>${escape(lesson.title)}<small>${escape(lesson.summary)}</small></span
                 >${icon("arrow")}</a
               >`,
           )
@@ -1596,6 +1610,37 @@ document.addEventListener("click", async (event) => {
         document.querySelector('.request-followup button:not(:disabled)') ||
         document.querySelector('.completion-actions a');
       target?.focus({ preventScroll: true });
+    } else if (["cards-place", "cards-move", "cards-check"].includes(action)) {
+      const d = lesson.debug;
+      const c = (s.cards ||= cardsStart(d));
+      if (action === "cards-place") {
+        c.place[button.dataset.card] = button.dataset.group;
+        c.checked = false;
+      } else if (action === "cards-move") {
+        const from = c.order.indexOf(button.dataset.card);
+        const to = from + Number(button.dataset.dir);
+        [c.order[from], c.order[to]] = [c.order[to], c.order[from]];
+        c.checked = false;
+      } else {
+        c.checked = true;
+        if (!cardsResult(d, c).correct) c.mistake = true;
+      }
+      if (cardsComplete(d, c) && !progress.completed.includes(lesson.id)) {
+        progress.completed.push(lesson.id);
+        progress.firstTry[lesson.id] = !c.mistake;
+        persist();
+      }
+      const scroll = window.scrollY;
+      render(false);
+      window.scrollTo(0, scroll);
+      // A moved card keeps the focus on the button that moved it, wherever the card now stands.
+      const focus = action === "cards-check"
+        ? '[data-action="cards-check"]'
+        : `[data-card="${button.dataset.card}"]${action === "cards-move"
+          ? `[data-dir="${button.dataset.dir}"]` : `[data-group="${button.dataset.group}"]`}`;
+      (document.querySelector(`${focus}:not(:disabled)`) ||
+        document.querySelector(`[data-card="${button.dataset.card}"]:not(:disabled)`) ||
+        document.querySelector(".completion-actions a"))?.focus({ preventScroll: true });
     } else if (action === "finish") {
       if (!progress.completed.includes(lesson.id)) {
         progress.completed.push(lesson.id);
@@ -1654,17 +1699,12 @@ document.addEventListener("click", async (event) => {
       s.checked = [];
       s.picks = [];
       s.assembly = { roles: {}, submitted: false, next: null, mistake: false };
+      s.cards = null;
       s.hint = 0;
       s.result = null;
       s.cursor = 0;
       if (route.step === 0) render(false);
       else navigate(lesson.id, 0);
-    } else if (action === "recall") {
-      s.recallShown = true;
-      const scroll = window.scrollY;
-      render(false);
-      window.scrollTo(0, scroll);
-      document.querySelector('[data-action="recall"]')?.focus({ preventScroll: true });
     } else if (action === "copy-code") {
       try {
         await navigator.clipboard.writeText(lesson.code);
@@ -1679,10 +1719,6 @@ document.addEventListener("click", async (event) => {
 document.addEventListener("input", (event) => {
   const input = event.target;
   if (input.id === "course-search") search(input.value);
-  if (route.id && input.id === "recall-note") {
-    progress.notes[route.id] = input.value;
-    persist();
-  }
   if (input.type === "range" && input.dataset.setting) {
     const output = document.querySelector(`[data-range-value="${input.dataset.setting}"]`);
     if (output) output.textContent = input.value + (input.dataset.suffix || "");

@@ -203,13 +203,28 @@ in the configuration column. Status uses text as well as semantic colour.
   the name marks an optional lesson, which the line under the progress bar explains. A unit's row carries the number in `ink`; its parts sit one step in and carry a letter.
 - **Panels:** an experiment is one outlined panel, with its sections divided by rules. Never an outlined card inside it.
 - **Films:** a lesson's run, played event by event in one box. See "Films" below.
+- **Walkthroughs and flow figures:** a few numbered stages in one outlined panel, with Previous, Play and Next
+  under them and no setting to choose. The Tools walkthrough shows two panes of code per stage. A flow figure shows
+  parts of the runtime, the lines between them and the things that travel those lines, on a stage of fixed size:
+  a message is its role chip and a bar, a tool call is a pill. The lesson's part is `accent-pale` with numbered
+  gates where lines cross it; a gate fills with `accent` while something is at it, and a thing it stops turns
+  `danger`. A flow figure names parts and shows payloads, with no code and no sentences in it.
+- **The idea to keep:** a section heading (`lg`), the idea as one paragraph of reading text, then its notes as
+  rows of two columns: a short name (`sm`, 600) and one line beside it (`sm`, `muted`), with a rule and the same
+  padding above and below every row. Notes are never stacked paragraphs.
+- **Go deeper:** two lists, "In this book" and "In other agents". An entry is a linked title (`body`, 600) and one
+  line under it (`sm`, `muted`). A page from another agent starts with that agent's mark, drawn in the text colour.
+- **Reviews:** cards the reader arranges, under "Check yourself". A card is marked only after Check: `ok` or
+  `danger` on its number or its reason, never on the whole card. The reason sits under the card it belongs to.
 - **Figures:** see "Figures belong to the page" in [the teaching design](docs/learning-design.md). Their colours read
   `--fig-*` in `scenes.css`, which map onto these tokens, and fall back to the light values in an exported SVG.
 
 ## Films
 
 A film shows one run as it happens, so a reader sees the mechanism instead of reading about it. It is the first thing
-under a question's title, and a lesson that has one is a single page: the film, the idea to keep, then a check.
+under a question's title, and a lesson that has one is a single page: the film, the idea to keep and, in the four
+lessons that have one, a review. Where a lesson is about what one part does to what passes it, a flow figure
+takes the film's place.
 
 - **One fixed box.** The player has one height per film, so playing, stepping, changing a setting or clicking an event
   never moves the page. The log scrolls inside it; on a phone the log and the panel each keep a fixed height.
@@ -242,8 +257,8 @@ threshold line (`thresholdLabel`), say its own total (`total`) when a sum would 
 settings it describes (`when`); the player's height does not change when a bar hides.
 
 The System prompt check asks readers to assemble a request from instruction and user-message cards,
-then add the next question while keeping the system prompt and history. Its completion has no recall
-card. Completion cards retain status and navigation without repeating the takeaway above the check.
+then add the next question while keeping the system prompt and history. Completion cards retain status and
+navigation without repeating the takeaway above the check.
 
 Tools uses a four-stage walkthrough: define the tool, send the request, receive a call and return the result.
 Its paired panes separate Python handlers from descriptions and messages. It keeps Lab Sans and Lab Mono;

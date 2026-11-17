@@ -1,9 +1,12 @@
 import { expandedControls, expandedDefaults } from "../book/learn/expanded-models.mjs";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { engineeringSpec, renderEngineering, renderRuntimeMap } from "../book/learn/engineering.mjs";
-import { assembleRequest, assemblyComplete, compare, debugView, edit, emptyPrediction, ready } from "../book/learn/predict.mjs";
+import { flowMarkup, flowStages, flowState, hasFlow } from "../book/learn/flow.mjs";
+import {
+  assembleRequest, assemblyComplete, cardsComplete, cardsResult, cardsStart, compare, debugView, edit, emptyPrediction, ready,
+} from "../book/learn/predict.mjs";
 import { renderScene, sceneModel, stories } from "../book/learn/scenes.mjs";
 import { durableRecovery } from "../book/learn/durable-model.mjs";
 import {
@@ -541,8 +544,22 @@ test("every wrong mark is explained and every trace has one culprit", () => {
       assert.ok(d.followup.options.every((option) => option.why.length > 10), lesson.id);
       continue;
     }
+    if (d.type === "cards") {
+      assert.ok(d.cards.length >= 3 && d.cards.every((card) => card.text && card.why.length > 10), lesson.id);
+      assert.equal(new Set(d.cards.map((card) => card.id)).size, d.cards.length, lesson.id);
+      if (d.mode === "order") {
+        // Every position once, and the cards are not handed over already in order.
+        assert.deepEqual(d.cards.map((card) => card.answer).sort(), d.cards.map((_, i) => i + 1), lesson.id);
+        assert.ok(!cardsResult(d, cardsStart(d)).correct, lesson.id);
+      } else {
+        const groups = d.groups.map((group) => group.id);
+        assert.ok(d.cards.every((card) => groups.includes(card.answer)), lesson.id);
+        assert.ok(groups.every((id) => d.cards.some((card) => card.answer === id)), lesson.id);
+      }
+      continue;
+    }
     if (d.type === "choice") {
-      assert.ok(d.options.length >= 2 && d.options.every((option) => option.text && option.why.length > 10), lesson.id);
+      assert.ok(d.options.length >= 2 && d.options.every((o) => (o.text || o.request.length) && o.why.length > 10), lesson.id);
       assert.equal(d.options.filter((option) => option.why.startsWith("This is it")).length, 1, lesson.id);
       assert.ok(d.options[d.answer].why.startsWith("This is it"), lesson.id);
       continue;
@@ -557,10 +574,76 @@ test("every wrong mark is explained and every trace has one culprit", () => {
   }
 });
 
+test("every lesson names one to three pages from other agents: whose it is, its point, and the page", () => {
+  const hosts = ["code.claude.com", "learn.chatgpt.com", "docs.langchain.com", "opencode.ai", "earendil.com", "x.com"];
+  // Each source has a mark, kept in the repository as logo-<name>.svg.
+  const marks = { "Claude Code": "claude", "Claude Agent SDK": "claude", Codex: "openai", Pi: "pi",
+    "DeepSeek Harness": "deepseek", OpenCode: "opencode", LangChain: "langchain", "LangChain Deep Agents": "langchain",
+    LangGraph: "langgraph" };
+  const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
+  for (const [source, mark] of Object.entries(marks)) {
+    assert.ok(existsSync(new URL(`../book/learn/logo-${mark}.svg`, import.meta.url)), mark);
+    assert.ok(new RegExp(`"?${source}"?: "${mark}"`).test(app), source);
+  }
+  for (const lesson of curriculum.lessons) {
+    const reading = lesson.reading;
+    assert.ok(reading.length >= 1 && reading.length <= 3, lesson.id);
+    assert.equal(new Set(reading.map((item) => item.href)).size, reading.length, lesson.id);
+    for (const { source, title, note, href } of reading) {
+      // The title names the source, then says in a few words what is worth reading there; the note is the page's title.
+      assert.ok(source in marks && title.startsWith(`${source}: `) && note, `${lesson.id}: ${title}`);
+      const words = title.slice(source.length + 2).split(" ").length;
+      assert.ok(words >= 2 && words <= 6, `${lesson.id}: ${title}`);
+      const url = new URL(href);
+      assert.equal(url.protocol, "https:", href);
+      // A file in a repository changes, so its link names the commit that was read.
+      if (url.hostname === "github.com") assert.ok(/^\/[^/]+\/[^/]+\/blob\/[0-9a-f]{40}\//.test(url.pathname), href);
+      else assert.ok(hosts.includes(url.hostname), href);
+    }
+    // The lesson's example is a file of this repository, named by the command that runs it.
+    assert.ok(/examples\.\d\d_\w+/.test(lesson.example), lesson.id);
+  }
+});
+
+test("four lessons end with a review, each in a different form", () => {
+  const checks = curriculum.lessons.filter((lesson) => lesson.debug).map((l) => [l.id, l.debug.mode || l.debug.type]);
+  assert.deepEqual(checks, [["messages", "choice"], ["system", "assemble"], ["tools", "group"], ["loop", "order"]]);
+  // No review asks the reader to find a line in a trace, and no lesson keeps an ungraded note.
+  assert.ok(curriculum.lessons.every((lesson) => !lesson.debug?.lines && !lesson.recall));
+});
+
+test("a cards review marks nothing until Check, then says why a card is misplaced", () => {
+  const lesson = (id) => curriculum.lessons.find((item) => item.id === id);
+  const who = lesson("tools").debug;
+  const sorting = cardsStart(who);
+  assert.equal(cardsResult(who, sorting).ready, false);
+  for (const card of who.cards) sorting.place[card.id] = "model";
+  assert.deepEqual(cardsResult(who, sorting).wrong, ["describe", "run", "return"]);
+  assert.ok(!debugView(lesson("tools"), [], true, undefined, sorting).includes("request-feedback"));
+  sorting.checked = true;
+  const marked = debugView(lesson("tools"), [], true, undefined, sorting);
+  assert.ok(marked.includes(who.cards.find((card) => card.id === "run").why) && marked.includes('data-action="cards-check"'));
+  for (const card of who.cards) sorting.place[card.id] = card.answer;
+  assert.ok(cardsComplete(who, sorting));
+  assert.ok(!debugView(lesson("tools"), [], true, undefined, sorting).includes('data-action="cards-check"'));
+
+  const run = lesson("loop").debug;
+  const ordering = cardsStart(run);
+  ordering.checked = true;
+  // The hint is the reason of the step that belongs at the first wrong position: here, the first step.
+  assert.equal(cardsResult(run, ordering).hint, run.cards.find((card) => card.answer === 1).why);
+  ordering.order = [...run.cards].sort((a, b) => a.answer - b.answer).map((card) => card.id);
+  assert.ok(cardsComplete(run, ordering) && !cardsResult(run, ordering).hint);
+
+  // A choice may offer whole requests: one line per message, with its role chip.
+  const offered = debugView(lesson("messages"), [0], true);
+  assert.equal(offered.match(/class="button secondary choice-request"/g).length, 3);
+  assert.ok(offered.includes('<span class="player-chip actor-model">assistant</span>') && offered.includes("Not this one."));
+});
+
 test("request assembly checks roles and preserves instructions and history on the next turn", () => {
   const lesson = curriculum.lessons.find((lesson) => lesson.id === "system");
   const check = lesson.debug;
-  assert.equal(lesson.recall, undefined);
   assert.equal(assembleRequest(check, {}).ready, false);
   for (let mask = 0; mask < 8; mask++) {
     const roles = Object.fromEntries(check.parts.map((part, i) => [part.id, mask & (1 << i) ? "user" : "system"]));
@@ -797,6 +880,45 @@ test("the runtime map links every question and exported figures carry their own 
   const figure = renderEngineering(sceneModel("tools", { mode: "question" }), { mode: "question" });
   assert.ok(figure.includes("check or policy gate") && figure.includes("Legend:"));
   assert.equal(new Set(figure.match(/id="[^"]+"/g)).size, figure.match(/id="[^"]+"/g).length);
+});
+
+test("the hooks figure has one stage per place, and shows what the hook does there without code", () => {
+  assert.deepEqual(curriculum.lessons.map((lesson) => lesson.id).filter(hasFlow), ["hooks"]);
+  const figure = flowMarkup("hooks");
+  // Parts are named; nothing in the figure is a function call or a sentence, and there is no setting to choose.
+  for (const name of ["Loop", "Model client", "Tools", "Hooks"]) assert.ok(figure.includes(`>${name}<`), name);
+  assert.ok(!/before_|after_|hook\.|\(\)/.test(figure) && !figure.includes("player-setting"));
+  // A stage is a place: its tab carries the number of its gate, its name and what the hook does there.
+  const stages = flowStages("hooks");
+  assert.deepEqual(stages.map((stage) => [stage.gate, stage.name, stage.does]), [
+    ["g1", "Before a request", "adds a saved fact"],
+    ["g2", "Before a tool call", "refuses a write to config.env"],
+    ["g3", "After a tool call", "masks a secret in the result"],
+  ]);
+  for (const [n, stage] of stages.entries())
+    assert.ok(figure.includes(`<b class="flow-n">${n + 1}</b><strong>${stage.name}</strong><small>${stage.does}</small>`));
+  const frames = (stage) => [...Array(stages[stage].frames).keys()].map((frame) => flowState("hooks", stage, frame));
+  // In a stage the hook acts only at that stage's gate.
+  for (const [n, stage] of stages.entries())
+    assert.deepEqual([...new Set(frames(n).map((state) => state.gate).filter(Boolean))], [stage.gate], stage.name);
+
+  // Before a request: the line is added at the gate, and a later request leaves the loop without it and gets it again.
+  const requests = frames(0).map((state) => [state.gate, state.things.request.is]);
+  assert.deepEqual(requests.filter(([gate]) => gate), [["g1", "has-line"], ["g1", "is-second has-line"]]);
+  assert.ok(requests.some(([, is]) => is === "is-second"), "the second request starts without the line");
+  // Before a tool call: the refused call never passes the gate and goes straight back to the loop as its result;
+  // the other call reaches the tools.
+  const calls = frames(1);
+  const refused = calls.filter((state) => state.things.write.show).map((state) => state.things.write);
+  assert.ok(refused.every((write) => write.at[0] <= 400 && write.at[1] === refused[0].at[1]), "back along its own lane");
+  assert.equal(refused.at(-1).is, "is-stopped");
+  assert.ok(calls.some((state) => state.things.read.at[0] > 400));
+  // After a tool call: the result passes the gate and is masked there, before it reaches the loop.
+  const results = frames(2).map((state) => [state.gate, state.things.result.is]);
+  assert.deepEqual(results.filter(([gate]) => gate), [["g3", "is-masked"]]);
+  assert.equal(frames(2).at(-1).things.result.is, "is-masked");
+  // The figure keeps no log: a hook need not record anything.
+  assert.ok(!figure.includes("flow-log"));
 });
 
 test("the runtime map assigns message history to Session independently of lesson order", () => {

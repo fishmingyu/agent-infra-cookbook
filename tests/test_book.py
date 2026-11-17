@@ -151,8 +151,6 @@ def test_learning_questions_link_to_existing_implementation_and_reference_source
         assert lesson["group"] in groups
         assert (ROOT / lesson["source"]).is_file(), lesson["source"]
         assert (ROOT / lesson["doc"].replace(".html", ".md")).is_file(), lesson["doc"]
-        if lesson.get("recall"):
-            assert len(lesson["recall"]["rubric"]) >= 2
         assert lesson["predict"]["type"] in ("turns", "marks"), lesson["id"]
         check = lesson.get("debug")
         if check is None:  # a lesson may end without a check
@@ -163,6 +161,11 @@ def test_learning_questions_link_to_existing_implementation_and_reference_source
             assert {part["role"] for part in check["parts"]} == {"system", "user"}
             assert all(part["text"] for part in check["parts"])
             assert sum(option["id"] == check["followup"]["answer"] for option in check["followup"]["options"]) == 1
+            continue
+        if check.get("type") == "cards":
+            assert check["mode"] in ("group", "order"), lesson["id"]
+            assert len({card["id"] for card in check["cards"]}) == len(check["cards"]) >= 3
+            assert all(card["text"] and card["why"] for card in check["cards"])
             continue
         if check.get("type") == "choice":
             options = check["options"]
