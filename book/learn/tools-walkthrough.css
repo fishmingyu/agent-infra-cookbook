@@ -64,7 +64,54 @@
 .flow-lane { position: absolute; right: 10px; transform: translateY(-50%); font: 400 var(--text-xs) / 1 var(--sans); color: var(--muted); }
 /* The lesson's part: the lanes run through it, and it carries one gate per lane it stands on. */
 .flow-part.is-focus { border-color: var(--accent); background: var(--accent-pale); color: var(--accent-ink); }
-.flow-part.is-focus > span { position: absolute; inset-inline: 0; text-align: center; transform: translateY(-50%); }
+.flow-part.is-focus > span:first-child { position: absolute; inset-inline: 0; text-align: center; transform: translateY(-50%); }
+.flow-card.is-message { min-width: 118px; }
+/* A part that is a row of the figure names itself at its left end. */
+.flow-part.is-side { justify-items: start; padding-left: 16px; }
+/* A bar of messages drawn to scale. A segment is as wide as its message is long, and one a frame sets to nothing
+   is gone. A name too long for its segment stands under it. */
+.flow-bar { position: relative; display: flex; width: 760px; height: 28px; }
+.flow-gap { flex: none; }
+.flow-seg {
+  position: relative; flex: none; width: calc(var(--w) * 1px); height: 100%; opacity: var(--w);
+  background: var(--actor-fill); box-shadow: inset -1px 0 var(--surface);
+}
+.is-moving .flow-seg { transition: width 480ms cubic-bezier(0.16, 1, 0.3, 1), opacity 160ms ease-out; }
+.flow-seg > b {
+  position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; white-space: nowrap;
+  font: 500 var(--text-xs) / 1 var(--mono); color: var(--series-ink);
+}
+.flow-seg > small {
+  position: absolute; top: calc(100% + 10px); left: 50%; transform: translateX(-50%); white-space: nowrap;
+  font: 400 var(--text-xs) / 1 var(--sans); color: var(--muted);
+}
+/* The window a request must fit, the size it is compacted at, and the names of both above the bar. */
+.flow-window {
+  position: absolute; inset-block: -6px; left: 0; border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+  background: var(--sunken);
+}
+.flow-tick { position: absolute; inset-block: -6px; width: 0; border-left: 1px dashed var(--wire); }
+.flow-tick.is-end { border-left-color: transparent; }
+.flow-tick > em {
+  position: absolute; bottom: calc(100% + 6px); left: 0; transform: translateX(-50%); display: flex; align-items: center;
+  gap: 4px; white-space: nowrap; font: normal 400 var(--text-xs) / 1 var(--sans); color: var(--muted);
+}
+.flow-tick.is-end > em { transform: translateX(-100%); }
+.flow-tick .flow-mark { display: none; }
+.is-reached .flow-tick:not(.is-end) { border-left-color: var(--accent); }
+.is-reached .flow-tick:not(.is-end) > em { color: var(--accent-ink); font-weight: 600; }
+.is-over .flow-window { border-color: var(--danger); background: var(--danger-pale); }
+.is-over .flow-tick.is-end > em { color: var(--danger); font-weight: 600; }
+.is-over .flow-tick.is-end .flow-mark { display: block; }
+/* The turn about to be summarised. */
+.is-old .flow-seg.is-old-turn {
+  background-image: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--surface) 60%, transparent) 4px 8px);
+}
+/* A part a stage does without, and the lines to it. */
+.flow-part, .flow-lines path { transition: opacity 200ms ease-out; }
+.flow-part.is-off { border-style: dashed; opacity: 0.45; }
+.flow-lines path.is-off { opacity: 0.3; }
+.flow-gate.is-off { opacity: 0.35; }
 /* A place's number: on its gate in the figure and on its tab, so the two read as one. */
 .flow-n {
   display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--line-strong);
@@ -125,6 +172,36 @@
 .flow-masked { display: none; color: var(--muted); }
 .is-masked .flow-secret { display: none; }
 .is-masked .flow-masked { display: inline; }
+/* A part whose name sits at its top leaves room for what lands in it; a part outside the project is sunken. */
+.flow-part.is-top { align-items: start; padding-top: 8px; }
+.flow-part.is-outside { background: var(--sunken); }
+/* A command is a card of rows; the mark on its first row shows only once it has been stopped. */
+.flow-card .flow-mark { display: none; }
+.flow-added .flow-mark { display: block; }
+.is-stopped .flow-card { border-color: var(--danger); background: var(--danger-pale); color: var(--danger); }
+.is-stopped .flow-card .flow-mark { display: block; }
+/* A person's answer at a gate. */
+.flow-say b {
+  display: none; align-items: center; gap: 4px; padding: 3px 9px; border: 1px solid currentColor;
+  border-radius: var(--radius-pill); background: var(--surface); font: 600 var(--text-xs) / 1.3 var(--sans);
+}
+.is-no .when-no { display: inline-flex; color: var(--danger); }
+.is-yes .when-yes { display: inline-flex; color: var(--ok); }
+/* A write a command makes: a file on its way to disk. It is marked once it has landed or been stopped. */
+.flow-pill.is-file { border-color: var(--actor-tool); }
+.is-landed .flow-pill { border-color: var(--ok); background: var(--ok-pale); color: var(--ok); }
+.is-landed .flow-pill .flow-mark { display: block; }
+/* An answer that has been handed over, and the notice an answer that failed is sent back with. */
+.is-landed .flow-card { border-color: var(--ok); background: var(--ok-pale); }
+.is-landed .flow-card .flow-mark { display: block; color: var(--ok); }
+.flow-pill.is-notice { border-color: var(--warn); color: var(--warn); }
+/* What the next tokens add to an answer that is being written. */
+.flow-more { display: none; }
+.is-full .flow-more { display: flex; }
+/* A gate with no number is a plain check. */
+.flow-gate:empty { width: 14px; height: 14px; }
+/* A tool a part holds from the start sits on its row; a tool that arrives later comes to rest on the next one. */
+.flow-held { position: absolute; left: 50%; transform: translate(-50%, -50%); font-weight: 400; }
 /* With reduced motion a thing changes place without travelling; colour and the opening line still show the change. */
 @media (prefers-reduced-motion: reduce) {
   .is-moving .flow-thing { transition: opacity 200ms ease-out; }

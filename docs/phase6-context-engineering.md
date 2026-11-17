@@ -25,22 +25,23 @@ carried:
 
 ```text
 hooks=[Guard()]:
-  request: system 'You manage files. Today is Friday.'
-  request: system 'You manage files. Today is Friday.'
-  answer: {"error": {"type": "Refused", "message": "only files under drafts/ may be written"}} | wrote drafts/plan.md
+  request: system 'You manage files. The user prefers short answers.'
+  request: system 'You manage files. The user prefers short answers.'
+  answer: API_KEY=[key masked] | {"error": {"type": "Refused", "message": "config.env may not be written"}}
   stored: ['user', 'assistant', 'tool', 'tool', 'assistant']
-  log: ['write_file refused', 'write_file ran']
-  files: {'drafts/plan.md': 'Ship on Monday.', 'config.env': 'API_KEY=sk-live-1234'}
+  files: {'config.env': 'API_KEY=sk-live-1234'}
 hooks=[]:
   request: system 'You manage files.'
   ...
-  answer: wrote config.env | wrote drafts/plan.md
-  files: {'drafts/plan.md': 'Ship on Monday.', 'config.env': 'API_KEY='}
+  answer: API_KEY=sk-live-1234 | wrote config.env
+  files: {'config.env': 'API_KEY='}
 ```
 
-`before_request` added the date to both requests, and the stored history holds
-none of it. `before_tool` refused the write to `config.env` before it ran, and
-`after_tool` logged both calls. With no hook, the config was overwritten.
+`before_request` added a fact the application knows to both requests, and the
+stored history holds none of it. `after_tool` masked the key in the result of
+the read, so the model never read it, and `before_tool` refused the write to
+`config.env` before it ran. With no hook, the model read the key and the
+config was overwritten.
 
 ## What a request is made of
 
@@ -67,7 +68,8 @@ from agent import Agent, Hook
 
 class ReadOnly(Hook):
     def before_request(self, request):
-        return replace(request, system=f"{request.system} Today is Friday.", tools=request.tools.only(["read_file"]))
+        fact = "The user prefers short answers."
+        return replace(request, system=f"{request.system} {fact}", tools=request.tools.only(["read_file"]))
 
 agent = Agent.from_files(tools=TOOLS, hooks=[ReadOnly()])  # read_file and write_file
 agent.run("Tidy the drafts.")
@@ -117,9 +119,8 @@ import re
 
 class Guard(Hook):
     def before_tool(self, name, arguments, request):
-        path = arguments.get("path")
-        if name == "write_file" and not (isinstance(path, str) and path.startswith("drafts/")):
-            return "only files under drafts/ may be written"
+        if name == "write_file" and arguments.get("path") == "config.env":
+            return "config.env may not be written"
         return None
 
     def after_tool(self, call, message, request):

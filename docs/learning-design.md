@@ -76,19 +76,61 @@ the controls; the reading panel explains the current event and its key point.
 4. **Review, where a good one exists.** A review asks the reader to put the
    lesson's picture back together, on an example the page has not used. It
    repeats no sentence of the lesson and brings in nothing the lesson did not
-   show. Each of the first four lessons has one, each in a different form:
-   choose the request an app should send (Message history), assemble a request
-   from cards (System prompt), sort the steps of a tool call by who does them
-   (Tools), and put the steps of a run in order (The agent loop). Nothing is
-   marked until the reader asks; then a misplaced piece says why, and the
-   reader corrects it in place. A lesson for which no such activity has been
+   show. Two lessons have one, each in a different form: choose the request
+   an app should send (Message history), and drag the steps of a run into
+   order (The agent loop). A step is a role chip and what that role does.
+   Nothing is marked until the reader asks; then a misplaced piece says why,
+   and the reader corrects it in place. A lesson for which no such activity has been
    found ends with a button that marks it complete. A review never asks the
    reader to find a line in a log, and the page asks for no free text, because
    it could not answer it.
 
-Hooks opens with a flow figure instead of a film. The lesson is about where one
-part stands and what it does to what passes it, which a list of events shows
-poorly. The figure draws the loop, the model client and tools, the four lines
+Seven lessons open with a flow figure instead of a film: Structured output,
+Session storage, Context compaction, Hooks, MCP client, Approval & sandbox and
+Permissions. Each is about where a part stands and what it does to what
+passes it, which a list of events shows poorly. A flow figure has no setting to
+choose and no bars; it names parts, shows payloads, and carries no code and no
+sentences. Its tabs are the places or steps the lesson is about, each with a
+few words on what happens there.
+
+The MCP figure shows the server's tools as labels that travel: from the server
+to the MCP client and on into the tools, where they sit beside a local tool. A
+call then goes from the loop through the tools and the client to the server,
+and a tool the server adds later reaches the tools only after the client lists
+again. The safety figure puts two gates on one line: a person at the first lets
+a command start or not, and the sandbox at the second lets a started command's
+write inside the project land and stops the one outside it.
+
+The Permissions figure has one check on the line from the loop to the tools.
+The application hands it who the run is for and what that user may do. The
+call that reads a web page passes, the page's text comes back to the loop, and
+the call that does what the page asks stops at the check; a call inside the
+permissions then passes it.
+
+The Structured output figure teaches two ways to make an answer fit a schema,
+one per stage, and each stage fades the other's part. In the first, the
+request carries the schema to the provider, where it stays beside the model:
+of two tokens the model could write next, the one that does not fit is
+stopped, and the answer that comes out fits. In the second there is no such
+constraint. The runtime adds a tool whose parameters are the schema, the
+model answers by calling it, a call with wrong arguments is stopped and an
+error goes back to the model, and the next call is taken. A tab of a figure
+says what happens in general words; it never uses the values of the example.
+
+The Session storage figure puts the session beside the loop and the model
+client. In its first stage the session is faded: two runs each send one
+message, and the second cannot be answered. In the second stage a run's
+messages travel into the session and stay there as a column; in the third the
+next run's request comes out of the session with the earlier exchange in it.
+
+The Context compaction figure is drawn to scale. The session's messages are
+one bar and the request another, the same messages above each other, with the
+window the request must fit and the size it is compacted at marked on it. The
+request grows with the session; left alone it passes the end of the window;
+compacted, its older turn shrinks into a summary while the session's bar stays
+as it was.
+
+The Hooks figure draws the loop, the model client and tools, the four lines
 between them, and the hook standing across three of those lines, with a
 numbered gate on each. There is one stage per place the loop calls a hook, and
 its tab carries the gate's number, the place's name and what this hook does

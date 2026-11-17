@@ -338,50 +338,6 @@
           "href": "https://learn.chatgpt.com/docs/agent-configuration/agents-md"
         }
       ],
-      "debug": {
-        "type": "assemble",
-        "prompt": "Build a request for a customer support assistant. Choose a role for each card.",
-        "parts": [
-          {
-            "id": "identity",
-            "text": "You are a customer support assistant.",
-            "role": "system"
-          },
-          {
-            "id": "style",
-            "text": "Reply in concise Chinese.",
-            "role": "system"
-          },
-          {
-            "id": "question",
-            "text": "How do I reset my password?",
-            "role": "user"
-          }
-        ],
-        "followup": {
-          "prompt": "The user now asks: **How do I change my email address?** What should the app do?",
-          "question": "How do I change my email address?",
-          "reply": "在登录页面选择“忘记密码”，按提示操作。",
-          "answer": "append",
-          "options": [
-            {
-              "id": "append",
-              "text": "Keep the system prompt and add the new user message.",
-              "why": "Keep the general instructions. Add the new user message after the earlier exchange."
-            },
-            {
-              "id": "system",
-              "text": "Replace the system prompt with the new question.",
-              "why": "The question is a new task, not a change to the assistant’s general instructions."
-            },
-            {
-              "id": "history",
-              "text": "Replace the earlier password question.",
-              "why": "Keep the earlier exchange as history and append the new question."
-            }
-          ]
-        }
-      },
       "hints": ["Separate general instructions from the current user question."],
       "path": "core",
       "prerequisites": [
@@ -506,47 +462,6 @@
           "href": "https://code.claude.com/docs/en/agent-sdk/custom-tools"
         }
       ],
-      "debug": {
-        "type": "cards",
-        "mode": "group",
-        "prompt": "A user asks for the weather in Paris, and the app has a weather tool. Who does each step?",
-        "groups": [
-          {
-            "id": "model",
-            "label": "The model"
-          },
-          {
-            "id": "program",
-            "label": "Your program"
-          }
-        ],
-        "cards": [
-          {
-            "id": "describe",
-            "text": "Describes the weather tool: its name, what it does and its parameters",
-            "answer": "program",
-            "why": "The description travels in the request, and your program writes the request."
-          },
-          {
-            "id": "call",
-            "text": "Chooses the weather tool and writes its arguments",
-            "answer": "model",
-            "why": "This is the model’s whole part: it writes the call."
-          },
-          {
-            "id": "run",
-            "text": "Runs the function that fetches the weather",
-            "answer": "program",
-            "why": "The model cannot run anything. The function is your code, and your program calls it."
-          },
-          {
-            "id": "return",
-            "text": "Sends the weather back as a tool message",
-            "answer": "program",
-            "why": "The result reaches the model only if your program puts it in the next request."
-          }
-        ]
-      },
       "hints": [
         "Look at what a reply holds when it carries a tool call.",
         "The tool definition travels to the model. The Python function stays in your program."
@@ -662,41 +577,47 @@
       "debug": {
         "type": "cards",
         "mode": "order",
-        "prompt": "A run that needs to read one file before it can answer. Put its steps in order.",
+        "prompt": "A run reads one file before it answers. Drag its steps into order.",
         "cards": [
           {
             "id": "run",
-            "text": "The program runs the call and gets the file’s text",
+            "role": "app",
+            "text": "runs that tool call",
             "answer": 3,
             "why": "A call can run only after the model has written it."
           },
           {
             "id": "final",
-            "text": "The model replies without a tool call",
+            "role": "assistant",
+            "text": "replies without a tool call",
             "answer": 5,
             "why": "The model can answer only after the file’s text has been sent to it."
           },
           {
             "id": "ask",
-            "text": "The program sends the user’s message",
+            "role": "app",
+            "text": "sends a request",
             "answer": 1,
-            "why": "A run starts when the program sends the user’s message."
+            "why": "A run starts with a request."
           },
           {
             "id": "again",
-            "text": "The program sends the messages again, now with the file’s text",
+            "role": "app",
+            "text": "sends a request again, result included",
             "answer": 4,
             "why": "The file’s text reaches the model only in another request."
           },
           {
             "id": "call",
-            "text": "The model replies with a tool call",
+            "role": "assistant",
+            "text": "replies with a tool call",
             "answer": 2,
-            "why": "The model’s first reply asks for the file."
+            "why": "The first reply asks for the file."
           },
           {
             "id": "return",
-            "text": "The program returns that reply as the answer",
+            "role": "app",
+            "text": "returns that reply as an answer",
             "answer": 6,
             "why": "The run ends when a reply has no tool call."
           }
@@ -831,7 +752,7 @@
       "group": "basics",
       "title": "Structured output",
       "short": "Structured output",
-      "summary": "Ask for an answer in a fixed shape, and check it before using it.",
+      "summary": "Make the model’s answer match a schema, so a program can read it.",
       "minutes": 6,
       "scenario": "Your program expects {\"country\": string, \"population\": number}. The model returns {\"country\": \"France\", \"population\": \"68 million\"}.",
       "predict": {
@@ -896,15 +817,23 @@
         "intro": "The scripted model answers in prose, then with population as text, then as a number. Change the schema's type for population to see which answer is published.",
         "action": "Validate answers"
       },
-      "takeaway": "A response-format request is a hint to a provider. Validation is your boundary.",
+      "takeaway": "**Structured output** is an answer that matches your schema. With **constrained decoding** the model cannot write anything else. Without it, the answer comes as a **tool call** that the runtime checks.",
       "concepts": [
         {
-          "title": "Two checks",
-          "text": "The answer must parse as JSON, and then match the schema."
+          "title": "JSON mode",
+          "text": "Constrains the syntax only: the answer is valid JSON, with any fields."
         },
         {
-          "title": "A wrong answer is corrected",
-          "text": "It stays in the history with a notice naming the problem, and the model tries again."
+          "title": "Strict schema",
+          "text": "Constrains the fields and their types as well. Codex sends its schema this way and does not check the answer again."
+        },
+        {
+          "title": "A tool for the answer",
+          "text": "Claude Code adds a tool whose parameters are the schema. Wrong arguments come back as an error, and the model calls again, up to five times."
+        },
+        {
+          "title": "Form, not truth",
+          "text": "Both fix only the form. A number can fit the schema and still be wrong."
         }
       ],
       "code": "schema = {\"type\": \"object\", \"properties\": {\n    \"country\": {\"type\": \"string\"},\n    \"population\": {\"type\": \"number\"},\n}, \"required\": [\"country\", \"population\"], \"additionalProperties\": False}\nresult = agent.run(\"Return France's population as a JSON object.\", output_schema=schema, max_turns=3)\nprint(result.output)",
@@ -913,16 +842,22 @@
       "example": "uv run python -m examples.13_output",
       "reading": [
         {
-          "source": "LangChain",
-          "title": "LangChain: two ways to enforce a schema",
-          "note": "Structured output",
-          "href": "https://docs.langchain.com/oss/python/langchain/structured-output"
+          "source": "Codex",
+          "title": "Codex: a schema for the final answer",
+          "note": "Non-interactive mode",
+          "href": "https://learn.chatgpt.com/docs/non-interactive-mode"
         },
         {
           "source": "Claude Agent SDK",
           "title": "Claude Agent SDK: the answer as a tool call",
           "note": "Get structured output from agents",
           "href": "https://code.claude.com/docs/en/agent-sdk/structured-outputs"
+        },
+        {
+          "source": "LangChain",
+          "title": "LangChain: one of the two, per model",
+          "note": "Structured output",
+          "href": "https://docs.langchain.com/oss/python/langchain/structured-output"
         }
       ],
       "hints": [

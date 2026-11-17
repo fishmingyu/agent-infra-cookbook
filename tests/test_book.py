@@ -166,6 +166,8 @@ def test_learning_questions_link_to_existing_implementation_and_reference_source
             assert check["mode"] in ("group", "order"), lesson["id"]
             assert len({card["id"] for card in check["cards"]}) == len(check["cards"]) >= 3
             assert all(card["text"] and card["why"] for card in check["cards"])
+            if check["mode"] == "order":  # a step is a chip and what it does
+                assert all(card["role"] in ("user", "assistant", "tool", "app") for card in check["cards"])
             continue
         if check.get("type") == "choice":
             options = check["options"]

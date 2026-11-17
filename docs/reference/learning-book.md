@@ -254,7 +254,7 @@ preview between turns and replaces the system segment in place. With
 | [scheduler_learning.py](../../scripts/scheduler_learning.py) | Eight executable scheduling conditions and 23 canonical projected checkpoints |
 | [engineering.mjs](../../book/learn/engineering.mjs) | Authored architecture, sequence, pipeline, lifetime, dependency, state and evidence figures; component shapes, wrapped text, wire labels, the generated legend and the layout geometry the tests check |
 | [scenes.mjs](../../book/learn/scenes.mjs) | Simulation-derived state, mechanism walkthroughs and component inspection |
-| [films.mjs](../../book/learn/films.mjs) | The film of every question, by lesson id, and `events()`, which lists a film's events in order. Tools, Streaming and Hooks still register a film, but their pages show a walkthrough, the replay or a flow figure instead; the registered film is also what gives those pages the film layout |
+| [films.mjs](../../book/learn/films.mjs) | The film of every question, by lesson id, and `events()`, which lists a film's events in order. Tools, Streaming, Structured output, Session storage, Context compaction, Hooks, MCP client, Approval & sandbox and Permissions still register a film, but their pages show a walkthrough, the replay or a flow figure instead; the registered film is also what gives those pages the film layout |
 | [film-kit.mjs](../../book/learn/film-kit.mjs) | The actors and the recorder a film is written with: each event keeps the bars and counter as they stand after it, a `loop` event is marked as one of the app's grey rows, and the chips of you and the model read `user` and `assistant` |
 | `film-<id>.mjs` | One question's film: its scenario as phases of events, the code sketch they point at, its bars and its one setting |
 | [highlight.mjs](../../book/learn/highlight.mjs) | The one rule that colours code: `highlightJSON` and `highlightPython` mark keys, strings, numbers and literals, keywords, defined names and comments with `syntax-*` classes. Every lesson, film and panel calls it |
@@ -263,7 +263,7 @@ preview between turns and replaces the system segment in place. With
 | [scenes.css](../../book/learn/scenes.css) | Figure presentation and the `--fig-*` theme colours, preserved topology, expansion and inspection controls |
 | [player.css](../../book/learn/player.css) | The film player: its fixed box, actor colours, bars and the phone layout |
 | `tools-walkthrough.mjs`, `tools-walkthrough.css` | The Tools lesson's four stages, scripted read_file fixture, paired code/message panes, scoped type styles and the mark that matching names share; the app releases playback when leaving the lesson. The stylesheet holds the frame both walkthroughs share (`.walkthrough`, `tw-*`) |
-| `flow.mjs` | The flow figures, by lesson id (Hooks): the parts, lanes and gates of the stage, the things that travel it, and per stage the frames that move, change or hide them. `flowState` gives every thing's place after a frame, which the tests read. A lesson listed here shows its figure in the film's place; the styles are in `tools-walkthrough.css` with the shared frame |
+| `flow.mjs` | The flow figures, by lesson id (Structured output, Session storage, Context compaction, Hooks, MCP client, Approval & sandbox, Permissions): the parts, lanes and gates of the stage, the things that travel it, and per stage the frames that move, change or hide them. A lane may name the x it starts and ends at, a part may list the tools or the text it holds, and a stage with no gate is numbered by its place. A stage may fade a part it does without (`off`), a lane with `x` runs down, and a frame may `set` sizes on a thing, which the compaction figure's bars are drawn from. `flowState` gives every thing's place after a frame, which the tests read. A lesson listed here shows its figure in the film's place; the styles are in `tools-walkthrough.css` with the shared frame |
 | `stream-replay.mjs`, `stream-replay.css` | The Streaming lesson's panel: the first lesson's response views, answered by the scripted model at a slower pace, chunk by chunk with the answer assembled so far beside the raw lines and stream events. `replay()` and `answer()` are what its offline tests read; nothing is sent |
 | [app.mjs](../../book/learn/app.mjs) | Routes, accessible controls, experiment playback, feedback, notes, local progress and search |
 | [styles.css](../../book/learn/styles.css) | Responsive workbench layout, focus and reduced-motion presentation, and the colours of the `syntax-*` classes for the course and the reference |
@@ -376,15 +376,18 @@ A debugging trace has a `prompt`, an optional `context` line, `lines` of `source
 and `why`, and the zero-based `answer`. Exactly one line, the answer, explains
 itself starting "This is it"; every other line says why it is fine or a symptom.
 
-A lesson without `debug` ends with a button that marks it complete; nothing is graded. Four
-lessons have a review, each in a different form, and none of them is a trace: the trace form
-above stays in the code, unused. A review uses an example the lesson has not shown and adds no
+A lesson without `debug` ends with a button that marks it complete; nothing is graded. Two
+lessons have a review, Message history (`choice`) and The agent loop (`cards`, `order`), and
+neither is a trace: the trace form above, the `group` mode and the `assemble` type stay in
+the code, unused. A review uses an example the lesson has not shown and adds no
 new fact.
 
 A review with `type: "cards"` hands the reader cards to arrange. With `mode: "group"` each card
 goes under one of the `groups` (an `id` and a `label`), and a card's `answer` is a group id.
 With `mode: "order"` the cards are listed as the reader first sees them and a card's `answer` is
-its place in the right order, from 1. Every card has a `why`. Nothing is marked until Check;
+its place in the right order, from 1. Such a card has a `role` (`user`, `assistant`, `tool`, or
+`app` for what the program does), drawn as its chip, and a `text` that says only what that role
+does. The reader drags a card to its place or moves it with its two buttons. Every card has a `why`. Nothing is marked until Check;
 then a misplaced card of a group review shows its `why`, and an order review shows the `why` of
 the step that belongs at the first wrong place. The reader rearranges and checks again.
 
@@ -394,7 +397,7 @@ A picked option shows its `why`, and the check is complete once the answer has b
 An option may give a `request` instead of `text`: a list of role and message pairs, drawn as
 one line per message with its role chip.
 
-The System prompt check uses `type: "assemble"`: readers assign instruction and
+A check with `type: "assemble"`, which no lesson uses at present, has readers assign instruction and
 question cards to message roles, inspect the constructed request, then choose
 how to add the next user question. Completion requires both steps. The next
 request retains the original system prompt and conversation. Completion cards do

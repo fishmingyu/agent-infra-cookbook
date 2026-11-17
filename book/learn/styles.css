@@ -2206,27 +2206,59 @@ dialog::backdrop {
   flex-basis: 100%;
   margin: 0;
 }
-/* Steps to put in order: a number, the step, and two buttons that move it. */
+/* Steps to put in order: a grip, a number that follows the place, the step, and two buttons that move it. A step
+   being dragged is lifted with the accent, not a shadow. */
 .order-cards {
   list-style: none;
   margin: 16px 0;
   padding: 0;
   max-width: 720px;
+  counter-reset: step;
 }
 .order-cards li {
   display: grid;
-  grid-template-columns: 2ch minmax(0, 1fr) auto;
+  grid-template-columns: auto 2ch minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
-  padding: 10px 0;
+  padding: 10px 8px 10px 4px;
   border-bottom: 1px solid var(--line);
+  counter-increment: step;
+  cursor: grab;
+  user-select: none;
+}
+.order-cards li.is-dragging {
+  position: relative;
+  z-index: 1;
+  border-bottom-color: transparent;
+  border-radius: var(--radius-sm);
+  outline: 1px solid var(--accent);
+  background: var(--accent-pale);
+  cursor: grabbing;
+}
+.order-cards[data-locked] li {
+  cursor: default;
 }
 .order-cards p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
+}
+.order-grip {
+  display: grid;
+  padding: 6px 4px;
+  color: var(--faint);
+  touch-action: none;
+}
+.order-cards[data-locked] .order-grip {
+  visibility: hidden;
 }
 .order-n {
   font: 400 var(--text-sm) / 1 var(--mono);
   color: var(--faint);
+}
+.order-n::before {
+  content: counter(step);
 }
 .order-cards li.is-wrong .order-n {
   color: var(--danger);

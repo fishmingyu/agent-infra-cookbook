@@ -605,35 +605,53 @@ test("every lesson names one to three pages from other agents: whose it is, its 
   }
 });
 
-test("four lessons end with a review, each in a different form", () => {
+test("two lessons end with a review, each in a different form", () => {
   const checks = curriculum.lessons.filter((lesson) => lesson.debug).map((l) => [l.id, l.debug.mode || l.debug.type]);
-  assert.deepEqual(checks, [["messages", "choice"], ["system", "assemble"], ["tools", "group"], ["loop", "order"]]);
+  assert.deepEqual(checks, [["messages", "choice"], ["loop", "order"]]);
   // No review asks the reader to find a line in a trace, and no lesson keeps an ungraded note.
   assert.ok(curriculum.lessons.every((lesson) => !lesson.debug?.lines && !lesson.recall));
 });
 
 test("a cards review marks nothing until Check, then says why a card is misplaced", () => {
   const lesson = (id) => curriculum.lessons.find((item) => item.id === id);
-  const who = lesson("tools").debug;
+  // No lesson sorts cards into groups at present, so the form is exercised on a review of its own.
+  const who = { type: "cards", mode: "group", prompt: "Who does each step?",
+    groups: [{ id: "model", label: "The model" }, { id: "program", label: "Your program" }],
+    cards: [{ id: "describe", text: "Describes the tool", answer: "program", why: "The program writes the request." },
+      { id: "call", text: "Writes the call", answer: "model", why: "The model writes the call." },
+      { id: "run", text: "Runs the function", answer: "program", why: "The model cannot run anything." },
+      { id: "return", text: "Sends the result back", answer: "program", why: "The program writes the next request." }] };
+  const sorted = { debug: who };
   const sorting = cardsStart(who);
   assert.equal(cardsResult(who, sorting).ready, false);
   for (const card of who.cards) sorting.place[card.id] = "model";
   assert.deepEqual(cardsResult(who, sorting).wrong, ["describe", "run", "return"]);
-  assert.ok(!debugView(lesson("tools"), [], true, undefined, sorting).includes("request-feedback"));
+  assert.ok(!debugView(sorted, [], true, undefined, sorting).includes("request-feedback"));
   sorting.checked = true;
-  const marked = debugView(lesson("tools"), [], true, undefined, sorting);
+  const marked = debugView(sorted, [], true, undefined, sorting);
   assert.ok(marked.includes(who.cards.find((card) => card.id === "run").why) && marked.includes('data-action="cards-check"'));
   for (const card of who.cards) sorting.place[card.id] = card.answer;
   assert.ok(cardsComplete(who, sorting));
-  assert.ok(!debugView(lesson("tools"), [], true, undefined, sorting).includes('data-action="cards-check"'));
+  assert.ok(!debugView(sorted, [], true, undefined, sorting).includes('data-action="cards-check"'));
 
   const run = lesson("loop").debug;
   const ordering = cardsStart(run);
+  // A step is a chip and what it does: the chip names who, so the text starts with a verb and names no one.
+  assert.ok(run.cards.every((card) => ["app", "assistant"].includes(card.role) && /^[a-z]+s /.test(card.text)));
+  assert.ok(run.cards.every((card) => !/\b(the|The|program|model)\b/.test(card.text)));
+  const steps = debugView(lesson("loop"), [], true, undefined, ordering);
+  assert.equal(steps.match(/<li class="" data-step="/g).length, run.cards.length);
+  assert.ok(steps.includes('<span class="player-chip actor-runtime">app</span>sends a request</p>'));
+  assert.ok(steps.includes('<span class="player-chip actor-model">assistant</span>replies with a tool call</p>'));
+  // Every step can be dragged by its grip or moved by its buttons, until the order is right.
+  assert.equal(steps.match(/class="order-grip"/g).length, run.cards.length);
+  assert.ok(steps.includes('aria-label="Move down: app sends a request"') && !steps.includes("data-locked"));
   ordering.checked = true;
   // The hint is the reason of the step that belongs at the first wrong position: here, the first step.
   assert.equal(cardsResult(run, ordering).hint, run.cards.find((card) => card.answer === 1).why);
   ordering.order = [...run.cards].sort((a, b) => a.answer - b.answer).map((card) => card.id);
   assert.ok(cardsComplete(run, ordering) && !cardsResult(run, ordering).hint);
+  assert.ok(debugView(lesson("loop"), [], true, undefined, ordering).includes('<ol class="order-cards" data-locked>'));
 
   // A choice may offer whole requests: one line per message, with its role chip.
   const offered = debugView(lesson("messages"), [0], true);
@@ -642,8 +660,17 @@ test("a cards review marks nothing until Check, then says why a card is misplace
 });
 
 test("request assembly checks roles and preserves instructions and history on the next turn", () => {
-  const lesson = curriculum.lessons.find((lesson) => lesson.id === "system");
-  const check = lesson.debug;
+  // No lesson assembles a request at present, so the form is exercised on a review of its own.
+  const check = { type: "assemble", prompt: "Build a request for a customer support assistant.",
+    parts: [{ id: "identity", text: "You are a customer support assistant.", role: "system" },
+      { id: "style", text: "Reply in concise Chinese.", role: "system" },
+      { id: "question", text: "How do I reset my password?", role: "user" }],
+    followup: { prompt: "The user now asks: **How do I change my email address?** What should the app do?",
+      question: "How do I change my email address?", reply: "Use the reset link on the sign-in page.", answer: "append",
+      options: [{ id: "append", text: "Keep the system prompt and add the new user message.", why: "Add it after the earlier exchange." },
+        { id: "system", text: "Replace the system prompt with the new question.", why: "The question is a new task." },
+        { id: "history", text: "Replace the earlier password question.", why: "Keep the earlier exchange." }] } };
+  const lesson = { debug: check };
   assert.equal(assembleRequest(check, {}).ready, false);
   for (let mask = 0; mask < 8; mask++) {
     const roles = Object.fromEntries(check.parts.map((part, i) => [part.id, mask & (1 << i) ? "user" : "system"]));
@@ -883,7 +910,8 @@ test("the runtime map links every question and exported figures carry their own 
 });
 
 test("the hooks figure has one stage per place, and shows what the hook does there without code", () => {
-  assert.deepEqual(curriculum.lessons.map((lesson) => lesson.id).filter(hasFlow), ["hooks"]);
+  assert.deepEqual(curriculum.lessons.map((lesson) => lesson.id).filter(hasFlow),
+    ["output", "sessions", "compaction", "hooks", "mcp", "safety", "capabilities"]);
   const figure = flowMarkup("hooks");
   // Parts are named; nothing in the figure is a function call or a sentence, and there is no setting to choose.
   for (const name of ["Loop", "Model client", "Tools", "Hooks"]) assert.ok(figure.includes(`>${name}<`), name);
@@ -919,6 +947,153 @@ test("the hooks figure has one stage per place, and shows what the hook does the
   assert.equal(frames(2).at(-1).things.result.is, "is-masked");
   // The figure keeps no log: a hook need not record anything.
   assert.ok(!figure.includes("flow-log"));
+});
+
+test("the safety figure has one stage per control: a person at the first gate, the sandbox at the second", () => {
+  const figure = flowMarkup("safety");
+  for (const name of ["Loop", "Tools", "Approval", "Sandbox", "project/", "~/.ssh/"]) assert.ok(figure.includes(`>${name}<`), name);
+  assert.ok(!/run_command|needs_approval|\(\)/.test(figure) && !figure.includes("player-setting"));
+  const stages = flowStages("safety");
+  assert.deepEqual(stages.map((stage) => [stage.name, [].concat(stage.gate)]), [["Approval", ["g1"]], ["Sandbox", ["g2a", "g2b"]]]);
+  const frames = (stage) => [...Array(stages[stage].frames).keys()].map((frame) => flowState("safety", stage, frame));
+  // Approval: the refused command stops at the gate and never reaches the tools; the approved one goes on.
+  const asked = frames(0);
+  assert.deepEqual(asked.filter((state) => state.gate).map((state) => state.things.say.is), ["is-no", "is-no", "is-yes"]);
+  assert.ok(asked.filter((state) => state.things.refused.show).every((state) => state.things.refused.at[0] <= 345));
+  assert.equal(asked.at(-1).things.approved.at[0], 505, "the approved command enters the tools");
+  // Sandbox: the started command makes two writes. The one inside the project lands; the one outside stops at the
+  // sandbox, although the command itself was approved.
+  const reached = frames(1).at(-1).things;
+  assert.deepEqual([reached.inside.is, reached.inside.at[0] > 730], ["is-landed", true]);
+  assert.deepEqual([reached.outside.is, reached.outside.at[0]], ["is-stopped", 730]);
+});
+
+test("the MCP figure moves a server's tools into the registry, and every exchange through the client", () => {
+  const figure = flowMarkup("mcp");
+  for (const name of ["Loop", "Tools", "MCP client", "MCP server"]) assert.ok(figure.includes(`>${name}<`), name);
+  assert.ok(!/servers\.|update\(|mcp__|\(\)/.test(figure) && !figure.includes("player-setting"));
+  const stages = flowStages("mcp");
+  assert.deepEqual(stages.map((stage) => stage.name), ["Discover", "Call", "Change"]);
+  const frames = (stage) => [...Array(stages[stage].frames).keys()].map((frame) => flowState("mcp", stage, frame));
+  const xs = (states, thing) => states.filter((state) => state.things[thing].show).map((state) => state.things[thing].at[0]);
+  // Discover: the client asks first; then each tool goes from the server to the client and on into the registry.
+  assert.deepEqual(xs(frames(0), "echo"), [820, 580, 335]);
+  assert.ok(frames(0).findIndex((state) => state.things.list.show) < frames(0).findIndex((state) => state.things.echo.show));
+  // Call: the call leaves the loop, passes the tools and the client, and its result comes back the same way.
+  assert.deepEqual(xs(frames(1), "call"), [190, 470, 690]);
+  assert.deepEqual(xs(frames(1), "result"), [690, 470, 190]);
+  // Change: the server has the new tool before anyone else; the registry gets it only after the client lists again.
+  const change = frames(2);
+  const at = (test) => change.findIndex(test);
+  assert.ok(at((state) => state.things.added.show) < at((state) => state.things.changed.show));
+  assert.ok(at((state) => state.things.changed.show) < at((state) => state.things.list.show));
+  assert.ok(at((state) => state.things.list.show) < at((state) => state.things.weather.show));
+  assert.equal(change.at(-1).things.weather.at[0], 335);
+});
+
+test("the sessions figure keeps nothing without a session, and reads the next request from one", () => {
+  const figure = flowMarkup("sessions");
+  for (const name of ["Session", "Loop", "Model client"]) assert.ok(figure.includes(`>${name}<`), name);
+  assert.ok(!/add_items|get_items|SQLite|\(\)/.test(figure));
+  const stages = flowStages("sessions");
+  assert.deepEqual(stages.map((stage) => stage.off), [["session"], [], []]);
+  const end = (stage) => flowState("sessions", stage, stages[stage].frames - 1).things;
+  const shown = (things) => Object.keys(things).filter((key) => things[key].show);
+  // Alone, nothing of the first exchange is left, and the follow-up cannot be answered.
+  assert.deepEqual(shown(end(0)), ["lost"]);
+  // With a session, a run leaves its two messages in it, in the order they were said.
+  assert.deepEqual(shown(end(1)), ["u1", "a1"]);
+  assert.ok(end(1).u1.at[0] === end(1).a1.at[0] && end(1).u1.at[1] < end(1).a1.at[1]);
+  // The next run's request comes out of the session with the first exchange in it, and its messages are kept too.
+  const next = [...Array(stages[2].frames).keys()].map((frame) => flowState("sessions", 2, frame).things);
+  assert.ok(figure.match(/data-thing="ask2">.*?<\/div>/s)[0].split("flow-row").length - 1 === 3);
+  const sent = next.findIndex((things) => things.ask2.show);
+  assert.ok(sent > next.findIndex((things) => things.u2.at[0] === end(1).u1.at[0]));
+  assert.ok(next[sent].ask2.at[0] < 370);
+  assert.deepEqual(shown(end(2)), ["u1", "a1", "u2", "a2"]);
+  assert.deepEqual(["u1", "a1", "u2", "a2"].map((key) => end(2)[key].at[1]), [96, 134, 172, 210]);
+});
+
+test("the compaction figure shrinks what is sent and keeps what is stored, to one scale", () => {
+  const figure = flowMarkup("compaction");
+  for (const name of ["Session", "Request", "Compaction", "compact at", "window", "summary"]) assert.ok(figure.includes(name), name);
+  assert.ok(!/compact_at|summarize|model_view|\(\)/.test(figure));
+  const stages = flowStages("compaction");
+  assert.deepEqual(stages.map((stage) => stage.off), [[], ["compaction"], []]);
+  const frames = (stage) => [...Array(stages[stage].frames).keys()].map((frame) => flowState("compaction", stage, frame).things);
+  const width = (bar) => Object.values(bar.set).reduce((sum, value) => sum + value, 0);
+  // The figure's own scale: 34 pixels to a thousand units, so the window ends at 680 and compaction starts at 544.
+  const [compactAt, window] = [544, 680];
+  // The request carries two parts of its own and then every message the session holds, until it reaches the line.
+  const grows = frames(0);
+  assert.ok(grows.every((things) => width(things.sent) === width(things.stored) + width(grows[0].sent)));
+  assert.ok(grows.slice(0, -2).every((things) => width(things.sent) < compactAt));
+  assert.ok(width(grows.at(-1).sent) >= compactAt && width(grows.at(-1).sent) < window);
+  assert.equal(grows.at(-1).sent.is, "is-reached");
+  // Left alone, it grows past the window.
+  const alone = frames(1).at(-1);
+  assert.ok(width(alone.sent) > window);
+  assert.equal(alone.sent.is, "is-over");
+  // Compacted, the first turn is gone from the request and a summary stands in its place; the session still holds
+  // that turn, and gains the reply like the request does.
+  const compacted = frames(2);
+  const [before, after] = [compacted[0], compacted.at(-1)];
+  assert.equal(compacted[1].sent.is, "is-reached is-old");
+  assert.deepEqual(["u1", "c1", "q3", "r1"].map((name) => after.sent.set[name]), [0, 0, 0, 0]);
+  assert.ok(after.sent.set.sum > 0 && width(after.sent) < compactAt / 2 + 20);
+  assert.ok(["u1", "c1", "q3", "r1"].every((name) => after.stored.set[name] === before.stored.set[name] && after.stored.set[name] > 0));
+  assert.equal(width(after.stored), width(before.stored) + after.stored.set.r2);
+});
+
+test("the permissions figure checks every call against what the application said, whatever a page asks for", () => {
+  const figure = flowMarkup("capabilities");
+  for (const name of ["Loop", "Application", "Permissions", "Tools", "Web page"]) assert.ok(figure.includes(`>${name}<`), name);
+  assert.ok(!/principal|rule\(|\(\)/.test(figure));
+  const stages = flowStages("capabilities");
+  const frames = (stage) => [...Array(stages[stage].frames).keys()].map((frame) => flowState("capabilities", stage, frame));
+  // The rule comes from the application and stays at the check for the rest of the run.
+  assert.deepEqual(frames(0).filter((state) => state.things.rule.show).map((state) => state.things.rule.at[0]), [220, 360]);
+  assert.ok([1, 2].every((stage) => frames(stage).every((state) => state.things.rule.show && state.things.rule.at[0] === 360)));
+  // Reading the page is allowed and its text reaches the loop; the call that does what the page asks is stopped at
+  // the check and never reaches the tools.
+  const read = frames(1);
+  assert.ok(read.some((state) => state.things.read.at[0] === 545));
+  assert.ok(read.findIndex((state) => state.things.text.show) < read.findIndex((state) => state.things.bad.show));
+  assert.ok(read.some((state) => state.gate === "g1" && state.things.bad.is === "is-stopped"));
+  assert.ok(read.filter((state) => state.things.bad.show).every((state) => state.things.bad.at[0] <= 360));
+  // A call inside the permissions passes the same check.
+  assert.equal(frames(2).at(-1).things.good.at[0], 545);
+});
+
+test("the output figure shows constrained decoding first, then the answer as a tool call the runtime checks", () => {
+  const figure = flowMarkup("output");
+  for (const name of ["Tools", "Loop", "Constrained decoding", "Model"]) assert.ok(figure.includes(`>${name}<`), name);
+  assert.ok(!/parse_output|run\.output|response_format|\(\)/.test(figure));
+  const stages = flowStages("output");
+  assert.deepEqual(stages.map((stage) => stage.name), ["Constrained decoding", "The answer as a tool call"]);
+  // Each stage does without the other's part.
+  assert.deepEqual(stages.map((stage) => [stage.gate, stage.off]), [["g1", ["tools"]], ["g2", ["decoding"]]]);
+  // A tab says what happens in general words, never with the values of the example.
+  assert.ok(stages.every((stage) => !/68|population|prose|\?/.test(`${stage.name} ${stage.does}`)));
+  const frames = (stage) => [...Array(stages[stage].frames).keys()].map((frame) => flowState("output", stage, frame));
+  // Constrained decoding: the schema reaches the provider with the request; of two tokens the model could write
+  // next, the one that does not fit is stopped before anything is written, and the answer that comes out fits.
+  const decoding = frames(0);
+  assert.ok(decoding.findIndex((state) => state.things.schema.show) > decoding.findIndex((state) => state.things.ask.show));
+  const stopped = decoding.find((state) => state.things.quote.is === "is-stopped");
+  assert.ok(stopped.gate === "g1" && stopped.things.quote.at[0] > 660 && stopped.things.text.is === "");
+  assert.equal(decoding.at(-1).things.text.is, "is-full is-landed");
+  assert.ok(decoding.every((state) => !state.things.added.show && !state.things.call1.show && !state.things.error.show));
+  // The tool call: the runtime adds a tool, the first call is stopped at it and an error goes back to the model,
+  // and the second call is taken.
+  const called = frames(1);
+  assert.ok(called[1].things.added.show);
+  const refused = called.findIndex((state) => state.things.call1.is === "is-stopped");
+  const told = called.findIndex((state) => state.things.error.show);
+  assert.ok(refused > 0 && told > refused && called[refused].gate === "g2");
+  assert.ok(called.some((state) => !state.things.error.show && state.things.error.at[0] > 810));
+  assert.equal(called.at(-1).things.call2.is, "is-landed");
+  assert.ok(called.every((state) => !state.things.schema.show && !state.things.quote.show));
 });
 
 test("the runtime map assigns message history to Session independently of lesson order", () => {

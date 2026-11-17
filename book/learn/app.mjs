@@ -1716,6 +1716,54 @@ document.addEventListener("click", async (event) => {
   }
 });
 
+// A step of an order review can be dragged. The row follows the pointer and changes places with every neighbour
+// whose middle the pointer has passed; the new order is kept when the pointer lifts. With a mouse the whole row is
+// the handle; on a touch screen only its grip is, so a swipe over the list still scrolls the page. Moving a row in
+// the list drops its pointer capture, so the drag listens on the document until it ends.
+document.addEventListener("pointerdown", (event) => {
+  const row = event.target.closest?.(".order-cards li");
+  if (!row || event.button || event.target.closest("button") || row.parentElement.hasAttribute("data-locked")) return;
+  if (event.pointerType !== "mouse" && !event.target.closest(".order-grip")) return;
+  event.preventDefault();
+  const list = row.parentElement;
+  const middle = (item) => item.getBoundingClientRect().top + item.offsetHeight / 2;
+  const held = new AbortController();
+  let from = event.clientY;
+  row.classList.add("is-dragging");
+  const move = (moved) => {
+    const top = row.offsetTop;
+    while (row.previousElementSibling && moved.clientY < middle(row.previousElementSibling)) {
+      list.insertBefore(row, row.previousElementSibling);
+    }
+    while (row.nextElementSibling && moved.clientY > middle(row.nextElementSibling)) {
+      list.insertBefore(row.nextElementSibling, row);
+    }
+    if (row.offsetTop !== top) {
+      // The row has a new place in the list: keep it under the pointer, and drop the marks of the last check.
+      from += row.offsetTop - top;
+      for (const item of list.children) item.classList.remove("is-right", "is-wrong");
+    }
+    row.style.transform = `translateY(${moved.clientY - from}px)`;
+  };
+  const drop = () => {
+    held.abort();
+    row.classList.remove("is-dragging");
+    row.style.transform = "";
+    const lesson = lessons.find((item) => item.id === route.id);
+    const cards = (state(route.id).cards ||= cardsStart(lesson.debug));
+    const order = [...list.children].map((item) => item.dataset.step);
+    if (order.join() === cards.order.join()) return;
+    cards.order = order;
+    cards.checked = false;
+    const scroll = window.scrollY;
+    render(false);
+    window.scrollTo(0, scroll);
+  };
+  document.addEventListener("pointermove", move, { signal: held.signal });
+  document.addEventListener("pointerup", drop, { signal: held.signal });
+  document.addEventListener("pointercancel", drop, { signal: held.signal });
+});
+
 document.addEventListener("input", (event) => {
   const input = event.target;
   if (input.id === "course-search") search(input.value);

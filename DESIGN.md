@@ -208,7 +208,9 @@ in the configuration column. Status uses text as well as semantic colour.
   parts of the runtime, the lines between them and the things that travel those lines, on a stage of fixed size:
   a message is its role chip and a bar, a tool call is a pill. The lesson's part is `accent-pale` with numbered
   gates where lines cross it; a gate fills with `accent` while something is at it, and a thing it stops turns
-  `danger`. A flow figure names parts and shows payloads, with no code and no sentences in it.
+  `danger`. A flow figure names parts and shows payloads, with no code and no sentences in it. A part a stage
+  does without is dashed and faded. Where size is the subject, messages are a bar drawn to scale in the role
+  colours, with a name on a segment that has room for one and under it otherwise.
 - **The idea to keep:** a section heading (`lg`), the idea as one paragraph of reading text, then its notes as
   rows of two columns: a short name (`sm`, 600) and one line beside it (`sm`, `muted`), with a rule and the same
   padding above and below every row. Notes are never stacked paragraphs.
@@ -216,6 +218,9 @@ in the configuration column. Status uses text as well as semantic colour.
   line under it (`sm`, `muted`). A page from another agent starts with that agent's mark, drawn in the text colour.
 - **Reviews:** cards the reader arranges, under "Check yourself". A card is marked only after Check: `ok` or
   `danger` on its number or its reason, never on the whole card. The reason sits under the card it belongs to.
+  A step to put in order is a role chip and what that role does, with no other subject. It is dragged by its
+  grip, or with a mouse by the whole row, and its two buttons move it without a pointer; while it is dragged it
+  is `accent-pale` with an `accent` outline, never a shadow.
 - **Figures:** see "Figures belong to the page" in [the teaching design](docs/learning-design.md). Their colours read
   `--fig-*` in `scenes.css`, which map onto these tokens, and fall back to the light values in an exported SVG.
 
@@ -256,9 +261,7 @@ contracts by the `tests/book_films_*.test.mjs` suites; `book/learn/player.mjs` o
 threshold line (`thresholdLabel`), say its own total (`total`) when a sum would mean nothing, and show only for the
 settings it describes (`when`); the player's height does not change when a bar hides.
 
-The System prompt check asks readers to assemble a request from instruction and user-message cards,
-then add the next question while keeping the system prompt and history. Completion cards retain status and
-navigation without repeating the takeaway above the check.
+Completion cards retain status and navigation without repeating the takeaway above the check.
 
 Tools uses a four-stage walkthrough: define the tool, send the request, receive a call and return the result.
 Its paired panes separate Python handlers from descriptions and messages. It keeps Lab Sans and Lab Mono;

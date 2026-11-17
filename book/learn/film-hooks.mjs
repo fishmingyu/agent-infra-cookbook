@@ -1,7 +1,8 @@
 import { recorder } from "./film-kit.mjs";
 
-// The three places Loop calls a Hook, as agent/loop.py writes them. Guard is the hook of examples/12_context.py:
-// it adds one line to each request, refuses a write outside drafts/ and keeps a log of the calls.
+// The three places Loop calls a Hook, as agent/loop.py writes them. The lesson's page shows the flow figure in
+// flow.mjs instead of this film; its Guard adds one line to each request, refuses a write outside drafts/ and
+// keeps a log of the calls, which examples/12_context.py no longer does.
 const code = (guard) => [
   `agent = Agent(tools=tools, hooks=[${guard ? "Guard()" : ""}])`,
   "for hook in hooks:  # before each request",
