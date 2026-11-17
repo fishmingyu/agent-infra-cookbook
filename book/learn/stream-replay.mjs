@@ -120,11 +120,12 @@ export function mountStreamReplay(root) {
       $(`panel-${tab.dataset.view}`).hidden = !on;
     }
   }
-  // Plays the replay from its first event. Events already seen before a re-render are shown at once, at the time
-  // they arrived; the rest keep their pace.
+  // Plays the replay from its first event, with nothing kept from the replay before it. Events already seen before
+  // a re-render are shown at once, at the time they arrived; the rest keep their pace.
   async function play() {
     const events = replay(saved.sent);
     const done = saved.times.length;
+    result = emptyResult(); raw = ""; sse = ""; rows = []; first = null;
     $("answer").innerHTML = note("Waiting for the provider…"); $("raw").innerHTML = note("Waiting for response data…");
     $("events").replaceChildren();
     $("send").disabled = true; $("stream").disabled = true; status("Sending…", "loading");

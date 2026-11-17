@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { mock } from "node:test";
 
 import { acceptResponse, emptyResult, readSSE } from "../book/learn/request-model.mjs";
-import { answer, replay, replayRequest, streamReplayMarkup } from "../book/learn/stream-replay.mjs";
+import { answer, mountStreamReplay, replay, replayRequest, streamReplayMarkup } from "../book/learn/stream-replay.mjs";
 
 // The answer after each piece of the response, as the panel assembles it.
 function answers(stream) {
@@ -22,6 +22,33 @@ function answers(stream) {
   return seen;
 }
 const parses = (text) => { try { JSON.parse(text); return true; } catch { return false; } };
+
+// A stand-in for the panel's elements: enough of a page for the replay to write into, and a way to press Send.
+function panel() {
+  const nodes = new Map();
+  const node = () => ({ innerHTML: "", textContent: "", dataset: {}, checked: true, disabled: false, hidden: false,
+    scrollTop: 0, scrollHeight: 0, addEventListener() {}, setAttribute() {}, replaceChildren() { this.innerHTML = ""; } });
+  const listeners = {};
+  const box = {
+    querySelector: (selector) => nodes.get(selector) ?? nodes.set(selector, node()).get(selector),
+    querySelectorAll: () => [],
+    addEventListener: (type, listener) => { listeners[type] = listener; },
+    removeEventListener() {},
+  };
+  const $ = (id) => box.querySelector(`#${id}`);
+  const send = () => listeners.click({ target: { closest: (selector) => (selector === "#send" ? $("send") : null) } });
+  return { root: { querySelector: () => box }, $, send };
+}
+// Presses Send and lets the whole replay arrive, on a clock the test moves.
+async function sendAndWait({ $, send }) {
+  send();
+  for (let step = 0; step < 400 && $("send").disabled; step += 1) {
+    mock.timers.tick(800);
+    await new Promise(setImmediate);
+  }
+  assert.equal($("send").disabled, false, "the replay finished");
+}
+const text = (html) => html.replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 
 test("a replayed stream assembles the answer a response without a stream carries whole", () => {
   const streamed = answers(true);
@@ -73,4 +100,27 @@ test("the request and the panel are the first lesson's, with the stream switch",
   assert.ok(markup.includes('id="answer"') && markup.includes('role="switch"'));
   assert.ok(!markup.includes("player-chip"), "the panel has no actor chips");
   assert.ok(markup.includes("no request leaves this page."));
+});
+
+test("a second Send starts from an empty panel: nothing of the replay before it is left", async () => {
+  mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  try {
+    for (const stream of [true, false]) {
+      const page = panel();
+      const release = mountStreamReplay(page.root);
+      page.$("stream").checked = stream;  // after mounting, which restores the switch as the reader left it
+      await sendAndWait(page);
+      const first = { answer: page.$("answer").innerHTML, raw: page.$("raw").innerHTML, events: page.$("events").innerHTML };
+      await sendAndWait(page);
+      assert.equal(page.$("answer").innerHTML, first.answer);
+      assert.equal(page.$("raw").innerHTML, first.raw);
+      assert.equal(page.$("events").innerHTML.replace(/<time>[^<]*<\/time>/g, ""), first.events.replace(/<time>[^<]*<\/time>/g, ""));
+      assert.equal(JSON.parse(text(page.$("answer").innerHTML)).message.content, "Let me add those.");
+      assert.equal(page.$("raw").innerHTML.startsWith("<pre"), !stream, "the mode the switch asked for");
+      assert.equal(page.$("event-count").textContent, String(first.events.split("<li>").length - 1));
+      release();
+    }
+  } finally {
+    mock.timers.reset();
+  }
 });
