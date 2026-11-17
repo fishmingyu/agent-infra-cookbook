@@ -99,7 +99,7 @@ def test_the_book_builds_with_the_standard_library_and_every_local_link_resolves
     assert re.search(r'request-model\.mjs\?v=[0-9a-f]{12}',
                      (out / "learn" / "request-ui.mjs").read_text())
     # Resource versions must not rewrite filenames shown in the teaching code.
-    assert 'memory = Memory("memory.json",' in (out / "learn" / "film-memory.mjs").read_text()
+    assert 'memory = Memory("memory.json")' in (out / "learn" / "film-memory.mjs").read_text()
     assert 'id="quickstart"' in (out / "reference.html").read_text()
     # Reading links keep the runnable experiment and original figure; source pages remain separate.
     chapter = (out / "docs" / "reference" / "child-tree.html").read_text()

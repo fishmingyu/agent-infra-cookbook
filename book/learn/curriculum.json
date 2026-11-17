@@ -1485,7 +1485,7 @@
       },
       "takeaway": "A session remembers **one conversation**. **Memory** carries the facts you chose into every later one, **listed in every request**.",
       "concepts": [],
-      "code": "memory = Memory(\"memory.json\", needs_approval=True)\n# memory.hook() lists the saved facts in each request.\nagent = Agent(tools=memory.tools(), hooks=[memory.hook()])\nagent.run(\"I prefer short answers.\")",
+      "code": "memory = Memory(\"memory.json\")\n# memory.hook() lists the saved facts in each request.\nagent = Agent(tools=memory.tools(), hooks=[memory.hook()])\nagent.run(\"I prefer short answers.\")",
       "source": "agent/ext/memory.py",
       "doc": "docs/phase6-context-engineering.html",
       "example": "uv run python -m examples.14_memory",
@@ -1580,7 +1580,7 @@
           "right": "A search reads the latest row of each key, and only while it has not expired or been deleted. Nothing older takes its place.",
           "count=0@live": "At time 10 the Rust revision is the latest row of its key and holds until 20, so it is found.",
           "count=1@expired": "The latest row expired at 20. The key has no current value, and nothing stands in for it.",
-          "count=1@forgotten": "Forgetting appended a tombstone, which is now the key's latest row. No revision of the key is returned.",
+          "count=1@forgotten": "Forgetting appended a deletion row, which is now the key's newest row. No revision of the key is returned.",
           "old=returned": "The Python row was superseded when the Rust row was written. Expiry and deletion do not undo that."
         }
       },
@@ -1591,50 +1591,37 @@
       },
       "takeaway": "In the store that the Retrieval lesson searched, a fact is saved under a **key**. A new save **supersedes** the old one, and when the newest expires or is deleted, **nothing older takes its place**.",
       "concepts": [],
-      "code": "with Knowledge(\"facts.sqlite\") as facts:\n    agent = Agent(tools=facts.tools())\n    agent.run(\"Use Rust examples until time 20.\", approve=ask)\n# save_knowledge supersedes by key; forget_knowledge adds a tombstone.",
+      "code": "with Knowledge(\"facts.sqlite\") as facts:\n    agent = Agent(tools=facts.tools())\n    agent.run(\"Use Rust examples until time 20.\", approve=ask)\n# save_knowledge supersedes by key; forget_knowledge adds a deletion row.",
       "source": "agent/ext/retrieval.py",
       "doc": "docs/phase11-retrieval.html",
       "example": "uv run python -m examples.19_retrieval",
       "debug": {
-        "prompt": "The expired preference came back as an older one. Find the line that caused it.",
-        "context": "Knowledge · key 'language' · now = 14:00",
-        "answer": 3,
-        "lines": [
+        "type": "choice",
+        "prompt": "Earlier the store saved **language** r1, ‘Use Python examples.’ Today the model saves ‘Use Rust examples.’ under the key **rust-preference**. What does a search for **‘Which language should examples use?’** return?",
+        "context": "Knowledge · language r1 · rust-preference r1",
+        "answer": 1,
+        "options": [
           {
-            "source": "put",
-            "text": "language r1: 'Use Python examples.' · source profile-v1",
-            "why": "The first revision. Correct."
+            "text": "Only the Rust preference: it is the newer save",
+            "why": "A save replaces an older one only under the same key. rust-preference is a new key, so language r1 is still current."
           },
           {
-            "source": "put",
-            "text": "language r2: 'Use Rust examples.' · expires 15:00",
-            "why": "A newer revision supersedes r1, with an expiry. Correct."
+            "text": "Both preferences",
+            "why": "This is it. A save supersedes only an older save under the same key. The store does not know the two keys are about the same thing, so both are current, and the model receives two preferences that disagree."
           },
           {
-            "source": "clock",
-            "text": "now = 15:30",
-            "why": "r2 has expired. Nothing about the key should be found now."
+            "text": "Only the Python preference: its key is language",
+            "why": "rust-preference r1 is current too. Nothing supersedes it, and it shares words with the question."
           },
           {
-            "source": "search",
-            "text": "WHERE expires > now, then MAX(revision) per key",
-            "why": "This is it. Filtering expired rows first lets r1 stand in for the expired r2. Pick the latest revision of each key first, then drop it if it has expired or was deleted."
-          },
-          {
-            "source": "search",
-            "text": "→ [{'key': 'language', 'revision': 1, 'text': 'Use Python examples.'}]",
-            "why": "A consequence: a superseded revision is current again."
-          },
-          {
-            "source": "assistant",
-            "text": "'I'll use Python examples, as you prefer.'",
-            "why": "The answer the resurrected fact produced."
+            "text": "Nothing: the two contradict each other",
+            "why": "The store does not compare facts. Both rows are current and match the question, so both return."
           }
         ]
       },
       "hints": [
-        "Find the latest row of the key before asking whether it has expired.",
-        "An expired or deleted row still counts as the latest one."
+        "Which saves share a key?",
+        "Does the store know what a fact is about, or only the key it was saved under?"
       ],
       "recall": {
         "prompt": "Explain why an update that expired does not bring the earlier value back.",
