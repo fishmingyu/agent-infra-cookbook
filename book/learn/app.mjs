@@ -1012,7 +1012,15 @@ function controls(lesson) {
     case "hooks":
       return toggle("guard", "Attach the Guard hook", "hooks=[Guard()] instead of hooks=[]", p.guard);
     case "output":
-      return range("maxTurns", "Model-request budget", p.maxTurns, 1, 4, 1, " turns");
+      return select(
+        "populationType",
+        "The schema's type for population",
+        [
+          ["number", "number"],
+          ["string", "string"],
+        ],
+        p.populationType,
+      );
     case "retrieval":
       return toggle("search", "Search the handbook", "Offer search_knowledge instead of pasting the handbook", p.search);
     case "memory":

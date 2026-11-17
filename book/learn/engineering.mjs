@@ -2577,9 +2577,12 @@ function hooks(m) {
   };
 }
 function output(m) {
-  const count = m.result ? Math.min(+m.settings.maxTurns, 3) : 0,
+  const count = m.result ? m.result.history.filter((entry) => entry.role === "assistant").length : 0,
     valid = !!m.result?.output;
-  const answers = ["awaiting content", "Ada is a viewer.", '{"name":"Ada"}', '{"name":"Ada","role":"viewer"}'];
+  const type = m.settings.populationType;
+  const answer = count
+    ? ['{"country":"France",', `"population":${JSON.stringify(m.result.output.population)}}`]
+    : [{ text: "awaiting content", tone: "muted" }];
   return {
     title: "Structured output is published only after runtime validation",
     subtitle: "Bounded correction loop · requesting a response format does not replace checking the returned value",
@@ -2594,7 +2597,7 @@ function output(m) {
         250,
         150,
         "Assistant content",
-        [count ? answers[count] : { text: answers[0], tone: "muted" }, `model requests: ${count}`],
+        [...answer, `model requests: ${count}`],
         { part: "answer", tag: "UNTRUSTED ANSWER", kind: "data" },
       ),
       block(
@@ -2622,15 +2625,11 @@ function output(m) {
         150,
         "Check schema",
         [
-          "name: string",
-          "role: viewer|editor",
-          valid
-            ? { text: "PASS", tone: "ok" }
-            : count === 2
-              ? { text: "FAIL: no role", tone: "bad" }
-              : { text: "pending", tone: "muted" },
+          "country: string",
+          `population: ${type}`,
+          valid ? { text: "PASS", tone: "ok" } : { text: "pending", tone: "muted" },
         ],
-        { part: "check", kind: "gate", active: valid, blocked: count === 2 },
+        { part: "check", kind: "gate", active: valid },
       ),
       block(
         "publish",

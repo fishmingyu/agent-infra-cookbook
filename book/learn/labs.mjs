@@ -23,7 +23,7 @@ export const defaults = {
   subagents: { workers: 2 },
   mcp: { refresh: false, scope: "all", defer: false, found: false, count: 100, source: "mcp" },
   hooks: { guard: true },
-  output: { maxTurns: 3 },
+  output: { populationType: "number" },
   retrieval: { search: true },
   memory: { memory: true, text: "I prefer short answers." },
   revisions: { state: "live" },
@@ -598,26 +598,32 @@ export function simulate(id, settings = {}, memory = newMemory()) {
       };
     }
     case "output": {
-      const answers = ["Ada is a viewer.", '{"name":"Ada"}', '{"name":"Ada","role":"viewer"}'];
-      const problems = ["the answer is not JSON", "$ is missing role"];
-      const count = Math.min(Number(p.maxTurns), 3);
+      // The schema's type for population decides which of the three scripted answers is the first to pass.
+      const type = p.populationType === "string" ? "string" : "number";
+      const answers = [
+        "France has about 68 million people.",
+        '{"country":"France","population":"68 million"}',
+        '{"country":"France","population":68000000}',
+      ];
+      const problems = ["the answer is not JSON", "$.population should be number, not string"];
+      const count = type === "string" ? 2 : 3;
       const events = [];
       const history = [];
       for (let i = 0; i < count; i += 1) {
         events.push(row(`MODEL ${i + 1}`, answers[i], "model"));
         history.push({ role: "assistant", content: answers[i] });
-        if (i < 2) {
+        if (i < count - 1) {
           events.push(row("NOTICE", problems[i] + ". Answer again with only the JSON.", "note"));
           history.push({ role: "notice", content: problems[i] });
         }
       }
-      const output = count === 3 ? { name: "Ada", role: "viewer" } : null;
-      if (!output) events.push(row("RUNTIME", "MaxTurnsExceeded; correction history remains on the run", "error"));
+      const output = JSON.parse(answers[count - 1]);
       return {
-        tone: output ? "success" : "note",
-        title: output
-          ? "The third answer matches. Now output is available."
-          : "The budget ran out with no schema-valid output.",
+        tone: "success",
+        title:
+          type === "string"
+            ? "The second answer matches a schema that asks for a string."
+            : "The third answer matches. Now output is available.",
         note:
           "The provider’s response_format does not replace the runtime’s check. Rejected answers " +
           "and their notices remain in history.",
@@ -625,18 +631,19 @@ export function simulate(id, settings = {}, memory = newMemory()) {
         history,
         stats: [
           stat("Model requests", count),
-          stat("Rejected answers", Math.min(count, 2)),
-          stat("run.output", output ? "Validated object" : "null"),
+          stat("Rejected answers", count - 1),
+          stat("run.output", "Validated object"),
         ],
         events,
         payload: {
           output_schema: {
             type: "object",
-            required: ["name", "role"],
+            required: ["country", "population"],
             properties: {
-              name: { type: "string" },
-              role: { enum: ["viewer", "editor"] },
+              country: { type: "string" },
+              population: { type },
             },
+            additionalProperties: false,
           },
           "run.output": output,
         },

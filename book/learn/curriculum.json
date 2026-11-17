@@ -792,82 +792,67 @@
       "short": "Structured output",
       "summary": "Ask for a schema, check the answer, and make correction visible.",
       "minutes": 6,
-      "scenario": "Your program expects {\"name\": string, \"role\": \"viewer\" or \"editor\"}. The model returns {\"name\": \"Ada\"}.",
+      "scenario": "Your program expects {\"country\": string, \"population\": number}. The model returns {\"country\": \"France\", \"population\": \"68 million\"}.",
       "predict": {
         "type": "marks",
         "prompt": "When is run.output set?",
-        "instructions": "The scripted model answers in prose, then with JSON missing role, then with a matching object. Mark the outcome for each request budget.",
-        "figure": "Schema · {name: string, role: viewer | editor}",
+        "instructions": "The scripted model answers in prose, then with population as text, then with population as a number. Mark the outcome for each schema.",
+        "figure": "Schema · {country: string, population: number | string}",
         "columns": [
           {
-            "id": "one",
-            "label": "max_turns = 1",
+            "id": "number",
+            "label": "population: number",
             "condition": {
-              "maxTurns": 1
+              "populationType": "number"
             }
           },
           {
-            "id": "two",
-            "label": "max_turns = 2",
+            "id": "string",
+            "label": "population: string",
             "condition": {
-              "maxTurns": 2
-            }
-          },
-          {
-            "id": "three",
-            "label": "max_turns = 3",
-            "condition": {
-              "maxTurns": 3
+              "populationType": "string"
             }
           }
         ],
         "rows": [
           {
             "id": "output",
-            "label": "run.output is set",
+            "label": "run.output is set after answer",
             "options": [
-              "yes",
-              "no"
+              "2",
+              "3"
             ]
           },
           {
             "id": "rejected",
             "label": "Rejected answers kept in the record",
             "options": [
-              "0",
               "1",
               "2"
             ]
           }
         ],
         "answer": {
-          "one": {
-            "output": "no",
+          "number": {
+            "output": "3",
+            "rejected": "2"
+          },
+          "string": {
+            "output": "2",
             "rejected": "1"
-          },
-          "two": {
-            "output": "no",
-            "rejected": "2"
-          },
-          "three": {
-            "output": "yes",
-            "rejected": "2"
           }
         },
         "feedback": {
-          "right": "Output is published only after an answer validates within the request budget, and every rejected answer stays in the record.",
-          "output=yes@one": "Prose does not parse as JSON, and the budget allows no correction.",
-          "output=yes@two": "{\"name\": \"Ada\"} parses but misses the required role. Schema validation rejects it, and the budget ends before a third answer.",
-          "output=no@three": "The third answer matches the schema, so run.output is set.",
-          "rejected=0": "Rejected answers are not discarded: each stays in the history, followed by a notice naming the problem.",
-          "rejected=2@one": "With one request there is only one answer: the rejected prose.",
-          "rejected=1@two": "Both answers within the budget were rejected: the prose and the JSON without role.",
-          "rejected=1@three": "The prose and the JSON without role were both rejected before the third answer passed."
+          "right": "Output is published only after an answer passes every check, and every rejected answer stays in the record.",
+          "output=2@number": "\"68 million\" is valid JSON but a string, so a schema asking for a number rejects it.",
+          "output=3@string": "A schema asking for a string accepts \"68 million\", so the second answer is published.",
+          "rejected=1@number": "Rejected answers are not discarded: each stays in the history, followed by a notice naming the problem. Here that is the prose and \"68 million\".",
+          "rejected=2@string": "Only the prose is rejected here. The second answer passes, so one rejected answer is kept."
         }
       },
       "lab": {
         "title": "Watch the repair loop",
-        "intro": "The scripted model answers in prose, then omits a required field, then matches the schema. Change the request budget to see when output becomes available.",
+        "intro": "The scripted model answers in prose, then with population as text, then as a number. Change the schema's type for population to see which answer is published.",
         "action": "Validate answers"
       },
       "takeaway": "A response-format request is a hint to a provider. Validation is your boundary.",
@@ -881,13 +866,13 @@
           "text": "Each rejected answer remains in history followed by a notice naming the problem. A valid answer sets run.output."
         }
       ],
-      "code": "schema = {\"type\": \"object\", \"properties\": {\n    \"name\": {\"type\": \"string\"},\n    \"role\": {\"enum\": [\"viewer\", \"editor\"]},\n}, \"required\": [\"name\", \"role\"]}\nresult = agent.run(\"Give Ada’s contact.\", output_schema=schema)\nprint(result.output)",
+      "code": "schema = {\"type\": \"object\", \"properties\": {\n    \"country\": {\"type\": \"string\"},\n    \"population\": {\"type\": \"number\"},\n}, \"required\": [\"country\", \"population\"], \"additionalProperties\": False}\nresult = agent.run(\"Return France's population as a JSON object.\", output_schema=schema, max_turns=3)\nprint(result.output)",
       "source": "agent/model/output.py",
       "doc": "docs/phase6-context-engineering.html",
       "example": "uv run python -m examples.13_output",
       "debug": {
-        "prompt": "The application crashed reading run.output['role']. Find the line where the runtime let a bad answer through.",
-        "context": "agent.run('Give Ada's contact.', output_schema=schema) · schema requires name and role",
+        "prompt": "The application crashed computing with run.output['population']. Find the line where the runtime let a bad answer through.",
+        "context": "agent.run(..., output_schema=schema) · schema: population is a number",
         "answer": 5,
         "lines": [
           {
@@ -897,7 +882,7 @@
           },
           {
             "source": "assistant",
-            "text": "'Ada is a viewer.'",
+            "text": "'France has about 68 million people.'",
             "why": "Prose. The model may ignore the format; that is why the runtime checks."
           },
           {
@@ -912,17 +897,17 @@
           },
           {
             "source": "assistant",
-            "text": "{\"name\": \"Ada\"}",
-            "why": "Valid JSON, wrong shape. What the runtime does next is the question."
+            "text": "{\"country\": \"France\", \"population\": \"68 million\"}",
+            "why": "Valid JSON, wrong type. What the runtime does next is the question."
           },
           {
             "source": "runtime",
-            "text": "parse → object · run.output = {\"name\": \"Ada\"}",
-            "why": "This is it. Parsing is not validation: the schema requires role, so the runtime must reject this answer with a notice instead of publishing it."
+            "text": "parse → object · run.output = {\"country\": \"France\", \"population\": \"68 million\"}",
+            "why": "This is it. Parsing is not validation: the schema says population is a number, so the runtime must reject this answer with a notice instead of publishing it."
           },
           {
             "source": "app",
-            "text": "run.output['role'] → KeyError",
+            "text": "run.output['population'] / 1_000_000 → TypeError",
             "why": "The crash is the symptom of line 06."
           }
         ]
@@ -934,7 +919,7 @@
       "recall": {
         "prompt": "Explain why valid JSON can still require another model request.",
         "rubric": [
-          "JSON syntax is separate from required fields and allowed values.",
+          "JSON syntax is separate from required fields and value types.",
           "A correction consumes a model turn, and output is published only after validation."
         ]
       },

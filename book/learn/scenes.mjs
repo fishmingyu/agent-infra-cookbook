@@ -168,11 +168,11 @@ export const stories = {
   },
   output: {
     title: "Validation before structured output publication",
-    prompt: "The application needs a name and a role. Watch where an answer can be rejected and repaired.",
+    prompt: "The application needs a country and its population. Watch where an answer can be rejected and repaired.",
     frames: [
-      ["Plain prose", "The first answer is not JSON. A notice records why it was rejected; output stays null."],
-      ["A missing field", "Valid JSON can still miss the required role. The next notice asks for a correction."],
-      ["The right shape", "The third answer satisfies the schema. Only then is run.output published."],
+      ["A number is required", "Prose and a population written as text are rejected. The third answer is published."],
+      ["A string is allowed", "The same text now matches the schema, so the second answer is published."],
+      ["The right type", "An answer is published only when every value has the type its schema asks for."],
     ],
   },
   retrieval: {
@@ -247,7 +247,7 @@ export function sceneModel(id, options = {}) {
         { refresh: true, scope: "all", defer: true, found: true },
       ],
       hooks: [{ guard: false }, { guard: true }, { guard: true }],
-      output: [{ maxTurns: 1 }, { maxTurns: 2 }, { maxTurns: 3 }],
+      output: [{ populationType: "number" }, { populationType: "string" }, { populationType: "number" }],
       retrieval: [{ search: false }, { search: true }, { search: true }],
       memory: [{ memory: true }, { memory: false }, { memory: true }],
       revisions: [{ state: "live" }, { state: "expired" }, { state: "forgotten" }],
@@ -961,19 +961,15 @@ export function sceneModel(id, options = {}) {
       break;
     }
     case "output": {
-      const count = observed ? Math.min(+p.maxTurns, 3) : 0;
+      const count = observed ? result.history.filter((m) => m.role === "assistant").length : 0;
       const valid = !!result?.output;
+      const population = JSON.stringify(result?.output?.population);
       nodes = [
         node(
           "answer",
           "Assistant content",
           "sheet",
-          count
-            ? [
-                ["Ada is a viewer.", '{"name":"Ada"}', '{"name":"Ada",', '"role":"viewer"}'][count - 1],
-                ...(count === 3 ? ['"role":"viewer"}'] : []),
-              ]
-            : ["Name and role requested", "What comes back?"],
+          count ? ['{"country":"France",', `"population":${population}}`] : ["Population requested", "What comes back?"],
           "Model content can be prose, malformed data, or a valid object. Requesting a schema is not proof.",
           "blue",
         ),
@@ -983,10 +979,10 @@ export function sceneModel(id, options = {}) {
           "filter",
           observed
             ? [
-                valid ? "Both required fields present" : count === 1 ? "Not JSON" : "Required role missing",
+                valid ? `population is a ${p.populationType}` : "Wrong type for population",
                 valid ? "Schema check passes" : "Append a correction notice",
               ]
-            : ["name: string", "role: viewer | editor"],
+            : ["country: string", `population: ${p.populationType}`],
           "Rejected answers and their correction notices stay in history. Repair consumes the same bounded budget.",
           "amber",
           observed ? (valid ? "complete" : "blocked") : "idle",
@@ -995,7 +991,7 @@ export function sceneModel(id, options = {}) {
           "published",
           "run.output",
           "file",
-          [observed ? (valid ? "Ada · viewer" : "run.output = null") : "Published only after validation"],
+          [observed ? (valid ? `France · ${population}` : "run.output = null") : "Published only after validation"],
           "The runtime exposes output only after validation. It can run out of turns before that happens.",
           "green",
           valid ? "complete" : "idle",

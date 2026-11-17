@@ -354,14 +354,19 @@ test("a hook refuses one proposed write and leaves no trace of its request line 
   assert.ok(!open.system.includes("Today is Friday."));
 });
 
-test("structured output is published only after a matching answer, within the request budget", () => {
-  for (const maxTurns of [1, 2]) {
-    const result = simulate("output", { maxTurns });
-    assert.equal(result.output, null);
-    assert.equal(result.history.at(-1).role, "notice");
-  }
-  assert.deepEqual(simulate("output", { maxTurns: 3 }).output, { name: "Ada", role: "viewer" });
-  assert.equal(simulate("output", { maxTurns: 4 }).stats[0].value, "3");
+test("structured output is the first answer whose values have the types the schema asks for", () => {
+  const number = simulate("output", { populationType: "number" });
+  assert.deepEqual(number.output, { country: "France", population: 68000000 });
+  assert.equal(number.stats[0].value, "3");
+  assert.deepEqual(number.history.filter((m) => m.role === "notice").map((m) => m.content), [
+    "the answer is not JSON",
+    "$.population should be number, not string",
+  ]);
+  const string = simulate("output", { populationType: "string" });
+  assert.deepEqual(string.output, { country: "France", population: "68 million" });
+  assert.equal(string.stats[0].value, "2");
+  assert.equal(string.history.filter((m) => m.role === "notice").length, 1);
+  assert.equal(string.payload.output_schema.properties.population.type, "string");
 });
 
 test("memory reaches a new conversation only when the agent has it, and never reuses a forgotten fact id", () => {
@@ -477,7 +482,7 @@ const observed = {
     plan: yes(r.payload.written.includes("drafts/plan.md")),
     stored: yes(JSON.stringify(r.payload.stored_messages).includes("Today is Friday.")),
   }),
-  output: (r) => ({ output: yes(r.output !== null), rejected: stat(r, "Rejected answers") }),
+  output: (r) => ({ output: stat(r, "Model requests"), rejected: stat(r, "Rejected answers") }),
   retrieval: (r) => ({
     passages: String(r.payload.passages.length),
     fits: yes(r.payload.total <= r.payload.window),
@@ -741,7 +746,7 @@ function figureStates() {
     ["safety", { approval: true, target: "inside" }],
     ["mcp", { refresh: true, scope: "narrow" }],
     ["hooks", { guard: false }],
-    ["output", { maxTurns: 1 }],
+    ["output", { populationType: "string" }],
     ["retrieval", { search: false }],
     ["memory", { memory: false }],
     ["revisions", { state: "expired" }],
