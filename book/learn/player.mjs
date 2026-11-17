@@ -97,14 +97,15 @@ export function playerMarkup(id) {
     <div class="player-bars">${spec.bars
       .map(
         (bar) =>
-          `<div class="player-bar"><div class="player-bar-label"><span>${escape(bar.label)}</span><span data-bar-total="${bar.key}"></span></div>
+          `<div class="player-bar" data-bar-row="${bar.key}" ${bar.when && !bar.when(where.settings) ? "hidden" : ""}>
+          <div class="player-bar-label"><span>${escape(bar.label)}</span><span data-bar-total="${bar.key}"></span></div>
           <div class="player-track"><div class="player-segs" data-bar="${bar.key}"></div>${
             scaleOf(bar) > bar.capacity
               ? `<i class="player-over" style="left:${(bar.capacity / scaleOf(bar)) * 100}%" title="beyond the ${bar.capacity}-${bar.unit} window"></i>`
               : ""
           }${
             bar.threshold ? `<i class="player-threshold" data-threshold="${bar.key}" style="left:${(bar.threshold / scaleOf(bar)) * 100}%"></i>` : ""
-          }</div></div>`,
+          }</div><div class="player-legend" data-bar-legend="${bar.key}"></div></div>`,
       )
       .join("")}</div>
     <div class="player-body">
@@ -135,6 +136,7 @@ export function playerMarkup(id) {
 }
 
 function paintBar(box, segments, bar, animate) {
+  const unnamed = [];
   const live = new Map([...box.children].filter((el) => !el.classList.contains("is-leaving")).map((el) => [el.dataset.id, el]));
   const fresh = [];
   let cursor = null;
@@ -159,6 +161,7 @@ function paintBar(box, segments, bar, animate) {
     // A part is named only when its name fits at the bar's width; its title always names it.
     const room = (segment.size / scaleOf(bar)) * box.clientWidth;
     el.textContent = room >= segment.label.length * 8 + 12 ? segment.label : "";
+    if (!el.textContent && !unnamed.some((s) => s.label === segment.label)) unnamed.push(segment);
     if (replaced && animate) el.animate(
       [{ opacity: 0.2, transform: "translateY(3px)" }, { opacity: 1, transform: "translateY(0)" }],
       { duration: 360, easing: "ease-out" },
@@ -179,6 +182,14 @@ function paintBar(box, segments, bar, animate) {
     setTimeout(() => el.remove(), 360);
   }
   if (fresh.length) requestAnimationFrame(() => requestAnimationFrame(() => fresh.forEach(([el, width]) => (el.style.width = width))));
+  return unnamed;
+}
+
+// A part too narrow for its name is named under the bar, in the bar's order.
+function paintLegend(box, unnamed) {
+  box.innerHTML = unnamed
+    .map((s) => `<span class="actor-${s.actor}"><i class="player-swatch${s.pending ? " is-pending" : ""}"></i>${escape(s.label)}</span>`)
+    .join("");
 }
 
 export function stopPlayer() {
@@ -226,7 +237,8 @@ export function mountPlayer(root) {
     const shown = event || { bars: Object.fromEntries(spec.bars.map((bar) => [bar.key, []])), counter: run.events[0].counter };
     for (const bar of spec.bars) {
       const segments = shown.bars[bar.key] || [];
-      paintBar(el.querySelector(`[data-bar="${bar.key}"]`), segments, bar, animate && !reduced);
+      const unnamed = paintBar(el.querySelector(`[data-bar="${bar.key}"]`), segments, bar, animate && !reduced);
+      paintLegend(el.querySelector(`[data-bar-legend="${bar.key}"]`), unnamed);
       const sum = segments.reduce((total, s) => total + s.size, 0);
       // A film can turn a threshold off, as compact_at=None does.
       const threshold = bar.threshold && run.threshold !== null ? bar.threshold : null;
@@ -237,8 +249,8 @@ export function mountPlayer(root) {
         ? bar.total(segments, event)
         : bar.unit === "message"
           ? `${sum} of ${bar.capacity} slots`
-          : `${sum.toLocaleString("en-US")} / ${bar.capacity.toLocaleString("en-US")}${
-              threshold ? ` · ${bar.thresholdLabel || "limit"} ${threshold}` : ""
+          : `${sum.toLocaleString("en-US")} / ${bar.capacity.toLocaleString("en-US")}${scaleOf(bar) > bar.capacity ? " window" : ""}${
+              threshold ? ` · ${bar.thresholdLabel || "limit"} ${threshold.toLocaleString("en-US")}` : ""
             }`;
     }
     const counter = event ? event.counter : { value: "–", label: shown.counter.label, detail: "\u00a0" };
@@ -322,6 +334,10 @@ export function mountPlayer(root) {
       for (const option of button.parentElement.children) option.setAttribute("aria-pressed", String(option === button));
       clearTimeout(player.timer);
       run = events(id, where.settings);
+      // A bar with `when` shows only for the settings it describes.
+      for (const bar of spec.bars.filter((b) => b.when)) {
+        el.querySelector(`[data-bar-row="${bar.key}"]`).hidden = !bar.when(where.settings);
+      }
       log.innerHTML = logMarkup(run, -1);
       el.querySelector(".player-code code").innerHTML = codeMarkup(run.code);
       el.querySelector("[data-p=seek]").setAttribute("aria-valuemax", String(run.events.length));
