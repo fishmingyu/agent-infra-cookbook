@@ -188,15 +188,15 @@ test("a JSON session needs an explicit save while SQLite commits the completed b
 });
 
 test("compaction changes the model view and reserves output without erasing history", () => {
-  const compact = contextBudget(1000, 200, true);
-  assert.equal(compact.history, 1000);
-  assert.equal(compact.view, 180);
-  assert.equal(compact.total, 500);
+  const compact = contextBudget(18000, 1000, true);
+  assert.equal(compact.history, 18000);
+  assert.equal(compact.view, 3000);
+  assert.equal(compact.total, 6000);
   assert.equal(compact.fits, true);
-  assert.equal(contextBudget(1000, 200, false).fits, false);
-  assert.equal(contextBudget(200, 100, true).compacted, false);
-  assert.equal(contextBudget(1000, 1000, true).fits, false);
-  assert.match(simulate("compaction", { history: 1000, output: 1000 }).title, /still exceeds/);
+  assert.equal(contextBudget(18000, 1000, false).fits, false);
+  assert.equal(contextBudget(3000, 1000, true).compacted, false);
+  assert.equal(contextBudget(18000, 16000, true).fits, false);
+  assert.match(simulate("compaction", { history: 18000, output: 16000 }).title, /still exceeds/);
 });
 
 test("an approved operation still has to satisfy the sandbox policy", () => {
@@ -453,8 +453,8 @@ const observed = {
     disk: stat(r, "Durable") === "1" ? "there" : "gone",
   }),
   compaction: (r) => ({
-    stored: yes(stat(r, "Stored history") === "760"),
-    sent: r.budget.view < r.budget.history ? "a summary + recent turns" : "all 760 units",
+    stored: yes(stat(r, "Stored history") === "14,000"),
+    sent: r.budget.view < r.budget.history ? "a summary + recent turns" : "all 14,000 units",
     fits: yes(r.budget.fits),
   }),
   safety: (r) => ({ starts: yes(stat(r, "User approval") === "Granted"), written: yes(stat(r, "Effects") !== "0") }),
@@ -656,11 +656,11 @@ test("the dependency picture starts the comparison only after both inputs arrive
 
 test("visual abstractions retain the archive, capability restriction, and saved facts", () => {
   const compact = sceneModel("compaction", { mode: "story", frame: 2 });
-  assert.equal(compact.nodes.find((n) => n.id === "archive").items[0], "History: 760 units");
+  assert.equal(compact.nodes.find((n) => n.id === "archive").items[0], "History: 14,000 units");
   assert.equal(compact.nodes.find((n) => n.id === "window").state, "blocked");
   assert.deepEqual(
     compact.nodes.find((n) => n.id === "window").meter.segments.map((s) => s.value),
-    [180, 120, 1000],
+    [3000, 2000, 16000],
   );
   const settings = { refresh: true, scope: "narrow", defer: true, found: true };
   const narrowed = sceneModel("mcp", { mode: "live", settings, result: simulate("mcp", settings) });
@@ -732,8 +732,8 @@ function figureStates() {
   const extremes = [
     ["loop", { maxTurns: 1 }],
     ["loop", { maxTurns: 2 }],
-    ["compaction", { history: 1600, output: 1000, compact: false }],
-    ["compaction", { history: 200, output: 100, compact: true }],
+    ["compaction", { history: 26000, output: 16000, compact: false }],
+    ["compaction", { history: 3000, output: 1000, compact: true }],
     ["eval", { passed: 6, failed: 6, errors: 3, k: 3 }],
     ["eval", { passed: 0, failed: 0, errors: 0, k: 1 }],
     ["sessions", { session: "none" }],
@@ -925,22 +925,22 @@ test("the compaction film shrinks the request and never the stored session", () 
     assert.ok(sum(event.bars.stored) >= stored, event.label);
     stored = sum(event.bars.stored);
   }
-  const at = on.events.findIndex((e) => e.label === "check 1080 ≥ 960");
+  const at = on.events.findIndex((e) => e.label === "check 16,160 ≥ 16,000");
   assert.ok(at > 0);
   assert.ok(on.events.slice(at).some((e) => e.label.startsWith("add_items([{\"role\": \"compaction\"")));
   // Whatever is sent fits: a passing check is below the threshold, and every send is within the window.
   for (const event of on.events.filter((e) => e.label.startsWith("check") && e.label.includes("<"))) {
-    assert.ok(sum(event.bars.request) < 960, event.label);
+    assert.ok(sum(event.bars.request) < 16000, event.label);
   }
-  for (const event of on.events.filter((e) => e.label.startsWith("send"))) assert.ok(sum(event.bars.request) <= 1200);
+  for (const event of on.events.filter((e) => e.label.startsWith("send"))) assert.ok(sum(event.bars.request) <= 20000);
   // After compaction the request is well below the threshold again, not at it.
-  assert.equal(sum(on.events.at(-1).bars.request), 610);
+  assert.equal(sum(on.events.at(-1).bars.request), 8080);
   // The request holds what is sent and nothing else: the room for a reply is the window above the threshold.
   assert.ok(on.events.every((e) => e.bars.request.every((s) => s.actor !== "reserve")));
   const off = filmEvents("compaction", { compact: false });
   assert.equal(off.threshold, null);
   assert.ok(off.events.at(-1).label.includes("ContextLimitExceeded"));
-  assert.ok(sum(off.events.at(-1).bars.request) > 1200);
+  assert.ok(sum(off.events.at(-1).bars.request) > 20000);
   assert.equal(off.events.at(-1).counter.over, true);
   assert.ok(!off.events.some((e) => e.label.startsWith("add_items([{\"role\": \"compaction\"")));
 });

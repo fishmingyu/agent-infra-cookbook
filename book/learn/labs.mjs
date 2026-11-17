@@ -5,6 +5,7 @@ import { durableDefaults, durableRecovery } from "./durable-model.mjs";
 
 const row = (role, text, kind = "normal") => ({ role, text, kind });
 const stat = (label, value) => ({ label, value: String(value) });
+const n = (value) => Number(value).toLocaleString("en-US");
 
 export const defaults = {
   ...expandedDefaults,
@@ -17,7 +18,7 @@ export const defaults = {
   stream: { wait: true },
   sessions: { session: "file" },
   resume: { backend: "sqlite", save: false },
-  compaction: { history: 760, output: 200, compact: true },
+  compaction: { history: 14000, output: 1000, compact: true },
   safety: { approval: false, target: "outside" },
   eval: { passed: 2, failed: 1, errors: 1, k: 3 },
   subagents: { workers: 2 },
@@ -73,13 +74,13 @@ export function evidence(passed, failed, k) {
 }
 
 export function contextBudget(history, output, compact) {
-  const window = 1200;
-  const schemas = 120;
+  const window = 20000;
+  const schemas = 2000;
   const threshold = window * 0.8;
   const before = history + schemas + output;
-  // This scenario has older, summarizable history; keep a 180-unit summary/recent-turn view.
-  const compacted = compact && before >= threshold && history > 180;
-  const view = compacted ? 180 : history;
+  // This scenario has older, summarizable history; keep a 3,000-unit view: a 1,000 summary and 2,000 of recent turns.
+  const compacted = compact && before >= threshold && history > 3000;
+  const view = compacted ? 3000 : history;
   const total = view + schemas + output;
   return { history, output, schemas, window, threshold, before, view, total, compacted, fits: total <= window };
 }
@@ -410,21 +411,21 @@ export function simulate(id, settings = {}, memory = newMemory()) {
           "Illustrative token units: the stored history stays intact. This scenario assumes an " +
           "older turn can be summarized; not every oversized request is compactable.",
         stats: [
-          stat("Stored history", budget.history),
-          stat("History sent", budget.view),
-          stat("Total / window", `${budget.total} / ${budget.window}`),
+          stat("Stored history", n(budget.history)),
+          stat("History sent", n(budget.view)),
+          stat("Total / window", `${n(budget.total)} / ${n(budget.window)}`),
         ],
         events: [
-          row("CHECK", `${budget.before} total units; compact at ${budget.threshold}`),
+          row("CHECK", `${n(budget.before)} total units; compact at ${n(budget.threshold)}`),
           ...(budget.compacted
             ? [
                 row("SESSION", "Retain originals. Append compaction marker.", "saved"),
-                row("VIEW", "Summary + recent whole turns → 180 units"),
+                row("VIEW", "Summary + recent whole turns → 3,000 units"),
               ]
             : []),
           row(
             "REQUEST",
-            `${budget.view} history + 120 tools + ${budget.output} output`,
+            `${n(budget.view)} history + ${n(budget.schemas)} tools + ${n(budget.output)} output`,
             budget.fits ? "success" : "error",
           ),
         ],

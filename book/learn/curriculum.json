@@ -1204,24 +1204,24 @@
       "predict": {
         "type": "marks",
         "prompt": "What does compaction change, and does the request fit?",
-        "instructions": "Stored history is 760 units, tool schemas take 120, the window holds 1,200, and compaction is on. Mark what happens with two output reservations.",
-        "figure": "Window 1,200 · history 760 · schemas 120",
+        "instructions": "Stored history is 14,000 units, tool schemas take 2,000, the window holds 20,000, and compaction is on. Mark what happens with two output reservations.",
+        "figure": "Window 20,000 · history 14,000 · schemas 2,000",
         "columns": [
           {
             "id": "small",
-            "label": "Reserve 200 output units",
+            "label": "Reserve 1,000 output units",
             "condition": {
-              "history": 760,
-              "output": 200,
+              "history": 14000,
+              "output": 1000,
               "compact": true
             }
           },
           {
             "id": "large",
-            "label": "Reserve 1,000 output units",
+            "label": "Reserve 16,000 output units",
             "condition": {
-              "history": 760,
-              "output": 1000,
+              "history": 14000,
+              "output": 16000,
               "compact": true
             }
           }
@@ -1229,7 +1229,7 @@
         "rows": [
           {
             "id": "stored",
-            "label": "The session still stores all 760 units",
+            "label": "The session still stores all 14,000 units",
             "options": [
               "yes",
               "no"
@@ -1239,13 +1239,13 @@
             "id": "sent",
             "label": "The request carries",
             "options": [
-              "all 760 units",
+              "all 14,000 units",
               "a summary + recent turns"
             ]
           },
           {
             "id": "fits",
-            "label": "The request fits in 1,200",
+            "label": "The request fits in 20,000",
             "options": [
               "yes",
               "no"
@@ -1267,9 +1267,9 @@
         "feedback": {
           "right": "Compaction shrinks the view, not the record, and the output reservation still counts against the window.",
           "stored=no": "Compaction derives a smaller reading view. Every original message stays in the session.",
-          "sent=all 760 units": "The request carries model_view(history): a summary of older turns plus recent whole turns, 180 units here.",
-          "fits=no@small": "180 + 120 + 200 = 500 units, well inside 1,200.",
-          "fits=yes@large": "Reserved output counts: 180 + 120 + 1,000 = 1,300, more than 1,200. Even the smaller view cannot fit."
+          "sent=all 14,000 units": "The request carries model_view(history): a summary of older turns plus recent whole turns, 3,000 units here.",
+          "fits=no@small": "3,000 + 2,000 + 1,000 = 6,000 units, well inside 20,000.",
+          "fits=yes@large": "Reserved output counts: 3,000 + 2,000 + 16,000 = 21,000, more than 20,000. Even the smaller view cannot fit."
         }
       },
       "lab": {
@@ -1279,7 +1279,7 @@
       },
       "takeaway": "When a conversation outgrows the window, **shrink what is sent, not what is stored**: older turns become a summary, and the session keeps every message.",
       "concepts": [],
-      "code": "agent = Agent(\n    context_window=1200,\n    compact_at=0.8,\n)\nresult = agent.run(\"Continue.\", session=session, max_tokens=200)\n# Session: originals + marker. Request: summary + recent turns.",
+      "code": "agent = Agent(\n    context_window=20000,\n    compact_at=0.8,\n)\nresult = agent.run(\"Continue.\", session=session, max_tokens=1000)\n# Session: originals + marker. Request: summary + recent turns.",
       "source": "agent/context/compaction.py",
       "doc": "docs/phase4-context.html",
       "example": "uv run python -m examples.07_observe",

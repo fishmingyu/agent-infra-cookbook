@@ -1855,12 +1855,18 @@ function compaction(m) {
     output = +m.settings.output;
   const compacted = !!b?.compacted;
   const view = b?.view ?? history;
-  const schemas = 120;
+  // Illustrative units, as in contextBudget: a 20,000 window, 2,000 of tool schemas, a 1,000 summary and 2,000 of
+  // recent turns.
+  const WINDOW = 20000,
+    SUMMARY = 1000,
+    VIEW = 3000;
+  const schemas = 2000;
+  const n = (u) => u.toLocaleString("en-US");
   const total = view + schemas + output;
   const x0 = 300;
-  const s = Math.min(0.62, 840 / Math.max(1200, history, total));
+  const s = Math.min(0.62, 840 / Math.max(WINDOW, history, total));
   const px = (u) => x0 + u * s;
-  const recent = compacted ? 120 : 0;
+  const recent = compacted ? VIEW - SUMMARY : 0;
   const rows = { stored: 178, view: 312, window: 456 };
   const segment = (u1, u2, y, h, cls, label = "") => {
     const w = (u2 - u1) * s;
@@ -1880,15 +1886,15 @@ function compaction(m) {
     ),
   );
   if (compacted) layers.push(segment(history - recent, history, rows.stored, 30, "e-history", "recent"));
-  layers.push(text(px(history) + 10, rows.stored + 5, `${history}`, "e-label"));
+  layers.push(text(px(history) + 10, rows.stored + 5, n(history), "e-label"));
   // Projection of a unit range [a1, a2] on one row onto [b1, b2] on the row below.
   const band = (a1, a2, b1, b2, top = rows.stored + 15, bottom = rows.view - 15) =>
     `<path class="e-projection" d="M${px(a1)} ${top}L${px(a2)} ${top}L${px(b2)} ${bottom}L${px(b1)} ${bottom}Z"/>`;
   if (compacted) {
-    layers.push(band(0, history - recent, 0, 60), band(history - recent, history, 60, 180));
-    layers.push(segment(0, 60, rows.view, 30, "e-history"), segment(0, 60, rows.view, 30, "e-summary"));
-    layers.push(segment(60, 180, rows.view, 30, "e-history"));
-    layers.push(`<path class="e-bar-gap" d="M${px(60)} ${rows.view - 15}V${rows.view + 15}"/>`);
+    layers.push(band(0, history - recent, 0, SUMMARY), band(history - recent, history, SUMMARY, VIEW));
+    layers.push(segment(0, SUMMARY, rows.view, 30, "e-history"), segment(0, SUMMARY, rows.view, 30, "e-summary"));
+    layers.push(segment(SUMMARY, VIEW, rows.view, 30, "e-history"));
+    layers.push(`<path class="e-bar-gap" d="M${px(SUMMARY)} ${rows.view - 15}V${rows.view + 15}"/>`);
     layers.push(
       text(
         (px(0) + px(history - recent)) / 2,
@@ -1898,35 +1904,35 @@ function compaction(m) {
         "middle",
       ),
       text(
-        (px(history - recent / 2) + px(120)) / 2 + 22,
+        (px(history - recent / 2) + px((SUMMARY + VIEW) / 2)) / 2 + 22,
         (rows.stored + rows.view) / 2 - 6,
         "keep",
         "e-label e-active-text",
       ),
     );
-    layers.push(text(px(180) + 10, rows.view + 5, "180 = summary + recent", "e-label"));
+    layers.push(text(px(VIEW) + 10, rows.view + 5, `${n(VIEW)} = summary + recent`, "e-label"));
   } else {
     layers.push(band(0, history, 0, history));
     layers.push(segment(0, history, rows.view, 30, "e-history", "full history"));
-    layers.push(text(px(history) + 10, rows.view + 5, `${history}`, "e-label"));
+    layers.push(text(px(history) + 10, rows.view + 5, n(history), "e-label"));
   }
   layers.push(band(0, view, 0, view, rows.view + 15, rows.window - 18));
-  // The request: history view, tool schemas and reserved output inside a 1,200-unit window.
-  const fit = Math.min(total, 1200);
-  layers.push(`<rect class="e-strip" x="${px(0)}" y="${rows.window - 18}" width="${1200 * s}" height="36"/>`);
-  layers.push(segment(0, Math.min(view, 1200), rows.window, 36, "e-history"));
-  if (view < 1200) layers.push(segment(view, Math.min(view + schemas, 1200), rows.window, 36, "e-tools"));
-  if (view + schemas < 1200) layers.push(segment(view + schemas, fit, rows.window, 36, "e-output"));
-  if (total > 1200) layers.push(segment(1200, total, rows.window, 36, "e-overflow"));
-  layers.push(`<rect class="e-window ${total > 1200 ? "is-blocked" : ""}" x="${px(0)}" y="${rows.window - 18}"
-    width="${1200 * s}" height="36"/>`);
-  layers.push(`<path class="e-route is-policy" d="M${px(960)} ${rows.window - 26}V${rows.window + 26}"/>
-    ${text(px(960), rows.window - 32, "compact at 80%", "e-label e-muted-text", "middle")}
-    ${text(px(1200), rows.window - 32, "1,200", "e-label", total > 1200 ? "start" : "middle")}`);
+  // The request: history view, tool schemas and reserved output inside a 20,000-unit window.
+  const fit = Math.min(total, WINDOW);
+  layers.push(`<rect class="e-strip" x="${px(0)}" y="${rows.window - 18}" width="${WINDOW * s}" height="36"/>`);
+  layers.push(segment(0, Math.min(view, WINDOW), rows.window, 36, "e-history"));
+  if (view < WINDOW) layers.push(segment(view, Math.min(view + schemas, WINDOW), rows.window, 36, "e-tools"));
+  if (view + schemas < WINDOW) layers.push(segment(view + schemas, fit, rows.window, 36, "e-output"));
+  if (total > WINDOW) layers.push(segment(WINDOW, total, rows.window, 36, "e-overflow"));
+  layers.push(`<rect class="e-window ${total > WINDOW ? "is-blocked" : ""}" x="${px(0)}" y="${rows.window - 18}"
+    width="${WINDOW * s}" height="36"/>`);
+  layers.push(`<path class="e-route is-policy" d="M${px(WINDOW * 0.8)} ${rows.window - 26}V${rows.window + 26}"/>
+    ${text(px(WINDOW * 0.8), rows.window - 32, "compact at 80%", "e-label e-muted-text", "middle")}
+    ${text(px(WINDOW), rows.window - 32, n(WINDOW), "e-label", total > WINDOW ? "start" : "middle")}`);
   const keys = [
-    ["e-history", `history view ${view}`],
-    ["e-tools", `tool schemas ${schemas}`],
-    ["e-output", `output reserved ${output}`],
+    ["e-history", `history view ${n(view)}`],
+    ["e-tools", `tool schemas ${n(schemas)}`],
+    ["e-output", `output reserved ${n(output)}`],
   ];
   let kx = x0;
   for (const [cls, label] of keys) {
@@ -1938,10 +1944,10 @@ function compaction(m) {
     text(
       x0,
       rows.window + 78,
-      total > 1200
-        ? `${total} / 1,200 planned units · over by ${total - 1200}${compacted ? ", even with the smaller view" : ""}`
-        : `${total} / 1,200 planned units · fits`,
-      total > 1200 ? "e-label e-danger-text" : "e-label e-active-text",
+      total > WINDOW
+        ? `${n(total)} / ${n(WINDOW)} planned units · over by ${n(total - WINDOW)}${compacted ? ", even with the smaller view" : ""}`
+        : `${n(total)} / ${n(WINDOW)} planned units · fits`,
+      total > WINDOW ? "e-label e-danger-text" : "e-label e-active-text",
     ),
   );
   return {
@@ -1951,7 +1957,7 @@ function compaction(m) {
     kind: "State projection and budget",
     groups: [],
     nodes: [
-      block("original", 35, 124, 230, 112, "Stored history", [`${history} units`], {
+      block("original", 35, 124, 230, 112, "Stored history", [`${history.toLocaleString("en-US")} units`], {
         part: "archive",
         tag: "SESSION · KEPT",
         kind: "store",

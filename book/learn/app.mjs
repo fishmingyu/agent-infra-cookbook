@@ -934,8 +934,8 @@ function controls(lesson) {
       );
     case "compaction":
       return (
-        range("history", "Stored history", p.history, 200, 1600, 40, " units") +
-        range("output", "Requested output", p.output, 100, 1000, 50, " units") +
+        range("history", "Stored history", p.history, 3000, 26000, 500, " units") +
+        range("output", "Requested output", p.output, 1000, 16000, 500, " units") +
         toggle("compact", "Enable compaction", "Summarize older history at the 80% threshold", p.compact)
       );
     case "safety":

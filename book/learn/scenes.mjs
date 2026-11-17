@@ -115,9 +115,9 @@ export const stories = {
     prompt:
       "Separate stored history from model_view(history), then account for input, tool schemas, and reserved output.",
     frames: [
-      ["Full context", "History, tool schemas, and reserved output compete for a 1,200-unit window."],
+      ["Full context", "History, tool schemas, and reserved output compete for a 20,000-unit window."],
       ["Compact view", "Summarize older history into a smaller reading view. The stored originals remain."],
-      ["Output overflow", "Reserve 1,000 output units: even the smaller history view no longer fits."],
+      ["Output overflow", "Reserve 16,000 output units: even the smaller history view no longer fits."],
     ],
   },
   safety: {
@@ -237,7 +237,7 @@ export function sceneModel(id, options = {}) {
       stream: [{ wait: false }, { wait: false }, { wait: true }],
       sessions: [{ session: "none" }, { session: "memory" }, { session: "file" }],
       resume: [{ backend: "json" }, { backend: "json" }, { backend: "sqlite" }],
-      compaction: [{ compact: false }, { compact: true }, { compact: true, output: 1000 }],
+      compaction: [{ compact: false }, { compact: true }, { compact: true, output: 16000 }],
       safety: [{ approval: false }, { approval: true }, { approval: true, target: "inside" }],
       eval: [{ k: 1 }, { k: 3 }, { k: 3, errors: 3 }],
       subagents: [{ workers: 1 }, { workers: 2 }, { workers: 4 }],
@@ -695,7 +695,7 @@ export function sceneModel(id, options = {}) {
           "archive",
           "Stored history",
           "archive",
-          [`History: ${p.history} units`, observed ? "Original turns stay here" : "What will change here?"],
+          [`History: ${Number(p.history).toLocaleString("en-US")} units`, observed ? "Original turns stay here" : "What will change here?"],
           "Compaction keeps original messages and appends a marker; it does not replace the stored record.",
           "violet",
         ),
@@ -704,7 +704,7 @@ export function sceneModel(id, options = {}) {
           "model_view()",
           "bag",
           b
-            ? [b.compacted ? "Summary + recent turns" : "Full history view", `History sent: ${b.view} units`]
+            ? [b.compacted ? "Summary + recent turns" : "Full history view", `History sent: ${b.view.toLocaleString("en-US")} units`]
             : ["Which turns get packed?", "Summary + recent turns?"],
           "The request can use a smaller view derived from the stored conversation.",
           "blue",
@@ -716,11 +716,11 @@ export function sceneModel(id, options = {}) {
           "window",
           b
             ? [
-                `${b.total} / ${b.window} units`,
-                `Tools 120 + output ${b.output}`,
+                `${b.total.toLocaleString("en-US")} / ${b.window.toLocaleString("en-US")} units`,
+                `Tools ${b.schemas.toLocaleString("en-US")} + output ${b.output.toLocaleString("en-US")}`,
                 b.fits ? "Fits inside the window" : "Too large for the window",
               ]
-            : ["Capacity: 1,200 units", "History + tools + output"],
+            : ["Capacity: 20,000 units", "History + tools + output"],
           "Reserve space for tool schemas and output as well as history. Units here are illustrative.",
           "green",
           b ? (b.fits ? "complete" : "blocked") : "idle",
