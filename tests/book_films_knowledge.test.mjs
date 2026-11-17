@@ -2,7 +2,7 @@
 // and agent/mcp/: what reaches a request, what a store keeps, and what a setting breaks.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { events } from "../book/learn/films.mjs";
+import { events, films } from "../book/learn/films.mjs";
 
 const ids = (segments) => segments.map((s) => s.id);
 const sum = (segments) => segments.reduce((total, s) => total + s.size, 0);
@@ -73,13 +73,13 @@ test("the retrieval film sends two of four saved passages, and the request fits"
   const run = events("retrieval", { search: true }).events;
   const inRequest = (e) => e.bars.request.filter((s) => s.passage).map((s) => s.label);
   // A passage reaches the request only as the search's result.
-  const result = run.findIndex((e) => e.label.startsWith("→ [{"));
+  const result = run.findIndex((e) => e.label.startsWith("→ 2 passages"));
   assert.ok(result > 0);
   assert.ok(run.slice(0, result).every((e) => inRequest(e).length === 0));
-  assert.deepEqual(inRequest(run.at(-1)), ["3-4 leave", "6 part-time"]);
+  assert.deepEqual(inRequest(run.at(-1)), ["leave", "part-time"]);
   assert.equal(run.at(-1).bars.store.length, 4);
   assert.ok(run.every((e) => !e.counter.over));
-  assert.ok(sum(run.at(-1).bars.request) <= 1200);
+  assert.ok(sum(run.at(-1).bars.request) <= 20000);
   assert.ok(run.at(-1).label.includes("handbook.md:3-4"), "the answer names its passage");
   assert.ok(run.some((e) => e.skipped && e.label.includes("not sent")));
 });
@@ -88,9 +88,13 @@ test("the retrieval film with the handbook pasted is refused for its size", () =
   const run = events("retrieval", { search: false }).events;
   assert.equal(run[0].bars.request.filter((s) => s.passage).length, 4);
   assert.ok(run.every((e) => e.bars.store.length === 0));
+  // Pasting saves nothing, so the store bar is shown only when the film searches.
+  const store = films.retrieval.bars.find((bar) => bar.key === "store");
+  assert.equal(store.when({ search: false }), false);
+  assert.equal(store.when({ search: true }), true);
   const refused = run.findIndex((e) => e.actor === "error" && e.label.includes("ContextLimitExceeded"));
   assert.ok(refused > 0 && run[refused].counter.over);
-  assert.ok(sum(run[refused].bars.request) > 1200);
+  assert.ok(sum(run[refused].bars.request) > 20000);
   assert.ok(run.slice(refused).every((e) => e.actor !== "model" || e.skipped));
 });
 test("the skills film offers a candidate only after a receipt, and never one the policy removed", () => {

@@ -2739,8 +2739,8 @@ function retrieval(m) {
         "Request",
         sent
           ? search
-            ? ["the question", "passages 3-4 and 6", { text: "1,090 of 1,200 units", tone: "ok" }]
-            : ["the question", "all four passages", { text: "1,900 of 1,200 units", tone: "bad" }]
+            ? ["the question", "leave · part-time", { text: "12,880 of 20,000 units", tone: "ok" }]
+            : ["the question", "all four passages", { text: "22,640 of 20,000 units", tone: "bad" }]
           : ["the question", { text: "which passages?", tone: "muted" }],
         { part: "request", tag: "ACTUAL PAYLOAD", kind: "data", active: fits },
       ),

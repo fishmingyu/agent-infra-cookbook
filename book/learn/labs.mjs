@@ -654,7 +654,7 @@ export function simulate(id, settings = {}, memory = newMemory()) {
       const search = p.search !== false;
       const keys = ["handbook.md:3-4", "handbook.md:6", "handbook.md:10-11", "handbook.md:15-16"];
       const passages = search ? keys.slice(0, 2) : keys;
-      const total = search ? 1090 : 1900;
+      const total = search ? 12880 : 22640;
       return {
         tone: search ? "success" : "note",
         title: search ? "Two passages answer the question." : "The whole handbook does not fit.",
@@ -664,10 +664,10 @@ export function simulate(id, settings = {}, memory = newMemory()) {
         stats: [
           stat("Passages in the request", passages.length),
           stat("Request units", total),
-          stat("Window", 1200),
+          stat("Window", 20000),
           stat("Answer names its passage", search ? "yes" : "no"),
         ],
-        payload: { passages, total, window: 1200, answer: search ? "20 days a year (handbook.md:3-4)." : null },
+        payload: { passages, total, window: 20000, answer: search ? "20 days a year (handbook.md:3-4)." : null },
         events: [
           row("APP", search ? "Save 4 passages and offer search_knowledge" : "Put the handbook in the system prompt"),
           row(

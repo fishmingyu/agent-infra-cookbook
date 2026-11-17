@@ -1312,8 +1312,8 @@
       "predict": {
         "type": "marks",
         "prompt": "What does the request carry?",
-        "instructions": "The handbook has four passages of 450 units each, and the window holds 1,200. Mark what happens when the handbook is pasted into the system prompt, and when the agent searches it with limit=2.",
-        "figure": "Window 1,200 · handbook 1,800",
+        "instructions": "The handbook has four passages of 5,400 units each, and the window holds 20,000. Mark what happens when the handbook is pasted into the system prompt, and when the agent searches it with limit=2.",
+        "figure": "Window 20,000 · handbook 21,600",
         "columns": [
           {
             "id": "paste",
@@ -1341,7 +1341,7 @@
           },
           {
             "id": "fits",
-            "label": "The request fits in 1,200",
+            "label": "The request fits in 20,000",
             "options": [
               "yes",
               "no"
@@ -1372,8 +1372,8 @@
           "right": "Retrieval sends the passages a question needs, each with where it came from, instead of the document.",
           "passages=2@paste": "Pasting puts the whole handbook in the system prompt: all four passages, in every request.",
           "passages=4@search": "limit=2 returns the two best-ranked passages. The other two stay in the store.",
-          "fits=yes@paste": "60 + 1,800 + 40 = 1,900 units, more than 1,200. The provider refuses the request.",
-          "fits=no@search": "60 + 60 + 40 + 30 + 900 = 1,090 units, inside 1,200.",
+          "fits=yes@paste": "1,000 + 21,600 + 40 = 22,640 units, more than 20,000. The provider refuses the request.",
+          "fits=no@search": "1,000 + 1,000 + 40 + 40 + 10,800 = 12,880 units, inside 20,000.",
           "source=yes@paste": "The request was refused, so there is no answer at all.",
           "source=no@search": "Each passage comes back with its key, handbook.md and its lines, so the answer can name it."
         }
@@ -1389,26 +1389,6 @@
       "source": "agent/ext/retrieval.py",
       "doc": "docs/phase11-retrieval.html",
       "example": "uv run python -m examples.49_documents",
-      "debug": {
-        "type": "choice",
-        "prompt": "The store holds the handbook’s four passages. What does search_knowledge return for **‘Is working from home allowed?’**",
-        "context": "handbook.md:15-16 · Staff may work remotely two days a week. Core hours are 10:00 to 15:00 in the office time zone.",
-        "answer": 2,
-        "options": [
-          {
-            "text": "The remote-work passage, handbook.md:15-16",
-            "why": "It is the passage that answers the question, but the search does not read meaning. ‘working’ is not the word ‘work’, and ‘home’ is not in the passage."
-          },
-          {
-            "text": "All four passages, the remote-work one first",
-            "why": "A passage is returned only when it shares a word with the query. None of the four does."
-          },
-          {
-            "text": "Nothing",
-            "why": "This is it. No passage, and no key, contains ‘is’, ‘working’, ‘from’, ‘home’ or ‘allowed’. ‘Can I work from home?’ would find handbook.md:15-16, through the word ‘work’."
-          }
-        ]
-      },
       "hints": [
         "Count what each request carries, not what the store holds.",
         "Compare each total with the window."
