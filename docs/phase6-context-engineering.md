@@ -157,12 +157,12 @@ When a program, not a person, reads the answer, ask for JSON that matches a
 schema:
 
 ```python
-CONTACT = {"type": "object", "properties": {
-    "name": {"type": "string"}, "email": {"type": "string"}, "role": {"enum": ["viewer", "editor"]},
-}, "required": ["name", "email", "role"], "additionalProperties": False}
+FACTS = {"type": "object", "properties": {
+    "country": {"type": "string"}, "population": {"type": "number"},
+}, "required": ["country", "population"], "additionalProperties": False}
 
-result = agent.run("Give Ada's contact as JSON.", output_schema=CONTACT)
-result.output  # {'name': 'Ada Lovelace', 'email': 'ada@example.com', 'role': 'editor'}
+result = agent.run("Return France's population as a JSON object.", output_schema=FACTS)
+result.output  # {'country': 'France', 'population': 68000000}
 ```
 
 Every request of the run then carries `response_format` with the schema, unless
@@ -174,9 +174,9 @@ match the schema. An answer that does not is kept in the history, followed by a
 notice that says what is wrong, and the model answers again:
 
 ```text
-assistant: {"name": "Ada Lovelace", "email": "ada@example.com"}
-notice: [Output check] the answer does not match the schema: $ is missing role. Answer again with only the JSON.
-assistant: {"name": "Ada Lovelace", "email": "ada@example.com", "role": "editor"}
+assistant: {"country": "France", "population": "68 million"}
+notice: [Output check] the answer does not match the schema: $.population should be number, not string. Answer again with only the JSON.
+assistant: {"country": "France", "population": 68000000}
 ```
 
 Run `uv run python -m examples.13_output` to see it. Each answer again counts
