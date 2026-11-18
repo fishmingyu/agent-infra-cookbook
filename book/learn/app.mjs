@@ -343,7 +343,7 @@ function home() {
             ? "Review this route"
             : completed || resume.id === progress.last
               ? "Continue your route"
-              : "Start with the first question"}
+              : "Start with the first lesson"}
           ${icon("arrow")}</a
         >
         <p class="hero-note">Begin with a live model request, then explore the simulated lessons. Live sending is optional.</p>
@@ -351,40 +351,26 @@ function home() {
       ${renderRuntimeMap(coursePages())}
     </section>
     <section class="how-it-works" aria-labelledby="how-title">
-      <h2 id="how-title">How each question works</h2>
+      <h2 id="how-title">How each lesson works</h2>
       <ol class="method-steps">
         ${[
-          ["Watch", "Play one run, event by event, beside the code that does each step."],
-          ["Change it", "Flip the one condition the question is about and watch the outcome change."],
-          ["Apply", "Find the first line that breaks a contract in a new trace."],
+          ["Watch", "Step through a figure or a film of one run."],
+          ["Keep the idea", "Each lesson leaves one idea, stated in a sentence or two."],
+          ["Go deeper", "Read the reference, or run the lesson's example."],
         ]
           .map(([name, detail], i) => html`<li><b>${i + 1}</b><strong>${name}</strong><span>${detail}</span></li>`)
           .join("")}
       </ol>
       <p class="project-line">
-        One report assistant runs through the eight stages: it reads expenses, prepares a draft, requests approval and
-        verifies the saved result. Each lab isolates one mechanism; each stage asks how it applies to
-        the assistant.
         <a href="docs/learning-path.html">Routes and reference map ${icon("arrow")}</a>
       </p>
-    </section>
-    <section class="labs-section" aria-labelledby="labs-title">
-      <h2 id="labs-title">Standalone labs</h2>
-      <ul class="lab-list">
-        ${EXPERIMENTS.map(
-          ([page, name, question]) =>
-            html`<li>
-              <a href="learn/${page}.html"><strong>${name}</strong><span>${question}</span></a>
-            </li>`,
-        ).join("")}
-      </ul>
     </section>
     <section class="path-section" aria-labelledby="path-title">
       <div class="section-heading">
         <h2 id="path-title">The learning path: eight stages</h2>
         <span class="path-count"
-          >${completed} / ${total} on your ${progress.path === "core" ? "core route" : "full course"} · explore any
-          question</span
+          >${completed} / ${total} on your ${progress.path === "core" ? "core route" : "full course"} · * optional deep
+          dive</span
         >
       </div>
       ${curriculum.groups
@@ -394,7 +380,6 @@ function home() {
               <div class="path-group-title">
                 <h3>${groupIndex + 1}. ${escape(group.question || group.label)}</h3>
                 <p>${escape(group.description)}</p>
-                <p class="stage-milestone"><span>Report assistant:</span> ${escape(group.milestone)}</p>
                 ${!lessons.some((lesson) => lesson.group === group.id && lesson.path === "core")
                   ? '<span class="stage-optional">Optional stage</span>'
                   : ""}
@@ -409,20 +394,23 @@ function home() {
                     const unitDone = unit.every((page) => progress.completed.includes(page.id));
                     const head =
                       unit[0] === lesson
-                        ? html`<div class="path-row path-unit ${unitDone ? "is-complete" : ""}">
+                        ? html`<div class="path-row path-unit ${unitDone ? "is-complete" : ""} ${
+                            unit.every((page) => page.path === "deep-dive") ? "is-optional" : ""}">
                             <span class="path-state">${unitDone ? icon("check") : number.slice(0, 2)}</span>
                             <div class="path-row-copy"><h4>${escape(lesson.unit)}</h4></div>
                             <span class="path-duration">${unit.length} parts</span>
                           </div>`
                         : "";
                     return head + html`<a
-                      class="path-row ${done ? "is-complete" : ""} ${unit.length ? "is-part" : ""}"
+                      class="path-row ${done ? "is-complete" : ""} ${unit.length ? "is-part" : ""} ${
+                        lesson.path === "deep-dive" ? "is-optional" : ""}"
                       href="#/lesson/${lesson.id}/0"
                       ><span class="path-state">${done ? icon("check") : number.slice(unit.length ? 3 : 0)}</span>
                       <div class="path-row-copy">
-                        <h4>${escape(lesson.title)}</h4>
+                        <h4>${escape(lesson.title)}${lesson.path === "deep-dive"
+                          ? '<abbr class="lesson-optional" title="Optional deep dive">*</abbr>' : ""}</h4>
                         <p>${escape(lesson.summary)}</p>
-                        ${lesson.path === "introduction" ? '<span class="path-tier">Introduction</span>' : lesson.path === "core" ? "" : '<span class="path-tier">Deep dive</span>'}
+                        ${lesson.path === "introduction" ? '<span class="path-tier">Introduction</span>' : ""}
                       </div>
                       <span class="path-duration">~${lesson.minutes} min</span>${icon("arrow", "path-arrow")}</a
                     >`;
@@ -432,6 +420,18 @@ function home() {
             </section>`,
         )
         .join("")}
+    </section>
+    <section class="labs-section" aria-labelledby="labs-title">
+      <h2 id="labs-title">Deep dive labs</h2>
+      <p class="labs-note">Each lab is a page of its own that tests one contract of the runtime, for after the learning path.</p>
+      <ul class="lab-list">
+        ${EXPERIMENTS.map(
+          ([page, name, question]) =>
+            html`<li>
+              <a href="learn/${page}.html"><strong>${name}</strong><span>${question}</span></a>
+            </li>`,
+        ).join("")}
+      </ul>
     </section>
     <footer class="page-footer">
       <span>Agent Infra Cookbook</span><a href="reference.html">The complete reference ${icon("arrow")}</a>

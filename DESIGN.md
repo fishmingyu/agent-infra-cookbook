@@ -187,7 +187,7 @@ Flat. Panels are a 1px outline on `surface`, inset areas are `sunken`. Only dial
 ## Shapes
 
 `--radius-sm` (4px) for small controls and chips, `--radius` (6px) for buttons and panels, `--radius-pill` for the toggle
-track. Circles only for step numbers and the completion mark.
+track and the learning path's numbers. Circles only for step numbers and the completion mark.
 
 ## Components
 
@@ -201,6 +201,9 @@ in the configuration column. Status uses text as well as semantic colour.
 - **Step tabs:** four equal columns, sticky under the header. On a phone each number stacks over its name.
 - **Sidebar:** a contents list. The current link is `accent-pale`; a plain number marks position and an asterisk after
   the name marks an optional lesson, which the line under the progress bar explains. A unit's row carries the number in `ink`; its parts sit one step in and carry a letter.
+- **Learning path:** on the home page a lesson's number, or a part's letter, stands in a pill: `accent-pale` with
+  `accent-ink` on the core route, an outline in `line-strong` with `muted` for a deep dive, `ok-pale` with a check when
+  done. An asterisk after the name marks a deep dive, as in the sidebar.
 - **Panels:** an experiment is one outlined panel, with its sections divided by rules. Never an outlined card inside it.
 - **Films:** a lesson's run, played event by event in one box. See "Films" below.
 - **The home map:** the one figure that colours its parts. A colour says what a part does in a run, and the key
