@@ -110,10 +110,14 @@ loop exchanges requests with the model client and tool calls with tools. A
 smaller part sits above the main part it belongs to (hooks, memory). Multi-agent
 work stands alone inside the runtime: it is more runs of the same picture, not
 one part of a run. The runtime is a white panel on a grey ground that stands for
-everything outside it, so the map uses no warm tint. The interface sits on the
+everything outside it. A part's colour says what it does in a run: the loop
+and more loops, the conversation's data, the parts that reach an outside system,
+and the application's own code; the key under the map names the colours, and
+the systems outside are white. The interface sits on the
 panel's top edge, where a run comes in, and the sandbox on its bottom edge,
 where a tool reaches the systems below. A numbered tab on a part opens a
-question about it, so every question has a place on the map. Each lesson then
+lesson about it, so every lesson has a place on the map; the parts of a unit
+share its number. Each lesson then
 exposes the relevant mechanism:
 
 - Message selection: stored conversation versus serialized request payload.
@@ -154,12 +158,13 @@ and trajectory experiments expose controls for an unsafe alternative as a
 counterfactual; those controls do not disable policy in the real runtime.
 
 Figures belong to the page: they share its background, sans-serif type and
-light or dark theme, and use one accent. A tinted region marks a system boundary;
+light or dark theme, and use one accent; the home map alone colours its parts,
+by the rules in `DESIGN.md`. A tinted region marks a system boundary;
 a warmer tint marks systems outside the process. Thin grey lines carry data or
 calls; dashed lines represent policy or notifications, dotted lines replies.
 Blue marks the selected component or observed path; red marks refusal or
 failure. The outline tells a component's kind: a rounded box for a runtime
-component, a filled box for an external system, a cylinder for stored state,
+component, a filled box for an external system, a cylinder for storage,
 cut corners for a check or policy gate, and a folded corner for a payload or
 record. A component shows its name, plus code or data only where the lesson
 needs it; monospace is reserved for code and data. Labels are plain text beside

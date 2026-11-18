@@ -1,6 +1,6 @@
 import { expandedControls, expandedDefaults } from "../book/learn/expanded-models.mjs";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { engineeringSpec, renderEngineering, renderRuntimeMap } from "../book/learn/engineering.mjs";
 import { assembleRequest, assemblyComplete, compare, debugView, edit, emptyPrediction, ready } from "../book/learn/predict.mjs";
@@ -31,6 +31,7 @@ import {
 } from "../book/learn/labs.mjs";
 
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url)));
+const { MARKS } = await import("../book/learn/marks.mjs");
 
 test("the core route skips deep dives while the full course follows the same stable lesson links", () => {
   const lessons = curriculum.lessons;
@@ -96,7 +97,38 @@ test("the parts of a unit share its number and leave the later numbers alone", (
   // A part is still a lesson of its own on the route.
   assert.equal(nextLesson(pages, page("messages"), "core").id, "system");
   const map = renderRuntimeMap(pages);
-  for (const label of ["02-a", "02-b", "03"]) assert.ok(map.includes(`>${label}<`), label);
+  // On the map a tab carries the unit's number without a part's letter. The two parts of Messages hang on
+  // different parts of the runtime, so 02 stands twice; the two parts of Long-term memory hang on one, so 11 stands
+  // once, opens the first of them and is named after the unit.
+  const tabs = [...map.matchAll(/class="e-text e-badge-text"[^>]*><tspan[^>]*>([^<]+)</g)].map((match) => match[1]);
+  assert.ok(tabs.every((label) => /^\d\d$/.test(label)), tabs.join(" "));
+  assert.deepEqual(["02", "03", "07", "11"].map((label) => tabs.filter((tab) => tab === label).length), [2, 1, 1, 1]);
+  assert.ok(map.includes('href="#/lesson/memory/0" aria-label="Lesson 11: Long-term memory"') && !map.includes("#/lesson/revisions/0"));
+  // Each part of Messages keeps its own tab, named after the part.
+  for (const tab of ['href="#/lesson/messages/0" aria-label="Lesson 02: Message history"',
+    'href="#/lesson/system/0" aria-label="Lesson 02: System prompt"']) assert.ok(map.includes(tab), tab);
+});
+
+test("the home map colours a part by what it does in a run and keys lines, storage, a tab and the colours", () => {
+  const map = renderRuntimeMap([curriculum.introduction, ...curriculum.lessons]);
+  // The key under the map draws a tab as a pill with a number and calls it a lesson. The regions are named on the
+  // map and the parts told apart by colour, so neither a runtime part nor an outside system is keyed.
+  assert.ok(map.includes(">lesson<") && !map.includes("opens the question") && map.includes(">storage<"));
+  assert.ok(!map.includes(">runtime component<") && !map.includes(">external system<") && !map.includes("e-divider\" d="));
+  // A part's colour says what it does in a run, and the key names the four colours: the loop and more loops,
+  // the conversation's data, the parts that reach an outside system, and what the application supplies.
+  const colours = Object.fromEntries([...map.matchAll(/class="e-block k-\w+ (c-\w+)?[^"]*"[^>]*data-component="(\w+)"/g)]
+    .map(([, colour = "", id]) => [id, colour]));
+  assert.deepEqual(colours, { loop: "c-loop", multi: "c-runs", context: "c-data", session: "c-data", memory: "c-data",
+    client: "c-reach", tools: "c-reach", mcp: "c-reach", sandbox: "c-reach", interface: "c-yours", hooks: "c-yours",
+    provider: "c-outside", world: "c-outside", servers: "c-outside" });
+  // Every key is a short noun in lower case, and the keys stand on equal columns, one row under the other.
+  const keys = [...map.matchAll(/<g transform="translate\(([\d.]+) ([\d.]+)\)">.*?class="e-text e-legend"[^>]*><tspan[^>]*>([^<]+)</gs)]
+    .map(([, x, y, label]) => [Number(x), Number(y), label]);
+  assert.deepEqual(keys.map(([, , label]) => label),
+    ["agent loop", "call", "reply", "storage", "lesson", "control", "conversation", "outside access", "your code"]);
+  assert.deepEqual(keys.slice(5).map(([x]) => x), keys.slice(0, 4).map(([x]) => x));
+  assert.ok(keys.slice(1, 5).every(([x], i) => Math.abs(x - keys[i][0] - (keys[1][0] - keys[0][0])) < 0.01));
 });
 
 test("the introduction counts once in core and full progress, including saved completions", () => {
@@ -793,18 +825,34 @@ test("figures keep text inside components and labels clear of them", () => {
 test("the runtime map links every question and exported figures carry their own legend", () => {
   const pages = [curriculum.introduction, ...curriculum.lessons];
   const map = renderRuntimeMap(pages);
-  for (const lesson of pages) assert.ok(map.includes(`href="#/lesson/${lesson.id}/0"`), lesson.id);
+  // A later part of a unit may be reached through the unit's one tab, which opens its first part.
+  for (const lesson of pages)
+    assert.ok([lesson.id, lesson.parent].some((id) => id && map.includes(`href="#/lesson/${id}/0"`)), lesson.id);
   const figure = renderEngineering(sceneModel("tools", { mode: "question" }), { mode: "question" });
   assert.ok(figure.includes("check or policy gate") && figure.includes("Legend:"));
   assert.equal(new Set(figure.match(/id="[^"]+"/g)).size, figure.match(/id="[^"]+"/g).length);
+});
+
+test("every part of the runtime has a mark before its name on the home map, and no outside system has one", () => {
+  const map = renderRuntimeMap([curriculum.introduction, ...curriculum.lessons]);
+  const bodies = [...map.matchAll(/data-component="([a-z]+)">(.*?)<\/g>/gs)];
+  const parts = bodies.map(([, id, body]) => [id, body.includes('class="part-mark"')]);
+  for (const [, id, body] of bodies)
+    if (body.includes('class="part-mark"')) assert.ok(body.indexOf('class="part-mark"') < body.indexOf("<text"), id);
+  const marked = parts.filter(([, has]) => has).map(([id]) => id).sort();
+  assert.deepEqual(marked, Object.keys(MARKS).sort());
+  assert.deepEqual(parts.filter(([, has]) => !has).map(([id]) => id).sort(), ["provider", "servers", "world"]);
+  // The drawings are another project's, so its licence travels with them.
+  assert.ok(existsSync(new URL("../book/learn/lucide-LICENSE.txt", import.meta.url)));
+  assert.ok(Object.values(MARKS).every((drawing) => !/<script|href|style=/.test(drawing)));
 });
 
 test("the runtime map assigns message history to Session independently of lesson order", () => {
   for (const lessons of [curriculum.lessons, [...curriculum.lessons].reverse()]) {
     const { nodes } = engineeringSpec({ id: "runtime", lessons });
     const part = (id) => nodes.find((node) => node.includes(`data-component="${id}"`));
-    const n = lessonNumber(lessons, lessons.find((lesson) => lesson.id === "messages"));
-    assert.ok(part("session").includes(`class="e-badge" href="#/lesson/messages/0" aria-label="Question ${n}:`));
+    const n = lessonNumber(lessons, lessons.find((lesson) => lesson.id === "messages")).replace(/-[a-z]$/, "");
+    assert.ok(part("session").includes(`class="e-badge" href="#/lesson/messages/0" aria-label="Lesson ${n}:`));
     assert.ok(!part("context").includes("#/lesson/messages/0"));
     assert.ok(part("context").includes('class="e-badge" href="#/lesson/compaction/0"'));
     assert.ok(part("hooks").includes('class="e-badge" href="#/lesson/hooks/0"'));

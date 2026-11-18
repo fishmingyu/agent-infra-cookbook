@@ -263,6 +263,7 @@ preview between turns and replaces the system segment in place. With
 | [scenes.css](../../book/learn/scenes.css) | Figure presentation and the `--fig-*` theme colours, preserved topology, expansion and inspection controls |
 | [player.css](../../book/learn/player.css) | The film player: its fixed box, actor colours, bars and the phone layout |
 | `tools-walkthrough.mjs`, `tools-walkthrough.css` | The Tools lesson's four stages, scripted read_file fixture, paired code/message panes, scoped type styles and the mark that matching names share; the app releases playback when leaving the lesson |
+| `marks.mjs`, `lucide-LICENSE.txt` | A mark for each part of the runtime, by the part's id on the home map, and `mark()`, which draws one at a size. The drawings are icons of Lucide 1.74.0, unchanged, under the ISC licence in the second file. The home map draws a part's mark before its name; an outside system has none |
 | `stream-replay.mjs`, `stream-replay.css` | The Streaming lesson's panel: the first lesson's response views, answered by the scripted model at a slower pace, chunk by chunk with the answer assembled so far beside the raw lines and stream events. `replay()` and `answer()` are what its offline tests read; nothing is sent |
 | [app.mjs](../../book/learn/app.mjs) | Routes, accessible controls, experiment playback, feedback, notes, local progress and search |
 | [styles.css](../../book/learn/styles.css) | Responsive workbench layout, focus and reduced-motion presentation, and the colours of the `syntax-*` classes for the course and the reference |
@@ -444,9 +445,12 @@ completion and whether it was the first click.
 result. Loop diagrams use only events revealed by the playback cursor. Subagent
 diagrams inspect a schedule time without changing the schedule. `renderScene`
 passes that state to authored engineering figures, with native buttons for
-inspecting component contracts. `renderRuntimeMap(lessons)` draws the home map;
-each lesson's numbered tab is a link to `#/lesson/<id>/0`, and a part links to
-the question about it.
+inspecting component contracts. `renderRuntimeMap(lessons)` draws the home map.
+A numbered tab carries a lesson's number without a part's letter and links to
+`#/lesson/<id>/0`; the parts of a unit that hang on one part of the runtime
+share a tab, which opens the first of them and is named after the unit. A part
+links to the lesson about it, has its mark from `marks.mjs` before its name, and
+takes its colour from its `family`.
 
 A figure is authored in fixed coordinates on a 1200-unit-wide canvas, or on the
 `width` its spec names, as the home map does. `block` draws a component of one
@@ -455,13 +459,18 @@ that stands alone, and wraps body text to the box width; `wire` routes an arrow
 and puts its label beside the longest segment unless given a position;
 `boundary` draws a tinted region, warmer for systems outside the process, or
 with look `ground` an inset-coloured area and with look `panel` an outlined
-white panel that can sit on a ground; a part the home map draws with `edge`
+white panel that can sit on a ground, and `align` puts its name in the middle
+or at the right; a part the home map draws with `edge`
 naming a region sits on that region's edge, which the layout test allows for
 that region only; `caption` places free text; `note` draws the closing callout.
 While a figure is built these record their geometry, which `engineeringSpec`
 returns as `layout`, with `top`, the first row the figure uses.
 `renderEngineering` crops the view box to start there, derives the legend from
-the layout and grows the canvas to fit the last callout and the legend.
+the layout and grows the canvas to fit the last callout and the legend. A spec's
+`key` adjusts the legend, as the home map's does: `skip` names kinds to leave
+out, `rule: false` drops the line above it, `call` renames the plain line,
+`columns` sets the keys on equal columns, and `colours` adds a key for each
+colour family on a row of their own.
 
 Figure colours are CSS custom properties (`--fig-ink`, `--fig-accent`,
 `--fig-region` and the rest) defined in `scenes.css` for both themes. The SVG's

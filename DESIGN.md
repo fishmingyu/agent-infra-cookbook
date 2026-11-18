@@ -126,7 +126,7 @@ Each colour has one job, so a reader can learn the page's meaning once.
 | Caution | `warn`, `warn-pale` | Hints and unresolved notes. Also systems outside the process in a figure. |
 | Failure | `danger`, `danger-pale` | Refused, failed, wrong. |
 | Data | `series-1`..`series-3` | Marks in a chart with a label beside them. Dark text sits on them in both themes. |
-| Actors | `actor-*`, `actor-*-fill` | Who did each thing in a film: you, the app's loop or the runtime, the model, a tool, the session, an error. You and the model are shown by the role of their messages, `user` and `assistant`. Used only in films. |
+| Actors | `actor-*`, `actor-*-fill` | Who did each thing in a film: you, the app's loop or the runtime, the model, a tool, the session, an error. You and the model are shown by the role of their messages, `user` and `assistant`. Used in films, and on the home map, where a colour says what a part does in a run. |
 | Code | `accent-ink`, `ok`, `warn`, `faint` | Inside code only: a key or keyword, a string, a number or literal, a comment. A keyword and a defined name are also semibold. |
 
 `hover` is a neutral wash in `tokens.css`, so a pointer over something never reads as selected.
@@ -203,6 +203,16 @@ in the configuration column. Status uses text as well as semantic colour.
   the name marks an optional lesson, which the line under the progress bar explains. A unit's row carries the number in `ink`; its parts sit one step in and carry a letter.
 - **Panels:** an experiment is one outlined panel, with its sections divided by rules. Never an outlined card inside it.
 - **Films:** a lesson's run, played event by event in one box. See "Films" below.
+- **The home map:** the one figure that colours its parts. A colour says what a part does in a run, and the key
+  under the map names the four: the loop and more loops (Loop in `accent-pale` with an `accent` outline,
+  Multi-Agent in a paler `actor-model`), the conversation's data (`actor-session`: Context, Session, Memory), the
+  parts that reach an outside system (`actor-tool`: Model Client, Tools, MCP Client, Sandbox), and what the
+  application supplies (`actor-you`: Interface, Hooks). A coloured part has the colour's mark, a pale ground and a
+  soft outline. Outside systems are white on the `sunken` ground, with `muted` names. Each part has a Lucide mark
+  before its name and no line under it. The regions are named on the map, so the key lists lines, storage and a
+  lesson's tab on one row and the four colours on the next, with no rule above. Every key is a short noun in
+  lower case (agent loop, call, reply, storage, lesson; control, conversation, outside access, your code), and the
+  keys stand on five equal columns, so the second row lines up under the first.
 - **Figures:** see "Figures belong to the page" in [the teaching design](docs/learning-design.md). Their colours read
   `--fig-*` in `scenes.css`, which map onto these tokens, and fall back to the light values in an exported SVG.
 
