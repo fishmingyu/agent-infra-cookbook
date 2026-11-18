@@ -3,8 +3,7 @@
   "groups": [
     {
       "id": "basics",
-      "label": "The basic agent",
-      "question": "How does an agent run?",
+      "label": "Basic agent",
       "description": "Follow a request from the model’s proposal to a checked tool result.",
       "milestone": "The report assistant reads expenses and uses the results to answer.",
       "checkpoint": "Trace one proposed expense lookup through decoding, execution and the next request."
@@ -25,7 +24,7 @@
     },
     {
       "id": "extensions",
-      "label": "Extending the agent",
+      "label": "Extensions",
       "description": "Change a request with a hook, load a Skill when it is relevant, and take tools from an MCP server.",
       "milestone": "The assistant prepares each request for its current user, finds the reporting instructions and connects an expense service.",
       "checkpoint": "List what one request offers: which tools, for which user, from which server."
@@ -33,7 +32,6 @@
     {
       "id": "safety",
       "label": "Safety and permissions",
-      "question": "What is it allowed to do?",
       "description": "Constrain effects with approval, isolation and trusted authority.",
       "milestone": "The assistant writes a report file only after approval, and only to a destination its user may write.",
       "checkpoint": "Separate what approval permits, what isolation constrains and whose authority names the report destination."
@@ -41,7 +39,6 @@
     {
       "id": "multi-agent",
       "label": "Multi-agent",
-      "question": "How do agents work together?",
       "description": "Delegate independent work and publish shared results without overwriting newer evidence.",
       "milestone": "Workers draft report sections while one revision controls the published artifact.",
       "checkpoint": "Explain who owns each draft and why a stale worker cannot replace the approved report."
@@ -56,7 +53,6 @@
     {
       "id": "evaluation",
       "label": "Evaluation",
-      "question": "Did it actually work?",
       "description": "Check the environment, repeated outcomes and the resources a run actually reports.",
       "milestone": "The assistant’s success is checked against the saved report and its execution evidence.",
       "checkpoint": "Grade the saved artifact independently of a “Saved” answer and inspect the next-request budget."
@@ -187,52 +183,6 @@
           "href": "https://github.com/earendil-works/pi/blob/1f6f319bb28992a40b99c147fffb23b65a23129d/packages/coding-agent/docs/message-types.md"
         }
       ],
-      "debug": {
-        "type": "choice",
-        "prompt": "A booking app has had one exchange with its user, who now writes **Make it four.** Which request does the app send?",
-        "answer": 2,
-        "options": [
-          {
-            "request": [
-              [
-                "user",
-                "Make it four."
-              ]
-            ],
-            "why": "The model reads this one message and cannot tell what “it” is. It can only ask what to make four."
-          },
-          {
-            "request": [
-              [
-                "user",
-                "Book a table for two at 7pm."
-              ],
-              [
-                "user",
-                "Make it four."
-              ]
-            ],
-            "why": "The model’s own reply is missing, so nothing in the request says the table was booked. The model does not remember having answered."
-          },
-          {
-            "request": [
-              [
-                "user",
-                "Book a table for two at 7pm."
-              ],
-              [
-                "assistant",
-                "Booked: a table for two at 7pm."
-              ],
-              [
-                "user",
-                "Make it four."
-              ]
-            ],
-            "why": "This is it. Everything said so far is in the request, so the model can change the booking to four."
-          }
-        ]
-      },
       "hints": [
         "Compare the two request payloads, rather than the model names.",
         "A fact can only be grounded in the conversation if that fact reaches the request."
@@ -574,55 +524,6 @@
           "href": "https://docs.langchain.com/oss/python/langchain/agents"
         }
       ],
-      "debug": {
-        "type": "cards",
-        "mode": "order",
-        "prompt": "A run reads one file before it answers. Drag its steps into order.",
-        "cards": [
-          {
-            "id": "run",
-            "role": "app",
-            "text": "runs that tool call",
-            "answer": 3,
-            "why": "A call can run only after the model has written it."
-          },
-          {
-            "id": "final",
-            "role": "assistant",
-            "text": "replies without a tool call",
-            "answer": 5,
-            "why": "The model can answer only after the file’s text has been sent to it."
-          },
-          {
-            "id": "ask",
-            "role": "app",
-            "text": "sends a request",
-            "answer": 1,
-            "why": "A run starts with a request."
-          },
-          {
-            "id": "again",
-            "role": "app",
-            "text": "sends a request again, result included",
-            "answer": 4,
-            "why": "The file’s text reaches the model only in another request."
-          },
-          {
-            "id": "call",
-            "role": "assistant",
-            "text": "replies with a tool call",
-            "answer": 2,
-            "why": "The first reply asks for the file."
-          },
-          {
-            "id": "return",
-            "role": "app",
-            "text": "returns that reply as an answer",
-            "answer": 6,
-            "why": "The run ends when a reply has no tool call."
-          }
-        ]
-      },
       "hints": [
         "Count model nodes in the trace, not tool nodes.",
         "The runtime checks the last-turn limit before executing the tool calls in that response."
@@ -817,23 +718,23 @@
         "intro": "The scripted model answers in prose, then with population as text, then as a number. Change the schema's type for population to see which answer is published.",
         "action": "Validate answers"
       },
-      "takeaway": "**Structured output** is an answer that matches your schema. With **constrained decoding** the model cannot write anything else. Without it, the answer comes as a **tool call** that the runtime checks.",
+      "takeaway": "A **schema** defines the answer’s fields, types and constraints. **Constrained decoding** filters tokens before sampling. The same schema can define **tool parameters**; strict tool calling constrains their generation too.",
       "concepts": [
         {
-          "title": "JSON mode",
-          "text": "Constrains the syntax only: the answer is valid JSON, with any fields."
+          "title": "JSON and schema",
+          "text": "Valid JSON can still have missing fields or the wrong types. The schema defines which structure is accepted."
         },
         {
-          "title": "Strict schema",
-          "text": "Constrains the fields and their types as well. Codex sends its schema this way and does not check the answer again."
+          "title": "Constrained decoding",
+          "text": "The provider filters invalid next-token candidates using the schema and the text generated so far."
         },
         {
           "title": "A tool for the answer",
-          "text": "Claude Code adds a tool whose parameters are the schema. Wrong arguments come back as an error, and the model calls again, up to five times."
+          "text": "Answer fields become tool parameters. With strict tool calling, the provider constrains their generation; the harness validates and takes the arguments as the answer."
         },
         {
           "title": "Form, not truth",
-          "text": "Both fix only the form. A number can fit the schema and still be wrong."
+          "text": "A schema checks the structure; the harness must still verify the contents against the source data."
         }
       ],
       "code": "schema = {\"type\": \"object\", \"properties\": {\n    \"country\": {\"type\": \"string\"},\n    \"population\": {\"type\": \"number\"},\n}, \"required\": [\"country\", \"population\"], \"additionalProperties\": False}\nresult = agent.run(\"Return France's population as a JSON object.\", output_schema=schema, max_turns=3)\nprint(result.output)",
@@ -849,7 +750,7 @@
         },
         {
           "source": "Claude Agent SDK",
-          "title": "Claude Agent SDK: the answer as a tool call",
+          "title": "Claude Agent SDK: structured output support",
           "note": "Get structured output from agents",
           "href": "https://code.claude.com/docs/en/agent-sdk/structured-outputs"
         },
@@ -873,13 +774,12 @@
     },
     {
       "id": "sessions",
-      "unit": "Sessions",
       "group": "sessions",
-      "title": "Session storage",
-      "short": "Session storage",
-      "summary": "Keep a conversation after the process that held it has ended.",
-      "minutes": 6,
-      "scenario": "You ask the agent to compute 2 + 3, then to add 3 to that. Later you close the app, open it again and say ‘Double it.’",
+      "title": "Sessions",
+      "short": "Sessions",
+      "summary": "Keep a conversation and continue a run across a restart.",
+      "minutes": 8,
+      "scenario": "The harness saves a report and records the tool result. The app closes before the final reply.",
       "predict": {
         "type": "marks",
         "prompt": "Which later runs can still answer?",
@@ -954,142 +854,28 @@
         "intro": "Run the same three requests with no session, with a session that is never saved, and with one saved to a file. Inspect what each request carries.",
         "action": "Run all three"
       },
-      "takeaway": "In **memory**, a conversation ends with its process. In **storage**, the session outlives the process: a new one reads it back **by its id** and adds its own messages.",
+      "takeaway": "The **harness** adds completed replies and tool exchanges to **Context**, then saves them to **Session**. Resume loads Session back into Context.",
       "concepts": [
         {
-          "title": "Many conversations",
-          "text": "One store holds many sessions. They can be listed, and any of them continued by its id."
+          "title": "Completed tool calls",
+          "text": "The call and its result are saved together. Resume uses the recorded result instead of repeating the call."
+        },
+        {
+          "title": "Report and Session",
+          "text": "Saving a report changes the file. Saving the tool result records what happened."
         }
       ],
-      "code": "session = SQLiteSession(\"chat.db\", \"chat-1\")\nagent.run(\"Compute 2 + 3.\", session=session)\nagent.run(\"Add 3 to that.\", session=session)\n# A new process starts.\nsession = SQLiteSession(\"chat.db\", \"chat-1\")\nagent.run(\"Double it.\", session=session)",
+      "code": "with SQLiteSession(\"sessions.db\", \"project-a\") as session:\n    try:\n        agent.run(\"Save the report.\", session=session)\n    except APIError:\n        pass\n# Restart the app and open the same session id.\nwith SQLiteSession(\"sessions.db\", \"project-a\") as session:\n    result = agent.resume(session)",
       "source": "agent/context/session.py",
       "doc": "docs/phase4-context.html",
       "example": "uv run python -m examples.06_session --offline",
       "reading": [
-        {
-          "source": "Pi",
-          "title": "Pi: sessions stored as a tree",
-          "note": "Session file format",
-          "href": "https://github.com/earendil-works/pi/blob/1f6f319bb28992a40b99c147fffb23b65a23129d/packages/coding-agent/docs/session-format.md"
-        },
-        {
-          "source": "DeepSeek Harness",
-          "title": "DeepSeek Harness: history derived from an event log",
-          "note": "Sessions",
-          "href": "https://github.com/deepseek-ai/deepseek-harness/blob/39163dd30f703a79079e2d2446545cff3c453738/docs/subsystems/session.md"
-        },
         {
           "source": "Claude Agent SDK",
           "title": "Claude Agent SDK: continue, resume or fork",
           "note": "Work with sessions",
           "href": "https://code.claude.com/docs/en/agent-sdk/sessions"
-        }
-      ],
-      "hints": [
-        "Ask of each run: where could it read the earlier messages from?",
-        "A session in the process and a session in a file end at different times."
-      ],
-      "path": "core",
-      "prerequisites": [
-        "loop"
-      ],
-      "project": "Reopen yesterday’s report conversation and continue it.",
-      "referenceLabel": "Phase 4 · Context and sessions"
-    },
-    {
-      "id": "resume",
-      "parent": "sessions",
-      "group": "sessions",
-      "title": "Session resume",
-      "short": "Session resume",
-      "summary": "Continue a run after a crash, from what the session recorded.",
-      "minutes": 7,
-      "scenario": "A tool appended a line to a file. Its result entered the session, then the process stopped before the next model answer.",
-      "predict": {
-        "type": "marks",
-        "style": "lifetime",
-        "prompt": "What is still there after the restart?",
-        "instructions": "append_line wrote 'order #41' to orders.txt and its completed batch reached the session. Then the process was killed, before any save(). For each backend, mark what is still there after a restart.",
-        "figure": "After the restart, what is still there?",
-        "event": "process exits · restart",
-        "columns": [
-          {
-            "id": "json",
-            "label": "JSONSession · no save()",
-            "condition": {
-              "backend": "json",
-              "save": false
-            }
-          },
-          {
-            "id": "sqlite",
-            "label": "SQLiteSession",
-            "condition": {
-              "backend": "sqlite"
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "file",
-            "label": "The line in orders.txt",
-            "begin": 12,
-            "options": [
-              "there",
-              "gone"
-            ]
-          },
-          {
-            "id": "memory",
-            "label": "The batch held by the process",
-            "begin": 36,
-            "options": [
-              "there",
-              "gone"
-            ]
-          },
-          {
-            "id": "disk",
-            "label": "The batch on disk",
-            "begin": null,
-            "options": [
-              "there",
-              "gone"
-            ]
-          }
-        ],
-        "answer": {
-          "json": {
-            "file": "there",
-            "memory": "gone",
-            "disk": "gone"
-          },
-          "sqlite": {
-            "file": "there",
-            "memory": "gone",
-            "disk": "there"
-          }
         },
-        "feedback": {
-          "right": "The file outlives the process, what the process held does not, and only a durable batch lets resume() see that the call completed.",
-          "file=gone": "A session cannot undo the outside world. The append already happened, so orders.txt keeps the line.",
-          "memory=there": "What a process holds ends with it. Nothing held only there comes back after a restart.",
-          "disk=there@json": "JSONSession writes to disk only when you call save(path). Without it, nothing new reaches the file.",
-          "disk=gone@sqlite": "SQLiteSession commits each completed batch inside add_items(), before the next request, so the batch was on disk before the exit."
-        }
-      },
-      "lab": {
-        "title": "Crash between a tool and the next answer",
-        "intro": "Compare SQLite’s per-batch commit with JSON snapshots, then choose whether a JSON snapshot was explicitly saved. The external file survives either way.",
-        "action": "Simulate crash"
-      },
-      "takeaway": "A tool’s **effect** and the session’s **record** of it are two things. After a crash, a new process **continues from the record** and **never runs a stored call again**.",
-      "concepts": [],
-      "code": "with SQLiteSession(\"sessions.db\", \"task-1\") as session:\n    try:\n        agent.run(\"Append the line.\", session=session)\n    except APIError:\n        pass\n    # A completed batch is already committed.\n    result = agent.resume(session)",
-      "source": "agent/context/session.py",
-      "doc": "docs/phase4-context.html",
-      "example": "uv run python -m examples.06_session --offline",
-      "reading": [
         {
           "source": "LangGraph",
           "title": "LangGraph: a checkpoint at every step",
@@ -1104,14 +890,14 @@
         }
       ],
       "hints": [
-        "Look at ‘external effect’ and ‘saved history’ separately.",
-        "A JSONSession is not a file until save() succeeds."
+        "Ask of each run: where could it read the earlier messages from?",
+        "A session in the process and a session in a file end at different times."
       ],
       "path": "core",
       "prerequisites": [
-        "sessions"
+        "loop"
       ],
-      "project": "Find what the conversation records if saving the report is interrupted.",
+      "project": "Reopen yesterday’s report conversation and continue from the saved work.",
       "referenceLabel": "Phase 4 · Context and sessions"
     },
     {
@@ -1157,7 +943,7 @@
       ],
       "path": "deep-dive",
       "prerequisites": [
-        "resume"
+        "sessions"
       ],
       "project": "Try a second way to summarise the report without losing the first.",
       "referenceLabel": "API reference · Context branches"
@@ -2312,7 +2098,7 @@
       "group": "multi-agent",
       "title": "Subagents",
       "short": "Subagents",
-      "summary": "Do more agents always finish sooner?",
+      "summary": "Give independent tasks to child agents and combine their results in the parent.",
       "minutes": 6,
       "scenario": "Worker A reads one source in 2 time units. Worker B reads another in 3. Comparing both results takes 2 more units.",
       "predict": {
@@ -2380,15 +2166,15 @@
         "intro": "Change the worker limit and inspect the timeline. Time units are illustrative; this experiment is a dependency schedule, not a performance benchmark.",
         "action": "Schedule work"
       },
-      "takeaway": "Parallelize independent work. Keep the dependencies explicit.",
+      "takeaway": "A **child agent** runs with its own task and Session. Parallel reads save time, and the parent still waits for every result the comparison needs.",
       "concepts": [
         {
-          "title": "A child is a separate run",
-          "text": "It has its own task and its own session, so the task must carry the context it needs."
+          "title": "Task Context",
+          "text": "Give each child the details it needs. Its Session starts without the parent’s conversation."
         },
         {
-          "title": "More agents, more coordination",
-          "text": "Children share tools and the parent’s approvals, and each one costs tokens. Work that depends on other work still waits."
+          "title": "Worker Limit",
+          "text": "A limit caps the number of children running at once. Extra workers help only when more independent work is ready."
         }
       ],
       "code": "team = Subagents([Subagent(\"research\", \"Read a source\", child)])\nparent = Agent(\n    tools=team.tools(),\n    inbox=team.finished,\n)\n# Spawn independent reads, wait for both, then compare.",
@@ -2431,7 +2217,7 @@
       "group": "multi-agent",
       "title": "Agent coordination",
       "short": "Agent coordination",
-      "summary": "Let several agents work on one result without overwriting each other.",
+      "summary": "Keep drafts separate and publish against the current report revision.",
       "minutes": 10,
       "scenario": "Ada published artifact revision 1. Bo has independent draft notes but tries to publish against revision 0. Compare rejection of that stale write with an explicit merge against the current revision.",
       "predict": {
@@ -2512,15 +2298,15 @@
         "intro": "Ada published artifact revision 1. Bo has independent draft notes but tries to publish against revision 0. Compare rejection of that stale write with an explicit merge against the current revision. The diagram shows which boundary changes the result.",
         "action": "Run the experiment"
       },
-      "takeaway": "Bind worker identity, isolate drafts and compare revisions when publishing shared results.",
+      "takeaway": "Each worker writes its own draft. The **Board** accepts a publication only when its starting revision matches the current report.",
       "concepts": [
         {
-          "title": "Identity comes with the tools",
-          "text": "Each worker’s tools already know who it is, so a model cannot claim to be another worker."
+          "title": "Worker Identity",
+          "text": "The Harness provides tools tied to each worker’s identity."
         },
         {
-          "title": "Publishing checks the revision",
-          "text": "A result based on an older revision is refused, and nothing is changed."
+          "title": "Revision Conflict",
+          "text": "The draft stays available after a refusal. Read the current report, merge the draft, and publish against that revision."
         }
       ],
       "code": "with Board(\"board.sqlite\", \"drafts\", [\"ada\", \"bo\"]) as board:\n    ada = Agent(tools=board.tools(\"ada\"))\n    bo = Agent(tools=board.tools(\"bo\"))\n# Claims and publications carry expected revisions.\n# A stale write must be inspected and merged explicitly.",
@@ -2565,7 +2351,7 @@
       "group": "long-horizon",
       "title": "Plans & verification",
       "short": "Plans & verification",
-      "summary": "Run a task as steps that depend on each other, and check each one.",
+      "summary": "Run a plan in dependency order and verify each result before using it.",
       "minutes": 10,
       "scenario": "Source A returns stale content while source B is valid. A comparison depends on both. Decide whether a successful handler return is enough, and what changes when A is revised.",
       "predict": {
@@ -2649,15 +2435,15 @@
         "intro": "Source A returns stale content while source B is valid. A comparison depends on both. Decide whether a successful handler return is enough, and what changes when A is revised. The diagram shows which boundary changes the result.",
         "action": "Run the experiment"
       },
-      "takeaway": "Verification releases dependencies; a revision invalidates only the affected subgraph.",
+      "takeaway": "A step can run once its **dependencies are verified**. Revising an input resets the steps that depend on it and preserves the rest.",
       "concepts": [
         {
-          "title": "Dependencies are explicit",
-          "text": "Each step names the steps it needs. A plan with an unknown step or a cycle is refused before anything runs."
+          "title": "Plan Validation",
+          "text": "The Harness checks that every named dependency exists and that following them cannot lead back to the same step."
         },
         {
-          "title": "Replanning has consequences",
-          "text": "Changing a step invalidates it and the steps after it. Verified work elsewhere is kept; effects already made are not undone."
+          "title": "Revision Scope",
+          "text": "A revision changes which steps must run again. External effects from earlier runs persist."
         }
       ],
       "code": "plan = Plan(steps, tools, verify=check_actual_result)\nagent = Agent(tools=plan.tools())\n# run_step requires verified prerequisites.\n# revise_step invalidates the step and its descendants.",
@@ -2701,7 +2487,7 @@
       "group": "long-horizon",
       "title": "Programmatic tools",
       "short": "Programmatic tools",
-      "summary": "Let the model write one short program that calls many tools.",
+      "summary": "Use one program to coordinate tool calls and return a compact result.",
       "minutes": 10,
       "scenario": "Read four members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables.",
       "predict": {
@@ -2784,19 +2570,15 @@
         "intro": "Read four members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables. The diagram shows which boundary changes the result.",
         "action": "Run the experiment"
       },
-      "takeaway": "Move explicit orchestration and data reduction into bounded code while retaining tool policy.",
+      "takeaway": "A **tool program** can read, filter and add data locally. The next model request receives the program’s result.",
       "concepts": [
         {
-          "title": "A small language, checked first",
-          "text": "The program is written in a small subset of Python and checked whole before any of it runs."
+          "title": "Tool Policy",
+          "text": "The Harness checks the program before running it. Each tool call inside still goes through hooks and approvals."
         },
         {
-          "title": "Each call inside is still checked",
-          "text": "A tool the program calls passes the same hooks and approval as any other call."
-        },
-        {
-          "title": "A program can stop halfway",
-          "text": "Budgets bound its work. If one runs out, the calls already made are not rolled back."
+          "title": "Call Budget",
+          "text": "A program can stop when it reaches its call limit. Earlier tool effects persist."
         }
       ],
       "code": "program = ProgramTools(read_tools, check=policy.check, max_calls=20)\nagent = Agent(tools=program.tools())\n# Model supplies a supported program that assigns result.\n# Only result and the call count return to model context.",
@@ -2840,7 +2622,7 @@
       "group": "long-horizon",
       "title": "Async tools",
       "short": "Async tools",
-      "summary": "Can the model keep working while a tool runs?",
+      "summary": "Let tools run while the model works, then deliver their results in a later request.",
       "minutes": 12,
       "scenario": "Read webpage.html, attendee.xls and style.txt. Summarize the page into a PDF, resolve contacts from the spreadsheet, then prepare the announcement. The three reads are independent; the final send needs the PDF, contacts and style.",
       "predict": {
@@ -2908,19 +2690,15 @@
         "intro": "Run the same dependency graph under sequential, batch-parallel, token-level research and turn-boundary execution. White blocks decode calls, colored blocks execute functions, hatching prefills results, and dashed regions are resource idle time. Adjust costs or swap the ready branches before comparing makespan.",
         "action": "Compare execution models"
       },
-      "takeaway": "Overlap needs independent resources; using a result still needs an explicit delivery boundary.",
+      "takeaway": "A background tool returns a **receipt** when it starts. The Harness delivers its finished result at the **start of a request**.",
       "concepts": [
         {
-          "title": "Finished is not yet seen",
-          "text": "A tool can finish while the model is busy. The model can use the result only once it arrives in a request."
+          "title": "Result Delivery",
+          "text": "A result that finishes during a model response waits for the next request. The current request already has its inputs."
         },
         {
-          "title": "A started task answers at once",
-          "text": "The call returns a task id right away, and the result arrives later as a notice."
-        },
-        {
-          "title": "Overlap has costs",
-          "text": "One model writes one thing at a time. Tools can overlap with it, but each extra request has its own overhead."
+          "title": "Concurrent Work",
+          "text": "Independent tools can overlap with each other and with model generation. The model still generates one response at a time."
         }
       ],
       "code": "with AsyncTools([read_html, read_xls, fetch_contacts]) as background:\n    agent = Agent(\n        tools=background.tools(),\n        inbox=background.finished,\n    )\n    result = agent.run(task)\n# Wrapped calls return receipts. Completions enter a later request.\n# wait_tasks waits for any result, never the entire active batch.",
@@ -2959,7 +2737,7 @@
       "group": "long-horizon",
       "title": "Durable execution",
       "short": "Durable execution",
-      "summary": "After a crash, decide which work may run again.",
+      "summary": "Use the run journal to decide what can continue after a crash.",
       "minutes": 12,
       "scenario": "Order #41 was committed by a backend. The worker dies before its result reaches the tool journal. Reopen the same database and decide which work may run again.",
       "predict": {
@@ -3041,19 +2819,15 @@
         "intro": "Choose where the worker dies, then recover it. Follow the journal, worker and backend lanes. Switch replay policy or remove backend deduplication to expose the gap between a saved task and a repeated external effect.",
         "action": "Crash and recover"
       },
-      "takeaway": "Persist intent, reuse checked results, and treat unfinished external effects as uncertain.",
+      "takeaway": "The **run journal** saves the call before execution and its result after it returns. Recovery reuses a saved result and treats an interrupted external effect as uncertain.",
       "concepts": [
         {
-          "title": "Write down, then act",
-          "text": "A call is recorded before it runs, and its result when it returns."
+          "title": "Replay Policy",
+          "text": "The Harness repeats an interrupted call only when that tool is declared safe to repeat."
         },
         {
-          "title": "The application says what may repeat",
-          "text": "An interrupted call runs again only if its tool was declared safe to repeat."
-        },
-        {
-          "title": "An id at each level",
-          "text": "One id recognises a repeated input, one a repeated call, and one lets the outside system refuse a repeated effect."
+          "title": "External Effects",
+          "text": "The order system and the journal save independently. An order can exist even when its tool result is missing."
         }
       ],
       "code": "with DurableSession(\"work.sqlite\", replay_safe=[\"record_order\"]) as session:\n    admitted = session.submit(\"job-41\", \"Record order #41.\")\n    if admitted[\"status\"] == \"pending\":\n        result = session.resume(agent, context=current_identity)\n# Reopen the same file after a crash and submit job-41 again.\n# The handler must reuse a backend-enforced operation_id.",
@@ -3087,7 +2861,7 @@
       ],
       "path": "deep-dive",
       "prerequisites": [
-        "resume",
+        "sessions",
         "capabilities"
       ],
       "project": "Inspect recorded intent and results before repeating an interrupted save.",
@@ -3098,7 +2872,7 @@
       "group": "long-horizon",
       "title": "Durable approvals",
       "short": "Durable approvals",
-      "summary": "Wait for a person’s decision, even across a restart.",
+      "summary": "Save a human decision across restarts and apply it to the exact call.",
       "minutes": 10,
       "scenario": "A protected order call is recorded, then the worker waits for a reviewer and restarts. Compare an approval of those exact arguments with a later proposal that changes them.",
       "predict": {
@@ -3179,19 +2953,15 @@
         "intro": "A protected order call is recorded, then the worker waits for a reviewer and restarts. Compare an approval of those exact arguments with a later proposal that changes them. The diagram shows which boundary changes the result.",
         "action": "Run the experiment"
       },
-      "takeaway": "Persist the pending decision and bind it to the exact operation it authorizes.",
+      "takeaway": "The **run journal** keeps pending requests and decisions across a restart. Each decision applies to the **exact call recorded with it**.",
       "concepts": [
         {
-          "title": "A pause is stored",
-          "text": "The waiting request survives a restart, and waiting uses up no attempt."
+          "title": "Pending Decision",
+          "text": "The Harness can pause for review without charging an execution attempt. The application records the reviewer’s decision."
         },
         {
-          "title": "The application answers",
-          "text": "The decision comes from the application, never from a tool the model can call."
-        },
-        {
-          "title": "An approval fits one call",
-          "text": "Today’s rules still apply after approval, and changed arguments need a new one."
+          "title": "Resume Check",
+          "text": "The Harness still applies its current tool policy before executing an approved call. Changed arguments need a fresh decision."
         }
       ],
       "code": "try:\n    session.resume(agent, approve=session.approve)\nexcept Paused:\n    pending = session.pending_approvals\n# Trusted host, possibly in a later process:\nsession.resolve(pending[0][\"id\"], approved=True, actor=\"reviewer\")\nsession.resume(agent, approve=session.approve)",
@@ -3236,7 +3006,7 @@
       "group": "evaluation",
       "title": "Evaluation",
       "short": "Evaluation",
-      "summary": "One answer worked. Is the agent reliable?",
+      "summary": "Run the same task in fresh Sessions and compare the outcomes.",
       "minutes": 6,
       "scenario": "An agent passes twice and fails once on the same task. Another test run never reached the model because its connection failed.",
       "predict": {
@@ -3307,15 +3077,15 @@
         "intro": "Adjust passed and failed scored trials. Connection errors remain separate. These are exact combinatorial estimates from the simulated outcomes, not a model benchmark.",
         "action": "Calculate evidence"
       },
-      "takeaway": "‘Can it succeed?’ and ‘Does it keep succeeding?’ are different questions.",
+      "takeaway": "A useful evaluation reports the **scored trials** and shows errors separately. At least one pass measures whether the agent can succeed. Repeated passes measure consistency.",
       "concepts": [
         {
-          "title": "Fix the task, repeat the trial",
-          "text": "The same task runs several times, each from a fresh session, and every outcome is recorded."
+          "title": "Scored Failures",
+          "text": "A checked wrong answer and an agent that runs out of turns both count as failures."
         },
         {
-          "title": "An error is not a failure",
-          "text": "A wrong answer counts against the agent. A failed connection is reported apart."
+          "title": "Unscored Errors",
+          "text": "A connection error leaves no answer to check. The report lists it outside the pass-rate denominator."
         }
       ],
       "code": "report = run_eval(\n    agent, load_tasks(\"evals/arithmetic.json\"),\n    trials=3, record=\"results.jsonl\",\n)\nprint(format_report(report))\n# Name the source, outcomes, coverage, and usage.",
@@ -3352,7 +3122,7 @@
       "group": "evaluation",
       "title": "Outcomes",
       "short": "Outcomes",
-      "summary": "Grade what actually happened, not what the answer says.",
+      "summary": "Check what the agent changed and use the run record to explain the outcome.",
       "minutes": 10,
       "scenario": "An agent returns the exact expected answer “Saved.”, but the backend has no file. Compare answer-only scoring with a grader that inspects the environment and the recorded trajectory.",
       "predict": {
@@ -3439,19 +3209,15 @@
         "intro": "An agent returns the exact expected answer “Saved.”, but the backend has no file. Compare answer-only scoring with a grader that inspects the environment and the recorded trajectory. The diagram shows which boundary changes the result.",
         "action": "Run the experiment"
       },
-      "takeaway": "Grade actual outcomes, retain trajectory evidence and keep resource measurements explicit.",
+      "takeaway": "Grade the **observed outcome**. A matching answer can pass its text check while a missing file still fails the trial.",
       "concepts": [
         {
-          "title": "Check the world, not the words",
-          "text": "After a trial the evaluation reads what actually changed, and grades that."
+          "title": "Execution Record",
+          "text": "The recorded tool result shows where the save failed, even when the final answer claims success."
         },
         {
-          "title": "Keep the evidence",
-          "text": "The run records which calls failed and a fingerprint of each request."
-        },
-        {
-          "title": "Count what was used",
-          "text": "A budget counts the tokens each request reports, and stops the run when they are spent."
+          "title": "Request Budget",
+          "text": "Before each request, the Harness checks reported use, the estimated next input and reserved output against the available budget."
         }
       ],
       "code": "agent = Agent(hooks=[Budget(5000, reserve_output=256), Trace()])\nreport = run_eval(agent, tasks, prepare=reset_world,\n    observe=read_backend_state, grade=check_actual_outcome)\n# Fixture runs validate the harness, not live model quality.",

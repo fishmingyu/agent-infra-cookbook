@@ -1,0 +1,192 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  ANSWER_TOOL, DECODING_FRAMES, DECODING_MOTION, REPORT, REPORT_REQUEST, REPORT_SCHEMA, TOOL_DEFINITION, TOOL_FRAMES,
+  TOOL_ERROR, TOOL_MOTION, TOOL_RETRY_REQUEST, answerTool, assistantToolMessage,
+  toolCallMarkup, toolDefinitionText, toolResponseText,
+  candidateTransition, frameDuration, reportProblem, requestParts, structuredOutputMarkup, visibleTokenChoices,
+} from "../book/learn/structured-output.mjs";
+
+const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-12, `${actual} != ${expected}`);
+
+test("the request's schema rejects wrong types, missing fields and extra fields in valid JSON", () => {
+  assert.equal(reportProblem(REPORT), null);
+  const validJSON = JSON.parse('{"title":"Travel report","total":"125"}');
+  assert.equal(reportProblem(validJSON), "total must be a number.");
+  assert.equal(reportProblem({ title: "Travel report" }), "total is required.");
+  assert.equal(reportProblem({ total: 125 }), "title is required.");
+  assert.equal(reportProblem({ ...REPORT, memo: "extra" }), "Extra fields are not allowed.");
+  assert.equal(reportProblem({ ...REPORT, total: NaN }), "total must be a number.");
+  assert.deepEqual(REPORT_REQUEST.response_format.json_schema.schema, REPORT_SCHEMA);
+  assert.equal(REPORT_REQUEST.response_format.json_schema.strict, true);
+  assert.deepEqual(JSON.parse(Object.values(requestParts()).join("\n")), REPORT_REQUEST);
+  assert.deepEqual(REPORT_SCHEMA.required, ["title", "total"]);
+  assert.equal(REPORT_SCHEMA.additionalProperties, false);
+});
+
+test("decoding starts empty, filters before sampling and appends only the selected token", () => {
+  assert.equal(DECODING_FRAMES[0].text, "");
+  assert.equal(DECODING_FRAMES[1].text, '{"title":"Travel report","total":');
+  for (const [index, frame] of DECODING_FRAMES.entries()) {
+    if (frame.selected !== null) {
+      const previous = DECODING_FRAMES[index - 1];
+      assert.equal(previous.phase, "filter");
+      assert.ok(frame.masked);
+      assert.ok(frame.candidates.find(candidate => candidate.token === frame.selected)?.filtered > 0);
+    }
+    if (frame.appended) {
+      const previous = DECODING_FRAMES[index - 1];
+      assert.equal(previous.selected, frame.appended);
+      assert.equal(frame.text, previous.text + frame.appended);
+    }
+  }
+  const complete = DECODING_FRAMES.at(-1);
+  assert.ok(complete.complete);
+  assert.deepEqual(JSON.parse(complete.text), REPORT);
+});
+
+test("filtering zeroes invalid probability and this example chooses the most likely allowed token", () => {
+  for (const frame of DECODING_FRAMES.filter(frame => frame.candidates.length)) {
+    near(frame.candidates.reduce((sum, item) => sum + item.probability, 0), 1);
+    near(frame.candidates.reduce((sum, item) => sum + item.filtered, 0), 1);
+    const allowedMass = frame.candidates.reduce((sum, item) => sum + (item.valid ? item.probability : 0), 0);
+    for (const item of frame.candidates)
+      near(item.filtered, item.valid ? item.probability / allowedMass : 0);
+  }
+  for (const frame of DECODING_FRAMES.filter(frame => frame.selected)) {
+    const chosen = frame.candidates.find(item => item.token === frame.selected);
+    assert.equal(chosen.filtered, Math.max(...frame.candidates.map(item => item.filtered)));
+  }
+});
+
+test("a brace cannot replace a missing number, but becomes valid once the number starts", () => {
+  const before = DECODING_FRAMES.find(frame => frame.phase === "filter");
+  const after = DECODING_FRAMES.find(frame => frame.phase === "filter" && frame.text.endsWith("1"));
+  assert.equal(before.candidates.find(item => item.token === "}").filtered, 0);
+  assert.ok(after.candidates.find(item => item.token === "}").filtered > 0);
+  for (const frame of DECODING_FRAMES.filter(frame => frame.candidates.length))
+    assert.ok(frame.candidates.filter(item => !item.valid).every(item => item.filtered === 0));
+});
+
+test("successive token sets vary their content and order, with time to read each replacement", () => {
+  const rounds = DECODING_FRAMES.filter(frame => frame.phase === "score");
+  const tokens = rounds.map(frame => frame.candidates.filter(item => !item.group).map(item => item.token));
+  assert.ok(new Set(tokens.flat()).size >= 7);
+  assert.notEqual(tokens[0].indexOf("}"), tokens[1].indexOf("}"));
+  assert.ok(tokens.some(tokens => tokens.includes(",")) && tokens.some(tokens => tokens.includes("]")));
+  assert.ok(DECODING_FRAMES.every(frame => frameDuration(frame) >= 2400));
+  for (const frame of rounds) assert.ok(frameDuration(frame) >= 3600);
+  assert.ok(frameDuration(DECODING_FRAMES[3]) >= 3600);
+});
+
+test("candidate contents reset only from the end of one token round to the start of the next", () => {
+  const { exit, gap, enter, typing, token, probabilityMove, probabilityReveal } = DECODING_MOTION;
+  assert.ok(exit >= 600 && gap >= 150 && enter >= 800);
+  assert.ok(typing < frameDuration(DECODING_FRAMES[1]));
+  assert.ok(probabilityMove >= 600 && probabilityMove < frameDuration(DECODING_FRAMES[3]));
+  assert.ok(probabilityReveal >= 400 && probabilityReveal < frameDuration(DECODING_FRAMES[3]));
+  for (const [index, frame] of DECODING_FRAMES.entries()) {
+    if (!index) continue;
+    const previous = DECODING_FRAMES[index - 1];
+    const transition = candidateTransition(frame, previous);
+    if (frame.phase === "score" && previous.phase === "append") {
+      assert.ok(transition);
+      assert.equal(transition.exit, exit);
+      assert.equal(transition.gap, gap);
+      assert.ok(transition.exit + transition.gap + transition.enter + 600 < frameDuration(frame));
+    } else assert.equal(transition, null);
+    if (frame.appended) assert.ok(token < frameDuration(frame));
+  }
+});
+
+test("choices begin in model-probability order and keep their positions throughout each token round", () => {
+  for (const frame of DECODING_FRAMES.filter(frame => frame.candidates.length)) {
+    const ordered = visibleTokenChoices(frame);
+    const values = ordered.map(item => item.probability);
+    assert.deepEqual(values, [...values].sort((a, b) => b - a));
+    assert.ok(ordered.every(item => !item.group));
+  }
+  let roundOrder;
+  for (const frame of DECODING_FRAMES.filter(frame => frame.candidates.length)) {
+    const order = visibleTokenChoices(frame).map(item => item.token);
+    if (frame.phase === "score") roundOrder = order;
+    else assert.deepEqual(order, roundOrder, "filtering and selection must not move the cards");
+  }
+  const rounds = DECODING_FRAMES.filter(frame => frame.phase === "score");
+  assert.equal(new Set(rounds.map(frame => visibleTokenChoices(frame)[0].probability)).size, rounds.length);
+  const braceFirst = rounds.find(frame => visibleTokenChoices(frame)[0].token === "}");
+  assert.ok(braceFirst);
+  const other = braceFirst.candidates.find(item => item.token === "0");
+  assert.ok(visibleTokenChoices(braceFirst)[0].probability > other.probability);
+});
+
+test("the generic output tool takes its schema from the caller and returns native tool-use objects", () => {
+  assert.deepEqual(ANSWER_TOOL.input_schema, REPORT_SCHEMA);
+  const contact = { type: "object", properties: { email: { type: "string" } }, required: ["email"] };
+  const tool = answerTool(contact);
+  assert.equal(tool.name, ANSWER_TOOL.name);
+  assert.equal(tool.name, "StructuredOutput");
+  assert.equal(tool.description, ANSWER_TOOL.description);
+  assert.deepEqual(tool.input_schema, contact);
+  assert.ok(!Object.hasOwn(tool.input_schema.properties, "total"));
+  assert.equal(ANSWER_TOOL.strict, false, "the failure example does not claim strict generation");
+  assert.deepEqual(JSON.parse(toolDefinitionText()), TOOL_DEFINITION);
+  const message = assistantToolMessage(REPORT);
+  assert.equal(message.role, "assistant");
+  const call = message.content[0];
+  assert.equal(call.type, "tool_use");
+  assert.equal(call.name, ANSWER_TOOL.name);
+  assert.deepEqual(call.input, REPORT);
+  for (const frame of TOOL_FRAMES) {
+    assert.deepEqual(JSON.parse(toolResponseText(frame)), frame.response);
+    assert.ok(!toolResponseText(frame).includes(String.fromCharCode(92)), "input is an object, not escaped JSON");
+  }
+});
+
+test("a bad input is marked, rejected and returned as a matching tool result before the model retries", () => {
+  assert.deepEqual(TOOL_FRAMES.map(frame => frame.phase), ["call", "inspect", "reject", "feedback", "retry", "accept"]);
+  const [call, inspect, rejected, feedback, retry, accepted] = TOOL_FRAMES;
+  const input = call.response.content[0].input;
+  assert.equal(reportProblem(input), rejected.error);
+  assert.ok(!toolCallMarkup(call).includes('<mark class="so-value-invalid">'));
+  assert.ok(toolCallMarkup(inspect).includes('<mark class="so-value-invalid">'));
+  assert.equal(feedback.feedback, TOOL_ERROR);
+  assert.equal(TOOL_ERROR.role, "user");
+  assert.equal(TOOL_ERROR.content[0].type, "tool_result");
+  assert.equal(TOOL_ERROR.content[0].tool_use_id, call.response.content[0].id);
+  assert.equal(TOOL_ERROR.content[0].content, rejected.error);
+  assert.equal(TOOL_ERROR.content[0].is_error, true);
+  assert.deepEqual(TOOL_RETRY_REQUEST.messages.slice(-2), [call.response, TOOL_ERROR]);
+  assert.equal(reportProblem(retry.response.content[0].input), null);
+  assert.notEqual(retry.response.content[0].id, call.response.content[0].id);
+  assert.ok(toolCallMarkup(retry).includes('<mark class="so-value-correct">'));
+  assert.ok(TOOL_FRAMES.slice(0, -1).every(frame => frame.accepted === null));
+  assert.deepEqual(accepted.accepted, accepted.response.content[0].input);
+  assert.ok(toolCallMarkup(rejected).includes('data-tool-check'));
+  assert.ok(!toolCallMarkup(rejected).includes('so-tool-result'), "validation stays between schema and response");
+});
+
+test("tool playback stays under ten seconds and does not inherit the slower decoding interval", () => {
+  assert.ok(TOOL_FRAMES.every(frame => frameDuration(frame) <= 2000));
+  for (const frame of TOOL_FRAMES.filter(frame => ["call", "retry"].includes(frame.phase)))
+    assert.ok(frameDuration(frame) >= TOOL_MOTION.typing + 400);
+  assert.ok(TOOL_FRAMES.reduce((total, frame) => total + frameDuration(frame), 0) <= 10000);
+});
+
+test("the page locates the schema in a request and keeps both mechanisms independently playable", () => {
+  const markup = structuredOutputMarkup().replace(/\s+/g, " ");
+  assert.equal((markup.match(/data-output-figure=/g) || []).length, 2);
+  assert.equal((markup.match(/data-output-play/g) || []).length, 2);
+  assert.ok(!/role="tab|data-tw-stage|\$\{|one model reply|vocabulary excerpt|alternative/i.test(markup));
+  assert.ok(!/tokenization simplified|Illustrative|More tokens|<table|See the full request/.test(markup));
+  assert.ok(markup.includes('class="so-request-focus"'));
+  assert.ok(markup.includes('aria-label="Other possible tokens"'));
+  assert.ok(!/data-output-token>\s*…/.test(markup));
+  assert.equal((markup.match(/class="so-stage-indicator"/g) || []).length, 1);
+  assert.ok(markup.includes('class="so-generated-text"'));
+  assert.ok(markup.includes("<del"), "filtering preserves the old probability beside the replacement");
+  for (const text of ["JSON Schema", "An answer with a defined shape", "response_format",
+    "message.content", "before sampling", "outside the harness", "input_schema",
+    "Assistant tool call", "StructuredOutput", "In this cookbook", "source data"])
+    assert.ok(markup.includes(text), text);
+});

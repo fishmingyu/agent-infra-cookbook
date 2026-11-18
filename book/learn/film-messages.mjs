@@ -112,7 +112,7 @@ function messagesFilm({ history = true } = {}) {
 }
 
 export const film = {
-  title: "What the model sees of a chat",
+  title: "What the Model Sees of a Chat",
   subtitle: "Tell it your name, then ask for it in the next request",
   source: "agent/model/client.py",
   bars: [

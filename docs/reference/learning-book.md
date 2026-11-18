@@ -17,7 +17,7 @@ while both columns scroll together. Narrow screens keep the stacked page flow.
 Sending preserves the selected view so streaming
 can be observed from its first event. Starting a request with Send immediately
 marks this introduction complete, even if the request later fails. The Next link
-only navigates. The introduction counts once toward the 17-lesson core route and
+only navigates. The introduction counts once toward the 16-lesson core route and
 27-lesson full course, including when its completion was saved by an earlier
 version. Its completion immediately updates the sidebar counter and progress bar;
 continuing preserves existing lesson ids and saved completions. Its pure request builder and response projection
@@ -254,7 +254,7 @@ preview between turns and replaces the system segment in place. With
 | [scheduler_learning.py](../../scripts/scheduler_learning.py) | Eight executable scheduling conditions and 23 canonical projected checkpoints |
 | [engineering.mjs](../../book/learn/engineering.mjs) | Authored architecture, sequence, pipeline, lifetime, dependency, state and evidence figures; component shapes, wrapped text, wire labels, the generated legend and the layout geometry the tests check |
 | [scenes.mjs](../../book/learn/scenes.mjs) | Simulation-derived state, mechanism walkthroughs and component inspection |
-| [films.mjs](../../book/learn/films.mjs) | The film of every question, by lesson id, and `events()`, which lists a film's events in order. Tools, Streaming, Structured output, Session storage, Session resume, Context compaction, Hooks, MCP client, Approval & sandbox and Permissions still register a film, but their pages show a walkthrough, the replay or a flow figure instead; the registered film is also what gives those pages the film layout |
+| [films.mjs](../../book/learn/films.mjs) | The film of every question, by lesson id, and `events()`, which lists a film's events in order. Tools, Streaming, Structured output, Sessions, Context compaction, Hooks, MCP client, Approval & sandbox and Permissions still register a film, but their pages show a walkthrough, independent animations, the replay or a flow figure instead; `hasFlow` also selects that single-page layout |
 | [film-kit.mjs](../../book/learn/film-kit.mjs) | The actors and the recorder a film is written with: each event keeps the bars and counter as they stand after it, a `loop` event is marked as one of the app's grey rows, and the chips of you and the model read `user` and `assistant` |
 | `film-<id>.mjs` | One question's film: its scenario as phases of events, the code sketch they point at, its bars and its one setting |
 | [highlight.mjs](../../book/learn/highlight.mjs) | The one rule that colours code: `highlightJSON` and `highlightPython` mark keys, strings, numbers and literals, keywords, defined names and comments with `syntax-*` classes. Every lesson, film and panel calls it |
@@ -263,7 +263,11 @@ preview between turns and replaces the system segment in place. With
 | [scenes.css](../../book/learn/scenes.css) | Figure presentation and the `--fig-*` theme colours, preserved topology, expansion and inspection controls |
 | [player.css](../../book/learn/player.css) | The film player: its fixed box, actor colours, bars and the phone layout |
 | `tools-walkthrough.mjs`, `tools-walkthrough.css` | The Tools lesson's four stages, scripted read_file fixture, paired code/message panes, scoped type styles and the mark that matching names share; the app releases playback when leaving the lesson. The stylesheet holds the frame both walkthroughs share (`.walkthrough`, `tw-*`) |
-| `flow.mjs` | The flow figures, by lesson id (Structured output, Session storage, Session resume, Branches, Context compaction, Hooks, MCP client, Approval & sandbox, Permissions): the parts, lanes and gates of the stage, the things that travel it, and per stage the frames that move, change or hide them. A lane may name the x it starts and ends at, a part may list the tools or the text it holds, and a stage with no gate is numbered by its place. A stage may fade a part it does without (`off`) or leave one out (`hide`), a frame may do either too, a lane may be a `plain` line, a part may be an outline around others (`frame`), a bare name (`bare`) or a window, a disk or a file (`kind`), a lane with `x` runs down, and a frame may `set` sizes on a thing, which the compaction figure's bars are drawn from. `flowState` gives every thing's place after a frame, which the tests read. A lesson listed here shows its figure in the film's place; the styles are in `tools-walkthrough.css` with the shared frame |
+| `marks.mjs`, `lucide-LICENSE.txt` | A mark for each part of the runtime, by the part's id on the home map, and `mark()`, which draws one at a size. The drawings are icons of Lucide 1.74.0, unchanged, under the ISC licence in the second file. The home map draws a part's mark before its name; an outside system has none |
+| `flow.mjs` | The flow figures, by lesson id (Sessions, Branches, Context compaction, Hooks, MCP client, Approval & sandbox, Permissions): the parts, lanes and gates of the stage, the things that travel it, and per stage the frames that move, change or hide them. A lane may name the x it starts and ends at, a part may list the tools or the text it holds, and a stage with no gate is numbered by its place. A stage may fade a part it does without (`off`) or leave one out (`hide`), a frame may do either too, a lane may be a `plain` line, a part may be an outline around others (`frame`), a bare name (`bare`) or a window, a disk or a file (`kind`), a lane with `x` runs down, and a frame may `set` sizes on a thing, which the compaction figure's bars are drawn from. `flowState` gives every thing's place after a frame, which the tests read. Sessions pairs a high-level Harness diagram with Context and Session detail. Source messages first enter Context; a later copy starts at those Context rows and lands in Session. Model and Tools origins stay explicit, with solid active links and filled message highlights. Its chapter controls are Save results, App closes and Resume; pausing or seeking updates both views. A lesson listed here shows its figure in the film's place; the styles are in `tools-walkthrough.css` with the shared frame |
+| `structured-output.mjs`, `structured-output.css` | Structured output highlights a schema inside compact request JSON beside the resulting answer. Two independent animations show probability replacement, changing token sets, filtering and token movement during provider generation,  then complete tool-definition/assistant-message JSON, field-level validation failure, a matching tool-error message and a corrected call. Each keeps its scene elements mounted and has playback and seek controls, resumable pauses and fixed caption space; `tests/book_output.test.mjs` checks normalization, token legality, the example’s most-probable selection, pacing and schema reuse, error-message continuity and the faster tool sequence. The older output flow remains registered but is not rendered by the lesson. |
+| `timeline.mjs` | Shared progress-bar template: per-lesson frame intervals, chapter/frame coordinates, accessible previous/next-frame buttons, equal stage spacing, small key marks and vertical resize-aware guides to numbered stage labels. Track coordinates map to actual frames independently of frame counts. `flow.mjs` supplies each lesson's frames; Sessions uses 1800ms instead of the 900ms default. |
+| `session-layouts.mjs`, `session-layout-demos.css` | The independent [Session layout comparison](../../book/learn/session-layout-demos.html) offers an overview with magnified detail and a single expanded view. The optional Sessions `layout` argument on `flowMarkup`, `flowState` and `mountFlow` changes geometry while preserving the authored frames and commit order; the course defaults to overview A with dashed magnification guides. Both views place a Report file entry inside an external File System; the expanded view uses a cylinder for Session. Switching views preserves the current frame and pauses playback. |
 | `stream-replay.mjs`, `stream-replay.css` | The Streaming lesson's panel: the first lesson's response views, answered by the scripted model at a slower pace, chunk by chunk with the answer assembled so far beside the raw lines and stream events. `replay()` and `answer()` are what its offline tests read; nothing is sent |
 | [app.mjs](../../book/learn/app.mjs) | Routes, accessible controls, experiment playback, feedback, notes, local progress and search |
 | [styles.css](../../book/learn/styles.css) | Responsive workbench layout, focus and reduced-motion presentation, and the colours of the `syntax-*` classes for the course and the reference |
@@ -336,7 +340,7 @@ command and an optional end-of-lesson review (`debug`). A lesson listed in `flow
 scenario, the prediction, the experiment, the hints and the sketch: its page is the figure, the idea to keep
 and the readings. Branches is the one such lesson.
 
-Eight groups own the teaching order, a `label`, an optional guiding `question` shown in its place, a project `milestone`
+Eight groups own the teaching order, a `label` that is a noun phrase (the home page, the sidebar and the table of contents all show it), a project `milestone`
 and a design `checkpoint`. Lessons occur in contiguous groups and their array
 order defines question numbers. A lesson with a `parent` is a part of that
 lesson and follows it directly; the parent names the unit in `unit`. The unit
@@ -378,11 +382,8 @@ A debugging trace has a `prompt`, an optional `context` line, `lines` of `source
 and `why`, and the zero-based `answer`. Exactly one line, the answer, explains
 itself starting "This is it"; every other line says why it is fine or a symptom.
 
-A lesson without `debug` ends with a button that marks it complete; nothing is graded. Two
-lessons have a review, Message history (`choice`) and The agent loop (`cards`, `order`), and
-neither is a trace: the trace form above, the `group` mode and the `assemble` type stay in
-the code, unused. A review uses an example the lesson has not shown and adds no
-new fact.
+A lesson without `debug` ends with a button that marks it complete; nothing is graded. No
+lesson has a review at present: the forms described here stay in the code, unused.
 
 A review with `type: "cards"` hands the reader cards to arrange. With `mode: "group"` each card
 goes under one of the `groups` (an `id` and a `label`), and a card's `answer` is a group id.
@@ -449,10 +450,11 @@ rules for new work. A first run still grows the page once, below the figure,
 since the result it reveals has no earlier size to hold.
 
 The home page selects `core` (the default) or `full`. Resume and completion links
-follow that route. Progress counts only its members, while all 27 questions stay
+follow that route. Progress counts only its members, while all 26 questions stay
 visible and directly accessible. A core-route completion can switch to the full
-course. Reordering lessons keeps ids and saved completions intact. Two lessons changed id (`sessions`
-to `resume`, `context` to `hooks`); `migrateProgress` in `learning-path.mjs` renames them once in saved progress. Resetting
+course. Reordering lessons keeps ids and saved completions intact. Session storage and resume now share `sessions`; old `resume` links redirect there.
+`migrateProgress` in `learning-path.mjs` merges either completion and preserves both sets of notes.
+It also migrates the earlier `context` id to `hooks`, once per saved progress version. Resetting
 progress keeps the selected route.
 
 `simulate(id, settings, memory)` returns observations, outcome text and metrics.

@@ -211,24 +211,33 @@ in the configuration column. Status uses text as well as semantic colour.
   `danger`. A flow figure names parts and shows payloads, with no code and no sentences in it. A part a stage
   does without is dashed and faded. Where size is the subject, messages are a bar drawn to scale in the role
   colours, with a name on a segment that has room for one and under it otherwise.
+  Play is the figure's primary action. Figures refit when their available width changes, and reduced motion
+  removes their transitions. Messages hidden in a frame are also hidden from assistive technology.
+  Stage tabs use short action or topic labels. A second line is optional and names an operation in a few words;
+  it does not narrate the animation or state its conclusion.
 - **The idea to keep:** a section heading (`lg`), the idea as one paragraph of reading text, then its notes as
   rows of two columns: a short name (`sm`, 600) and one line beside it (`sm`, `muted`), with a rule and the same
-  padding above and below every row. Notes are never stacked paragraphs.
+  padding above and below every row. Both lesson forms use the same renderer. Role examples inside a
+  note inherit its small text size; links keep the book's accent and underline. Notes are never stacked paragraphs.
 - **Go deeper:** two lists, "In this book" and "In other agents". An entry is a linked title (`body`, 600) and one
   line under it (`sm`, `muted`). A page from another agent starts with that agent's mark, drawn in the text colour.
-- **Reviews:** cards the reader arranges, under "Check yourself". A card is marked only after Check: `ok` or
-  `danger` on its number or its reason, never on the whole card. The reason sits under the card it belongs to.
-  A step to put in order is a role chip and what that role does, with no other subject. It is dragged by its
-  grip, or with a mouse by the whole row, and its two buttons move it without a pointer; while it is dragged it
-  is `accent-pale` with an `accent` outline, never a shadow.
+- **The home map:** the one figure that colours its parts. A colour says what a part does in a run, and the key
+  under the map names the four: the loop and more loops (Loop in `accent-pale` with an `accent` outline,
+  Multi-Agent in a paler `actor-model`), the conversation's data (`actor-session`: Context, Session, Memory), the
+  parts that reach an outside system (`actor-tool`: Model Client, Tools, MCP Client, Sandbox), and what the
+  application supplies (`actor-you`: Interface, Hooks). A coloured part has the colour's mark, a pale ground and a
+  soft outline. Outside systems are white on the `sunken` ground, with `muted` names. Each part has a Lucide mark
+  before its name and no line under it. The regions are named on the map, so the key lists lines, storage and a
+  lesson's tab on one row and the four colours on the next, with no rule above. Every key is a short noun in
+  lower case (agent loop, call, reply, storage, lesson; control, conversation, outside access, your code), and the
+  keys stand on five equal columns, so the second row lines up under the first.
 - **Figures:** see "Figures belong to the page" in [the teaching design](docs/learning-design.md). Their colours read
   `--fig-*` in `scenes.css`, which map onto these tokens, and fall back to the light values in an exported SVG.
 
 ## Films
 
 A film shows one run as it happens, so a reader sees the mechanism instead of reading about it. It is the first thing
-under a question's title, and a lesson that has one is a single page: the film, the idea to keep and, in the four
-lessons that have one, a review. Where a lesson is about what one part does to what passes it, a flow figure
+under a question's title, and a lesson that has one is a single page: the film, the idea to keep and the button that marks it complete. Where a lesson is about what one part does to what passes it, a flow figure
 takes the film's place.
 
 - **One fixed box.** The player has one height per film, so playing, stepping, changing a setting or clicking an event
@@ -288,7 +297,7 @@ SVG fallbacks, instead of its former Inter/system stack.
 
 ## Do's and Don'ts
 
-- Do let a heading state the point in sentence case.
+- Do let a heading state the point in sentence case. A figure's title is the exception: it is set in title case.
 - Don't put a tiny tracked or uppercase label above a heading. Delete it, or make it the heading.
 - Don't number sections unless the order is information the reader needs.
 - Don't use a serif display face, italic accent words, gradient text, glass or blur, or a cream ground.
@@ -296,3 +305,72 @@ SVG fallbacks, instead of its former Inter/system stack.
 - Don't use a Unicode glyph or emoji as an icon. Use a drawn icon, or plain words.
 - Don't lift a control on hover or fade content in by moving it.
 - Don't define a colour outside `tokens.css`. Figure scripts only repeat the light values as export fallbacks.
+
+The Sessions figure uses the book's high-level vocabulary: Harness, Context,
+Session, Model and Tools. Code identifiers, database backends, filenames and
+write counters do not belong in the figure. Report appears as a file entry inside File System.
+Implementation details remain in the source and reference links.
+
+The Sessions overview places Agent Loop in the middle, Model above, Tools and the external File System
+on the left, and Context and Session on the right. Dashed magnification lines connect
+the two right-hand modules to their detail panels; detail Context sits slightly higher than its overview
+module. There is no App enclosure or separate heading above either half. Opposing paths have equal
+spacing within each pair. Inactive data links are gray and unlabeled; active links are solid blue and
+thicker. Do not use dashed highlights or moving dashes for data flow. Center the Session cylinder's label
+inside its body. File System is a compact gray resource region with a plain heading and a document row that appears only
+when the tool writes Report. It has no folder silhouette or magnifier icons.
+
+During playback, each active data lane draws a solid blue line progressively over its fine gray rail.
+One arrowhead stays attached to the growing line's leading tip; the rail's endpoint marker is removed
+while active. A shared progress value drives line length and tip position, following Motion's path-drawing
+pattern (https://motion.dev/examples/react-motion-path), with no animation dependency. The draw runs once
+per activation at the lesson's frame interval and holds at its destination. Pausing, leaving the viewport
+or hiding the tab freezes progress. Manual seeking and reduced motion show the complete line with one
+arrow at its end.
+
+The right view has equal Context and Session panels with 32px rows on a 36px
+pitch. Model and Tools messages appear in labeled source rows above Context.
+The completed call/result pair moves into Context first and settles before any
+copy is created. Saving copies those exact Context rows to Session; the copy's
+initial coordinates equal its source coordinates. Final replies follow the same
+source, Context, Session sequence. Resume copies Session into Context before the
+next request. New additions use the success fill, reads use the accent fill,
+and neither uses a row outline. One timeline drives matching highlights in both
+views, with uninterrupted playback, pause and seeking. Reduced motion preserves
+the step sequence without spatial transitions.
+
+Progress-bar lessons use the shared timeline template in `book/learn/timeline.mjs`.
+Each lesson supplies its frame interval; Sessions holds each frame for 1800ms,
+while the default is 900ms. Previous/next controls move one frame and pause
+playback, including across chapter boundaries. Each stage gets an equal portion of the track; frame
+counts and playback timing remain independent of that spacing. The stage's small track dot sits directly
+above its compact numbered label, joined by a vertical dashed guide. Do not repeat the number inside
+the track dot. Pointer seeking maps back to actual frames; arrow keys move one actual frame. Guides
+refit on resize. Active data paths in the diagram remain solid.
+
+Lessons 17–25 share the progress bar, role marks, type and semantic colors.
+Their diagrams take the shape of the mechanism: measured schedules, document
+revisions, dependencies, process boundaries, or trial evidence. Keep a fixed
+canvas through playback. Move a result from its real source to its destination
+and show acceptance or refusal where it happens. Pausing freezes that motion
+and the remainder of the frame's hold. Seeking and reduced motion show the
+settled state immediately. The full run trace sits under Go deeper.
+
+Context and Session records draw subtle 1px dividers centered exactly in the gaps between occupied
+message rows, matching the message width. Draw dividers in the same stage coordinate system as the
+messages, outside the panel's border box, and center the stroke itself so scaled border rounding cannot
+change the clearance above and below. New entries settle before their
+green fill appears. The following settled frame clears that fill over 220ms; only then do neighboring
+dividers fade in together over 180ms. Retain divider nodes across frames so repainting does not restart
+their appearance. Copies at the source are not highlighted as new arrivals; only the destination is.
+Pending source messages and duplicate copies at the same row create no extra dividers. Empty future
+rows remain unruled. Reduced motion shows these states without transitions.
+
+The Session layout comparison retains the two explored layouts. The course uses overview A.
+The overview places Context and Session on the right of Agent Loop, with Tools and File System
+on the left; magnification guides associate each small Context/Session module with its detail panel.
+The expanded draft connects Agent Loop directly to the detail Context and draws Session as a storage
+cylinder, with no duplicate Context/Session modules. Both omit the panel headings and App enclosure.
+File System is a compact gray external-resource region; Report is a file entry that appears only at
+the tool's write step and persists through closure and resume. View switching retains the discrete
+frame; both drafts reuse the same message order, highlights and growing single-headed data paths.

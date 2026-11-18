@@ -110,7 +110,7 @@ export function toolsStep(index) {
 
 export function toolsWalkthroughMarkup() {
   return `<section class="walkthrough tools-walkthrough" aria-label="From a tool definition to a file read" tabindex="-1">
-    <header class="tw-head"><h2>From a tool definition to a file read</h2><span>Scripted walkthrough</span></header>
+    <header class="tw-head"><h2>From a Tool Definition to a File Read</h2><span>Scripted walkthrough</span></header>
     <nav class="tw-stages" aria-label="Tool call stages">${stages.map((stage, index) =>
       `<button type="button" data-tw-stage="${index}" aria-current="${index === savedStage ? "step" : "false"}"><span>${String(index + 1).padStart(2, "0")}</span>${stage.name}</button>`).join("")}</nav>
     <div class="tw-scene" aria-live="polite"></div>

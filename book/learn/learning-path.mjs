@@ -1,21 +1,27 @@
 // Lesson ids stay stable when the teaching order changes, preserving saved progress and links.
-// Two lessons did change id: what "sessions" taught is now "resume", and "context" is "hooks".
-const RENAMED = { sessions: "resume", context: "hooks" };
-export const PROGRESS_IDS = 2;
+// Session storage and resume now share one lesson; the earlier "context" lesson became "hooks".
+const RENAMED = { resume: "sessions", context: "hooks" };
+export const PROGRESS_IDS = 3;
 
 // Saved progress, with the ids of renamed lessons brought up to date. `ids` marks progress that is already
-// current, so a later completion of the new "sessions" lesson is not renamed in its turn.
+// current. Either former session lesson counts as a completion of their combined page.
 export function migrateProgress(progress) {
   if (progress.ids === PROGRESS_IDS) return progress;
   const rename = (id) => RENAMED[id] || id;
-  const renamed = (record) => Object.fromEntries(Object.entries(record).map(([id, value]) => [rename(id), value]));
+  const notes = {};
+  for (const [id, value] of Object.entries(progress.notes)) {
+    const key = rename(id);
+    notes[key] = notes[key] && value && notes[key] !== value ? `${notes[key]}\n\n${value}` : notes[key] || value;
+  }
+  const firstTry = {};
+  for (const [id, value] of Object.entries(progress.firstTry)) firstTry[rename(id)] ||= value;
   return {
     ...progress,
     ids: PROGRESS_IDS,
     completed: [...new Set(progress.completed.map(rename))],
     ...(progress.last ? { last: rename(progress.last) } : {}),
-    notes: renamed(progress.notes),
-    firstTry: renamed(progress.firstTry),
+    notes,
+    firstTry,
   };
 }
 

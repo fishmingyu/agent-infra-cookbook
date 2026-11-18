@@ -29,11 +29,11 @@ full reference remains a click away; it is not a prerequisite to the experiment.
 
 ## Eight stages, one report assistant
 
-The [learning routes](learning-path.md) organize 27 questions around eight concerns:
+The [learning routes](learning-path.md) organize 26 questions around eight concerns:
 the basic agent, sessions, context and memory, extending the agent, safety and permissions,
 multi-agent work, long-horizon tasks, and evaluation. The recommended core
-route has 17 lessons (the introduction and 16 questions); 11 optional deep
-dives complete the 28-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
+route has 16 lessons (the introduction and 15 questions); 11 optional deep
+dives complete the 27-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
 Prerequisites are suggestions rather than access gates.
 
 Use the same expense-report assistant to connect the stages. Each group names
@@ -73,20 +73,12 @@ the controls; the reading panel explains the current event and its key point.
    title and one line, the lesson's chapter, code and example in this book, and
    one to three pages from other agents. Such a page's title starts with the
    agent's mark and name and says, in a few words, what is worth reading there.
-4. **Review, where a good one exists.** A review asks the reader to put the
-   lesson's picture back together, on an example the page has not used. It
-   repeats no sentence of the lesson and brings in nothing the lesson did not
-   show. Two lessons have one, each in a different form: choose the request
-   an app should send (Message history), and drag the steps of a run into
-   order (The agent loop). A step is a role chip and what that role does.
-   Nothing is marked until the reader asks; then a misplaced piece says why,
-   and the reader corrects it in place. A lesson for which no such activity has been
-   found ends with a button that marks it complete. A review never asks the
-   reader to find a line in a log, and the page asks for no free text, because
+4. **Mark it complete.** A lesson ends with a button that marks it complete.
+   No lesson ends with a review, and the page asks for no free text, because
    it could not answer it.
 
-Nine lessons open with a flow figure instead of a film: Structured output,
-Session storage, Session resume, Branches, Context compaction, Hooks, MCP
+Seven lessons open with a flow figure instead of a film:
+Sessions, Branches, Context compaction, Hooks, MCP
 client, Approval & sandbox and Permissions. Each is about where a part stands and what it does to what
 passes it, which a list of events shows poorly. A flow figure has no setting to
 choose and no bars; it names parts, shows payloads, and carries no code and no
@@ -107,32 +99,88 @@ call that reads a web page passes, the page's text comes back to the loop, and
 the call that does what the page asks stops at the check; a call inside the
 permissions then passes it.
 
-The Structured output figure teaches two ways to make an answer fit a schema,
-one per stage, and each stage fades the other's part. In the first, the
-request carries the schema to the provider, where it stays beside the model:
-of two tokens the model could write next, the one that does not fit is
-stopped, and the answer that comes out fits. In the second there is no such
-constraint. The runtime adds a tool whose parameters are the schema, the
-model answers by calling it, a call with wrong arguments is stopped and an
-error goes back to the model, and the next call is taken. A tab of a figure
-says what happens in general words; it never uses the values of the example.
+Structured output introduces JSON Schema by showing the request directly.
+Compact, muted request context surrounds a larger, highlighted `schema` block;
+the corresponding JSON answer sits beside it. There is no separate user-message
+row, field table or full-request disclosure. Two independent figures follow,
+without mode tabs.
 
-The Session storage figure is two columns that play together, so the reader
-compares them at every moment. Each is a program drawn as a window with a
-title bar that says whether it is running, and under it the disk. The left
-program keeps the conversation in memory only and its disk stays empty; the
-right one also writes every message to a file, `chat.db`. Its tabs are three
-moments: a conversation; the programs stop, both windows empty and only the
-file is left; the programs start again, the right one has yesterday's
-messages back in its window, and the same follow-up gets a question on the
-left and the work on the right. The figure names things a reader has seen (a
-program, a disk, a file) before it names the runtime's parts, and its last
-frame is what each choice costs.
+Constrained decoding starts with empty output, generates `title`, then reaches
+`total`. The three labels describe calculating probabilities, filtering by
+schema, and choosing/appending a token. Candidate sets vary both token content
+and probability distributions between rounds. Choices begin each round sorted by
+model probability and keep their positions during filtering and selection.
+Only the transition from a completed token round to the next probability
+calculation resets the candidates. The three gray card shells stay mounted.
+Token and status labels fade out while the small state boxes become neutral;
+numbers and bars fall to zero. After a 160 ms empty interval, the next labels
+fade in and probabilities grow from zero. Exit lasts 650 ms and entry 900 ms.
+Initial candidates appear directly, with their probabilities growing from zero.
+Filtering keeps every card in place and changes only the small token box and
+status badge to green Allowed or red Blocked. Selection turns those boxes blue
+and makes the selected token bold. The large cards retain the neutral surface.
+The original probability moves from the right to the left and scales down over
+700 ms, retaining its typeface and font size. Its strike-through follows the
+movement; the filtered probability fades into the original right-hand position.
+An unboxed ellipsis indicates unshown choices rather than pretending to be a
+token. Selection changes the card's color without a character reveal. The
+appended character itself travels into the generated text, without a boxed
+duplicate. One stepped text width reveals the initial prefix and advances its
+blinking cursor together. Later tokens advance the cursor when they arrive.
+Captions emphasize the changed fact and render fields and tokens in monospace.
+Frames last at least 2.4 seconds; scoring and filtering stay for 3.6 seconds.
+Seeking and reduced motion update directly. The prose locates decoding inside
+provider generation, outside the harness. This example chooses the most
+probable allowed token to keep the focus on schema enforcement.
 
-Session storage and Session resume are the two parts of one unit. The Session resume figure adds the tools and
-a file outside the process: a tool call changes the file, and the call and its
-result are stored as one batch; the process ends, and a new one sends the
-record to the model and gets the answer without visiting the tools again.
+Both figures retain their mounted scene elements across frames. One persistent
+blue indicator moves between decoding stages. Captions stack in one reserved
+grid slot so text changes do not move the controls. Pausing preserves scene
+animation positions and remaining frame time, while the cursor keeps blinking;
+seeking, width changes and reduced motion settle directly. Playback pauses
+when the figure leaves the viewport or the tab hides; its cursor stops blinking.
+
+The answer-tool figure follows [Claude Code's StructuredOutput mechanism](https://code.claude.com/docs/en/agent-sdk/structured-outputs#recognize-the-structuredoutput-tool-call).
+A generic factory keeps the tool name and purpose fixed and takes `input_schema`
+from the caller's output schema. The left pane shows that instantiated definition;
+the right shows a native Claude assistant `tool_use` block with an `input` object,
+without string-encoding the JSON. Both code panes use the small reading size.
+
+Validation sits between the panes. It highlights the mismatched value, rejects
+it, then returns a `tool_result` error linked by `tool_use_id`. The first call and
+correction type into the right pane over 1.3 seconds each. The correction marks
+only the changed value in green, with a compact old-to-new value comparison.
+Pausing freezes typing; seeking and reduced motion show the settled frame.
+Only validated input becomes the answer. This failure example explicitly uses
+`strict: false`; it does not imply strict generation emits invalid tool inputs.
+
+The six tool frames reach acceptance after 7.8 seconds, independently of the
+slower token-decoding figure. The accepted frame stays visible. The conclusion
+separates this comparison from cookbook's current implementation: its runtime
+sends `response_format`, validates the returned JSON and retries on mismatch.
+
+The Sessions figure pairs a harness diagram with Context and Session detail.
+Its vocabulary stays at the course's level; backend classes, API methods,
+database filenames and write counters remain in the reference. Report appears as a file entry inside an
+external File System. Agent Loop sits centrally, Model above it,
+Tools and File System to the left, Context and Session to the right. Dashed magnification guides link
+the two right-hand modules to their larger detail panels. The detail Context sits slightly higher than its
+overview module; neither half needs an extra heading or App enclosure. Opposing paths have equal
+spacing within their own channel. An active path is solid blue and thicker; only
+its label is visible.
+
+The scenario starts with a recorded user request. Model produces the tool call
+and Tools produces the result, in labeled source rows above Context. The complete
+exchange enters Context first. A later step copies those Context rows to Session;
+no new record originates between the lists or appears in both at once. The final
+reply follows the same sequence. These steps follow the ordinary runtime commit
+path, without a durable tool checkpoint. App closure clears Context while Session
+and the saved report remain. Resume loads Session into Context before asking the
+model to continue, without replaying the recorded call. One timeline synchronizes
+components, paths and messages in both views. Equal panels and row geometry keep
+the sequence stable; additions and reads use filled highlights, without outlines. The three stages occupy
+equal track lengths, with each dot vertically aligned to its compact numbered label. Playback retains
+its authored frame counts and 1800 ms interval; seeking and keyboard stepping use actual frames.
 
 The Branches figure has no runtime part in it. It draws the messages in
 storage as a tree and each session as an id standing at the last message it
@@ -163,8 +211,7 @@ A film is a teaching model, not a recording: its events come from
 `book/learn/film-<id>.mjs`, sizes are illustrative, and the tests pin each
 film to the contract its question teaches.
 
-Completion records a finished review or the reader's own mark, and where there
-is a review, whether the first try was right; neither is proof of mastery or a
+Completion records the reader's own mark; it is not proof of mastery or a
 real-model evaluation. Approximate reading times are guidance rather than
 measured outcomes. Every question remains accessible regardless of progress.
 
@@ -242,7 +289,7 @@ a warmer tint marks systems outside the process. Thin grey lines carry data or
 calls; dashed lines represent policy or notifications, dotted lines replies.
 Blue marks the selected component or observed path; red marks refusal or
 failure. The outline tells a component's kind: a rounded box for a runtime
-component, a filled box for an external system, a cylinder for stored state,
+component, a filled box for an external system, a cylinder for storage,
 cut corners for a check or policy gate, and a folded corner for a payload or
 record. A component shows its name, plus code or data only where the lesson
 needs it; monospace is reserved for code and data. Labels are plain text beside
@@ -274,6 +321,11 @@ identical architecture.
 
 ## The lessons
 
+Lessons 17–25 open with a short diagram played on the shared timeline. The
+schedule, dependency graph, or aligned outcomes show the lesson's decision
+and its consequence. Readers who want individual events, settings, and the
+implementation sketch can open the run trace under Go deeper.
+
 A lesson's title is its topic. The line under it is one sentence: what the part
 does, or a question about the topic itself. Neither names one example, which a
 reader could not place before the lesson and would take for the whole of it.
@@ -296,7 +348,7 @@ reader could not place before the lesson and would take for the whole of it.
 | Plans & verification | Verification releases dependencies; a revision invalidates only the affected subgraph |
 | Programmatic tools | Orchestration and data reduction move into bounded code that keeps tool policy |
 | Async tools | Resource overlap, batch barriers and result-delivery boundaries differ |
-| Session resume | Effects, in-memory records and durable batches have different lifetimes |
+| Sessions | Saved history survives a process and lets a run continue from its recorded result |
 | Approval & sandbox | User approval and process isolation are independent controls |
 | Permissions | Untrusted data is labeled; trusted identity and argument rules decide at execution |
 | Durable execution | Intent, attempts, external effects, saved results and safe replay have distinct commit boundaries |

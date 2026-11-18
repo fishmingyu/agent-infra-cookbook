@@ -20,6 +20,20 @@
   --fig-danger: var(--danger);
   --fig-danger-pale: var(--danger-pale);
   --fig-series-ink: var(--series-ink);
+  /* The home map colours a part by what it deals with: what you supply, the model, tools, storage. Each has the
+     actor's colour for its mark, a pale ground and a soft outline. */
+  --fig-you: var(--actor-you);
+  --fig-you-pale: color-mix(in srgb, var(--actor-you) 9%, var(--surface));
+  --fig-you-line: color-mix(in srgb, var(--actor-you) 45%, var(--surface));
+  --fig-model: var(--actor-model);
+  --fig-model-pale: color-mix(in srgb, var(--actor-model) 9%, var(--surface));
+  --fig-model-line: color-mix(in srgb, var(--actor-model) 45%, var(--surface));
+  --fig-tool: var(--actor-tool);
+  --fig-tool-pale: color-mix(in srgb, var(--actor-tool) 9%, var(--surface));
+  --fig-tool-line: color-mix(in srgb, var(--actor-tool) 45%, var(--surface));
+  --fig-store: var(--actor-session);
+  --fig-store-pale: color-mix(in srgb, var(--actor-session) 9%, var(--surface));
+  --fig-store-line: color-mix(in srgb, var(--actor-session) 45%, var(--surface));
 }
 .visual-scene {
   margin: 0 0 28px;
@@ -192,8 +206,8 @@
   margin-top: 8px;
 }
 .runtime-map .engineering-art {
-  min-width: 800px;
-  max-width: 840px;
+  min-width: 780px;
+  max-width: 824px;
   margin-inline: auto;
 }
 .runtime-map-caption {

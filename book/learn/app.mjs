@@ -17,6 +17,8 @@ import { hasFilm, mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountStreamReplay, streamReplayMarkup } from "./stream-replay.mjs";
 import { flowMarkup, hasFlow, mountFlow } from "./flow.mjs";
 import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
+import { mountStructuredOutput, structuredOutputMarkup } from "./structured-output.mjs";
+import { hasLessonDiagram, lessonDiagramMarkup, mountLessonDiagram } from "./lesson-diagrams.mjs";
 import { renderScene } from "./scenes.mjs";
 import {
   CONFIDENCE,
@@ -170,6 +172,10 @@ function linkSource(path) {
 
 function readRoute() {
   const match = location.hash.match(/^#\/lesson\/([a-z-]+)(?:\/(\d))?$/);
+  if (match?.[1] === "resume") {
+    history.replaceState(null, "", "#/lesson/sessions/0");
+    return { id: "sessions", step: 0 };
+  }
   if (match && coursePages().some((lesson) => lesson.id === match[1])) {
     return { id: match[1], step: Math.max(0, Math.min(3, Number(match[2] || 0))) };
   }
@@ -349,7 +355,7 @@ function home() {
             ? "Review this route"
             : completed || resume.id === progress.last
               ? "Continue your route"
-              : "Start with the first question"}
+              : "Start with the first lesson"}
           ${icon("arrow")}</a
         >
         <p class="hero-note">Begin with a live model request, then explore the simulated lessons. Live sending is optional.</p>
@@ -357,40 +363,26 @@ function home() {
       ${renderRuntimeMap(coursePages())}
     </section>
     <section class="how-it-works" aria-labelledby="how-title">
-      <h2 id="how-title">How each question works</h2>
+      <h2 id="how-title">How each lesson works</h2>
       <ol class="method-steps">
         ${[
-          ["Watch", "Play one run, event by event, beside the code that does each step."],
-          ["Change it", "Flip the one condition the question is about and watch the outcome change."],
-          ["Apply", "Find the first line that breaks a contract in a new trace."],
+          ["Watch", "Step through a figure or a film of one run."],
+          ["Keep the idea", "Each lesson leaves one idea, stated in a sentence or two."],
+          ["Go deeper", "Run the example, or read how other agents handle the same thing."],
         ]
           .map(([name, detail], i) => html`<li><b>${i + 1}</b><strong>${name}</strong><span>${detail}</span></li>`)
           .join("")}
       </ol>
       <p class="project-line">
-        One report assistant runs through the eight stages: it reads expenses, prepares a draft, requests approval and
-        verifies the saved result. Each lab isolates one mechanism; each stage asks how it applies to
-        the assistant.
         <a href="docs/learning-path.html">Routes and reference map ${icon("arrow")}</a>
       </p>
-    </section>
-    <section class="labs-section" aria-labelledby="labs-title">
-      <h2 id="labs-title">Standalone labs</h2>
-      <ul class="lab-list">
-        ${EXPERIMENTS.map(
-          ([page, name, question]) =>
-            html`<li>
-              <a href="learn/${page}.html"><strong>${name}</strong><span>${question}</span></a>
-            </li>`,
-        ).join("")}
-      </ul>
     </section>
     <section class="path-section" aria-labelledby="path-title">
       <div class="section-heading">
         <h2 id="path-title">The learning path: eight stages</h2>
         <span class="path-count"
-          >${completed} / ${total} on your ${progress.path === "core" ? "core route" : "full course"} · explore any
-          question</span
+          >${completed} / ${total} on your ${progress.path === "core" ? "core route" : "full course"} · * optional deep
+          dive</span
         >
       </div>
       ${curriculum.groups
@@ -398,9 +390,8 @@ function home() {
           (group, groupIndex) =>
             html`<section class="path-group" id="stage-${group.id}">
               <div class="path-group-title">
-                <h3>${groupIndex + 1}. ${escape(group.question || group.label)}</h3>
+                <h3>${groupIndex + 1}. ${escape(group.label)}</h3>
                 <p>${escape(group.description)}</p>
-                <p class="stage-milestone"><span>Report assistant:</span> ${escape(group.milestone)}</p>
                 ${!lessons.some((lesson) => lesson.group === group.id && lesson.path === "core")
                   ? '<span class="stage-optional">Optional stage</span>'
                   : ""}
@@ -422,13 +413,15 @@ function home() {
                           </div>`
                         : "";
                     return head + html`<a
-                      class="path-row ${done ? "is-complete" : ""} ${unit.length ? "is-part" : ""}"
+                      class="path-row ${done ? "is-complete" : ""} ${unit.length ? "is-part" : ""} ${
+                        lesson.path === "deep-dive" ? "is-optional" : ""}"
                       href="#/lesson/${lesson.id}/0"
                       ><span class="path-state">${done ? icon("check") : number.slice(unit.length ? 3 : 0)}</span>
                       <div class="path-row-copy">
-                        <h4>${escape(lesson.title)}</h4>
+                        <h4>${escape(lesson.title)}${lesson.path === "deep-dive"
+                          ? '<abbr class="lesson-optional" title="Optional deep dive">*</abbr>' : ""}</h4>
                         <p>${escape(lesson.summary)}</p>
-                        ${lesson.path === "introduction" ? '<span class="path-tier">Introduction</span>' : lesson.path === "core" ? "" : '<span class="path-tier">Deep dive</span>'}
+                        ${lesson.path === "introduction" ? '<span class="path-tier">Introduction</span>' : ""}
                       </div>
                       <span class="path-duration">~${lesson.minutes} min</span>${icon("arrow", "path-arrow")}</a
                     >`;
@@ -438,6 +431,18 @@ function home() {
             </section>`,
         )
         .join("")}
+    </section>
+    <section class="labs-section" aria-labelledby="labs-title">
+      <h2 id="labs-title">Deep dive labs</h2>
+      <p class="labs-note">Each lab is a page of its own that tests one contract of the runtime, for after the learning path.</p>
+      <ul class="lab-list">
+        ${EXPERIMENTS.map(
+          ([page, name, question]) =>
+            html`<li>
+              <a href="learn/${page}.html"><strong>${name}</strong><span>${question}</span></a>
+            </li>`,
+        ).join("")}
+      </ul>
     </section>
     <footer class="page-footer">
       <span>Agent Infra Cookbook</span><a href="reference.html">The complete reference ${icon("arrow")}</a>
@@ -560,22 +565,7 @@ function lessonPage(lesson) {
           : ""}
         ${route.step === 2
           ? html`<div id="story-picture">${lessonPicture(lesson, "story")}</div>
-              <div class="takeaway">
-                <h2>The idea to keep</h2>
-                <p>${emphasis(lesson.takeaway)}</p>
-              </div>
-              <div class="concepts">
-                ${lesson.concepts
-                  .map(
-                    (concept) =>
-                      html`<section>
-                        <h3>${escape(concept.title)}</h3>
-                        <p>${emphasis(concept.text)}</p>
-${conceptRows(concept.rows)}
-                      </section>`,
-                  )
-                  .join("")}
-              </div>
+              ${ideaToKeep(lesson)}
               <div class="code-card">
                 <div class="code-heading">
                   <span>A simplified sketch of the core idea</span
@@ -622,6 +612,10 @@ ${conceptRows(concept.rows)}
           </ul>
         </div>
       </div>
+      ${hasLessonDiagram(lesson.id) ? html`<details class="lesson-run-trace">
+        <summary>Run trace</summary>
+        ${playerMarkup(lesson.id)}
+      </details>` : ""}
     </section>
     <footer class="page-footer">
       <a href="#/">All questions</a>${next
@@ -677,6 +671,17 @@ const conceptRows = (rows) =>
       </ul>`
     : "";
 
+// Both lesson forms use the same heading, reading paragraph and definition rows.
+function ideaToKeep(lesson) {
+  return html`<section class="keep" aria-labelledby="keep-title">
+    <h2 id="keep-title">The idea to keep</h2>
+    <p class="keep-idea">${emphasis(lesson.takeaway)}</p>
+    ${lesson.concepts.length ? html`<dl class="keep-notes">${lesson.concepts.map(concept => html`<div>
+      <dt>${escape(concept.title)}</dt><dd>${emphasis(concept.text)}${conceptRows(concept.rows)}</dd>
+    </div>`).join("")}</dl>` : ""}
+  </section>`;
+}
+
 // A lesson without a check asks nothing at its end: the reader marks it complete.
 const finishButton = (lesson) =>
   html`<button class="button primary" data-action="finish">Mark this lesson complete ${icon("check")}</button>`;
@@ -697,26 +702,14 @@ function filmBody(lesson, s) {
         ? toolsWalkthroughMarkup()
         : lesson.id === "stream"
           ? streamReplayMarkup()
-          : hasFlow(lesson.id)
-            ? flowMarkup(lesson.id)
-            : playerMarkup(lesson.id)}
-      <section class="keep" aria-labelledby="keep-title">
-        <h2 id="keep-title">The idea to keep</h2>
-        <p class="keep-idea">${emphasis(lesson.takeaway)}</p>
-        ${lesson.concepts.length
-          ? html`<dl class="keep-notes">
-              ${lesson.concepts
-                .map(
-                  (concept) =>
-                    html`<div>
-                      <dt>${escape(concept.title)}</dt>
-                      <dd>${emphasis(concept.text)}${conceptRows(concept.rows)}</dd>
-                    </div>`,
-                )
-                .join("")}
-            </dl>`
-          : ""}
-      </section>
+          : lesson.id === "output"
+            ? structuredOutputMarkup()
+            : hasLessonDiagram(lesson.id)
+              ? lessonDiagramMarkup(lesson.id)
+              : hasFlow(lesson.id)
+                ? flowMarkup(lesson.id)
+                : playerMarkup(lesson.id)}
+      ${lesson.id === "output" ? "" : ideaToKeep(lesson)}
       ${lesson.debug
         ? html`<section class="film-check" aria-label="Check yourself">
             <h2>Check yourself</h2>
@@ -924,25 +917,6 @@ function controls(lesson) {
           ["none", "No session"],
         ],
         p.session,
-      );
-    case "resume":
-      return (
-        select(
-          "backend",
-          "Session backend",
-          [
-            ["sqlite", "SQLite · commit each complete batch"],
-            ["json", "JSON · explicit snapshots"],
-          ],
-          p.backend,
-        ) +
-        toggle(
-          "save",
-          "Call save() before the crash",
-          "Needed for a durable JSON snapshot",
-          p.save,
-          p.backend === "sqlite",
-        )
       );
     case "compaction":
       return (
@@ -1309,6 +1283,16 @@ function render(focus = true) {
   });
   else if (route.id === "tools") releaseTools = mountToolsWalkthrough(app);
   else if (route.id === "stream") releaseStream = mountStreamReplay(app);
+  else if (route.id === "output") releaseWalk = mountStructuredOutput(app);
+  else if (hasLessonDiagram(route.id)) {
+    releaseWalk = mountLessonDiagram(app, route.id);
+    const trace = app.querySelector(".lesson-run-trace");
+    trace.addEventListener("toggle", () => {
+      if (!trace.isConnected) return;
+      if (trace.open) mountPlayer(app);
+      else stopPlayer();
+    });
+  }
   else if (hasFlow(route.id)) releaseWalk = mountFlow(app, route.id);
   else mountPlayer(app);
   if (route.id === "request") document.querySelector("#request-completed").hidden = !progress.introDone;

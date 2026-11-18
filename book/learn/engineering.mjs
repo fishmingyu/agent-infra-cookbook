@@ -3,6 +3,7 @@ import { expandedDefaults } from "./expanded-models.mjs";
 // Authored engineering figures: coordinates express topology, not a shared card layout.
 import { asyncTasks } from "./async-schedule.mjs";
 import { lessonNumber } from "./learning-path.mjs";
+import { MARKS, mark } from "./marks.mjs";
 
 const esc = (s) =>
   String(s ?? "").replace(
@@ -98,6 +99,18 @@ const style = `
   .e-tag{fill:var(--fig-muted,#4a5261);font-size:${SIZE.tag}px;letter-spacing:.5px;font-weight:600}
   .e-tag-code{fill:var(--fig-muted,#4a5261);font-size:11.5px}
   .e-name{fill:var(--fig-ink,#14171c);font-size:16px;font-weight:600}
+  .part-mark{color:var(--fig-ink,#14171c)}.e-part{font-size:17px}
+  .c-yours .e-shape{fill:var(--fig-you-pale,#ecf3ef);stroke:var(--fig-you-line,#a0c3ae)}
+  .c-yours .part-mark{color:var(--fig-you,#2c7a4b)}
+  .c-runs .e-shape{fill:var(--fig-model-pale,#eaeffa);stroke:var(--fig-model-line,#98b0e4)}
+  .c-runs .part-mark{color:var(--fig-model,#1a4fc4)}
+  .c-reach .e-shape{fill:var(--fig-tool-pale,#f6f0e8);stroke:var(--fig-tool-line,#d2b18c)}
+  .c-reach .part-mark{color:var(--fig-tool,#9a5200)}
+  .c-data .e-shape{fill:var(--fig-store-pale,#f2eff9);stroke:var(--fig-store-line,#bcade1)}
+  .c-data .e-lid{stroke:var(--fig-store-line,#bcade1)}.c-data .part-mark{color:var(--fig-store,#6a48bd)}
+  .c-loop .e-shape{fill:var(--fig-accent-pale,#e8eefb)}
+  .c-loop .part-mark{color:var(--fig-accent-ink,#123a94)}.c-loop .e-part{fill:var(--fig-accent-ink,#123a94)}
+  .c-outside .e-shape{fill:var(--fig-node,#ffffff)}.c-outside .e-part{fill:var(--fig-muted,#4a5261)}
   .e-body{fill:var(--fig-body,#4a5261);font-size:12.5px}
   .e-value{font-size:24px;font-weight:700}
   .tone-ok{fill:var(--fig-ok,#11703c)}.tone-bad{fill:var(--fig-danger,#b3261e)}
@@ -139,7 +152,7 @@ const style = `
   .e-step.is-crash{stroke:var(--fig-danger,#b3261e)}
   .e-callout-bar{fill:var(--fig-stroke,#c6ccd5)}.e-callout-bar.is-accent{fill:var(--fig-accent,#1a4fc4)}
   .e-note{fill:var(--fig-ink,#14171c);font-size:14.5px}.e-legend{fill:var(--fig-muted,#4a5261);font-size:${SIZE.legend}px}
-  .e-legend-shape{fill:none;stroke:var(--fig-line,#8a93a1)}
+
   .e-label{fill:var(--fig-muted,#4a5261);font-size:${SIZE.label}px}.e-sub{fill:var(--fig-muted,#4a5261)}
   .e-small{font-size:11.5px;letter-spacing:.4px}.e-muted-text{fill:var(--fig-faint,#616b7a)}
   .e-active-text{fill:var(--fig-accent-ink,#123a94);font-weight:600}.e-danger-text{fill:var(--fig-danger,#b3261e)}
@@ -204,16 +217,20 @@ function caption(x, y, value, cls = "e-label", anchor = "start", size = SIZE.lab
 // labelX units from the left edge. look "ground" fills it with the inset colour and look "panel" draws a plain
 // outlined panel, so a panel can sit on a ground without the tints mixing.
 function boundary(x, y, w, h, label, outside = false, options = {}) {
-  const { look = "", labelX = 18 } = options;
+  // A region's name stands at its top: at the left, or with `align` in the middle or at the right.
+  const { look = "", labelX = 18, align = "start" } = options;
   const title = label.toUpperCase();
   const cls = look ? ` is-${look}` : outside ? " is-outside" : "";
+  const wide = sansWidth(title, SIZE.caps) + title.length * 1.3;
+  const at = align === "middle" ? x + w / 2 : align === "end" ? x + w - labelX : x + labelX;
+  const left = align === "middle" ? at - wide / 2 : align === "end" ? at - wide : at;
   record("groups", { x, y, w, h, label });
-  record("labels", { x: x + labelX, y: y + 12, w: sansWidth(title, SIZE.caps) + title.length * 1.3, h: SIZE.caps + 3, text: title });
+  record("labels", { x: left, y: y + 12, w: wide, h: SIZE.caps + 3, text: title });
   return `<rect class="e-region${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="12"/>
-    ${text(x + labelX, y + 24, title, "e-caps")}`;
+    ${text(at, y + 24, title, "e-caps", align)}`;
 }
 
-// Five component kinds, told apart by outline: runtime process, external system, stored state, a check
+// Five component kinds, told apart by outline: runtime process, external system, storage, a check
 // or policy gate, and a payload or record.
 function shape(kind, x, y, w, h, cls = "e-shape") {
   if (kind === "store") {
@@ -405,35 +422,45 @@ function note(x, y, label, body, accent = false, w = WIDTH - 2 * x) {
 const KINDS = {
   process: "runtime component",
   external: "external system",
-  store: "stored state",
+  store: "storage",
   gate: "check or policy gate",
   data: "payload or record",
 };
 
 // The line styles and component kinds this figure draws, wrapped onto as many rows as needed.
-function legend(found, top, activeLabel = "observed path", width = WIDTH) {
+// `key.skip` names component kinds a figure does not key, `key.rule: false` leaves out the line above the keys,
+// `key.call` renames the plain line, and `key.columns` sets every key on that many equal columns, row under row.
+function legend(found, top, activeLabel = "observed path", width = WIDTH, key = {}) {
   const items = [];
   const lineIcon = (cls, marker) =>
     `<path class="e-route ${cls}" d="M0 7H24"${marker ? ` marker-end="url(#ARROW${marker})"` : ""}/>`;
   const wires = found.wires;
   if (wires.some((w) => w.active) || found.boxes.some((b) => b.active))
     items.push([lineIcon("is-active", "-ACTIVE"), activeLabel]);
-  if (wires.some((w) => !w.policy && !w.reply && !w.blocked)) items.push([lineIcon("", ""), "data / call"]);
+  if (wires.some((w) => !w.policy && !w.reply && !w.blocked)) items.push([lineIcon("", ""), key.call || "data / call"]);
   if (wires.some((w) => w.reply)) items.push([lineIcon("is-reply", ""), "reply"]);
   if (wires.some((w) => w.policy)) items.push([lineIcon("is-policy", ""), "policy / notification"]);
   if (wires.some((w) => w.blocked) || found.boxes.some((b) => b.blocked))
     items.push([lineIcon("is-blocked", "-BLOCKED"), "refused / failed"]);
   const kinds = new Set(found.boxes.map((b) => b.kind));
-  for (const [kind, label] of Object.entries(KINDS))
-    if (kinds.has(kind)) items.push([shape(kind, 0, 0, 22, 15, "e-legend-shape"), label]);
+  for (const [kind, label] of Object.entries(KINDS).filter(([kind]) => !(key.skip || []).includes(kind)))
+    // A key is drawn as its kind is in the figure, fill included: an outside system is grey, a runtime part white.
+    if (kinds.has(kind)) items.push([`<g class="k-${kind}">${shape(kind, 0, 0, 22, 15)}</g>`, label]);
+  // A lesson's tab is keyed as it looks on a part: a pill with a number in it.
   if (found.badges.length)
-    items.push([`<rect class="e-badge-key" x="0" y="0" width="22" height="15" rx="7.5"/>`, "opens the question"]);
+    items.push([`<rect class="e-badge-key" x="0" y="0" width="22" height="15" rx="7.5"/>${
+      text(11, 11, "01", "e-badge-text", "middle")}`, "lesson"]);
+  // A figure that colours its parts keys each colour, on a row after the others.
+  const first = items.length;
+  for (const [colour, label] of key.colours || [])
+    items.push([`<g class="c-${colour}"><rect class="e-shape" x="0" y="0" width="22" height="15" rx="4"/></g>`, label]);
   if (!items.length) return { markup: "", height: 0, text: "" };
   let x = 35,
     row = 0;
-  const parts = items.map(([icon, label]) => {
-    const w = 32 + sansWidth(label, SIZE.legend) + 24;
-    if (x + w > width - 35) {
+  const step = key.columns ? (width - 70) / key.columns : 0;
+  const parts = items.map(([icon, label], index) => {
+    const w = step || 32 + sansWidth(label, SIZE.legend) + 24;
+    if (x + w > width - 34 || (index === first && index > 0)) {
       x = 35;
       row += 1;
     }
@@ -443,7 +470,7 @@ function legend(found, top, activeLabel = "observed path", width = WIDTH) {
     return markup;
   });
   return {
-    markup: `<path class="e-divider" d="M35 ${top}H${width - 35}"/>${parts.join("")}`,
+    markup: `${key.rule === false ? "" : `<path class="e-divider" d="M35 ${top}H${width - 35}"/>`}${parts.join("")}`,
     height: 28 + (row + 1) * 24,
     text: items.map(([, label]) => label).join(", "),
   };
@@ -457,7 +484,6 @@ const ORDER = [
   "stream",
   "output",
   "sessions",
-  "resume",
   "branches",
   "compaction",
   "retrieval",
@@ -483,20 +509,25 @@ const ORDER = [
 function architecture(lessons = []) {
   const ids = lessons.length ? lessons.map((l) => l.id) : ORDER;
   const open = (id) => `#/lesson/${id}/0`;
-  const W = 200,
-    H = 64;
-  const col = { L: 32, M: 320, R: 608 };
+  const W = 184,
+    H = 54;
+  const TAB = { w: 22, step: 25 }; // a lesson's tab on a part's top edge, and the distance to the next one
+  const col = { L: 44, M: 320, R: 596 };
   const mid = { L: col.L + W / 2, M: col.M + W / 2, R: col.R + W / 2 };
-  const row = { a: 228, b: 420, out: 636 };
+  const row = { a: 226, b: 408, out: 614 };
   const d = 5; // half the gap between a call and its reply
 
   // A part: its name opens its own question, and each numbered tab opens a question built on it.
   const part = (id, x, y, name, sub, options = {}) => {
-    const { kind = "process", lesson = "", questions = [], tabs = "right",
+    const { kind = "process", lesson = "", questions = [], tabs = "right", inset = 12, family = "",
       active = false, minor = false, edge = "", w = W, h = H } = options;
     const lid = kind === "store" ? LID : 0;
     const cx = x + w / 2;
     const nameY = y + lid + (h - lid) / 2 + 5 - (sub ? 10 : 0);
+    // A part of the runtime has a mark before its name; the two are centred together.
+    const size = minor ? SIZE.label : 17;
+    const icon = MARKS[id] ? { size: minor ? 15 : 18, gap: 7 } : null;
+    const named = sansWidth(name, size) + (icon ? icon.size + icon.gap : 0);
     record("boxes", {
       id,
       x,
@@ -507,33 +538,44 @@ function architecture(lessons = []) {
       active,
       blocked: false,
       need: nameY + (sub ? 20 : 0) + 12 - y,
-      width: Math.max(sansWidth(name, minor ? SIZE.label : 16), sansWidth(sub, 12.5)) + 32,
+      width: Math.max(sansWidth(name, size) + (icon ? icon.size + icon.gap : 0), sansWidth(sub, 12.5)) + 32,
       edge,
     });
+    // A tab carries a lesson's number without the letter of its part. The parts of one unit that hang on the same
+    // part of the runtime share one tab, which opens the first of them and is named after the unit.
     const asked = questions
       .filter((q) => ids.includes(q))
       .sort((a, b) => ids.indexOf(a) - ids.indexOf(b))
-      .map((q) => ({
-        id: q,
-        n: lessons.length ? lessonNumber(lessons, lessons[ids.indexOf(q)]) : String(ids.indexOf(q) + 1).padStart(2, "0"),
-        title: lessons[ids.indexOf(q)]?.short || lessons[ids.indexOf(q)]?.title || q,
-      }));
+      .map((q) => {
+        const lesson = lessons[ids.indexOf(q)];
+        const n = lessons.length ? lessonNumber(lessons, lesson) : String(ids.indexOf(q) + 1).padStart(2, "0");
+        const unit = lessons.find((item) => item.id === (lesson?.parent || q))?.unit;
+        return { id: q, n: n.replace(/-[a-z]$/, ""), title: lesson?.short || lesson?.title || q, unit };
+      })
+      .reduce((tabs, tab) => {
+        const same = tabs.find((item) => item.n === tab.n);
+        if (same) same.title = tab.unit || same.title;
+        else tabs.push(tab);
+        return tabs;
+      }, []);
     if (asked.length) record("badges", id);
     const badges = asked
       .map((q, i) => {
         const bx = tabs === "split"
-          ? x + i * (w - 26) / Math.max(1, asked.length - 1)
-          : tabs === "left" ? x + 12 + i * 30 : x + w - 12 - (asked.length - i) * 30 + 4;
-        record("labels", { x: bx, y: y - 9, w: 26, h: 18, text: q.n, owner: id });
-        return `<a class="e-badge" href="${open(q.id)}" aria-label="Question ${esc(q.n)}: ${esc(q.title)}">
-        <title>Question ${esc(q.n)} · ${esc(q.title)}</title>
-        <rect x="${bx}" y="${y - 9}" width="26" height="18" rx="9"/>
-        ${text(bx + 13, y + 4, q.n, "e-badge-text", "middle")}</a>`;
+          ? x + i * (w - TAB.w) / Math.max(1, asked.length - 1)
+          : tabs === "left" ? x + inset + i * TAB.step : x + w - inset - (asked.length - i) * TAB.step + TAB.step - TAB.w;
+        record("labels", { x: bx, y: y - 9, w: TAB.w, h: 18, text: q.n, owner: id });
+        return `<a class="e-badge" href="${open(q.id)}" aria-label="Lesson ${esc(q.n)}: ${esc(q.title)}">
+        <title>Lesson ${esc(q.n)} · ${esc(q.title)}</title>
+        <rect x="${bx}" y="${y - 9}" width="${TAB.w}" height="18" rx="9"/>
+        ${text(bx + TAB.w / 2, y + 4, q.n, "e-badge-text", "middle")}</a>`;
       })
       .join("");
-    const body = `<g class="e-block k-${kind} ${active ? "is-active" : ""}" data-scene-node="${esc(id)}"
+    const body = `<g class="e-block k-${kind} ${family ? `c-${family}` : ""} ${active ? "is-active" : ""}" data-scene-node="${esc(id)}"
       data-component="${esc(id)}">${shape(kind, x, y, w, h)}
-      ${text(cx, nameY, name, minor ? "e-label" : "e-name", "middle")}
+      ${icon ? mark(id, icon.size, `x="${cx - named / 2}" y="${nameY - icon.size + 3}" `) : ""}
+      ${icon ? text(cx - named / 2 + icon.size + icon.gap, nameY, name, minor ? "e-label" : "e-name e-part")
+        : text(cx, nameY, name, minor ? "e-label" : "e-name e-part", "middle")}
       ${sub ? text(cx, nameY + 20, sub, "e-body", "middle") : ""}</g>`;
     return (lesson && ids.includes(lesson) ? `<a href="${open(lesson)}">${body}</a>` : body) + badges;
   };
@@ -580,88 +622,111 @@ function architecture(lessons = []) {
   const exit = mid.L; // where the loop's lines to tools leave it, left of the hooks
   const enter = mid.M + 30; // where the loop's lines enter tools, clear of its tabs
   const gate = 38;
-  const runtime = { x: 20, y: 96, w: 800, h: 496 };
+  const runtime = { x: 20, y: 96, w: 784, h: 474 };
   const bottom = runtime.y + runtime.h;
   const over = 24; // a smaller part sits this far above the part it belongs to
+  const SMALL = 112; // the width of every smaller part; a line to one meets it at its middle
   const stub = (x) => wire([[x, row.a], [x, row.a - over]], "", { arrow: false });
   return {
     title: "One loop, and what it reaches.",
-    subtitle: "The parts that carry a run, and the questions about each",
-    width: 840,
+    subtitle: "The parts that carry a run, and the lessons about each",
+    width: 824,
     top: 4,
-    height: 720,
+    height: 686,
     kind: "System architecture",
-    activeLabel: "the agent loop",
+    activeLabel: "agent loop",
+    // The regions are named on the figure and the parts are told apart by colour, so only the lines, storage and
+    // a lesson's tab are keyed.
+    key: {
+      skip: ["process", "external"],
+      rule: false,
+      call: "call",
+      columns: 5,
+      // Every key is a noun or two, in lower case.
+      colours: [["runs", "control"], ["data", "conversation"], ["reach", "outside access"], ["yours", "your code"]],
+    },
     groups: [
-      boundary(6, 20, 828, 690, "Outside", false, { look: "ground" }),
+      boundary(6, 20, 812, 656, "Outside", false, { look: "ground", align: "end" }),
       // The interface covers the panel's top-left corner, so the panel's name sits to its right.
-      boundary(runtime.x, runtime.y, runtime.w, runtime.h, "Agent runtime", false, {
-        look: "panel",
-        labelX: col.L + W + 16 - runtime.x,
-      }),
+      boundary(runtime.x, runtime.y, runtime.w, runtime.h, "Agent runtime", false, { look: "panel", align: "middle" }),
     ],
     nodes: [
       // The interface and the sandbox sit on the runtime's edge: one is where a run comes in, the other where
       // a tool reaches out.
-      part("interface", col.L, runtime.y - 29, "Interface", "CLI, apps, scripts", {
+      part("interface", col.L, runtime.y - 24, "Interface", "", {
+        family: "yours",
         edge: "Agent runtime",
-        h: 58,
+        h: 48,
         questions: ["eval", "trajectory"],
       }),
       // Several agents working together. No line: it is not one part of a run but more runs of this picture.
-      part("multi", col.R, 128, "Multi-agent", "subagents, swarm", {
+      part("multi", col.R, 128, "Multi-Agent", "", {
+        family: "runs",
         lesson: "subagents",
         w: W,
-        h: 56,
+        h: 48,
         questions: ["subagents", "coordination"],
       }),
-      part("loop", col.L, row.a, "Loop", "call model, run tools, repeat", {
+      part("loop", col.L, row.a, "Loop", "", {
+        family: "loop",
         lesson: "loop",
         active: true,
         tabs: "left",
+        inset: 34,
         questions: ["loop", "output", "planning"],
       }),
-      part("context", col.M, row.a, "Context", "manages what the model sees", {
+      part("context", col.M, row.a, "Context", "", {
+        family: "data",
         lesson: "compaction",
         tabs: "left",
         questions: ["system", "compaction", "skills"],
       }),
-      part("session", col.R, row.a, "Session", "saved message history", {
+      part("session", col.R, row.a, "Session", "", {
+        family: "data",
         kind: "store",
         lesson: "sessions",
-        questions: ["messages", "sessions", "resume", "branches", "durable", "approvals"],
+        questions: ["messages", "sessions", "branches", "durable", "approvals"],
       }),
-      part("client", col.L, row.b, "Model client", "calls, streaming, retries", {
+      part("client", col.L, row.b, "Model Client", "", {
+        family: "reach",
         lesson: "stream",
         questions: ["request", "stream"],
       }),
-      part("tools", col.M, row.b, "Tools", "lookup, approval, limits", {
+      part("tools", col.M, row.b, "Tools", "", {
+        family: "reach",
         lesson: "tools",
         tabs: "left",
         questions: ["tools", "program", "async"],
       }),
-      part("mcp", col.R, row.b, "MCP client", "tools from MCP servers", { lesson: "mcp", questions: ["mcp"] }),
+      part("mcp", col.R, row.b, "MCP Client", "", { family: "reach", lesson: "mcp", questions: ["mcp"] }),
       // Smaller parts sit above the part they belong to; the sandbox sits on the line it checks.
-      part("hooks", col.L + W - 76, row.a - over - 40, "Hooks", "", {
-        lesson: "hooks", questions: ["hooks"], minor: true, w: 76, h: 40,
+      part("hooks", col.L + W - SMALL, row.a - over - 40, "Hooks", "", {
+        family: "yours", lesson: "hooks", questions: ["hooks"], minor: true, w: SMALL, h: 40,
       }),
-      part("memory", col.M + W - 144, row.a - over - 44, "Memory", "", {
-        kind: "store", lesson: "memory", questions: ["retrieval", "memory", "revisions"], minor: true, w: 144, h: 44,
+      part("memory", col.M + W - SMALL, row.a - over - 44, "Memory", "", {
+        kind: "store", family: "data", lesson: "memory", questions: ["retrieval", "memory", "revisions"], minor: true, w: SMALL, h: 44,
       }),
-      part("sandbox", mid.M - 50, bottom - gate / 2, "Sandbox", "", {
+      part("sandbox", mid.M - SMALL / 2, bottom - gate / 2, "Sandbox", "", {
+        family: "reach",
+        minor: true,
         edge: "Agent runtime",
         lesson: "safety",
         questions: ["safety", "capabilities"],
         tabs: "split",
-        w: 100,
+        w: SMALL,
         h: gate,
       }),
-      part("provider", col.L, row.out, "Model API", "LLM provider", { kind: "external", h: 58 }),
-      part("world", col.M, row.out, "Internet / File System", "web pages, local files", { kind: "external", h: 58 }),
-      part("servers", col.R, row.out, "MCP servers", "local or remote", { kind: "external", h: 58 }),
+      part("provider", col.L, row.out, "Model API", "", { kind: "external", family: "outside", h: 48 }),
+      part("world", mid.M - 104, row.out, "Internet / File System", "", { kind: "external", family: "outside", w: 208, h: 48 }),
+      part("servers", col.R, row.out, "MCP Servers", "", { kind: "external", family: "outside", h: 48 }),
     ],
     wires: [
-      ...down(col.L + 108, runtime.y + 29, row.a, "run or resume", "events, result", 142),
+      // The interface's two lines stand at the loop's left, with both names to their right, so the loop's tabs
+      // have the middle of its edge.
+      wire([[col.L + 16 - d, runtime.y + 24], [col.L + 16 - d, row.a - 2]], "run or resume",
+        { x: col.L + 16 + d + 8, y: 137, anchor: "start" }),
+      wire([[col.L + 16 + d, row.a], [col.L + 16 + d, runtime.y + 26]], "events, result",
+        { x: col.L + 16 + d + 8, y: 155, anchor: "start", reply: true }),
       wire(
         [
           [col.L + W - 20, row.a + H],
@@ -712,11 +777,11 @@ function architecture(lessons = []) {
       ),
       ...across(col.M + W, col.R, row.b + H / 2, "execute", "result"),
       ...down(mid.L, row.b + H, row.out, "request", "response", row.b + H + 26),
-      ...down(mid.M, row.b + H, bottom - gate / 2, "access", "data", 536),
+      ...down(mid.M, row.b + H, bottom - gate / 2, "access", "data", 516),
       wire([[mid.M, bottom + gate / 2], [mid.M, row.out]], "", { arrow: false }), // the sandbox is the way out
       ...down(mid.R, row.b + H, row.out, "execute", "result", row.b + H + 26),
-      stub(col.L + W - 30),
-      stub(col.M + W - 40),
+      stub(col.L + W - SMALL / 2),
+      stub(col.M + W - SMALL / 2),
     ],
   };
 }
@@ -3009,7 +3074,7 @@ export function engineeringSpec(model, options = {}) {
 export function engineeringHeight(model, options = {}) {
   const spec = engineeringSpec(model, options);
   const bottom = Math.max(spec.height, ...spec.layout.notes.map((n) => n.y + n.h + 24));
-  const key = spec.legend === false ? { height: 0 } : legend(spec.layout, bottom, spec.activeLabel, spec.width);
+  const key = spec.legend === false ? { height: 0 } : legend(spec.layout, bottom, spec.activeLabel, spec.width, spec.key);
   return bottom + key.height - spec.top;
 }
 
@@ -3022,7 +3087,7 @@ export function renderEngineering(model, options = {}) {
   const key =
     spec.legend === false
       ? { markup: "", height: 0, text: "" }
-      : legend(spec.layout, bottom, spec.activeLabel, spec.width);
+      : legend(spec.layout, bottom, spec.activeLabel, spec.width, spec.key);
   const height = Math.max(bottom + key.height - spec.top, options.minHeight || 0);
   const scoped = style.replace(
     /([^{}]+)\{/g,
@@ -3081,6 +3146,6 @@ export function renderRuntimeMap(lessons = []) {
       <button data-action="diagram-download">Save SVG</button></div></div>
     <div class="engineering-viewport" tabindex="0" aria-label="Agent runtime architecture diagram">
       ${renderEngineering(model)}</div><figcaption class="runtime-map-caption">
-      Each numbered tab opens that question. Select a part to open the question about it.
+      Each numbered tab opens that lesson. Select a part to open the lesson about it.
     </figcaption></figure>`;
 }

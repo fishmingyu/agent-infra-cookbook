@@ -159,34 +159,3 @@ test("the sessions film carries a conversation from run to run only with a sessi
   );
   assert.equal(by.stored.at(-1).bars.disk.length, 6);
 });
-test("the resume film keeps the effect, loses what the process held, and resumes from the stored batch", () => {
-  assert.deepEqual(films.resume.controls, []);
-  const run = events("resume").events;
-  // Stored history never holds a call without its result.
-  const whole = (list) => list.every((s, i) => s.label !== "call c1" || list[i + 1]?.label === "result c1");
-  for (const event of run) assert.ok(whole(event.bars.disk), event.label);
-  // Only add_items() writes to disk; a message is created in the process first.
-  for (const [i, event] of run.entries()) {
-    if (i && event.bars.disk.length !== run[i - 1].bars.disk.length) assert.ok(event.label.startsWith("add_items("), event.label);
-  }
-  assert.ok(run.every((e) => !/sqlite|json/i.test(`${e.label} ${e.note}`)));
-  // The file write happens before any record of it, and outlives the process.
-  const kill = run.findIndex((e) => e.label.startsWith("process killed"));
-  const write = run.findIndex((e) => e.actor === "tool" && !e.skipped);
-  const committed = run.findIndex((e) => e.label.startsWith("add_items([call c1"));
-  assert.ok(write < committed && committed < run.findIndex((e) => e.label.startsWith("request #2")));
-  assert.equal(run[write].counter.value, "1 line");
-  assert.deepEqual(run[committed].bars.disk.map((s) => s.label), ["user", "call c1", "result c1"]);
-  // The kill takes what the process held and leaves the stored batch.
-  assert.equal(run[kill].bars.memory.length, 0);
-  assert.equal(run[kill].bars.disk.length, 3);
-  assert.equal(run[kill].counter.value, "1 line");
-  // resume() does not run the stored call again, so the line is written once.
-  assert.deepEqual(
-    run.filter((e) => e.skipped).map((e) => e.label),
-    ['append_line("order #41") · not run again'],
-  );
-  assert.equal(run.filter((e) => e.actor === "tool" && !e.skipped).length, 1);
-  assert.equal(run.at(-1).counter.value, "1 line");
-  assert.equal(run.at(-1).bars.disk.length, 4);
-});

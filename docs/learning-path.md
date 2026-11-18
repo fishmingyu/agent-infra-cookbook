@@ -25,10 +25,10 @@ standalone Python examples do not assemble or run that complete application.
 
 The interactive learning page is the book's entry point. It offers two routes:
 
-- **Core route:** 17 lessons (one introduction and 16 questions), about 120 minutes of estimated activity. Start
+- **Core route:** 16 lessons (one introduction and 15 questions), about 115 minutes of estimated activity. Start
   here to understand an agent with a stored session, a managed context, extensions,
   controlled effects, delegated work, verified plans and outcome checks.
-- **Full course:** all 28 lessons, including 11 optional deep dives into
+- **Full course:** all 27 lessons, including 11 optional deep dives into
   streaming, structured output, branches, memory, scheduling, recovery and coordination.
 
 Both start with **Talk to an LLM**, an introduction for composing a request to a scripted model and inspecting it.
@@ -46,10 +46,10 @@ proves an implemented project or live model.
 
 | Stage | Apply it to the report assistant |
 | --- | --- |
-| 1. The basic agent | The report assistant reads expenses and uses the results to answer. |
+| 1. Basic agent | The report assistant reads expenses and uses the results to answer. |
 | 2. Sessions | The report conversation continues after the assistant restarts. |
 | 3. Context and memory | The assistant keeps a long report conversation usable and follows the user’s reporting preferences in a new one. |
-| 4. Extending the agent | The assistant prepares each request for its current user, finds the reporting instructions and connects an expense service. |
+| 4. Extensions | The assistant prepares each request for its current user, finds the reporting instructions and connects an expense service. |
 | 5. Safety and permissions | The assistant writes a report file only after approval, and only to a destination its user may write. |
 | 6. Multi-agent | Workers draft report sections while one revision controls the published artifact. |
 | 7. Long-horizon tasks | The assistant checks source data before comparing expenses and preparing the report. |
@@ -61,7 +61,7 @@ These reflections are ungraded and have no side effects.
 
 ## Recommended first pass
 
-Talk to an LLM → Message history → System prompt → Tools & execution → The agent loop → Session storage → Session resume → Context compaction → Hooks → Skills → MCP client → Approval & sandbox → Permissions → Subagents → Plans & verification → Evaluation → Outcomes.
+Talk to an LLM → Message history → System prompt → Tools & execution → The agent loop → Sessions → Context compaction → Hooks → Skills → MCP client → Approval & sandbox → Permissions → Subagents → Plans & verification → Evaluation → Outcomes.
 
 Message history and System prompt form the two parts of Messages. Their films show what the application keeps
 and what each request sends. Tools follows four stages: define the handler and schema, send the descriptions,
@@ -93,8 +93,7 @@ appear once; this table links each learning question to its owning guide.
 | 04. The agent loop | Core | [Phase 3 · Agent loop](phase3-agent-loop.md) |
 | 05. Streaming | Deep dive | [API reference · Streaming events](reference/agent-loop.md) |
 | 06. Structured output | Deep dive | [Phase 6 · Structured output](phase6-context-engineering.md) |
-| 07-a. Session storage | Core | [Phase 4 · Context and sessions](phase4-context.md) |
-| 07-b. Session resume | Core | [Phase 4 · Context and sessions](phase4-context.md) |
+| 07. Sessions | Core | [Phase 4 · Context and sessions](phase4-context.md) |
 | 08. Branches | Deep dive | [API reference · Context branches](reference/branches.md) |
 | 09. Context compaction | Core | [Phase 4 · Context and sessions](phase4-context.md) |
 | 10. Retrieval | Deep dive | [Phase 11 · Retrieval memory](phase11-retrieval.md) |

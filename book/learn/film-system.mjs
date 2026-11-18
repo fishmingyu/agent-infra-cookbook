@@ -161,7 +161,7 @@ function systemFilm({ rule = "sentence" } = {}) {
 }
 
 export const film = {
-  title: "A rule in front of every request",
+  title: "A Rule in Front of Every Request",
   subtitle: "Set a rule, then change it before the second request",
   source: "agent/loop.py",
   bars: [
