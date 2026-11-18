@@ -30,7 +30,7 @@ full reference remains a click away; it is not a prerequisite to the experiment.
 ## Eight stages, one report assistant
 
 The [learning routes](learning-path.md) organize 26 questions around eight concerns:
-the basic agent, sessions, context and memory, extending the agent, safety and permissions,
+the basic agent, sessions, context and memory, extensions, safety and permissions,
 multi-agent work, long-horizon tasks, and evaluation. The recommended core
 route has 17 lessons (the introduction and 16 questions); 10 optional deep
 dives complete the 27-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.

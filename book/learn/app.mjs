@@ -378,7 +378,7 @@ function home() {
           (group, groupIndex) =>
             html`<section class="path-group" id="stage-${group.id}">
               <div class="path-group-title">
-                <h3>${groupIndex + 1}. ${escape(group.question || group.label)}</h3>
+                <h3>${groupIndex + 1}. ${escape(group.label)}</h3>
                 <p>${escape(group.description)}</p>
                 ${!lessons.some((lesson) => lesson.group === group.id && lesson.path === "core")
                   ? '<span class="stage-optional">Optional stage</span>'

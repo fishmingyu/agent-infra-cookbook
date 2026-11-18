@@ -334,8 +334,8 @@ prediction, an experiment description, a takeaway, concept explanations, a
 simplified Python sketch, a source path, a generated reference path, an example
 command, an optional end-of-lesson check (`debug`) and an optional self-explanation rubric.
 
-Eight groups own the teaching order, a `label`, an optional guiding `question` shown in its place, a project `milestone`
-and a design `checkpoint`. Lessons occur in contiguous groups and their array
+Eight groups own the teaching order, a `label` that is a noun phrase (the home page, the sidebar and the table of contents all show it), a project `milestone`,
+which the table in the learning routes lists, and a design `checkpoint`. Lessons occur in contiguous groups and their array
 order defines question numbers. A lesson with a `parent` is a part of that
 lesson and follows it directly; the parent names the unit in `unit`. The unit
 shares one number and its pages take letters (02-a, 02-b), so a part does not

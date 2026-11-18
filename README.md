@@ -166,7 +166,7 @@ Boundaries section says what it leaves out.
 ## Learn interactively
 
 The Agent Lab organizes 26 browser experiments into eight stages: the basic agent,
-sessions, context and memory, extending the agent, safety and permissions, multi-agent,
+sessions, context and memory, extensions, safety and permissions, multi-agent,
 long-horizon tasks and evaluation. A recommended 17-lesson core route begins with Talk to an LLM; the full course includes 10 optional deep dives. Each question
 names its prerequisites and the next question on the selected route.
 
