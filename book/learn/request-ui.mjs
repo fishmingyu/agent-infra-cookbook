@@ -7,9 +7,11 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
   let active = true;
   const lifetime = new AbortController();
   const workbench = root.querySelector(".rq-workbench");
+  // The workbench is as tall as the window under the top bar, whatever stands above it on the page: the page
+  // scrolls to bring it whole into view, and what is above never squeezes it.
   function fitWorkbench() {
-    const top = workbench.getBoundingClientRect().top + window.scrollY;
-    workbench.style.setProperty("--workbench-height", `${Math.max(180, innerHeight - top - 16)}px`);
+    const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-height")) || 64;
+    workbench.style.setProperty("--workbench-height", `${Math.max(520, innerHeight - bar - 40)}px`);
   }
   const layoutObserver = new ResizeObserver(fitWorkbench);
   layoutObserver.observe(root.querySelector(".rq-heading"));

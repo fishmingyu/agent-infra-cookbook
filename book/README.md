@@ -3,7 +3,7 @@
 The entry page is an interactive, question-driven course in English. Its 26
 lessons follow eight stages, from a model request to a checked
 outcome. Start with the recommended 16-lesson core route (an introduction and 15 questions), then explore the
-11 optional deep dives or select the full course. Each simulated lesson opens with
+12 optional deep dives or select the full course. Each simulated lesson opens with
 a film or a step-by-step walkthrough of a concrete task. The reader changes a
 condition, inspects the result, then debugs a different trace or assembles a request. An optional
 prediction follows the example. The Tools lesson follows a definition, request,

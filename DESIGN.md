@@ -204,17 +204,24 @@ in the configuration column. Status uses text as well as semantic colour.
 - **Panels:** an experiment is one outlined panel, with its sections divided by rules. Never an outlined card inside it.
 - **Films:** a lesson's run, played event by event in one box. See "Films" below.
 - **Walkthroughs and flow figures:** a few numbered stages in one outlined panel, and no setting to choose. The
-  Tools walkthrough shows two panes of code per stage, with Previous, Play and Next under them. A flow figure plays
-  on the shared timeline: Play runs every stage to the end, the stages are numbered marks on the track, and one
-  line beside the figure's title says what is happening now. It shows
+  Tools walkthrough shows two panes of code per stage, with Previous, Play and Next under them. A flow figure whose
+  stages follow one another plays on the shared timeline: Play runs every stage to the end, the stages are numbered
+  marks on the track, and one line beside the figure's title says what is happening now. A figure whose stages
+  stand side by side, as the three places of a hook do, has a tab for each instead, with its name and what is
+  done there; a tab plays alone, nothing leads from one to the next, and no place is numbered. A flow figure shows
   parts of the runtime, the lines between them and the things that travel those lines, on a stage of fixed size:
   a message is its role chip and a bar, a tool call is a pill. A part of the runtime has its mark and the colour
   of its class on the home map; a part the map does not draw may take a class's colour, without a mark, and a
-  system outside the runtime is `sunken`. The lesson's part has its class's full colour for its outline, with numbered
-  gates where lines cross it; a gate fills with `accent` while something is at it, and a thing it stops turns
-  `danger`. The lesson's part is wide enough to hold the thing it handles, which stops inside it and never over
-  its name or a gate; a gate sits on the edge where the thing enters. Lanes to one part are 64 apart, a thing
-  waiting between two parts clears both, and what a part adds to a thing is `ok`. A flow figure names parts and shows payloads, with no code and no sentences in it. A part a stage
+  system outside the runtime is `sunken`. The lesson's part has its class's full colour for its outline and a
+  deeper ground at the moment it acts, and a thing it stops turns `danger`. No line is drawn across the lesson's
+  part: a line stops at one edge and goes on from the other, and the part carries no numbers. The part is wide
+  enough to hold the thing it handles, which stops inside it and never over its name. A line's name stands on the
+  line, above its left end, never inside a part; a gap a thing waits in is wide enough for the name and the thing
+  side by side. A thing a part holds is drawn inside that part: what has arrived is never left on the line it
+  came by. A part that hangs on another stands close beside it, with a gap between them, and parts of one rank are one width. Lanes to
+  one part are 64 apart, a thing waiting between two parts clears both, and what a part adds to a thing is `ok`. Where a lesson is about which of several places a piece of text is in, the figure is
+  those places side by side with no lines at all: the same piece moves, or a copy of it does while the original
+  stays, as in Retrieval and Tool search. A flow figure names parts and shows payloads, with no code and no sentences in it. A part a stage
   does without is dashed and faded. Where size is the subject, messages are a bar drawn to scale in the role
   colours, with a name on a segment that has room for one and under it otherwise.
   Play is the figure's primary action. Figures refit when their available width changes, and reduced motion
@@ -225,8 +232,15 @@ in the configuration column. Status uses text as well as semantic colour.
   with one line beside it (`sm`, `muted`), a sentence or two of reading text that marks the new word, and a still
   figure in an outlined panel as wide as the lesson's figure. A still figure uses the flow figures' marks, class
   colours and message rows: a request to scale against its window, parts and arrows in a row, a file as text, a
-  table that sets things side by side. A section after the figure says what the figure leaves out, with or without
-  a figure. No section narrates the animation.
+  table that sets things side by side. A picture of two or three parts is a small figure, in a frame as wide as
+  the parts and no wider. Where the same parts stand in two rows, each part keeps its column. Of two
+  arrows between two parts, the first carries its name above it and the second below. Requests set one under another share one scale, so the window stands at the
+  same place in every row and a request too large for it runs past its end. A section has a still figure only when
+  the figure shows something its sentence and the lesson's figure do not. A section after the figure says what the
+  figure leaves out, with or without a figure. No section narrates the animation.
+- **Lesson pages:** every lesson page has one scale. The title is `2xl`, the summary under it `body` and as tall
+  as its text, a section heading `lg`, reading text `body`. Whatever a lesson opens with stands 24 under its
+  heading.
 - **The time axis:** where time is the subject, as in Updates & expiry, the axis is real time and the reader moves
   "now": a column for each day, a row for each key, a save as a bar from the day it is made to the day something
   ends it, and under it what a search finds on that day and why. It has no Play.

@@ -288,7 +288,9 @@
           "href": "https://learn.chatgpt.com/docs/agent-configuration/agents-md"
         }
       ],
-      "hints": ["Separate general instructions from the current user question."],
+      "hints": [
+        "Separate general instructions from the current user question."
+      ],
       "path": "core",
       "prerequisites": [
         "messages"
@@ -1531,10 +1533,11 @@
     },
     {
       "id": "skills",
+      "unit": "Skills & tool search",
       "group": "extensions",
       "title": "Skills",
       "short": "Skills",
-      "summary": "Load tools and instructions only when a task needs them.",
+      "summary": "Keep instructions out of the request until the model asks for them.",
       "minutes": 10,
       "scenario": "A calendar assistant has 100 registered tools and a calendar Skill. Only two discovery controls need to appear initially. Finding a tool must not bring back one that a hook removed for this user.",
       "predict": {
@@ -1615,19 +1618,15 @@
         "intro": "A calendar assistant has 100 registered tools and a calendar Skill. Only two discovery controls need to appear initially. Finding a tool must not bring back one that a hook removed for this user. The diagram shows which boundary changes the result.",
         "action": "Run the experiment"
       },
-      "takeaway": "A **skill** is a file of instructions. Context lists each skill in **one line**, and the model **reads the full text** only when a task needs it.",
+      "takeaway": "A **skill** is a folder with a file of instructions. Context lists each skill in **one line**, and the full text enters a request only after **the model asks for it**.",
       "concepts": [
         {
           "title": "Tools can load the same way",
-          "text": "Many tools can be available while each request offers only those a search has found."
+          "text": "Many tools can be held while each request offers only those a search has found. The next lesson shows how."
         },
         {
           "title": "A skill is read, not run",
           "text": "Loading a skill puts its text in the request. Its scripts are never executed."
-        },
-        {
-          "title": "Finding is not permission",
-          "text": "A tool removed for this user stays removed, even after a search finds it."
         }
       ],
       "code": "catalog = Catalog(candidates, [Skill.load(\"skills/calendar\")])\nagent = Agent(tools=catalog.tools(), hooks=[catalog.hook()])\n# find_tools selects a candidate for a later request.\n# read_skill loads text separately; other hooks still apply.",
@@ -1635,12 +1634,6 @@
       "doc": "docs/phase9-skills.html",
       "example": "uv run python -m examples.17_skills",
       "reading": [
-        {
-          "source": "Claude Agent SDK",
-          "title": "Claude Agent SDK: tools loaded by search",
-          "note": "Scale to many tools with tool search",
-          "href": "https://code.claude.com/docs/en/agent-sdk/tool-search"
-        },
         {
           "source": "Pi",
           "title": "Pi: a skill is named, then loaded",
@@ -1666,6 +1659,43 @@
       ],
       "project": "Find the reporting instructions and tool schemas only when they are relevant.",
       "referenceLabel": "Phase 9 · Skills and discovery"
+    },
+    {
+      "id": "discovery",
+      "parent": "skills",
+      "group": "extensions",
+      "title": "Tool search",
+      "short": "Tool search",
+      "path": "deep-dive",
+      "minutes": 5,
+      "prerequisites": [
+        "skills"
+      ],
+      "summary": "Hold many tools, and offer a request only the few a search has found.",
+      "takeaway": "A request offers **one search tool** in place of every definition. What a search finds is offered **from the next request on**, and the tools it never finds are **never sent**.",
+      "concepts": [
+        {
+          "title": "A new conversation searches again",
+          "text": "What was found is read from the conversation’s own tool results. A new conversation starts with the search tool alone."
+        },
+        {
+          "title": "Some tools are always offered",
+          "text": "A tool that most tasks need can be offered from the first request, without a search."
+        }
+      ],
+      "project": "Hold every reporting tool and offer a request only the ones its task finds.",
+      "source": "agent/ext/skills.py",
+      "doc": "docs/phase9-skills.html",
+      "referenceLabel": "Phase 9 · Skills and discovery",
+      "example": "uv run python -m examples.17_skills",
+      "reading": [
+        {
+          "source": "Claude Agent SDK",
+          "title": "Claude Agent SDK: tools loaded by search",
+          "note": "Scale to many tools with tool search",
+          "href": "https://code.claude.com/docs/en/agent-sdk/tool-search"
+        }
+      ]
     },
     {
       "id": "mcp",

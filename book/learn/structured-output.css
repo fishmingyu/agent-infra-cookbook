@@ -1,5 +1,4 @@
-.so-lesson { margin-top: 20px; }
-.so-lesson h2 { margin: 0 0 14px; font: 600 var(--text-xl) / 1.25 var(--sans); }
+.so-lesson h2 { margin: 0 0 14px; font: 600 var(--text-lg) / 1.3 var(--sans); }
 .so-lesson h3 { margin: 0 0 10px; font: 600 var(--text-body) / 1.3 var(--sans); }
 .so-lesson p { max-width: var(--measure); margin: 0 0 14px; }
 .so-lesson pre { margin: 0; overflow-x: auto; font: var(--text-xs) / 1.65 var(--mono); }
@@ -254,7 +253,7 @@
 .so-controls > span { min-width: 90px; text-align: right; color: var(--muted); font-size: var(--text-xs); }
 .so-tool-json-flow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 140px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 184px minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }
@@ -317,12 +316,17 @@
 .so-lesson .so-tool-check p { margin: 0; color: var(--check-ink); font-size: var(--text-sm); line-height: 1.45; }
 .so-tool-check.is-rejected { --check-ink: var(--danger); --check-fill: var(--danger-pale); }
 .so-tool-check.is-accepted { --check-ink: var(--ok); --check-fill: var(--ok-pale); }
-.so-tool-wire { position: absolute; top: 32px; width: 24px; color: var(--wire); }
+/* The two things the harness compares, each named on the arrow that brings it. The arrows keep one colour
+   whatever the check finds: they say where the two come from, not how the check went. */
+.so-tool-check-core { margin-inline: 36px; }
+.so-tool-wire { position: absolute; top: 14px; width: 60px; display: grid; justify-items: center; gap: 2px; color: var(--wire); }
+.so-tool-wire small { font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
 .so-tool-wire svg, .so-tool-return svg, .so-tool-diff svg {
   display: block; width: 100%; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5;
 }
 .so-from-schema { left: -24px; }
-.so-from-model { right: -24px; transform: rotate(180deg); color: var(--check-ink); }
+.so-from-model { right: -24px; }
+.so-from-model svg { transform: rotate(180deg); }
 .so-tool-return { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--accent-ink);
   font-size: var(--text-xs); }
 .so-tool-return svg { width: 24px; }
@@ -341,3 +345,5 @@
   .so-figure *, .so-figure *::before, .so-figure *::after { transition: none !important; }
   .so-caret, .so-tool-caret { animation: none; }
 }
+/* The sentence under a section heading reads at the size every lesson's sentences do. */
+.so-intro-heading + p { font-size: var(--text-body); line-height: 1.55; }

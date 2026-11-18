@@ -32,8 +32,8 @@ full reference remains a click away; it is not a prerequisite to the experiment.
 The [learning routes](learning-path.md) organize 26 questions around eight concerns:
 the basic agent, sessions, context and memory, extending the agent, safety and permissions,
 multi-agent work, long-horizon tasks, and evaluation. The recommended core
-route has 16 lessons (the introduction and 15 questions); 11 optional deep
-dives complete the 27-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
+route has 16 lessons (the introduction and 15 questions); 12 optional deep
+dives complete the 28-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
 Prerequisites are suggestions rather than access gates.
 
 Use the same expense-report assistant to connect the stages. Each group names
@@ -52,8 +52,17 @@ and browser progress remain stable when the teaching order changes.
 
 A lesson does not open on its figure. It opens with one or two still sections
 that say what the reader already has, what is missing, and the new word, with a
-still picture of the thing: a request against its window, a skill's file, the
-loop's steps with the three places a hook is called. The figure that follows
+still picture of the thing where a picture adds something: a request against
+its window, a skill's file. A section whose sentence says it all has no figure.
+A lesson that adds a part to the runtime draws it once among the parts it
+talks to, with their marks and class colours: the Model Client beside the model
+in the first lesson, the Loop between Tools and the Model Client. Streaming
+is drawn on that same row, with what passes between the parts now. Structured
+output has a small picture for each half: the Model Client and the model for
+the schema and constrained decoding, and all four parts where the answer comes
+back as a tool call. For
+compaction Session, Context and the Model Client in two rows, one for every
+turn and one for what passes between them when a request nears the window. The figure that follows
 then moves things the reader has already been shown. A section after the figure
 says what the figure leaves out: what a summary drops, that a server's code is
 not trusted, the four controls that can stop a call set side by side. A word is
@@ -62,7 +71,10 @@ needs one from an optional lesson introduces it again. The sections are in
 `book/learn/lead-ins.mjs`.
 
 The form follows the lesson. Hooks, Approval & sandbox and Permissions are
-about a part that stands on a line, so they keep a flow figure. Context
+about a part that stands on a line, so they keep a flow figure; the three
+places of a hook are not steps in time, so they are tabs and not a timeline.
+Retrieval and Tool search are about which place a piece of text is in, so they
+are those places side by side. Context
 compaction is about size, so both requests grow to scale and one is compacted.
 Updates & expiry is about time, so its figure is a time axis the reader moves,
 with no playback. Branches adds a still picture of what each session sends
@@ -97,20 +109,32 @@ the controls; the reading panel explains the current event and its key point.
    No lesson ends with a review, and the page asks for no free text, because
    it could not answer it.
 
-Eleven lessons open with a flow figure instead of a film:
-Sessions, Branches, Context compaction, Retrieval, Saved facts, Updates & expiry, Hooks, Skills, MCP
-client, Approval & sandbox and Permissions. Each is about where a part stands and what it does to what
+Twelve lessons have a flow figure instead of a film:
+Structured output, Sessions, Branches, Context compaction, Retrieval, Saved facts, Hooks, Skills, Tool
+search, MCP client, Approval & sandbox and Permissions. Updates & expiry has a time axis the reader moves. Each is about where a part stands and what it does to what
 passes it, which a list of events shows poorly. A flow figure has no setting to
 choose and no bars; it names parts, shows payloads, and carries no code and no
-sentences. It plays on one timeline from its first stage to its last; its
-stages are the places or steps the lesson is about, marked on the track, and
-one line beside the title says what is happening at each step.
+sentences. A figure whose stages follow one another plays on one timeline from
+its first stage to its last, with the stages marked on the track. A figure
+whose stages stand side by side has a tab for each, and a tab plays alone.
+Either way one line beside the title says what is happening at each step.
+
+The Retrieval figure is three places side by side: the document, Memory and
+Context. A paragraph is cut out of the document where it stands, becomes a
+passage with the lines it came from, and moves to Memory. A search lights the
+words the question shares with each passage and gives each a BM25 score,
+computed in the page by the runtime's own formula. Copies of the two best move
+into Context, and the answer names the lines it used. The figure has no lines
+and no overview of the runtime.
 
 The MCP figure shows the server's tools as labels that travel: from the server
 to the MCP client and on into the tools, where they sit beside a local tool. A
 call then goes from the loop through the tools and the client to the server,
-and a tool the server adds later reaches the tools only after the client lists
-again. The safety figure puts two gates on one line: a person at the first lets
+and its result comes back the same way; what a server adds later is a sentence
+after the figure. The Tool search figure is three lists and no overview: the
+tools the runtime holds, the tools the request offers and the messages. A
+search marks the tools it finds where they stand, and copies of them enter the
+request's list. The safety figure puts two controls on one line: a person at the first lets
 a command start or not, and the sandbox at the second lets a started command's
 write inside the project land and stops the one outside it.
 
@@ -233,12 +257,16 @@ compacted, its older turn shrinks into a summary while the session's bar stays
 as it was.
 
 The Hooks figure draws the loop, the model client and tools, the four lines
-between them, and the hook standing across three of those lines, with a
-numbered gate on each. There is one stage per place the loop calls a hook, and
-its mark on the timeline carries the gate's number and the place's name. There
-this hook adds a saved fact to the request, refuses a write, and masks a secret
-in a result. A request, a tool call and a result travel the lines; at the gate
-each is changed, stopped or let through, and the reader sees it happen. A
+between them, and the hooks hanging on the loop: the part stands close beside
+the loop, across three of those lines, and the four parts are one width.
+What the loop has, a request it built or a reply that arrived, is drawn inside
+the loop. Each line stops at the hooks' edges and carries its name on its long
+piece, past the hooks. The three places a hook is
+called are not steps of one run, so each is a tab that plays alone, and the
+line a place is on is marked while its tab is open. There this hook adds a line
+about the user to the request, refuses a write, and masks a secret in a result.
+A request, a tool call and a result travel the lines; inside the hook each is
+changed, stopped or let through, and the reader sees it happen. A
 refused call goes straight back to the loop as its own result. The figure names
 parts and shows payloads. It carries no code and no sentences, and it has no
 setting to choose. Tools has a walkthrough in the same frame.

@@ -93,7 +93,7 @@ request and inspect its JSON body, response and SSE events; a scripted model ans
 
 This table follows implementation phases. For a guided first read, start with
 the [learning routes and reference map](docs/learning-path.md): eight stages,
-a 17-lesson core route (an introduction and 16 questions) and 10 optional deep dives.
+a 16-lesson core route (an introduction and 15 questions) and 12 optional deep dives.
 
 | Phase | What you build | Example |
 | --- | --- | --- |
@@ -165,9 +165,9 @@ Boundaries section says what it leaves out.
 
 ## Learn interactively
 
-The Agent Lab organizes 27 lessons into eight stages: the basic agent,
+The Agent Lab organizes 28 lessons into eight stages: the basic agent,
 sessions, context and memory, extending the agent, safety and permissions, multi-agent,
-long-horizon tasks and evaluation. A recommended 17-lesson core route begins with Talk to an LLM; the full course includes 11 optional deep dives. Each question
+long-horizon tasks and evaluation. A recommended 16-lesson core route begins with Talk to an LLM; the full course includes 12 optional deep dives. Each question
 names its prerequisites and the next question on the selected route.
 
 Follow one report assistant as a shared design exercise: predict what happens,

@@ -28,8 +28,8 @@ The interactive learning page is the book's entry point. It offers two routes:
 - **Core route:** 16 lessons (one introduction and 15 questions), about 115 minutes of estimated activity. Start
   here to understand an agent with a stored session, a managed context, extensions,
   controlled effects, delegated work, verified plans and outcome checks.
-- **Full course:** all 27 lessons, including 11 optional deep dives into
-  streaming, structured output, branches, memory, scheduling, recovery and coordination.
+- **Full course:** all 28 lessons, including 12 optional deep dives into
+  streaming, structured output, branches, memory, tool search, scheduling, recovery and coordination.
 
 Both start with **Talk to an LLM**, an introduction for composing a request to a scripted model and inspecting it.
 Clicking Send with valid input completes the introduction as soon as the request
@@ -73,8 +73,8 @@ not measured completion times.
 ## Find the implementation
 
 Question numbers follow teaching order. A question taught in parts keeps one
-number and gives each part a letter: 02-a and 02-b are the two parts of Messages and 11-a and 11-b those of
-Long-term memory,
+number and gives each part a letter: 02-a and 02-b are the two parts of Messages, 11-a and 11-b those of
+Long-term memory and 13-a and 13-b those of Skills & tool search,
 and each is a lesson of its own in the route totals. **Phase numbers follow implementation
 order** and remain stable in filenames, examples and existing links. A phase can
 support more than one question: Phase 4 covers both context compaction and
@@ -100,7 +100,8 @@ appear once; this table links each learning question to its owning guide.
 | 11-a. Saved facts | Deep dive | [Phase 6 · Long-term memory](phase6-context-engineering.md) |
 | 11-b. Updates & expiry | Deep dive | [Phase 11 · Retrieval memory](phase11-retrieval.md) |
 | 12. Hooks | Core | [Phase 6 · Context engineering](phase6-context-engineering.md) |
-| 13. Skills | Core | [Phase 9 · Skills and discovery](phase9-skills.md) |
+| 13-a. Skills | Core | [Phase 9 · Skills and discovery](phase9-skills.md) |
+| 13-b. Tool search | Deep dive | [Phase 9 · Skills and discovery](phase9-skills.md) |
 | 14. MCP client | Core | [Phase 5 · MCP client](phase5-mcp.md) |
 | 15. Approval & sandbox | Core | [Phase 5 · Sandbox and safety](phase5-safety.md) |
 | 16. Permissions | Core | [Phase 15 · Injection and authority](phase15-capabilities.md) |

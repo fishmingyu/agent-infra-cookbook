@@ -516,6 +516,10 @@ function goDeeper(lesson) {
           </ul>
         </div>
       </div>
+      ${hasLessonDiagram(lesson.id) ? html`<details class="lesson-run-trace">
+        <summary>Run trace</summary>
+        ${playerMarkup(lesson.id)}
+      </details>` : ""}
     </section>`;
 }
 

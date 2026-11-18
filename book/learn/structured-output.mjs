@@ -1,4 +1,5 @@
 import { highlightJSON } from "./highlight.mjs";
+import { partsFigure } from "./lead-ins.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g,
   char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -229,8 +230,8 @@ export function toolCallMarkup(frame) {
     </section>
     <div class="so-tool-check ${state}" data-tool-check>
       <div class="so-tool-pane-heading"><h3>Harness</h3></div><div class="so-tool-check-body">
-      <span class="so-tool-wire so-from-schema" aria-hidden="true">${arrow}</span>
-      <span class="so-tool-wire so-from-model" aria-hidden="true">${arrow}</span>
+      <span class="so-tool-wire so-from-schema" aria-hidden="true"><small>schema</small>${arrow}</span>
+      <span class="so-tool-wire so-from-model" aria-hidden="true"><small>input</small>${arrow}</span>
       <div class="so-tool-check-core">${icon}<strong data-tool-status>${status}</strong></div>
       <p data-tool-detail>${escape(detail)}</p>
       <span class="so-tool-return${frame.feedback ? "" : " is-unrevealed"}">Return error ${arrow}</span>
@@ -283,6 +284,7 @@ export function structuredOutputMarkup() {
       <div class="so-intro-heading"><h2 id="so-shape-title">JSON Schema</h2>
         <p class="so-subtitle">An answer with a defined shape</p></div>
       <p>A schema defines the answer's <strong>fields, types and constraints</strong>.</p>
+      ${partsFigure("output-schema")}
       <div class="so-contract"><div class="so-request-source"><h3>Request</h3>
         <div class="so-request-code" aria-label="Request JSON with the output schema highlighted">
           <pre class="so-request-context"><code>${highlightJSON(requestParts().before)}</code></pre>
@@ -307,6 +309,7 @@ export function structuredOutputMarkup() {
       <h2 id="so-tool-title">Answer via a tool call</h2>
       <p>Claude Code adds <strong><code>StructuredOutput</code></strong> to return the final answer.
         Its <strong><code>input_schema</code> comes from your output schema</strong>; the tool name stays the same.</p>
+      ${partsFigure("output-tool")}
       ${figure("tool")}
       <p class="so-footnote">This example shows validation and retry.
         <a href="https://code.claude.com/docs/en/agent-sdk/structured-outputs#recognize-the-structuredoutput-tool-call"

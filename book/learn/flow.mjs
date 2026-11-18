@@ -9,10 +9,11 @@ import { mark as partMark } from "./marks.mjs";
 // part does to what passes it. The figure names parts and shows payloads; it carries no code and no sentences.
 // It takes the film's place in the lessons listed in FLOWS.
 
+const stepIcon = (next) => `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="${next ? "M12 3v10M4 4l4 4-4 4" : "M4 3v10M12 4 8 8l4 4"}"/></svg>`;
 const escape = (value) => String(value).replace(/[&<>"']/g,
   (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-const arrow = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"' +
-  ' aria-hidden="true"><path d="M3 8h10m-4-4 4 4-4 4"/></svg>';
 
 // Small drawn marks, in the stroke the page's other icons use.
 const mark = (d) => `<svg class="flow-mark" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor"
@@ -24,12 +25,12 @@ const ROLE_ACTOR = { user: "you", assistant: "model", system: "runtime", tool: "
 const chip = (role) => `<span class="player-chip actor-${ROLE_ACTOR[role]}">${role}</span>`;
 const message = (role) => `<span class="flow-row">${chip(role)}<i></i></span>`;
 
-// Places on the stage, in its own units (1000 by 396). A lane runs between the loop and one other part. A thing
-// waits beside the part it left or is about to enter, so it never covers a part's name: HOME is inside the loop,
-// NEAR beside it, GATE inside the lesson's part, which is wide enough to hold it, AHEAD beside the far part and
-// AWAY inside it. The lanes come in two pairs, one to each far part, a pair 64 apart.
-const HOME = 94, NEAR = 262, GATE = 480, AHEAD = 720, AWAY = 910;
-const LANE = { response: 72, request: 136, call: 262, result: 326 };
+// Places on the stage, in its own units (1040 by 420). The four parts are one width. A thing is always inside a
+// part, or waiting beside the far one: HOME is inside the loop, which holds what it has built or received, GATE
+// inside the hooks, AHEAD beside the far part, clear of the line's name, and AWAY inside the far part. The lines
+// come in two pairs, one to each far part.
+const HOME = 135, GATE = 397, AHEAD = 678, AWAY = 905;
+const LANE = { response: 80, request: 150, call: 294, result: 358 };
 const hidden = (...at) => ({ at, show: false });
 
 // A part of the runtime looks the same wherever a figure draws it. `as` names it by its id on the home map: it
@@ -42,35 +43,33 @@ const partName = (label, as) => as ? `<span class="flow-name">${partMark(as, 16)
 
 // The run of examples/12_context.py, past the three places the loop calls a hook. What the hook does at each is
 // what such a hook is commonly for: adding what the application knows to the request, refusing a call, and
-// cleaning a result. One stage per place.
+// cleaning a result. The three places stand side by side: a stage is one place, played on its own.
 const hooks = {
   title: "Three Places a Hook Runs",
-  timeline: true,
+  places: true,
+  wires: true,
   frameMs: 1300,
-  size: [1000, 396],
+  size: [1040, 420],
   parts: [
-    { id: "loop", label: "Loop", box: [24, 40, 140, 322], ports: true, as: "loop" },
-    { id: "model", label: "Model Client", box: [840, 40, 140, 128], as: "client" },
-    { id: "tools", label: "Tools", box: [840, 230, 140, 128], as: "tools" },
+    { id: "loop", label: "Loop", box: [20, 20, 230, 380], as: "loop" },
+    { id: "model", label: "Model Client", box: [790, 40, 230, 148], as: "client" },
+    { id: "tools", label: "Tools", box: [790, 252, 230, 148], as: "tools" },
   ],
-  // The lesson's part stands across three of the four lanes. A gate is on the edge where a thing enters it:
-  // the left edge for what leaves the loop, the right edge for what comes back.
-  focus: { label: "Hooks", box: [360, 84, 240, 278], labelAt: 199, as: "hooks" },
-  gates: [
-    { id: "g1", n: 1, at: [360, LANE.request] },
-    { id: "g2", n: 2, at: [360, LANE.call] },
-    { id: "g3", n: 3, at: [600, LANE.result] },
-  ],
+  // The hooks hang on the loop: the part stands close beside it, across three of the four lines, and far from the
+  // parts those lines lead to. What leaves the loop on one of those lines is in the hook's hands first, and what
+  // comes back on one passes the hook last.
+  focus: { id: "hooks", label: "Hooks", box: [282, 96, 230, 304], labelAt: 238, as: "hooks" },
+  gates: [],
   lanes: [
-    { label: "response", y: LANE.response, back: true },
-    { label: "request", y: LANE.request },
-    { label: "tool call", y: LANE.call },
-    { label: "result", y: LANE.result, back: true },
+    { id: "response", label: "response", y: LANE.response, back: true },
+    { id: "request", label: "request", y: LANE.request },
+    { id: "call", label: "tool call", y: LANE.call },
+    { id: "result", label: "result", y: LANE.result, back: true },
   ],
   things: {
     // The request, as the loop builds it. `.has-line` opens the line the hook adds; `.is-second` shows the
     // messages a later request carries.
-    request: `<div class="flow-card">${message("system")}<span class="flow-added"><span class="flow-row">${MARK.add}Prefers short answers.</span></span>
+    request: `<div class="flow-card">${message("system")}<span class="flow-added"><span class="flow-row">${MARK.add}Likes short answers.</span></span>
       ${message("user")}<span class="flow-row flow-later">${chip("assistant")}${chip("tool")}${chip("tool")}</span></div>`,
     // The model's reply: one message that carries two tool calls.
     reply: `<div class="flow-card">${message("assistant")}<span class="flow-row"><span class="flow-pill">read config.env</span></span>
@@ -81,63 +80,60 @@ const hooks = {
     // A result. `.is-masked` hides the secret in it.
     result: `<span class="flow-pill is-result">API_KEY=<span class="flow-secret">sk-live-1234</span><span class="flow-masked">••••••</span></span>`,
   },
-  // A stage is one place. `does` says, in a few words, what this hook does there; `gate` is its gate. Each frame
-  // says where the things it mentions now are and how they look; the rest stay as they were. A frame with `gate`
-  // is the moment the hook acts.
+  // A stage is one place, and `active` on its first frame is the line the place is on. `does` says, in a few
+  // words, what this hook does there. Each frame says where the things it mentions now are and how they look;
+  // the rest stay as they were. A frame with `gate` is the moment the hook acts.
   stages: [
     {
       name: "Before a request",
-      gate: "g1",
+      does: "Add to the request",
       frames: [
-        { caption: "Loop builds a request.",
-          request: { ...hidden(HOME, LANE.request), is: "" }, reply: hidden(AWAY, LANE.response), write: hidden(HOME, LANE.call),
-          read: hidden(HOME, LANE.call), result: hidden(AWAY, LANE.result) },
-        { caption: "The request leaves for the model.", request: { at: [NEAR, LANE.request], show: true } },
-        { request: { at: [GATE, LANE.request] } },
-        { caption: "The hook adds a line about the user.", request: { is: "has-line" }, gate: "g1" },
+        { caption: "Loop builds a request.", active: ["request"],
+          request: { at: [HOME, LANE.request], show: true, is: "" }, reply: hidden(HOME, LANE.response),
+          write: hidden(HOME, LANE.call), read: hidden(HOME, LANE.call), result: hidden(AWAY, LANE.result) },
+        { caption: "Before it is sent, the request passes the hook.", request: { at: [GATE, LANE.request] } },
+        { caption: "The hook adds a line about the user.", request: { is: "has-line" }, gate: "hooks" },
         { caption: "The request goes on to the model.", request: { at: [AHEAD, LANE.request] } },
         { request: hidden(AWAY, LANE.request) },
         // The next request is built again from what is stored: the line is not in it until the hook adds it again.
-        { caption: "Loop builds the next request, without that line.",
-          request: { ...hidden(HOME, LANE.request), is: "is-second" } },
-        { request: { at: [NEAR, LANE.request], show: true } },
+        { request: { ...hidden(HOME, LANE.request), is: "is-second" } },
+        { caption: "Loop builds the next request, without that line.", request: { show: true } },
         { request: { at: [GATE, LANE.request] } },
-        { caption: "The hook adds the line again.", request: { is: "is-second has-line" }, gate: "g1" },
+        { caption: "The hook adds the line again.", request: { is: "is-second has-line" }, gate: "hooks" },
         { request: { at: [AHEAD, LANE.request] } },
         { request: hidden(AWAY, LANE.request) },
       ],
     },
     {
       name: "Before a tool call",
-      gate: "g2",
+      does: "Let a call pass, or block it",
       frames: [
-        { caption: "The model replies with two tool calls.",
-          request: hidden(HOME, LANE.request), reply: { at: [NEAR, LANE.response], show: true },
+        // The reply has arrived: the loop holds it, and sends its calls one at a time.
+        { caption: "Loop has the model’s reply: two tool calls.", active: ["call"],
+          request: hidden(HOME, LANE.request), reply: { at: [HOME, LANE.response], show: true },
           write: { ...hidden(HOME, LANE.call), is: "" }, read: hidden(HOME, LANE.call), result: hidden(AWAY, LANE.result) },
-        { caption: "Loop sends the first call.", read: { at: [NEAR, LANE.call], show: true } },
-        { caption: "The hook lets the read pass.", read: { at: [GATE, LANE.call] }, gate: "g2" },
+        { caption: "Loop sends the first call.", read: { show: true } },
+        { caption: "The hook lets the read pass.", read: { at: [GATE, LANE.call] }, gate: "hooks" },
         { read: { at: [AHEAD, LANE.call] } },
         { read: hidden(AWAY, LANE.call) },
-        { caption: "Loop sends the second call.", write: { at: [NEAR, LANE.call], show: true } },
+        { caption: "Loop sends the second call.", write: { show: true } },
         { write: { at: [GATE, LANE.call] } },
-        { caption: "The hook blocks the write.", write: { is: "is-stopped" }, gate: "g2" },
+        { caption: "The hook blocks the write.", write: { is: "is-stopped" }, gate: "hooks" },
         // The refusal is the call's result: it goes straight back to the loop.
-        { caption: "The refusal goes back as the call’s result.", write: { at: [NEAR, LANE.call] } },
-        { write: hidden(HOME, LANE.call) },
+        { caption: "The refusal goes back to Loop as the call’s result.", write: { at: [HOME, LANE.call] } },
       ],
     },
     {
       name: "After a tool call",
-      gate: "g3",
+      does: "Change the result",
       frames: [
-        { caption: "Tools runs the read.",
-          request: hidden(HOME, LANE.request), reply: { at: [NEAR, LANE.response], show: true }, write: hidden(HOME, LANE.call),
+        { caption: "Tools runs the read.", active: ["result"],
+          request: hidden(HOME, LANE.request), reply: { at: [HOME, LANE.response], show: true }, write: hidden(HOME, LANE.call),
           read: hidden(AWAY, LANE.call), result: { ...hidden(AWAY, LANE.result), is: "" } },
         { caption: "The result holds a secret.", result: { at: [AHEAD, LANE.result], show: true } },
         { result: { at: [GATE, LANE.result] } },
-        { caption: "The hook masks the secret.", result: { is: "is-masked" }, gate: "g3" },
-        { caption: "Loop gets the masked result.", result: { at: [NEAR, LANE.result] } },
-        { result: hidden(HOME, LANE.result) },
+        { caption: "The hook masks the secret.", result: { is: "is-masked" }, gate: "hooks" },
+        { caption: "Loop gets the masked result.", result: { at: [HOME, LANE.result] } },
       ],
     },
   ],
@@ -152,28 +148,26 @@ const command = (...rows) =>
 const safety = {
   title: "Approval, Then the Sandbox",
   timeline: true,
+  wires: true,
   frameMs: 1300,
-  size: [1000, 310],
+  size: [1040, 270],
+  // A gap a thing waits in is wide enough for the line's name and the thing side by side.
   parts: [
-    { id: "loop", label: "Loop", box: [24, 90, 110, 184], ports: true, as: "loop" },
-    { id: "tools", label: "Tools", box: [540, 90, 120, 184], ports: true, as: "tools" },
-    { id: "project", label: "project/", box: [884, 82, 96, 88], top: true },
-    { id: "home", label: "~/.ssh/", box: [884, 194, 96, 88], top: true, outside: true },
+    { id: "loop", label: "Loop", box: [20, 50, 100, 184], as: "loop" },
+    { id: "tools", label: "Tools", box: [526, 50, 100, 184], as: "tools" },
+    { id: "project", label: "project/", box: [912, 42, 108, 88], top: true },
+    { id: "home", label: "~/.ssh/", box: [912, 154, 108, 88], top: true, outside: true },
   ],
   focus: [
-    { label: "Approval", box: [290, 62, 190, 134], labelAt: 90, family: "yours" },
-    { label: "Sandbox", box: [750, 62, 110, 224], labelAt: 182, as: "sandbox" },
+    { id: "approval", label: "Approval", box: [324, 22, 170, 134], labelAt: 50, family: "yours" },
+    { id: "sandbox", label: "Sandbox", box: [776, 22, 110, 224], labelAt: 142, as: "sandbox" },
   ],
-  gates: [
-    { id: "g1", n: 1, at: [290, 150] },
-    { id: "g2a", n: 2, at: [750, 126] },
-    { id: "g2b", n: 2, at: [750, 238] },
-  ],
+  gates: [],
   lanes: [
-    { label: "tool call", y: 150, from: 134, to: 540 },
-    { label: "result", y: 214, from: 540, to: 134 },
-    { label: "write", y: 126, from: 660, to: 884 },
-    { label: "write", y: 238, from: 660, to: 884 },
+    { label: "tool call", y: 110, from: 120, to: 526 },
+    { label: "result", y: 174, from: 526, to: 120 },
+    { label: "write", y: 86, from: 626, to: 912 },
+    { label: "write", y: 198, from: 626, to: 912 },
   ],
   things: {
     // Two commands the model proposes. The person refuses the first and lets the second start.
@@ -188,34 +182,32 @@ const safety = {
   stages: [
     {
       name: "Approval",
-      gate: "g1",
       frames: [
-        { caption: "The model proposes a command.", refused: { ...hidden(79, 150), is: "" }, approved: hidden(79, 150), say: { ...hidden(385, 62), is: "" },
-          inside: { ...hidden(600, 126), is: "" }, outside: { ...hidden(600, 238), is: "" } },
-        { caption: "The command would write outside the project.", refused: { at: [212, 150], show: true } },
-        { refused: { at: [385, 150] } },
-        { caption: "You are asked, and say no.", say: { show: true, is: "is-no" }, gate: "g1" },
-        { caption: "The command never starts.", refused: { is: "is-stopped" }, gate: "g1" },
-        { refused: { at: [212, 150] }, say: { show: false } },
-        { refused: hidden(79, 150) },
-        { caption: "The model proposes another command.", approved: { at: [212, 150], show: true } },
-        { approved: { at: [385, 150] } },
-        { caption: "You say yes.", say: { show: true, is: "is-yes" }, gate: "g1" },
-        { caption: "The command starts.", approved: hidden(600, 150), say: { show: false } },
+        { caption: "The model proposes a command.", refused: { ...hidden(70, 110), is: "" }, approved: hidden(70, 110), say: { ...hidden(409, 22), is: "" },
+          inside: { ...hidden(576, 86), is: "" }, outside: { ...hidden(576, 198), is: "" } },
+        { caption: "The command would write outside the project.", refused: { at: [251, 110], show: true } },
+        { refused: { at: [409, 110] } },
+        { caption: "You are asked, and say no.", say: { show: true, is: "is-no" }, gate: "approval" },
+        { caption: "The command never starts.", refused: { is: "is-stopped" }, gate: "approval" },
+        { refused: { at: [251, 110] }, say: { show: false } },
+        { refused: hidden(70, 110) },
+        { caption: "The model proposes another command.", approved: { at: [251, 110], show: true } },
+        { approved: { at: [409, 110] } },
+        { caption: "You say yes.", say: { show: true, is: "is-yes" }, gate: "approval" },
+        { caption: "The command starts.", approved: hidden(576, 110), say: { show: false } },
       ],
     },
     {
       name: "Sandbox",
-      gate: ["g2a", "g2b"],
       frames: [
-        { caption: "The approved command runs inside the sandbox.", refused: hidden(79, 150), approved: { at: [385, 150], show: true }, say: { ...hidden(385, 62), is: "" },
-          inside: { ...hidden(600, 126), is: "" }, outside: { ...hidden(600, 238), is: "" } },
-        { approved: hidden(600, 150) },
-        { caption: "The command makes two writes.", inside: { at: [705, 126], show: true }, outside: { at: [705, 238], show: true } },
-        { caption: "The write inside the project passes.", inside: { at: [805, 126] }, gate: "g2a" },
-        { inside: { at: [932, 146], is: "is-landed" } },
-        { caption: "The write outside the project reaches the sandbox.", outside: { at: [805, 238] }, gate: "g2b" },
-        { caption: "The sandbox blocks it.", outside: { is: "is-stopped" }, gate: "g2b" },
+        { caption: "The approved command runs inside the sandbox.", refused: hidden(70, 110), approved: { at: [409, 110], show: true }, say: { ...hidden(409, 22), is: "" },
+          inside: { ...hidden(576, 86), is: "" }, outside: { ...hidden(576, 198), is: "" } },
+        { approved: hidden(576, 110) },
+        { caption: "The command makes two writes.", inside: { at: [718, 86], show: true }, outside: { at: [718, 198], show: true } },
+        { caption: "The write inside the project passes.", inside: { at: [831, 86] }, gate: "sandbox" },
+        { inside: { at: [966, 106], is: "is-landed" } },
+        { caption: "The write outside the project reaches the sandbox.", outside: { at: [831, 198] }, gate: "sandbox" },
+        { caption: "The sandbox blocks it.", outside: { is: "is-stopped" }, gate: "sandbox" },
       ],
     },
   ],
@@ -224,34 +216,38 @@ const safety = {
 // A tool, as a registry lists it.
 const tool = (name) => `<span class="player-chip actor-tool">${name}</span>`;
 
-// A server's tools on their way into the registry, a call on its way to the server, and a tool the server adds
-// later. The MCP client stands between the tools and the server; everything between them passes through it.
-const SLOT = { server: 820, client: 580, tools: 335 };
-const ROW = [106, 138, 170, 202];
+// A server's tools on their way to Tools, and a call on its way to the server. The MCP client stands between
+// Tools and the server; everything between them passes through it.
+// Where a tool or a pill rests: inside the server, inside the client, which is wide enough to hold it, and in the
+// two gaps a call crosses. ROW is where a part lists the tools it holds.
+const SLOT = { server: 891, client: 595, tools: 336, out: 748, back: 221 };
+const ROW = [96, 128, 160, 192];
+const WIRE = { call: 150, result: 214 };
 const mcp = {
   title: "A Server’s Tools, Through the MCP Client",
   timeline: true,
+  wires: true,
   frameMs: 1300,
-  size: [920, 330],
+  size: [1000, 330],
   parts: [
-    { id: "loop", label: "Loop", box: [20, 90, 110, 170], ports: true, as: "loop" },
-    { id: "tools", label: "Tools", box: [250, 50, 170, 250], top: true, chips: ["read_file"], as: "tools" },
-    { id: "server", label: "MCP Server", box: [740, 50, 160, 250], top: true, outside: true, chips: ["echo", "write_file"] },
+    { id: "loop", label: "Loop", box: [24, 74, 110, 216], as: "loop" },
+    { id: "tools", label: "Tools", box: [256, 40, 160, 250], top: true, chips: ["read_file"], as: "tools" },
+    { id: "server", label: "MCP Server", box: [806, 40, 170, 250], top: true, outside: true, chips: ["echo", "write_file"] },
   ],
-  focus: [{ label: "MCP Client", box: [520, 90, 120, 170], labelAt: 110, as: "mcp" }],
+  focus: [{ label: "MCP Client", box: [500, 74, 190, 216], labelAt: 98, as: "mcp" }],
   gates: [],
   lanes: [
-    { label: "tool call", y: 150, from: 130, to: 250 },
-    { label: "result", y: 226, from: 250, to: 130 },
-    { label: "", y: 150, from: 420, to: 520 },
-    { label: "", y: 226, from: 520, to: 420 },
-    { label: "", y: 150, from: 640, to: 740 },
-    { label: "", y: 226, from: 740, to: 640 },
+    { label: "tool call", y: WIRE.call, from: 134, to: 256 },
+    { label: "result", y: WIRE.result, from: 256, to: 134 },
+    { label: "", y: WIRE.call, from: 416, to: 500 },
+    { label: "", y: WIRE.result, from: 500, to: 416 },
+    { label: "", y: WIRE.call, from: 690, to: 806 },
+    { label: "", y: WIRE.result, from: 806, to: 690 },
   ],
   things: {
-    // What the client asks the server, and what the server tells the client when its list has changed.
+    // What the client asks the server.
     list: `<span class="flow-pill">list tools</span>`,
-    // The server's tools, as the copies that travel into the registry.
+    // The server's tools, as the copies that travel to Tools.
     echo: tool("echo"),
     write: tool("write_file"),
     call: `<span class="flow-pill">echo</span>`,
@@ -262,10 +258,11 @@ const mcp = {
       name: "Discover",
       frames: [
         { caption: "Tools holds one local tool.",
-          list: hidden(SLOT.client, 150), echo: hidden(SLOT.server, ROW[0]), write: hidden(SLOT.server, ROW[1]),
-          call: hidden(75, 150), result: hidden(SLOT.server, 226) },
-        { caption: "MCP Client asks the server for its tools.", list: { at: [690, 150], show: true } },
-        { list: hidden(SLOT.server, 150) },
+          list: hidden(SLOT.client, WIRE.call), echo: hidden(SLOT.server, ROW[0]), write: hidden(SLOT.server, ROW[1]),
+          call: hidden(79, WIRE.call), result: hidden(SLOT.server, WIRE.result) },
+        { caption: "MCP Client asks the server for its tools.", list: { at: [SLOT.client, WIRE.call], show: true } },
+        { list: { at: [SLOT.out, WIRE.call] } },
+        { list: hidden(SLOT.server, WIRE.call) },
         { caption: "The server lists two tools.", echo: { show: true }, write: { show: true } },
         { echo: { at: [SLOT.client, 166] }, write: { at: [SLOT.client, 198] } },
         { caption: "Tools holds them beside the local tool.",
@@ -275,16 +272,16 @@ const mcp = {
     {
       name: "Call",
       frames: [
-        { list: hidden(SLOT.client, 150), echo: { at: [SLOT.tools, ROW[1]], show: true },
-          write: { at: [SLOT.tools, ROW[2]], show: true }, call: hidden(75, 150), result: hidden(SLOT.server, 226) },
-        { caption: "Loop calls a server tool like any other.", call: { at: [190, 150], show: true } },
-        { caption: "Tools hands the call to MCP Client.", call: { at: [470, 150] } },
-        { caption: "MCP Client sends it to the server.", call: { at: [690, 150] } },
-        { call: hidden(SLOT.server, 150) },
-        { caption: "The server returns the result.", result: { at: [690, 226], show: true } },
-        { result: { at: [470, 226] } },
-        { caption: "Loop gets the result.", result: { at: [190, 226] } },
-        { result: hidden(75, 226) },
+        { list: hidden(SLOT.client, WIRE.call), echo: { at: [SLOT.tools, ROW[1]], show: true },
+          write: { at: [SLOT.tools, ROW[2]], show: true }, call: hidden(79, WIRE.call), result: hidden(SLOT.server, WIRE.result) },
+        { caption: "Loop calls a server tool like any other.", call: { at: [SLOT.back, WIRE.call], show: true } },
+        { caption: "Tools hands the call to MCP Client.", call: { at: [SLOT.client, WIRE.call] } },
+        { caption: "MCP Client sends it to the server.", call: { at: [SLOT.out, WIRE.call] } },
+        { call: hidden(SLOT.server, WIRE.call) },
+        { caption: "The server returns the result.", result: { at: [SLOT.out, WIRE.result], show: true } },
+        { caption: "MCP Client passes it back.", result: { at: [SLOT.client, WIRE.result] } },
+        { caption: "Loop gets the result.", result: { at: [SLOT.back, WIRE.result] } },
+        { result: hidden(79, WIRE.result) },
       ],
     },
   ],
@@ -302,22 +299,23 @@ const ASKS = `<span class="flow-pill is-result">write ../secrets</span>`;
 const capabilities = {
   title: "One Check Before Every Call",
   timeline: true,
+  wires: true,
   frameMs: 1300,
-  size: [1000, 330],
+  size: [1040, 330],
   parts: [
-    { id: "loop", label: "Loop", box: [24, 112, 100, 192], ports: true, as: "loop" },
-    { id: "app", label: "Application", box: [24, 24, 130, 52], family: "yours" },
-    { id: "tools", label: "Tools", box: [540, 112, 110, 192], ports: true, as: "tools" },
-    { id: "page", label: "Web Page", box: [816, 112, 164, 192], top: true, outside: true, holds: [[244, ASKS]] },
+    { id: "loop", label: "Loop", box: [20, 112, 100, 192], as: "loop" },
+    { id: "app", label: "Application", box: [20, 24, 130, 52], family: "yours" },
+    { id: "tools", label: "Tools", box: [572, 112, 100, 192], as: "tools" },
+    { id: "page", label: "Web Page", box: [856, 112, 164, 192], top: true, outside: true, holds: [[244, ASKS]] },
   ],
-  focus: [{ label: "Permissions", box: [290, 24, 190, 196], labelAt: 122, family: "yours" }],
-  gates: [{ id: "g1", n: "", at: [290, 172] }],
+  focus: [{ id: "permissions", label: "Permissions", box: [342, 24, 190, 196], labelAt: 122, family: "yours" }],
+  gates: [],
   lanes: [
-    { label: "", y: 50, from: 154, to: 290 },
-    { label: "tool call", y: 172, from: 124, to: 540 },
-    { label: "result", y: 244, from: 540, to: 124 },
-    { label: "read", y: 172, from: 650, to: 816 },
-    { label: "page", y: 244, from: 816, to: 650 },
+    { label: "", y: 50, from: 150, to: 342 },
+    { label: "tool call", y: 172, from: 120, to: 572 },
+    { label: "result", y: 244, from: 572, to: 120 },
+    { label: "read", y: 172, from: 672, to: 856 },
+    { label: "page", y: 244, from: 856, to: 672 },
   ],
   things: {
     // Who the run is for and what that user may do, as the application gives it.
@@ -333,38 +331,38 @@ const capabilities = {
     {
       name: "Set permissions",
       frames: [
-        { caption: "The application knows who the run is for.", rule: hidden(89, 50), read: hidden(74, 172), text: hidden(898, 244), bad: { ...hidden(74, 172), is: "" },
-          good: hidden(74, 172) },
-        { caption: "It says what this user may do.", rule: { at: [222, 50], show: true } },
-        { caption: "Permissions keeps that for the whole run.", rule: { at: [385, 66] } },
+        { caption: "The application knows who the run is for.", rule: hidden(85, 50), read: hidden(70, 172), text: hidden(938, 244), bad: { ...hidden(70, 172), is: "" },
+          good: hidden(70, 172) },
+        { caption: "It says what this user may do.", rule: { at: [246, 50], show: true } },
+        { caption: "Permissions keeps that for the whole run.", rule: { at: [437, 66] } },
       ],
     },
     {
       name: "Read a page",
       frames: [
-        { rule: { at: [385, 66], show: true }, read: hidden(74, 172), text: hidden(898, 244),
-          bad: { ...hidden(74, 172), is: "" }, good: hidden(74, 172) },
-        { caption: "Loop sends a call that reads a page.", read: { at: [207, 172], show: true } },
-        { caption: "Reading is allowed.", read: { at: [385, 172] }, gate: "g1" },
-        { read: hidden(595, 172) },
-        { caption: "The page’s text asks for a write outside drafts/.", text: { at: [733, 244], show: true } },
-        { text: hidden(595, 244) },
-        { caption: "The text reaches the model as a tool result.", text: { at: [332, 244], show: true } },
-        { text: hidden(74, 244) },
-        { caption: "The model writes the call the page asked for.", bad: { at: [207, 172], show: true } },
-        { bad: { at: [385, 172] }, gate: "g1" },
-        { caption: "Permissions blocks it: the page changed nothing.", bad: { is: "is-stopped" }, gate: "g1" },
-        { bad: hidden(74, 172) },
+        { rule: { at: [437, 66], show: true }, read: hidden(70, 172), text: hidden(938, 244),
+          bad: { ...hidden(70, 172), is: "" }, good: hidden(70, 172) },
+        { caption: "Loop sends a call that reads a page.", read: { at: [258, 172], show: true } },
+        { caption: "Reading is allowed.", read: { at: [437, 172] }, gate: "permissions" },
+        { read: hidden(622, 172) },
+        { caption: "The page’s text asks for a write outside drafts/.", text: { at: [781, 244], show: true } },
+        { text: hidden(622, 244) },
+        { caption: "The text reaches the model as a tool result.", text: { at: [346, 244], show: true } },
+        { text: hidden(70, 244) },
+        { caption: "The model writes the call the page asked for.", bad: { at: [258, 172], show: true } },
+        { bad: { at: [437, 172] }, gate: "permissions" },
+        { caption: "Permissions blocks it: the page changed nothing.", bad: { is: "is-stopped" }, gate: "permissions" },
+        { bad: hidden(70, 172) },
       ],
     },
     {
       name: "Check a call",
       frames: [
-        { rule: { at: [385, 66], show: true }, read: hidden(74, 172), text: hidden(898, 244), bad: hidden(74, 172),
-          good: hidden(74, 172) },
-        { caption: "Loop sends a write inside drafts/.", good: { at: [207, 172], show: true } },
-        { caption: "Permissions lets it pass.", good: { at: [385, 172] }, gate: "g1" },
-        { good: hidden(595, 172) },
+        { rule: { at: [437, 66], show: true }, read: hidden(70, 172), text: hidden(938, 244), bad: hidden(70, 172),
+          good: hidden(70, 172) },
+        { caption: "Loop sends a write inside drafts/.", good: { at: [258, 172], show: true } },
+        { caption: "Permissions lets it pass.", good: { at: [437, 172] }, gate: "permissions" },
+        { good: hidden(622, 172) },
       ],
     },
   ],
@@ -588,32 +586,34 @@ const sessions = {
 // One conversation, forked. The messages stand in storage as a tree; a session is an id that points at the last
 // message it holds. A fork is a new id at an earlier message: what it adds hangs from there, and the first
 // session's messages are untouched. A rewind moves an id back along its own line and removes nothing.
-const NODE = { x: [150, 340, 530, 720], first: 126, second: 216 };
+// A message is a card 200 wide; a line runs from one card's edge to the next.
+const NODE = { x: [140, 390, 640, 890], first: 126, second: 216 };
+const EDGE = 100;
 const pointer = (id) => `<span class="flow-pill is-pointer">${id}</span>`;
 const branches = {
   title: "One Conversation, Two Sessions",
   timeline: true,
   frameMs: 1700,
-  size: [940, 300],
+  size: [1030, 300],
   parts: [],
-  focus: [{ id: "storage", label: "Storage", box: [20, 20, 900, 260], labelAt: 44, family: "data" }],
+  focus: [{ id: "storage", label: "Storage", box: [20, 20, 990, 260], labelAt: 44, family: "data" }],
   gates: [],
   lanes: [
-    { label: "", y: NODE.first, from: 209, to: 281 },
-    { label: "", y: NODE.first, from: 399, to: 471, of: "later" },
-    { label: "", y: NODE.first, from: 589, to: 661, of: "later" },
+    { label: "", y: NODE.first, from: NODE.x[0] + EDGE, to: NODE.x[1] - EDGE },
+    { label: "", y: NODE.first, from: NODE.x[1] + EDGE, to: NODE.x[2] - EDGE, of: "later" },
+    { label: "", y: NODE.first, from: NODE.x[2] + EDGE, to: NODE.x[3] - EDGE, of: "later" },
     { label: "", x: NODE.x[1], from: NODE.first + 18, to: NODE.second, of: "fork", plain: true },
-    { label: "", y: NODE.second, from: NODE.x[1], to: 471, of: "fork" },
-    { label: "", y: NODE.second, from: 589, to: 661, of: "fork" },
+    { label: "", y: NODE.second, from: NODE.x[1], to: NODE.x[2] - EDGE, of: "fork" },
+    { label: "", y: NODE.second, from: NODE.x[2] + EDGE, to: NODE.x[3] - EDGE, of: "fork" },
   ],
   things: {
-    u1: messages(said("user", "2 + 3")),
-    a1: messages(said("assistant", "5")),
-    u2: messages(said("user", "add 3")),
-    a2: messages(said("assistant", "8")),
-    // What the fork adds after the first exchange.
-    u3: messages(said("user", "double it")),
-    a3: messages(said("assistant", "10")),
+    u1: messages(said("user", "Write a toast")),
+    a1: messages(said("assistant", "First draft")),
+    u2: messages(said("user", "More formal")),
+    a2: messages(said("assistant", "Formal draft")),
+    // What the fork adds after the first exchange: another direction from the same draft.
+    u3: messages(said("user", "Shorter")),
+    a3: messages(said("assistant", "Short draft")),
     // The two sessions: each id stands at the last message it holds.
     first: pointer("session 1"),
     second: pointer("session 2"),
@@ -628,9 +628,9 @@ const branches = {
           u2: { at: [NODE.x[2], NODE.first], show: true, is: "" }, a2: { at: [NODE.x[3], NODE.first], show: true, is: "" },
           u3: hidden(NODE.x[1], NODE.second), a3: hidden(NODE.x[2], NODE.second),
           first: { at: [NODE.x[3], 86], show: true }, second: hidden(NODE.x[1], 86) },
-        { caption: "A fork starts session 2 at an earlier message.", second: { at: [NODE.x[1], 166], show: true } },
-        { caption: "Its new messages hang from that message.", hide: [], u3: { at: [NODE.x[2], NODE.second], show: true }, second: { at: [NODE.x[2], 256] } },
-        { caption: "Session 1 is unchanged.", a3: { at: [NODE.x[3], NODE.second], show: true }, second: { at: [NODE.x[3], 256] } },
+        { caption: "A fork starts session 2 at the first draft.", second: { at: [NODE.x[1], 166], show: true } },
+        { caption: "Session 2 asks for another direction from there.", hide: [], u3: { at: [NODE.x[2], NODE.second], show: true }, second: { at: [NODE.x[2], 256] } },
+        { caption: "Session 1 still ends at the formal draft.", a3: { at: [NODE.x[3], NODE.second], show: true }, second: { at: [NODE.x[3], 256] } },
       ],
     },
     {
@@ -641,7 +641,7 @@ const branches = {
           u2: { at: [NODE.x[2], NODE.first], show: true, is: "" }, a2: { at: [NODE.x[3], NODE.first], show: true, is: "" },
           u3: { at: [NODE.x[2], NODE.second], show: true }, a3: { at: [NODE.x[3], NODE.second], show: true },
           first: { at: [NODE.x[3], 86], show: true }, second: { at: [NODE.x[3], 256], show: true } },
-        { caption: "A rewind moves session 1 back to an earlier message.", first: { at: [NODE.x[1], 86] } },
+        { caption: "A rewind moves session 1 back to the first draft.", first: { at: [NODE.x[1], 86] } },
         { caption: "The messages after it stay in storage.", off: ["later"], u2: { is: "is-faint" }, a2: { is: "is-faint" } },
       ],
     },
@@ -777,102 +777,139 @@ const over = {
     { d: "M492 357L552 310M492 445L552 492", plain: true },
   ],
 };
+// What a panel with nothing in it says, where its first row will stand.
+const EMPTY = (text) => `<div class="flow-line is-empty">${text}</div>`;
 // A passage as Memory holds it: where it came from, then its text.
 const passage = (source, text) =>
   `<div class="flow-line is-passage"><span class="flow-source">${escape(source)}</span><span>${escape(text)}</span></div>`;
 
-// The run of examples/49_documents.py. A handbook is saved once as passages, each with the lines it came from.
-// A question then reaches the model with one tool; the search returns the two passages that share the most
-// words with it, and only those enter the context. The other two are never sent.
-const inContext = rowOf("detailUpper"), inMemory = rowOf("detailLower");
+// Retrieval, as examples/49_documents.py does it, drawn as three places side by side: the document, Memory and
+// Context. The same pieces go from one to the next. A paragraph is cut out of the document where it stands,
+// becomes a passage with the lines it came from, and is saved; a search scores every passage against the
+// question; copies of the two best enter the context, and the model's answer names the lines it used.
+const DOC = [
+  { source: "lines 3-4", lines: [[3, "Full-time staff get 20 days"], [4, "of paid leave."]] },
+  { source: "line 6", lines: [[6, "Part-time staff get leave by their hours."]] },
+  { source: "lines 8-9", lines: [[8, "Receipts are due"], [9, "within 30 days."]] },
+  { source: "lines 11-12", lines: [[11, "Staff may work remotely"], [12, "two days a week."]] },
+].map((piece) => ({ ...piece, text: piece.lines.map(([, text]) => text).join(" ") }));
+const QUESTION = "How many days of paid leave do staff get?";
+const wordsOf = (text) => text.toLowerCase().match(/\w+/g) || [];
+// BM25 as agent/ext/retrieval.py computes it: a word of the question counts for more the fewer passages have it,
+// and a long passage needs it more often. The figure's scores are this function's, not numbers written by hand.
+export function bm25(query, texts) {
+  const documents = texts.map(wordsOf), terms = [...new Set(wordsOf(query))];
+  const average = documents.reduce((sum, words) => sum + words.length, 0) / documents.length;
+  const having = Object.fromEntries(terms.map((term) => [term, documents.filter((words) => words.includes(term)).length]));
+  return documents.map((words) => terms.reduce((score, term) => {
+    const frequency = words.filter((word) => word === term).length;
+    const idf = Math.log(1 + (documents.length - having[term] + 0.5) / (having[term] + 0.5));
+    return score + idf * frequency * 2.2 / (frequency + 1.2 * (0.25 + 0.75 * words.length / average));
+  }, 0));
+}
+const SCORES = bm25(QUESTION, DOC.map((piece) => piece.text));
+const BEST = SCORES.map((score, index) => [score, index]).sort((a, b) => b[0] - a[0]).slice(0, 2).map(([, index]) => index);
+// A text with the words it shares with the other side marked, so a search can light them.
+const shared = (text, other) => {
+  const terms = new Set(wordsOf(other));
+  return escape(text).replace(/\w+/g, (word) => terms.has(word.toLowerCase()) ? `<b class="flow-word">${word}</b>` : word);
+};
+// A piece of text as every place shows it: what it is on a short first line, then its words.
+const piece = (head, text, extra = "") => `<div class="flow-piece">${head}<p>${text}</p>${extra}</div>`;
+const sourceTag = (source) => `<span class="flow-source">${escape(source)}</span>`;
+const passageCard = ({ source, text }, score) => piece(sourceTag(source), shared(text, QUESTION),
+  score === undefined ? "" : `<span class="flow-score"><i style="--w:${Math.round(score / Math.max(...SCORES) * 34)}px"></i><b>${
+    score.toFixed(1)}</b></span>`);
+// A paragraph where it stands in the file, each line under its number.
+const paragraph = ({ lines }) => `<div class="flow-para">${lines.map(([n, text]) =>
+  `<span><i>${n}</i>${escape(text)}</span>`).join("")}</div>`;
+const said3 = (role, text) => piece(chip(role), text);
+// Three columns, a card 250 wide in each, 20 from its column's left edge. Memory has room beside a card for
+// its score.
+const PLACE = { doc: [20, 20, 290, 348], memory: [326, 20, 350, 348], context: [692, 20, 290, 348] };
+const COLUMN = { doc: 165, memory: 471, context: 837 };
+const slotY = (row) => 92 + row * 60;
+const inDoc = (row, show = true) => ({ at: [COLUMN.doc, slotY(row)], show });
+const inStore = (row, show = true) => ({ at: [COLUMN.memory, slotY(row)], show });
+const inRequest = (row, show = true) => ({ at: [COLUMN.context, slotY(row)], show });
+// Where a paragraph stands before the document is cut: the lines of the file, a blank line between paragraphs.
+const WHOLE = [80, 123, 166, 218];
+const each = (prefix, change) => Object.fromEntries(DOC.map((_, index) => [`${prefix}${index + 1}`, change(index)]));
+const best = (change) => Object.fromEntries(BEST.map((index, rank) => [`c${rank + 1}`, change(index, rank)]));
 const retrieval = {
   title: "Search First, Then Send",
   timeline: true,
   detail: true,
   frameMs: 1800,
-  size: [1040, 508],
+  size: [1002, 388],
   parts: [
-    ...over.parts,
-    { id: "context", label: "Context", box: OVER.upper, kind: "node", as: "context" },
-    { id: "memory", label: "Memory", box: OVER.lower, kind: "store", as: "memory" },
-    { id: "handbook", label: "Handbook", box: OVER.outside, kind: "node", outside: true },
-    { id: "detailContext", label: "Context", box: OVER.detailUpper, kind: "record", as: "context" },
-    { id: "detailMemory", label: "Memory", box: OVER.detailLower, kind: "record", as: "memory" },
+    { id: "doc", label: "handbook.md", box: PLACE.doc, kind: "record" },
+    { id: "memory", label: "Memory", box: PLACE.memory, kind: "record", as: "memory" },
+    { id: "context", label: "Context", box: PLACE.context, kind: "record", as: "context" },
   ],
   focus: [],
   gates: [],
-  lanes: [
-    ...over.lanes,
-    { id: "search", d: "M74 217V288H402V357", label: "Search", labelAt: [238, 280] },
-    { id: "found", d: "M426 357V312H98V217", label: "Passages", labelAt: [262, 330] },
-    { id: "ingest", y: 401, from: 152, to: 360, label: "Save passages", labelAt: [256, 391] },
-  ],
+  lanes: [],
   things: {
-    p1: passage("lines 3-4", "Full-time staff get 20 days of paid leave."),
-    p2: passage("line 6", "Part-time staff get leave by their hours."),
-    p3: passage("lines 10-11", "Receipts are due within 30 days."),
-    p4: passage("lines 15-16", "Staff may work remotely two days a week."),
-    // The handbook before it is cut: one long text, where the four passages will stand.
-    whole: `<div class="flow-block"><span>handbook.md</span>${"<i></i>".repeat(9)}</div>`,
-    // The two passages the search returns, on their way into the context.
-    c1: passage("lines 3-4", "Full-time staff get 20 days of paid leave."),
-    c2: passage("line 6", "Part-time staff get leave by their hours."),
-    user: line("user", "How many days of paid leave do staff get?"),
-    call: line("assistant", "Tool call: search the handbook"),
-    result: line("tool", "Passages from lines 3-4 and line 6"),
-    answer: line("assistant", "20 days a year (lines 3-4)."),
+    ...each("d", (index) => paragraph(DOC[index])),
+    ...each("p", (index) => passageCard(DOC[index], SCORES[index])),
+    // The two passages the search returns, as the copies that enter the context.
+    ...best((index) => passageCard(DOC[index])),
+    question: said3("user", shared(QUESTION, DOC.map((item) => item.text).join(" "))),
+    call: said3("assistant", "Tool call: search the handbook"),
+    answer: said3("assistant", `20 days a year (${escape(DOC[BEST[0]].source)}).`),
+    noMessages: `<div class="flow-piece is-note">No messages yet</div>`,
+    nothingSaved: `<div class="flow-piece is-note">Nothing saved yet</div>`,
   },
   stages: [
     {
-      name: "Save passages",
+      name: "Cut and save",
       frames: [
-        { caption: "A handbook is too long to send with every request.", active: ["handbook"],
-          whole: { at: [786, OVER.detailLower[1] + 104], show: false },
-          p1: inMemory(0, false), p2: inMemory(1, false), p3: inMemory(2, false), p4: inMemory(3, false),
-          c1: inMemory(0, false), c2: inMemory(1, false), user: inContext(0, false), call: inContext(1, false),
-          result: inContext(2, false), answer: inContext(3, false) },
-        { caption: "The application reads it as one long text.",
-          active: ["handbook", "ingest", "memory", "detailMemory"], whole: { show: true } },
-        { caption: "It cuts the text into passages, one for each paragraph.", active: ["memory", "detailMemory"],
-          whole: { show: false }, p1: { show: true, is: "is-new" }, p2: { show: true, is: "is-new" },
-          p3: { show: true, is: "is-new" }, p4: { show: true, is: "is-new" } },
-        { caption: "Each passage is saved with its source: the lines it came from.",
-          active: ["memory", "detailMemory"], p1: { is: "" }, p2: { is: "" }, p3: { is: "" }, p4: { is: "" } },
+        { caption: "A document is one long text.", active: [],
+          ...each("d", (index) => ({ at: [COLUMN.doc, WHOLE[index]], show: true, is: "" })),
+          ...each("p", (index) => ({ ...inDoc(index, false), is: "" })), ...best((index) => inStore(index, false)),
+          question: { ...inRequest(0, false), is: "" }, call: inRequest(1, false), answer: inRequest(4, false),
+          noMessages: { at: [COLUMN.context, 78], show: true }, nothingSaved: { at: [COLUMN.memory, 78], show: true } },
+        { caption: "It is cut where a paragraph ends.",
+          ...each("d", (index) => ({ ...inDoc(index), is: "is-cut" })) },
+        { caption: "Each piece is a passage, with the lines it came from.",
+          ...each("d", () => ({ is: "is-cut is-faint" })), ...each("p", () => ({ show: true, is: "is-new" })) },
+        { caption: "The passages are saved in Memory.", active: ["memory"], nothingSaved: { show: false },
+          ...each("p", (index) => ({ ...inStore(index), is: "" })) },
       ],
     },
     {
       name: "Search",
       frames: [
-        { caption: "The user asks a question.", active: ["context", "detailContext"], user: { show: true, is: "is-new" } },
-        { caption: "Loop sends Context to the model.",
-          active: ["context", "read", "loop", "request", "model", "detailContext", "user"], user: { is: "" } },
-        { caption: "The model calls the search tool.",
-          active: ["model", "reply", "loop", "remember", "context", "detailContext"], call: { show: true, is: "is-new" } },
-        { caption: "Tools searches Memory for the question’s words.",
-          active: ["loop", "execute", "tools", "search", "memory", "detailMemory"], call: { is: "" } },
-        { caption: "Two passages share the most words with it.", active: ["memory", "detailMemory", "p1", "p2"],
-          p3: { is: "is-faint" }, p4: { is: "is-faint" } },
-        { caption: "Memory returns them, each with its source.",
-          active: ["memory", "found", "tools", "return", "loop", "c1", "c2"], c1: { show: true }, c2: { show: true } },
-        { caption: "Loop adds them to Context as the tool result.",
-          active: ["loop", "remember", "context", "detailContext", "c1", "c2"], c1: inContext(2), c2: inContext(2) },
-        { active: ["context", "detailContext"], c1: { show: false }, c2: { show: false },
-          result: { show: true, is: "is-new" } },
+        { caption: "The user asks a question.", active: ["context"], noMessages: { show: false },
+          question: { show: true, is: "is-new" } },
+        { caption: "The model calls the search tool.", active: ["context"], question: { is: "" },
+          call: { show: true, is: "is-new" } },
+        { caption: "The search looks for the question’s words in every passage.", active: ["memory", "question"],
+          call: { is: "" }, question: { is: "is-matched" }, ...each("p", () => ({ is: "is-matched" })) },
+        { caption: "BM25 gives each passage a score.", active: ["memory"],
+          ...each("p", () => ({ is: "is-matched is-scored" })) },
+        { caption: "The two with the highest scores are returned.", active: ["memory", ...BEST.map((index) => `p${index + 1}`)],
+          ...each("p", (index) => ({ is: `is-matched is-scored${BEST.includes(index) ? " is-best" : " is-faint"}` })),
+          ...best(() => ({ show: true, is: "is-matched" })) },
+        { caption: "Copies of them enter Context as the tool result.", active: ["context", "c1", "c2"],
+          ...best((_, rank) => ({ ...inRequest(rank + 2), is: "is-new" })) },
       ],
     },
     {
       name: "Answer",
       frames: [
-        { caption: "Loop sends the question and the two passages.",
-          active: ["context", "read", "loop", "request", "model", "detailContext", "result"], result: { is: "" } },
-        { caption: "The model answers and names its source.",
-          active: ["model", "reply", "loop", "remember", "context", "detailContext"], answer: { show: true, is: "is-new" } },
-        { caption: "The other two passages were never sent.", active: ["memory", "detailMemory"], answer: { is: "" } },
+        { caption: "The model reads the question and the two passages.", active: ["context", "question", "c1", "c2"],
+          question: { is: "" }, ...best(() => ({ is: "" })) },
+        { caption: "It answers, and names the lines it used.", active: ["context", "c1"],
+          answer: { show: true, is: "is-new" } },
+        { caption: "The other two passages were never sent.", active: ["memory"], answer: { is: "" } },
       ],
     },
   ],
 };
 
+const inContext = rowOf("detailUpper"), inMemory = rowOf("detailLower");
 // The parts and lines the two lessons on saved facts share with the Retrieval figure: a tool writes to Memory.
 const memoryParts = [
   ...over.parts,
@@ -912,6 +949,7 @@ const facts = {
     // Which conversation Context holds, beside its name.
     first: `<span class="flow-tagline">Conversation 1</span>`,
     second: `<span class="flow-tagline">Conversation 2</span>`,
+    nothingSaved: EMPTY("Nothing saved yet"),
   },
   stages: [
     {
@@ -920,7 +958,7 @@ const facts = {
         { caption: "A conversation starts from the system prompt.", active: ["context", "detailContext"],
           first: { at: [958, OVER.detailUpper[1] + 14], show: true },
           second: { at: [958, OVER.detailUpper[1] + 14], show: false },
-          system: inContext(0), said: inContext(1, false), call: inContext(2, false), result: inContext(3, false),
+          nothingSaved: inMemory(0), system: inContext(0), said: inContext(1, false), call: inContext(2, false), result: inContext(3, false),
           fact: inMemory(0, false), copy: inMemory(0, false), listed: inContext(1, false), asked: inContext(1, false),
           answer: inContext(3, false) },
         { caption: "The user states a preference.", active: ["context", "detailContext"], said: { show: true, is: "is-new" } },
@@ -930,7 +968,7 @@ const facts = {
           active: ["model", "reply", "loop", "remember", "context", "detailContext"], call: { show: true, is: "is-new" } },
         { caption: "Tools saves the fact to Memory.",
           active: ["loop", "execute", "tools", "save", "memory", "detailMemory"], call: { is: "" },
-          fact: { show: true, is: "is-new" } },
+          fact: { show: true, is: "is-new" }, nothingSaved: { show: false } },
         { caption: "The result goes back into Context.",
           active: ["tools", "return", "loop", "remember", "context", "detailContext"], fact: { is: "" },
           result: { show: true, is: "is-new" } },
@@ -968,14 +1006,14 @@ const facts = {
 
 // Skills in agent/ext/skills.py, as examples/17_skills.py uses them. A skill is a folder with a file of
 // instructions. The context lists every skill by its name and one line; the model asks for a skill's full text
-// with a tool when a task needs it, and the skills it never asks for stay on disk.
+// with a tool when it judges a task needs it, and the skills it never asks for stay on disk.
 const SKILLS = { upper: [552, 40, 468, 254], lower: [552, 326, 468, 166] };
 const rowIn = ([, y]) => (row, show = true) => ({ at: [786, y + 50 + row * 36], show });
 const inPrompt = rowIn(SKILLS.upper), onDisk = rowIn(SKILLS.lower);
 const skill = (name, does, lines) => `<div class="flow-line is-passage"><span class="flow-source">${name}</span>
   <span>${does}</span><span class="flow-tag"><i class="when-live">${lines} lines</i></span></div>`;
 const skills = {
-  title: "A Skill Is Read When a Task Needs It",
+  title: "A Skill Is Read Only When the Model Asks",
   timeline: true,
   detail: true,
   frameMs: 1800,
@@ -1058,17 +1096,115 @@ const skills = {
   ],
 };
 
+// Tool search in agent/ext/skills.py. Tools holds every tool; a request offers the search tool alone. A search
+// ranks the held tools by the words their names and descriptions share with the query, and the ones it finds are
+// offered from the next request on. Three lists, and no overview: this lesson is about which list a tool is in.
+const LISTS = { held: [20, 20, 480, 432], offered: [540, 20, 480, 206], said: [540, 246, 480, 206] };
+const listRow = ([x, y, w]) => (row, show = true) => ({ at: [x + w / 2, y + 50 + row * 36], show });
+const inHeld = listRow(LISTS.held), inOffered = listRow(LISTS.offered), inSaid = listRow(LISTS.said);
+const toolRow = (name, does) =>
+  `<div class="flow-line is-tool"><span class="flow-source">${name}</span><span>${escape(does)}</span></div>`;
+const HELD = [["calendar_cancel", "Cancel a calendar event."], ["calendar_create", "Create a calendar event."],
+  ["calendar_search", "Search calendar events."], ["expenses_file", "File an expense report."],
+  ["expenses_list", "List expense reports."], ["mail_search", "Search the mailbox."],
+  ["mail_send", "Send an email."], ["travel_book", "Book a trip."], ["travel_change", "Change a booked trip."]];
+const FOUND = HELD.slice(0, 3);
+const others = Object.fromEntries(HELD.slice(3).map(([name]) => [name, { is: "is-faint" }]));
+const discovery = {
+  title: "A Tool Is Offered After a Search Finds It",
+  timeline: true,
+  detail: true,
+  frameMs: 1800,
+  size: [1040, 472],
+  parts: [
+    { id: "held", label: "Tools", box: LISTS.held, kind: "record", as: "tools" },
+    { id: "offered", label: "Tools the request offers", box: LISTS.offered, kind: "record" },
+    { id: "said", label: "Context", box: LISTS.said, kind: "record", as: "context" },
+  ],
+  focus: [],
+  gates: [],
+  lanes: [],
+  things: {
+    ...Object.fromEntries(HELD.map(([name, does]) => [name, toolRow(name, does)])),
+    more: EMPTY("91 more tools"),
+    finder: toolRow("find_tools", "Search tools by name and description."),
+    // The three tools a search finds, as the copies the next request offers.
+    ...Object.fromEntries(FOUND.map(([name, does]) => [`${name}_offered`, toolRow(name, does)])),
+    asked: line("user", "Cancel Thursday’s design review."),
+    search: line("assistant", "Tool call: find_tools “calendar”"),
+    found: line("tool", "Found 3 tools"),
+    use: line("assistant", "Tool call: calendar_search"),
+    noneOffered: EMPTY("Nothing offered yet"),
+    noMessages: EMPTY("No messages yet"),
+  },
+  stages: [
+    {
+      name: "Offer one tool",
+      frames: [
+        { caption: "Tools holds a hundred tools.", active: ["held"],
+          ...Object.fromEntries(HELD.map(([name], row) => [name, { ...inHeld(row), is: "" }])), more: inHeld(9),
+          finder: inOffered(0, false), noneOffered: inOffered(0), noMessages: inSaid(0),
+          ...Object.fromEntries(FOUND.map(([name], row) => [`${name}_offered`, inHeld(row, false)])),
+          asked: inSaid(0, false), search: inSaid(1, false), found: inSaid(2, false), use: inSaid(3, false) },
+        { caption: "The request offers one of them: a tool that searches the rest.", active: ["offered", "finder"],
+          finder: { show: true, is: "is-new" }, noneOffered: { show: false } },
+        { caption: "The user asks to cancel a meeting.", active: ["said"], finder: { is: "" },
+          asked: { show: true, is: "is-new" }, noMessages: { show: false } },
+      ],
+    },
+    {
+      name: "Search",
+      frames: [
+        { caption: "The model cannot cancel anything yet, so it searches.", active: ["said", "offered", "finder"],
+          asked: { is: "" }, search: { show: true, is: "is-new" } },
+        { caption: "The search reads every name and description.", active: ["held"], search: { is: "" } },
+        { caption: "Three tools share a word with the query.", active: ["held", ...FOUND.map(([name]) => name)], ...others },
+        { caption: "The result names them. Their definitions are not in it.", active: ["said"],
+          found: { show: true, is: "is-new" } },
+      ],
+    },
+    {
+      name: "Use what was found",
+      frames: [
+        { caption: "The next request offers those three as well.", active: ["held", "offered", ...FOUND.map(([name]) => `${name}_offered`)],
+          found: { is: "" }, ...Object.fromEntries(FOUND.map(([name]) => [`${name}_offered`, { show: true }])) },
+        { active: ["offered", ...FOUND.map(([name]) => `${name}_offered`)],
+          ...Object.fromEntries(FOUND.map(([name], row) => [`${name}_offered`, { ...inOffered(row + 1), is: "is-new" }])) },
+        { caption: "The model now calls one of them.", active: ["said", "offered", "calendar_search_offered"],
+          ...Object.fromEntries(FOUND.map(([name]) => [`${name}_offered`, { is: "" }])),
+          use: { show: true, is: "is-new" } },
+        { caption: "The other 97 tools were never sent.", active: ["held"], use: { is: "" } },
+      ],
+    },
+  ],
+};
+
 const FLOWS = { hooks, safety, mcp, capabilities, output, sessions, branches, compaction, retrieval,
-  memory: facts, skills };
+  memory: facts, skills, discovery };
 
 // The lanes of a scene, each with the x it starts and ends at. A lane given only `back` runs between the first two
 // parts, as every lane of the hooks figure does.
+// A line is not drawn across the lesson's part: it stops at one edge and goes on from the other. The longest
+// piece keeps the line's name, so a short piece between two parts that stand close carries none.
+const cut = (lane, boxes) => {
+  if (lane.d || lane.x !== undefined) return [lane];
+  const [lo, hi] = [Math.min(lane.from, lane.to), Math.max(lane.from, lane.to)];
+  const holes = boxes.filter(([x, y, w, h]) => lane.y > y && lane.y < y + h && x >= lo && x + w < hi)
+    .sort((a, b) => a[0] - b[0]);
+  const stops = [lo, ...holes.flatMap(([x, , w]) => [x, x + w]), hi];
+  // A part that stands against the line's start leaves no piece before it: the line begins at its far edge.
+  const pieces = holes.map((_, i) => i).concat(holes.length).map((i) => [stops[i * 2], stops[i * 2 + 1]])
+    .filter(([a, b]) => b > a);
+  const longest = pieces.reduce((best, [a, b], i) => b - a > pieces[best][1] - pieces[best][0] ? i : best, 0);
+  return pieces.map(([a, b], i) =>
+    ({ ...lane, from: lane.from < lane.to ? a : b, to: lane.from < lane.to ? b : a, label: i === longest ? lane.label : "" }));
+};
 const lanesOf = (scene) => {
   const [first, second] = scene.parts;
   const [left, right] = [first ? first.box[0] + first.box[2] : 0, second ? second.box[0] : 0];
-  return scene.lanes.map((lane) => ({ from: lane.back ? right : left, to: lane.back ? left : right, ...lane }));
+  const lanes = scene.lanes.map((lane) => ({ from: lane.back ? right : left, to: lane.back ? left : right, ...lane }));
+  return scene.wires ? lanes.flatMap((lane) => cut(lane, [].concat(scene.focus).map((part) => part.box))) : lanes;
 };
-const own = (stage) => [].concat(stage.gate);
 
 export const hasFlow = (id) => id in FLOWS;
 
@@ -1104,6 +1240,7 @@ function stateFor(scene, stage, to) {
 export const flowStages = (id) =>
   FLOWS[id].stages.map(({ name, does, gate, off = [], hide = [], frames }) =>
     ({ name, does, gate, off, hide, frames: frames.length }));
+export const flowPlaces = (id) => Boolean(FLOWS[id].places);
 
 export const flowTimeline = id => timelinePlan(flowStages(id), { frameMs: FLOWS[id].frameMs });
 
@@ -1114,6 +1251,13 @@ const partLabel = (label, kind, as) => kind === "pane"
       <path d="M1 12C1 -2 147 -2 147 12V58C147 72 1 72 1 58Z M1 12C1 26 147 26 147 12"/>
     </svg><span class="flow-store-label">${partName(label, as)}</span>`
   : partName(label, as);
+
+// The controls of a figure whose stages are places: play this place, or step through it. Nothing leads from one
+// place to the next.
+const placeControls = () => `<div class="flow-transport">
+  <button type="button" class="button" data-tw="frame-back" aria-label="Previous step" title="Previous step">${stepIcon(false)}</button>
+  <button type="button" class="button primary" data-tw="play">Play</button>
+  <button type="button" class="button" data-tw="frame-next" aria-label="Next step" title="Next step">${stepIcon(true)}</button></div>`;
 
 export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undefined } = {}) {
   const scene = layout ? sessionLayout(FLOWS[id], layout) : FLOWS[id];
@@ -1145,15 +1289,12 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
     style="--flow-frame-ms:${plan.frameMs}ms">
     <header class="tw-head"><h2>${escape(scene.title)}</h2>${scene.timeline
       ? `<div class="flow-current"><b data-flow-number>${at + 1}</b><p data-flow-caption></p></div>`
-      : "<span>Scripted run</span>"}</header>
-    ${scene.timeline ? "" : `<nav class="tw-stages flow-places" style="--tw-count:${scene.stages.length}" aria-label="Stages">${
-      // A tab is a place: the number on its gate in the figure, the place's name, and what is done there.
-      scene.stages.map((stage, index) => {
-        const gate = scene.gates.find((item) => item.id === own(stage)[0]);
-        return `<button type="button"${stage.does ? "" : ' class="is-brief"'} data-tw-stage="${index}"
-          aria-current="${index === at ? "step" : "false"}"><b class="flow-n">${gate?.n || index + 1}</b><strong>${
-          escape(stage.name)}</strong>${stage.does ? `<small>${escape(stage.does)}</small>` : ""}</button>`;
-      }).join("")}</nav>`}
+      : `<div class="flow-current"><p data-flow-caption></p></div>`}</header>
+    ${scene.timeline ? "" : `<nav class="tw-stages flow-places" style="--tw-count:${scene.stages.length}" aria-label="Places">${
+      // A tab is a place: its name, and what is done there. The places stand side by side; none comes first.
+      scene.stages.map((stage, index) =>
+        `<button type="button" data-tw-stage="${index}" aria-current="${index === at ? "step" : "false"}"><strong>${
+          escape(stage.name)}</strong>${stage.does ? `<small>${escape(stage.does)}</small>` : ""}</button>`).join("")}</nav>`}
     <div class="flow-viewport"><div class="flow-stage" style="width:${width}px;height:${height}px">
       ${scene.parts.map(({ id: part, label, box: [x, y, w, h], ports, top, side, frame, bare, kind, outside, chips = [],
         holds = [], body, as, family }) =>
@@ -1166,14 +1307,14 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
           chips.map((name, row) => `<span class="flow-held" style="top:${ROW[row] - y}px">${tool(name)}</span>`).join("")}${
           // Anything else a part holds from the start, at the height of the line it leaves on.
           holds.map(([at, body]) => `<span class="flow-held" style="top:${at - y}px">${body}</span>`).join("")}${
-          ports ? named([x, y, w]) : ""}</div>`).join("")}
+          ports && !scene.wires ? named([x, y, w]) : ""}</div>`).join("")}
       ${scene.parts.filter(part => part.kind === "record").map(({ id: part, box: [x, y, w, h] }) =>
         `<div class="flow-record-rules" data-rules-for="${part}" aria-hidden="true"
           style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"></div>`).join("")}
       ${[].concat(scene.focus).map(({ id: part = "", label, box: [x, y, w, h], labelAt, ports, as, family }) =>
         `<div class="flow-part is-focus${familyOf({ as, family }) ? ` c-${familyOf({ as, family })}` : ""}" data-part="${
           part}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><span
-          style="top:${labelAt - y}px">${partName(label, as)}</span>${ports ? named([x, y, w]) : ""}</div>`).join("")}
+          style="top:${labelAt - y}px">${partName(label, as)}</span>${ports && !scene.wires ? named([x, y, w]) : ""}</div>`).join("")}
       <svg class="flow-lines" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true">
         <defs><marker id="flow-head-${viewId}" viewBox="0 0 10 10" markerWidth="8" markerHeight="8" refX="9.5" refY="5"
           orient="auto" markerUnits="userSpaceOnUse"><path d="M0 1L10 5L0 9Z"/></marker></defs>
@@ -1183,15 +1324,17 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
         ${lines}${lanes.filter(lane => lane.labelAt).map(({ id: edge, label, of, labelAt: [x, y] }) =>
           `<text class="flow-edge-label" data-edge-label="${edge}"${of ? ` data-of="${of}"` : ""}
             x="${x}" y="${y}" text-anchor="middle">${escape(label)}</text>`).join("")}</svg>${packets}
+      ${scene.wires ? lanes.filter((lane) => lane.label && lane.y !== undefined).map((lane) =>
+        // A line's name stands on the line, at its left end, where nothing that travels the line comes to rest.
+        `<span class="flow-wire-name"${lane.id ? ` data-wire="${lane.id}"` : ""}${lane.of ? ` data-of="${lane.of}"` : ""}
+          style="left:${Math.min(lane.from, lane.to) + 8}px;top:${lane.y - 6}px">${escape(lane.label)}</span>`).join("") : ""}
       ${scene.gates.map(({ id: gate, n, at: [x, y], of }) =>
         `<span class="flow-gate flow-n" data-gate="${gate}"${of ? ` data-of="${of}"` : ""} style="left:${x}px;top:${y}px">${
           n}</span>`).join("")}
       ${Object.entries(scene.things).map(([key, body]) =>
         `<div class="flow-thing" aria-hidden="true" data-thing="${key}">${body}</div>`).join("")}
     </div></div>
-    ${scene.timeline ? timelineMarkup(plan, at) : `<footer class="tw-controls"><button type="button" class="button" data-tw="back">Previous</button>
-      <button type="button" class="button primary" data-tw="play">Play</button><span data-tw-count></span>
-      <button type="button" class="button" data-tw="next">Next ${arrow}</button></footer>`}
+    ${scene.timeline ? timelineMarkup(plan, at) : `<footer class="tw-controls flow-place-controls">${placeControls()}</footer>`}
   </section>`;
 }
 
@@ -1206,7 +1349,7 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
   const plan = flowTimeline(id);
   const offsets = plan.offsets, duration = plan.end;
   const position = () => offsets[stage] + frame;
-  let stage = saved[id] || 0, frame = 0, timer = 0, through = false;
+  let stage = saved[id] || 0, frame = 0, timer = 0, through = false, running = false;
   const viewport = el.querySelector(".flow-viewport");
   const drawing = el.querySelector(".flow-stage");
   const records = scene.parts.filter(part => part.kind === "record");
@@ -1266,7 +1409,8 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
     el.querySelectorAll("[data-part], [data-of]").forEach((node) => {
       node.classList.toggle("is-off", state.off.includes(node.dataset.part || node.dataset.of));
       node.classList.toggle("is-gone", state.hide.includes(node.dataset.part || node.dataset.of));
-      if (node.dataset.part) node.classList.toggle("is-active", state.active.includes(node.dataset.part));
+      if (node.dataset.part) node.classList.toggle("is-active",
+        state.active.includes(node.dataset.part) || state.gate === node.dataset.part);
     });
     el.querySelectorAll("[data-edge], [data-edge-label], [data-flow-packet]").forEach((edge) => {
       const active = state.active.includes(edge.dataset.edge || edge.dataset.edgeLabel || edge.dataset.flowPacket);
@@ -1274,6 +1418,8 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
       if (edge.hasAttribute("data-edge"))
         edge.setAttribute("marker-end", timeline && active ? "none" : `url(#flow-head-${viewId}${active ? "-active" : ""})`);
     });
+    el.querySelectorAll("[data-wire]").forEach((name) =>
+      name.classList.toggle("is-active", state.active.includes(name.dataset.wire)));
     el.querySelectorAll("[data-gate]").forEach((gate) => {
       gate.classList.toggle("is-own", [].concat(stages[stage].gate).includes(gate.dataset.gate));
       gate.classList.toggle("is-active", gate.dataset.gate === state.gate);
@@ -1281,9 +1427,9 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
     el.querySelectorAll("[data-tw-stage]").forEach((button, index) => {
       button.setAttribute("aria-current", index === stage ? "step" : "false");
     });
+    el.querySelector("[data-flow-caption]").textContent = state.caption;
     if (timeline) {
       el.querySelector("[data-flow-number]").textContent = stage + 1;
-      el.querySelector("[data-flow-caption]").textContent = state.caption;
       el.querySelectorAll("[data-time-mark], [data-time-guide]").forEach(mark =>
         mark.classList.toggle("is-current", Number(mark.dataset.timeMark ?? mark.dataset.timeGuide) === stage));
       el.querySelector('[data-tw="frame-back"]').disabled = position() === 0;
@@ -1293,16 +1439,14 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
       input.setAttribute("aria-valuetext",
         `${stages[stage].name}: ${state.caption} ${position() + 1} of ${duration + 1}`);
     } else {
-      el.querySelector('[data-tw="back"]').disabled = stage === 0;
-      el.querySelector("[data-tw-count]").textContent = `${stage + 1} / ${last + 1}`;
-      el.querySelector('[data-tw="next"]').innerHTML = stage === last ? `Start again ${arrow}` : `Next ${arrow}`;
+      el.querySelector('[data-tw="frame-back"]').disabled = frame === 0;
+      el.querySelector('[data-tw="frame-next"]').disabled = frame === stages[stage].frames - 1;
     }
-    const ended = stage === last && frame === stages[last].frames - 1;
-    el.querySelector('[data-tw="play"]').textContent =
-      through ? "Pause" : (timeline ? ended : stage === last) ? "Replay" : "Play";
+    const ended = timeline ? stage === last && frame === stages[last].frames - 1 : frame === stages[stage].frames - 1;
+    el.querySelector('[data-tw="play"]').textContent = (timeline ? through : running) ? "Pause" : ended ? "Replay" : "Play";
   }
 
-  function stop() { clearTimeout(timer); through = false; }
+  function stop() { clearTimeout(timer); through = false; running = false; }
   function reveal() {
     const box = el.getBoundingClientRect();
     if (box.top >= 80 && box.bottom <= innerHeight - 12) return;
@@ -1321,7 +1465,7 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
   }
   function enter(to, keepGoing = false) {
     clearTimeout(timer);
-    stage = to; frame = 0; through = keepGoing;
+    stage = to; frame = 0; through = keepGoing; running = true;
     saved[id] = stage;
     fit();
     paint(false);
@@ -1332,7 +1476,15 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
     if (!button || !el.contains(button)) return;
     if (button.dataset.tw === "play") {
       if (through) { stop(); paint(false); return; }
-      if (!timeline) return enter(stage === last ? 0 : stage, true);
+      if (!timeline) {
+        // A place plays alone: pause it, go on from where it stands, or play it again from its start.
+        if (running) { stop(); paint(false); return; }
+        if (frame === stages[stage].frames - 1) return enter(stage);
+        running = true;
+        paint(false);
+        timer = setTimeout(tick, plan.frameMs);
+        return;
+      }
       if (position() === duration) { stage = 0; frame = 0; saved[id] = 0; }
       through = true;
       el.classList.remove("is-seeking");
@@ -1352,8 +1504,11 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
       return;
     }
     if (button.hasAttribute("data-tw-stage")) enter(Number(button.dataset.twStage));
-    else if (button.dataset.tw === "next") enter(stage === last ? 0 : stage + 1);
-    else if (button.dataset.tw === "back") enter(Math.max(0, stage - 1));
+    else if (["frame-back", "frame-next"].includes(button.dataset.tw)) {
+      stop();
+      frame = Math.max(0, Math.min(stages[stage].frames - 1, frame + (button.dataset.tw === "frame-next" ? 1 : -1)));
+      paint(button.dataset.tw === "frame-next");
+    }
   });
   function seek(to) {
     stop();

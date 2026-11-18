@@ -13,7 +13,7 @@ test("a lesson chooses its frame interval without changing the shared default", 
   assert.equal(timelinePlan(stages).frameMs, 900);
   assert.equal(timelinePlan(stages, { frameMs: 2100 }).frameMs, 2100);
   assert.equal(flowTimeline("sessions").frameMs, 1800);
-  assert.equal(flowTimeline("hooks").frameMs, 1300);
+  assert.equal(flowTimeline("safety").frameMs, 1300);
 });
 
 test("single-frame navigation crosses chapter boundaries and stops at the ends", () => {

@@ -1,7 +1,6 @@
 /* What a lesson says before and after its figure, without motion: a heading with a line beside it, a sentence or
    two, and a still figure. The figures share the flow figures' marks, class colours and message rows. */
 .lead-in { max-width: 1049px; }
-.lead-in.is-before { margin-top: 20px; }
 .lead-section { padding-bottom: 28px; }
 .lead-section + .lead-section, .lead-in.is-after .lead-section:first-child { padding-top: 28px; border-top: 1px solid var(--line); }
 .lead-in.is-after { margin-top: 28px; }
@@ -19,7 +18,7 @@
   font-size: var(--text-sm); line-height: 1.5; color: var(--faint);
 }
 /* A request to scale. The window is the outlined track; what passes its end is marked. */
-.sf-bar-row { display: grid; grid-template-columns: 112px minmax(0, 1fr) 72px; align-items: center; gap: 16px; }
+.sf-bar-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) 72px; align-items: center; gap: 16px; }
 .sf-bar-label { font: 400 var(--text-sm) / 1.3 var(--sans); color: var(--muted); }
 .sf-bar { position: relative; display: flex; height: 28px; }
 .sf-bar::before {
@@ -43,7 +42,7 @@
 }
 .sf-bar-note { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
 .sf-bar-note.is-over { font-weight: 600; color: var(--danger); }
-.sf-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; padding-left: 128px; font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
+.sf-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; padding-left: 166px; font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
 .sf-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .sf-legend .sf-seg { width: 14px; height: 10px; box-shadow: none; }
 /* Message rows, and two lists set beside each other with an arrow between them. */
@@ -81,6 +80,7 @@
 .sf-chain { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .sf-chain-row p, .sf-caption { margin: 0; font: 400 var(--text-sm) / 1.4 var(--sans); color: var(--muted); }
 .sf-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.sf-columns.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; }
 /* A file as text. Lines marked `listed` and `body` are the two parts of a skill. */
 .sf-doc { display: grid; gap: 2px; max-width: 520px; padding: 12px 16px; border-radius: var(--radius-sm); background: var(--sunken); }
 .sf-doc h4 { margin: 0 0 8px; font: 600 var(--text-xs) / 1.3 var(--mono); color: var(--muted); }
@@ -93,16 +93,6 @@
 .sf-table th, .sf-table td { padding: 10px 16px 10px 0; text-align: left; vertical-align: top; border-top: 1px solid var(--line); }
 .sf-table thead th { padding-top: 0; border-top: 0; font-weight: 600; color: var(--ink); }
 .sf-table tbody th { width: 150px; font-weight: 400; color: var(--muted); white-space: nowrap; }
-/* Steps in order, with the numbered places between them where something else may act. */
-.sf-steps { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.sf-step {
-  padding: 8px 14px; border: 1px solid var(--line-strong); border-radius: var(--radius);
-  font: 400 var(--text-sm) / 1.3 var(--sans); color: var(--ink); white-space: nowrap;
-}
-.sf-slot {
-  display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--fig-you);
-  border-radius: 50%; background: var(--fig-you-pale); color: var(--fig-you); font: 600 var(--text-xs) / 1 var(--mono);
-}
 .sf-row.is-bad { background: var(--danger-pale); color: var(--danger); }
 .sf-row.is-warn { background: var(--warn-pale); }
 /* The time axis of Updates & expiry: a column per day, a row per key, a save as a bar from the day it is made to
@@ -144,11 +134,44 @@
 .ta-result.is-nothing strong { font-family: var(--sans); font-weight: 400; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .ta-now { transition: none; } }
 .sf-both { display: grid; gap: 6px; }
-.sf-arrow.is-back small { order: 2; }
-/* On the first lesson's page the section stands in one row above the workbench, which keeps its height. */
-.request-embedded .lead-in { margin: 0 0 20px; }
-.request-embedded .lead-section {
-  display: grid; grid-template-columns: minmax(0, 720px) auto; align-items: center; gap: 0 40px; padding-bottom: 0;
+/* On the first lesson's page the section stands above the workbench: its heading, the two parts, one sentence. */
+.request-embedded .lead-in { margin: 0 0 24px; }
+.request-embedded .lead-section { padding-bottom: 0; }
+/* A section may put its figure before its sentence, when the picture is the definition. */
+.lead-section.is-figure-first .lead-figure { margin: 4px 0 14px; }
+.sf-compare + .sf-legend { padding-left: 0; }
+.sf-doc + .sf-legend { padding-left: 0; }
+/* The same parts in every row, in the same places: a name for when, then parts and the arrows between them. */
+.sf-arch { display: grid; grid-template-columns: 136px auto 132px auto 132px auto; justify-content: start; align-items: center; gap: 18px 14px; }
+.sf-arch-when { font: 400 var(--text-sm) / 1.3 var(--sans); color: var(--muted); }
+.sf-arch .sf-both { justify-items: center; }
+.sf-arch .sf-arrow svg { width: 108px; }
+/* A picture of two or three parts is a small figure: its frame is as wide as the parts, not as the page. */
+.lead-section.is-figure-first .lead-figure, .lead-figure.is-small { width: fit-content; padding: 14px 20px; }
+.lead-figure.is-small { margin: 0 0 18px; }
+/* Of two arrows between the same parts, the first carries its name above it and the second below, whichever way
+   each points; an arrow alone carries its name above. */
+.sf-both .sf-arrow small { order: 0; }
+.sf-both .sf-arrow:last-child:not(:first-child) small { order: 2; }
+/* Folders and files, a step in for each level; the file the figure opens beside them is marked. */
+.sf-tree { display: grid; gap: 4px; align-content: start; min-width: 150px; }
+.sf-tree h4 { margin: 0 0 6px; font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink); }
+.sf-tree span {
+  display: flex; align-items: center; gap: 8px; margin-left: calc(var(--depth) * 18px); padding: 2px 8px 2px 4px;
+  border-radius: 2px; font: 400 var(--text-xs) / 1.5 var(--mono); color: var(--ink); white-space: nowrap;
 }
-.request-embedded .lead-heading, .request-embedded .lead-text { grid-column: 1; }
-.request-embedded .lead-figure { grid-column: 2; grid-row: 1 / 3; margin: 0; padding: 0; border: 0; }
+.sf-tree svg { flex: none; color: var(--muted); }
+.sf-tree .is-open { background: var(--accent-pale); }
+.sf-compare.has-tree { grid-template-columns: auto minmax(0, 1.25fr) 96px minmax(0, 1fr); gap: 16px 24px; align-items: start; }
+.sf-compare.has-tree > .sf-arrow, .sf-compare.has-tree > .sf-list { align-self: center; }
+/* Small pictures side by side, each under a short name, with a rule between them. */
+.sf-sides { display: flex; }
+.sf-sides .sf-chain { flex-wrap: nowrap; gap: 6px; }
+.sf-side { display: grid; gap: 12px; align-content: start; }
+.sf-side h4 { margin: 0; font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink); }
+.sf-side + .sf-side { margin-left: 28px; padding-left: 28px; border-left: 1px solid var(--line); }
+/* Where the column is too narrow for both on one row, the pictures stand one under the other, without the rule. */
+@media (max-width: 1419px) {
+  .sf-sides { flex-direction: column; gap: 18px; }
+  .sf-side + .sf-side { margin-left: 0; padding-left: 0; border-left: 0; }
+}

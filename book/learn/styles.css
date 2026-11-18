@@ -645,6 +645,10 @@ kbd {
 .lesson-primary {
   min-width: 0;
 }
+/* Whatever a lesson opens with, a still section or its figure, stands one distance under the heading. */
+.film-body .lesson-primary > :first-child {
+  margin-top: 20px;
+}
 .scenario {
   padding: 0 0 20px;
 }
@@ -2520,8 +2524,6 @@ dialog::backdrop {
   margin: 14px 0 8px;
 }
 .lesson-heading .lesson-summary {
-  /* Two lines whichever summary this is, so the step tabs sit at one height from question to question. */
-  min-height: 3em;
   margin: 0;
   max-width: var(--measure);
   color: var(--muted);
