@@ -16,6 +16,8 @@ import { highlightPython } from "./highlight.mjs";
 import { hasFilm, mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountStreamReplay, streamReplayMarkup } from "./stream-replay.mjs";
 import { flowMarkup, hasFlow, mountFlow } from "./flow.mjs";
+import { leadIn } from "./lead-ins.mjs";
+import { hasTimeAxis, mountTimeAxis, timeAxisMarkup } from "./time-axis.mjs";
 import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
 import { mountStructuredOutput, structuredOutputMarkup } from "./structured-output.mjs";
 import { hasLessonDiagram, lessonDiagramMarkup, mountLessonDiagram } from "./lesson-diagrams.mjs";
@@ -488,11 +490,38 @@ function predictionPanel(lesson) {
     </div>`;
 }
 
+// What to go on to after a lesson: its chapter, code and example in this book, then pages from elsewhere.
+function goDeeper(lesson) {
+  // The example's file, from the command that runs it.
+  const example = `examples/${lesson.example.match(/examples\.(\w+)/)[1]}.py`;
+  return html`<section class="lesson-more" aria-labelledby="lesson-more-title">
+      <h2 id="lesson-more-title">Go deeper</h2>
+      <div class="more-grid">
+        <div>
+          <h3>In this book</h3>
+          <ul class="more-list">
+            ${moreEntry(lesson.doc, lesson.referenceLabel.split(" · ").slice(1).join(" · "), "The full chapter")}
+            ${moreEntry(linkSource(lesson.source), lesson.source, "The code behind this lesson")}
+            ${moreEntry(
+              linkSource(example),
+              example,
+              `<code>${escape(lesson.example)}</code>${["request", "messages"].includes(lesson.id) ? " · needs an API key" : ""}`,
+            )}
+          </ul>
+        </div>
+        <div>
+          <h3>${escape(lesson.readingTitle || "In other agents")}</h3>
+          <ul class="more-list">
+            ${lesson.reading.map((item) => moreEntry(item.href, item.title, escape(item.note), item.source)).join("")}
+          </ul>
+        </div>
+      </div>
+    </section>`;
+}
+
 function lessonPage(lesson) {
   const s = state(lesson.id);
   const number = lessonNumber(coursePages(), lesson);
-  // The example's file, from the command that runs it.
-  const example = `examples/${lesson.example.match(/examples\.(\w+)/)[1]}.py`;
   const group = curriculum.groups.find((item) => item.id === lesson.group);
   const complete = progress.completed.includes(lesson.id);
   const next = nextLesson(lessons, lesson, progress.path);
@@ -590,33 +619,7 @@ function lessonPage(lesson) {
           : ""}
       </div>
     </div>`}
-    <section class="lesson-more" aria-labelledby="lesson-more-title">
-      <h2 id="lesson-more-title">Go deeper</h2>
-      <div class="more-grid">
-        <div>
-          <h3>In this book</h3>
-          <ul class="more-list">
-            ${moreEntry(lesson.doc, lesson.referenceLabel.split(" · ").slice(1).join(" · "), "The full chapter")}
-            ${moreEntry(linkSource(lesson.source), lesson.source, "The code behind this lesson")}
-            ${moreEntry(
-              linkSource(example),
-              example,
-              `<code>${escape(lesson.example)}</code>${lesson.id === "messages" ? " · needs an API key" : ""}`,
-            )}
-          </ul>
-        </div>
-        <div>
-          <h3>In other agents</h3>
-          <ul class="more-list">
-            ${lesson.reading.map((item) => moreEntry(item.href, item.title, escape(item.note), item.source)).join("")}
-          </ul>
-        </div>
-      </div>
-      ${hasLessonDiagram(lesson.id) ? html`<details class="lesson-run-trace">
-        <summary>Run trace</summary>
-        ${playerMarkup(lesson.id)}
-      </details>` : ""}
-    </section>
+    ${goDeeper(lesson)}
     <footer class="page-footer">
       <a href="#/">All questions</a>${next
         ? html`<a class="footer-next" href="#/lesson/${next.id}/0"
@@ -635,6 +638,8 @@ const LOGO = {
   "Claude Code": "claude",
   "Claude Agent SDK": "claude",
   Codex: "openai",
+  "Claude API": "claude",
+  "OpenAI API": "openai",
   Pi: "pi",
   "DeepSeek Harness": "deepseek",
   OpenCode: "opencode",
@@ -698,6 +703,7 @@ function filmBody(lesson, s) {
   const found = checkComplete(lesson, s);
   return html`<div class="lesson-body film-body">
     <div class="lesson-primary">
+      ${leadIn(lesson.id, "before")}
       ${lesson.id === "tools"
         ? toolsWalkthroughMarkup()
         : lesson.id === "stream"
@@ -706,9 +712,12 @@ function filmBody(lesson, s) {
             ? structuredOutputMarkup()
             : hasLessonDiagram(lesson.id)
               ? lessonDiagramMarkup(lesson.id)
-              : hasFlow(lesson.id)
-                ? flowMarkup(lesson.id)
-                : playerMarkup(lesson.id)}
+              : hasTimeAxis(lesson.id)
+                ? timeAxisMarkup()
+                : hasFlow(lesson.id)
+                  ? flowMarkup(lesson.id)
+                  : playerMarkup(lesson.id)}
+      ${leadIn(lesson.id, "after")}
       ${lesson.id === "output" ? "" : ideaToKeep(lesson)}
       ${lesson.debug
         ? html`<section class="film-check" aria-label="Check yourself">
@@ -1293,6 +1302,7 @@ function render(focus = true) {
       else stopPlayer();
     });
   }
+  else if (hasTimeAxis(route.id)) releaseWalk = mountTimeAxis(app);
   else if (hasFlow(route.id)) releaseWalk = mountFlow(app, route.id);
   else mountPlayer(app);
   if (route.id === "request") document.querySelector("#request-completed").hidden = !progress.introDone;
@@ -1840,6 +1850,10 @@ try {
   }
   const nextLink = requestMain.querySelector(".rq-footer a");
   nextLink.href = "#/lesson/messages/0";
+  // The chapter is the first entry under "Go deeper", which stands above the link to the next lesson.
+  nextLink.nextElementSibling?.remove();
+  nextLink.parentElement.insertAdjacentHTML("beforebegin", goDeeper(curriculum.introduction));
+  requestMain.querySelector(".rq-heading").insertAdjacentHTML("afterend", leadIn("request", "before"));
   requestMarkup = requestMain.outerHTML;
   progress.completed = progress.completed.filter((id) => lessons.some((lesson) => lesson.id === id));
   persist();

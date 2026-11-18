@@ -48,6 +48,26 @@ order, and the reference uses the same eight subject areas. A lesson's reference
 panel explicitly names its Phase or API reference. Existing lesson ids, routes
 and browser progress remain stable when the teaching order changes.
 
+## Say it still, then show it
+
+A lesson does not open on its figure. It opens with one or two still sections
+that say what the reader already has, what is missing, and the new word, with a
+still picture of the thing: a request against its window, a skill's file, the
+loop's steps with the three places a hook is called. The figure that follows
+then moves things the reader has already been shown. A section after the figure
+says what the figure leaves out: what a summary drops, that a server's code is
+not trusted, the four controls that can stop a call set side by side. A word is
+used only after a lesson on the reader's route has introduced it; a lesson that
+needs one from an optional lesson introduces it again. The sections are in
+`book/learn/lead-ins.mjs`.
+
+The form follows the lesson. Hooks, Approval & sandbox and Permissions are
+about a part that stands on a line, so they keep a flow figure. Context
+compaction is about size, so both requests grow to scale and one is compacted.
+Updates & expiry is about time, so its figure is a time axis the reader moves,
+with no playback. Branches adds a still picture of what each session sends
+next.
+
 ## One question, one film
 
 A question shows its mechanism before it explains it. The page opens with a
@@ -77,13 +97,14 @@ the controls; the reading panel explains the current event and its key point.
    No lesson ends with a review, and the page asks for no free text, because
    it could not answer it.
 
-Seven lessons open with a flow figure instead of a film:
-Sessions, Branches, Context compaction, Hooks, MCP
+Eleven lessons open with a flow figure instead of a film:
+Sessions, Branches, Context compaction, Retrieval, Saved facts, Updates & expiry, Hooks, Skills, MCP
 client, Approval & sandbox and Permissions. Each is about where a part stands and what it does to what
 passes it, which a list of events shows poorly. A flow figure has no setting to
 choose and no bars; it names parts, shows payloads, and carries no code and no
-sentences. Its tabs are the places or steps the lesson is about, each with a
-few words on what happens there.
+sentences. It plays on one timeline from its first stage to its last; its
+stages are the places or steps the lesson is about, marked on the track, and
+one line beside the title says what is happening at each step.
 
 The MCP figure shows the server's tools as labels that travel: from the server
 to the MCP client and on into the tools, where they sit beside a local tool. A
@@ -162,7 +183,7 @@ sends `response_format`, validates the returned JSON and retries on mismatch.
 The Sessions figure pairs a harness diagram with Context and Session detail.
 Its vocabulary stays at the course's level; backend classes, API methods,
 database filenames and write counters remain in the reference. Report appears as a file entry inside an
-external File System. Agent Loop sits centrally, Model above it,
+external File System. Loop sits centrally, Model Client above it,
 Tools and File System to the left, Context and Session to the right. Dashed magnification guides link
 the two right-hand modules to their larger detail panels. The detail Context sits slightly higher than its
 overview module; neither half needs an extra heading or App enclosure. Opposing paths have equal
@@ -182,6 +203,21 @@ the sequence stable; additions and reads use filled highlights, without outlines
 equal track lengths, with each dot vertically aligned to its compact numbered label. Playback retains
 its authored frame counts and 1800 ms interval; seeking and keyboard stepping use actual frames.
 
+Retrieval, Saved facts, Updates & expiry and Skills use the form of the Sessions
+figure: the runtime's parts on the left, and on the right what two of them hold,
+row by row, with one timeline lighting the same step in both. Retrieval saves a
+handbook as four passages; the search a question starts returns two of them, the
+two enter Context as one tool result, and the other two are never sent. Saved
+facts saves one fact through a tool, starts a new conversation whose Context has
+none of the first one's messages, and lists the fact after the system prompt
+before the request goes out. Updates & expiry adds a second save under the key
+of the first, which is marked replaced; a search returns the newer save, and
+once that has expired it finds nothing, and the older save does not come back;
+that figure has since given way to the time axis described above.
+Skills lists three skills in one line of Context; the model asks for one skill's
+text with a tool, the text enters Context only then, and the other two skills
+are never read.
+
 The Branches figure has no runtime part in it. It draws the messages in
 storage as a tree and each session as an id standing at the last message it
 holds: a fork is a second id at an earlier message, with what it adds hanging
@@ -199,8 +235,8 @@ as it was.
 The Hooks figure draws the loop, the model client and tools, the four lines
 between them, and the hook standing across three of those lines, with a
 numbered gate on each. There is one stage per place the loop calls a hook, and
-its tab carries the gate's number, the place's name and what this hook does
-there: it adds a saved fact to the request, refuses a write, and masks a secret
+its mark on the timeline carries the gate's number and the place's name. There
+this hook adds a saved fact to the request, refuses a write, and masks a secret
 in a result. A request, a tool call and a result travel the lines; at the gate
 each is changed, stopped or let through, and the reader sees it happen. A
 refused call goes straight back to the loop as its own result. The figure names

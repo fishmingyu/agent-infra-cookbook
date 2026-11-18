@@ -602,17 +602,21 @@ test("every wrong mark is explained and every trace has one culprit", () => {
 });
 
 test("every lesson names one to three pages from other agents: whose it is, its point, and the page", () => {
-  const hosts = ["code.claude.com", "learn.chatgpt.com", "docs.langchain.com", "opencode.ai", "earendil.com", "x.com"];
+  const hosts = ["code.claude.com", "learn.chatgpt.com", "docs.langchain.com", "opencode.ai", "earendil.com", "x.com",
+    "developers.openai.com", "platform.claude.com"];
   // Each source has a mark, kept in the repository as logo-<name>.svg.
   const marks = { "Claude Code": "claude", "Claude Agent SDK": "claude", Codex: "openai", Pi: "pi",
     "DeepSeek Harness": "deepseek", OpenCode: "opencode", LangChain: "langchain", "LangChain Deep Agents": "langchain",
-    LangGraph: "langgraph" };
+    LangGraph: "langgraph", "Claude API": "claude", "OpenAI API": "openai" };
   const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
   for (const [source, mark] of Object.entries(marks)) {
     assert.ok(existsSync(new URL(`../book/learn/logo-${mark}.svg`, import.meta.url)), mark);
     assert.ok(new RegExp(`"?${source}"?: "${mark}"`).test(app), source);
   }
-  for (const lesson of curriculum.lessons) {
+  // The first lesson sends one request, so its pages are the two references that define such a request.
+  assert.deepEqual(curriculum.introduction.reading.map((item) => item.source), ["OpenAI API", "Claude API"]);
+  assert.equal(curriculum.introduction.readingTitle, "From model providers");
+  for (const lesson of [curriculum.introduction, ...curriculum.lessons]) {
     const reading = lesson.reading;
     assert.ok(reading.length >= 1 && reading.length <= 3, lesson.id);
     assert.equal(new Set(reading.map((item) => item.href)).size, reading.length, lesson.id);
@@ -909,24 +913,33 @@ test("the runtime map links every question and exported figures carry their own 
 
 test("the hooks figure has one stage per place, and shows what the hook does there without code", () => {
   assert.deepEqual(curriculum.lessons.map((lesson) => lesson.id).filter(hasFlow),
-    ["output", "sessions", "branches", "compaction", "hooks", "mcp", "safety", "capabilities"]);
+    ["output", "sessions", "branches", "compaction", "retrieval", "memory", "hooks", "skills", "mcp",
+     "safety", "capabilities"]);
   // A lesson with no experiment behind it has a figure to open with.
   assert.deepEqual(curriculum.lessons.filter((lesson) => !lesson.predict).map((lesson) => lesson.id), ["branches"]);
   assert.ok(curriculum.lessons.every((lesson) => lesson.predict || hasFlow(lesson.id)));
   const figure = flowMarkup("hooks");
   // Parts are named; nothing in the figure is a function call or a sentence, and there is no setting to choose.
-  for (const name of ["Loop", "Model client", "Tools", "Hooks"]) assert.ok(figure.includes(`>${name}<`), name);
+  for (const name of ["Loop", "Model Client", "Tools", "Hooks"]) assert.ok(figure.includes(`>${name}<`), name);
   assert.ok(!/before_|after_|hook\.|\(\)/.test(figure) && !figure.includes("player-setting"));
-  // A stage is a place: its tab carries the number of its gate, its name and what the hook does there.
+  // A stage is a place: its mark on the timeline carries the number of its gate and its name, and the line over
+  // the figure says what the hook does there at the moment it acts.
   const stages = flowStages("hooks");
-  assert.deepEqual(stages.map((stage) => [stage.gate, stage.name, stage.does]), [
-    ["g1", "Before a request", "Add a saved fact"],
-    ["g2", "Before a tool call", "Block a write"],
-    ["g3", "After a tool call", "Mask a secret"],
+  assert.deepEqual(stages.map((stage) => [stage.gate, stage.name]), [
+    ["g1", "Before a request"], ["g2", "Before a tool call"], ["g3", "After a tool call"],
   ]);
   for (const [n, stage] of stages.entries())
-    assert.ok(figure.includes(`<b class="flow-n">${n + 1}</b><strong>${stage.name}</strong><small>${stage.does}</small>`));
+    assert.ok(figure.includes(`<b>${n + 1}</b><strong>${stage.name}</strong>`));
+  assert.ok(!figure.includes("Scripted run") && !figure.includes("flow-places"));
   const frames = (stage) => [...Array(stages[stage].frames).keys()].map((frame) => flowState("hooks", stage, frame));
+  const acts = (stage) => frames(stage).filter((state) => state.gate).map((state) => state.caption);
+  assert.deepEqual(acts(0), ["The hook adds a line about the user.", "The hook adds the line again."]);
+  assert.deepEqual(acts(1), ["The hook lets the read pass.", "The hook blocks the write."]);
+  assert.deepEqual(acts(2), ["The hook masks the secret."]);
+  // Every part of the runtime carries its mark and the colour of its class on the home map.
+  for (const [part, family] of [["loop", "runs"], ["model", "reach"], ["tools", "reach"]])
+    assert.ok(new RegExp(`class="flow-part[^"]* c-${family}" data-part="${part}"`).test(figure), part);
+  assert.ok(/class="flow-part is-focus c-yours"/.test(figure) && figure.match(/class="part-mark"/g).length === 4);
   // In a stage the hook acts only at that stage's gate.
   for (const [n, stage] of stages.entries())
     assert.deepEqual([...new Set(frames(n).map((state) => state.gate).filter(Boolean))], [stage.gate], stage.name);
@@ -939,9 +952,9 @@ test("the hooks figure has one stage per place, and shows what the hook does the
   // the other call reaches the tools.
   const calls = frames(1);
   const refused = calls.filter((state) => state.things.write.show).map((state) => state.things.write);
-  assert.ok(refused.every((write) => write.at[0] <= 400 && write.at[1] === refused[0].at[1]), "back along its own lane");
+  assert.ok(refused.every((write) => write.at[0] <= 480 && write.at[1] === refused[0].at[1]), "back along its own lane");
   assert.equal(refused.at(-1).is, "is-stopped");
-  assert.ok(calls.some((state) => state.things.read.at[0] > 400));
+  assert.ok(calls.some((state) => state.things.read.at[0] > 480));
   // After a tool call: the result passes the gate and is masked there, before it reaches the loop.
   const results = frames(2).map((state) => [state.gate, state.things.result.is]);
   assert.deepEqual(results.filter(([gate]) => gate), [["g3", "is-masked"]]);
@@ -960,21 +973,21 @@ test("the safety figure has one stage per control: a person at the first gate, t
   // Approval: the refused command stops at the gate and never reaches the tools; the approved one goes on.
   const asked = frames(0);
   assert.deepEqual(asked.filter((state) => state.gate).map((state) => state.things.say.is), ["is-no", "is-no", "is-yes"]);
-  assert.ok(asked.filter((state) => state.things.refused.show).every((state) => state.things.refused.at[0] <= 345));
-  assert.equal(asked.at(-1).things.approved.at[0], 505, "the approved command enters the tools");
+  assert.ok(asked.filter((state) => state.things.refused.show).every((state) => state.things.refused.at[0] <= 385));
+  assert.equal(asked.at(-1).things.approved.at[0], 600, "the approved command enters the tools");
   // Sandbox: the started command makes two writes. The one inside the project lands; the one outside stops at the
   // sandbox, although the command itself was approved.
   const reached = frames(1).at(-1).things;
-  assert.deepEqual([reached.inside.is, reached.inside.at[0] > 730], ["is-landed", true]);
-  assert.deepEqual([reached.outside.is, reached.outside.at[0]], ["is-stopped", 730]);
+  assert.deepEqual([reached.inside.is, reached.inside.at[0] > 805], ["is-landed", true]);
+  assert.deepEqual([reached.outside.is, reached.outside.at[0]], ["is-stopped", 805]);
 });
 
 test("the MCP figure moves a server's tools into the registry, and every exchange through the client", () => {
   const figure = flowMarkup("mcp");
-  for (const name of ["Loop", "Tools", "MCP client", "MCP server"]) assert.ok(figure.includes(`>${name}<`), name);
+  for (const name of ["Loop", "Tools", "MCP Client", "MCP Server"]) assert.ok(figure.includes(`>${name}<`), name);
   assert.ok(!/servers\.|update\(|mcp__|\(\)/.test(figure) && !figure.includes("player-setting"));
   const stages = flowStages("mcp");
-  assert.deepEqual(stages.map((stage) => stage.name), ["Discover", "Call", "Change"]);
+  assert.deepEqual(stages.map((stage) => stage.name), ["Discover", "Call"]);
   const frames = (stage) => [...Array(stages[stage].frames).keys()].map((frame) => flowState("mcp", stage, frame));
   const xs = (states, thing) => states.filter((state) => state.things[thing].show).map((state) => state.things[thing].at[0]);
   // Discover: the client asks first; then each tool goes from the server to the client and on into the registry.
@@ -983,19 +996,18 @@ test("the MCP figure moves a server's tools into the registry, and every exchang
   // Call: the call leaves the loop, passes the tools and the client, and its result comes back the same way.
   assert.deepEqual(xs(frames(1), "call"), [190, 470, 690]);
   assert.deepEqual(xs(frames(1), "result"), [690, 470, 190]);
-  // Change: the server has the new tool before anyone else; the registry gets it only after the client lists again.
-  const change = frames(2);
-  const at = (test) => change.findIndex(test);
-  assert.ok(at((state) => state.things.added.show) < at((state) => state.things.changed.show));
-  assert.ok(at((state) => state.things.changed.show) < at((state) => state.things.list.show));
-  assert.ok(at((state) => state.things.list.show) < at((state) => state.things.weather.show));
-  assert.equal(change.at(-1).things.weather.at[0], 335);
+  // What a server changes later is a sentence after the figure, not a third stage.
+  assert.ok(!figure.includes("weather") && !figure.includes("list changed"));
 });
 
 test("the sessions film shows message origins, Context updates and later Session copies in order", () => {
   const figure = flowMarkup("sessions");
-  for (const name of ["Context", "Session", "Agent Loop", "Model", "Tools", "Report"])
+  for (const name of ["Context", "Session", "Loop", "Model Client", "Tools", "Report"])
     assert.ok(figure.includes(`>${name}`), name);
+  // Its parts carry the home map's marks and class colours, as every other figure's do.
+  for (const [part, family] of [["loop", "runs"], ["model", "reach"], ["tools", "reach"], ["history", "data"], ["store", "data"]])
+    assert.ok(new RegExp(`class="flow-part[^"]* c-${family}" data-part="${part}"`).test(figure), part);
+  assert.ok(!figure.includes("Agent Loop") && !figure.includes("Harness"));
   assert.ok(!/SQLite|Run\.messages|add_items|get_items|sessions\.db|orders\.txt|#41|1 write/.test(figure));
   assert.ok(figure.includes('data-layout="overview"') && figure.includes('aria-label="Playback position"'));
   assert.ok(figure.includes("data-flow-caption") && figure.includes("Save and Resume a Session"));
@@ -1089,53 +1101,58 @@ test("sessions is one lesson before branches and compaction, retaining completio
 
 test("the compaction figure shrinks what is sent and keeps what is stored, to one scale", () => {
   const figure = flowMarkup("compaction");
-  for (const name of ["Session", "Request", "Compaction", "compact at", "window", "summary"]) assert.ok(figure.includes(name), name);
-  assert.ok(!/compact_at|summarize|model_view|\(\)/.test(figure));
+  for (const name of ["Session", "Request", "not compacted", "compacted", "for a summary", "compaction starts", "window", "summary"])
+    assert.ok(figure.includes(name), name);
+  assert.ok(!/compact_at|summarize|model_view|16,000|0\.8|\(\)/.test(figure));
   const stages = flowStages("compaction");
-  assert.deepEqual(stages.map((stage) => stage.off), [[], ["compaction"], []]);
-  const frames = (stage) => [...Array(stages[stage].frames).keys()].map((frame) => flowState("compaction", stage, frame).things);
+  assert.deepEqual(stages.map((stage) => stage.name), ["Request grows", "Compact", "Keep going"]);
+  const run = stages.flatMap((stage, s) => [...Array(stage.frames).keys()].map((frame) =>
+    ({ stage: stage.name, ...flowState("compaction", s, frame) })));
   const width = (bar) => Object.values(bar.set).reduce((sum, value) => sum + value, 0);
   // The figure's own scale: 34 pixels to a thousand units, so the window ends at 680 and compaction starts at 544.
   const [compactAt, window] = [544, 680];
-  // The request carries two parts of its own and then every message the session holds, until it reaches the line.
-  const grows = frames(0);
-  assert.ok(grows.every((things) => width(things.sent) === width(things.stored) + width(grows[0].sent)));
-  assert.ok(grows.slice(0, -2).every((things) => width(things.sent) < compactAt));
+  // Both requests carry two parts of their own and then every message the session holds, until one reaches the mark.
+  const grows = run.filter((state) => state.stage === "Request grows").map((state) => state.things);
+  const own = width(grows[0].sent) - width(grows[0].stored);
+  assert.ok(own > 0 && grows.every((things) => width(things.sent) === width(things.stored) + own));
+  assert.ok(grows.every((things) => width(things.plain) === width(things.sent) && width(things.ask) === 0));
   assert.ok(width(grows.at(-1).sent) >= compactAt && width(grows.at(-1).sent) < window);
   assert.equal(grows.at(-1).sent.is, "is-reached");
-  // Left alone, it grows past the window.
-  const alone = frames(1).at(-1);
-  assert.ok(width(alone.sent) > window);
-  assert.equal(alone.sent.is, "is-over");
-  // Compacted, the first turn is gone from the request and a summary stands in its place; the session still holds
-  // that turn, and gains the reply like the request does.
-  const compacted = frames(2);
-  const [before, after] = [compacted[0], compacted.at(-1)];
-  assert.equal(compacted[1].sent.is, "is-reached is-old");
+  // The summary is asked for in a request of its own: an instruction and the oldest turn, which fits the window.
+  const compact = run.filter((state) => state.stage === "Compact").map((state) => state.things);
+  assert.ok(width(compact[0].ask) > 0 && compact[0].sent.is === "is-reached is-old");
+  assert.ok(compact.every((things) => width(things.ask) < window));
+  assert.ok(compact[0].ask.set.out === 0 && compact.at(-1).ask.set.out > 0, "the summary comes back in that request");
+  // It takes the first turn's place in the request; the session still holds that turn.
+  const after = compact.at(-1);
   assert.deepEqual(["u1", "c1", "q3", "r1"].map((name) => after.sent.set[name]), [0, 0, 0, 0]);
-  assert.ok(after.sent.set.sum > 0 && width(after.sent) < compactAt / 2 + 20);
-  assert.ok(["u1", "c1", "q3", "r1"].every((name) => after.stored.set[name] === before.stored.set[name] && after.stored.set[name] > 0));
-  assert.equal(width(after.stored), width(before.stored) + after.stored.set.r2);
+  assert.ok(after.sent.set.sum > 0 && ["u1", "c1", "q3", "r1"].every((name) => after.stored.set[name] > 0));
+  // The same next turn then arrives in both: left alone the request passes the window, compacted it fits.
+  const end = run.at(-1).things;
+  assert.ok(width(end.plain) > window && end.plain.is === "is-over");
+  assert.ok(width(end.sent) < window && end.sent.is === "");
+  assert.equal(width(end.stored) + own, width(end.plain));
+  assert.equal(width(end.ask), 0);
 });
 
 test("the permissions figure checks every call against what the application said, whatever a page asks for", () => {
   const figure = flowMarkup("capabilities");
-  for (const name of ["Loop", "Application", "Permissions", "Tools", "Web page"]) assert.ok(figure.includes(`>${name}<`), name);
+  for (const name of ["Loop", "Application", "Permissions", "Tools", "Web Page"]) assert.ok(figure.includes(`>${name}<`), name);
   assert.ok(!/principal|rule\(|\(\)/.test(figure));
   const stages = flowStages("capabilities");
   const frames = (stage) => [...Array(stages[stage].frames).keys()].map((frame) => flowState("capabilities", stage, frame));
   // The rule comes from the application and stays at the check for the rest of the run.
-  assert.deepEqual(frames(0).filter((state) => state.things.rule.show).map((state) => state.things.rule.at[0]), [220, 360]);
-  assert.ok([1, 2].every((stage) => frames(stage).every((state) => state.things.rule.show && state.things.rule.at[0] === 360)));
+  assert.deepEqual(frames(0).filter((state) => state.things.rule.show).map((state) => state.things.rule.at[0]), [222, 385]);
+  assert.ok([1, 2].every((stage) => frames(stage).every((state) => state.things.rule.show && state.things.rule.at[0] === 385)));
   // Reading the page is allowed and its text reaches the loop; the call that does what the page asks is stopped at
   // the check and never reaches the tools.
   const read = frames(1);
-  assert.ok(read.some((state) => state.things.read.at[0] === 545));
+  assert.ok(read.some((state) => state.things.read.at[0] === 595));
   assert.ok(read.findIndex((state) => state.things.text.show) < read.findIndex((state) => state.things.bad.show));
   assert.ok(read.some((state) => state.gate === "g1" && state.things.bad.is === "is-stopped"));
-  assert.ok(read.filter((state) => state.things.bad.show).every((state) => state.things.bad.at[0] <= 360));
+  assert.ok(read.filter((state) => state.things.bad.show).every((state) => state.things.bad.at[0] <= 385));
   // A call inside the permissions passes the same check.
-  assert.equal(frames(2).at(-1).things.good.at[0], 545);
+  assert.equal(frames(2).at(-1).things.good.at[0], 595);
 });
 
 test("the output figure shows constrained decoding first, then the answer as a tool call the runtime checks", () => {

@@ -55,7 +55,7 @@
 .flow-viewport { overflow-x: auto; padding: 24px 20px; }
 .flow-stage { position: relative; margin: 0 auto; }
 .flow-lines { position: absolute; inset: 0; }
-.flow-lines path { fill: none; stroke: var(--wire); stroke-width: 1.2; }
+.flow-lines path { fill: none; stroke: var(--wire); stroke-width: 1.5; }
 .flow-lines marker path { fill: var(--wire); stroke: none; }
 .flow-part {
   position: absolute; display: grid; place-items: center; border: 1px solid var(--line-strong);
@@ -259,7 +259,7 @@
 .flow[data-flow="sessions"] .is-moving .flow-thing.is-new .flow-line { transition-delay: 520ms; }
 .flow[data-flow="sessions"] .flow-line .player-chip { flex: 0 0 76px; text-align: center; }
 .flow-origin {
-  display: none; position: absolute; right: calc(100% + 8px); top: 50%; width: 40px;
+  display: none; position: absolute; right: calc(100% + 8px); top: 50%;
   transform: translateY(-50%); text-align: right; white-space: nowrap;
   font: 600 var(--text-xs) / 1.2 var(--sans); color: var(--accent-ink);
 }
@@ -315,7 +315,7 @@
 }
 .flow-added > .flow-row {
   min-height: 0; overflow: hidden; padding-inline: 6px; border-radius: var(--radius-sm);
-  background: var(--accent-pale); color: var(--accent-ink);
+  background: var(--ok-pale); color: var(--ok);
 }
 .has-line .flow-added { grid-template-rows: 1fr; margin-top: 0; }
 .has-line .flow-added > .flow-row { padding-block: 3px; }
@@ -419,3 +419,66 @@
 .flow[data-layout="expanded"] [data-part="detailStore"]::after {
   top: 54px; inset-inline: 18px;
 }
+/* A part of the runtime takes the colour of its class on the home map and carries its mark before its name.
+   The lesson's own part has the full colour for its outline. */
+.flow-name { display: inline-flex; align-items: center; gap: 6px; }
+.flow-part.c-runs { border-color: var(--fig-model-line); background: var(--fig-model-pale); color: var(--ink); }
+.flow-part.c-data { border-color: var(--fig-store-line); background: var(--fig-store-pale); color: var(--ink); }
+.flow-part.c-reach { border-color: var(--fig-tool-line); background: var(--fig-tool-pale); color: var(--ink); }
+.flow-part.c-yours { border-color: var(--fig-you-line); background: var(--fig-you-pale); color: var(--ink); }
+.flow-part.c-runs .part-mark, .flow-part.c-runs.is-focus { color: var(--fig-model); }
+.flow-part.c-data .part-mark, .flow-part.c-data.is-focus { color: var(--fig-store); }
+.flow-part.c-reach .part-mark, .flow-part.c-reach.is-focus { color: var(--fig-tool); }
+.flow-part.c-yours .part-mark, .flow-part.c-yours.is-focus { color: var(--fig-you); }
+.flow-part.c-runs.is-focus { border-color: var(--fig-model); }
+.flow-part.c-data.is-focus { border-color: var(--fig-store); }
+.flow-part.c-reach.is-focus { border-color: var(--fig-tool); }
+.flow-part.c-yours.is-focus { border-color: var(--fig-you); }
+.flow-part.is-store[class*="c-"] { background: transparent; }
+.flow-part.is-store.c-data .flow-store-shape path { fill: var(--fig-store-pale); stroke: var(--fig-store-line); }
+.flow-part.is-record[class*="c-"] { border-color: var(--line-strong); background: var(--surface); }
+/* While a step uses a part, the part has its class's full colour for its outline and a deeper ground. */
+.flow-part.c-runs.is-active { border-color: var(--fig-model); background: color-mix(in srgb, var(--fig-model) 18%, var(--surface)); }
+.flow-part.c-data.is-active { border-color: var(--fig-store); background: color-mix(in srgb, var(--fig-store) 18%, var(--surface)); }
+.flow-part.c-reach.is-active { border-color: var(--fig-tool); background: color-mix(in srgb, var(--fig-tool) 18%, var(--surface)); }
+.flow-part.c-yours.is-active { border-color: var(--fig-you); background: color-mix(in srgb, var(--fig-you) 18%, var(--surface)); }
+.flow-part.is-store.c-data.is-active { background: transparent; }
+.flow-part.is-store.c-data.is-active .flow-store-shape path {
+  stroke: var(--fig-store); fill: color-mix(in srgb, var(--fig-store) 18%, var(--surface));
+}
+.flow-part.is-record[class*="c-"].is-active { border-color: var(--line-strong); background: var(--surface); }
+.flow-part.is-node.is-outside.is-active { border-color: var(--ink); background: var(--sunken); color: var(--ink); }
+/* A figure with an overview and its detail: the frame, rows and guides of the Sessions figure. */
+.flow.has-detail .tw-head { min-height: 64px; gap: 24px; border-bottom: 1px solid var(--line); }
+.flow.has-detail .tw-head h2 { flex: none; }
+.flow.has-detail .flow-viewport { padding: 12px 16px; }
+.flow.has-detail .flow-timeline { padding-block: 6px; }
+.flow.has-detail .flow-stage { --row-width: 432px; }
+.flow.has-detail .flow-line { height: 32px; padding: 6px 10px; gap: 12px; transition: background-color 220ms ease-out; }
+.flow.has-detail .is-moving .flow-thing.is-new .flow-line { transition-delay: 520ms; }
+.flow.has-detail .flow-line .player-chip, .flow.has-detail .flow-source { flex: 0 0 76px; text-align: center; }
+.flow.has-detail .flow-lines path:not([data-edge]) { stroke: var(--line-strong); stroke-dasharray: 4 5; }
+.flow-source { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); white-space: nowrap; }
+/* What state a saved entry is in, at the end of its row: how long it lasts, or why it no longer counts. */
+.flow-tag { margin-left: auto; font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
+.flow-tag > i { display: none; font-style: normal; }
+.flow-tag > .when-live { display: inline; }
+.is-replaced .flow-tag > .when-replaced, .is-expired .flow-tag > .when-expired { display: inline; }
+.is-replaced .flow-tag > .when-live, .is-expired .flow-tag > .when-live { display: none; }
+.flow-thing.is-shown.is-replaced .flow-line > span:not(.flow-tag),
+.flow-thing.is-shown.is-expired .flow-line > span:not(.flow-tag) { opacity: 0.45; }
+.is-expired .flow-tag { color: var(--danger); }
+/* A row of the compaction figure names what it is and, in smaller type, which of its kind. */
+.flow-rowname { display: grid; gap: 2px; }
+.flow-rowname small { font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
+/* A document before it is cut into passages: its name and lines of text, as tall as the rows it becomes. */
+.flow-block {
+  display: grid; align-content: start; gap: 7px; width: var(--row-width, 366px); height: 140px; padding: 10px 12px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--sunken);
+}
+.flow-block span { font: 400 var(--text-xs) / 1.2 var(--mono); color: var(--muted); }
+.flow-block i { height: 5px; border-radius: 3px; background: var(--line-strong); }
+.flow-block i:nth-of-type(3n) { width: 62%; }
+.flow-block i:nth-of-type(3n + 1) { width: 94%; }
+.flow-block i:nth-of-type(3n + 2) { width: 81%; }
+.flow-tagline { white-space: nowrap; font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }

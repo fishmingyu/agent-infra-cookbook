@@ -13,10 +13,11 @@ export function sessionLayout(scene, layout) {
   const expanded = layout === "expanded";
   const context = expanded ? [552, 82, 468, 182] : [552, 78, 468, 182];
   const session = expanded ? [552, 296, 468, 208] : [552, 310, 468, 182];
-  const loop = expanded ? [318, 141, 128, 64] : [194, 153, 112, 64];
-  const model = expanded ? [318, 17, 128, 64] : [194, 29, 112, 64];
-  const tools = expanded ? [110, 141, 128, 64] : [38, 153, 112, 64];
-  const filesystem = expanded ? [80, 344, 188, 112] : [20, 345, 148, 112];
+  // A node is wide enough for a part's mark and the longest name, Model Client.
+  const loop = expanded ? [314, 141, 136, 64] : [190, 153, 132, 64];
+  const model = expanded ? [314, 17, 136, 64] : [190, 29, 132, 64];
+  const tools = expanded ? [106, 141, 136, 64] : [20, 153, 132, 64];
+  const filesystem = expanded ? [80, 344, 188, 112] : [12, 345, 148, 112];
   const cy = loop[1] + loop[3] / 2;
   const point = (key, [x, y]) => {
     if (key === "effect") return [filesystem[0] + filesystem[2] / 2, filesystem[1] + 74];
@@ -30,16 +31,17 @@ export function sessionLayout(scene, layout) {
     : expanded && id === "store" ? "detailStore" : id;
   const names = list => [...new Set(list.map(alias))];
   const parts = [
-    { id: "model", label: "Model", box: model, kind: "node" },
-    { id: "loop", label: "Agent Loop", box: loop, kind: "node" },
-    { id: "tools", label: "Tools", box: tools, kind: "node" },
+    { id: "model", label: "Model Client", box: model, kind: "node", as: "client" },
+    { id: "loop", label: "Loop", box: loop, kind: "node", as: "loop" },
+    { id: "tools", label: "Tools", box: tools, kind: "node", as: "tools" },
     { id: "output", label: "File System", box: filesystem, kind: "filesystem", body: filesystemLabel },
-    { id: "detailMemory", label: "Context", box: context, kind: "record" },
-    { id: "detailStore", label: "Session", box: session, kind: "record", ...(expanded ? { body: cylinder } : {}) },
+    { id: "detailMemory", label: "Context", box: context, kind: "record", as: "context" },
+    { id: "detailStore", label: "Session", box: session, kind: "record", as: "session",
+      ...(expanded ? { body: cylinder } : {}) },
   ];
   if (!expanded) parts.push(
-    { id: "history", label: "Context", box: [350, 153, 112, 64], kind: "node" },
-    { id: "store", label: "Session", box: [350, 357, 112, 88], kind: "store" },
+    { id: "history", label: "Context", box: [360, 153, 132, 64], kind: "node", as: "context" },
+    { id: "store", label: "Session", box: [360, 357, 132, 88], kind: "store", as: "session" },
   );
   const lanes = [
     { id: "request", x: model[0] + model[2] / 2 - 12, from: loop[1], to: model[1] + model[3],
@@ -50,10 +52,10 @@ export function sessionLayout(scene, layout) {
       label: "Call", labelAt: [(loop[0] + tools[0] + tools[2]) / 2, cy - 22], of: "tools" },
     { id: "return", y: cy + 12, from: tools[0] + tools[2], to: loop[0],
       label: "Result", labelAt: [(loop[0] + tools[0] + tools[2]) / 2, cy + 30], of: "tools" },
-    { id: "read", y: cy - 12, from: expanded ? context[0] : 350, to: loop[0] + loop[2],
-      label: "Use", labelAt: [expanded ? 499 : 328, cy - 22], of: "detailMemory" },
-    { id: "remember", y: cy + 12, from: loop[0] + loop[2], to: expanded ? context[0] : 350,
-      label: "Update", labelAt: [expanded ? 499 : 328, cy + 30], of: "detailMemory" },
+    { id: "read", y: cy - 12, from: expanded ? context[0] : 360, to: loop[0] + loop[2],
+      label: "Use", labelAt: [expanded ? 501 : 341, cy - 22], of: "detailMemory" },
+    { id: "remember", y: cy + 12, from: loop[0] + loop[2], to: expanded ? context[0] : 360,
+      label: "Update", labelAt: [expanded ? 501 : 341, cy + 30], of: "detailMemory" },
     { id: "write", x: tools[0] + tools[2] / 2, from: tools[1] + tools[3], to: filesystem[1],
       label: "Write", labelAt: [tools[0] + tools[2] / 2 - 28, 280], of: "tools" },
     { id: "detailSave", x: 774, from: context[1] + context[3], to: session[1],
@@ -62,10 +64,10 @@ export function sessionLayout(scene, layout) {
       label: "Load", labelAt: [826, (context[1] + context[3] + session[1]) / 2 + 5], of: "detailMemory" },
   ];
   if (!expanded) lanes.push(
-    { id: "save", x: 394, from: 217, to: 357, label: "Save", labelAt: [366, 287], of: "history" },
-    { id: "load", x: 418, from: 357, to: 217, label: "Load", labelAt: [446, 287], of: "history" },
-    { d: "M462 153L552 78M462 217L552 260", plain: true, of: "detailMemory" },
-    { d: "M462 357L552 310M462 445L552 492", plain: true },
+    { id: "save", x: 414, from: 217, to: 357, label: "Save", labelAt: [386, 287], of: "history" },
+    { id: "load", x: 438, from: 357, to: 217, label: "Load", labelAt: [466, 287], of: "history" },
+    { d: "M492 153L552 78M492 217L552 260", plain: true, of: "detailMemory" },
+    { d: "M492 357L552 310M492 445L552 492", plain: true },
   );
   return { ...scene, parts, lanes, things: { ...scene.things, effect: fileEntry(filesystem[2] - 32) },
     stages: scene.stages.map(stage => ({ ...stage, ...(stage.off ? { off: names(stage.off) } : {}),

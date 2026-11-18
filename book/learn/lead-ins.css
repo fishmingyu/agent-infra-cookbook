@@ -1,0 +1,154 @@
+/* What a lesson says before and after its figure, without motion: a heading with a line beside it, a sentence or
+   two, and a still figure. The figures share the flow figures' marks, class colours and message rows. */
+.lead-in { max-width: 1049px; }
+.lead-in.is-before { margin-top: 20px; }
+.lead-section { padding-bottom: 28px; }
+.lead-section + .lead-section, .lead-in.is-after .lead-section:first-child { padding-top: 28px; border-top: 1px solid var(--line); }
+.lead-in.is-after { margin-top: 28px; }
+.lead-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 10px; }
+.lead-heading h2 { margin: 0; font-size: var(--text-lg); font-weight: 600; line-height: 1.3; }
+.lead-heading p { margin: 0; font-size: var(--text-sm); color: var(--muted); }
+.lead-text { max-width: 720px; margin: 0; font-size: var(--text-body); line-height: 1.55; }
+.lead-text strong { font-weight: 600; color: var(--ink); }
+.lead-figure {
+  display: grid; gap: 14px; margin-top: 18px; padding: 20px 24px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface);
+}
+.lead-note {
+  max-width: 720px; margin: 14px 0 0; padding-left: 12px; border-left: 1px solid var(--line-strong);
+  font-size: var(--text-sm); line-height: 1.5; color: var(--faint);
+}
+/* A request to scale. The window is the outlined track; what passes its end is marked. */
+.sf-bar-row { display: grid; grid-template-columns: 112px minmax(0, 1fr) 72px; align-items: center; gap: 16px; }
+.sf-bar-label { font: 400 var(--text-sm) / 1.3 var(--sans); color: var(--muted); }
+.sf-bar { position: relative; display: flex; height: 28px; }
+.sf-bar::before {
+  content: ""; position: absolute; inset: -5px auto -5px 0; width: var(--window);
+  border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--sunken);
+}
+.sf-bar.is-over::before { border-color: var(--danger); background: var(--danger-pale); }
+.sf-seg { position: relative; flex: none; height: 100%; box-shadow: inset -1px 0 var(--surface); }
+.sf-seg.is-system { background: var(--actor-runtime-fill, var(--line-strong)); }
+.sf-seg.is-tools { background: var(--actor-tool-fill, var(--fig-tool-line)); }
+.sf-seg.is-messages { background: var(--actor-model-fill, var(--fig-model-line)); }
+.sf-seg.is-summary { background: var(--actor-session-fill, var(--fig-store-line)); }
+.sf-seg.is-room {
+  box-shadow: none;
+  background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--wire) 35%, transparent) 5px 6px);
+}
+.sf-seg.is-window { border: 1px solid var(--line-strong); border-radius: 2px; background: var(--sunken); box-shadow: none; }
+.sf-seg[data-name]::after {
+  content: attr(data-name); position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden;
+  white-space: nowrap; font: 500 var(--text-xs) / 1 var(--sans); color: var(--series-ink, var(--ink));
+}
+.sf-bar-note { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
+.sf-bar-note.is-over { font-weight: 600; color: var(--danger); }
+.sf-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; padding-left: 128px; font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
+.sf-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sf-legend .sf-seg { width: 14px; height: 10px; box-shadow: none; }
+/* Message rows, and two lists set beside each other with an arrow between them. */
+.sf-list { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.sf-list h4 { margin: 0 0 4px; font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink); }
+.sf-row {
+  display: flex; align-items: center; gap: 10px; min-height: 28px; padding: 4px 10px; border-radius: var(--radius-sm);
+  background: var(--sunken); font: 400 var(--text-xs) / 1.3 var(--mono); color: var(--ink);
+}
+.sf-row .player-chip, .sf-name { flex: 0 0 76px; text-align: center; }
+.sf-name { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
+.sf-row > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sf-row small { margin-left: auto; padding-left: 12px; white-space: nowrap; font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
+.sf-compare { display: grid; grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr); align-items: center; gap: 16px; }
+.sf-arrow { display: grid; justify-items: center; gap: 4px; color: var(--wire); }
+.sf-arrow small { font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); white-space: nowrap; }
+.sf-arrow svg { width: 64px; height: 10px; }
+.sf-arrow path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+/* A part of the runtime, as the flow figures draw it. */
+.sf-part {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 16px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface);
+  font: 600 var(--text-body) / 1.2 var(--sans); color: var(--ink); white-space: nowrap;
+}
+.sf-part.c-runs { border-color: var(--fig-model-line); background: var(--fig-model-pale); }
+.sf-part.c-data { border-color: var(--fig-store-line); background: var(--fig-store-pale); }
+.sf-part.c-reach { border-color: var(--fig-tool-line); background: var(--fig-tool-pale); }
+.sf-part.c-yours { border-color: var(--fig-you-line); background: var(--fig-you-pale); }
+.sf-part.c-runs .part-mark { color: var(--fig-model); }
+.sf-part.c-data .part-mark { color: var(--fig-store); }
+.sf-part.c-reach .part-mark { color: var(--fig-tool); }
+.sf-part.c-yours .part-mark { color: var(--fig-you); }
+.sf-part.is-outside { background: var(--sunken); }
+.sf-chain-row { display: grid; gap: 8px; }
+.sf-chain { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.sf-chain-row p, .sf-caption { margin: 0; font: 400 var(--text-sm) / 1.4 var(--sans); color: var(--muted); }
+.sf-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+/* A file as text. Lines marked `listed` and `body` are the two parts of a skill. */
+.sf-doc { display: grid; gap: 2px; max-width: 520px; padding: 12px 16px; border-radius: var(--radius-sm); background: var(--sunken); }
+.sf-doc h4 { margin: 0 0 8px; font: 600 var(--text-xs) / 1.3 var(--mono); color: var(--muted); }
+.sf-doc span { min-height: 20px; padding: 1px 8px; border-radius: 2px; font: 400 var(--text-xs) / 1.5 var(--mono); color: var(--ink); }
+.sf-doc .is-listed, .sf-seg.is-listed { background: var(--accent-pale); }
+.sf-doc .is-body, .sf-seg.is-body { background: color-mix(in srgb, var(--wire) 18%, transparent); }
+.sf-doc .is-body { color: var(--muted); }
+/* Two or more things set side by side. */
+.sf-table { width: 100%; border-collapse: collapse; font: 400 var(--text-sm) / 1.45 var(--sans); }
+.sf-table th, .sf-table td { padding: 10px 16px 10px 0; text-align: left; vertical-align: top; border-top: 1px solid var(--line); }
+.sf-table thead th { padding-top: 0; border-top: 0; font-weight: 600; color: var(--ink); }
+.sf-table tbody th { width: 150px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+/* Steps in order, with the numbered places between them where something else may act. */
+.sf-steps { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.sf-step {
+  padding: 8px 14px; border: 1px solid var(--line-strong); border-radius: var(--radius);
+  font: 400 var(--text-sm) / 1.3 var(--sans); color: var(--ink); white-space: nowrap;
+}
+.sf-slot {
+  display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--fig-you);
+  border-radius: 50%; background: var(--fig-you-pale); color: var(--fig-you); font: 600 var(--text-xs) / 1 var(--mono);
+}
+.sf-row.is-bad { background: var(--danger-pale); color: var(--danger); }
+.sf-row.is-warn { background: var(--warn-pale); }
+/* The time axis of Updates & expiry: a column per day, a row per key, a save as a bar from the day it is made to
+   the day something ends it, and "now" as a line across the rows. */
+.ta-body { display: grid; gap: 20px; padding: 24px; }
+.ta-grid {
+  position: relative; display: grid; grid-template-columns: 112px repeat(7, minmax(0, 1fr)); align-items: center;
+  gap: 10px 0; --col: calc((100% - 112px) / 7);
+}
+.ta-corner, .ta-day { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
+.ta-day { padding-left: 8px; border-left: 1px solid var(--line); }
+.ta-day.is-now { font-weight: 600; color: var(--accent-ink); }
+.ta-key { grid-column: 1; font: 400 var(--text-sm) / 1.3 var(--mono); color: var(--ink); }
+.ta-track { grid-column: 2 / -1; height: 40px; border-radius: var(--radius-sm); background: var(--sunken); }
+.ta-save {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 32px; margin: 0 2px;
+  padding: 0 10px; overflow: hidden; border-radius: var(--radius-sm); background: var(--fig-store-pale);
+  border: 1px solid var(--fig-store-line); white-space: nowrap;
+}
+.ta-save b { overflow: hidden; text-overflow: ellipsis; font: 400 var(--text-xs) / 1.2 var(--mono); color: var(--ink); }
+.ta-save small { font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
+.ta-save.is-expired small, .ta-save.is-deleted small { color: var(--danger); }
+.ta-now {
+  position: absolute; top: 22px; bottom: -6px; left: calc(112px + var(--col) * var(--now) + 2px); width: 0;
+  border-left: 2px solid var(--accent); transition: left 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ta-slider { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; }
+.ta-slider span { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
+.ta-slider input { width: calc(100% / 7 * 6); margin: 0; accent-color: var(--accent); }
+.ta-results h3 { margin: 0 0 8px; font: 600 var(--text-sm) / 1.3 var(--sans); }
+.ta-results [data-results] { display: grid; gap: 6px; }
+.ta-result {
+  display: grid; grid-template-columns: 100px 240px minmax(0, 1fr); align-items: baseline; gap: 12px; min-height: 36px;
+  padding: 8px 12px; border-radius: var(--radius-sm); background: var(--accent-pale);
+}
+.ta-result strong { font: 600 var(--text-sm) / 1.3 var(--mono); color: var(--ink); }
+.ta-result > span:last-child { font: 400 var(--text-sm) / 1.4 var(--sans); color: var(--muted); }
+.ta-result.is-nothing { background: var(--sunken); }
+.ta-result.is-nothing strong { font-family: var(--sans); font-weight: 400; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .ta-now { transition: none; } }
+.sf-both { display: grid; gap: 6px; }
+.sf-arrow.is-back small { order: 2; }
+/* On the first lesson's page the section stands in one row above the workbench, which keeps its height. */
+.request-embedded .lead-in { margin: 0 0 20px; }
+.request-embedded .lead-section {
+  display: grid; grid-template-columns: minmax(0, 720px) auto; align-items: center; gap: 0 40px; padding-bottom: 0;
+}
+.request-embedded .lead-heading, .request-embedded .lead-text { grid-column: 1; }
+.request-embedded .lead-figure { grid-column: 2; grid-row: 1 / 3; margin: 0; padding: 0; border: 0; }

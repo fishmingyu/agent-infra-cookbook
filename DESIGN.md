@@ -203,24 +203,40 @@ in the configuration column. Status uses text as well as semantic colour.
   the name marks an optional lesson, which the line under the progress bar explains. A unit's row carries the number in `ink`; its parts sit one step in and carry a letter.
 - **Panels:** an experiment is one outlined panel, with its sections divided by rules. Never an outlined card inside it.
 - **Films:** a lesson's run, played event by event in one box. See "Films" below.
-- **Walkthroughs and flow figures:** a few numbered stages in one outlined panel, with Previous, Play and Next
-  under them and no setting to choose. The Tools walkthrough shows two panes of code per stage. A flow figure shows
+- **Walkthroughs and flow figures:** a few numbered stages in one outlined panel, and no setting to choose. The
+  Tools walkthrough shows two panes of code per stage, with Previous, Play and Next under them. A flow figure plays
+  on the shared timeline: Play runs every stage to the end, the stages are numbered marks on the track, and one
+  line beside the figure's title says what is happening now. It shows
   parts of the runtime, the lines between them and the things that travel those lines, on a stage of fixed size:
-  a message is its role chip and a bar, a tool call is a pill. The lesson's part is `accent-pale` with numbered
+  a message is its role chip and a bar, a tool call is a pill. A part of the runtime has its mark and the colour
+  of its class on the home map; a part the map does not draw may take a class's colour, without a mark, and a
+  system outside the runtime is `sunken`. The lesson's part has its class's full colour for its outline, with numbered
   gates where lines cross it; a gate fills with `accent` while something is at it, and a thing it stops turns
-  `danger`. A flow figure names parts and shows payloads, with no code and no sentences in it. A part a stage
+  `danger`. The lesson's part is wide enough to hold the thing it handles, which stops inside it and never over
+  its name or a gate; a gate sits on the edge where the thing enters. Lanes to one part are 64 apart, a thing
+  waiting between two parts clears both, and what a part adds to a thing is `ok`. A flow figure names parts and shows payloads, with no code and no sentences in it. A part a stage
   does without is dashed and faded. Where size is the subject, messages are a bar drawn to scale in the role
   colours, with a name on a segment that has room for one and under it otherwise.
   Play is the figure's primary action. Figures refit when their available width changes, and reduced motion
   removes their transitions. Messages hidden in a frame are also hidden from assistive technology.
-  Stage tabs use short action or topic labels. A second line is optional and names an operation in a few words;
-  it does not narrate the animation or state its conclusion.
+  A stage's name is a short action or topic. The line that says what is happening is one sentence with its own
+  subject, named as the figure names its parts.
+- **Still sections:** a lesson says what its figure needs before the figure moves. A section is a heading (`lg`)
+  with one line beside it (`sm`, `muted`), a sentence or two of reading text that marks the new word, and a still
+  figure in an outlined panel as wide as the lesson's figure. A still figure uses the flow figures' marks, class
+  colours and message rows: a request to scale against its window, parts and arrows in a row, a file as text, a
+  table that sets things side by side. A section after the figure says what the figure leaves out, with or without
+  a figure. No section narrates the animation.
+- **The time axis:** where time is the subject, as in Updates & expiry, the axis is real time and the reader moves
+  "now": a column for each day, a row for each key, a save as a bar from the day it is made to the day something
+  ends it, and under it what a search finds on that day and why. It has no Play.
 - **The idea to keep:** a section heading (`lg`), the idea as one paragraph of reading text, then its notes as
   rows of two columns: a short name (`sm`, 600) and one line beside it (`sm`, `muted`), with a rule and the same
   padding above and below every row. Both lesson forms use the same renderer. Role examples inside a
   note inherit its small text size; links keep the book's accent and underline. Notes are never stacked paragraphs.
 - **Go deeper:** two lists, "In this book" and "In other agents". An entry is a linked title (`body`, 600) and one
   line under it (`sm`, `muted`). A page from another agent starts with that agent's mark, drawn in the text colour.
+  The first lesson has the same section under its workbench; its second list is "From model providers".
 - **The home map:** the one figure that colours its parts. A colour says what a part does in a run, and the key
   under the map names the four: the loop and more loops (Loop in `accent-pale` with an `accent` outline,
   Multi-Agent in a paler `actor-model`), the conversation's data (`actor-session`: Context, Session, Memory), the
@@ -306,12 +322,12 @@ SVG fallbacks, instead of its former Inter/system stack.
 - Don't lift a control on hover or fade content in by moving it.
 - Don't define a colour outside `tokens.css`. Figure scripts only repeat the light values as export fallbacks.
 
-The Sessions figure uses the book's high-level vocabulary: Harness, Context,
-Session, Model and Tools. Code identifiers, database backends, filenames and
+The Sessions figure names its parts as the home map does: Loop, Model Client, Tools, Context
+and Session, each with its mark and the colour of its class. Code identifiers, database backends, filenames and
 write counters do not belong in the figure. Report appears as a file entry inside File System.
 Implementation details remain in the source and reference links.
 
-The Sessions overview places Agent Loop in the middle, Model above, Tools and the external File System
+The Sessions overview places Loop in the middle, Model Client above, Tools and the external File System
 on the left, and Context and Session on the right. Dashed magnification lines connect
 the two right-hand modules to their detail panels; detail Context sits slightly higher than its overview
 module. There is no App enclosure or separate heading above either half. Opposing paths have equal
@@ -329,7 +345,7 @@ or hiding the tab freezes progress. Manual seeking and reduced motion show the c
 arrow at its end.
 
 The right view has equal Context and Session panels with 32px rows on a 36px
-pitch. Model and Tools messages appear in labeled source rows above Context.
+pitch. Model Client and Tools messages appear in labeled source rows above Context.
 The completed call/result pair moves into Context first and settles before any
 copy is created. Saving copies those exact Context rows to Session; the copy's
 initial coordinates equal its source coordinates. Final replies follow the same
@@ -367,9 +383,9 @@ Pending source messages and duplicate copies at the same row create no extra div
 rows remain unruled. Reduced motion shows these states without transitions.
 
 The Session layout comparison retains the two explored layouts. The course uses overview A.
-The overview places Context and Session on the right of Agent Loop, with Tools and File System
+The overview places Context and Session on the right of Loop, with Tools and File System
 on the left; magnification guides associate each small Context/Session module with its detail panel.
-The expanded draft connects Agent Loop directly to the detail Context and draws Session as a storage
+The expanded draft connects Loop directly to the detail Context and draws Session as a storage
 cylinder, with no duplicate Context/Session modules. Both omit the panel headings and App enclosure.
 File System is a compact gray external-resource region; Report is a file entry that appears only at
 the tool's write step and persists through closure and resume. View switching retains the discrete

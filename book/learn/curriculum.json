@@ -1377,7 +1377,7 @@
         "intro": "Search for the preference while the update holds, after it has expired, and after it was forgotten. The archive keeps every row in all three.",
         "action": "Run the search"
       },
-      "takeaway": "In the store that the Retrieval lesson searched, a fact is saved under a **key**. A new save **supersedes** the old one, and when the newest expires or is deleted, **nothing older takes its place**.",
+      "takeaway": "In Memory, a fact is saved under a **key**. A new save **replaces** the old one, and when the newest expires or is deleted, **nothing older takes its place**.",
       "concepts": [],
       "code": "with Knowledge(\"facts.sqlite\") as facts:\n    agent = Agent(tools=facts.tools())\n    agent.run(\"Use Rust examples until time 20.\", approve=ask)\n# save_knowledge supersedes by key; forget_knowledge adds a deletion row.",
       "source": "agent/ext/retrieval.py",
@@ -1615,11 +1615,11 @@
         "intro": "A calendar assistant has 100 registered tools and a calendar Skill. Only two discovery controls need to appear initially. Finding a tool must not bring back one that a hook removed for this user. The diagram shows which boundary changes the result.",
         "action": "Run the experiment"
       },
-      "takeaway": "Discover relevant context on demand. A tool that a hook removed stays removed.",
+      "takeaway": "A **skill** is a file of instructions. Context lists each skill in **one line**, and the model **reads the full text** only when a task needs it.",
       "concepts": [
         {
-          "title": "Selection is per request",
-          "text": "What was found earlier in the conversation decides which tools the next request offers."
+          "title": "Tools can load the same way",
+          "text": "Many tools can be available while each request offers only those a search has found."
         },
         {
           "title": "A skill is read, not run",
@@ -1768,7 +1768,7 @@
         "intro": "Toggle registry refresh and compare a full registry with a deliberately narrowed one. New discovery must not expand a registry that intentionally offered fewer tools. After refreshing, enable on-demand discovery and find weather. Switch the source to ordinary function tools: loading the same schemas has the same context cost.",
         "action": "Build next request"
       },
-      "takeaway": "Discovery describes capability. The registry decides what this request offers.",
+      "takeaway": "An **MCP server** offers tools from another program. The **MCP Client** lists them and forwards calls to them, so the model uses a server’s tool **like any other tool**.",
       "concepts": [
         {
           "title": "The client handles the connection",
@@ -1906,7 +1906,7 @@
         "intro": "Grant or withhold approval, then choose a target inside or outside the sandbox workspace. This is a policy simulation; no files or commands are executed.",
         "action": "Attempt write"
       },
-      "takeaway": "Approval permits a start. Isolation constrains the effect.",
+      "takeaway": "**Approval** decides whether a command starts. The **sandbox** decides what a started command can reach. Each covers what the other cannot.",
       "concepts": [
         {
           "title": "Content is not authority",
@@ -3269,6 +3269,23 @@
     "doc": "docs/phase1-model.html",
     "source": "agent/model/client.py",
     "path": "introduction",
+    "referenceLabel": "Phase 1 · Model requests",
+    "example": "uv run python -m examples.01_chat",
+    "readingTitle": "From model providers",
+    "reading": [
+      {
+        "source": "OpenAI API",
+        "title": "OpenAI API: every field of the request",
+        "note": "Chat Completions reference",
+        "href": "https://developers.openai.com/api/reference/resources/chat"
+      },
+      {
+        "source": "Claude API",
+        "title": "Claude API: the same request, as messages",
+        "note": "Messages reference",
+        "href": "https://platform.claude.com/docs/en/api/messages"
+      }
+    ],
     "prerequisites": []
   }
 }
