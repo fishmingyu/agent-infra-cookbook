@@ -112,6 +112,46 @@
 .flow-part.is-off { border-style: dashed; opacity: 0.45; }
 .flow-lines path.is-off { opacity: 0.3; }
 .flow-gate.is-off { opacity: 0.35; }
+/* A part that holds others, such as a process: an outline with its name in the corner. A stage that draws it
+   elsewhere leaves this one out. */
+.flow-part.is-frame {
+  place-items: start; padding: 8px 12px; border-style: dashed; background: transparent;
+  font: 600 var(--text-sm) / 1.2 var(--sans); color: var(--muted);
+}
+.flow-part.is-gone, .flow-lines path.is-gone { opacity: 0; }
+/* A name over a column of the figure: no box. */
+.flow-part.is-bare { justify-items: start; border-color: transparent; background: transparent; }
+/* A running program drawn as a window with a title bar, the disk under it, and a file on the disk. */
+.flow-part.is-window, .flow-part.is-disk, .flow-part.is-file { place-items: start; padding: 9px 14px; }
+.flow-part.is-window { font: 600 var(--text-sm) / 1.2 var(--sans); }
+.flow-part.is-window::after { content: ""; position: absolute; inset: 34px 0 auto; border-top: 1px solid var(--line); }
+.flow-part.is-disk { border-color: var(--line); background: var(--sunken); font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
+.flow-part.is-file {
+  padding: 9px 6px; border-color: var(--accent); background: var(--accent-pale);
+  font: 600 var(--text-xs) / 1.2 var(--mono); color: var(--accent-ink);
+}
+.flow-none { font: 400 var(--text-xs) / 1 var(--sans); color: var(--faint); }
+/* Whether a program is running, in its title bar. */
+.flow-status { display: inline-flex; align-items: center; gap: 6px; font: 400 var(--text-xs) / 1 var(--sans); color: var(--muted); }
+.flow-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.flow-status b { font-weight: 400; }
+.flow-status i { display: none; font-style: normal; }
+.is-down .flow-status::before { background: var(--faint); }
+.is-down .flow-status b { display: none; }
+.is-down .flow-status i { display: inline; }
+/* One message as a line of a window or a file: all lines are one width, so they stand as a column. */
+.flow-line {
+  display: flex; align-items: center; gap: 8px; width: 366px; padding: 3px 6px 3px 2px; border-radius: var(--radius-sm);
+  white-space: nowrap; font: 400 var(--text-xs) / 1.3 var(--mono); color: var(--ink);
+}
+.flow-line .flow-mark { display: none; margin-left: auto; }
+.is-stopped .flow-line { background: var(--danger-pale); color: var(--danger); }
+.is-landed .flow-line { background: var(--ok-pale); }
+.is-stopped .flow-line .flow-mark, .is-landed .flow-line .flow-mark { display: block; }
+.is-landed .flow-line .flow-mark { color: var(--ok); }
+/* A session's id, standing at the last message the session holds; and a message no session points past. */
+.flow-pill.is-pointer { border-color: var(--accent); background: var(--surface); color: var(--accent-ink); }
+.flow-thing.is-shown.is-faint { opacity: 0.4; }
 /* A place's number: on its gate in the figure and on its tab, so the two read as one. */
 .flow-n {
   display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--line-strong);

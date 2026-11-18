@@ -34,12 +34,16 @@ import {
 } from "../book/learn/labs.mjs";
 
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url)));
+// The lessons with a prediction and an experiment behind them. A lesson without is a figure, an idea and readings.
+const experiments = curriculum.lessons.filter((lesson) => lesson.predict);
 
 test("the core route skips deep dives while the full course follows the same stable lesson links", () => {
   const lessons = curriculum.lessons;
   const lesson = (id) => lessons.find((item) => item.id === id);
   assert.equal(pathLessons(lessons, "core").length, 16);
-  assert.equal(pathLessons(lessons, "full").length, 26);
+  assert.equal(pathLessons(lessons, "full").length, 27);
+  assert.equal(nextLesson(lessons, lesson("resume"), "full").id, "branches");
+  assert.equal(nextLesson(lessons, lesson("resume"), "core").id, "compaction");
   assert.equal(nextLesson(lessons, lesson("loop"), "core").id, "sessions");
   assert.equal(nextLesson(lessons, lesson("loop"), "full").id, "stream");
   assert.equal(nextLesson(lessons, lesson("output"), "core").id, "sessions");
@@ -114,12 +118,12 @@ test("the introduction counts once in core and full progress, including saved co
   const saved = { ...sent, completed: ["messages", "messages", "memory", "request"] };
   assert.equal(pathProgress(pages, saved).completed, 2);
   const full = pathProgress(pages, { ...saved, path: "full" });
-  assert.equal(full.total, 27);
+  assert.equal(full.total, 28);
   assert.equal(full.completed, 3);
   const allDone = { ...sent, completed: curriculum.lessons.map(lesson => lesson.id) };
   assert.equal(pathProgress(pages, allDone).completed, 17);
   assert.equal(resumeLesson(pages, allDone), undefined);
-  assert.equal(pathProgress(pages, { ...allDone, path: "full" }).completed, 27);
+  assert.equal(pathProgress(pages, { ...allDone, path: "full" }).completed, 28);
   assert.equal(resumeLesson(pages, { ...allDone, path: "full" }), undefined);
 
 });
@@ -386,7 +390,7 @@ test("memory reaches a new conversation only when the agent has it, and never re
 });
 
 test("every published question has a runnable experiment with finite, inspectable results", () => {
-  for (const lesson of curriculum.lessons) {
+  for (const lesson of experiments) {
     assert.ok(defaults[lesson.id], lesson.id);
     const result = simulate(lesson.id);
     assert.ok(result.events.length > 0, lesson.id);
@@ -499,7 +503,7 @@ const observed = {
 };
 
 test("every prediction's answer is what the simulation shows under its condition", () => {
-  for (const lesson of curriculum.lessons) {
+  for (const lesson of experiments) {
     const p = lesson.predict;
     if (p.type === "turns") {
       const trace = loopTrace(p.answer.length);
@@ -524,7 +528,7 @@ test("every prediction's answer is what the simulation shows under its condition
 });
 
 test("every wrong mark is explained and every trace has one culprit", () => {
-  for (const lesson of curriculum.lessons) {
+  for (const lesson of experiments) {
     const p = lesson.predict;
     assert.ok(p.feedback.right, lesson.id);
     if (p.type === "turns")
@@ -807,7 +811,7 @@ test("schema context depends on loading policy rather than tool transport", () =
 });
 
 test("every question has a connected picture and a three-state mechanism explanation", () => {
-  for (const lesson of curriculum.lessons) {
+  for (const lesson of experiments) {
     const story = stories[lesson.id];
     assert.equal(story.frames.length, 3, lesson.id);
     for (const mode of ["question", "story", "live"]) {
@@ -828,7 +832,7 @@ test("every question has a connected picture and a three-state mechanism explana
 
 function figureStates() {
   const states = [["runtime", { id: "runtime", lessons: curriculum.lessons }, {}]];
-  for (const lesson of curriculum.lessons)
+  for (const lesson of experiments)
     for (const mode of ["question", "live", "story"])
       for (const frame of [0, 1, 2]) {
         const options = { mode, frame, cursor: 99, ...(mode === "live" ? { result: simulate(lesson.id) } : {}) };
@@ -911,7 +915,10 @@ test("the runtime map links every question and exported figures carry their own 
 
 test("the hooks figure has one stage per place, and shows what the hook does there without code", () => {
   assert.deepEqual(curriculum.lessons.map((lesson) => lesson.id).filter(hasFlow),
-    ["output", "sessions", "compaction", "hooks", "mcp", "safety", "capabilities"]);
+    ["output", "sessions", "resume", "branches", "compaction", "hooks", "mcp", "safety", "capabilities"]);
+  // A lesson with no experiment behind it has a figure to open with.
+  assert.deepEqual(curriculum.lessons.filter((lesson) => !lesson.predict).map((lesson) => lesson.id), ["branches"]);
+  assert.ok(curriculum.lessons.every((lesson) => lesson.predict || hasFlow(lesson.id)));
   const figure = flowMarkup("hooks");
   // Parts are named; nothing in the figure is a function call or a sentence, and there is no setting to choose.
   for (const name of ["Loop", "Model client", "Tools", "Hooks"]) assert.ok(figure.includes(`>${name}<`), name);
@@ -991,27 +998,91 @@ test("the MCP figure moves a server's tools into the registry, and every exchang
   assert.equal(change.at(-1).things.weather.at[0], 335);
 });
 
-test("the sessions figure keeps nothing without a session, and reads the next request from one", () => {
+test("the sessions figure plays two programs side by side: only the one that wrote a file goes on after a restart", () => {
   const figure = flowMarkup("sessions");
-  for (const name of ["Session", "Loop", "Model client"]) assert.ok(figure.includes(`>${name}<`), name);
-  assert.ok(!/add_items|get_items|SQLite|\(\)/.test(figure));
+  for (const name of ["In memory", "In storage", "Program", "On disk", "chat.db"]) assert.ok(figure.includes(`>${name}`), name);
+  assert.ok(!/add_items|get_items|SQLite|JSONSession|\(\)/.test(figure));
   const stages = flowStages("sessions");
-  assert.deepEqual(stages.map((stage) => stage.off), [["session"], [], []]);
-  const end = (stage) => flowState("sessions", stage, stages[stage].frames - 1).things;
-  const shown = (things) => Object.keys(things).filter((key) => things[key].show);
-  // Alone, nothing of the first exchange is left, and the follow-up cannot be answered.
-  assert.deepEqual(shown(end(0)), ["lost"]);
-  // With a session, a run leaves its two messages in it, in the order they were said.
-  assert.deepEqual(shown(end(1)), ["u1", "a1"]);
-  assert.ok(end(1).u1.at[0] === end(1).a1.at[0] && end(1).u1.at[1] < end(1).a1.at[1]);
-  // The next run's request comes out of the session with the first exchange in it, and its messages are kept too.
-  const next = [...Array(stages[2].frames).keys()].map((frame) => flowState("sessions", 2, frame).things);
-  assert.ok(figure.match(/data-thing="ask2">.*?<\/div>/s)[0].split("flow-row").length - 1 === 3);
-  const sent = next.findIndex((things) => things.ask2.show);
-  assert.ok(sent > next.findIndex((things) => things.u2.at[0] === end(1).u1.at[0]));
-  assert.ok(next[sent].ask2.at[0] < 370);
-  assert.deepEqual(shown(end(2)), ["u1", "a1", "u2", "a2"]);
-  assert.deepEqual(["u1", "a1", "u2", "a2"].map((key) => end(2)[key].at[1]), [96, 134, 172, 210]);
+  assert.deepEqual(stages.map((stage) => stage.name), ["A conversation", "The program stops", "The program starts again"]);
+  const frames = (stage) => [...Array(stages[stage].frames).keys()].map((frame) => flowState("sessions", stage, frame));
+  const shown = (state) => Object.keys(state.things).filter((key) => state.things[key].show).sort();
+  // A thing ending in 1 is in the left column, the program that keeps the conversation in memory only. Both
+  // programs show the same exchange; the right one has also written it to its file, lower on the stage.
+  const talk = frames(0).at(-1);
+  assert.deepEqual(shown(talk), ["did1", "did2", "kept1", "kept2", "on1", "on2", "said1", "said2"]);
+  assert.ok(talk.things.kept1.at[1] > 226 && talk.things.said2.at[1] < 208 && talk.things.kept1.at[0] === talk.things.said2.at[0]);
+  // The programs stop: both windows are empty, and the file still holds the exchange.
+  const stopped = frames(1).at(-1);
+  assert.deepEqual(stopped.off, ["program1", "program2"]);
+  assert.deepEqual(shown(stopped), ["kept1", "kept2", "on1", "on2"]);
+  assert.deepEqual([stopped.things.on1.is, stopped.things.on2.is], ["is-down", "is-down"]);
+  // Started again, the right program has yesterday's messages in its window before today's, and the left one
+  // has only today's. The same follow-up gets a question on the left and the work on the right, which the right
+  // program writes to its file too.
+  const again = frames(2);
+  assert.deepEqual(again[1].off, []);
+  const read = again.findIndex((state) => state.things.said2.show && state.things.said2.at[1] < 208);
+  const asked = again.findIndex((state) => state.things.more2.show);
+  assert.ok(read > 0 && asked > read);
+  const end = again.at(-1);
+  assert.deepEqual(shown(end), ["back1", "back2", "did2", "kept1", "kept2", "kept3", "kept4", "more1", "more2", "on1", "on2", "said2"]);
+  assert.deepEqual([end.things.back1.is, end.things.back2.is], ["is-stopped", "is-landed"]);
+  assert.ok(end.things.more1.at[1] < end.things.more2.at[1]);
+});
+
+test("the resume figure keeps the effect and the record apart, and continues without running the call again", () => {
+  const figure = flowMarkup("resume");
+  for (const name of ["Process", "Session", "Loop", "Model client", "Tools", "orders.txt"]) assert.ok(figure.includes(`>${name}<`), name);
+  assert.ok(!/resume\(\)|add_items|SQLite|\(\)/.test(figure));
+  const stages = flowStages("resume");
+  const frames = (stage) => [...Array(stages[stage].frames).keys()].map((frame) => flowState("resume", stage, frame));
+  const shown = (state) => Object.keys(state.things).filter((key) => state.things[key].show);
+  // The tool changes the file before anything about the call is stored; then the call and its result are stored
+  // as one batch.
+  const first = frames(0);
+  const written = first.findIndex((state) => state.things.line.show);
+  const stored = first.findIndex((state) => state.things.batch.show && state.things.batch.at[0] < 220);
+  assert.ok(written > 0 && stored > written);
+  assert.deepEqual(shown(first.at(-1)), ["task", "line", "batch"]);
+  // The process ends; the session and the file are outside it. A new process sends the record and gets the answer,
+  // and nothing goes to the tools: the call is never shown again and the file keeps its one line.
+  const second = frames(1);
+  assert.deepEqual(second[1].off, ["process", "loop", "model", "tools"]);
+  assert.deepEqual(shown(second[1]), ["task", "line", "batch"]);
+  assert.equal(figure.match(/data-thing="asked">.*?<\/div>/s)[0].split("flow-row").length - 1, 3);
+  assert.ok(second.every((state) => !state.things.call.show && !state.things.done.show && state.things.line.show));
+  assert.deepEqual(shown(second.at(-1)), ["task", "line", "batch", "answer"]);
+});
+
+test("the branches figure forks a second session at an earlier message and rewinds without deleting", () => {
+  const figure = flowMarkup("branches");
+  assert.ok(figure.includes(">Storage<") && !/BranchJournal|fork\(|\(\)/.test(figure));
+  const stages = flowStages("branches");
+  assert.deepEqual(stages.map((stage) => stage.name), ["Fork", "Rewind"]);
+  const frames = (stage) => [...Array(stages[stage].frames).keys()].map((frame) => flowState("branches", stage, frame));
+  const fork = frames(0);
+  // The second session starts at the first exchange's last message, then holds two messages of its own.
+  assert.deepEqual(fork[1].things.second.at[0], fork[0].things.a1.at[0]);
+  assert.ok(fork[1].hide.includes("fork") && !fork.at(-1).hide.includes("fork"));
+  assert.ok(fork.at(-1).things.u3.show && fork.at(-1).things.a3.show);
+  // The first session is as it was: the same four messages, and its id on the last of them.
+  for (const key of ["u1", "a1", "u2", "a2", "first"]) assert.deepEqual(fork.at(-1).things[key], fork[0].things[key], key);
+  // A rewind moves the first session's id back to an earlier message. The messages after it are still there.
+  const rewind = frames(1);
+  assert.equal(rewind.at(-1).things.first.at[0], rewind[0].things.a1.at[0]);
+  assert.ok(rewind.at(-1).things.u2.show && rewind.at(-1).things.a2.show);
+  assert.deepEqual([rewind.at(-1).things.u2.is, rewind.at(-1).things.a2.is], ["is-faint", "is-faint"]);
+  assert.deepEqual(rewind.at(-1).things.second, rewind[0].things.second);
+});
+
+test("session storage and session resume are two parts of one unit, with branches after them", () => {
+  const lesson = (id) => curriculum.lessons.find((item) => item.id === id);
+  assert.equal(lesson("sessions").unit, "Sessions");
+  assert.equal(lesson("resume").parent, "sessions");
+  const pages = [curriculum.introduction, ...curriculum.lessons];
+  const numbers = Object.fromEntries(pages.map((item) => [item.id, lessonNumber(pages, item)]));
+  assert.deepEqual(["sessions", "resume", "branches", "compaction"].map((id) => numbers[id]), ["07-a", "07-b", "08", "09"]);
+  assert.equal(lesson("branches").path, "deep-dive");
 });
 
 test("the compaction figure shrinks what is sent and keeps what is stored, to one scale", () => {

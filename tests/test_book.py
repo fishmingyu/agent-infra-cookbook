@@ -151,7 +151,8 @@ def test_learning_questions_link_to_existing_implementation_and_reference_source
         assert lesson["group"] in groups
         assert (ROOT / lesson["source"]).is_file(), lesson["source"]
         assert (ROOT / lesson["doc"].replace(".html", ".md")).is_file(), lesson["doc"]
-        assert lesson["predict"]["type"] in ("turns", "marks"), lesson["id"]
+        if "predict" in lesson:  # a lesson that opens with a figure may have no experiment behind it
+            assert lesson["predict"]["type"] in ("turns", "marks"), lesson["id"]
         check = lesson.get("debug")
         if check is None:  # a lesson may end without a check
             continue

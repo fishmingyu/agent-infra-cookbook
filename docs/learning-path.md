@@ -28,8 +28,8 @@ The interactive learning page is the book's entry point. It offers two routes:
 - **Core route:** 17 lessons (one introduction and 16 questions), about 120 minutes of estimated activity. Start
   here to understand an agent with a stored session, a managed context, extensions,
   controlled effects, delegated work, verified plans and outcome checks.
-- **Full course:** all 27 lessons, including 10 optional deep dives into
-  streaming, structured output, memory, scheduling, recovery and coordination.
+- **Full course:** all 28 lessons, including 11 optional deep dives into
+  streaming, structured output, branches, memory, scheduling, recovery and coordination.
 
 Both start with **Talk to an LLM**, an introduction for composing a request to a scripted model and inspecting it.
 Clicking Send with valid input completes the introduction as soon as the request
@@ -93,8 +93,9 @@ appear once; this table links each learning question to its owning guide.
 | 04. The agent loop | Core | [Phase 3 · Agent loop](phase3-agent-loop.md) |
 | 05. Streaming | Deep dive | [API reference · Streaming events](reference/agent-loop.md) |
 | 06. Structured output | Deep dive | [Phase 6 · Structured output](phase6-context-engineering.md) |
-| 07. Session storage | Core | [Phase 4 · Context and sessions](phase4-context.md) |
-| 08. Session resume | Core | [Phase 4 · Context and sessions](phase4-context.md) |
+| 07-a. Session storage | Core | [Phase 4 · Context and sessions](phase4-context.md) |
+| 07-b. Session resume | Core | [Phase 4 · Context and sessions](phase4-context.md) |
+| 08. Branches | Deep dive | [API reference · Context branches](reference/branches.md) |
 | 09. Context compaction | Core | [Phase 4 · Context and sessions](phase4-context.md) |
 | 10. Retrieval | Deep dive | [Phase 11 · Retrieval memory](phase11-retrieval.md) |
 | 11-a. Saved facts | Deep dive | [Phase 6 · Long-term memory](phase6-context-engineering.md) |

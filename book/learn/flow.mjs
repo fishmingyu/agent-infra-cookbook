@@ -465,83 +465,233 @@ const output = {
 const said = (role, text) => `${chip(role)}${escape(text)}`;
 const messages = (...rows) => card(...rows).replace("flow-card", "flow-card is-message");
 
-// Where a conversation lives between runs. Alone, a run sends the new message and keeps nothing, so a follow-up
-// cannot be answered. With a session, a run adds its messages to it, and the next run's request is read from it.
-const KEPT = { x: 105, rows: [96, 134, 172, 210] };
+// Where a conversation lives, as two columns that play together. Each column is a running program drawn as a
+// window, with the disk under it. The left program keeps the conversation in memory only; the right one also
+// writes each message to a file. When the programs stop, both windows empty and only the file is left. Started
+// again, the right program reads the file back and goes on; the left one has nothing to go on from.
+const COLUMN = [215, 645];
+const SPOT = { window: [94, 124, 154, 184], file: [304, 326, 348, 370], status: 51 };
+const line = (role, text, sign = "") => `<div class="flow-line">${chip(role)}<span>${escape(text)}</span>${sign}</div>`;
+const status = `<span class="flow-status"><b>running</b><i>stopped</i></span>`;
+// The place of row `row` of a column's window or file.
+const seat = (column, where, row, show = true) => ({ at: [COLUMN[column], SPOT[where][row]], show });
 const sessions = {
   title: "Where a conversation lives",
-  size: [920, 310],
+  size: [860, 408],
   parts: [
-    { id: "loop", label: "Loop", box: [370, 90, 120, 190], ports: true, top: true },
-    { id: "model", label: "Model client", box: [740, 90, 160, 190], top: true },
+    { id: "name1", label: "In memory", box: [20, 0, 390, 28], bare: true },
+    { id: "name2", label: "In storage", box: [450, 0, 390, 28], bare: true },
+    { id: "program1", label: "Program", box: [20, 34, 390, 174], kind: "window" },
+    { id: "program2", label: "Program", box: [450, 34, 390, 174], kind: "window" },
+    { id: "disk1", label: "On disk", box: [20, 226, 390, 170], kind: "disk", holds: [[322, `<span class="flow-none">empty</span>`]] },
+    { id: "disk2", label: "On disk", box: [450, 226, 390, 170], kind: "disk" },
+    { id: "file", label: "chat.db", box: [458, 258, 374, 130], kind: "file" },
   ],
-  focus: [{ id: "session", label: "Session", box: [20, 30, 200, 250], labelAt: 54, ports: true }],
+  focus: [],
+  gates: [],
+  lanes: [],
+  things: {
+    on1: status,
+    on2: status,
+    // Yesterday's exchange in each program, and the copy the right one writes to its file.
+    said1: line("user", "draft the report"),
+    did1: line("assistant", "draft v1"),
+    said2: line("user", "draft the report"),
+    did2: line("assistant", "draft v1"),
+    kept1: line("user", "draft the report"),
+    kept2: line("assistant", "draft v1"),
+    // Today's follow-up in each program, the two replies it gets, and what the right program adds to its file.
+    more1: line("user", "make it shorter"),
+    back1: line("assistant", "make what shorter?", MARK.stop),
+    more2: line("user", "make it shorter"),
+    back2: line("assistant", "v2, shorter", MARK.done),
+    kept3: line("user", "make it shorter"),
+    kept4: line("assistant", "v2, shorter"),
+  },
+  stages: [
+    {
+      name: "A conversation",
+      does: "the assistant drafts a report",
+      frames: [
+        { on1: { at: [364, SPOT.status], show: true, is: "" }, on2: { at: [794, SPOT.status], show: true, is: "" },
+          said1: seat(0, "window", 0, false), did1: seat(0, "window", 1, false), said2: seat(1, "window", 0, false),
+          did2: seat(1, "window", 1, false), kept1: seat(1, "window", 0, false), kept2: seat(1, "window", 1, false),
+          more1: seat(0, "window", 0, false), back1: { ...seat(0, "window", 1, false), is: "" },
+          more2: seat(1, "window", 2, false), back2: { ...seat(1, "window", 3, false), is: "" },
+          kept3: seat(1, "window", 2, false), kept4: seat(1, "window", 3, false) },
+        { said1: { show: true }, said2: { show: true } },
+        { kept1: seat(1, "file", 0) },
+        { did1: { show: true }, did2: { show: true } },
+        { kept2: seat(1, "file", 1) },
+      ],
+    },
+    {
+      name: "The program stops",
+      does: "what was only in memory is gone",
+      frames: [
+        { on1: { is: "" }, on2: { is: "" }, said1: seat(0, "window", 0), did1: seat(0, "window", 1),
+          said2: seat(1, "window", 0), did2: seat(1, "window", 1), kept1: seat(1, "file", 0), kept2: seat(1, "file", 1),
+          more1: seat(0, "window", 0, false), back1: { ...seat(0, "window", 1, false), is: "" },
+          more2: seat(1, "window", 2, false), back2: { ...seat(1, "window", 3, false), is: "" },
+          kept3: seat(1, "window", 2, false), kept4: seat(1, "window", 3, false) },
+        // A stopped program holds nothing. What the right one wrote to its file is still on the disk.
+        { off: ["program1", "program2"], on1: { is: "is-down" }, on2: { is: "is-down" }, said1: { show: false },
+          did1: { show: false }, said2: { show: false }, did2: { show: false } },
+      ],
+    },
+    {
+      name: "The program starts again",
+      does: "only the stored conversation continues",
+      off: ["program1", "program2"],
+      frames: [
+        { on1: { is: "is-down" }, on2: { is: "is-down" }, said1: seat(0, "window", 0, false), did1: seat(0, "window", 1, false),
+          said2: seat(1, "file", 0, false), did2: seat(1, "file", 1, false), kept1: seat(1, "file", 0), kept2: seat(1, "file", 1),
+          more1: seat(0, "window", 0, false), back1: { ...seat(0, "window", 1, false), is: "" },
+          more2: seat(1, "window", 2, false), back2: { ...seat(1, "window", 3, false), is: "" },
+          kept3: seat(1, "window", 2, false), kept4: seat(1, "window", 3, false) },
+        { off: [], on1: { is: "" }, on2: { is: "" } },
+        // The right program reads its file: yesterday's messages are in its window again.
+        { said2: seat(1, "window", 0), did2: seat(1, "window", 1) },
+        { more1: { show: true }, more2: { show: true } },
+        { back1: { show: true }, back2: { show: true } },
+        { back1: { is: "is-stopped" }, back2: { is: "is-landed" }, kept3: seat(1, "file", 2), kept4: seat(1, "file", 3) },
+      ],
+    },
+  ],
+};
+
+// What a session records and what a tool did are two things. A tool call changes a file, and then the call and its
+// result are stored as one batch. When the process ends, both remain; a new process reads the record, sends it to
+// the model and gets the answer. The tool is not visited again, so the file is changed once.
+const RECORD = { x: 120, task: 148, batch: 198, answer: 248 };
+const GAP = { session: 280, parts: 529 };
+const resume = {
+  title: "What survives a crash",
+  size: [960, 372],
+  parts: [
+    { id: "process", label: "Process", box: [322, 14, 446, 344], frame: true },
+    { id: "loop", label: "Loop", box: [340, 60, 110, 280], ports: true, top: true },
+    { id: "model", label: "Model client", box: [608, 60, 140, 112], top: true },
+    { id: "tools", label: "Tools", box: [608, 228, 140, 112], top: true, ports: true },
+    { id: "file", label: "orders.txt", box: [820, 228, 120, 112], top: true, outside: true },
+  ],
+  focus: [{ id: "session", label: "Session", box: [20, 50, 200, 300], labelAt: 72, ports: true }],
   gates: [],
   lanes: [
-    { label: "read", y: 170, from: 220, to: 370, of: "session" },
-    { label: "add", y: 240, from: 370, to: 220, of: "session" },
-    { label: "request", y: 170, from: 490, to: 740 },
-    { label: "response", y: 240, from: 740, to: 490 },
+    { label: "read", y: 110, from: 220, to: 340, of: "loop" },
+    { label: "add", y: 290, from: 340, to: 220, of: "loop" },
+    { label: "request", y: 110, from: 450, to: 608, of: "loop" },
+    { label: "response", y: 150, from: 608, to: 450, of: "loop" },
+    { label: "tool call", y: 270, from: 450, to: 608, of: "loop" },
+    { label: "result", y: 310, from: 608, to: 450, of: "loop" },
+    { label: "write", y: 290, from: 748, to: 820, of: "tools" },
   ],
   things: {
-    // Two exchanges of one conversation; the second only makes sense with the first.
+    task: messages(said("user", "add order #41")),
+    // The call as the model writes it, the line the tool adds to the file, and the tool's result.
+    call: messages(said("assistant", "append #41")),
+    line: `<span class="flow-pill is-file">order #41</span>`,
+    done: messages(said("tool", "appended")),
+    // The call and its result, stored together.
+    batch: messages(said("assistant", "append #41"), said("tool", "appended")),
+    // What a new process sends, read from the session, and the answer to it.
+    asked: messages(said("user", "add order #41"), said("assistant", "append #41"), said("tool", "appended")),
+    answer: messages(said("assistant", "added #41")),
+  },
+  stages: [
+    {
+      name: "The effect and the record",
+      does: "a tool changes a file; the session stores the call and its result",
+      frames: [
+        { task: { at: [RECORD.x, RECORD.task], show: true }, call: hidden(678, 150), line: hidden(678, 290),
+          done: hidden(678, 310), batch: hidden(395, 290), asked: hidden(RECORD.x, 110), answer: hidden(678, 150) },
+        { call: { at: [GAP.parts, 150], show: true } },
+        { call: { at: [GAP.parts, 270] } },
+        { call: hidden(678, 270), line: { at: [880, 300], show: true } },
+        { done: { at: [GAP.parts, 310], show: true } },
+        { done: hidden(395, 310) },
+        { batch: { at: [GAP.session, 290], show: true } },
+        { batch: { at: [RECORD.x, RECORD.batch] } },
+      ],
+    },
+    {
+      name: "Resume",
+      does: "a new process reads the record and does not run the call again",
+      frames: [
+        { task: { at: [RECORD.x, RECORD.task], show: true }, call: hidden(678, 150), line: { at: [880, 300], show: true },
+          done: hidden(678, 310), batch: { at: [RECORD.x, RECORD.batch], show: true }, asked: hidden(RECORD.x, 110),
+          answer: hidden(678, 150) },
+        // The process ends. The session and the file are outside it.
+        { off: ["process", "loop", "model", "tools"] },
+        { off: [] },
+        { asked: { at: [GAP.session, 110], show: true } },
+        { asked: { at: [GAP.parts, 110] } },
+        { asked: hidden(678, 110) },
+        { answer: { at: [GAP.parts, 150], show: true } },
+        { answer: hidden(395, 150) },
+        { answer: { at: [GAP.session, 290], show: true } },
+        { answer: { at: [RECORD.x, RECORD.answer] } },
+      ],
+    },
+  ],
+};
+
+// One conversation, forked. The messages stand in storage as a tree; a session is an id that points at the last
+// message it holds. A fork is a new id at an earlier message: what it adds hangs from there, and the first
+// session's messages are untouched. A rewind moves an id back along its own line and removes nothing.
+const NODE = { x: [150, 340, 530, 720], first: 126, second: 216 };
+const pointer = (id) => `<span class="flow-pill is-pointer">${id}</span>`;
+const branches = {
+  title: "One conversation, two sessions",
+  size: [940, 300],
+  parts: [],
+  focus: [{ id: "storage", label: "Storage", box: [20, 20, 900, 260], labelAt: 44 }],
+  gates: [],
+  lanes: [
+    { label: "", y: NODE.first, from: 209, to: 281 },
+    { label: "", y: NODE.first, from: 399, to: 471, of: "later" },
+    { label: "", y: NODE.first, from: 589, to: 661, of: "later" },
+    { label: "", x: NODE.x[1], from: NODE.first + 18, to: NODE.second, of: "fork", plain: true },
+    { label: "", y: NODE.second, from: NODE.x[1], to: 471, of: "fork" },
+    { label: "", y: NODE.second, from: 589, to: 661, of: "fork" },
+  ],
+  things: {
     u1: messages(said("user", "2 + 3")),
     a1: messages(said("assistant", "5")),
     u2: messages(said("user", "add 3")),
     a2: messages(said("assistant", "8")),
-    // The reply to the second message when the request carries nothing else.
-    lost: messages(said("assistant", "add 3 to what?")),
-    // The requests the two runs build from the session.
-    ask1: messages(said("user", "2 + 3")),
-    ask2: messages(said("user", "2 + 3"), said("assistant", "5"), said("user", "add 3")),
+    // What the fork adds after the first exchange.
+    u3: messages(said("user", "double it")),
+    a3: messages(said("assistant", "10")),
+    // The two sessions: each id stands at the last message it holds.
+    first: pointer("chat-1"),
+    second: pointer("chat-2"),
   },
   stages: [
     {
-      name: "Without a session",
-      does: "a run keeps none of its messages",
-      off: ["session"],
+      name: "Fork",
+      does: "a new session starts at an earlier point; the original stays as it was",
+      hide: ["fork"],
       frames: [
-        { u1: hidden(430, 170), a1: hidden(820, 240), u2: hidden(430, 170), a2: hidden(820, 240), lost: hidden(820, 240),
-          ask1: hidden(105, 170), ask2: hidden(105, 170) },
-        { u1: { at: [615, 170], show: true } },
-        { u1: hidden(820, 170) },
-        { a1: { at: [615, 240], show: true } },
-        { a1: hidden(430, 240) },
-        { u2: { at: [615, 170], show: true } },
-        { u2: hidden(820, 170) },
-        { lost: { at: [615, 240], show: true } },
+        { u1: { at: [NODE.x[0], NODE.first], show: true }, a1: { at: [NODE.x[1], NODE.first], show: true },
+          u2: { at: [NODE.x[2], NODE.first], show: true, is: "" }, a2: { at: [NODE.x[3], NODE.first], show: true, is: "" },
+          u3: hidden(NODE.x[1], NODE.second), a3: hidden(NODE.x[2], NODE.second),
+          first: { at: [NODE.x[3], 86], show: true }, second: hidden(NODE.x[1], 86) },
+        { second: { at: [NODE.x[1], 166], show: true } },
+        { hide: [], u3: { at: [NODE.x[2], NODE.second], show: true }, second: { at: [NODE.x[2], 256] } },
+        { a3: { at: [NODE.x[3], NODE.second], show: true }, second: { at: [NODE.x[3], 256] } },
       ],
     },
     {
-      name: "With a session",
-      does: "a run adds its messages to the session",
+      name: "Rewind",
+      does: "a session’s pointer moves back, and nothing is deleted",
       frames: [
-        { u1: hidden(430, 240), a1: hidden(820, 240), u2: hidden(430, 240), a2: hidden(820, 240), lost: hidden(820, 240),
-          ask1: hidden(105, 170), ask2: hidden(105, 170) },
-        { u1: { at: [295, 240], show: true } },
-        { u1: { at: [KEPT.x, KEPT.rows[0]] } },
-        { ask1: { at: [295, 170], show: true } },
-        { ask1: { at: [615, 170] } },
-        { ask1: hidden(820, 170) },
-        { a1: { at: [615, 240], show: true } },
-        { a1: { at: [295, 240] } },
-        { a1: { at: [KEPT.x, KEPT.rows[1]] } },
-      ],
-    },
-    {
-      name: "The next run",
-      does: "its request is read from the session",
-      frames: [
-        { u1: { at: [KEPT.x, KEPT.rows[0]], show: true }, a1: { at: [KEPT.x, KEPT.rows[1]], show: true }, u2: hidden(430, 240),
-          a2: hidden(820, 240), lost: hidden(820, 240), ask1: hidden(105, 170), ask2: hidden(105, 170) },
-        { u2: { at: [295, 240], show: true } },
-        { u2: { at: [KEPT.x, KEPT.rows[2]] } },
-        { ask2: { at: [295, 170], show: true } },
-        { ask2: { at: [615, 170] } },
-        { ask2: hidden(820, 170) },
-        { a2: { at: [615, 240], show: true } },
-        { a2: { at: [295, 240] } },
-        { a2: { at: [KEPT.x, KEPT.rows[3]] } },
+        { u1: { at: [NODE.x[0], NODE.first], show: true }, a1: { at: [NODE.x[1], NODE.first], show: true },
+          u2: { at: [NODE.x[2], NODE.first], show: true, is: "" }, a2: { at: [NODE.x[3], NODE.first], show: true, is: "" },
+          u3: { at: [NODE.x[2], NODE.second], show: true }, a3: { at: [NODE.x[3], NODE.second], show: true },
+          first: { at: [NODE.x[3], 86], show: true }, second: { at: [NODE.x[3], 256], show: true } },
+        { first: { at: [NODE.x[1], 86] } },
+        { off: ["later"], u2: { is: "is-faint" }, a2: { is: "is-faint" } },
       ],
     },
   ],
@@ -639,12 +789,13 @@ const compaction = {
   ],
 };
 
-const FLOWS = { hooks, safety, mcp, capabilities, output, sessions, compaction };
+const FLOWS = { hooks, safety, mcp, capabilities, output, sessions, resume, branches, compaction };
 
 // The lanes of a scene, each with the x it starts and ends at. A lane given only `back` runs between the first two
 // parts, as every lane of the hooks figure does.
 const lanesOf = (scene) => {
-  const [left, right] = [scene.parts[0].box[0] + scene.parts[0].box[2], scene.parts[1].box[0]];
+  const [first, second] = scene.parts;
+  const [left, right] = [first ? first.box[0] + first.box[2] : 0, second ? second.box[0] : 0];
   return scene.lanes.map((lane) => ({ from: lane.back ? right : left, to: lane.back ? left : right, ...lane }));
 };
 const own = (stage) => [].concat(stage.gate);
@@ -654,15 +805,20 @@ export const hasFlow = (id) => id in FLOWS;
 // How every thing stands after frame `to` of stage `stage`: the frames before it, applied in order.
 export function flowState(id, stage, to) {
   const scene = FLOWS[id];
-  const state = { gate: "", things: Object.fromEntries(Object.keys(scene.things).map((key) =>
+  const state = { gate: "", off: [], hide: [], things: Object.fromEntries(Object.keys(scene.things).map((key) =>
     [key, { at: [0, 0], show: false, is: "", set: {} }])) };
   scene.stages.forEach((part, s) => {
     part.frames.forEach((frame, f) => {
       if (s > stage || (s === stage && f > to)) return;
       state.gate = frame.gate || "";
+      // A stage starts with the parts it does without faded; a frame may fade others, or bring them back.
+      if (f === 0) [state.off, state.hide] = [part.off || [], part.hide || []];
+      if (frame.off) state.off = frame.off;
+      if (frame.hide) state.hide = frame.hide;
       // A frame replaces a thing's place and look, and adds to the sizes set on it.
       for (const [key, change] of Object.entries(frame)) {
-        if (key !== "gate") Object.assign(state.things[key], change, { set: { ...state.things[key].set, ...change.set } });
+        if (["gate", "off", "hide"].includes(key)) continue;
+        Object.assign(state.things[key], change, { set: { ...state.things[key].set, ...change.set } });
       }
     });
   });
@@ -670,7 +826,8 @@ export function flowState(id, stage, to) {
 }
 
 export const flowStages = (id) =>
-  FLOWS[id].stages.map(({ name, does, gate, off = [], frames }) => ({ name, does, gate, off, frames: frames.length }));
+  FLOWS[id].stages.map(({ name, does, gate, off = [], hide = [], frames }) =>
+    ({ name, does, gate, off, hide, frames: frames.length }));
 
 const saved = {};
 
@@ -680,10 +837,10 @@ export function flowMarkup(id) {
   const at = saved[id] || 0;
   const lanes = lanesOf(scene);
   // A lane that belongs to one part says so with `of`, so a stage that does without the part can fade both.
-  // A lane with `x` runs down or up instead of across.
-  const lines = lanes.map(({ x, y, from, to, of }) =>
-    `<path d="${x === undefined ? `M${from} ${y}H${to}` : `M${x} ${from}V${to}`}" marker-end="url(#flow-head-${id})"${
-      of ? ` data-of="${of}"` : ""}/>`).join("");
+  // A lane with `x` runs down or up instead of across, and a `plain` one has no arrowhead.
+  const lines = lanes.map(({ x, y, from, to, of, plain }) =>
+    `<path d="${x === undefined ? `M${from} ${y}H${to}` : `M${x} ${from}V${to}`}"${
+      plain ? "" : ` marker-end="url(#flow-head-${id})"`}${of ? ` data-of="${of}"` : ""}/>`).join("");
   // A part names the lines that leave or reach its right edge there, so a passing thing never covers a name.
   const named = ([x, y, w]) => lanes.filter((lane) => lane.label && [lane.from, lane.to].includes(x + w))
     .map(({ label, y: at }) => `<span class="flow-lane" style="top:${at - y}px">${escape(label)}</span>`).join("");
@@ -698,8 +855,10 @@ export function flowMarkup(id) {
           escape(stage.does)}</small></button>`;
       }).join("")}</nav>
     <div class="flow-viewport"><div class="flow-stage" style="width:${width}px;height:${height}px">
-      ${scene.parts.map(({ id: part, label, box: [x, y, w, h], ports, top, side, outside, chips = [], holds = [] }) =>
-        `<div class="flow-part${top ? " is-top" : ""}${side ? " is-side" : ""}${outside ? " is-outside" : ""}" data-part="${part}"
+      ${scene.parts.map(({ id: part, label, box: [x, y, w, h], ports, top, side, frame, bare, kind, outside, chips = [],
+        holds = [] }) =>
+        `<div class="flow-part${top ? " is-top" : ""}${side ? " is-side" : ""}${frame ? " is-frame" : ""}${
+          bare ? " is-bare" : ""}${kind ? ` is-${kind}` : ""}${outside ? " is-outside" : ""}" data-part="${part}"
           style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">${escape(label)}${
           // The tools a part holds from the start, one to a row under its name.
           chips.map((name, row) => `<span class="flow-held" style="top:${ROW[row] - y}px">${tool(name)}</span>`).join("")}${
@@ -751,7 +910,8 @@ export function mountFlow(root, id) {
       thing.className = `flow-thing ${is}${show ? " is-shown" : ""}`;
     }
     el.querySelectorAll("[data-part], [data-of]").forEach((node) => {
-      node.classList.toggle("is-off", stages[stage].off.includes(node.dataset.part || node.dataset.of));
+      node.classList.toggle("is-off", state.off.includes(node.dataset.part || node.dataset.of));
+      node.classList.toggle("is-gone", state.hide.includes(node.dataset.part || node.dataset.of));
     });
     el.querySelectorAll("[data-gate]").forEach((gate) => {
       gate.classList.toggle("is-own", [].concat(stages[stage].gate).includes(gate.dataset.gate));

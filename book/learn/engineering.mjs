@@ -458,6 +458,7 @@ const ORDER = [
   "output",
   "sessions",
   "resume",
+  "branches",
   "compaction",
   "retrieval",
   "memory",
@@ -628,7 +629,7 @@ function architecture(lessons = []) {
       part("session", col.R, row.a, "Session", "saved message history", {
         kind: "store",
         lesson: "sessions",
-        questions: ["messages", "sessions", "resume", "durable", "approvals"],
+        questions: ["messages", "sessions", "resume", "branches", "durable", "approvals"],
       }),
       part("client", col.L, row.b, "Model client", "calls, streaming, retries", {
         lesson: "stream",

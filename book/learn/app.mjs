@@ -135,7 +135,7 @@ function persist() {
 
 // Sample memory starts with the facts the scenario describes, so a prediction about them can be checked.
 function scenarioMemory(lesson) {
-  return (lesson.predict.seed || []).reduce((memory, [person, text]) => remember(memory, person, text), newMemory());
+  return (lesson.predict?.seed || []).reduce((memory, [person, text]) => remember(memory, person, text), newMemory());
 }
 
 function state(id) {
@@ -143,7 +143,8 @@ function state(id) {
   if (!states.has(id))
     states.set(id, {
       settings: { ...defaults[id] },
-      prediction: emptyPrediction(lesson),
+      // A lesson that is a figure, an idea and its readings has no prediction or experiment behind it.
+      prediction: lesson.predict ? emptyPrediction(lesson) : null,
       confidence: "",
       locked: false,
       checked: [],
@@ -513,7 +514,7 @@ function lessonPage(lesson) {
           : ""}
       </p>
     </header>
-    ${hasFilm(lesson.id)
+    ${hasFilm(lesson.id) || hasFlow(lesson.id)
       ? filmBody(lesson, s)
       : html`<nav class="step-nav" aria-label="Lesson steps">
       ${steps

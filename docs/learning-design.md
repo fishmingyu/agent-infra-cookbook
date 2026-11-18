@@ -29,11 +29,11 @@ full reference remains a click away; it is not a prerequisite to the experiment.
 
 ## Eight stages, one report assistant
 
-The [learning routes](learning-path.md) organize 26 questions around eight concerns:
+The [learning routes](learning-path.md) organize 27 questions around eight concerns:
 the basic agent, sessions, context and memory, extending the agent, safety and permissions,
 multi-agent work, long-horizon tasks, and evaluation. The recommended core
-route has 17 lessons (the introduction and 16 questions); 10 optional deep
-dives complete the 27-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
+route has 17 lessons (the introduction and 16 questions); 11 optional deep
+dives complete the 28-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
 Prerequisites are suggestions rather than access gates.
 
 Use the same expense-report assistant to connect the stages. Each group names
@@ -85,9 +85,9 @@ the controls; the reading panel explains the current event and its key point.
    reader to find a line in a log, and the page asks for no free text, because
    it could not answer it.
 
-Seven lessons open with a flow figure instead of a film: Structured output,
-Session storage, Context compaction, Hooks, MCP client, Approval & sandbox and
-Permissions. Each is about where a part stands and what it does to what
+Nine lessons open with a flow figure instead of a film: Structured output,
+Session storage, Session resume, Branches, Context compaction, Hooks, MCP
+client, Approval & sandbox and Permissions. Each is about where a part stands and what it does to what
 passes it, which a list of events shows poorly. A flow figure has no setting to
 choose and no bars; it names parts, shows payloads, and carries no code and no
 sentences. Its tabs are the places or steps the lesson is about, each with a
@@ -117,11 +117,29 @@ model answers by calling it, a call with wrong arguments is stopped and an
 error goes back to the model, and the next call is taken. A tab of a figure
 says what happens in general words; it never uses the values of the example.
 
-The Session storage figure puts the session beside the loop and the model
-client. In its first stage the session is faded: two runs each send one
-message, and the second cannot be answered. In the second stage a run's
-messages travel into the session and stay there as a column; in the third the
-next run's request comes out of the session with the earlier exchange in it.
+The Session storage figure is two columns that play together, so the reader
+compares them at every moment. Each is a program drawn as a window with a
+title bar that says whether it is running, and under it the disk. The left
+program keeps the conversation in memory only and its disk stays empty; the
+right one also writes every message to a file, `chat.db`. Its tabs are three
+moments: a conversation; the programs stop, both windows empty and only the
+file is left; the programs start again, the right one has yesterday's
+messages back in its window, and the same follow-up gets a question on the
+left and the work on the right. The figure names things a reader has seen (a
+program, a disk, a file) before it names the runtime's parts, and its last
+frame is what each choice costs.
+
+Session storage and Session resume are the two parts of one unit. The Session resume figure adds the tools and
+a file outside the process: a tool call changes the file, and the call and its
+result are stored as one batch; the process ends, and a new one sends the
+record to the model and gets the answer without visiting the tools again.
+
+The Branches figure has no runtime part in it. It draws the messages in
+storage as a tree and each session as an id standing at the last message it
+holds: a fork is a second id at an earlier message, with what it adds hanging
+from there, and a rewind moves an id back along its own line while the
+messages it leaves stay, fainter. Branches is the one lesson with no film,
+prediction or experiment behind it: a figure, the idea to keep and readings.
 
 The Context compaction figure is drawn to scale. The session's messages are
 one bar and the request another, the same messages above each other, with the

@@ -254,7 +254,7 @@ preview between turns and replaces the system segment in place. With
 | [scheduler_learning.py](../../scripts/scheduler_learning.py) | Eight executable scheduling conditions and 23 canonical projected checkpoints |
 | [engineering.mjs](../../book/learn/engineering.mjs) | Authored architecture, sequence, pipeline, lifetime, dependency, state and evidence figures; component shapes, wrapped text, wire labels, the generated legend and the layout geometry the tests check |
 | [scenes.mjs](../../book/learn/scenes.mjs) | Simulation-derived state, mechanism walkthroughs and component inspection |
-| [films.mjs](../../book/learn/films.mjs) | The film of every question, by lesson id, and `events()`, which lists a film's events in order. Tools, Streaming, Structured output, Session storage, Context compaction, Hooks, MCP client, Approval & sandbox and Permissions still register a film, but their pages show a walkthrough, the replay or a flow figure instead; the registered film is also what gives those pages the film layout |
+| [films.mjs](../../book/learn/films.mjs) | The film of every question, by lesson id, and `events()`, which lists a film's events in order. Tools, Streaming, Structured output, Session storage, Session resume, Context compaction, Hooks, MCP client, Approval & sandbox and Permissions still register a film, but their pages show a walkthrough, the replay or a flow figure instead; the registered film is also what gives those pages the film layout |
 | [film-kit.mjs](../../book/learn/film-kit.mjs) | The actors and the recorder a film is written with: each event keeps the bars and counter as they stand after it, a `loop` event is marked as one of the app's grey rows, and the chips of you and the model read `user` and `assistant` |
 | `film-<id>.mjs` | One question's film: its scenario as phases of events, the code sketch they point at, its bars and its one setting |
 | [highlight.mjs](../../book/learn/highlight.mjs) | The one rule that colours code: `highlightJSON` and `highlightPython` mark keys, strings, numbers and literals, keywords, defined names and comments with `syntax-*` classes. Every lesson, film and panel calls it |
@@ -263,7 +263,7 @@ preview between turns and replaces the system segment in place. With
 | [scenes.css](../../book/learn/scenes.css) | Figure presentation and the `--fig-*` theme colours, preserved topology, expansion and inspection controls |
 | [player.css](../../book/learn/player.css) | The film player: its fixed box, actor colours, bars and the phone layout |
 | `tools-walkthrough.mjs`, `tools-walkthrough.css` | The Tools lesson's four stages, scripted read_file fixture, paired code/message panes, scoped type styles and the mark that matching names share; the app releases playback when leaving the lesson. The stylesheet holds the frame both walkthroughs share (`.walkthrough`, `tw-*`) |
-| `flow.mjs` | The flow figures, by lesson id (Structured output, Session storage, Context compaction, Hooks, MCP client, Approval & sandbox, Permissions): the parts, lanes and gates of the stage, the things that travel it, and per stage the frames that move, change or hide them. A lane may name the x it starts and ends at, a part may list the tools or the text it holds, and a stage with no gate is numbered by its place. A stage may fade a part it does without (`off`), a lane with `x` runs down, and a frame may `set` sizes on a thing, which the compaction figure's bars are drawn from. `flowState` gives every thing's place after a frame, which the tests read. A lesson listed here shows its figure in the film's place; the styles are in `tools-walkthrough.css` with the shared frame |
+| `flow.mjs` | The flow figures, by lesson id (Structured output, Session storage, Session resume, Branches, Context compaction, Hooks, MCP client, Approval & sandbox, Permissions): the parts, lanes and gates of the stage, the things that travel it, and per stage the frames that move, change or hide them. A lane may name the x it starts and ends at, a part may list the tools or the text it holds, and a stage with no gate is numbered by its place. A stage may fade a part it does without (`off`) or leave one out (`hide`), a frame may do either too, a lane may be a `plain` line, a part may be an outline around others (`frame`), a bare name (`bare`) or a window, a disk or a file (`kind`), a lane with `x` runs down, and a frame may `set` sizes on a thing, which the compaction figure's bars are drawn from. `flowState` gives every thing's place after a frame, which the tests read. A lesson listed here shows its figure in the film's place; the styles are in `tools-walkthrough.css` with the shared frame |
 | `stream-replay.mjs`, `stream-replay.css` | The Streaming lesson's panel: the first lesson's response views, answered by the scripted model at a slower pace, chunk by chunk with the answer assembled so far beside the raw lines and stream events. `replay()` and `answer()` are what its offline tests read; nothing is sent |
 | [app.mjs](../../book/learn/app.mjs) | Routes, accessible controls, experiment playback, feedback, notes, local progress and search |
 | [styles.css](../../book/learn/styles.css) | Responsive workbench layout, focus and reduced-motion presentation, and the colours of the `syntax-*` classes for the course and the reference |
@@ -332,7 +332,9 @@ directory, so the test suite, and with it CI, catches a broken link.
 Each lesson has a stable unique `id`, a group id, a title, a scenario, a
 prediction, an experiment description, a takeaway, concept explanations, a
 simplified Python sketch, a source path, a generated reference path, an example
-command and an optional end-of-lesson review (`debug`).
+command and an optional end-of-lesson review (`debug`). A lesson listed in `flow.mjs` may leave out the
+scenario, the prediction, the experiment, the hints and the sketch: its page is the figure, the idea to keep
+and the readings. Branches is the one such lesson.
 
 Eight groups own the teaching order, a `label`, an optional guiding `question` shown in its place, a project `milestone`
 and a design `checkpoint`. Lessons occur in contiguous groups and their array
@@ -447,7 +449,7 @@ rules for new work. A first run still grows the page once, below the figure,
 since the result it reveals has no earlier size to hold.
 
 The home page selects `core` (the default) or `full`. Resume and completion links
-follow that route. Progress counts only its members, while all 26 questions stay
+follow that route. Progress counts only its members, while all 27 questions stay
 visible and directly accessible. A core-route completion can switch to the full
 course. Reordering lessons keeps ids and saved completions intact. Two lessons changed id (`sessions`
 to `resume`, `context` to `hooks`); `migrateProgress` in `learning-path.mjs` renames them once in saved progress. Resetting
