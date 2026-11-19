@@ -26,6 +26,8 @@ export function answer(result) {
 
 const escape = (value) =>
   String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+/** What a panel says while it holds nothing. */
+const note = (text) => `<span class="stream-replay-empty">${escape(text)}</span>`;
 
 export function streamReplayMarkup() {
   return `<section class="stream-replay request-page" aria-labelledby="response-title">
@@ -35,7 +37,7 @@ export function streamReplayMarkup() {
     <div class="stream-replay-split">
       <div class="stream-replay-side">
         <div class="rq-tabs"><h3 id="answer-title">Answer</h3></div>
-        <div class="rq-output-panel" id="panel-answer" aria-labelledby="answer-title"><pre id="answer">The reply will appear here.</pre></div>
+        <div class="rq-output-panel" id="panel-answer" aria-labelledby="answer-title"><pre id="answer">${note("The reply will appear here.")}</pre></div>
       </div>
       <div class="stream-replay-side">
         <div class="rq-tabs" role="tablist" aria-label="Request and response views">
@@ -44,7 +46,7 @@ export function streamReplayMarkup() {
           <button id="tab-events" role="tab" aria-selected="false" aria-controls="panel-events" data-view="events" tabindex="-1">Events <span id="event-count">0</span></button>
         </div>
         <div class="rq-output-panel" id="panel-request" role="tabpanel" aria-labelledby="tab-request" hidden><pre id="request-body" class="rq-json" tabindex="0" aria-label="Request body JSON"></pre></div>
-        <div class="rq-output-panel" id="panel-raw" role="tabpanel" aria-labelledby="tab-raw"><div id="raw" class="stream-replay-raw" tabindex="0">No response received.</div></div>
+        <div class="rq-output-panel" id="panel-raw" role="tabpanel" aria-labelledby="tab-raw"><div id="raw" class="stream-replay-raw" tabindex="0">${note("No response received.")}</div></div>
         <div class="rq-output-panel" id="panel-events" role="tabpanel" aria-labelledby="tab-events" hidden><ol id="events" class="rq-events"><li>No events received.</li></ol></div>
       </div>
     </div>
@@ -123,7 +125,7 @@ export function mountStreamReplay(root) {
   async function play() {
     const events = replay(saved.sent);
     const done = saved.times.length;
-    $("answer").textContent = "Waiting for the provider…"; $("raw").textContent = "Waiting for response data…";
+    $("answer").innerHTML = note("Waiting for the provider…"); $("raw").innerHTML = note("Waiting for response data…");
     $("events").replaceChildren();
     $("send").disabled = true; $("stream").disabled = true; status("Sending…", "loading");
     if (done < events.length) timer = setInterval(() => { $("elapsed").textContent = `${seconds().toFixed(1)} s`; }, 100);

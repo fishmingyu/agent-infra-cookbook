@@ -1,0 +1,82 @@
+// The figure of Updates & expiry: a week of saves under two keys on one time axis, and what a search finds at the
+// day the reader picks. Time is the lesson's subject, so the axis is real time and not a playback position: the
+// reader moves "now" and reads the answer under it. A save under a key that exists replaces the older one; a save
+// may expire; a key may be deleted. In all three cases a search finds the newest entry or nothing, never an older one.
+
+const escape = (value) => String(value).replace(/[&<>"']/g,
+  (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+
+export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+// What happens to each key, by day. A save holds from its day until `ends`, the day something ends it.
+export const KEYS = [
+  { key: "language", saves: [
+    { day: 0, text: "Use Python examples.", ends: 2, how: "replaced" },
+    { day: 2, text: "Use Rust examples.", ends: 5, how: "expired" },
+  ] },
+  { key: "deadline", saves: [
+    { day: 1, text: "The report is due Friday.", ends: 4, how: "deleted" },
+  ] },
+];
+const WHY = {
+  none: "Nothing has been saved under this key yet.",
+  first: "The only save under this key.",
+  newest: "The newest save. The one before it no longer counts.",
+  expired: "The newest save has expired. The older one does not come back.",
+  deleted: "The key was deleted.",
+};
+
+// What a search for `key` finds on `day`: the newest save's text while it holds, or nothing, and why.
+export function searchAt(key, day) {
+  const saves = KEYS.find((item) => item.key === key).saves.filter((save) => save.day <= day);
+  const newest = saves.at(-1);
+  if (!newest) return { text: null, why: WHY.none };
+  if (newest.ends <= day) return { text: null, why: WHY[newest.how] };
+  return { text: newest.text, why: saves.length > 1 ? WHY.newest : WHY.first };
+}
+
+const result = (key, day) => {
+  const found = searchAt(key, day);
+  return `<div class="ta-result${found.text ? "" : " is-nothing"}" data-result="${key}">
+    <span class="ta-key">${key}</span><strong>${escape(found.text || "Nothing found")}</strong><span>${escape(found.why)}</span></div>`;
+};
+
+const START = 3;
+export const hasTimeAxis = (id) => id === "revisions";
+
+export function timeAxisMarkup() {
+  return `<section class="walkthrough time-axis" aria-label="What a search finds, day by day" style="--now:${START}">
+    <header class="tw-head"><h2>What a Search Finds, Day by Day</h2></header>
+    <div class="ta-body">
+      <div class="ta-grid">
+        <span class="ta-corner">saved under</span>
+        ${DAYS.map((day, index) => `<span class="ta-day" data-day="${index}">${day}</span>`).join("")}
+        ${KEYS.map(({ key, saves }, row) => `<span class="ta-key" style="grid-row:${row + 2}">${key}</span>
+          <span class="ta-track" style="grid-row:${row + 2}"></span>
+          ${saves.map((save) => `<span class="ta-save is-${save.how}" style="grid-row:${row + 2};grid-column:${
+            save.day + 2} / ${save.ends + 2}"><b>${escape(save.text)}</b><small>${save.how}</small></span>`).join("")}`).join("")}
+        <span class="ta-now" aria-hidden="true"></span>
+      </div>
+      <label class="ta-slider"><span>Move “now”</span><input type="range" min="0" max="${DAYS.length - 1}" step="1"
+        value="${START}" aria-label="The day of the search" aria-valuetext="${DAYS[START]}"/></label>
+      <div class="ta-results" aria-live="polite"><h3>A search on <span data-now>${DAYS[START]}</span> finds</h3>
+        <div data-results>${KEYS.map(({ key }) => result(key, START)).join("")}</div></div>
+    </div>
+  </section>`;
+}
+
+export function mountTimeAxis(root) {
+  const el = root.querySelector(".time-axis");
+  if (!el) return () => {};
+  const input = el.querySelector('input[type="range"]');
+  const show = () => {
+    const day = Number(input.value);
+    el.style.setProperty("--now", day);
+    input.setAttribute("aria-valuetext", DAYS[day]);
+    el.querySelector("[data-now]").textContent = DAYS[day];
+    el.querySelector("[data-results]").innerHTML = KEYS.map(({ key }) => result(key, day)).join("");
+    el.querySelectorAll("[data-day]").forEach((node) => node.classList.toggle("is-now", Number(node.dataset.day) === day));
+  };
+  input.addEventListener("input", show);
+  show();
+  return () => input.removeEventListener("input", show);
+}

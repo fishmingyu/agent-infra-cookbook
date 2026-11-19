@@ -118,7 +118,7 @@ function loopFilm({ task = "copy" } = {}) {
 }
 
 export const film = {
-  title: "One run of the agent loop",
+  title: "One Run of the Agent Loop",
   subtitle: "Ask, run the calls, ask again, until a reply has none",
   source: "agent/loop.py",
   bars: [{ key: "history", label: "History the next request carries", capacity: 6, unit: "message" }],

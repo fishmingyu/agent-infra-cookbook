@@ -458,6 +458,69 @@ function assemblyView(exercise, state) {
       ${next ? `<p class="request-feedback" role="status">${escape(next.why)}</p>` : ""}</div>` : ""}`;
 }
 
+// ---------- review: put the lesson's picture back together ----------
+
+// A cards check hands back the pieces of what the lesson showed and asks the reader to arrange them: `group`
+// sorts each card under one of a few headings, `order` puts the cards in sequence. Nothing is marked until Check;
+// then each misplaced card says why, and the reader moves it and checks again. A step of an order check is a
+// role chip and what that role does; the reader drags it to its place, or moves it with its two buttons.
+const GRIP = `<svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" aria-hidden="true">${
+  [3, 8, 13].map((y) => `<circle cx="2" cy="${y}" r="1.3"/><circle cx="8" cy="${y}" r="1.3"/>`).join("")}</svg>`;
+export const cardsStart = (d) => ({ place: {}, order: d.cards.map((card) => card.id), checked: false, mistake: false });
+
+export function cardsResult(d, state) {
+  if (d.mode === "order") {
+    const want = [...d.cards].sort((a, b) => a.answer - b.answer).map((card) => card.id);
+    const wrong = state.order.filter((id, i) => id !== want[i]);
+    // The hint belongs to the step that should stand at the first wrong position.
+    const first = state.order.findIndex((id, i) => id !== want[i]);
+    return { ready: true, wrong, correct: !wrong.length, hint: first < 0 ? "" : d.cards.find((c) => c.id === want[first]).why };
+  }
+  const ready = d.cards.every((card) => state.place[card.id]);
+  const wrong = d.cards.filter((card) => state.place[card.id] !== card.answer).map((card) => card.id);
+  return { ready, wrong, correct: ready && !wrong.length, hint: "" };
+}
+
+export const cardsComplete = (d, state) => state.checked && cardsResult(d, state).correct;
+
+function cardsView(d, state) {
+  const result = cardsResult(d, state);
+  const done = cardsComplete(d, state);
+  const mark = (id) => (state.checked ? (result.wrong.includes(id) ? " is-wrong" : " is-right") : "");
+  const byId = Object.fromEntries(d.cards.map((card) => [card.id, card]));
+  const list =
+    d.mode === "order"
+      ? `<ol class="order-cards"${done ? " data-locked" : ""}>${state.order
+          .map((id, i) => {
+            const { role, text } = byId[id];
+            const said = escape(role ? `${role} ${text}` : text);
+            return `<li class="${mark(id).trim()}" data-step="${id}"><span class="order-grip">${GRIP}</span><span
+              class="order-n"></span><p>${role ? `<span class="player-chip actor-${ROLE_ACTOR[role]}">${role}</span>` : ""}${
+              escape(text)}</p>
+            <span class="order-moves"><button type="button" data-action="cards-move" data-card="${id}" data-dir="-1"
+              aria-label="Move up: ${said}" ${done || i === 0 ? "disabled" : ""}>↑</button><button
+              type="button" data-action="cards-move" data-card="${id}" data-dir="1"
+              aria-label="Move down: ${said}" ${done || i === state.order.length - 1 ? "disabled" : ""}>↓</button></span></li>`;
+          })
+          .join("")}</ol>`
+      : `<ul class="request-cards">${d.cards
+          .map((card) => `<li class="${mark(card.id).trim()}"><p>${escape(card.text)}</p>
+            <div class="pr-seg" role="group" aria-label="${escape(card.text)}">${d.groups
+              .map((group) => `<button type="button" data-action="cards-place" data-card="${card.id}"
+                data-group="${group.id}" aria-pressed="${state.place[card.id] === group.id}" ${done ? "disabled" : ""}>${escape(group.label)}</button>`)
+              .join("")}</div>${
+              state.checked && result.wrong.includes(card.id) ? `<p class="request-feedback is-wrong" role="status">${escape(card.why)}</p>` : ""
+            }</li>`)
+          .join("")}</ul>`;
+  return `<div class="step-intro"><p>${emphasis(d.prompt)}</p></div>${list}
+    ${state.checked && result.hint ? `<p class="request-feedback is-wrong" role="status">${escape(result.hint)}</p>` : ""}
+    ${done ? "" : `<button type="button" class="button secondary" data-action="cards-check" ${result.ready ? "" : "disabled"}>Check</button>`}`;
+}
+
+// A message's role and the actor colour its chip takes in a film. `app` is not a role: it is the grey chip of what
+// the program does between messages.
+const ROLE_ACTOR = { user: "you", assistant: "model", system: "runtime", tool: "tool", app: "runtime" };
+
 // A choice check asks one question with a few answers. An answer explains itself when picked, as a trace line does,
 // and the same picks record it: the check is complete once the right answer is among them.
 function choiceView(d, picks, inline) {
@@ -466,8 +529,14 @@ function choiceView(d, picks, inline) {
     ${d.context ? `<p class="choice-context">${escape(d.context)}</p>` : ""}
     <div class="request-options" role="group" aria-label="Choose an answer">${d.options
       .map(
-        (option, i) => `<button type="button" class="button secondary" data-action="debug-pick" data-line="${i}"
-        aria-pressed="${picks.includes(i)}" ${found ? "disabled" : ""}>${escape(option.text)}</button>${
+        (option, i) => `<button type="button" class="button secondary${option.request ? " choice-request" : ""}"
+        data-action="debug-pick" data-line="${i}" aria-pressed="${picks.includes(i)}" ${found ? "disabled" : ""}>${
+          option.request
+            ? option.request
+                .map(([role, said]) => `<span><span class="player-chip actor-${ROLE_ACTOR[role]}">${role}</span>${escape(said)}</span>`)
+                .join("")
+            : escape(option.text)
+        }</button>${
           picks.includes(i)
             ? `<p class="request-feedback ${i === d.answer ? "is-right" : "is-wrong"}" role="status">${
                 i === d.answer ? "" : "Not this one. "
@@ -479,9 +548,10 @@ function choiceView(d, picks, inline) {
 }
 
 // `inline` renders the prompt alone, as a paragraph, for a page that gives the check its own heading.
-export function debugView(lesson, picks, inline = false, assembly = { roles: {} }) {
+export function debugView(lesson, picks, inline = false, assembly = { roles: {} }, cards = null) {
   const d = lesson.debug;
   if (d.type === "assemble") return assemblyView(d, assembly);
+  if (d.type === "cards") return cardsView(d, cards || cardsStart(d));
   if (d.type === "choice") return choiceView(d, picks, inline);
   const found = picks.includes(d.answer);
   return `<div class="step-intro">${

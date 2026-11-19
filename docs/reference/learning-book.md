@@ -17,8 +17,8 @@ while both columns scroll together. Narrow screens keep the stacked page flow.
 Sending preserves the selected view so streaming
 can be observed from its first event. Starting a request with Send immediately
 marks this introduction complete, even if the request later fails. The Next link
-only navigates. The introduction counts once toward the 17-lesson core route and
-27-lesson full course, including when its completion was saved by an earlier
+only navigates. The introduction counts once toward the 16-lesson core route and
+28-lesson full course, including when its completion was saved by an earlier
 version. Its completion immediately updates the sidebar counter and progress bar;
 continuing preserves existing lesson ids and saved completions. Its pure request builder and response projection
 live in [request-model.mjs](../../book/learn/request-model.mjs); the UI keeps
@@ -41,7 +41,7 @@ with `Cache-Control: no-store`, so rebuilds do not reuse stale modules.
 The request preview follows every edit. Invalid drafts are marked explicitly and cannot be sent; validation
 does not leave the previous request body on screen. Copy JSON copies the displayed draft or sent snapshot.
 Without the JSON instruction, the UI shows a message beside the switch and disables Send.
-A disabled system prompt does not satisfy this requirement.
+The page offers no system prompt; lesson 02-b teaches it.
 
 `node --test tests/book_request.test.mjs` checks option omission, independent messages and delta assembly;
 [book_scripted_model.test.mjs](../../tests/book_scripted_model.test.mjs) checks that a stream and a whole
@@ -235,12 +235,11 @@ the same renderer.
 The System prompt film supplies an `initialView` and per-event `view` snapshots
 for the right panel. Each snapshot carries its title, code and highlighted line;
 other films keep their static code sketches. Its request bar retains a next-request
-preview between turns and replaces the system segment in place. With
-`replayOnChange: false`, changing its setting keeps the corresponding phase and step.
+preview between turns. The film has no setting: one rule is set once and both turns run under it.
 
 | File | Owns |
 | --- | --- |
-| [curriculum.json](../../book/learn/curriculum.json) | Groups, questions, predictions with their answers and misconception feedback, debugging traces, concept explanations, sketches, reference paths, example commands and self-explanation prompts |
+| [curriculum.json](../../book/learn/curriculum.json) | Groups, questions, predictions with their answers and misconception feedback, end-of-lesson reviews, concept explanations, sketches, reference paths, example commands and further reading |
 | [learning-path.mjs](../../book/learn/learning-path.mjs) | Selected-route membership, resume targets, next questions and progress totals, using stable lesson ids |
 | [labs.mjs](../../book/learn/labs.mjs) | Pure deterministic teaching models and sample memory operations |
 | [predict.mjs](../../book/learn/predict.mjs) | Prediction surfaces, their edits, the comparison with a run, and the debugging trace view |
@@ -254,16 +253,23 @@ preview between turns and replaces the system segment in place. With
 | [scheduler_learning.py](../../scripts/scheduler_learning.py) | Eight executable scheduling conditions and 23 canonical projected checkpoints |
 | [engineering.mjs](../../book/learn/engineering.mjs) | Authored architecture, sequence, pipeline, lifetime, dependency, state and evidence figures; component shapes, wrapped text, wire labels, the generated legend and the layout geometry the tests check |
 | [scenes.mjs](../../book/learn/scenes.mjs) | Simulation-derived state, mechanism walkthroughs and component inspection |
-| [films.mjs](../../book/learn/films.mjs) | The film of every question, by lesson id, and `events()`, which lists a film's events in order. Tools and Streaming still register a film, but their pages show the walkthrough and the replay instead; the registered film is also what gives those two pages the film layout |
+| [films.mjs](../../book/learn/films.mjs) | The film of every question, by lesson id, and `events()`, which lists a film's events in order. Tools, Streaming, Structured output, Sessions, Context compaction, Hooks, Model Context Protocol, Approval and Permissions still register a film, but their pages show a walkthrough, independent animations, the replay or a flow figure instead; `hasFlow` also selects that single-page layout |
 | [film-kit.mjs](../../book/learn/film-kit.mjs) | The actors and the recorder a film is written with: each event keeps the bars and counter as they stand after it, a `loop` event is marked as one of the app's grey rows, and the chips of you and the model read `user` and `assistant` |
 | `film-<id>.mjs` | One question's film: its scenario as phases of events, the code sketch they point at, its bars and its one setting |
 | [highlight.mjs](../../book/learn/highlight.mjs) | The one rule that colours code: `highlightJSON` and `highlightPython` mark keys, strings, numbers and literals, keywords, defined names and comments with `syntax-*` classes. Every lesson, film and panel calls it |
-| [player.mjs](../../book/learn/player.mjs) | Plays a film in one fixed box: rows, bars, the highlighted code line, one setting, transport controls and visible playback instructions |
+| [player.mjs](../../book/learn/player.mjs) | Plays a film in one fixed box: rows, bars, the highlighted code line, one setting, transport controls and visible playback instructions. A film with `lean` has a one-line head with the setting at its right, no count, and bars named at their left |
+| [lesson-resources.mjs](../../book/learn/lesson-resources.mjs) | Reads the ordered `resources` of lessons 16–24 from the curriculum. Renders specimens, tables and definitions. A diagram can play inline or in a disclosure. |
 | [tokens.css](../../book/learn/tokens.css) | The book's fonts, colours for both themes, type scale and reading measure. `DESIGN.md` says what each is for |
 | [scenes.css](../../book/learn/scenes.css) | Figure presentation and the `--fig-*` theme colours, preserved topology, expansion and inspection controls |
 | [player.css](../../book/learn/player.css) | The film player: its fixed box, actor colours, bars and the phone layout |
-| `tools-walkthrough.mjs`, `tools-walkthrough.css` | The Tools lesson's four stages, scripted read_file fixture, paired code/message panes, scoped type styles and the mark that matching names share; the app releases playback when leaving the lesson |
+| `tools-walkthrough.mjs`, `tools-walkthrough.css` | The Tools lesson's four stages, scripted read_file fixture, paired code/message panes, scoped type styles and the mark that matching names share; the app releases playback when leaving the lesson. The stylesheet holds the frame both walkthroughs share (`.walkthrough`, `tw-*`) |
 | `marks.mjs`, `lucide-LICENSE.txt` | A mark for each part of the runtime, by the part's id on the home map, and `mark()`, which draws one at a size. The drawings are icons of Lucide 1.74.0, unchanged, under the ISC licence in the second file. The home map draws a part's mark before its name; an outside system has none |
+| `flow.mjs` | The flow figures, by lesson id (Structured output, Sessions, Branches, Context compaction, Retrieval, Saved facts, Hooks, Skills, Tool search, Model Context Protocol, Approval, Permissions, Sandbox): the parts and lanes of the stage, the things that travel it, and per stage the frames that move, change or hide them. A lane may name the x it starts and ends at, and a part may list the tools or the text it holds. A scene with `wires` names each line on the line and stops it at the edges of the lesson's part; a frame's `gate` names the part that acts in that frame. A scene with `places` in place of `timeline` shows its stages as tabs that play alone, as Hooks does. A stage may fade a part it does without (`off`) or leave one out (`hide`), a frame may do either too, a lane may be a `plain` line, a part may be an outline around others (`frame`), a bare name (`bare`) or a window, a disk or a file (`kind`), a lane with `x` runs down, and a frame may `set` sizes on a thing, which the compaction figure's bars are drawn from. `flowState` gives every thing's place after a frame, which the tests read. Sessions pairs a high-level Harness diagram with Context and Session detail. Source messages first enter Context; a later copy starts at those Context rows and lands in Session. Model and Tools origins stay explicit, with solid active links and filled message highlights. Its chapter controls are Save results, App closes and Resume; pausing or seeking updates both views. Every other figure plays on the shared timeline, and a frame's `caption` is the line beside the title. A part with `as` is a part of the runtime: it carries that part's mark from `marks.mjs` and the colour of its class on the home map; `family` gives a part a class's colour without a mark. A scene with `detail` has an overview and two detail panels, placed by `OVER` and filled by rows; Tool search has three lists and no overview, and Retrieval four places (the document, Memory, the search, Context). Its handbook is real text (`HANDBOOK`), cut at blank lines and drawn by `textLines` as a bar for each line with a mark on every word of the question; `bm25` scores the passages as `agent/ext/retrieval.py` does, and `handbookPassages` gives the passages to the tests. An empty panel says so until its first row arrives. `tests/book_flow_details.test.mjs` pins what those figures show. A lesson listed here shows its figure in the film's place; the styles are in `tools-walkthrough.css` with the shared frame |
+| `structured-output.mjs`, `structured-output.css` | Structured output highlights a schema inside compact request JSON beside the resulting answer. Two independent animations show probability replacement, changing token sets, filtering and token movement during provider generation,  then, on the parts of the runtime, one box that rides from part to part while the tool-definition and assistant-message JSON under it follow: a field-level validation failure, a matching tool-error message sent back and a corrected call handed on. Each keeps its scene elements mounted and has playback, single-step and seek controls, resumable pauses and fixed caption space; `tests/book_output.test.mjs` checks normalization, token legality, the example’s most-probable selection, pacing and schema reuse, error-message continuity and the way each step of the tool figure travels. The older output flow remains registered but is not rendered by the lesson. |
+| `lead-ins.mjs`, `lead-ins.css` | The still sections of a lesson, by lesson id: `before` its figure and `after` it. A section is a title, a line beside it, a sentence or two and an optional figure built from the module's helpers (`bar` for a request to scale and `bars` for several on one scale, `map` for a few parts stood in rows and columns with the arrows between them, `sides` for two pictures side by side, `doc` for a file, `table`, `rows`). `partsFigure(name)` gives a small picture of parts for a lesson that writes its own sections, as Structured output does. `leadIn(id, where)` gives the markup, which `app.mjs` places around the lesson's figure and, for the first lesson, above its workbench. `tests/book_lead_ins.test.mjs` pins their length and the words each defines. The window sizes named under the Context compaction picture (GPT-4o 128,000, GPT-5 400,000, Gemini 2.5 Pro 1,048,576) are the `context_length` values OpenRouter's model list gave on 2026-11-18, the list `agent/model/client.py` reads a model's window from |
+| `time-axis.mjs` | The figure of Updates & expiry: a week of saves under two keys, and `searchAt(key, day)`, what a search finds on a day and why. The reader moves a range input; nothing plays |
+| `timeline.mjs` | Shared progress-bar template: per-lesson frame intervals, chapter/frame coordinates, accessible previous/next-frame buttons, equal stage spacing, small key marks and vertical resize-aware guides to numbered stage labels. Track coordinates map to actual frames independently of frame counts. `flow.mjs` supplies each lesson's frames; Sessions uses 1800ms instead of the 900ms default. |
+| `session-layouts.mjs`, `session-layout-demos.css` | The independent [Session layout comparison](../../book/learn/session-layout-demos.html) offers an overview with magnified detail and a single expanded view. The optional Sessions `layout` argument on `flowMarkup`, `flowState` and `mountFlow` changes geometry while preserving the authored frames and commit order; the course defaults to overview A with dashed magnification guides. Both views place a Report file entry inside an external File System; the expanded view uses a cylinder for Session. Switching views preserves the current frame and pauses playback. |
 | `stream-replay.mjs`, `stream-replay.css` | The Streaming lesson's panel: the first lesson's response views, answered by the scripted model at a slower pace, chunk by chunk with the answer assembled so far beside the raw lines and stream events. `replay()` and `answer()` are what its offline tests read; nothing is sent |
 | [app.mjs](../../book/learn/app.mjs) | Routes, accessible controls, experiment playback, feedback, notes, local progress and search |
 | [styles.css](../../book/learn/styles.css) | Responsive workbench layout, focus and reduced-motion presentation, and the colours of the `syntax-*` classes for the course and the reference |
@@ -332,10 +338,12 @@ directory, so the test suite, and with it CI, catches a broken link.
 Each lesson has a stable unique `id`, a group id, a title, a scenario, a
 prediction, an experiment description, a takeaway, concept explanations, a
 simplified Python sketch, a source path, a generated reference path, an example
-command, an optional end-of-lesson check (`debug`) and an optional self-explanation rubric.
+command and an optional end-of-lesson review (`debug`). A lesson listed in `flow.mjs` may leave out the
+scenario, the prediction, the experiment, the hints and the sketch: its page is the figure, the idea to keep
+and the readings. Branches is the one such lesson.
 
-Eight groups own the teaching order, a `label` that is a noun phrase (the home page, the sidebar and the table of contents all show it), a project `milestone`,
-which the table in the learning routes lists, and a design `checkpoint`. Lessons occur in contiguous groups and their array
+Eight groups own the teaching order, a `label` that is a noun phrase (the home page, the sidebar and the table of contents all show it), a project `milestone`
+and a design `checkpoint`. Lessons occur in contiguous groups and their array
 order defines question numbers. A lesson with a `parent` is a part of that
 lesson and follows it directly; the parent names the unit in `unit`. The unit
 shares one number and its pages take letters (02-a, 02-b), so a part does not
@@ -346,6 +354,19 @@ part as a lesson. `lessonNumber` in `learning-path.mjs` and `lesson_numbers` in
 assistant, and `referenceLabel` names its implementation Phase or API reference.
 Core prerequisites stay inside the core route. The shared report assistant is
 a design thread; stage reflections do not execute or grade a complete project.
+
+"Go deeper" is two lists. "In this book" has the lesson's chapter (`doc`, named by
+`referenceLabel` without its phase), its code (`source`) and its example, whose file is read from
+the `example` command. "In other agents" has the lesson's `reading`: one to three pages on the
+same mechanism. Each has a `source` (the agent), a `title` that starts with the source and says in
+two to six words what is worth reading there, a `note` that is the page's own title, and an
+`href`. The source's mark is drawn before the title from `logo-<name>.svg`. A file in a
+repository is linked at the commit that was read; a test checks the form, not that the page
+still exists. The `project` sentence is kept in the data and no longer shown on the lesson page.
+
+The marks in `logo-*.svg` (Claude, OpenAI, Pi, DeepSeek, OpenCode, LangChain, LangGraph) are the
+single-path icons of Simple Icons 16.38.0, which licenses its files CC0-1.0. Each mark is a
+trademark of its owner and is used only to name the source of a link.
 
 A prediction has a `prompt`, `instructions`, a `figure` caption and a `type`.
 A `marks` prediction has `columns`, each an `id`, a `label` and the experiment
@@ -363,19 +384,32 @@ A debugging trace has a `prompt`, an optional `context` line, `lines` of `source
 and `why`, and the zero-based `answer`. Exactly one line, the answer, explains
 itself starting "This is it"; every other line says why it is fine or a symptom.
 
-A lesson without `debug` ends with a button that marks it complete; nothing is graded. A lesson
-has a check only when one fits what it teaches.
+The introduction has a `referenceLabel`, an `example` and a `reading` too, for its "Go deeper", and a
+`readingTitle` that heads its second list, since its pages are two providers' references and not agents.
+
+A lesson without `debug` ends with a button that marks it complete; nothing is graded. No
+lesson has a review at present: the forms described here stay in the code, unused.
+
+A review with `type: "cards"` hands the reader cards to arrange. With `mode: "group"` each card
+goes under one of the `groups` (an `id` and a `label`), and a card's `answer` is a group id.
+With `mode: "order"` the cards are listed as the reader first sees them and a card's `answer` is
+its place in the right order, from 1. Such a card has a `role` (`user`, `assistant`, `tool`, or
+`app` for what the program does), drawn as its chip, and a `text` that says only what that role
+does. The reader drags a card to its place or moves it with its two buttons. Every card has a `why`. Nothing is marked until Check;
+then a misplaced card of a group review shows its `why`, and an order review shows the `why` of
+the step that belongs at the first wrong place. The reader rearranges and checks again.
 
 A check with `type: "choice"` asks one question: a `prompt`, an optional `context` shown under
 it, `options` of `text` and `why`, and the zero-based `answer`, whose `why` starts "This is it".
 A picked option shows its `why`, and the check is complete once the answer has been picked.
+An option may give a `request` instead of `text`: a list of role and message pairs, drawn as
+one line per message with its role chip.
 
-The System prompt check uses `type: "assemble"`: readers assign instruction and
+A check with `type: "assemble"`, which no lesson uses at present, has readers assign instruction and
 question cards to message roles, inspect the constructed request, then choose
 how to add the next user question. Completion requires both steps. The next
-request retains the original system prompt and conversation. This lesson has
-no `recall` card; other lessons may keep one. Completion cards do not repeat
-the takeaway already shown above the check.
+request retains the original system prompt and conversation. Completion cards do
+not repeat the takeaway already shown above the check.
 
 Source paths are repository-relative Python files. Reference paths name the
 generated `.html` chapter. Sketches show a core idea and are labeled simplified;
@@ -393,11 +427,9 @@ closes it. The mobile menu closes when navigating to a question.
 
 A question page is one column. The breadcrumb above the title ends with the
 question's number ("Lesson 04", "Lesson 02-b"). Under the title, one line gives its
-route, the expected minutes and the suggested prerequisites. The
-film comes next, then the idea to keep, a note where the question has one, and the Apply trace. After the step, "Go
-deeper" links the reference chapter and the Python source, the runnable
-example under the question's number ("Run example 02-b"; example files keep their
-own numbers) and the question's place in the report assistant. The footer links the
+route, the expected minutes and the suggested prerequisites. The lesson's **teaching material** comes next.
+Lessons 16–24 place static evidence and demonstrations in their authored order. **Go deeper** opens their event film.
+It also links the **chapter, source and runnable example** alongside selected readings. The footer links the
 next question on the selected route. In the sidebar and the learning path a unit
 has a row of its own with the number, linked to its first part in the sidebar;
 its parts sit one step in under their letters, and the unit's row is checked
@@ -423,8 +455,9 @@ since the result it reveals has no earlier size to hold.
 The home page selects `core` (the default) or `full`. Resume and completion links
 follow that route. Progress counts only its members, while all 26 questions stay
 visible and directly accessible. A core-route completion can switch to the full
-course. Reordering lessons keeps ids and saved completions intact. Two lessons changed id (`sessions`
-to `resume`, `context` to `hooks`); `migrateProgress` in `learning-path.mjs` renames them once in saved progress. Resetting
+course. Reordering lessons keeps ids and saved completions intact. Session storage and resume now share `sessions`; old `resume` links redirect there.
+`migrateProgress` in `learning-path.mjs` merges either completion and preserves both sets of notes.
+It also migrates the earlier `context` id to `hooks`, once per saved progress version. Resetting
 progress keeps the selected route.
 
 `simulate(id, settings, memory)` returns observations, outcome text and metrics.
@@ -500,7 +533,7 @@ node scripts/check_diagram_zoom.mjs --url http://127.0.0.1:3000/ --playwright /p
 
 Browser storage uses `agent-lab-progress-v1` for completed lesson ids, whether
 each trace was debugged on the first click (`firstTry`), the last visited lesson
-and optional self-explanation notes, and `agent-lab-theme-v1` for the theme.
+and `agent-lab-theme-v1` for the theme.
 The progress record also stores `path`, defaulting to `core` for existing records.
 Completion is added when the reader finds the trace's answer line. A reset
 clears progress, first tries and notes after confirmation. Browser-storage failures

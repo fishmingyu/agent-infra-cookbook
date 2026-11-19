@@ -1,0 +1,74 @@
+import { highlightJSON, highlightPython } from "./highlight.mjs";
+import { lessonDiagramMarkup, mountLessonDiagram } from "./lesson-diagrams.mjs";
+import { mark } from "./marks.mjs";
+import { mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
+import { emphasis } from "./predict.mjs";
+
+// Static resources stay in reading order. Each table names its rows and columns so the same
+// comparison works by eye, by keyboard or with a screen reader.
+function comparison(block) {
+  const headings = block.columns.map(label => `<th scope="col">${emphasis(label)}</th>`).join("");
+  const row = (cells, tone = "") => `<tr data-tone="${tone}"><th scope="row">${emphasis(cells[0])}</th>
+    ${cells.slice(1).map(cell => `<td>${emphasis(cell)}</td>`).join("")}</tr>`;
+  return `<table class="resource-table"><caption>${emphasis(block.title)}</caption>
+    <thead><tr>${headings}</tr></thead>
+    <tbody>${block.rows.map((cells, i) => row(cells, block.rowTones?.[i])).join("")}</tbody>
+    ${block.footer ? `<tfoot><tr><th scope="row">${emphasis(block.footer[0])}</th>
+      <td colspan="${block.columns.length - 1}">${emphasis(block.footer[1])}</td></tr></tfoot>` : ""}</table>`;
+}
+
+function specimen(block) {
+  const parts = block.parts.map(({ label, mark: part, lines = [], code, language }) => {
+    const highlighted = language === "python" ? highlightPython : highlightJSON;
+    return `<div class="resource-part"><h3>${part ? mark(part) : ""}${emphasis(label)}</h3>
+      ${code ? `<pre><code>${highlighted(code)}</code></pre>` : ""}
+      ${lines.map(line => `<p>${emphasis(line)}</p>`).join("")}</div>`;
+  }).join("");
+  return `<section class="resource-specimen" data-layout="${block.layout ?? "columns"}">
+    <h2>${emphasis(block.title)}</h2><div class="resource-parts">${parts}</div></section>`;
+}
+
+function resource(block, id) {
+  switch (block.kind) {
+    case "pair":
+      return `<div class="resource-pair">${block.blocks.map(item => resource(item, id)).join("")}</div>`;
+    case "specimen":
+      return specimen(block);
+    case "comparison":
+      return comparison(block);
+    case "terms":
+      return `<section class="resource-terms"><h2>${emphasis(block.title)}</h2>
+        <dl>${block.items.map(([term, meaning]) =>
+          `<div><dt>${emphasis(term)}</dt><dd>${emphasis(meaning)}</dd></div>`).join("")}</dl></section>`;
+    case "diagram":
+      return block.disclosure
+        ? `<details class="resource-replay"><summary>${emphasis(block.disclosure)}</summary><div></div></details>`
+        : lessonDiagramMarkup(id);
+  }
+}
+
+export function lessonResourcesMarkup(lesson) {
+  return `<div class="lesson-resources">${lesson.resources.map(block => resource(block, lesson.id)).join("")}</div>`;
+}
+
+export function mountLessonResources(root, id) {
+  const primary = root.querySelector(".lesson-resources");
+  let release = primary.querySelector("[data-lesson-diagram]") ? mountLessonDiagram(primary, id) : null;
+  const replay = primary.querySelector(".resource-replay");
+  replay?.addEventListener("toggle", () => {
+    if (!replay.isConnected) return;
+    release?.();
+    const slot = replay.lastElementChild;
+    slot.innerHTML = replay.open ? lessonDiagramMarkup(id) : "";
+    release = replay.open ? mountLessonDiagram(slot, id) : null;
+  });
+  const trace = root.querySelector(".lesson-run-trace");
+  trace.addEventListener("toggle", () => {
+    if (!trace.isConnected) return;
+    const slot = trace.lastElementChild;
+    slot.innerHTML = trace.open ? playerMarkup(id, { trace: true }) : "";
+    if (trace.open) mountPlayer(slot);
+    else stopPlayer();
+  });
+  return () => release?.();
+}

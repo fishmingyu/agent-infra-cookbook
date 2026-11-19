@@ -151,9 +151,8 @@ def test_learning_questions_link_to_existing_implementation_and_reference_source
         assert lesson["group"] in groups
         assert (ROOT / lesson["source"]).is_file(), lesson["source"]
         assert (ROOT / lesson["doc"].replace(".html", ".md")).is_file(), lesson["doc"]
-        if lesson.get("recall"):
-            assert len(lesson["recall"]["rubric"]) >= 2
-        assert lesson["predict"]["type"] in ("turns", "marks"), lesson["id"]
+        if "predict" in lesson:  # a lesson that opens with a figure may have no experiment behind it
+            assert lesson["predict"]["type"] in ("turns", "marks"), lesson["id"]
         check = lesson.get("debug")
         if check is None:  # a lesson may end without a check
             continue
@@ -163,6 +162,13 @@ def test_learning_questions_link_to_existing_implementation_and_reference_source
             assert {part["role"] for part in check["parts"]} == {"system", "user"}
             assert all(part["text"] for part in check["parts"])
             assert sum(option["id"] == check["followup"]["answer"] for option in check["followup"]["options"]) == 1
+            continue
+        if check.get("type") == "cards":
+            assert check["mode"] in ("group", "order"), lesson["id"]
+            assert len({card["id"] for card in check["cards"]}) == len(check["cards"]) >= 3
+            assert all(card["text"] and card["why"] for card in check["cards"])
+            if check["mode"] == "order":  # a step is a chip and what it does
+                assert all(card["role"] in ("user", "assistant", "tool", "app") for card in check["cards"])
             continue
         if check.get("type") == "choice":
             options = check["options"]
@@ -205,40 +211,36 @@ def test_learning_simulations_preserve_the_runtime_contracts():
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js exports the film's teaching code")
-def test_system_lesson_code_sends_the_current_rule_on_both_requests():
+def test_system_lesson_code_sends_the_one_rule_on_both_requests():
     from agent import ScriptedClient, extract_response
 
     result = subprocess.run([
         "node", "--input-type=module", "-e",
         'import { events } from "./book/learn/films.mjs"; '
-        'console.log(JSON.stringify(["sentence", "french"].map(rule => '
-        '({rule, code: events("system", {rule}).code.join("\\n")}))))',
+        'console.log(JSON.stringify({code: events("system").code.join("\\n")}))',
     ], cwd=ROOT, capture_output=True, text=True, check=True, timeout=10)
-    variants = json.loads(result.stdout)
     lesson = next(item for item in json.loads((LEARN / "curriculum.json").read_text())["lessons"]
                   if item["id"] == "system")
-    variants.append({"rule": "french", "code": lesson["code"]})
-    for variant in variants:
-        sent = []
+    # The film's code panel and the lesson's sketch are one program: a rule set once, before the first question.
+    film = json.loads(result.stdout)["code"]
+    assert film == lesson["code"]
+    assert film.count("system = ") == 1
+    sent = []
 
-        def respond(messages, **kwargs):
-            sent.append(json.loads(json.dumps(messages)))
-            content = "Bonjour." if messages[0]["content"] == "Answer in French." else "One sentence."
-            return json.dumps({"choices": [{"message": {"role": "assistant", "content": content}}]})
+    def respond(messages, **kwargs):
+        sent.append(json.loads(json.dumps(messages)))
+        return json.dumps({"choices": [{"message": {"role": "assistant", "content": "One sentence."}}]})
 
-        history = []
-        exec(variant["code"], {"messages": history, "ask": "First question?",
-                               "questions": ["First question?", "Second question?"],
-                               "MODEL": "test", "client": ScriptedClient(respond),
-                               "extract_response": extract_response})
-        assert len(sent) == 2
-        assert sent[0][0] == {"role": "system", "content": "Answer in one sentence."}
-        expected = "Answer in French." if variant["rule"] == "french" else "Answer in one sentence."
-        assert sent[1][0] == {"role": "system", "content": expected}
-        assert sent[1][1:] == history[:3]
-        assert history[1]["content"] == "One sentence."
-        assert history[-1]["content"] == ("Bonjour." if variant["rule"] == "french" else "One sentence.")
-        assert [message["role"] for message in history] == ["user", "assistant", "user", "assistant"]
+    history = []
+    exec(film, {"messages": history, "questions": ["First question?", "Second question?"],
+                "MODEL": "test", "client": ScriptedClient(respond), "extract_response": extract_response})
+    assert len(sent) == 2
+    rule = {"role": "system", "content": "Answer in one sentence."}
+    assert sent[0][0] == rule and sent[1][0] == rule
+    assert sent[1][1:] == history[:3]
+    assert all(message["role"] != "system" for message in history)
+    assert [message["content"] for message in history[1::2]] == ["One sentence.", "One sentence."]
+    assert [message["role"] for message in history] == ["user", "assistant", "user", "assistant"]
 
 
 def css_rules(sheet: str) -> list[tuple[str, str]]:

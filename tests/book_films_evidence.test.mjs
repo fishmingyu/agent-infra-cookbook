@@ -152,6 +152,22 @@ test("the eval film leaves errors out of the denominator and scores budget exhau
   assert.ok(passed.some((e) => e.label === "pass^3 = pass_hat_k(4, 3, 3) = 0.25"));
 });
 
+test("each eval trial keeps its place while the ledger reveals how it is scored", () => {
+  const run = events("eval", { trial4: "api" });
+  assert.ok(run.initialView.code.slice(1).every(line => !line.trim()));
+  for (let n = 1; n <= 4; n++) {
+    const first = run.events.find(e => e.bars.recorded.length === n);
+    const checked = run.events.find(e => e.bars.recorded.length === n && !e.bars.recorded[n - 1].pending);
+    const id = first.bars.recorded[n - 1].id;
+    assert.equal(checked.bars.recorded[n - 1].id, id);
+    assert.equal(checked.bars.scored.some(s => s.id === id), n !== 4);
+    assert.equal(first.view.code.length, run.initialView.code.length);
+    assert.ok(first.view.code.slice(n + 1).every(line => !line.trim()));
+    assert.match(first.view.code[n], /Running\s+–$/);
+    assert.match(checked.view.code[n], n === 4 ? /Conn\. error\s+No$/ : /(?:Passed|Failed)\s+Yes$/);
+  }
+});
+
 test("the trajectory film keeps the failed call on the record and never passes an effect it could not observe", () => {
   const outcomes = {};
   for (const grading of ["none", "backend", "down"]) {

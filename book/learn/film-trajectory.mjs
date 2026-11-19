@@ -144,8 +144,8 @@ function trajectoryFilm({ grading = "backend" } = {}) {
 }
 
 export const film = {
-  title: "The answer says Saved.",
-  subtitle: "Grade one trial by its answer, its audit and the backend",
+  title: "Checking a file save",
+  subtitle: "Inspect **one file save** under different grading rules.",
   source: "agent/ext/evals.py",
   bars: [
     { key: "budget", label: "Budget(1000) · tokens counted", capacity: LIMIT, unit: "token" },
@@ -163,6 +163,5 @@ export const film = {
     },
   ],
   defaults: { grading: "backend" },
-  intro: "Press play to watch one trial leave its evidence, or step with the arrow keys. Click any event to inspect it.",
   build: trajectoryFilm,
 };

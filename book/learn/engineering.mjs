@@ -152,6 +152,7 @@ const style = `
   .e-step.is-crash{stroke:var(--fig-danger,#b3261e)}
   .e-callout-bar{fill:var(--fig-stroke,#c6ccd5)}.e-callout-bar.is-accent{fill:var(--fig-accent,#1a4fc4)}
   .e-note{fill:var(--fig-ink,#14171c);font-size:14.5px}.e-legend{fill:var(--fig-muted,#4a5261);font-size:${SIZE.legend}px}
+
   .e-label{fill:var(--fig-muted,#4a5261);font-size:${SIZE.label}px}.e-sub{fill:var(--fig-muted,#4a5261)}
   .e-small{font-size:11.5px;letter-spacing:.4px}.e-muted-text{fill:var(--fig-faint,#616b7a)}
   .e-active-text{fill:var(--fig-accent-ink,#123a94);font-weight:600}.e-danger-text{fill:var(--fig-danger,#b3261e)}
@@ -483,7 +484,7 @@ const ORDER = [
   "stream",
   "output",
   "sessions",
-  "resume",
+  "branches",
   "compaction",
   "retrieval",
   "memory",
@@ -493,6 +494,7 @@ const ORDER = [
   "mcp",
   "safety",
   "capabilities",
+  "sandbox",
   "subagents",
   "coordination",
   "planning",
@@ -503,6 +505,27 @@ const ORDER = [
   "eval",
   "trajectory",
 ];
+
+// Which part of the runtime each lesson is about. The home map hangs a lesson's numbered tab on its part, and a
+// lesson's page names that part at its top, as a link back to the map.
+export const PART_LESSONS = {
+  interface: ["eval", "trajectory"],
+  multi: ["subagents", "coordination"],
+  loop: ["loop", "planning"],
+  context: ["system", "compaction", "skills"],
+  session: ["messages", "sessions", "branches", "durable", "approvals"],
+  client: ["request", "stream", "output"],
+  tools: ["tools", "safety", "capabilities", "program", "async"],
+  mcp: ["mcp"],
+  hooks: ["hooks"],
+  memory: ["retrieval", "memory", "revisions"],
+  sandbox: ["sandbox"],
+};
+/** The part a lesson is about: the one that lists it, or else the one that lists the first lesson of its unit. */
+export const lessonPart = (lesson) => {
+  const lists = (id) => Object.keys(PART_LESSONS).find((part) => PART_LESSONS[part].includes(id));
+  return lists(lesson.id) || lists(lesson.parent);
+};
 
 // The home map. Numbered tabs connect the compact runtime topology to its questions.
 function architecture(lessons = []) {
@@ -516,13 +539,13 @@ function architecture(lessons = []) {
   const row = { a: 226, b: 408, out: 614 };
   const d = 5; // half the gap between a call and its reply
 
-  // A part: its name opens its own lesson, and each numbered tab opens a lesson built on it.
-  const part = (id, x, y, name, options = {}) => {
+  // A part: its name opens its own question, and each numbered tab opens a question built on it.
+  const part = (id, x, y, name, sub, options = {}) => {
     const { kind = "process", lesson = "", questions = [], tabs = "right", inset = 12, family = "",
       active = false, minor = false, edge = "", w = W, h = H } = options;
     const lid = kind === "store" ? LID : 0;
     const cx = x + w / 2;
-    const nameY = y + lid + (h - lid) / 2 + 5;
+    const nameY = y + lid + (h - lid) / 2 + 5 - (sub ? 10 : 0);
     // A part of the runtime has a mark before its name; the two are centred together.
     const size = minor ? SIZE.label : 17;
     const icon = MARKS[id] ? { size: minor ? 15 : 18, gap: 7 } : null;
@@ -536,8 +559,8 @@ function architecture(lessons = []) {
       kind,
       active,
       blocked: false,
-      need: nameY + 12 - y,
-      width: named + 32,
+      need: nameY + (sub ? 20 : 0) + 12 - y,
+      width: Math.max(sansWidth(name, size) + (icon ? icon.size + icon.gap : 0), sansWidth(sub, 12.5)) + 32,
       edge,
     });
     // A tab carries a lesson's number without the letter of its part. The parts of one unit that hang on the same
@@ -574,7 +597,8 @@ function architecture(lessons = []) {
       data-component="${esc(id)}">${shape(kind, x, y, w, h)}
       ${icon ? mark(id, icon.size, `x="${cx - named / 2}" y="${nameY - icon.size + 3}" `) : ""}
       ${icon ? text(cx - named / 2 + icon.size + icon.gap, nameY, name, minor ? "e-label" : "e-name e-part")
-        : text(cx, nameY, name, minor ? "e-label" : "e-name e-part", "middle")}</g>`;
+        : text(cx, nameY, name, minor ? "e-label" : "e-name e-part", "middle")}
+      ${sub ? text(cx, nameY + 20, sub, "e-body", "middle") : ""}</g>`;
     return (lesson && ids.includes(lesson) ? `<a href="${open(lesson)}">${body}</a>` : body) + badges;
   };
 
@@ -651,72 +675,72 @@ function architecture(lessons = []) {
     nodes: [
       // The interface and the sandbox sit on the runtime's edge: one is where a run comes in, the other where
       // a tool reaches out.
-      part("interface", col.L, runtime.y - 24, "Interface", {
+      part("interface", col.L, runtime.y - 24, "Interface", "", {
         family: "yours",
         edge: "Agent runtime",
         h: 48,
-        questions: ["eval", "trajectory"],
+        questions: PART_LESSONS.interface,
       }),
       // Several agents working together. No line: it is not one part of a run but more runs of this picture.
-      part("multi", col.R, 128, "Multi-Agent", {
+      part("multi", col.R, 128, "Multi-Agent", "", {
         family: "runs",
         lesson: "subagents",
         w: W,
         h: 48,
-        questions: ["subagents", "coordination"],
+        questions: PART_LESSONS.multi,
       }),
-      part("loop", col.L, row.a, "Loop", {
+      part("loop", col.L, row.a, "Loop", "", {
         family: "loop",
         lesson: "loop",
         active: true,
         tabs: "left",
         inset: 34,
-        questions: ["loop", "output", "planning"],
+        questions: PART_LESSONS.loop,
       }),
-      part("context", col.M, row.a, "Context", {
+      part("context", col.M, row.a, "Context", "", {
         family: "data",
         lesson: "compaction",
         tabs: "left",
-        questions: ["system", "compaction", "skills"],
+        questions: PART_LESSONS.context,
       }),
-      part("session", col.R, row.a, "Session", {
+      part("session", col.R, row.a, "Session", "", {
         family: "data",
         kind: "store",
         lesson: "sessions",
-        questions: ["messages", "sessions", "resume", "durable", "approvals"],
+        questions: PART_LESSONS.session,
       }),
-      part("client", col.L, row.b, "Model Client", {
+      part("client", col.L, row.b, "Model Client", "", {
         family: "reach",
         lesson: "stream",
-        questions: ["request", "stream"],
+        questions: PART_LESSONS.client,
       }),
-      part("tools", col.M, row.b, "Tools", {
+      part("tools", col.M, row.b, "Tools", "", {
         family: "reach",
         lesson: "tools",
         tabs: "left",
-        questions: ["tools", "program", "async"],
+        questions: PART_LESSONS.tools,
       }),
-      part("mcp", col.R, row.b, "MCP Client", { family: "reach", lesson: "mcp", questions: ["mcp"] }),
+      part("mcp", col.R, row.b, "MCP Client", "", { family: "reach", lesson: "mcp", questions: PART_LESSONS.mcp }),
       // Smaller parts sit above the part they belong to; the sandbox sits on the line it checks.
-      part("hooks", col.L + W - SMALL, row.a - over - 40, "Hooks", {
-        family: "yours", lesson: "hooks", questions: ["hooks"], minor: true, w: SMALL, h: 40,
+      part("hooks", col.L + W - SMALL, row.a - over - 40, "Hooks", "", {
+        family: "yours", lesson: "hooks", questions: PART_LESSONS.hooks, minor: true, w: SMALL, h: 40,
       }),
-      part("memory", col.M + W - SMALL, row.a - over - 44, "Memory", {
-        kind: "store", family: "data", lesson: "memory", questions: ["retrieval", "memory", "revisions"], minor: true, w: SMALL, h: 44,
+      part("memory", col.M + W - SMALL, row.a - over - 44, "Memory", "", {
+        kind: "store", family: "data", lesson: "memory", questions: PART_LESSONS.memory, minor: true, w: SMALL, h: 44,
       }),
-      part("sandbox", mid.M - SMALL / 2, bottom - gate / 2, "Sandbox", {
+      part("sandbox", mid.M - SMALL / 2, bottom - gate / 2, "Sandbox", "", {
         family: "reach",
         minor: true,
         edge: "Agent runtime",
-        lesson: "safety",
-        questions: ["safety", "capabilities"],
+        lesson: "sandbox",
+        questions: PART_LESSONS.sandbox,
         tabs: "split",
         w: SMALL,
         h: gate,
       }),
-      part("provider", col.L, row.out, "Model API", { kind: "external", family: "outside", h: 48 }),
-      part("world", mid.M - 104, row.out, "Internet / File System", { kind: "external", family: "outside", w: 208, h: 48 }),
-      part("servers", col.R, row.out, "MCP Servers", { kind: "external", family: "outside", h: 48 }),
+      part("provider", col.L, row.out, "Model API", "", { kind: "external", family: "outside", h: 48 }),
+      part("world", mid.M - 104, row.out, "Internet / File System", "", { kind: "external", family: "outside", w: 208, h: 48 }),
+      part("servers", col.R, row.out, "MCP Servers", "", { kind: "external", family: "outside", h: 48 }),
     ],
     wires: [
       // The interface's two lines stand at the loop's left, with both names to their right, so the loop's tabs

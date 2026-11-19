@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Session layouts — The Agent Lab</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./tokens.css">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./player.css">
+  <link rel="stylesheet" href="./tools-walkthrough.css">
+  <link rel="stylesheet" href="./session-layout-demos.css">
+  <script>
+    try {
+      if (JSON.parse(localStorage.getItem('agent-lab-theme-v1')) === 'dark')
+        document.documentElement.dataset.theme = 'dark';
+    } catch {}
+  </script>
+</head>
+<body>
+  <header class="session-demo-header"><div class="session-demo-toolbar">
+    <h1>Session layouts</h1>
+    <nav class="session-demo-tabs" role="tablist" aria-label="Figure layout">
+      <button id="tab-overview" role="tab" aria-controls="preview" data-view="overview">A · Overview + detail</button>
+      <button id="tab-expanded" role="tab" aria-controls="preview" data-view="expanded">B · Expanded view</button>
+    </nav>
+    <a href="../index.html#/lesson/sessions/0">Back to Sessions</a>
+  </div></header>
+  <main class="session-demo-main" id="preview" role="tabpanel"></main>
+  <script type="module">
+    import { flowMarkup, mountFlow } from './flow.mjs';
+    const root = document.querySelector('#preview');
+    const tabs = [...document.querySelectorAll('[data-view]')];
+    let view = location.hash === '#expanded' ? 'expanded' : 'overview';
+    let cleanup, position = 0;
+    function render() {
+      cleanup?.();
+      root.innerHTML = flowMarkup('sessions', { layout: view });
+      cleanup = mountFlow(root, 'sessions', { layout: view });
+      const range = root.querySelector('input[type="range"]');
+      range.value = position;
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+      tabs.forEach(tab => {
+        tab.setAttribute('aria-selected', String(tab.dataset.view === view));
+        tab.tabIndex = tab.dataset.view === view ? 0 : -1;
+      });
+      root.setAttribute('aria-labelledby', `tab-${view}`);
+    }
+    function switchView(next) {
+      position = Number(root.querySelector('input[type="range"]').value);
+      view = next;
+      history.replaceState(null, '', `#${view}`);
+      render();
+    }
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => switchView(tab.dataset.view));
+      tab.addEventListener('keydown', event => {
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        event.preventDefault();
+        const other = tabs[1 - i];
+        switchView(other.dataset.view);
+        other.focus();
+      });
+    });
+    render();
+  </script>
+</body>
+</html>

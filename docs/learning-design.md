@@ -32,8 +32,8 @@ full reference remains a click away; it is not a prerequisite to the experiment.
 The [learning routes](learning-path.md) organize 26 questions around eight concerns:
 the basic agent, sessions, context and memory, extensions, safety and permissions,
 multi-agent work, long-horizon tasks, and evaluation. The recommended core
-route has 17 lessons (the introduction and 16 questions); 10 optional deep
-dives complete the 27-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
+route has 16 lessons (the introduction and 15 questions); 12 optional deep
+dives complete the 28-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
 Prerequisites are suggestions rather than access gates.
 
 Use the same expense-report assistant to connect the stages. Each group names
@@ -48,10 +48,95 @@ order, and the reference uses the same eight subject areas. A lesson's reference
 panel explicitly names its Phase or API reference. Existing lesson ids, routes
 and browser progress remain stable when the teaching order changes.
 
-## One question, one film
+## Say it still, then show it
 
-A question shows its mechanism before it explains it. The page opens with a
-film: one concrete run of the question's scenario, played event by event in a
+A lesson's title carries, on the same line, one short line on what the lesson
+is about. A lesson does not open on its figure, unless the figure's own tabs
+name everything it needs, as Hooks does. It opens with one or two still sections
+that say what the reader already has, what is missing, and the new word, with a
+still picture of the thing where a picture adds something: a request against
+its window, a skill's file. A section whose sentence says it all has no figure.
+A still picture may let the reader choose what it shows, where it shows one of
+several like things: the Skills section draws three skill files in a tree, each
+a choice, and the file opened shows beside it, with all three laid on one
+another so that opening one moves nothing. Beside it stands a request as its
+messages: the three lines the system prompt is given, one for each skill, with
+the open file's line ringed. A row of "…" stands for what is not drawn, in the
+tree and in each message; a note on how many lines a file has left is set in
+the sans, without a line's ground.
+The MCP lesson's opening picture has two forms, Discover and Call, and the
+reader shows one. Each is the same four parts in a row, with nothing drawn
+between them until a stream is: no line and no arrow stands there beforehand.
+One stream flows at a time. It draws its own line and the head of an arrow at
+each part it meets. Its name comes up over the middle of its way as it sets
+off, large enough to read at a glance, and goes when it does, so only one
+name is ever shown. Under Tools stand the tools it holds, a tool a line: in
+Discover the stream that ends in Tools puts the server's two there beside the
+local one, one after the other, and in Call Tools holds all three. A stream is a thin solid line of
+the accent in a glow that falls away evenly, made of blurred copies of the
+line, and it is uncovered from end to end behind one head of light with a
+fading tail. Nothing along it repeats, so it never reads as a dashed line. It starts
+at the side of the part it leaves, which is not marked. Each part it then
+meets it runs along that part's own border, over it and under it at
+once, with no gap between the two, and goes on from its far side, so the
+stream is seen to pass each part and to reach the server. When it
+has arrived it fades and the stream back begins: never two at once. In
+Discover the MCP Client asks for the server's tools, and what the server
+offers comes back through the client into Tools, with the Loop dimmed, since
+it has no hand in it; in Call a tool call goes from the Loop to the server and
+its result comes back to the Loop. A stream is named in a few plain words over
+the line, never by a name out of the protocol or the code. With reduced motion
+the stream out stands whole. Under that picture, what the model sees is drawn
+as whole tools, a card each with the name, what it is for and the parameters
+in the Tools lesson's three colours, the local tool beside the server's two.
+What a part holds is drawn inside that part, under its mark and name and on
+its own ground, with the things themselves on the page's surface: the tools a
+request offers and a tool's definition in Tools, saved facts in Memory. A
+reader who has met a part by its colour finds its contents by the same colour.
+A lesson that adds a part to the runtime draws it once among the parts it
+talks to, with their marks and class colours: the Model Client beside the model
+in the first lesson, where a box named request rides one arrow there and a box
+named response rides the other back, over and over; and in the lesson on the loop a block of four: the Loop
+and Tools above, the Model Client and the model below. Streaming opens on a
+picture that keeps moving, with no control and no word on its arrows: the
+model sends one small piece after another without waiting for the one before,
+each a grey box; under the Model Client they are one box, which rises behind
+the Model Client and rides the arrow to the Loop while the next pieces are
+already on their way. In both pictures a box comes out from under the part it
+leaves and goes in under the part it reaches. A picture that stands right over a
+workbench is followed by one sentence that hands the workbench to the reader:
+try it below. Structured
+output draws no small picture: the lesson is about the Model Client, whose mark
+stands small at the end of the row over the lesson's title, and its last
+section plays on the parts themselves. That mark is a link: it opens the home
+page, where rings spread from the Model Client on the map and it glows, three
+times, so the reader sees where the part of this lesson is. Every lesson's page
+has the mark. Its part is the one the home map hangs the lesson's number on,
+from one table in `engineering.mjs` that the map and the pages both read; a
+lesson the map does not number stands with the first lesson of its unit. For
+compaction Session, Context and the Model Client twice, side by side: once
+for every turn, once for what passes between them when a request nears the
+window. These pictures are blocks of parts, never one line of them. The figure that follows
+then moves things the reader has already been shown. A section after the figure
+says what the figure leaves out: what a summary drops, that a server's code is
+not trusted, the four controls that can stop a call set side by side. A word is
+used only after a lesson on the reader's route has introduced it; a lesson that
+needs one from an optional lesson introduces it again. The sections are in
+`book/learn/lead-ins.mjs`.
+
+The form follows the lesson. Hooks, Approval, Permissions and Sandbox are
+about a part that stands on a line, so they keep a flow figure; the three
+places of a hook are not steps in time, so they are tabs and not a timeline.
+Retrieval and Tool search are about which place a piece of text is in, so they
+are those places side by side. Context
+compaction is about size, so both requests grow to scale and one is compacted.
+Updates & expiry is about time, so its figure is a time axis the reader moves,
+with no playback. Branches adds a still picture of what each session sends
+next.
+
+## Lessons with a film
+
+A film shows one concrete run of the question's scenario, played event by event in a
 fixed box. Each row says who acted (you as `user`, the model as `assistant`,
 the app, a tool, the session, the runtime) and what changed, in the runtime's
 own terms; a bar shows what the run holds after each event; the panel
@@ -66,23 +151,231 @@ the controls; the reading panel explains the current event and its key point.
    about, such as the task or `compact_at`. Changing it replays the run; where
    the question warns about a failure, one option shows it.
 3. **Keep the idea.** Under the film, the idea to keep names the boundary the
-   run exposed. A note follows it only for something the page has not shown, such
-   as a limit the film does not play. The sketch links to the real source; the
-   reference chapter and the runnable example follow under "Go deeper".
-4. **Apply.** Debug a trace: a realistic log of a different run that contains
-   one line this runtime cannot produce or that breaks a contract. Later lines
-   are often symptoms; the reader looks for the first cause. Each clicked line
-   explains itself. Record completion when the line is found, and record
-   separately whether the first click found it. Offer an optional
-   self-explanation with key ideas for comparison; do not claim to grade free
-   text without an evaluator. Notes stay on the reader's device.
+   run exposed. Where the figure is about a word nothing has defined yet, the
+   idea stands above the figure, with no heading, and only its notes stay
+   under it; the line beside the lesson's title then says what the thing is
+   for, since the idea says what it is. A note follows it only for something the page has not shown, such
+   as a limit the film does not play. The idea is one paragraph under a
+   heading; a note is a short name with one line beside it, in rows of equal
+   height, and never a paragraph of its own. "Go deeper" then lists, each as a
+   title and one line, the lesson's chapter, code and example in this book, and
+   one to three pages from other agents. Such a page's title starts with the
+   agent's mark and name and says, in a few words, what is worth reading there.
+4. **Mark it complete.** A lesson ends with a button that marks it complete.
+   No lesson ends with a review, and the page asks for no free text, because
+   it could not answer it.
+
+Thirteen lessons have a flow figure instead of a film:
+Structured output, Sessions, Branches, Context compaction, Retrieval, Saved facts, Hooks, Skills, Tool
+search, Model Context Protocol, Approval, Permissions and Sandbox. Updates & expiry has a time axis the reader moves. Each is about where a part stands and what it does to what
+passes it, which a list of events shows poorly. A flow figure has no setting to
+choose and no bars; it names parts, shows payloads, and carries no code and no
+sentences. A figure whose stages follow one another plays on one timeline from
+its first stage to its last, with the stages marked on the track. A figure
+whose stages stand side by side has a tab for each, and a tab plays alone.
+Either way one line beside the title says what is happening at each step.
+
+The Retrieval figure is four places side by side: the document, Memory, the
+search and Context. The document is a real handbook of some fifty lines, drawn
+as its lines and never as its words, since a passage of ten lines or more is
+what a reader will meet and its wording is beside the point. A paragraph is cut
+out where it stands and saved in Memory as a passage named by the lines it came
+from. The search has a column of its own: it is given the question, reads the
+saved passages, marks where the question's words stand in each and gives each
+a BM25 score, computed in the page by the runtime's own formula. Copies of the
+two best move into Context, and the answer names the lines it used. The figure has no lines
+and no overview of the runtime.
+
+The MCP figure shows the server's tools as labels that travel: from the server
+to the MCP client and on into the tools, where they sit beside a local tool. A
+call then goes from the loop through the tools and the client to the server,
+and its result comes back the same way; what a server adds later is a sentence
+after the figure. The Tool search figure is three lists and no overview: the
+tools the runtime holds, the tools the request offers and the messages. A
+search marks the tools it finds where they stand, and copies of them enter the
+request's list. Approval, Permissions and Sandbox are one unit of three
+lessons with one picture that grows: each lesson adds its control to the picture
+of the lesson before, and what two lessons share stands at the same place in
+both. A control is drawn where it acts. Approval is a gate inside Tools, where a
+call arrives, and the user it asks stands outside the runtime, above it.
+Permissions is a gate in front of it, with the application above it and the rule
+the application set beside that; a call outside the rule is refused there and
+nobody is asked. The command a tool starts runs in a place of its own, between
+Tools and the two folders it can write to, each of which shows a file it already
+holds; the sandbox is drawn around that place, and around neither Tools nor the
+Loop. The lines a write travels appear, with their names, when the command writes. The first two lessons end
+on what a gate cannot see: a command whose text hides a write outside the
+project is let through, and with no sandbox in the picture yet that write
+lands. In the third the same command passes both gates and the write stops
+inside the sandbox. That some calls pass without a question is one sentence
+beside the title. No web page gives an order in the Permissions figure: that
+text the model reads cannot add to a run's permissions is one sentence of the
+lesson's idea to keep.
+
+Structured output opens on a heading, Schema, and the line beside it: the
+fields an answer must have and the type of each, written as JSON Schema. No
+paragraph repeats that line and nothing defines JSON, which the reader has
+used since the first lesson. No example comes before the request has shown
+the report; the wrong type, `"total": "125"`, is a note under it. The request
+shows the schema directly.
+Compact, muted request context surrounds a larger, highlighted `schema` block;
+the corresponding JSON answer sits beside it. There is no separate user-message
+row, field table or full-request disclosure. Two independent figures follow,
+without mode tabs.
+
+Constrained decoding starts with empty output, generates `title`, then reaches
+`total`. The three labels describe calculating probabilities, filtering by
+schema, and choosing/appending a token. Candidate sets vary both token content
+and probability distributions between rounds. Choices begin each round sorted by
+model probability and keep their positions during filtering and selection.
+Only the transition from a completed token round to the next probability
+calculation resets the candidates. The three gray card shells stay mounted.
+Token and status labels fade out while the small state boxes become neutral;
+numbers and bars fall to zero. After an 80 ms empty interval, the next labels
+fade in and probabilities grow from zero. Exit lasts 400 ms and entry 600 ms.
+Initial candidates appear directly, with their probabilities growing from zero.
+Filtering keeps every card in place and changes only the small token box and
+status badge to green Allowed or red Blocked. Selection turns those boxes blue
+and makes the selected token bold. The large cards retain the neutral surface.
+The original probability moves from the right to the left and scales down over
+600 ms, retaining its typeface and font size. Its strike-through follows the
+movement; the filtered probability fades into the original right-hand position.
+An unboxed ellipsis indicates unshown choices rather than pretending to be a
+token. Selection changes the card's color without a character reveal. The
+appended character itself travels into the generated text, without a boxed
+duplicate. One stepped text width reveals the initial prefix and advances its
+blinking cursor together. Later tokens advance the cursor when they arrive.
+Captions emphasize the changed fact and render fields and tokens in monospace.
+A frame lasts 1.3 seconds; scoring stays for 2 and filtering for 2.2.
+Seeking and reduced motion update directly. The prose locates decoding inside
+provider generation, outside the harness. This example chooses the most
+probable allowed token to keep the focus on schema enforcement.
+
+Both figures retain their mounted scene elements across frames, and beside Play
+each has a step back and a step on: on plays the step's own motion, back shows
+the step before as it ended. One persistent blue mark, with no outline, moves
+between decoding stages as a stretch: the edge it is heading with goes first
+and the other catches up. Captions stack in one reserved
+grid slot so text changes do not move the controls. Pausing preserves scene
+animation positions and remaining frame time, while the cursor keeps blinking;
+seeking, width changes and reduced motion settle directly. Playback pauses
+when the figure leaves the viewport or the tab hides; its cursor stops blinking.
+
+The answer-tool figure follows [Claude Code's StructuredOutput mechanism](https://code.claude.com/docs/en/agent-sdk/structured-outputs#recognize-the-structuredoutput-tool-call).
+A generic factory keeps the tool name and purpose fixed and takes `input_schema`
+from the caller's output schema. The left pane shows that instantiated definition;
+the right shows a native Claude assistant `tool_use` block with an `input` object,
+without string-encoding the JSON. Both code panes use the small reading size.
+
+The figure plays on the parts of the runtime, which stand over the two panes:
+the Interface, the Loop and Tools above, the Model Client and the model below,
+each link one line with a head at both ends. One grey box rides those lines as
+the steps go, named for what it is: the prompt and the schema go from the
+Interface through the Loop and the Model Client to the model; a tool call comes
+back to the Loop and goes on to Tools; a refused call returns to the model as an
+error; an accepted one goes through the Loop to the Interface as the answer.
+The box is under the parts, so it comes out of one and goes into the next, and
+each step starts under the part the last one ended under. What Tools found
+stands under Tools in a box of its own, the reason on red or a tick on green,
+and the error that goes back travels in a red box. There is no part named
+harness and no separate check box between the panes.
+
+The panes follow the same steps. The definition's name and schema are lit while
+the request goes out, the call types into the right pane over a second while
+its box travels, the mismatched value is marked while Tools checks it, and the
+correction marks only the changed value in green, with a compact old-to-new
+value comparison. Pausing freezes the box and the typing. A step played ends
+with its box under the part it reached; a step only shown, by seeking, stepping
+back or with reduced motion, stands the box on the last arrow of its way.
+Only validated input becomes the answer. This failure example explicitly uses
+`strict: false`; it does not imply strict generation emits invalid tool inputs.
+
+A step lasts as long as its box travels at 200 pixels a second, slow enough to
+read its name on the way, then holds for 0.8 seconds; the six reach acceptance
+after about 24 seconds, independently of
+the token-decoding figure. The accepted frame stays visible. The conclusion
+separates this comparison from cookbook's current implementation: its runtime
+sends `response_format`, validates the returned JSON and retries on mismatch.
+
+The Sessions figure pairs a harness diagram with Context and Session detail.
+Its vocabulary stays at the course's level; backend classes, API methods,
+database filenames and write counters remain in the reference. Report appears as a file entry inside an
+external File System. Loop sits centrally, Model Client above it,
+Tools and File System to the left, Context and Session to the right. Dashed magnification guides link
+the two right-hand modules to their larger detail panels. The detail Context sits slightly higher than its
+overview module; neither half needs an extra heading or App enclosure. Opposing paths have equal
+spacing within their own channel. An active path is solid blue and thicker; only
+its label is visible.
+
+The scenario starts with a recorded user request. Model produces the tool call
+and Tools produces the result, in labeled source rows above Context. The complete
+exchange enters Context first. A later step copies those Context rows to Session;
+no new record originates between the lists or appears in both at once. The final
+reply follows the same sequence. These steps follow the ordinary runtime commit
+path, without a durable tool checkpoint. App closure clears Context while Session
+and the saved report remain. Resume loads Session into Context before asking the
+model to continue, without replaying the recorded call. One timeline synchronizes
+components, paths and messages in both views. Equal panels and row geometry keep
+the sequence stable; additions and reads use filled highlights, without outlines. The three stages occupy
+equal track lengths, with each dot vertically aligned to its compact numbered label. Playback retains
+its authored frame counts and 1800 ms interval; seeking and keyboard stepping use actual frames.
+
+Retrieval, Saved facts, Updates & expiry and Skills use the form of the Sessions
+figure: the runtime's parts on the left, and on the right what two of them hold,
+row by row, with one timeline lighting the same step in both. Retrieval saves a
+handbook as four passages; the search a question starts returns two of them, the
+two enter Context as one tool result, and the other two are never sent. Saved
+facts saves one fact through a tool, starts a new conversation whose Context has
+none of the first one's messages, and lists the fact after the system prompt as
+that conversation starts, once, before the user has asked anything. The runtime
+lists the facts before every request instead; the figure shows the form the
+runtime is to take. In Saved facts and Skills the overview is small, a
+block of parts at the left, and what they hold is large, in rows of reading size,
+which the Sessions figure has too. In Saved facts each conversation has a Context
+panel of its own, one under the other, over Memory. The conversation that is not running is faded,
+so the start of the second is the whole right side changing. Updates & expiry adds a second save under the key
+of the first, which is marked replaced; a search returns the newer save, and
+once that has expired it finds nothing, and the older save does not come back;
+that figure has since given way to the time axis described above.
+Skills lists three skills in one line of Context; the model asks for one skill's
+text with a tool, the text enters Context only then, and the other two skills
+are never read.
+
+The Branches figure has no runtime part in it. It draws the messages in
+storage as a tree and each session as an id standing at the last message it
+holds: a fork is a second id at an earlier message, with what it adds hanging
+from there, and a rewind moves an id back along its own line while the
+messages it leaves stay, fainter. Branches is the one lesson with no film,
+prediction or experiment behind it: a figure, the idea to keep and readings.
+
+The Context compaction figure is drawn to scale. The session's messages are
+one bar and the request another, the same messages above each other, with the
+window the request must fit and the size it is compacted at marked on it. The
+request grows with the session; left alone it passes the end of the window;
+compacted, its older turn shrinks into a summary while the session's bar stays
+as it was.
+
+The Hooks figure draws the loop, the model client and tools, the four lines
+between them, and the hooks hanging on the loop: the part stands close beside
+the loop, across three of those lines, and the four parts are one width.
+What the loop has, a request it built or a reply that arrived, is drawn inside
+the loop. Each line stops at the hooks' edges and carries its name on its long
+piece, past the hooks. The three places a hook is
+called are not steps of one run, so each is a tab that plays alone, and the
+line a place is on is marked while its tab is open. There this hook adds a line
+about the user to the request, refuses a write, and masks a secret in a result.
+A request, a tool call and a result travel the lines; inside the hook each is
+changed, stopped or let through, and the reader sees it happen. A
+refused call goes straight back to the loop as its own result. The figure names
+parts and shows payloads. It carries no code and no sentences, and it has no
+setting to choose. Tools has a walkthrough in the same frame.
 
 A film is a teaching model, not a recording: its events come from
 `book/learn/film-<id>.mjs`, sizes are illustrative, and the tests pin each
 film to the contract its question teaches.
 
-Completion records a debugged trace, and the first try is the evidence of
-transfer; neither is proof of mastery or a real-model evaluation. Approximate reading times are guidance rather than
+Completion records the reader's own mark; it is not proof of mastery or a
+real-model evaluation. Approximate reading times are guidance rather than
 measured outcomes. Every question remains accessible regardless of progress.
 
 ## Engineering figures
@@ -194,35 +487,58 @@ with layout and motion rather than labels. The figures in this repository are
 original diagrams of this runtime; they reuse no illustrations and imply no
 identical architecture.
 
-## The questions
+## The lessons
 
-| Question | What the experiment makes visible |
+### Lessons 16–24
+
+Keep the **evidence the reader needs to inspect** on the page. Use playback when the order, overlap or loss of an
+event explains its consequence. Each lesson offers the detailed event film and its alternative settings under
+**Go deeper**.
+
+| Lesson | What stays on the page | What playback adds |
+| --- | --- | --- |
+| 17 · Subagents | Parent request and separate child assignments | A shared clock shows when the parent can compare both answers. |
+| 18 · Agent coordination | Shared report and task ownership after each submission | Publication changes the report and closes the task together. A conflicting submission leaves both intact. |
+| 19 · Plans & verification | Inputs and acceptance rule for each step | One export misses the cutoff. Only work that depends on that input has to wait. |
+| 20 · Programmatic tools | The program, four amounts, returned fields and request counts | An optional diagram follows the data into Context under each approach. |
+| 21 · Async tools | Inputs for the announcement and when different callers can use a result | A clock shows a finished read waiting while the model is already generating. |
+| 22 · Durable execution | Records kept by each system and recovery decisions | The order survives a crash between the write and its recorded result. |
+| 23 · Durable approvals | The action, arguments and pending decision for one review | A new worker resumes the same review. A second call gets its own decision. |
+| 24 · Evaluation | The task, all trial outcomes and the scored denominator | The optional film changes one trial to a connection error, exhausted budget or pass. |
+| 25 · Outcomes | A clean starting folder, the grading rule and evidence for the request budget | The answer passes its text check before the grader inspects the file. |
+
+A lesson's title is its topic. The line under it is one sentence: what the part
+does, or a question about the topic itself. Neither names one example, which a
+reader could not place before the lesson and would take for the whole of it.
+
+| Lesson | What the experiment makes visible |
 | --- | --- |
-| Does the model remember your name? | Only included messages provide conversation evidence |
-| System prompt | General instructions apply across turns; a new user question does not replace them |
-| Who actually executes a tool call? | A structured proposal is separate from handler execution |
-| Why isn’t one model request enough? | Tool results feed another request; the final turn cannot execute pending calls |
-| Can a tool run before its arguments finish streaming? | Display fragments do not establish a validated response or a completed effect |
+| Message History | Only included messages provide conversation evidence |
+| System Prompt | General instructions apply across turns; a new user question does not replace them |
+| Tools & Execution | A structured proposal is separate from handler execution |
+| The Agent Loop | Tool results feed another request; the final turn cannot execute pending calls |
+| Streaming | Display fragments do not establish a validated response or a completed effect |
 | Hooks | Your code runs before a request, before a tool call and after it; what it changes lasts for that one |
-| What happens when the conversation no longer fits? | A smaller context view can coexist with the full stored history |
-| Valid JSON. Wrong answer shape. What should happen? | Validation and bounded repair precede publication of structured output |
-| A new conversation starts. Which facts should follow? | Chosen facts outlive a conversation; its messages do not |
-| An updated fact expired. Does the old one come back? | A search reads the latest row of a key; expiry and deletion revive nothing older |
-| The handbook does not fit in the window. What do you send? | A search returns the passages a question needs, each with its source |
-| Must every tool and Skill fit in the first prompt? | Discover relevant context on demand, then intersect it with current authority |
-| The server added a tool. Why can’t the model use it? | Discovery, registry refresh and per-request selection are separate |
-| A step finished. May its dependents start? | Verification releases dependencies; a revision invalidates only the affected subgraph |
-| Which intermediate results need another model turn? | Orchestration and data reduction move into bounded code that keeps tool policy |
-| Can the LLM keep working while a tool runs? | Resource overlap, batch barriers and result-delivery boundaries differ |
-| The tool finished. The connection died. What now? | Effects, in-memory records and durable batches have different lifetimes |
-| A web page asks the agent to write a secret. Who says no? | User approval and process isolation are independent controls |
-| Can a webpage grant permission to write a private file? | Untrusted data is labeled; trusted identity and argument rules decide at execution |
-| The process died. Which work may run again? | Intent, attempts, external effects, saved results and safe replay have distinct commit boundaries |
-| The reviewer replied tomorrow. Which call may run? | A pending decision persists and binds to the exact operation it authorizes |
-| Do more agents always finish sooner? | Independent work can overlap, but dependencies remain |
-| Can a slower worker overwrite a newer result? | Bound identities, isolated drafts and revision checks protect shared results |
-| One answer worked. Is the agent reliable? | At-least-one success differs from consistent success; errors remain visible |
-| The answer says “Saved.” Did the task succeed? | Grade actual outcomes, keep trajectory evidence and keep resource measurements explicit |
+| Context Compaction | A smaller context view can coexist with the full stored history |
+| Structured Output | Validation and bounded repair precede publication of structured output |
+| Saved Facts | Chosen facts outlive a conversation; its messages do not |
+| Updates & Expiry | A search reads the latest row of a key; expiry and deletion revive nothing older |
+| Retrieval | A search returns the passages a question needs, each with its source |
+| Skills | Discover relevant context on demand, then intersect it with current authority |
+| Model Context Protocol | Discovery, registry refresh and per-request selection are separate |
+| Plans & Verification | Verification releases dependencies; a revision invalidates only the affected subgraph |
+| Programmatic Tools | Orchestration and data reduction move into bounded code that keeps tool policy |
+| Async Tools | Resource overlap, batch barriers and result-delivery boundaries differ |
+| Sessions | Saved history survives a process and lets a run continue from its recorded result |
+| Approval | A marked call runs only after the user allows it, and the user sees the call, not its effects |
+| Permissions | Trusted identity and argument rules decide at execution, before anyone is asked |
+| Sandbox | The operating system bounds what a started command reaches, whatever let it start |
+| Durable Execution | Intent, attempts, external effects, saved results and safe replay have distinct commit boundaries |
+| Durable Approvals | A pending decision persists and binds to the exact operation it authorizes |
+| Subagents | Independent work can overlap, but dependencies remain |
+| Agent Coordination | Bound identities, isolated drafts and revision checks protect shared results |
+| Evaluation | At-least-one success differs from consistent success; errors remain visible |
+| Outcomes | Grade actual outcomes, keep trajectory evidence and keep resource measurements explicit |
 
 ## Keep the teaching model honest
 

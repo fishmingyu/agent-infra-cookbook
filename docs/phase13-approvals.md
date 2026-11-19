@@ -6,10 +6,6 @@ Persist the pending decision and bind it to the exact operation it authorizes.
 
 A protected order call is recorded, then the worker waits for a reviewer and restarts. Compare an approval of those exact arguments with a later proposal that changes them.
 
-The browser question starts with a prediction, then lets the reader change a condition,
-inspect the authored engineering figure and debug a faulty implementation. Its values
-are illustrative. The Python example below exercises real handlers through the runtime.
-
 ## Run it offline
 
 After the [setup](../README.md#quickstart):

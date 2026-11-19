@@ -20,8 +20,8 @@
   --fig-danger: var(--danger);
   --fig-danger-pale: var(--danger-pale);
   --fig-series-ink: var(--series-ink);
-  /* The home map colours a part by what it does in a run: your code, control, outside access, the conversation.
-     Each has an actor's colour for its mark, a pale ground and a soft outline. */
+  /* The home map colours a part by what it deals with: what you supply, the model, tools, storage. Each has the
+     actor's colour for its mark, a pale ground and a soft outline. */
   --fig-you: var(--actor-you);
   --fig-you-pale: color-mix(in srgb, var(--actor-you) 9%, var(--surface));
   --fig-you-line: color-mix(in srgb, var(--actor-you) 45%, var(--surface));

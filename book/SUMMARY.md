@@ -3,7 +3,7 @@
 [Introduction and Quickstart](../README.md)
 [Learning Routes and Reference Map](../docs/learning-path.md)
 
-# 1. Basic agent
+# 1. Basic Agent
 
 - [1. Talk to the Model](../docs/phase1-model.md)
 - [2. Tools](../docs/phase2-tools.md)
@@ -13,7 +13,7 @@
 
 - [4. Context and Sessions](../docs/phase4-context.md)
 
-# 3. Context and memory
+# 3. Context and Memory
 
 - [6. Context Engineering](../docs/phase6-context-engineering.md)
 - [11. Retrieval memory](../docs/phase11-retrieval.md)
@@ -23,18 +23,18 @@
 - [9. Skills & discovery](../docs/phase9-skills.md)
 - [5. MCP Client](../docs/phase5-mcp.md)
 
-# 5. Safety and permissions
+# 5. Safety and Permissions
 
 - [5. Sandbox and Safety](../docs/phase5-safety.md)
 - [15. Injection & authority](../docs/phase15-capabilities.md)
 
-# 6. Multi-agent
+# 6. Multi-Agent
 
 - [5. Subagents](../docs/phase5-subagents.md)
 - [14. Agent coordination](../docs/phase14-coordination.md)
 - [Agent Swarms: Topology, Scheduling and Recovery](../docs/agent-swarms.md)
 
-# 7. Long-horizon tasks
+# 7. Long-Horizon Tasks
 
 - [10. Plans & verification](../docs/phase10-planning.md)
 - [12. Programmatic tools](../docs/phase12-programmatic.md)

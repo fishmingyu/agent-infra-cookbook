@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Timeline layouts — The Agent Lab</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./tokens.css">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./tools-walkthrough.css">
+  <style>
+    .demo-page { max-width: 960px; margin: 0 auto; padding: 36px 40px; }
+    .demo-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+    .demo-heading h1 { margin: 0; font: 600 var(--text-xl) / 1.2 var(--sans); }
+    .demo-heading a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+    .demo-section + .demo-section { margin-top: 28px; }
+    .demo-intro { display: flex; align-items: baseline; gap: 16px; margin-bottom: 10px; }
+    .demo-intro h2 { margin: 0; font: 600 var(--text-body) / 1.3 var(--sans); white-space: nowrap; }
+    .demo-intro p { margin: 0; color: var(--muted); font-size: var(--text-sm); }
+    .demo-player { margin: 0; }
+    .demo-status { display: flex; align-items: baseline; justify-content: space-between; padding: 12px 20px; }
+    .demo-status strong { font-weight: 500; }
+    .demo-status span { color: var(--faint); font: 400 var(--text-xs) / 1.3 var(--mono); }
+    .demo-player .flow-timeline { padding-block: 12px; }
+    .demo-player .flow-time-mark { top: 11px; width: 10px; height: 10px; font-size: 0; }
+    .demo-player .flow-checkpoints { display: block; height: 66px; margin-top: 10px; }
+    .demo-player .flow-checkpoints button {
+      position: absolute; top: 0; left: calc(16px + var(--point) * (100% - 32px));
+      transform: translateX(-50%); display: flex; flex-direction: column; justify-content: flex-start;
+      width: 76px; min-height: 0; height: 62px; gap: 6px; padding: 4px 2px; text-align: center;
+      border-color: transparent; background: transparent;
+    }
+    .demo-player .flow-checkpoints button:hover { background: var(--hover); }
+    .demo-player .flow-checkpoints b { width: 24px; height: 24px; }
+    .demo-player .flow-checkpoints strong { font: 500 var(--text-xs) / 1.2 var(--sans); white-space: nowrap; }
+    .demo-player .flow-checkpoints small { display: none; }
+    .demo-player .flow-checkpoints [aria-current="step"] strong { color: var(--accent-ink); }
+    .demo-player input { min-width: 0; }
+  </style>
+</head>
+<body>
+  <main class="demo-page">
+    <header class="demo-heading"><h1>Timeline layouts</h1><a href="../index.html#/lesson/sessions/0">Back to Sessions</a></header>
+    <section class="demo-section" aria-labelledby="demo-a-title" data-layout="timed">
+      <div class="demo-intro"><h2 id="demo-a-title">A · Timed spacing</h2><p>Marker positions follow the original frame counts.</p></div>
+      <div class="walkthrough demo-player" aria-label="A · Timed spacing"></div>
+    </section>
+    <section class="demo-section" aria-labelledby="demo-b-title" data-layout="equal">
+      <div class="demo-intro"><h2 id="demo-b-title">B · Equal stage spacing</h2><p>Each stage gets one third of the track; playback timing stays the same.</p></div>
+      <div class="walkthrough demo-player" aria-label="B · Equal stage spacing"></div>
+    </section>
+  </main>
+  <script type="module">
+    import { flowTimeline } from './flow.mjs';
+    import { timelinePlan, timelineFrame, timelineMarkup, mountTimelineGuides } from './timeline.mjs';
+
+    const source = flowTimeline('sessions');
+    const labels = ['Save results', 'App closes', 'Resume'];
+    const plan = timelinePlan(source.stages.map((stage, i) => ({ ...stage, name: labels[i], does: '' })),
+      { frameMs: source.frameMs });
+
+    for (const section of document.querySelectorAll('.demo-section')) {
+      const equal = section.dataset.layout === 'equal';
+      const root = section.querySelector('.demo-player');
+      root.innerHTML = '<div class="demo-status"><strong data-caption></strong><span data-count></span></div>'
+        + timelineMarkup(plan);
+      const range = root.querySelector('input');
+      const stages = [...root.querySelectorAll('[data-tw-stage]')];
+      const marks = [...root.querySelectorAll('[data-time-mark]')];
+      const guides = [...root.querySelectorAll('[data-time-guide]')];
+      const play = root.querySelector('[data-tw="play"]');
+      const back = root.querySelector('[data-tw="frame-back"]');
+      const next = root.querySelector('[data-tw="frame-next"]');
+      const total = plan.stages.length;
+      range.max = equal ? total * 100 : plan.end;
+      range.setAttribute('aria-label', equal ? 'B playback position' : 'A playback position');
+      let position = 0, playing = false, timer = 0;
+
+      stages.forEach((button, i) => {
+        const point = equal ? i / total : plan.offsets[i] / plan.end;
+        button.style.setProperty('--point', point);
+        marks[i].style.setProperty('--at', `${point * 100}%`);
+        marks[i].textContent = '';
+        button.title = source.stages[i].name;
+        button.setAttribute('aria-label', `${i + 1} ${source.stages[i].name}`);
+      });
+
+      function displayPosition() {
+        if (!equal) return position;
+        const { stage, frame } = timelineFrame(plan, position);
+        const intervals = plan.stages[stage].frames - (stage === total - 1 ? 1 : 0);
+        return (stage + frame / intervals) * 100;
+      }
+      function frameAt(value) {
+        if (!equal) return value;
+        if (value === total * 100) return plan.end;
+        const stage = Math.floor(value / 100);
+        const intervals = plan.stages[stage].frames - (stage === total - 1 ? 1 : 0);
+        const frame = Math.min(plan.stages[stage].frames - 1, Math.round((value / 100 - stage) * intervals));
+        return plan.offsets[stage] + frame;
+      }
+      function paint() {
+        const { stage } = timelineFrame(plan, position);
+        range.value = displayPosition();
+        range.setAttribute('aria-valuetext', `${source.stages[stage].name}, frame ${position + 1} of ${plan.end + 1}`);
+        root.querySelector('[data-caption]').textContent = source.stages[stage].name;
+        root.querySelector('[data-count]').textContent = `Frame ${position + 1} / ${plan.end + 1}`;
+        play.textContent = playing ? 'Pause' : position === plan.end ? 'Replay' : 'Play';
+        back.disabled = position === 0;
+        next.disabled = position === plan.end;
+        stages.forEach((button, i) => button.setAttribute('aria-current', i === stage ? 'step' : 'false'));
+        marks.forEach((mark, i) => mark.classList.toggle('is-current', i === stage));
+        guides.forEach((guide, i) => guide.classList.toggle('is-current', i === stage));
+      }
+      function stop() { clearTimeout(timer); playing = false; }
+      function seek(to) { stop(); position = Math.max(0, Math.min(plan.end, to)); paint(); }
+      function tick() {
+        position++;
+        if (position === plan.end) stop();
+        paint();
+        if (playing) timer = setTimeout(tick, plan.frameMs);
+      }
+      root.addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        if (button === back) return seek(position - 1);
+        if (button === next) return seek(position + 1);
+        if (button.hasAttribute('data-tw-stage')) return seek(plan.offsets[Number(button.dataset.twStage)]);
+        if (button !== play) return;
+        if (playing) { stop(); paint(); return; }
+        if (position === plan.end) position = 0;
+        playing = true;
+        paint();
+        timer = setTimeout(tick, plan.frameMs);
+      });
+      range.addEventListener('input', () => seek(frameAt(Number(range.value))));
+      range.addEventListener('keydown', event => {
+        const move = { ArrowLeft: position - 1, ArrowRight: position + 1, Home: 0, End: plan.end }[event.key];
+        if (move === undefined) return;
+        event.preventDefault();
+        seek(move);
+      });
+      document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); paint(); } });
+      paint();
+      mountTimelineGuides(root);
+    }
+  </script>
+</body>
+</html>

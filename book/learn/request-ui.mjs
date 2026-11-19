@@ -7,9 +7,11 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
   let active = true;
   const lifetime = new AbortController();
   const workbench = root.querySelector(".rq-workbench");
+  // The workbench is as tall as the window under the top bar, whatever stands above it on the page: the page
+  // scrolls to bring it whole into view, and what is above never squeezes it.
   function fitWorkbench() {
-    const top = workbench.getBoundingClientRect().top + window.scrollY;
-    workbench.style.setProperty("--workbench-height", `${Math.max(180, innerHeight - top - 16)}px`);
+    const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-height")) || 64;
+    workbench.style.setProperty("--workbench-height", `${Math.max(520, innerHeight - bar - 40)}px`);
   }
   const layoutObserver = new ResizeObserver(fitWorkbench);
   layoutObserver.observe(root.querySelector(".rq-heading"));
@@ -42,8 +44,7 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
   window.addEventListener("scroll", () => closeHints(), { capture: true, signal: lifetime.signal });
   window.addEventListener("resize", () => closeHints(), { signal: lifetime.signal });
 
-  const fields = { message: "message", stream: "stream", systemOn: "system-on",
-    system: "system", limitOn: "limit-on", limit: "limit", temperatureOn: "temperature-on", temperature: "temperature",
+  const fields = { message: "message", stream: "stream", limitOn: "limit-on", limit: "limit", temperatureOn: "temperature-on", temperature: "temperature",
     topPOn: "top-p-on", topP: "top-p", json: "json", toolsOn: "tools-on", tools: "tools", stopOn: "stop-on", stop: "stop" };
   const numeric = new Set(["limit", "temperature", "topP"]);
   let state = { ...initial }, lastSent = null, showingSent = false, busy = false;
@@ -55,7 +56,7 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     if (writeValues) for (const [key, id] of Object.entries(fields)) {
       if (typeof initial[key] === "boolean") $(id).checked = state[key]; else $(id).value = state[key];
     }
-    for (const [key, id] of [["systemOn", "system"], ["limitOn", "limit"], ["temperatureOn", "temperature"], ["topPOn", "top-p"], ["toolsOn", "tools"], ["stopOn", "stop"]]) {
+    for (const [key, id] of [["limitOn", "limit"], ["temperatureOn", "temperature"], ["topPOn", "top-p"], ["toolsOn", "tools"], ["stopOn", "stop"]]) {
       $(`${id}-fields`).hidden = !state[key];
       for (const input of $(`${id}-fields`).querySelectorAll("input, textarea")) input.disabled = busy || !state[key];
     }

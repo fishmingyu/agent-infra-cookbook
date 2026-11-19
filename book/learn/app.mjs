@@ -1,5 +1,5 @@
 import { expandedControls } from "./expanded-models.mjs";
-import { renderRuntimeMap } from "./engineering.mjs";
+import { lessonPart, renderRuntimeMap } from "./engineering.mjs";
 import { defaults, forget, newMemory, remember, simulate } from "./labs.mjs";
 import {
   PROGRESS_IDS,
@@ -15,12 +15,20 @@ import { mountRequest } from "./request-ui.mjs";
 import { highlightPython } from "./highlight.mjs";
 import { hasFilm, mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountStreamReplay, streamReplayMarkup } from "./stream-replay.mjs";
+import { flowMarkup, hasFlow, mountFlow } from "./flow.mjs";
+import { leadIn, partLink } from "./lead-ins.mjs";
+import { hasTimeAxis, mountTimeAxis, timeAxisMarkup } from "./time-axis.mjs";
 import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
+import { mountStructuredOutput, structuredOutputMarkup } from "./structured-output.mjs";
+import { lessonResourcesMarkup, mountLessonResources } from "./lesson-resources.mjs";
 import { renderScene } from "./scenes.mjs";
 import {
   CONFIDENCE,
   assembleRequest,
   assemblyComplete,
+  cardsComplete,
+  cardsResult,
+  cardsStart,
   checkedColumn,
   comparison,
   debugView,
@@ -102,6 +110,7 @@ let requestMarkup = "";
 let releaseRequest = null;
 let releaseTools = null;
 let releaseStream = null;
+let releaseWalk = null;
 function coursePages() { return [curriculum.introduction, ...lessons]; }
 let curriculum;
 let lessons;
@@ -130,7 +139,7 @@ function persist() {
 
 // Sample memory starts with the facts the scenario describes, so a prediction about them can be checked.
 function scenarioMemory(lesson) {
-  return (lesson.predict.seed || []).reduce((memory, [person, text]) => remember(memory, person, text), newMemory());
+  return (lesson.predict?.seed || []).reduce((memory, [person, text]) => remember(memory, person, text), newMemory());
 }
 
 function state(id) {
@@ -138,7 +147,8 @@ function state(id) {
   if (!states.has(id))
     states.set(id, {
       settings: { ...defaults[id] },
-      prediction: emptyPrediction(lesson),
+      // A lesson that is a figure, an idea and its readings has no prediction or experiment behind it.
+      prediction: lesson.predict ? emptyPrediction(lesson) : null,
       confidence: "",
       locked: false,
       checked: [],
@@ -152,8 +162,8 @@ function state(id) {
       sceneFrame: 0,
       sceneParts: {},
       sceneTime: null,
-      recallShown: false,
       assembly: { roles: {}, submitted: false, next: null, mistake: false },
+      cards: null,
     });
   return states.get(id);
 }
@@ -164,10 +174,36 @@ function linkSource(path) {
 
 function readRoute() {
   const match = location.hash.match(/^#\/lesson\/([a-z-]+)(?:\/(\d))?$/);
+  if (match?.[1] === "resume") {
+    history.replaceState(null, "", "#/lesson/sessions/0");
+    return { id: "sessions", step: 0 };
+  }
   if (match && coursePages().some((lesson) => lesson.id === match[1])) {
     return { id: match[1], step: Math.max(0, Math.min(3, Number(match[2] || 0))) };
   }
-  return { id: null, step: 0 };
+  // The home page, asked to show where one part of the runtime is.
+  const part = location.hash.match(/^#\/part\/([a-z]+)$/)?.[1];
+  return { id: null, step: 0, ...(part ? { part } : {}) };
+}
+
+// Shows where a part is on the home map: the page stands on the part at once, thin rings spread from it and it
+// glows faintly, three times. Without motion a ring stands around it for a few seconds.
+function showPart(id) {
+  const found = document.querySelector(`.runtime-map [data-component="${CSS.escape(id)}"]`);
+  if (!found) return;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  found.scrollIntoView({ block: "center", behavior: "instant" });
+  const box = found.getBBox(), rings = [0, 1].map((n) => {
+    const ring = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    for (const [name, value] of Object.entries({ x: box.x, y: box.y, width: box.width, height: box.height, rx: 8 }))
+      ring.setAttribute(name, value);
+    ring.setAttribute("class", "e-ripple");
+    ring.style.cssText = `--sx:${(box.width + 56) / box.width};--sy:${(box.height + 56) / box.height};--n:${n}`;
+    found.parentNode.append(ring);
+    return ring;
+  });
+  found.classList.add("is-found");
+  setTimeout(() => { for (const ring of rings) ring.remove(); found.classList.remove("is-found"); }, calm ? 3000 : 5600);
 }
 
 function navigate(id, step = 0) {
@@ -356,7 +392,7 @@ function home() {
         ${[
           ["Watch", "Step through a figure or a film of one run."],
           ["Keep the idea", "Each lesson leaves one idea, stated in a sentence or two."],
-          ["Go deeper", "Read the reference, or run the lesson's example."],
+          ["Go deeper", "Run the example, or read how other agents handle the same thing."],
         ]
           .map(([name, detail], i) => html`<li><b>${i + 1}</b><strong>${name}</strong><span>${detail}</span></li>`)
           .join("")}
@@ -409,7 +445,7 @@ function home() {
                       <div class="path-row-copy">
                         <h4>${escape(lesson.title)}${lesson.path === "deep-dive"
                           ? '<abbr class="lesson-optional" title="Optional deep dive">*</abbr>' : ""}</h4>
-                        <p>${escape(lesson.summary)}</p>
+                        <p>${emphasis(lesson.summary)}</p>
                         ${lesson.path === "introduction" ? '<span class="path-tier">Introduction</span>' : ""}
                       </div>
                       <span class="path-duration">~${lesson.minutes} min</span>${icon("arrow", "path-arrow")}</a
@@ -477,6 +513,38 @@ function predictionPanel(lesson) {
     </div>`;
 }
 
+// What to go on to after a lesson: its chapter, code and example in this book, then pages from elsewhere.
+function goDeeper(lesson) {
+  // The example's file, from the command that runs it.
+  const example = `examples/${lesson.example.match(/examples\.(\w+)/)[1]}.py`;
+  return html`<section class="lesson-more" aria-labelledby="lesson-more-title">
+      <h2 id="lesson-more-title">Go deeper</h2>
+      <div class="more-grid">
+        <div>
+          <h3>In this book</h3>
+          <ul class="more-list">
+            ${moreEntry(lesson.doc, lesson.referenceLabel.split(" · ").slice(1).join(" · "), "The full chapter")}
+            ${moreEntry(linkSource(lesson.source), lesson.source, "The code behind this lesson")}
+            ${moreEntry(
+              linkSource(example),
+              example,
+              `<code>${escape(lesson.example)}</code>${["request", "messages"].includes(lesson.id) ? " · needs an API key" : ""}`,
+            )}
+          </ul>
+        </div>
+        <div>
+          <h3>${escape(lesson.readingTitle || "In other agents")}</h3>
+          <ul class="more-list">
+            ${lesson.reading.map((item) => moreEntry(item.href, item.title, escape(item.note), item.source)).join("")}
+          </ul>
+        </div>
+      </div>
+      ${lesson.resources ? html`<details class="lesson-run-trace">
+        <summary>Run trace</summary><div></div>
+      </details>` : ""}
+    </section>`;
+}
+
 function lessonPage(lesson) {
   const s = state(lesson.id);
   const number = lessonNumber(coursePages(), lesson);
@@ -489,13 +557,13 @@ function lessonPage(lesson) {
     .join('<span aria-hidden="true">, </span>');
   return html`<main id="main" class="main lesson-main" tabindex="-1">
     <header class="lesson-heading">
-      <nav class="lesson-crumbs" aria-label="Breadcrumb">
+      <div class="lesson-top"><nav class="lesson-crumbs" aria-label="Breadcrumb">
         <a href="#/">Learning path</a><span
           >${icon("chevron")}Stage ${curriculum.groups.indexOf(group) + 1} · ${escape(group.label)}</span
         ><span aria-current="page">${icon("chevron")}Lesson ${number}</span>
-      </nav>
-      <h1>${escape(lesson.title)}</h1>
-      <p class="lesson-summary">${escape(lesson.summary)}</p>
+      </nav>${partLink(lessonPart(lesson))}</div>
+      <div class="lesson-title"><h1>${escape(lesson.title)}</h1>
+        <p class="lesson-summary">${emphasis(lesson.summary.replace(/\.$/, ""))}</p></div>
       <p class="lesson-meta">
         <span>${lesson.path === "core" ? "Core route" : "Optional deep dive"}</span
         ><span>${icon("clock")} ~${lesson.minutes} min</span
@@ -506,7 +574,7 @@ function lessonPage(lesson) {
           : ""}
       </p>
     </header>
-    ${hasFilm(lesson.id)
+    ${hasFilm(lesson.id) || hasFlow(lesson.id)
       ? filmBody(lesson, s)
       : html`<nav class="step-nav" aria-label="Lesson steps">
       ${steps
@@ -552,22 +620,7 @@ function lessonPage(lesson) {
           : ""}
         ${route.step === 2
           ? html`<div id="story-picture">${lessonPicture(lesson, "story")}</div>
-              <div class="takeaway">
-                <h2>The idea to keep</h2>
-                <p>${emphasis(lesson.takeaway)}</p>
-              </div>
-              <div class="concepts">
-                ${lesson.concepts
-                  .map(
-                    (concept) =>
-                      html`<section>
-                        <h3>${escape(concept.title)}</h3>
-                        <p>${emphasis(concept.text)}</p>
-${conceptRows(concept.rows)}
-                      </section>`,
-                  )
-                  .join("")}
-              </div>
+              ${ideaToKeep(lesson)}
               <div class="code-card">
                 <div class="code-heading">
                   <span>A simplified sketch of the core idea</span
@@ -584,7 +637,7 @@ ${conceptRows(concept.rows)}
               </div>`
           : ""}
         ${route.step === 3
-          ? html`${lesson.debug ? debugView(lesson, s.picks, false, s.assembly) : ""}${checkComplete(lesson, s)
+          ? html`${lesson.debug ? debugView(lesson, s.picks, false, s.assembly, s.cards) : ""}${checkComplete(lesson, s)
               ? completion(lesson)
               : lesson.debug
                 ? ""
@@ -592,34 +645,7 @@ ${conceptRows(concept.rows)}
           : ""}
       </div>
     </div>`}
-    <section class="lesson-more" aria-labelledby="lesson-more-title">
-      <h2 id="lesson-more-title">Go deeper</h2>
-      <div class="more-grid">
-        <div class="more-item">
-          <h3>The reference</h3>
-          <p>${escape(lesson.referenceLabel)}, in the order the runtime was built.</p>
-          <div class="more-links">
-            <a href="${lesson.doc}">Read the reference ${icon("arrow")}</a
-            ><a href="${linkSource(lesson.source)}">Follow the Python ${icon("arrow")}</a>
-          </div>
-        </div>
-        <div class="more-item">
-          <h3>Run example ${number}</h3>
-          <p>
-            ${lesson.id === "messages"
-              ? "This introductory example needs a configured model API key."
-              : "From the repository root. The offline example needs no API key."}
-          </p>
-          <code>${escape(lesson.example)}</code>
-          <div class="more-links"><a href="reference.html#quickstart">Setup instructions ${icon("arrow")}</a></div>
-        </div>
-        <div class="more-item">
-          <h3>Your report assistant</h3>
-          <p>${escape(lesson.project)}</p>
-          <div class="more-links"><a href="docs/learning-path.html">The eight-stage project ${icon("arrow")}</a></div>
-        </div>
-      </div>
-    </section>
+    ${goDeeper(lesson)}
     <footer class="page-footer">
       <a href="#/">All questions</a>${next
         ? html`<a class="footer-next" href="#/lesson/${next.id}/0"
@@ -633,7 +659,33 @@ ${conceptRows(concept.rows)}
   </main>`;
 }
 
-// A lesson with a film is one page: the film, the idea it shows, then a check.
+// The mark of each source a lesson links to; the files are logo-<name>.svg.
+const LOGO = {
+  "Claude Code": "claude",
+  "Claude Agent SDK": "claude",
+  Codex: "openai",
+  "Claude API": "claude",
+  "OpenAI API": "openai",
+  Pi: "pi",
+  "DeepSeek Harness": "deepseek",
+  OpenCode: "opencode",
+  LangChain: "langchain",
+  "LangChain Deep Agents": "langchain",
+  LangGraph: "langgraph",
+};
+
+// One thing to go on to: its title is the link, and one line under it says what it is. A page from another agent
+// starts with that agent's mark.
+const moreEntry = (href, title, note, source = "") =>
+  html`<li>
+    <a href="${escape(href)}" ${source ? 'rel="noopener"' : ""}
+      >${source ? `<i class="more-logo logo-${LOGO[source]}" aria-hidden="true"></i>` : ""}${escape(title)}
+      ${icon(source ? "external" : "arrow")}</a
+    ><span>${note}</span>
+  </li>`;
+
+// A lesson with a film is one page: the film, or the figure that takes its place, the idea it shows, then a
+// review if it has one.
 // A concept may list rows drawn like a film's: an actor's chip, then a line of text. `aside` marks a row that
 // is not a message, as it does in a film.
 const conceptRows = (rows) =>
@@ -650,12 +702,33 @@ const conceptRows = (rows) =>
       </ul>`
     : "";
 
+// A lesson whose figure is about a word that nothing before it defines opens on its idea: the same paragraph, with
+// no heading, above the figure. Under the figure only its notes are left.
+const opensOnIdea = (lesson) => lesson.opens === "idea";
+const openingIdea = (lesson) =>
+  opensOnIdea(lesson) ? html`<p class="keep-idea is-opening">${emphasis(lesson.takeaway)}</p>` : "";
+
+// Both lesson forms use the same heading, reading paragraph and definition rows. `opened` says the page has
+// already shown the idea above its figure.
+function ideaToKeep(lesson, opened = false) {
+  const notes = lesson.concepts.length ? html`<dl class="keep-notes">${lesson.concepts.map(concept => html`<div>
+      <dt>${escape(concept.title)}</dt><dd>${emphasis(concept.text)}${conceptRows(concept.rows)}</dd>
+    </div>`).join("")}</dl>` : "";
+  if (opened) return notes ? html`<section class="keep is-notes" aria-label="Notes">${notes}</section>` : "";
+  return html`<section class="keep" aria-labelledby="keep-title">
+    <h2 id="keep-title">The idea to keep</h2>
+    <p class="keep-idea">${emphasis(lesson.takeaway)}</p>
+    ${notes}
+  </section>`;
+}
+
 // A lesson without a check asks nothing at its end: the reader marks it complete.
 const finishButton = (lesson) =>
   html`<button class="button primary" data-action="finish">Mark this lesson complete ${icon("check")}</button>`;
 
 function checkComplete(lesson, s) {
   if (!lesson.debug) return progress.completed.includes(lesson.id);
+  if (lesson.debug.type === "cards") return Boolean(s.cards) && cardsComplete(lesson.debug, s.cards);
   return lesson.debug.type === "assemble"
     ? assemblyComplete(lesson.debug, s.assembly)
     : s.picks.includes(lesson.debug.answer);
@@ -665,29 +738,26 @@ function filmBody(lesson, s) {
   const found = checkComplete(lesson, s);
   return html`<div class="lesson-body film-body">
     <div class="lesson-primary">
-      ${lesson.id === "tools" ? toolsWalkthroughMarkup() : lesson.id === "stream" ? streamReplayMarkup() : playerMarkup(lesson.id)}
-      <div class="takeaway">
-        <h2>The idea to keep</h2>
-        <p>${emphasis(lesson.takeaway)}</p>
-      </div>
-      ${lesson.concepts.length
-        ? html`<div class="concepts">
-            ${lesson.concepts
-              .map(
-                (concept) =>
-                  html`<section>
-                    <h3>${escape(concept.title)}</h3>
-                    <p>${emphasis(concept.text)}</p>
-${conceptRows(concept.rows)}
-                  </section>`,
-              )
-              .join("")}
-          </div>`
-        : ""}
+      ${openingIdea(lesson)}${leadIn(lesson.id, "before")}
+      ${lesson.id === "tools"
+        ? toolsWalkthroughMarkup()
+        : lesson.id === "stream"
+          ? streamReplayMarkup()
+          : lesson.id === "output"
+            ? structuredOutputMarkup()
+            : lesson.resources
+              ? lessonResourcesMarkup(lesson)
+              : hasTimeAxis(lesson.id)
+                ? timeAxisMarkup()
+                : hasFlow(lesson.id)
+                  ? flowMarkup(lesson.id)
+                  : playerMarkup(lesson.id)}
+      ${leadIn(lesson.id, "after")}
+      ${lesson.id === "output" ? "" : ideaToKeep(lesson, opensOnIdea(lesson))}
       ${lesson.debug
         ? html`<section class="film-check" aria-label="Check yourself">
             <h2>Check yourself</h2>
-            ${debugView(lesson, s.picks, true, s.assembly)}${found ? completion(lesson) : ""}
+            ${debugView(lesson, s.picks, true, s.assembly, s.cards)}${found ? completion(lesson) : ""}
           </section>`
         : html`<section class="film-check" aria-label="Finish the lesson">
             ${found ? completion(lesson) : finishButton(lesson)}
@@ -699,7 +769,6 @@ ${conceptRows(concept.rows)}
 function completion(lesson) {
   const next = nextLesson(lessons, lesson, progress.path);
   const group = curriculum.groups.find((item) => item.id === lesson.group);
-  const shown = state(lesson.id).recallShown;
   return html`<section class="completion-card" aria-label="Question complete">
       <span class="completion-symbol">${icon("check")}</span>
       <div>
@@ -726,27 +795,7 @@ function completion(lesson) {
             : ""}
         </div>
       </div>
-    </section>
-    ${lesson.recall ? html`<section class="recall-card">
-      <h3>${escape(lesson.recall.prompt)}</h3>
-      <label for="recall-note">Optional: a few words in your own voice</label
-      ><textarea id="recall-note" rows="3" placeholder="Try explaining it to a teammate. What matters most?">
-${escape(progress.notes?.[lesson.id] || "")}</textarea
-      >
-      <div class="recall-actions">
-        <span>Your note stays on this device. No AI grading.</span
-        ><button class="button secondary" data-action="recall">Compare key ideas ${icon("arrow")}</button>
-      </div>
-      ${shown
-        ? html`<div class="recall-rubric">
-            <strong>Does your explanation cover these ideas?</strong>
-            <ul>
-              ${lesson.recall.rubric.map((idea) => html`<li>${escape(idea)}</li>`).join("")}
-            </ul>
-            <p>Different words are welcome. Look for the reasoning, rather than an exact phrase.</p>
-          </div>`
-        : ""}
-    </section>` : ""}`;
+    </section>`;
 }
 
 function toggle(key, title, detail, checked, disabled = false) {
@@ -912,25 +961,6 @@ function controls(lesson) {
           ["none", "No session"],
         ],
         p.session,
-      );
-    case "resume":
-      return (
-        select(
-          "backend",
-          "Session backend",
-          [
-            ["sqlite", "SQLite · commit each complete batch"],
-            ["json", "JSON · explicit snapshots"],
-          ],
-          p.backend,
-        ) +
-        toggle(
-          "save",
-          "Call save() before the crash",
-          "Needed for a durable JSON snapshot",
-          p.save,
-          p.backend === "sqlite",
-        )
       );
     case "compaction":
       return (
@@ -1253,6 +1283,8 @@ function render(focus = true) {
   releaseTools = null;
   releaseStream?.();
   releaseStream = null;
+  releaseWalk?.();
+  releaseWalk = null;
   releaseRequest?.();
   releaseRequest = null;
   if (searchDialog.open) searchDialog.close();
@@ -1295,6 +1327,10 @@ function render(focus = true) {
   });
   else if (route.id === "tools") releaseTools = mountToolsWalkthrough(app);
   else if (route.id === "stream") releaseStream = mountStreamReplay(app);
+  else if (route.id === "output") releaseWalk = mountStructuredOutput(app);
+  else if (app.querySelector(".lesson-resources")) releaseWalk = mountLessonResources(app, route.id);
+  else if (hasTimeAxis(route.id)) releaseWalk = mountTimeAxis(app);
+  else if (hasFlow(route.id)) releaseWalk = mountFlow(app, route.id);
   else mountPlayer(app);
   if (route.id === "request") document.querySelector("#request-completed").hidden = !progress.introDone;
   keepNavPlace(navTop);
@@ -1302,6 +1338,8 @@ function render(focus = true) {
     // Within a question the tabs stay where the reader left them. A new question starts at the top.
     window.scrollTo({ top: route.id && route.id === previous ? Math.min(pageTop, tabsPinAt()) : 0, behavior: "instant" });
     document.querySelector("#main")?.focus({ preventScroll: true });
+    // A link from a lesson's part lands on that part, not at the top of the home page.
+    if (!route.id && route.part) showPart(route.part);
   }
 }
 
@@ -1397,7 +1435,7 @@ function runLab(stepped = false) {
 
 function search(query = "") {
   const matched = coursePages().filter((lesson) =>
-    `${lesson.title} ${lesson.summary} ${lesson.short} ${plain(lesson.takeaway)}`
+    `${lesson.title} ${plain(lesson.summary)} ${lesson.short} ${plain(lesson.takeaway)}`
       .toLowerCase()
       .includes(query.toLowerCase().trim()),
   );
@@ -1408,7 +1446,7 @@ function search(query = "") {
           .map(
             (lesson) =>
               html`<a href="#/lesson/${lesson.id}/0" data-action="search-result"
-                ><span>${escape(lesson.title)}<small>${escape(lesson.short)}</small></span
+                ><span>${escape(lesson.title)}<small>${emphasis(lesson.summary)}</small></span
                 >${icon("arrow")}</a
               >`,
           )
@@ -1596,6 +1634,37 @@ document.addEventListener("click", async (event) => {
         document.querySelector('.request-followup button:not(:disabled)') ||
         document.querySelector('.completion-actions a');
       target?.focus({ preventScroll: true });
+    } else if (["cards-place", "cards-move", "cards-check"].includes(action)) {
+      const d = lesson.debug;
+      const c = (s.cards ||= cardsStart(d));
+      if (action === "cards-place") {
+        c.place[button.dataset.card] = button.dataset.group;
+        c.checked = false;
+      } else if (action === "cards-move") {
+        const from = c.order.indexOf(button.dataset.card);
+        const to = from + Number(button.dataset.dir);
+        [c.order[from], c.order[to]] = [c.order[to], c.order[from]];
+        c.checked = false;
+      } else {
+        c.checked = true;
+        if (!cardsResult(d, c).correct) c.mistake = true;
+      }
+      if (cardsComplete(d, c) && !progress.completed.includes(lesson.id)) {
+        progress.completed.push(lesson.id);
+        progress.firstTry[lesson.id] = !c.mistake;
+        persist();
+      }
+      const scroll = window.scrollY;
+      render(false);
+      window.scrollTo(0, scroll);
+      // A moved card keeps the focus on the button that moved it, wherever the card now stands.
+      const focus = action === "cards-check"
+        ? '[data-action="cards-check"]'
+        : `[data-card="${button.dataset.card}"]${action === "cards-move"
+          ? `[data-dir="${button.dataset.dir}"]` : `[data-group="${button.dataset.group}"]`}`;
+      (document.querySelector(`${focus}:not(:disabled)`) ||
+        document.querySelector(`[data-card="${button.dataset.card}"]:not(:disabled)`) ||
+        document.querySelector(".completion-actions a"))?.focus({ preventScroll: true });
     } else if (action === "finish") {
       if (!progress.completed.includes(lesson.id)) {
         progress.completed.push(lesson.id);
@@ -1654,17 +1723,12 @@ document.addEventListener("click", async (event) => {
       s.checked = [];
       s.picks = [];
       s.assembly = { roles: {}, submitted: false, next: null, mistake: false };
+      s.cards = null;
       s.hint = 0;
       s.result = null;
       s.cursor = 0;
       if (route.step === 0) render(false);
       else navigate(lesson.id, 0);
-    } else if (action === "recall") {
-      s.recallShown = true;
-      const scroll = window.scrollY;
-      render(false);
-      window.scrollTo(0, scroll);
-      document.querySelector('[data-action="recall"]')?.focus({ preventScroll: true });
     } else if (action === "copy-code") {
       try {
         await navigator.clipboard.writeText(lesson.code);
@@ -1676,13 +1740,57 @@ document.addEventListener("click", async (event) => {
   }
 });
 
+// A step of an order review can be dragged. The row follows the pointer and changes places with every neighbour
+// whose middle the pointer has passed; the new order is kept when the pointer lifts. With a mouse the whole row is
+// the handle; on a touch screen only its grip is, so a swipe over the list still scrolls the page. Moving a row in
+// the list drops its pointer capture, so the drag listens on the document until it ends.
+document.addEventListener("pointerdown", (event) => {
+  const row = event.target.closest?.(".order-cards li");
+  if (!row || event.button || event.target.closest("button") || row.parentElement.hasAttribute("data-locked")) return;
+  if (event.pointerType !== "mouse" && !event.target.closest(".order-grip")) return;
+  event.preventDefault();
+  const list = row.parentElement;
+  const middle = (item) => item.getBoundingClientRect().top + item.offsetHeight / 2;
+  const held = new AbortController();
+  let from = event.clientY;
+  row.classList.add("is-dragging");
+  const move = (moved) => {
+    const top = row.offsetTop;
+    while (row.previousElementSibling && moved.clientY < middle(row.previousElementSibling)) {
+      list.insertBefore(row, row.previousElementSibling);
+    }
+    while (row.nextElementSibling && moved.clientY > middle(row.nextElementSibling)) {
+      list.insertBefore(row.nextElementSibling, row);
+    }
+    if (row.offsetTop !== top) {
+      // The row has a new place in the list: keep it under the pointer, and drop the marks of the last check.
+      from += row.offsetTop - top;
+      for (const item of list.children) item.classList.remove("is-right", "is-wrong");
+    }
+    row.style.transform = `translateY(${moved.clientY - from}px)`;
+  };
+  const drop = () => {
+    held.abort();
+    row.classList.remove("is-dragging");
+    row.style.transform = "";
+    const lesson = lessons.find((item) => item.id === route.id);
+    const cards = (state(route.id).cards ||= cardsStart(lesson.debug));
+    const order = [...list.children].map((item) => item.dataset.step);
+    if (order.join() === cards.order.join()) return;
+    cards.order = order;
+    cards.checked = false;
+    const scroll = window.scrollY;
+    render(false);
+    window.scrollTo(0, scroll);
+  };
+  document.addEventListener("pointermove", move, { signal: held.signal });
+  document.addEventListener("pointerup", drop, { signal: held.signal });
+  document.addEventListener("pointercancel", drop, { signal: held.signal });
+});
+
 document.addEventListener("input", (event) => {
   const input = event.target;
   if (input.id === "course-search") search(input.value);
-  if (route.id && input.id === "recall-note") {
-    progress.notes[route.id] = input.value;
-    persist();
-  }
   if (input.type === "range" && input.dataset.setting) {
     const output = document.querySelector(`[data-range-value="${input.dataset.setting}"]`);
     if (output) output.textContent = input.value + (input.dataset.suffix || "");
@@ -1771,6 +1879,13 @@ try {
   }
   const nextLink = requestMain.querySelector(".rq-footer a");
   nextLink.href = "#/lesson/messages/0";
+  // The chapter is the first entry under "Go deeper", which stands above the link to the next lesson.
+  nextLink.nextElementSibling?.remove();
+  nextLink.parentElement.insertAdjacentHTML("beforebegin", goDeeper(curriculum.introduction));
+  requestMain.querySelector(".rq-heading").insertAdjacentHTML("afterend", leadIn("request", "before"));
+  // The row over the title ends on the lesson's part, as on every lesson's page.
+  const crumbs = requestMain.querySelector(".lesson-crumbs");
+  crumbs.outerHTML = `<div class="lesson-top">${crumbs.outerHTML}${partLink(lessonPart(curriculum.introduction))}</div>`;
   requestMarkup = requestMain.outerHTML;
   progress.completed = progress.completed.filter((id) => lessons.some((lesson) => lesson.id === id));
   persist();

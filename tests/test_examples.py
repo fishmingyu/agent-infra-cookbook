@@ -276,13 +276,14 @@ def test_context_example_runs_a_hook_at_three_places_and_stores_none_of_its_requ
     monkeypatch.setattr("sys.argv", ["examples.12_context"])
     runpy.run_module("examples.12_context", run_name="__main__")
     guarded, plain = capsys.readouterr().out.split("hooks=[]:")
-    assert guarded.count("request: system 'You manage files. Today is Friday.'") == 2  # added again for each request
-    assert "only files under drafts/ may be written" in guarded and "wrote drafts/plan.md" in guarded
-    assert "log: ['write_file refused', 'write_file ran']" in guarded
-    assert "stored: ['user', 'assistant', 'tool', 'tool', 'assistant']" in guarded  # messages only, no date line
+    fact = "request: system 'You manage files. The user prefers short answers.'"
+    assert guarded.count(fact) == 2  # added again for each request
+    assert "API_KEY=[key masked]" in guarded and "sk-live-1234" not in guarded.split("files:")[0]  # the model never reads it
+    assert "config.env may not be written" in guarded
+    assert "stored: ['user', 'assistant', 'tool', 'tool', 'assistant']" in guarded  # messages only, not the added line
     assert "'config.env': 'API_KEY=sk-live-1234'" in guarded  # the refused write did not run
-    assert plain.count("request: system 'You manage files.'") == 2 and "Friday" not in plain.split("files:")[0]
-    assert "wrote config.env | wrote drafts/plan.md" in plain and "'config.env': 'API_KEY='" in plain
+    assert plain.count("request: system 'You manage files.'") == 2 and "short answers" not in plain
+    assert "API_KEY=sk-live-1234 | wrote config.env" in plain and "'config.env': 'API_KEY='" in plain
 
 
 def test_output_example_sends_back_answers_until_one_matches(monkeypatch, capsys):

@@ -17,7 +17,6 @@ import { film as planningFilm } from "./film-planning.mjs";
 import { film as programFilm } from "./film-program.mjs";
 import { film as asyncFilm } from "./film-async.mjs";
 import { film as sessionsFilm } from "./film-sessions.mjs";
-import { film as resumeFilm } from "./film-resume.mjs";
 import { film as safetyFilm } from "./film-safety.mjs";
 import { film as capabilitiesFilm } from "./film-capabilities.mjs";
 import { film as durableFilm } from "./film-durable.mjs";
@@ -48,7 +47,6 @@ export const films = Object.fromEntries(
     program: programFilm,
     async: asyncFilm,
     sessions: sessionsFilm,
-    resume: resumeFilm,
     safety: safetyFilm,
     capabilities: capabilitiesFilm,
     durable: durableFilm,

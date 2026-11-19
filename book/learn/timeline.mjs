@@ -1,0 +1,85 @@
+// Shared timeline for authored lesson frames. A lesson chooses its own reading pace.
+const escape = value => String(value).replace(/[&<>"']/g,
+  char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+
+export function timelinePlan(stages, { frameMs = 900 } = {}) {
+  const offsets = stages.map((_, index) => stages.slice(0, index).reduce((sum, stage) => sum + stage.frames, 0));
+  return { stages, offsets, end: offsets.at(-1) + stages.at(-1).frames - 1, frameMs };
+}
+
+export function timelineFrame(plan, position) {
+  const index = Math.max(0, Math.min(plan.end, position));
+  const stage = plan.offsets.findLastIndex(offset => offset <= index);
+  return { stage, frame: index - plan.offsets[stage] };
+}
+
+// Each stage occupies the same track length, regardless of how many frames it contains.
+export function timelinePosition(plan, position) {
+  if (plan.end === 0) return 0;
+  if (position >= plan.end) return plan.stages.length * 100;
+  const { stage, frame } = timelineFrame(plan, position);
+  const intervals = plan.stages[stage].frames - (stage === plan.stages.length - 1 ? 1 : 0);
+  return (stage + frame / Math.max(1, intervals)) * 100;
+}
+
+export function timelineSeek(plan, value) {
+  const total = plan.stages.length;
+  if (value >= total * 100) return plan.end;
+  const progress = Math.max(0, value) / 100;
+  const stage = Math.floor(progress);
+  const frames = plan.stages[stage].frames;
+  const intervals = frames - (stage === total - 1 ? 1 : 0);
+  return plan.offsets[stage] + Math.min(frames - 1, Math.round((progress - stage) * intervals));
+}
+
+const stepIcon = next => `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="${next ? "M12 3v10M4 4l4 4-4 4" : "M4 3v10M12 4 8 8l4 4"}"/></svg>`;
+
+export function timelineMarkup(plan, currentStage = 0) {
+  return `<footer class="tw-controls flow-timeline">
+    <div class="flow-transport">
+      <button type="button" class="button" data-tw="frame-back" aria-label="Previous frame"
+        title="Previous frame">${stepIcon(false)}</button>
+      <button type="button" class="button primary" data-tw="play">Play</button>
+      <button type="button" class="button" data-tw="frame-next" aria-label="Next frame"
+        title="Next frame">${stepIcon(true)}</button>
+    </div>
+    <div class="flow-scrubber">
+      <svg class="flow-timeline-guides" aria-hidden="true">${plan.stages.map((_, index) =>
+        `<path data-time-guide="${index}"/>`).join("")}</svg>
+      <div class="flow-track"><input type="range" min="0" max="${plan.stages.length * 100}" value="0" step="any"
+        aria-label="Playback position"/>
+        <div class="flow-marker-rail" aria-hidden="true">${plan.stages.map((_, index) =>
+          `<span class="flow-time-mark" data-time-mark="${index}" style="--at:${index / plan.stages.length * 100}%"></span>`).join("")}</div>
+      </div>
+      <div class="flow-checkpoints" style="--tw-count:${plan.stages.length}">${plan.stages.map((stage, index) =>
+        `<button type="button" data-tw-stage="${index}" aria-current="${index === currentStage ? "step" : "false"}"
+          style="--point:${index / plan.stages.length}"><b>${index + 1}</b><strong>${escape(stage.name)}</strong>
+        </button>`).join("")}</div>
+    </div>
+  </footer>`;
+}
+
+// Stage labels sit directly below their marks; guides connect the dot to its numbered label.
+export function mountTimelineGuides(root) {
+  const panel = root.querySelector(".flow-scrubber");
+  const svg = panel.querySelector(".flow-timeline-guides");
+  const marks = [...panel.querySelectorAll("[data-time-mark]")];
+  const numbers = [...panel.querySelectorAll("[data-tw-stage] > b")];
+  function draw() {
+    const bounds = panel.getBoundingClientRect();
+    svg.setAttribute("viewBox", `0 0 ${bounds.width} ${bounds.height}`);
+    marks.forEach((mark, index) => {
+      const from = mark.getBoundingClientRect(), to = numbers[index].getBoundingClientRect();
+      const x1 = from.left + from.width / 2 - bounds.left, y1 = from.bottom - bounds.top;
+      const x2 = to.left + to.width / 2 - bounds.left, y2 = to.top - bounds.top;
+      svg.querySelector(`[data-time-guide="${index}"]`).setAttribute("d",
+        `M${x1} ${y1}L${x2} ${y2}`);
+    });
+  }
+  draw();
+  const resize = new ResizeObserver(draw);
+  resize.observe(panel);
+  return () => resize.disconnect();
+}

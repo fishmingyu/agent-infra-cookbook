@@ -142,10 +142,16 @@ self-hosted so a line has the same width on every machine. Monospace is for code
 decoration. Sizes are the seven steps above, fixed per role rather than scaled with the viewport. Headings are 600;
 weight never signals state.
 
+A figure or a film is set in two weights and, under its `--text-lg` title, two sizes. 600 names a block: a title, a
+part, a panel's label, the event being explained. Everything that is read is 400. `--text-xs` is for rows, labels and
+data, `--text-sm` for sentences and controls. A setting's name and its choices, a bar's name, a count and what an empty
+panel says are labels, set in the sans; monospace is kept for code, message content, field names, paths and sizes.
+
 ## Layout
 
-A fixed header and sidebar, then one column. Running text stops at `--measure` (66ch, about 75 characters); figures and
-code may use the full width. Nothing that a reader moves between should change the box it sits in.
+A fixed header and sidebar, then one column. In the reference, running text stops at `--measure` (66ch, about 75
+characters). On a lesson page a sentence stands over a figure and runs the figure's width: cut short at the measure,
+its second line reads as an indent. Figures and code may use the full width. Nothing that a reader moves between should change the box it sits in.
 
 The **Talk to an LLM** introduction is the first item in the course directory,
 inside the existing course shell. Its form leads with message input and request
@@ -206,6 +212,66 @@ in the configuration column. Status uses text as well as semantic colour.
   done. An asterisk after the name marks a deep dive, as in the sidebar.
 - **Panels:** an experiment is one outlined panel, with its sections divided by rules. Never an outlined card inside it.
 - **Films:** a lesson's run, played event by event in one box. See "Films" below.
+- **Walkthroughs and flow figures:** a few numbered stages in one outlined panel, and no setting to choose. The
+  Tools walkthrough shows two panes per stage, with Previous, Play and Next under them. Its first stage shows no
+  code: Tools with a card for each tool (its name, what it is for, its parameters, each in a box of its own colour,
+  the same box that surrounds the lines of the definition beside it that say it) over the actual functions, each
+  a Python mark and a name under the card it is registered as, beside the definition of one. A stage with no line
+  over or under its panes gives that room to the panes, so the controls stay where they are. A flow figure whose
+  stages follow one another plays on the shared timeline: Play runs every stage to the end, the stages are numbered
+  marks on the track, and one line beside the figure's title says what is happening now. A figure whose stages
+  stand side by side, as the three places of a hook do, has a tab for each instead, with its name and what is
+  done there; a tab plays alone, nothing leads from one to the next, and no place is numbered. A flow figure shows
+  parts of the runtime, the lines between them and the things that travel those lines, on a stage of fixed size:
+  a message is its role chip and a bar, a tool call is a pill. A part of the runtime has its mark and the colour
+  of its class on the home map; a part the map does not draw may take a class's colour, without a mark, and a
+  system outside the runtime is `sunken`. The lesson's part has its class's full colour for its outline and a
+  deeper ground at the moment it acts, and a thing it stops turns `danger`. No line is drawn across the lesson's
+  part: a line stops at one edge and goes on from the other, and the part carries no numbers. The part is wide
+  enough to hold the thing it handles, which stops inside it and never over its name. A line's name stands on the
+  line, above its left end, never inside a part; a gap a thing waits in is wide enough for the name and the thing
+  side by side. A thing a part holds is drawn inside that part: what has arrived is never left on the line it
+  came by. A part that hangs on another stands close beside it, with a gap between them, and parts of one rank are one width. Lanes to
+  one part are 64 apart, a thing waiting between two parts clears both, and what a part adds to a thing is `ok`. Where a lesson is about which of several places a piece of text is in, the figure is
+  those places side by side with no lines at all: the same piece moves, or a copy of it does while the original
+  stays, as in Retrieval and Tool search. A flow figure names parts and shows payloads, with no code and no sentences in it. A part a stage
+  does without is dashed and faded. Where size is the subject, messages are a bar drawn to scale in the role
+  colours, with a name on a segment that has room for one and under it otherwise.
+  Play is the figure's primary action. Figures refit when their available width changes, and reduced motion
+  removes their transitions. Messages hidden in a frame are also hidden from assistive technology.
+  A stage's name is a short action or topic. The line that says what is happening is one sentence with its own
+  subject, named as the figure names its parts.
+- **Still sections:** a lesson says what its figure needs before the figure moves. A section is a heading (`lg`)
+  with one line beside it (`sm`, `muted`), a sentence or two of reading text that marks the new word, and a still
+  figure in an outlined panel as wide as the lesson's figure. Inside that panel only a part of the runtime keeps
+  an outline: a bar's window, a card, a chip and a row are fills. A still figure uses the flow figures' marks, class
+  colours and message rows: a request to scale against its window, a few parts and the arrows between them, a file
+  as text, a table that sets things side by side. A picture of a few parts is a small figure, in a frame as wide
+  as the parts and no wider. Three or more parts stand as a block, in rows and columns, and not strung along one
+  line; they are one width, and the block is laid out to look well, not to copy where the home map puts them.
+  Between two parts, the arrow there carries its name on its outer side and the arrow back on the other. Two
+  pictures to set against each other stand side by side, each in a frame of its own under a short name. Requests set one under another share one scale, so the window stands at the
+  same place in every row and a request too large for it runs past its end. A section has a still figure only when
+  the figure shows something its sentence and the lesson's figure do not, and a sentence only when it says
+  something the heading, the line beside it and the picture do not: two sentences at most, and often none. An
+  arrow in a picture of parts carries a word or two; what travels and why is the lesson's figure's to show. A section after the figure says what the
+  figure leaves out, with or without a figure. No section narrates the animation.
+- **Lesson pages:** every lesson page has one scale. The title is `2xl`; the line that says what the lesson is
+  about stands beside it on the title's line, `body` and `muted`, without a full stop, and goes under the title
+  only where the column is too narrow. A section heading is `lg`, reading text `body`. Whatever a lesson opens with stands 24 under its
+  heading.
+- **The time axis:** where time is the subject, as in Updates & expiry, the axis is real time and the reader moves
+  "now": a column for each day, a row for each key, a save as a bar from the day it is made to the day something
+  ends it, and under it what a search finds on that day and why. It has no Play.
+- **The idea to keep:** a section heading (`lg`), the idea as one paragraph of reading text, then its notes as
+  rows of two columns: a short name (`sm`, 600) and one line beside it (`sm`, `muted`), with a rule and the same
+  padding above and below every row. Both lesson forms use the same renderer. Role examples inside a
+  note inherit its small text size; links keep the book's accent and underline. Notes are never stacked paragraphs.
+  A lesson marked `"opens": "idea"` shows that paragraph above its figure, with no heading, and only the notes
+  under the figure: Hooks does, since nothing before its figure says what a hook is.
+- **Go deeper:** two lists, "In this book" and "In other agents". An entry is a linked title (`body`, 600) and one
+  line under it (`sm`, `muted`). A page from another agent starts with that agent's mark, drawn in the text colour.
+  The first lesson has the same section under its workbench; its second list is "From model providers".
 - **The home map:** the one figure that colours its parts. A colour says what a part does in a run, and the key
   under the map names the four: the loop and more loops (Loop in `accent-pale` with an `accent` outline,
   Multi-Agent in a paler `actor-model`), the conversation's data (`actor-session`: Context, Session, Memory), the
@@ -222,7 +288,8 @@ in the configuration column. Status uses text as well as semantic colour.
 ## Films
 
 A film shows one run as it happens, so a reader sees the mechanism instead of reading about it. It is the first thing
-under a question's title, and a lesson that has one is a single page: the film, the idea to keep, then a check.
+under a question's title, and a lesson that has one is a single page: the film, the idea to keep and the button that marks it complete. Where a lesson is about what one part does to what passes it, a flow figure
+takes the film's place.
 
 - **One fixed box.** The player has one height per film, so playing, stepping, changing a setting or clicking an event
   never moves the page. The log scrolls inside it; on a phone the log and the panel each keep a fixed height.
@@ -239,8 +306,11 @@ under a question's title, and a lesson that has one is a single page: the film, 
 - **Code that fits.** A film's code line has at most 52 characters. On a wide screen the log is a little wider than
   the panel. Below 1464px the two share the width, so the longest line fits without scrolling sideways down to a
   1356px window. The code keeps one size: on a narrower window a long line scrolls sideways inside the panel.
+- **A lean head.** Message history has a head of one line: the film's title, what to try beside it, and the
+  setting at the right. It shows no count and no hint, and each of its bars carries its name at the left, at reading
+  size, with no total. A film takes this form with `lean`.
 - **One setting.** A film exposes the one condition the lesson is about, as a segmented control. Changing it plays the
-  run again. A film whose lesson compares nothing has no control. System prompt keeps the corresponding phase and step so its two rules can be compared in place.
+  run again. A film whose lesson compares nothing has no control: System Prompt sets one rule once and plays two turns under it, since replacing a system prompt in the middle of a conversation is not what an app usually does.
 - **Motion.** A new row fades in and a bar part grows or shrinks to its new width. A replaced bar label fades in
   at the same position. Nothing animates with reduced motion.
 
@@ -254,9 +324,7 @@ contracts by the `tests/book_films_*.test.mjs` suites; `book/learn/player.mjs` o
 threshold line (`thresholdLabel`), say its own total (`total`) when a sum would mean nothing, and show only for the
 settings it describes (`when`); the player's height does not change when a bar hides.
 
-The System prompt check asks readers to assemble a request from instruction and user-message cards,
-then add the next question while keeping the system prompt and history. Its completion has no recall
-card. Completion cards retain status and navigation without repeating the takeaway above the check.
+Completion cards retain status and navigation without repeating the takeaway above the check.
 
 Tools uses a four-stage walkthrough: define the tool, send the request, receive a call and return the result.
 Its paired panes separate Python handlers from descriptions and messages. It keeps Lab Sans and Lab Mono;
@@ -283,7 +351,7 @@ SVG fallbacks, instead of its former Inter/system stack.
 
 ## Do's and Don'ts
 
-- Do let a heading state the point in sentence case.
+- Do let a heading state the point in sentence case. A figure's title is the exception: it is set in title case.
 - Don't put a tiny tracked or uppercase label above a heading. Delete it, or make it the heading.
 - Don't number sections unless the order is information the reader needs.
 - Don't use a serif display face, italic accent words, gradient text, glass or blur, or a cream ground.
@@ -291,3 +359,92 @@ SVG fallbacks, instead of its former Inter/system stack.
 - Don't use a Unicode glyph or emoji as an icon. Use a drawn icon, or plain words.
 - Don't lift a control on hover or fade content in by moving it.
 - Don't define a colour outside `tokens.css`. Figure scripts only repeat the light values as export fallbacks.
+
+The Sessions figure names its parts as the home map does: Loop, Model Client, Tools, Context
+and Session, each with its mark and the colour of its class. Code identifiers, database backends, filenames and
+write counters do not belong in the figure. Report appears as a file entry inside File System.
+Implementation details remain in the source and reference links.
+
+The Sessions overview places Loop in the middle, Model Client above, Tools and the external File System
+on the left, and Context and Session on the right. Dashed magnification lines connect
+the two right-hand modules to their detail panels; detail Context sits slightly higher than its overview
+module. There is no App enclosure or separate heading above either half. Opposing paths have equal
+spacing within each pair. Inactive data links are gray and unlabeled; active links are solid blue and
+thicker. Do not use dashed highlights or moving dashes for data flow. Center the Session cylinder's label
+inside its body. File System is a compact gray resource region with a plain heading and a document row that appears only
+when the tool writes Report. It has no folder silhouette or magnifier icons.
+
+During playback, each active data lane draws a solid blue line progressively over its fine gray rail.
+One arrowhead stays attached to the growing line's leading tip; the rail's endpoint marker is removed
+while active. A shared progress value drives line length and tip position, following Motion's path-drawing
+pattern (https://motion.dev/examples/react-motion-path), with no animation dependency. The draw runs once
+per activation at the lesson's frame interval and holds at its destination. Pausing, leaving the viewport
+or hiding the tab freezes progress. Manual seeking and reduced motion show the complete line with one
+arrow at its end.
+
+The right view has equal Context and Session panels with 32px rows on a 36px
+pitch. Model Client and Tools messages appear in labeled source rows above Context.
+The completed call/result pair moves into Context first and settles before any
+copy is created. Saving copies those exact Context rows to Session; the copy's
+initial coordinates equal its source coordinates. Final replies follow the same
+source, Context, Session sequence. Resume copies Session into Context before the
+next request. New additions use the success fill, reads use the accent fill,
+and neither uses a row outline. One timeline drives matching highlights in both
+views, with uninterrupted playback, pause and seeking. Reduced motion preserves
+the step sequence without spatial transitions.
+
+Progress-bar lessons use the shared timeline template in `book/learn/timeline.mjs`.
+Each lesson supplies its frame interval; Sessions holds each frame for 1800ms,
+while the default is 900ms. Previous/next controls move one frame and pause
+playback, including across chapter boundaries. Each stage gets an equal portion of the track; frame
+counts and playback timing remain independent of that spacing. The stage's small track dot sits directly
+above its compact numbered label, joined by a vertical dashed guide. Do not repeat the number inside
+the track dot. Pointer seeking maps back to actual frames; arrow keys move one actual frame. Guides
+refit on resize. Active data paths in the diagram remain solid.
+
+### Static lesson resources
+
+Give a reader the **task and its inputs** before asking them to interpret a change. Put a new term beside a
+recognizable example on first use. Keep the material in reading order, visible without operating a player.
+
+| What the reader needs | Form |
+| --- | --- |
+| See what someone receives | Show the message, review slip or code with its actual fields. Label the sender or recipient. |
+| Compare choices or interpret a record | Give each row the same columns. Keep the inputs, units, rule and score denominator beside the values they explain. |
+| Distinguish responsibilities | Place the name and its short definition on one line or row. Group related entries with spacing and a rule. |
+| Follow a change | Use a shared clock for overlap, moving data for a handoff, or an event record for an individual run. |
+
+A wrapped explanation carries **one identifiable focus** in bold, code or a labeled value. Keep the palette and
+module marks from the home map. Use neutral surfaces for records and color the individual status that changed.
+Keep labels and values together when columns stack. In a table, the row and column headings must still identify
+the value without color.
+
+Lessons 16–24 use these resources before or after playback, wherever the reader needs them. A diagram reserves
+space for future events while keeping the actual values out of view and out of the accessibility tree. Time bars
+grow only to the current instant. Show a handoff from its source to its destination, and hold the first and last
+frames for reading. Pause freezes both motion and reading time. Manual seeking and reduced motion show the settled
+state. The optional run trace under **Go deeper** exposes the individual events and alternative conditions.
+
+In these lessons, a short cue may direct attention while an action is in flight. Show the result caption when its
+evidence can be seen, and count its reading time from that point. Keep a finished comparison on screen while the
+second case runs. On a shared time axis, equal units take equal time to play. When a new item changes a count or
+subtotal, show the updated value as that item lands.
+
+Context and Session records draw subtle 1px dividers centered exactly in the gaps between occupied
+message rows, matching the message width. Draw dividers in the same stage coordinate system as the
+messages, outside the panel's border box, and center the stroke itself so scaled border rounding cannot
+change the clearance above and below. New entries settle before their
+green fill appears. The following settled frame clears that fill over 220ms; only then do neighboring
+dividers fade in together over 180ms. Retain divider nodes across frames so repainting does not restart
+their appearance. Copies at the source are not highlighted as new arrivals; only the destination is.
+Pending source messages and duplicate copies at the same row create no extra dividers. Empty future
+rows remain unruled. Reduced motion shows these states without transitions.
+
+The Session layout comparison retains the two explored layouts. The course uses overview A.
+The overview places Context and Session on the right of Loop, with Tools and File System
+on the left; magnification guides associate each small Context/Session module with its detail panel.
+The expanded draft connects Loop directly to the detail Context and draws Session as a storage
+cylinder, with no duplicate Context/Session modules. Both omit the panel headings and App enclosure.
+File System is a compact gray external-resource region; Report is a file entry that appears only at
+the tool's write step and persists through closure and resume. View switching retains the discrete
+frame; both drafts reuse the same message order, highlights and growing single-headed data paths.

@@ -6,10 +6,6 @@ Move explicit orchestration and data reduction into bounded code while retaining
 
 Read four members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables.
 
-The browser question starts with a prediction, then lets the reader change a condition,
-inspect the authored engineering figure and debug a faulty implementation. Its values
-are illustrative. The Python example below exercises real handlers through the runtime.
-
 ## Run it offline
 
 After the [setup](../README.md#quickstart):

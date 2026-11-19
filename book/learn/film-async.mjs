@@ -171,7 +171,7 @@ function asyncFilm({ tools = "async" } = {}) {
 
 export const film = {
   title: "Decoding while the tools run",
-  subtitle: "Three reads feed a PDF, a contact list and one announcement",
+  subtitle: "Prepare **one announcement** from three files.",
   source: "agent/ext/async_tools.py",
   bars: [
     { key: "model", label: "Model: decoding or idle", capacity: 24, unit: "second" },
@@ -188,6 +188,5 @@ export const film = {
     },
   ],
   defaults: { tools: "async" },
-  intro: "Press play to watch both lanes fill, or step with the arrow keys. Click any event to inspect it.",
   build: asyncFilm,
 };

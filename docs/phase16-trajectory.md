@@ -6,10 +6,6 @@ Grade actual outcomes, retain trajectory evidence and keep resource measurements
 
 An agent returns the exact expected answer “Saved.”, but the backend has no file. Compare answer-only scoring with a grader that inspects the environment and the recorded trajectory.
 
-The browser question starts with a prediction, then lets the reader change a condition,
-inspect the authored engineering figure and debug a faulty implementation. Its values
-are illustrative. The Python example below exercises real handlers through the runtime.
-
 ## Run it offline
 
 After the [setup](../README.md#quickstart):

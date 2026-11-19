@@ -1,0 +1,411 @@
+/* What a lesson says before and after its figure, without motion: a heading with a line beside it, a sentence or
+   two, and a still figure. The figures share the flow figures' marks, class colours and message rows. */
+.lead-in { max-width: 1049px; }
+.lead-section { padding-bottom: 28px; }
+.lead-section + .lead-section, .lead-in.is-after .lead-section:first-child { padding-top: 28px; border-top: 1px solid var(--line); }
+.lead-in.is-after { margin-top: 28px; }
+.lead-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 10px; }
+.lead-heading h2 { margin: 0; font-size: var(--text-lg); font-weight: 600; line-height: 1.3; }
+.lead-heading p { margin: 0; font-size: var(--text-sm); color: var(--muted); }
+.lead-text { margin: 0; font-size: var(--text-body); line-height: 1.55; }
+.lead-text strong { font-weight: 600; color: var(--ink); }
+.lead-figure {
+  display: grid; gap: 14px; margin-top: 18px; padding: 20px 24px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface);
+}
+.lead-note {
+  margin: 14px 0 0; padding-left: 12px; border-left: 1px solid var(--line-strong);
+  font-size: var(--text-sm); line-height: 1.5; color: var(--faint);
+}
+/* A request to scale. The window is the filled track behind it; a request that passes its end turns the track red. */
+.sf-bar-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) 72px; align-items: center; gap: 16px; }
+.sf-bar-label { font: 400 var(--text-sm) / 1.3 var(--sans); color: var(--muted); }
+.sf-bar { position: relative; display: flex; height: 28px; }
+.sf-bar::before {
+  content: ""; position: absolute; inset: -5px auto -5px 0; width: var(--window);
+  border-radius: var(--radius-sm); background: var(--sunken);
+}
+.sf-bar.is-over::before { background: var(--danger-pale); }
+.sf-seg { position: relative; flex: none; height: 100%; box-shadow: inset -1px 0 var(--surface); }
+.sf-seg.is-system { background: var(--actor-runtime-fill, var(--line-strong)); }
+.sf-seg.is-user { background: var(--actor-you-fill, var(--fig-you-line)); }
+.sf-seg.is-assistant { background: var(--actor-model-fill, var(--fig-model-line)); }
+.sf-seg.is-tool, .sf-seg.is-tools { background: var(--actor-tool-fill, var(--fig-tool-line)); }
+.sf-seg.is-messages { background: var(--actor-model-fill, var(--fig-model-line)); }
+.sf-seg.is-needed { background: var(--actor-session-fill, var(--fig-store-line)); }
+.sf-seg.is-unrelated { background: color-mix(in srgb, var(--actor-session-fill, var(--fig-store-line)) 40%, var(--surface)); }
+.sf-seg.is-gap { box-shadow: none; }
+/* A picture about what a request holds, not about its limit, has no window behind it. */
+.sf-bar.is-open::before { content: none; }
+.sf-seg.is-window { border-radius: 2px; background: var(--sunken); box-shadow: none; }
+.sf-seg[data-name]::after {
+  content: attr(data-name); position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden;
+  white-space: nowrap; font: 400 var(--text-xs) / 1 var(--sans); color: var(--series-ink, var(--ink));
+}
+.sf-bar-note { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
+.sf-bar-note.is-over { font-weight: 600; color: var(--danger); }
+.sf-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; padding-left: 166px; font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
+.sf-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sf-legend .sf-seg { width: 14px; height: 10px; box-shadow: none; }
+.sf-legend .sf-seg.is-window { width: 28px; }
+/* Message rows, and two lists set beside each other with an arrow between them. */
+.sf-list { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.sf-list h4 { margin: 0 0 4px; font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink); }
+.sf-row {
+  display: flex; align-items: center; gap: 10px; min-height: 28px; padding: 4px 10px; border-radius: var(--radius-sm);
+  background: var(--sunken); font: 400 var(--text-xs) / 1.3 var(--mono); color: var(--ink);
+}
+.sf-row .player-chip, .sf-name { flex: 0 0 76px; text-align: center; }
+.sf-name { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
+.sf-row > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sf-row small { margin-left: auto; padding-left: 12px; white-space: nowrap; font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
+.sf-compare { display: grid; grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr); align-items: center; gap: 16px; }
+.sf-arrow { display: grid; justify-items: center; gap: 4px; color: var(--wire); }
+.sf-arrow small { font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); white-space: nowrap; }
+.sf-arrow svg { width: 64px; height: 10px; }
+.sf-arrow path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+/* A part of the runtime, as the flow figures draw it. */
+.sf-part {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 16px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface);
+  font: 600 var(--text-body) / 1.2 var(--sans); color: var(--ink); white-space: nowrap;
+}
+.sf-part.c-runs { border-color: var(--fig-model-line); background: var(--fig-model-pale); }
+.sf-part.c-data { border-color: var(--fig-store-line); background: var(--fig-store-pale); }
+.sf-part.c-reach { border-color: var(--fig-tool-line); background: var(--fig-tool-pale); }
+.sf-part.c-yours { border-color: var(--fig-you-line); background: var(--fig-you-pale); }
+.sf-part.c-runs .part-mark { color: var(--fig-model); }
+.sf-part.c-data .part-mark { color: var(--fig-store); }
+.sf-part.c-reach .part-mark { color: var(--fig-tool); }
+.sf-part.c-yours .part-mark { color: var(--fig-you); }
+.sf-part.is-outside { background: var(--sunken); }
+.sf-caption { margin: 0; font: 400 var(--text-sm) / 1.4 var(--sans); color: var(--muted); }
+.sf-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.sf-columns.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; }
+/* A file as text. Lines marked `listed` and `body` are the two parts of a skill. */
+.sf-doc { display: grid; gap: 2px; max-width: 520px; padding: 12px 16px; border-radius: var(--radius-sm); background: var(--sunken); }
+.sf-doc h4 { margin: 0 0 8px; font: 600 var(--text-xs) / 1.3 var(--mono); color: var(--muted); }
+.sf-doc span { min-height: 20px; padding: 1px 8px; border-radius: 2px; font: 400 var(--text-xs) / 1.5 var(--mono); color: var(--ink); }
+.sf-doc .is-listed, .sf-seg.is-listed { background: var(--accent-pale); }
+.sf-doc .is-body, .sf-seg.is-body { background: color-mix(in srgb, var(--wire) 18%, transparent); }
+.sf-doc .is-body { color: var(--muted); }
+/* What stands for the lines not shown is a note about the file, not a line of it: no ground, and the sans. */
+.sf-doc .is-more { font-family: var(--sans); color: var(--faint); }
+/* Two or more things set side by side. */
+.sf-table { width: 100%; border-collapse: collapse; font: 400 var(--text-sm) / 1.45 var(--sans); }
+.sf-table th, .sf-table td { padding: 10px 16px 10px 0; text-align: left; vertical-align: top; border-top: 1px solid var(--line); }
+.sf-table thead th { padding-top: 0; border-top: 0; font-weight: 600; color: var(--ink); }
+.sf-table tbody th { width: 150px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.sf-row.is-bad { background: var(--danger-pale); color: var(--danger); }
+.sf-row.is-warn { background: var(--warn-pale); }
+/* The time axis of Updates & expiry: a column per day, a row per key, a save as a bar from the day it is made to
+   the day something ends it, and "now" as a line across the rows. */
+.ta-body { display: grid; gap: 20px; padding: 24px; }
+.ta-grid {
+  position: relative; display: grid; grid-template-columns: 112px repeat(7, minmax(0, 1fr)); align-items: center;
+  gap: 10px 0; --col: calc((100% - 112px) / 7);
+}
+.ta-corner, .ta-day { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
+.ta-day { padding-left: 8px; border-left: 1px solid var(--line); }
+.ta-day.is-now { font-weight: 600; color: var(--accent-ink); }
+.ta-key { grid-column: 1; font: 400 var(--text-sm) / 1.3 var(--mono); color: var(--ink); }
+.ta-track { grid-column: 2 / -1; height: 40px; border-radius: var(--radius-sm); background: var(--sunken); }
+.ta-save {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 32px; margin: 0 2px;
+  padding: 0 10px; overflow: hidden; border-radius: var(--radius-sm); background: var(--fig-store-pale);
+  white-space: nowrap;
+}
+.ta-save b { overflow: hidden; text-overflow: ellipsis; font: 400 var(--text-xs) / 1.2 var(--mono); color: var(--ink); }
+.ta-save small { font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
+.ta-save.is-expired small, .ta-save.is-deleted small { color: var(--danger); }
+.ta-now {
+  position: absolute; top: 22px; bottom: -6px; left: calc(112px + var(--col) * var(--now) + 2px); width: 0;
+  border-left: 2px solid var(--accent); transition: left 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ta-slider { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; }
+.ta-slider span { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
+.ta-slider input { width: calc(100% / 7 * 6); margin: 0; accent-color: var(--accent); }
+.ta-results h3 { margin: 0 0 8px; font: 600 var(--text-sm) / 1.3 var(--sans); }
+.ta-results [data-results] { display: grid; gap: 6px; }
+.ta-result {
+  display: grid; grid-template-columns: 100px 240px minmax(0, 1fr); align-items: baseline; gap: 12px; min-height: 36px;
+  padding: 8px 12px; border-radius: var(--radius-sm); background: var(--accent-pale);
+}
+.ta-result strong { font: 600 var(--text-sm) / 1.3 var(--mono); color: var(--ink); }
+.ta-result > span:last-child { font: 400 var(--text-sm) / 1.4 var(--sans); color: var(--muted); }
+.ta-result.is-nothing { background: var(--sunken); }
+.ta-result.is-nothing strong { font-family: var(--sans); font-weight: 400; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .ta-now { transition: none; } }
+/* On the first lesson's page the section stands above the workbench: its heading, the two parts, one sentence. */
+.request-embedded .lead-in { margin: 0 0 20px; }
+.request-embedded .lead-section, .request-embedded .lead-section.is-figure-first { padding-bottom: 0; }
+/* A section may put its figure before its sentence, when the picture is the definition. */
+.lead-section.is-figure-first .lead-figure { margin: 4px 0 16px; }
+/* A section that ends on the sentence handing over what follows stands close to it. */
+.lead-section.is-figure-first { padding-bottom: 20px; }
+.sf-compare + .sf-legend { padding-left: 0; }
+.sf-doc + .sf-legend { padding-left: 0; }
+/* A picture of two or three parts is a small figure: its frame is as wide as the parts, not as the page. */
+.lead-section.is-figure-first .lead-figure, .lead-figure.is-small { width: fit-content; padding: 16px 20px; }
+.lead-figure.is-small { margin: 0 0 18px; }
+.lead-text + .lead-figure.is-small { margin-top: 14px; }
+/* Folders and files, a step in for each level; the file the figure opens beside them is marked. */
+.sf-tree { display: grid; gap: 4px; align-content: start; min-width: 150px; }
+.sf-tree h4 { margin: 0 0 6px; font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink); }
+.sf-tree span {
+  display: flex; align-items: center; gap: 8px; margin-left: calc(var(--depth) * 18px); padding: 2px 8px 2px 4px;
+  border-radius: 2px; font: 400 var(--text-xs) / 1.5 var(--mono); color: var(--ink); white-space: nowrap;
+}
+.sf-tree svg { flex: none; color: var(--muted); }
+.sf-tree .is-open { background: var(--accent-pale); }
+.sf-tree .is-more { padding-left: 6px; color: var(--faint); }
+/* A file the reader can open: it reads as a link, and the one open is marked. */
+.sf-tree label {
+  display: flex; align-items: center; gap: 8px; margin-left: calc(var(--depth) * 18px); padding: 2px 8px 2px 4px;
+  border-radius: 2px; font: 400 var(--text-xs) / 1.5 var(--mono); color: var(--accent-ink); white-space: nowrap;
+  text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  text-underline-offset: 3px; cursor: pointer;
+}
+.sf-tree label svg { color: var(--accent-ink); }
+.sf-tree label:hover { background: var(--hover); }
+.sf-tree label:has(input:checked) { background: var(--accent-pale); text-decoration-color: transparent; }
+.sf-tree label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sf-tree input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+/* The files that can be opened lie on one another, each as large as the largest, so opening one moves nothing.
+   Whatever carries the number of the file that is open shows; up to three files. */
+.sf-stack { display: grid; min-width: 0; }
+.sf-stack > * { grid-area: 1 / 1; min-width: 0; visibility: hidden; }
+.sf-compare:has(input[value="0"]:checked) .sf-stack > [data-pick="0"],
+.sf-compare:has(input[value="1"]:checked) .sf-stack > [data-pick="1"],
+.sf-compare:has(input[value="2"]:checked) .sf-stack > [data-pick="2"] { visibility: visible; }
+/* A request as its messages, with the lines a message is given set inside it. The line of the open file is ringed. */
+.sf-group { display: grid; gap: 2px; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+.sf-group > .sf-row { border-radius: 2px; }
+.sf-row.is-listed { background: var(--accent-pale); }
+.sf-compare:has(input[value="0"]:checked) .sf-row[data-pick="0"],
+.sf-compare:has(input[value="1"]:checked) .sf-row[data-pick="1"],
+.sf-compare:has(input[value="2"]:checked) .sf-row[data-pick="2"] { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.sf-compare.has-tree { grid-template-columns: auto minmax(0, 1.25fr) 96px minmax(0, 1fr); gap: 16px 24px; align-items: start; }
+.sf-compare.has-tree > .sf-arrow, .sf-compare.has-tree > .sf-list { align-self: center; }
+/* Small pictures side by side, each in a frame of its own under a short name. The figure's own frame is not
+   drawn around them. */
+.lead-figure:has(> .sf-sides) { padding: 0; border: 0; background: transparent; }
+.sf-sides { display: flex; align-items: stretch; gap: 16px; }
+.sf-side {
+  display: grid; gap: 12px; align-content: start; padding: 14px 20px 16px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface);
+}
+.sf-side h4 { margin: 0; font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink); }
+/* Where the column is too narrow for both on one row, the frames stand one under the other. */
+@media (max-width: 1419px) {
+  .sf-sides { flex-direction: column; align-items: start; }
+}
+/* Parts stood as the home map stands them, with the arrows between neighbours and a name on each arrow's outer
+   side. Every part in such a picture is one width. */
+.sf-map { position: relative; margin: 6px 8px; }
+.sf-map > svg { position: absolute; inset: 0; overflow: visible; }
+.sf-map > svg path { fill: none; stroke: var(--wire); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.sf-spot { position: absolute; display: grid; width: 148px; }
+.sf-spot > .sf-part { padding-inline: 8px; }
+.sf-map > small { position: absolute; white-space: nowrap; font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
+/* What a part holds, inside that part: the part's mark and name, on its own ground. The things in it stand on
+   the page's surface, as cards on a table. A picture that is one such part needs no frame round it. */
+.sf-held { display: grid; gap: 10px; align-content: start; min-width: 0; padding: 12px 14px 14px; border-radius: var(--radius); }
+.sf-held > h4 { display: flex; align-items: center; gap: 6px; margin: 0; font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink); }
+.sf-held.c-reach { background: var(--fig-tool-pale); }
+.sf-held.c-reach > h4 .part-mark { color: var(--fig-tool); }
+.sf-held.c-data { background: var(--fig-store-pale); }
+.sf-held.c-data > h4 .part-mark { color: var(--fig-store); }
+.sf-held.c-runs { background: var(--fig-model-pale); }
+.sf-held.c-runs > h4 .part-mark { color: var(--fig-model); }
+.sf-held.c-yours { background: var(--fig-you-pale); }
+.sf-held.c-yours > h4 .part-mark { color: var(--fig-you); }
+.sf-held .sf-card, .sf-held .sf-row, .sf-held .sf-doc { background: var(--surface); }
+.sf-held .sf-list h4 { font-weight: 400; color: var(--muted); }
+.lead-figure:has(> .sf-held:only-child) { width: fit-content; max-width: 100%; padding: 0; border: 0; }
+.lead-figure > .sf-held:only-child:has(.sf-list) { min-width: min(640px, 100%); }
+/* One picture in several forms. The choices stand over it as one control; the form chosen shows. */
+.sf-switch { display: grid; gap: 18px; justify-items: start; }
+.sf-forms { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); overflow: hidden; }
+.sf-forms label { padding: 6px 16px; font: 400 var(--text-sm) / 1.3 var(--sans); color: var(--muted); cursor: pointer; }
+.sf-forms label + label { border-left: 1px solid var(--line-strong); }
+.sf-forms label:hover { background: var(--hover); }
+.sf-forms label:has(input:checked) { background: var(--accent); color: var(--on-accent); }
+.sf-forms label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sf-forms input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.sf-switch:has(input[value="0"]:checked) .sf-stack > [data-pick="0"],
+.sf-switch:has(input[value="1"]:checked) .sf-stack > [data-pick="1"],
+.sf-switch:has(input[value="2"]:checked) .sf-stack > [data-pick="2"] { visibility: visible; }
+/* Parts in a row and one stream at a time between them. Nothing joins the parts until a stream does: it draws its
+   own line and the heads of its arrows, and runs along the border of every part it meets. A stream is a thin line
+   of the accent in a glow that falls away evenly, uncovered from its first part to its last behind a head of light
+   with a fading tail; nothing along it repeats, so it never reads as a dashed line. Its name comes up over it as
+   it sets off. When it has arrived it fades and the stream back begins. One cycle is 7.6 seconds. */
+.sf-flowline { position: relative; }
+.sf-flowline > svg { position: absolute; inset: 0; z-index: 2; overflow: visible; fill: none; pointer-events: none; stroke-linecap: round; stroke-linejoin: round; }
+.sf-flowline .is-line, .sf-flowline .is-stream, .sf-flowline .is-tip { stroke: var(--accent); }
+.sf-flowline .is-halo { opacity: 0.3; }
+.sf-flowline .is-halo .is-line, .sf-flowline .is-halo .is-tip { stroke-width: 9; }
+.sf-flowline .is-aura { opacity: 0.5; }
+.sf-flowline .is-aura .is-line, .sf-flowline .is-aura .is-tip { stroke-width: 4; }
+.sf-flowline .is-stream, .sf-flowline .sf-run > .is-tip { stroke-width: 1.75; }
+/* The head: its strokes end at one point and each is shorter and paler than the one under it. */
+.sf-flowline .is-light { stroke-linecap: butt; stroke-dasharray: var(--length) 300; stroke-dashoffset: var(--length); opacity: 0; }
+.sf-flowline .is-layer-0 { stroke: color-mix(in srgb, var(--accent) 65%, #fff); stroke-width: 4; }
+.sf-flowline .is-layer-1 { stroke: color-mix(in srgb, var(--accent) 35%, #fff); stroke-width: 3.25; }
+.sf-flowline .is-layer-2 { stroke: #fff; stroke-width: 2.5; }
+.sf-flowline .is-head.is-out .is-light { animation: sf-head-out 7.6s linear infinite; }
+.sf-flowline .is-head.is-back .is-light { animation: sf-head-back 7.6s linear infinite; }
+.sf-flowline .is-reveal { stroke: #fff; stroke-width: 56; stroke-linecap: butt; stroke-dasharray: 100; stroke-dashoffset: 100; }
+.sf-flowline .is-reveal.is-out { animation: sf-reveal-out 7.6s linear infinite; }
+.sf-flowline .is-reveal.is-back { animation: sf-reveal-back 7.6s linear infinite; }
+.sf-flowline .sf-run.is-out { animation: sf-run-out 7.6s linear infinite; }
+.sf-flowline .sf-run.is-back { opacity: 0; animation: sf-run-back 7.6s linear infinite; }
+.sf-flowline > .sf-spot { z-index: 1; }
+.sf-flowline > .sf-spot.is-idle { opacity: 0.4; }
+/* A stream's name, large enough to be read at a glance: it rises into place as the stream sets off and goes with it. */
+.sf-flowline > small {
+  position: absolute; z-index: 3; opacity: 0; transform: translate(-50%, -100%); white-space: nowrap;
+  font: 600 var(--text-body) / 1.2 var(--sans); color: var(--accent-ink);
+}
+.sf-flowline > small.is-out { animation: sf-name-out 7.6s linear infinite; }
+.sf-flowline > small.is-back { animation: sf-name-back 7.6s linear infinite; }
+/* What Tools holds, a tool a line under it. A tool the stream brings drops into the list as the stream arrives. */
+.sf-flow-tools { position: absolute; z-index: 1; display: grid; justify-items: start; gap: 6px; width: 148px; padding-left: 8px; }
+.sf-flow-tools .player-chip { padding: 3px 8px; font: 400 var(--text-sm) / 1.2 var(--mono); }
+.sf-flow-tools .is-new { opacity: 0; animation: sf-register 7.6s linear infinite; animation-delay: calc(var(--i) * 0.3s); }
+/* The line and its head set off slowly, run and slow into the last part, on one curve so the head stays at the
+   line's end. */
+@keyframes sf-reveal-out {
+  0% { stroke-dashoffset: 100; animation-timing-function: cubic-bezier(0.4, 0, 0.5, 1); }
+  30.3%, 42.1% { stroke-dashoffset: 0; } 42.2%, 100% { stroke-dashoffset: 100; }
+}
+@keyframes sf-head-out {
+  0% { stroke-dashoffset: var(--length); opacity: 1; animation-timing-function: cubic-bezier(0.4, 0, 0.5, 1); }
+  30.3% { stroke-dashoffset: calc(var(--length) - 100); opacity: 1; }
+  34.2%, 100% { stroke-dashoffset: calc(var(--length) - 100); opacity: 0; }
+}
+@keyframes sf-reveal-back {
+  0%, 43.4% { stroke-dashoffset: 100; animation-timing-function: cubic-bezier(0.4, 0, 0.5, 1); }
+  73.7%, 99.9% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 100; }
+}
+@keyframes sf-head-back {
+  0%, 43.3% { stroke-dashoffset: var(--length); opacity: 0; }
+  43.4% { stroke-dashoffset: var(--length); opacity: 1; animation-timing-function: cubic-bezier(0.4, 0, 0.5, 1); }
+  73.7% { stroke-dashoffset: calc(var(--length) - 100); opacity: 1; }
+  77.6%, 100% { stroke-dashoffset: calc(var(--length) - 100); opacity: 0; }
+}
+@keyframes sf-run-out { 0%, 38.2% { opacity: 1; } 42.1%, 99.9% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes sf-run-back { 0%, 43.3% { opacity: 0; } 43.4%, 90.8% { opacity: 1; } 96.1%, 100% { opacity: 0; } }
+@keyframes sf-name-out {
+  0% { opacity: 0; transform: translate(-50%, calc(-100% + 10px)); }
+  5.9%, 38.2% { opacity: 1; transform: translate(-50%, -100%); }
+  42.1%, 100% { opacity: 0; transform: translate(-50%, -100%); }
+}
+@keyframes sf-name-back {
+  0%, 43.4% { opacity: 0; transform: translate(-50%, calc(-100% + 10px)); }
+  49.3%, 90.8% { opacity: 1; transform: translate(-50%, -100%); }
+  96.1%, 100% { opacity: 0; transform: translate(-50%, -100%); }
+}
+@keyframes sf-register {
+  0%, 71.7% { opacity: 0; transform: translateY(-10px); }
+  77.0%, 90.8% { opacity: 1; transform: none; }
+  95.4%, 100% { opacity: 0; transform: none; }
+}
+/* Without motion the stream out stands whole in its glow, with no head, under its name, and Tools holds every tool. */
+@media (prefers-reduced-motion: reduce) {
+  .sf-flowline .is-head { display: none; }
+  .sf-flowline .is-reveal, .sf-flowline .sf-run, .sf-flowline > small, .sf-flow-tools .is-new { animation: none; }
+  .sf-flowline .is-reveal.is-out, .sf-flowline > small.is-out, .sf-flow-tools .is-new { stroke-dashoffset: 0; opacity: 1; }
+}
+/* Tools as a request offers them, a card each, under where each comes from. The three boxes of a card are the
+   three colours the Tools lesson gives a tool's name, what it is for and its parameters. */
+.sf-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 820px; max-width: 100%; }
+.lead-figure:has(> .sf-tools) { width: fit-content; }
+.sf-tool { display: grid; grid-template-rows: auto 1fr; gap: 6px; min-width: 0; }
+.sf-tool > small { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
+.sf-card { display: grid; gap: 6px; align-content: start; min-width: 0; padding: 10px; border-radius: var(--radius-sm); background: var(--sunken); }
+.sf-card > .tw-part { min-width: 0; padding: 5px 8px; border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.sf-card > code:first-child { font: 600 var(--text-sm) / 1.3 var(--mono); color: var(--ink); }
+.sf-card > p { margin: 0; font: 400 var(--text-sm) / 1.4 var(--sans); color: var(--ink); }
+.sf-card > code:last-child { display: grid; font: 400 var(--text-xs) / 1.45 var(--mono); color: var(--muted); }
+/* Pictures that keep moving. What travels is one kind of box, with no outline, on the ground of a quoted value. It
+   rides an arrow: it comes out from under the part it leaves and goes in under the part it reaches, so the parts
+   stand over it. */
+/* A picture wider than its column scrolls inside its frame. */
+.lead-figure { max-width: 100%; overflow-x: auto; }
+.sf-stream > .sf-part, .sf-trip > .sf-part { position: relative; z-index: 2; padding-inline: 8px; }
+.sf-lane { position: relative; display: grid; align-items: center; height: 44px; margin-inline: 8px; }
+.sf-lane > svg:first-of-type { position: absolute; inset: 50% 0 auto; width: 100%; height: 10px; transform: translateY(-50%); }
+.sf-lane .sf-lane-head { position: absolute; left: 0; top: 50%; width: 8px; height: 10px; transform: translateY(-50%); }
+.sf-lane.is-there > svg:first-of-type { transform: translateY(-50%) scaleX(-1); }
+.sf-lane.is-there .sf-lane-head { left: auto; right: 0; transform: translateY(-50%) scaleX(-1); }
+.sf-lane path { fill: none; stroke: var(--wire); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.sf-box {
+  z-index: 1; padding: 5px 10px; border-radius: var(--radius-sm); background: var(--sunken); white-space: pre;
+  font: 400 var(--text-sm) / 1.4 var(--mono); color: var(--ink); opacity: 0;
+}
+/* A request goes and a response comes back, one cycle every 4.4 seconds. */
+.sf-trip { display: grid; grid-template-columns: 148px 190px 148px; grid-template-rows: 28px 28px; align-items: center; gap: 4px 0; margin: 2px 4px; }
+/* The parts stand as tall as the two arrows together, so a box under one of them is wholly under it. */
+.sf-trip > .sf-part { grid-row: 1 / 3; align-self: stretch; }
+.sf-trip > .sf-part:first-child { grid-column: 1; }
+.sf-trip > .sf-part:last-child { grid-column: 3; }
+.sf-trip > .sf-lane { grid-column: 2; height: 28px; }
+.sf-there, .sf-back { position: absolute; top: 50%; padding-block: 3px; font-family: var(--sans); }
+.sf-there { left: 0; transform: translate(calc(-100% - 8px), -50%); animation: sf-there 4.4s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+.sf-back { right: 0; transform: translate(calc(100% + 8px), -50%); animation: sf-back 4.4s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+@keyframes sf-there {
+  0%, 6.82% { opacity: 1; transform: translate(calc(-100% - 8px), -50%); }
+  38.64% { opacity: 1; transform: translate(182px, -50%); }
+  39.09%, 100% { opacity: 0; transform: translate(182px, -50%); }
+}
+@keyframes sf-back {
+  0%, 49.55% { opacity: 0; transform: translate(calc(100% + 8px), -50%); }
+  50% { opacity: 1; transform: translate(calc(100% + 8px), -50%); }
+  81.82% { opacity: 1; transform: translate(-182px, -50%); }
+  82.27%, 100% { opacity: 0; transform: translate(-182px, -50%); }
+}
+/* Streaming, one cycle every 4.2 seconds. Pieces leave the model one after another without waiting for the one
+   before. Under the Model Client they are one box; whole, it rises behind the Model Client and rides the arrow to
+   the Loop while the next pieces are already on their way. */
+.sf-stream { display: grid; grid-template-columns: 148px 190px 148px 190px 148px; align-items: center; justify-content: safe center; gap: 12px 0; margin: 2px 4px; }
+/* It stands over the workbench it leads into, so its frame takes the workbench's width. */
+.lead-section.is-figure-first .lead-figure:has(> .sf-stream) { width: auto; }
+.sf-piece {
+  position: absolute; right: 0; top: 50%; padding-inline: 5px; transform: translate(54px, -50%);
+  animation: sf-piece 4.2s linear infinite; animation-delay: calc(var(--i) * 0.5s);
+}
+.sf-joined { grid-column: 3; justify-self: center; animation: sf-joined 4.2s linear infinite; animation-delay: 1.65s; }
+.sf-joined i { font-style: normal; opacity: 0; animation: 4.2s linear infinite; }
+.sf-joined .sf-seg-0 { animation-name: sf-seg-0; animation-delay: 1.65s; }
+.sf-joined .sf-seg-1 { animation-name: sf-seg-1; animation-delay: 2.15s; }
+.sf-joined .sf-seg-2 { animation-name: sf-seg-2; animation-delay: 2.65s; }
+.sf-joined .sf-seg-3 { animation-name: sf-seg-3; animation-delay: 3.15s; }
+.sf-joined .sf-seg-4 { animation-name: sf-seg-4; animation-delay: 3.65s; }
+@keyframes sf-piece {
+  0% { opacity: 1; transform: translate(54px, -50%); }
+  42.86% { opacity: 1; transform: translate(-182px, -50%); }
+  43.33%, 100% { opacity: 0; transform: translate(-182px, -50%); }
+}
+@keyframes sf-joined {
+  0% { opacity: 0; transform: translate(0, 0); }
+  2% { opacity: 1; transform: translate(0, 0); }
+  52.38% { opacity: 1; transform: translate(0, 0); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+  60.71% { opacity: 1; transform: translate(0, calc(-50% - 34px)); animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+  89.29% { opacity: 1; transform: translate(-338px, calc(-50% - 34px)); }
+  90.48%, 100% { opacity: 0; transform: translate(-338px, calc(-50% - 34px)); }
+}
+@keyframes sf-seg-0 { 0% { opacity: 0; } 2%, 90.71% { opacity: 1; } 91.19%, 100% { opacity: 0; } }
+@keyframes sf-seg-1 { 0% { opacity: 0; } 2%, 78.81% { opacity: 1; } 79.29%, 100% { opacity: 0; } }
+@keyframes sf-seg-2 { 0% { opacity: 0; } 2%, 66.9% { opacity: 1; } 67.38%, 100% { opacity: 0; } }
+@keyframes sf-seg-3 { 0% { opacity: 0; } 2%, 55% { opacity: 1; } 55.48%, 100% { opacity: 0; } }
+@keyframes sf-seg-4 { 0% { opacity: 0; } 2%, 43.1% { opacity: 1; } 43.57%, 100% { opacity: 0; } }
+/* Without motion each picture rests with its boxes on their arrows: a request and a response between the two
+   parts, and the whole reply between the Model Client and the Loop. */
+@media (prefers-reduced-motion: reduce) {
+  .sf-piece, .sf-joined, .sf-joined i, .sf-there, .sf-back { animation: none; }
+  .sf-joined, .sf-joined i, .sf-there, .sf-back { opacity: 1; }
+  .sf-joined { transform: translate(-169px, calc(-50% - 34px)); }
+  .sf-there, .sf-back { left: 50%; right: auto; transform: translate(-50%, -50%); }
+}

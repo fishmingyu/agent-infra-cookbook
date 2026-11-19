@@ -1,0 +1,247 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import { hasLeadIn, leadIn, leadSections, partLink } from "../book/learn/lead-ins.mjs";
+import { PART_LESSONS, lessonPart, renderRuntimeMap } from "../book/learn/engineering.mjs";
+
+const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
+const lesson = (id) => curriculum.lessons.find((item) => item.id === id);
+const said = (id) => leadSections(id).map((section) => `${section.title} ${section.sub || ""} ${section.text}`).join(" ");
+
+test("lessons open with still sections: a heading, a line beside it, and at most two sentences", () => {
+  const ids = ["branches", "compaction", "retrieval", "memory", "revisions", "skills", "discovery", "mcp",
+    "safety", "capabilities", "sandbox"];
+  for (const id of ["request", "loop", "stream", ...ids]) {
+    assert.ok(hasLeadIn(id) && leadIn(id, "before").includes('class="lead-section'), id);
+    for (const section of leadSections(id)) {
+      // A section that is its picture alone has no heading: the lesson's title already says what it is.
+      if (section.bare) assert.ok(section.figure && !section.title, id);
+      else assert.ok(section.title.length <= 34 && section.sub && section.sub.length <= 70, `${id}: ${section.title}`);
+      // A section has a sentence only where its heading, the line beside it and its picture leave something
+      // unsaid, and then two at most, with the new word marked. A section with neither sentence nor picture is
+      // not a section.
+      assert.ok(section.text || section.figure, `${id}: ${section.title} says nothing`);
+      if (!section.text) continue;
+      assert.ok(section.text.length <= 170 && section.text.split(/[.:] /).length <= 2, `${id}: ${section.title}`);
+      assert.ok(section.text.includes("**"), `${id}: ${section.title} marks what matters`);
+    }
+  }
+  // A picture that stands right over a workbench has one sentence that leads from the one to the other.
+  // It hands the workbench to the reader: try it.
+  for (const id of ["request", "stream"]) assert.ok(leadSections(id)[0].text.startsWith("Try it below"), id);
+  // Sessions is the model lesson and has none; Hooks opens on its figure, whose tabs name the three places.
+  for (const id of ["sessions", "hooks"]) assert.equal(leadIn(id, "before") + leadIn(id, "after"), "", id);
+});
+
+test("a lesson defines the words its figure uses before the figure", () => {
+  // The window is what compaction is about, and no earlier lesson teaches it.
+  assert.ok(leadIn("compaction", "before").includes("<strong>context window</strong>"));
+  // It is counted in tokens, which the section says, with the sizes of real models under its picture.
+  assert.ok(leadSections("compaction")[0].text.includes("**tokens**, pieces of words, not characters"));
+  assert.match(leadSections("compaction")[0].note, /128,000 tokens.*400,000.*a million/);
+  // The window and the request that outgrows it are one section and one picture: three requests on one scale,
+  // each message in its role's colour, and no row named by a count of turns.
+  const [window, compaction] = leadSections("compaction").filter((section) => section.figure.includes("sf-"));
+  assert.deepEqual([window.title, compaction.title], ["Context window", "Compaction"]);
+  assert.equal(window.figure.split('class="sf-bar-row"').length - 1, 3);
+  assert.ok(window.text.includes("**refused**") && window.figure.includes("is-over"));
+  for (const role of ["user", "assistant", "tool"]) assert.ok(window.figure.includes(`sf-seg is-${role}`), role);
+  assert.ok(!/\d turns?/.test(window.figure));
+  // Compaction is named and placed before its figure uses the word: Context does it, through the Model Client,
+  // and the summary goes to Session. The same three parts stand in both rows of that picture.
+  const placed = leadIn("compaction", "before");
+  assert.ok(placed.includes("<strong>compaction</strong>") && placed.includes("Session still holds every message"));
+  for (const part of ["Session", "Context", "Model Client"])
+    assert.equal(placed.split(`</svg>${part}</span>`).length - 1, 2, part);
+  // The Loop is drawn once, between the two parts it talks to, in the lesson that builds it.
+  const loop = leadIn("loop", "before");
+  for (const part of ["Tools", "Loop", "Model Client"]) assert.ok(loop.includes(`</svg>${part}</span>`), part);
+  assert.ok(loop.includes(">tool call<") && loop.includes(">result<") && !loop.includes("lead-text"));
+  // Streaming is a picture that keeps moving: pieces from the model, joined by the Model Client, whole to the
+  // Loop. Tools has no place in it, and no arrow is named: the motion says it. The pieces joined are the whole
+  // reply, letter for letter, and pieces and whole are one kind of box.
+  const stream = leadIn("stream", "before");
+  for (const part of ["Loop", "Model Client"]) assert.ok(stream.includes(`</svg>${part}</span>`), part);
+  assert.ok(!stream.includes("</svg>Tools</span>") && !stream.includes("<small>"));
+  const pieces = [...stream.matchAll(/class="sf-box sf-piece"[^>]*>([^<]*)</g)].map((match) => match[1]);
+  assert.equal(pieces.length, 5);
+  const joined = stream.match(/<code class="sf-box sf-joined">(.*?)<\/code>/s)[1].replace(/<[^>]+>/g, "");
+  assert.ok(joined === pieces.join("") && joined === "Hello, Ada.");
+  // The first lesson's picture keeps moving too: a request rides one arrow there and a response rides the other
+  // back, each named on itself, so no arrow carries a word.
+  const trip = leadIn("request", "before");
+  assert.ok(trip.includes('class="sf-box sf-there">request<') && trip.includes('class="sf-box sf-back">response<'));
+  assert.ok(trip.includes('class="sf-lane is-there"') && !trip.includes("<small>"));
+  // An arrow of such a picture carries a word or two: the figure under it says what travels and why.
+  for (const picture of [loop, placed])
+    for (const [, name] of picture.matchAll(/<small style="[^"]*">([^<]+)<\/small>/g)) assert.ok(name.split(" ").length <= 2, name);
+  // Retrieval comes before Saved facts, so it says what Memory is itself.
+  assert.ok(leadIn("retrieval", "before").includes("<strong>Memory</strong>"));
+  assert.ok(leadIn("retrieval", "before").includes("<strong>passages</strong>"));
+  // Why search at all: most of what several documents say is unrelated to the question. The picture is about
+  // what a request holds, so it has no window and refuses nothing, and both rows carry the text that is needed.
+  const [unrelated] = leadSections("retrieval");
+  assert.ok(unrelated.title === "Unrelated text" && unrelated.text.includes("**costs tokens**"));
+  for (const name of ["handbook.md", "expenses.md", "travel.md"]) assert.ok(unrelated.figure.includes(`data-name="${name}"`), name);
+  assert.equal(unrelated.figure.split("sf-seg is-needed").length - 1, 3);  // one in each row, one in the legend
+  assert.ok(!unrelated.figure.includes("refused") && !unrelated.figure.includes("is-window"));
+  assert.equal(unrelated.figure.split("sf-bar is-open").length - 1, 2);
+  // An abbreviation is spelled out where it first appears.
+  // The lesson's own title is the full name and the line beside it gives the letters, so the first section needs
+  // no heading: it says what MCP is, and the picture of the parts follows.
+  assert.ok(lesson("mcp").title === "Model Context Protocol" && lesson("mcp").summary.startsWith("MCP: "));
+  assert.ok(!leadSections("mcp")[0].title && leadSections("mcp")[0].text.startsWith("**MCP** is a protocol"));
+  assert.ok(/<section class="lead-section"><p class="lead-text"><strong>MCP<\/strong> is a protocol/.test(leadIn("mcp", "before")));
+  assert.ok(said("mcp").includes("MCP server") && leadSections("mcp")[0].figure.includes("MCP Server"));
+  // The picture has two forms, Discover and Call, of which the reader shows one. Each is the same four parts
+  // joined by a line, and one stream at a time: out, then back. A stream runs round the edge of every part it
+  // meets, over it and under it, and it reaches the server. What flows is named in a few plain words, with no
+  // name out of the protocol or the code.
+  const picture = leadSections("mcp")[0].figure;
+  assert.deepEqual([...picture.matchAll(/<input type="radio" name="sf-form" value="\d"[^>]*>([^<]+)</g)].map((m) => m[1]),
+    ["Discover", "Call"]);
+  const [discover, call] = picture.split(/<div data-pick="\d">/).slice(1);
+  const streams = (form, which) => [...form.split(`class="sf-run is-${which}"`)[1].split("<filter")[0]
+    .matchAll(/class="is-stream" d="([^"]+)"/g)].map((m) => m[1]);
+  // Where a stream starts and ends, and how many parts it runs round: a part's edge is two quarter turns a side.
+  // The part a stream leaves is not marked: the stream starts at that part's side and marks each part after it.
+  const course = (d) => [Number(d.match(/^M(\d+) /)[1]), Number(d.match(/(\d+) \d+V\d+$/)[1]), d.split("Q").length - 1];
+  for (const form of [discover, call]) {
+    for (const part of ["Loop", "Tools", "MCP Client"]) assert.ok(form.includes(`</svg>${part}</span>`), part);
+    assert.ok(form.includes(">MCP Server<") && !/tools\/|mcp__|\(\)/.test(form));
+    // One stream out and one back, each drawn over and under the parts, so two lines that part round a part. The
+    // stream lies on each part's own border, a pixel inside its box, and is a solid line with lights running down it.
+    for (const which of ["out", "back"]) {
+      assert.equal(streams(form, which).length, 2, which);
+      assert.equal(form.split(`class="is-reveal is-${which}"`).length - 1, 2, which);
+    }
+    // A stream glows by blurred copies of its line, and flows by one head of light with a fading tail: three
+    // strokes, each shorter than the one under it. Nothing along it repeats, so it is no dashed line.
+    assert.ok(form.includes("<feGaussianBlur") && !form.includes("is-spark") && !/stroke-dasharray/.test(form));
+    for (const which of ["out", "back"]) {
+      const head = form.split(`class="is-head is-${which}"`)[1].split("</g>")[0];
+      assert.deepEqual([...head.matchAll(/--length:(\d+)/g)].map((m) => Number(m[1])), [14, 14, 8, 8, 3, 3], which);
+    }
+  }
+  // Discover: the MCP Client asks the server, and what comes back passes the client and ends in Tools. The Loop
+  // has no hand in it. Call: from the Loop round Tools and the client to the server, and back to the Loop.
+  assert.deepEqual(streams(discover, "out").map(course), [[643, 887, 2], [643, 887, 2]]);
+  assert.deepEqual(streams(discover, "back").map(course), [[741, 253, 4], [741, 253, 4]]);
+  assert.deepEqual(streams(call, "out").map(course), [[155, 887, 6], [155, 887, 6]]);
+  assert.deepEqual(streams(call, "back").map(course), [[741, 9, 6], [741, 9, 6]]);
+  // Nothing joins the parts until a stream does: no line and no arrow stands there beforehand. A stream draws its
+  // own line and lights the head of an arrow at each part it meets, halfway down the part's side.
+  for (const form of [discover, call]) {
+    assert.ok(!form.includes("is-bed"));
+    assert.deepEqual(["out", "back"].map((which) => Number(streams(form, which)[0].match(/^M\d+ (\d+)/)[1])), [62, 62]);
+    assert.equal(form.split('class="is-tip"').length - 1, 6);
+  }
+  const tips = (form, which) => form.split(`class="sf-run is-${which}"`)[1].match(/class="is-tip" d="([^"]+)"/)[1].split("M").length - 1;
+  assert.deepEqual([tips(discover, "out"), tips(discover, "back"), tips(call, "out"), tips(call, "back")], [1, 2, 3, 3]);
+  // Tools shows what it holds. In Discover it holds the local tool, and the stream that ends in Tools puts the
+  // server's two there, one after the other. In Call it holds all three.
+  const tools = (form) => [...form.match(/<span class="sf-flow-tools"[^>]*>(.*?)<\/span><\/span>/s)[0]
+    .matchAll(/class="player-chip actor-tool( is-new)?"[^>]*>([^<]+)</g)].map((m) => [m[2], Boolean(m[1])]);
+  assert.deepEqual(tools(discover), [["read_file", false], ["echo", true], ["write_file", true]]);
+  assert.deepEqual(tools(call), [["read_file", false], ["echo", false], ["write_file", false]]);
+  // A stream's name comes up with it, one at a time, in the same place over the row.
+  for (const form of [discover, call]) assert.equal(new Set([...form.matchAll(/<small class="is-(?:out|back)" style="left:[\d.]+px;top:(\d+)px"/g)].map((m) => m[1])).size, 1);
+  assert.ok(discover.includes(">asks for its tools<") && discover.includes(">the tools it offers<"));
+  assert.ok(call.includes(">a tool call<") && call.includes(">its result<"));
+  assert.ok(discover.includes('class="sf-spot is-idle" style="left:8px') && !call.includes("is-idle"));
+  // What a part holds is drawn inside that part, under its mark and name: the tools a request offers and a tool's
+  // definition in Tools, saved facts in Memory.
+  const inside = (id, at, part) => new RegExp(`<div class="sf-held c-[a-z]+"><h4><svg[^>]*class="part-mark[^>]*>.*?</svg>${part}</h4>`, "s")
+    .test(leadSections(id)[at].figure);
+  assert.ok(inside("mcp", 1, "Tools") && inside("discovery", 1, "Tools"));
+  assert.ok(inside("revisions", 0, "Memory") && inside("revisions", 1, "Memory"));
+  // Every kind of part a bar is cut into has a colour.
+  const kinds = new Set([...["compaction", "retrieval", "discovery"].flatMap((id) => leadSections(id))
+    .flatMap((section) => [...(section.figure || "").matchAll(/class="sf-seg is-([a-z]+)/g)].map((m) => m[1]))]);
+  const css = readFileSync(new URL("../book/learn/lead-ins.css", import.meta.url), "utf8");
+  for (const kind of kinds) assert.ok(css.includes(`.sf-seg.is-${kind}`), `no colour for a bar's "${kind}"`);
+  // What the model sees is whole tools: the local one and the server's two, each with its name, what it is for
+  // and its parameters, and the server's named for where they come from.
+  const seen = leadSections("mcp")[1].figure;
+  assert.equal(seen.split('class="sf-card"').length - 1, 3);
+  for (const name of ["read_file", "mcp__example__echo", "mcp__example__write_file"])
+    assert.ok(seen.includes(`<code class="tw-part is-name">${name}</code>`), name);
+  assert.equal(seen.split('class="tw-part is-does"').length - 1, 3);
+  assert.equal(seen.split('class="tw-part is-takes"').length - 1, 3);
+  assert.ok(seen.includes("<small>Local</small>") && seen.split("<small>From the MCP server</small>").length === 3);
+  // One word for one thing: the sandbox is never also "isolation".
+  assert.ok(leadIn("sandbox", "before").includes("<strong>sandbox</strong>"));
+  assert.ok(!/isolation/i.test(["safety", "capabilities", "sandbox"].map((id) => said(id) + lesson(id).takeaway).join(" ")));
+  // Each lesson of the unit defines its own control and no other: Approval, then Permissions, then the sandbox.
+  assert.ok(leadIn("safety", "before").includes("<strong>Approval</strong>") && !/sandbox|permissions/i.test(said("safety")));
+  assert.ok(leadIn("capabilities", "before").includes("<strong>permissions</strong>"));
+  // Permissions needs no story of a web page to say what it is: the lesson has no section on prompt injection.
+  assert.ok(!/prompt injection/i.test(said("capabilities")));
+  assert.ok(said("request").includes("Model Client") && leadIn("request", "before").includes("part-mark"));
+  // The Skills section lets the reader open each of its three files: a choice in the tree for each, a file for
+  // each laid in one place, and a line for each in the request, inside the system message that is given them.
+  const skills = leadIn("skills", "before");
+  assert.equal(skills.split('<input type="radio" name="sf-pick"').length - 1, 3);
+  assert.equal(skills.split(" checked").length - 1, 1);
+  for (const [pick, name] of ["calendar", "expenses", "travel"].entries()) {
+    assert.ok(skills.includes(`aria-label="Open ${name}/SKILL.md"`), name);
+    assert.ok(new RegExp(`<div data-pick="${pick}"><div class="sf-doc"><h4>${name}/SKILL.md</h4>`).test(skills), name);
+    assert.ok(new RegExp(`class="sf-row is-listed" data-pick="${pick}"><span class="sf-name">${name}<`).test(skills), name);
+  }
+  // What is not drawn is an ellipsis: more skills in the tree, the rest of each message in the request. The note
+  // on a file's remaining lines is not one of its lines.
+  assert.ok(skills.includes('class="is-more" style="--depth:1">…<') && skills.split("<span>…</span>").length - 1 === 2);
+  assert.equal(skills.split('class="is-more">… ').length - 1, 3);
+  assert.ok(/class="sf-group"><div class="sf-row"><span class="player-chip actor-runtime">system</.test(skills));
+  // Hooks has no still section. Its page opens on its idea, the paragraph that says what a hook is, and the line
+  // beside its title says what a hook is for, so the two do not say one thing twice.
+  assert.ok(!hasLeadIn("hooks") && lesson("hooks").opens === "idea");
+  assert.ok(lesson("hooks").takeaway.startsWith("A **hook** is") && !/your code|three places/i.test(lesson("hooks").summary));
+  assert.deepEqual(curriculum.lessons.filter((item) => item.opens).map((item) => item.id), ["hooks"]);
+  // Updates & expiry searches Memory by key; it does not list facts as Saved facts does.
+  assert.ok(said("revisions").includes("**searched**") && said("revisions").includes("**key**"));
+});
+
+test("a still figure draws runtime parts as the flow figures do, and carries no code", () => {
+  const all = ["request", "loop", "stream", "branches", "compaction", "retrieval", "memory", "revisions", "skills", "discovery", "mcp",
+    "safety", "capabilities", "sandbox"].map((id) => leadIn(id, "before") + leadIn(id, "after")).join("");
+  for (const family of ["c-runs", "c-reach"]) assert.ok(all.includes(`sf-part ${family}`), family);
+  assert.ok(!/\(\)|SQLite|Knowledge|search_knowledge|read_skill|before_request|compact_at/.test(all));
+  // The closing table of the unit's last lesson sets the four controls of lessons 12 and 15 side by side.
+  const table = leadIn("sandbox", "after");
+  for (const name of ["Hook", "Approval", "Sandbox", "Permissions"]) assert.ok(table.includes(`<th>${name}</th>`), name);
+});
+
+test("every lesson names the part it is about at the top of its page, as a link to that part on the home map", () => {
+  const pages = [curriculum.introduction, ...curriculum.lessons];
+  const map = renderRuntimeMap(pages);
+  // One table says which part a lesson is about: the map numbers its parts from it, and a lesson's page reads it.
+  assert.ok(!pages.some((lesson) => "part" in lesson), "the curriculum does not say it a second time");
+  const numbered = Object.values(PART_LESSONS).flat();
+  assert.equal(new Set(numbered).size, numbered.length, "a lesson hangs on one part");
+  for (const lesson of pages) {
+    const part = lessonPart(lesson);
+    assert.ok(part, lesson.id);
+    // The link carries the part's mark and name and leads to the home page, which shows where the part is.
+    const link = partLink(part);
+    assert.ok(link.includes(`href="#/part/${part}"`) && link.includes("part-mark") && !link.includes("undefined"), lesson.id);
+    assert.ok(/class="sf-part c-(runs|data|reach|yours)"/.test(link), lesson.id);
+    // The map draws that part, and hangs on it the numbered tab of the lesson or of the first lesson of its unit.
+    assert.ok(map.includes(`data-component="${part}"`), part);
+    const block = map.slice(map.indexOf(`data-component="${part}"`));
+    const tabs = block.slice(0, block.indexOf("data-component=", 20));
+    const on = PART_LESSONS[part].includes(lesson.id) ? lesson.id : lesson.parent;
+    assert.ok(tabs.includes(`href="#/lesson/${on}/0"`) || PART_LESSONS[part].some((id) => tabs.includes(`href="#/lesson/${id}/0"`)), lesson.id);
+  }
+  // The lessons the map does not number are second parts of a unit, and stand with its first.
+  assert.deepEqual(pages.filter((lesson) => !numbered.includes(lesson.id)).map((lesson) => [lesson.id, lessonPart(lesson)]),
+    [["discovery", "context"]]);
+  assert.deepEqual(["request", "output", "messages", "subagents"].map((id) => lessonPart(pages.find((lesson) => lesson.id === id))),
+    ["client", "client", "session", "multi"]);
+  // A lesson the table lists is on that part, whatever part the first lesson of its unit is on: the third lesson
+  // of the Approval unit is about the Sandbox, though the unit opens on Tools.
+  assert.deepEqual(["safety", "capabilities", "sandbox"].map((id) => lessonPart(pages.find((lesson) => lesson.id === id))),
+    ["tools", "tools", "sandbox"]);
+  assert.equal(lessonPart({ id: "later", parent: "sandbox" }), "sandbox");
+});

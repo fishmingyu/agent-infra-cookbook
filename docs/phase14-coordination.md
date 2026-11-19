@@ -6,10 +6,6 @@ Bind worker identity, isolate drafts and compare revisions when publishing share
 
 Ada published artifact revision 1. Bo has independent draft notes but tries to publish against revision 0. Compare rejection of that stale write with an explicit merge against the current revision.
 
-The browser question starts with a prediction, then lets the reader change a condition,
-inspect the authored engineering figure and debug a faulty implementation. Its values
-are illustrative. The Python example below exercises real handlers through the runtime.
-
 ## Run it offline
 
 After the [setup](../README.md#quickstart):

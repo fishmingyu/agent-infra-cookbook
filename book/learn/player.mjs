@@ -1,5 +1,6 @@
 import { ACTORS, events, films } from "./films.mjs";
 import { highlightPython } from "./highlight.mjs";
+import { emphasis } from "./predict.mjs";
 
 // The player has a fixed size. Playback changes what is inside it and never its outer box,
 // so the page around it does not move. Its place in the film survives a re-render of the page.
@@ -37,14 +38,16 @@ function place(id) {
 // The chip names the actor; an event's tag can name it more exactly, as "hook" or "sandbox", in the same colour.
 const chip = (actor, tag) => `<span class="player-chip actor-${actor}">${escape(tag || ACTORS[actor] || actor)}</span>`;
 
-function logMarkup(run, at) {
+function logMarkup(run, at, trace) {
   let phase = -1;
   return run.events
     .map((event, index) => {
-      const head =
-        event.phase !== phase
-          ? `<li class="player-phase" data-phase-start="${index}" ${index > at ? "hidden" : ""}>${escape(run.phases[event.phase].title)}</li>`
-          : "";
+      const section = run.phases[event.phase];
+      // Trace headings summarize what happened. Reveal each with its last event.
+      const reveal = trace ? index + section.events.length - 1 : index;
+      const head = event.phase !== phase
+        ? `<li class="player-phase" data-phase-reveal="${reveal}" ${reveal > at ? "hidden" : ""}>${escape(section.title)}</li>`
+        : "";
       phase = event.phase;
       return `${head}<li class="player-row actor-${event.actor}${event.skipped ? " is-skipped" : ""}${event.aside ? " is-aside" : ""}" data-at="${index}" ${
         index > at ? "hidden" : ""
@@ -64,18 +67,16 @@ function codeMarkup(code) {
   }</span>`).join("");
 }
 
-export function playerMarkup(id) {
+export function playerMarkup(id, { trace = false } = {}) {
   const spec = films[id];
   const where = place(id);
   const run = events(id, where.settings);
   const at = Math.min(where.at, run.events.length - 1);
   const view = run.events[at]?.view || run.initialView;
-  return `<section class="player" data-player="${id}" data-bars="${spec.bars.length}" aria-label="${escape(spec.title)}" tabindex="-1">
-    <header class="player-head">
-      <div class="player-title"><h2>${escape(spec.title)}</h2><p>${escape(spec.subtitle)}</p>
-    ${
-      spec.controls.length
-        ? `<div class="player-settings">${spec.controls
+  // A lean film has a head of one line: its title, what to try beside it, and its setting at the right. It shows
+  // no count, and its bars carry their names at the left and no total.
+  const lean = Boolean(spec.lean);
+  const settings = !spec.controls.length ? "" : `<div class="player-settings">${spec.controls
       .map(
         (control) =>
           `<div class="player-setting"><code>${escape(control.label)}</code><div class="player-segmented" role="group" aria-label="${escape(
@@ -89,16 +90,19 @@ export function playerMarkup(id) {
             )
             .join("")}</div></div>`,
       )
-      .join("")}<span class="player-hint">${escape(spec.settingHint || "Change it and the run plays again.")}</span></div>`
-        : ""
-    }</div>
-      <div class="player-count" aria-live="off"><strong data-count-value></strong><span data-count-label></span><small data-count-detail></small></div>
+      .join("")}${lean ? "" : `<span class="player-hint">${emphasis(spec.settingHint || (trace ?
+        "Changing a setting **restarts the run**." : "Change it and the run plays again."))}</span>`}</div>`;
+  return `<section class="player" data-player="${id}" ${trace ? "data-run-trace" : ""} data-bars="${spec.bars.length}" aria-label="${escape(spec.title)}" tabindex="-1">
+    <header class="player-head${lean ? " is-lean" : ""}">
+      <div class="player-title"><h2>${escape(spec.title)}</h2>${spec.subtitle ? `<p>${emphasis(spec.subtitle)}</p>` : ""}
+    ${lean ? "" : settings}</div>${lean ? settings : ""}
+      <div class="player-count" aria-live="off"${lean ? " hidden" : ""}><strong data-count-value></strong><span data-count-label></span><small data-count-detail></small></div>
     </header>
     <div class="player-bars">${spec.bars
       .map(
         (bar) =>
-          `<div class="player-bar" data-bar-row="${bar.key}" ${bar.when && !bar.when(where.settings) ? "hidden" : ""}>
-          <div class="player-bar-label"><span>${escape(bar.label)}</span><span data-bar-total="${bar.key}"></span></div>
+          `<div class="player-bar${lean ? " is-side" : ""}" data-bar-row="${bar.key}" ${bar.when && !bar.when(where.settings) ? "hidden" : ""}>
+          <div class="player-bar-label"><span>${escape(bar.label)}</span><span data-bar-total="${bar.key}"${lean ? " hidden" : ""}></span></div>
           <div class="player-track"><div class="player-segs" data-bar="${bar.key}"></div>${
             scaleOf(bar) > bar.capacity
               ? `<i class="player-over" style="left:${(bar.capacity / scaleOf(bar)) * 100}%" title="beyond the ${bar.capacity}-${bar.unit} window"></i>`
@@ -110,7 +114,7 @@ export function playerMarkup(id) {
       .join("")}</div>
     <div class="player-body">
       <div class="player-log-box">
-        <ol class="player-log" data-log tabindex="0" aria-label="Events in this run">${logMarkup(run, at)}</ol>
+        <ol class="player-log" data-log tabindex="0" aria-label="Events in this run">${logMarkup(run, at, trace)}</ol>
         <div class="player-start" ${at >= 0 ? "hidden" : ""}><button type="button" class="button primary" data-p="play">${glyph("play")} Play the run</button></div>
       </div>
       <aside class="player-panel" aria-live="polite">
@@ -118,7 +122,8 @@ export function playerMarkup(id) {
           "arrow",
         )}</a></div>
         <div class="player-now" data-now></div>
-        <div class="player-key"><span class="label">Key point</span><p data-key-point></p></div>
+        <div class="player-key" ${trace ? "hidden" : ""}>
+          <span class="label">${trace ? "Completed phase" : "Key point"}</span><p data-key-point></p></div>
       </aside>
     </div>
     <footer class="player-controls">
@@ -130,7 +135,8 @@ export function playerMarkup(id) {
       }"><i data-progress></i></div>
       <span class="player-seen">${glyph("eye")} you see it</span>
       <span class="player-step" data-step></span>
-      <p class="player-instructions">${escape(spec.intro)}</p>
+      <p class="player-instructions">${emphasis(spec.intro ??
+        "Use the **arrow keys** to step through the run. Select a visible event to inspect it.")}</p>
     </footer>
   </section>`;
 }
@@ -203,6 +209,7 @@ export function mountPlayer(root) {
   if (!el) return;
   const id = el.dataset.player;
   const spec = films[id];
+  const trace = el.hasAttribute("data-run-trace");
   const where = place(id);
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let run = events(id, where.settings);
@@ -214,16 +221,19 @@ export function mountPlayer(root) {
     const previous = where.at;
     where.at = Math.max(-1, Math.min(at, run.events.length - 1));
     const event = run.events[where.at];
+    const preview = where.at < 0 && !trace;
     for (const row of log.querySelectorAll(".player-row")) {
       const index = Number(row.dataset.at);
-      row.hidden = where.at >= 0 && index > where.at;
+      row.hidden = !preview && index > where.at;
       const button = row.firstElementChild;
       if (index === where.at) button.setAttribute("aria-current", "step");
       else button.removeAttribute("aria-current");
       row.classList.toggle("is-new", animate && !reduced && index === where.at && index === previous + 1);
     }
-    for (const head of log.querySelectorAll(".player-phase")) head.hidden = where.at >= 0 && Number(head.dataset.phaseStart) > where.at;
-    log.classList.toggle("is-preview", where.at < 0);
+    for (const head of log.querySelectorAll(".player-phase")) {
+      head.hidden = !preview && Number(head.dataset.phaseReveal) > where.at;
+    }
+    log.classList.toggle("is-preview", preview);
     log.inert = where.at < 0;
     el.querySelector(".player-start").hidden = where.at >= 0;
     const current = log.querySelector(`.player-row[data-at="${where.at}"]`);
@@ -261,16 +271,27 @@ export function mountPlayer(root) {
 
     const now = el.querySelector("[data-now]");
     now.hidden = !event;
-    now.innerHTML = event
-      ? `<div class="player-now-head">${chip(event.actor, event.tag)}<code title="${escape(event.label)}">${escape(event.label)}</code></div><p>${escape(event.note)}</p>`
-      : "";
+    if (event) {
+      const label = `<code title="${escape(event.label)}">${escape(event.label)}</code>`;
+      const actor = chip(event.actor, event.tag);
+      now.innerHTML = trace
+        ? `<p><span class="player-now-head">${actor}<strong>${label}</strong></span>${escape(event.note)}</p>`
+        : `<div class="player-now-head">${actor}${label}</div><p>${escape(event.note)}</p>`;
+    } else now.innerHTML = "";
     const view = event?.view || run.initialView;
     if (view) {
       el.querySelector(".player-code code").innerHTML = codeMarkup(view.code);
       el.querySelector("[data-code-title]").textContent = view.title;
     }
     for (const line of el.querySelectorAll(".player-line")) line.classList.toggle("is-current", Boolean(event) && Number(line.dataset.line) === (view ? view.line : event.line));
-    el.querySelector("[data-key-point]").textContent = event ? run.phases[event.phase].takeaway : run.phases[0].takeaway;
+    const keyPoint = el.querySelector("[data-key-point]");
+    if (trace) {
+      let completed = event?.phase ?? -1;
+      if (event && run.events[where.at + 1]?.phase === event.phase) completed -= 1;
+      const phase = run.phases[completed];
+      keyPoint.parentElement.hidden = !phase;
+      keyPoint.innerHTML = phase ? `<strong>${escape(phase.title)}</strong> ${escape(phase.takeaway)}` : "";
+    } else keyPoint.textContent = run.phases[event?.phase ?? 0].takeaway;
     el.querySelector("[data-progress]").style.width = `${((where.at + 1) / run.events.length) * 100}%`;
     el.querySelector("[data-p=seek]").setAttribute("aria-valuenow", String(where.at + 1));
     el.querySelector("[data-step]").textContent = `${where.at + 1} / ${run.events.length}`;
@@ -293,7 +314,11 @@ export function mountPlayer(root) {
     const next = run.events[where.at + 1];
     if (!next) return pause();
     // A short rest before a new phase, so its first event does not arrive with the last one.
-    player.timer = setTimeout(tick, STEP_MS + (next.phase !== run.events[where.at].phase ? PHASE_MS : 0));
+    const current = run.events[where.at];
+    const endOfPhase = next.phase !== current.phase;
+    const text = trace ? current.note + (endOfPhase ? " " + run.phases[current.phase].takeaway : "") : "";
+    const hold = trace ? Math.max(1800, text.split(/\s+/).length * 160) : STEP_MS;
+    player.timer = setTimeout(tick, hold + (endOfPhase ? PHASE_MS : 0));
   }
 
   function play() {
@@ -338,7 +363,7 @@ export function mountPlayer(root) {
       for (const bar of spec.bars.filter((b) => b.when)) {
         el.querySelector(`[data-bar-row="${bar.key}"]`).hidden = !bar.when(where.settings);
       }
-      log.innerHTML = logMarkup(run, -1);
+      log.innerHTML = logMarkup(run, -1, trace);
       el.querySelector(".player-code code").innerHTML = codeMarkup(run.code);
       el.querySelector("[data-p=seek]").setAttribute("aria-valuemax", String(run.events.length));
       if (spec.replayOnChange === false && current) {
