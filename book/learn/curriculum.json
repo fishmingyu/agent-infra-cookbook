@@ -3,7 +3,7 @@
   "groups": [
     {
       "id": "basics",
-      "label": "Basic agent",
+      "label": "Basic Agent",
       "description": "Follow a request from the model’s proposal to a checked tool result.",
       "milestone": "The report assistant reads expenses and uses the results to answer.",
       "checkpoint": "Trace one proposed expense lookup through decoding, execution and the next request."
@@ -17,7 +17,7 @@
     },
     {
       "id": "context",
-      "label": "Context and memory",
+      "label": "Context and Memory",
       "description": "Fit a long conversation into one request, and carry chosen facts into later conversations.",
       "milestone": "The assistant keeps a long report conversation usable and follows the user’s reporting preferences in a new one.",
       "checkpoint": "Separate the report’s stored history from the view the next request sends."
@@ -31,21 +31,21 @@
     },
     {
       "id": "safety",
-      "label": "Safety and permissions",
+      "label": "Safety and Permissions",
       "description": "Constrain effects with approval, isolation and trusted authority.",
       "milestone": "The assistant writes a report file only after approval, and only to a destination its user may write.",
       "checkpoint": "Separate what approval permits, what isolation constrains and whose authority names the report destination."
     },
     {
       "id": "multi-agent",
-      "label": "Multi-agent",
+      "label": "Multi-Agent",
       "description": "Delegate independent work and publish shared results without overwriting newer evidence.",
       "milestone": "Workers draft report sections while one revision controls the published artifact.",
       "checkpoint": "Explain who owns each draft and why a stale worker cannot replace the approved report."
     },
     {
       "id": "long-horizon",
-      "label": "Long-horizon tasks",
+      "label": "Long-Horizon Tasks",
       "description": "Make dependencies explicit, choose how calls are scheduled, and recover work after a restart.",
       "milestone": "The assistant checks source data before comparing expenses and preparing the report.",
       "checkpoint": "Identify which reads may overlap and which report steps need verified prerequisites."
@@ -63,8 +63,8 @@
       "id": "messages",
       "unit": "Messages",
       "group": "basics",
-      "title": "Message history",
-      "short": "Message history",
+      "title": "Message History",
+      "short": "Message History",
       "summary": "The model keeps no memory; the app resends the conversation.",
       "minutes": 5,
       "scenario": "You told a model your name is Ada. On the next request you ask, ‘What is my name?’",
@@ -196,8 +196,8 @@
       "id": "system",
       "parent": "messages",
       "group": "basics",
-      "title": "System prompt",
-      "short": "System prompt",
+      "title": "System Prompt",
+      "short": "System Prompt",
       "summary": "Set general instructions that apply across turns.",
       "minutes": 5,
       "scenario": "A chat app is told to answer in one sentence. After the first answer, its author changes the rule to ‘Answer in French.’",
@@ -301,8 +301,8 @@
     {
       "id": "tools",
       "group": "basics",
-      "title": "Tools & execution",
-      "short": "Tools & execution",
+      "title": "Tools & Execution",
+      "short": "Tools & Execution",
       "summary": "Who actually executes a tool call?",
       "minutes": 6,
       "scenario": "The model replies with add(a=2, b=3). You have received valid JSON. Has any Python function run yet?",
@@ -428,8 +428,8 @@
     {
       "id": "loop",
       "group": "basics",
-      "title": "The agent loop",
-      "short": "The agent loop",
+      "title": "The Agent Loop",
+      "short": "The Agent Loop",
       "summary": "Why isn’t one model request enough?",
       "minutes": 8,
       "scenario": "Your task is (2 + 3) + (4 + 5). The model first asks for two additions. It still needs to read their results, request the final addition, and answer.",
@@ -652,10 +652,9 @@
     },
     {
       "id": "output",
-      "part": "client",
       "group": "basics",
-      "title": "Structured output",
-      "short": "Structured output",
+      "title": "Structured Output",
+      "short": "Structured Output",
       "summary": "Make the model’s answer match a schema, so a program can read it.",
       "minutes": 6,
       "scenario": "Your program expects {\"country\": string, \"population\": number}. The model returns {\"country\": \"France\", \"population\": \"68 million\"}.",
@@ -954,8 +953,8 @@
     {
       "id": "compaction",
       "group": "context",
-      "title": "Context compaction",
-      "short": "Context compaction",
+      "title": "Context Compaction",
+      "short": "Context Compaction",
       "summary": "What happens when the conversation no longer fits?",
       "minutes": 6,
       "scenario": "A model reads at most one context window of text per request. The window must hold the system prompt, the tool schemas, the conversation and the room reserved for the answer. A long conversation leaves no room.",
@@ -1187,10 +1186,10 @@
     },
     {
       "id": "memory",
-      "unit": "Long-term memory",
+      "unit": "Long-Term Memory",
       "group": "context",
-      "title": "Saved facts",
-      "short": "Saved facts",
+      "title": "Saved Facts",
+      "short": "Saved Facts",
       "summary": "Keep chosen facts across conversations.",
       "minutes": 5,
       "scenario": "You tell the agent you prefer short answers. Later you start a new conversation and ask something else.",
@@ -1302,8 +1301,8 @@
       "id": "revisions",
       "parent": "memory",
       "group": "context",
-      "title": "Updates & expiry",
-      "short": "Updates & expiry",
+      "title": "Updates & Expiry",
+      "short": "Updates & Expiry",
       "summary": "Update, expire or delete a saved fact.",
       "minutes": 6,
       "scenario": "You first preferred Python examples, then changed the preference to Rust until time 20. Both revisions stay in the archive. What does a search find before and after the expiry?",
@@ -1535,7 +1534,7 @@
     },
     {
       "id": "skills",
-      "unit": "Skills & tool search",
+      "unit": "Skills & Tool Search",
       "group": "extensions",
       "title": "Skills",
       "short": "Skills",
@@ -1666,8 +1665,8 @@
       "id": "discovery",
       "parent": "skills",
       "group": "extensions",
-      "title": "Tool search",
-      "short": "Tool search",
+      "title": "Tool Search",
+      "short": "Tool Search",
       "path": "deep-dive",
       "minutes": 5,
       "prerequisites": [
@@ -1847,8 +1846,8 @@
     {
       "id": "safety",
       "group": "safety",
-      "title": "Approval & sandbox",
-      "short": "Approval & sandbox",
+      "title": "Approval & Sandbox",
+      "short": "Approval & Sandbox",
       "summary": "Two separate controls: who lets a call start, and what it can reach.",
       "minutes": 7,
       "scenario": "A fetched page tells the agent to overwrite a file outside its workspace. The model proposes the write.",
@@ -2271,8 +2270,8 @@
     {
       "id": "coordination",
       "group": "multi-agent",
-      "title": "Agent coordination",
-      "short": "Agent coordination",
+      "title": "Agent Coordination",
+      "short": "Agent Coordination",
       "summary": "The **Board** tracks who owns each task and the numbered versions (**revisions**) of a shared report.",
       "resources": [
         {
@@ -2306,7 +2305,7 @@
         "type": "marks",
         "prompt": "Can a slower worker overwrite a newer result?",
         "instructions": "Ada published artifact revision 1. Bo has independent draft notes but tries to publish against revision 0. Compare rejection of that stale write with an explicit merge against the current revision. Predict each condition before running it.",
-        "figure": "Agent coordination · compare the boundary",
+        "figure": "Agent Coordination · compare the boundary",
         "columns": [
           {
             "id": "stale",
@@ -2431,8 +2430,8 @@
     {
       "id": "planning",
       "group": "long-horizon",
-      "title": "Plans & verification",
-      "short": "Plans & verification",
+      "title": "Plans & Verification",
+      "short": "Plans & Verification",
       "summary": "The app supplies a **plan** of tool calls and **verifies** each result against a rule.",
       "resources": [
         {
@@ -2471,7 +2470,7 @@
         "type": "marks",
         "prompt": "A step finished. May its dependents start?",
         "instructions": "Source A returns stale content while source B is valid. A comparison depends on both. Decide whether a successful handler return is enough, and what changes when A is revised. Predict each condition before running it.",
-        "figure": "Plans & verification · compare the boundary",
+        "figure": "Plans & Verification · compare the boundary",
         "columns": [
           {
             "id": "checked",
@@ -2602,8 +2601,8 @@
     {
       "id": "program",
       "group": "long-horizon",
-      "title": "Programmatic tools",
-      "short": "Programmatic tools",
+      "title": "Programmatic Tools",
+      "short": "Programmatic Tools",
       "summary": "A **tool program** is a short piece of code the model writes to call tools and choose which data to return.",
       "resources": [
         {
@@ -2669,7 +2668,7 @@
         "type": "marks",
         "prompt": "Which intermediate results need another model turn?",
         "instructions": "Read four members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables. Predict each condition before running it.",
-        "figure": "Programmatic tools · compare the boundary",
+        "figure": "Programmatic Tools · compare the boundary",
         "columns": [
           {
             "id": "calls",
@@ -2796,8 +2795,8 @@
     {
       "id": "async",
       "group": "long-horizon",
-      "title": "Async tools",
-      "short": "Async tools",
+      "title": "Async Tools",
+      "short": "Async Tools",
       "summary": "A **background tool** can keep working while the model prepares its next call.",
       "resources": [
         {
@@ -2979,8 +2978,8 @@
     {
       "id": "durable",
       "group": "long-horizon",
-      "title": "Durable execution",
-      "short": "Durable execution",
+      "title": "Durable Execution",
+      "short": "Durable Execution",
       "summary": "A worker can stop in the middle of a tool call. **What evidence survives a restart?**",
       "resources": [
         {
@@ -3159,8 +3158,8 @@
     {
       "id": "approvals",
       "group": "long-horizon",
-      "title": "Durable approvals",
-      "short": "Durable approvals",
+      "title": "Durable Approvals",
+      "short": "Durable Approvals",
       "summary": "A tool call needs **human approval**. A reviewer may answer after the worker that asked has stopped.",
       "resources": [
         {
@@ -3198,7 +3197,7 @@
         "type": "marks",
         "prompt": "The reviewer replied tomorrow. Which call may run?",
         "instructions": "A protected order call is recorded, then the worker waits for a reviewer and restarts. Compare an approval of those exact arguments with a later proposal that changes them. Predict each condition before running it.",
-        "figure": "Durable approvals · compare the boundary",
+        "figure": "Durable Approvals · compare the boundary",
         "columns": [
           {
             "id": "same",

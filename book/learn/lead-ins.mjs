@@ -20,11 +20,12 @@ const rows = (title, ...items) => `<div class="sf-list">${title ? `<h4>${escape(
 
 // A part of the runtime as every figure draws it: its mark, its name and the colour of its class on the home map.
 const FAMILY = { loop: "runs", context: "data", session: "data", memory: "data", client: "reach", tools: "reach",
-  mcp: "reach", sandbox: "reach", hooks: "yours", interface: "yours" };
+  mcp: "reach", sandbox: "reach", hooks: "yours", interface: "yours", multi: "runs" };
 export const part = (as, label) => `<span class="sf-part c-${FAMILY[as]}">${partMark(as, 16)}${escape(label)}</span>`;
 // The part a lesson is about, as a link to its place on the home map, which then shows where it is.
 const PART_NAME = { client: "Model Client", loop: "Loop", tools: "Tools", context: "Context", session: "Session",
-  memory: "Memory", mcp: "MCP Client", hooks: "Hooks", sandbox: "Sandbox", interface: "Interface" };
+  memory: "Memory", mcp: "MCP Client", hooks: "Hooks", sandbox: "Sandbox", interface: "Interface",
+  multi: "Multi-Agent" };
 export const partLink = (id) => `<a class="lesson-part" href="#/part/${id}" title="Show ${
   escape(PART_NAME[id])} on the map">${part(id, PART_NAME[id])}</a>`;
 // Something outside the runtime: no mark, a sunken ground.

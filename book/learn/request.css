@@ -139,7 +139,7 @@
   .rq-heading .rq-primary { margin-top: 18px; }
 }
 
-.request-embedded .rq-crumbs { margin-bottom: 14px; }
+.request-embedded .lesson-top { margin-bottom: 14px; }
 
 .rq-config .rq-input-heading { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; }
 .rq-config .rq-input-heading label { margin: 0; font-weight: 400; }

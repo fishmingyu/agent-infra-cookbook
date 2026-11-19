@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { hasLeadIn, leadIn, leadSections, partLink } from "../book/learn/lead-ins.mjs";
-import { renderRuntimeMap } from "../book/learn/engineering.mjs";
+import { PART_LESSONS, lessonPart, renderRuntimeMap } from "../book/learn/engineering.mjs";
 
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 const lesson = (id) => curriculum.lessons.find((item) => item.id === id);
@@ -161,19 +161,30 @@ test("a still figure draws runtime parts as the flow figures do, and carries no 
   for (const name of ["Hook", "Approval", "Sandbox", "Permissions"]) assert.ok(table.includes(`<th>${name}</th>`), name);
 });
 
-test("a lesson that is about one part names it at the top of its page, as a link to that part on the home map", () => {
+test("every lesson names the part it is about at the top of its page, as a link to that part on the home map", () => {
   const pages = [curriculum.introduction, ...curriculum.lessons];
-  const about = pages.filter((lesson) => lesson.part);
-  assert.deepEqual(about.map((lesson) => [lesson.id, lesson.part]), [["output", "client"]]);
   const map = renderRuntimeMap(pages);
-  for (const lesson of about) {
+  // One table says which part a lesson is about: the map numbers its parts from it, and a lesson's page reads it.
+  assert.ok(!pages.some((lesson) => "part" in lesson), "the curriculum does not say it a second time");
+  const numbered = Object.values(PART_LESSONS).flat();
+  assert.equal(new Set(numbered).size, numbered.length, "a lesson hangs on one part");
+  for (const lesson of pages) {
+    const part = lessonPart(lesson);
+    assert.ok(part, lesson.id);
     // The link carries the part's mark and name and leads to the home page, which shows where the part is.
-    const link = partLink(lesson.part);
-    assert.ok(link.includes(`href="#/part/${lesson.part}"`) && link.includes("part-mark") && link.includes("Model Client"));
-    // The map draws that part, and the lesson's numbered tab hangs on it.
-    assert.ok(map.includes(`data-component="${lesson.part}"`));
-    const block = map.slice(map.indexOf(`data-component="${lesson.part}"`));
+    const link = partLink(part);
+    assert.ok(link.includes(`href="#/part/${part}"`) && link.includes("part-mark") && !link.includes("undefined"), lesson.id);
+    assert.ok(/class="sf-part c-(runs|data|reach|yours)"/.test(link), lesson.id);
+    // The map draws that part, and hangs on it the numbered tab of the lesson or of the first lesson of its unit.
+    assert.ok(map.includes(`data-component="${part}"`), part);
+    const block = map.slice(map.indexOf(`data-component="${part}"`));
     const tabs = block.slice(0, block.indexOf("data-component=", 20));
-    assert.ok(tabs.includes(`href="#/lesson/${lesson.id}/0"`), lesson.id);
+    const on = PART_LESSONS[part].includes(lesson.id) ? lesson.id : lesson.parent;
+    assert.ok(tabs.includes(`href="#/lesson/${on}/0"`) || PART_LESSONS[part].some((id) => tabs.includes(`href="#/lesson/${id}/0"`)), lesson.id);
   }
+  // The lessons the map does not number are second parts of a unit, and stand with its first.
+  assert.deepEqual(pages.filter((lesson) => !numbered.includes(lesson.id)).map((lesson) => [lesson.id, lessonPart(lesson)]),
+    [["discovery", "context"]]);
+  assert.deepEqual(["request", "output", "messages", "subagents"].map((id) => lessonPart(pages.find((lesson) => lesson.id === id))),
+    ["client", "client", "session", "multi"]);
 });

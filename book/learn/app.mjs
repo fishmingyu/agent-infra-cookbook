@@ -1,5 +1,5 @@
 import { expandedControls } from "./expanded-models.mjs";
-import { renderRuntimeMap } from "./engineering.mjs";
+import { lessonPart, renderRuntimeMap } from "./engineering.mjs";
 import { defaults, forget, newMemory, remember, simulate } from "./labs.mjs";
 import {
   PROGRESS_IDS,
@@ -560,7 +560,7 @@ function lessonPage(lesson) {
         <a href="#/">Learning path</a><span
           >${icon("chevron")}Stage ${curriculum.groups.indexOf(group) + 1} · ${escape(group.label)}</span
         ><span aria-current="page">${icon("chevron")}Lesson ${number}</span>
-      </nav>${lesson.part ? partLink(lesson.part) : ""}</div>
+      </nav>${partLink(lessonPart(lesson))}</div>
       <div class="lesson-title"><h1>${escape(lesson.title)}</h1>
         <p class="lesson-summary">${emphasis(lesson.summary.replace(/\.$/, ""))}</p></div>
       <p class="lesson-meta">
@@ -1882,6 +1882,9 @@ try {
   nextLink.nextElementSibling?.remove();
   nextLink.parentElement.insertAdjacentHTML("beforebegin", goDeeper(curriculum.introduction));
   requestMain.querySelector(".rq-heading").insertAdjacentHTML("afterend", leadIn("request", "before"));
+  // The row over the title ends on the lesson's part, as on every lesson's page.
+  const crumbs = requestMain.querySelector(".lesson-crumbs");
+  crumbs.outerHTML = `<div class="lesson-top">${crumbs.outerHTML}${partLink(lessonPart(curriculum.introduction))}</div>`;
   requestMarkup = requestMain.outerHTML;
   progress.completed = progress.completed.filter((id) => lessons.some((lesson) => lesson.id === id));
   persist();

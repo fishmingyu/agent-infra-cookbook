@@ -94,8 +94,10 @@ output draws no small picture: the lesson is about the Model Client, whose mark
 stands small at the end of the row over the lesson's title, and its last
 section plays on the parts themselves. That mark is a link: it opens the home
 page, where rings spread from the Model Client on the map and it glows, three
-times, so the reader sees where the part of this lesson is. A lesson gets the
-mark by naming its part in `curriculum.json`. For
+times, so the reader sees where the part of this lesson is. Every lesson's page
+has the mark. Its part is the one the home map hangs the lesson's number on,
+from one table in `engineering.mjs` that the map and the pages both read; a
+lesson the map does not number stands with the first lesson of its unit. For
 compaction Session, Context and the Model Client twice, side by side: once
 for every turn, once for what passes between them when a request nears the
 window. These pictures are blocks of parts, never one line of them. The figure that follows
@@ -486,29 +488,29 @@ reader could not place before the lesson and would take for the whole of it.
 
 | Lesson | What the experiment makes visible |
 | --- | --- |
-| Message history | Only included messages provide conversation evidence |
-| System prompt | General instructions apply across turns; a new user question does not replace them |
-| Tools & execution | A structured proposal is separate from handler execution |
-| The agent loop | Tool results feed another request; the final turn cannot execute pending calls |
+| Message History | Only included messages provide conversation evidence |
+| System Prompt | General instructions apply across turns; a new user question does not replace them |
+| Tools & Execution | A structured proposal is separate from handler execution |
+| The Agent Loop | Tool results feed another request; the final turn cannot execute pending calls |
 | Streaming | Display fragments do not establish a validated response or a completed effect |
 | Hooks | Your code runs before a request, before a tool call and after it; what it changes lasts for that one |
-| Context compaction | A smaller context view can coexist with the full stored history |
-| Structured output | Validation and bounded repair precede publication of structured output |
-| Saved facts | Chosen facts outlive a conversation; its messages do not |
-| Updates & expiry | A search reads the latest row of a key; expiry and deletion revive nothing older |
+| Context Compaction | A smaller context view can coexist with the full stored history |
+| Structured Output | Validation and bounded repair precede publication of structured output |
+| Saved Facts | Chosen facts outlive a conversation; its messages do not |
+| Updates & Expiry | A search reads the latest row of a key; expiry and deletion revive nothing older |
 | Retrieval | A search returns the passages a question needs, each with its source |
 | Skills | Discover relevant context on demand, then intersect it with current authority |
 | Model Context Protocol | Discovery, registry refresh and per-request selection are separate |
-| Plans & verification | Verification releases dependencies; a revision invalidates only the affected subgraph |
-| Programmatic tools | Orchestration and data reduction move into bounded code that keeps tool policy |
-| Async tools | Resource overlap, batch barriers and result-delivery boundaries differ |
+| Plans & Verification | Verification releases dependencies; a revision invalidates only the affected subgraph |
+| Programmatic Tools | Orchestration and data reduction move into bounded code that keeps tool policy |
+| Async Tools | Resource overlap, batch barriers and result-delivery boundaries differ |
 | Sessions | Saved history survives a process and lets a run continue from its recorded result |
-| Approval & sandbox | User approval and process isolation are independent controls |
+| Approval & Sandbox | User approval and process isolation are independent controls |
 | Permissions | Untrusted data is labeled; trusted identity and argument rules decide at execution |
-| Durable execution | Intent, attempts, external effects, saved results and safe replay have distinct commit boundaries |
-| Durable approvals | A pending decision persists and binds to the exact operation it authorizes |
+| Durable Execution | Intent, attempts, external effects, saved results and safe replay have distinct commit boundaries |
+| Durable Approvals | A pending decision persists and binds to the exact operation it authorizes |
 | Subagents | Independent work can overlap, but dependencies remain |
-| Agent coordination | Bound identities, isolated drafts and revision checks protect shared results |
+| Agent Coordination | Bound identities, isolated drafts and revision checks protect shared results |
 | Evaluation | At-least-one success differs from consistent success; errors remain visible |
 | Outcomes | Grade actual outcomes, keep trajectory evidence and keep resource measurements explicit |
 

@@ -61,7 +61,7 @@ These reflections are ungraded and have no side effects.
 
 ## Recommended first pass
 
-Talk to an LLM → Message history → System prompt → Tools & execution → The agent loop → Sessions → Context compaction → Hooks → Skills → Model Context Protocol → Approval & sandbox → Permissions → Subagents → Plans & verification → Evaluation → Outcomes.
+Talk to an LLM → Message History → System Prompt → Tools & Execution → The Agent Loop → Sessions → Context Compaction → Hooks → Skills → Model Context Protocol → Approval & Sandbox → Permissions → Subagents → Plans & Verification → Evaluation → Outcomes.
 
 Message history and System prompt form the two parts of Messages. Their films show what the application keeps
 and what each request sends. Tools follows four stages: define the handler and schema, send the descriptions,
@@ -87,31 +87,31 @@ appear once; this table links each learning question to its owning guide.
 | Question | Route | Implementation guide |
 | --- | --- | --- |
 | 01. Talk to an LLM | Introduction | [Phase 1 · Model requests](phase1-model.md) |
-| 02-a. Message history | Core | [Phase 1 · Model requests](phase1-model.md) |
-| 02-b. System prompt | Core | [Phase 3 · Agent loop](phase3-agent-loop.md) |
-| 03. Tools & execution | Core | [Phase 2 · Tool execution](phase2-tools.md) |
-| 04. The agent loop | Core | [Phase 3 · Agent loop](phase3-agent-loop.md) |
+| 02-a. Message History | Core | [Phase 1 · Model requests](phase1-model.md) |
+| 02-b. System Prompt | Core | [Phase 3 · Agent loop](phase3-agent-loop.md) |
+| 03. Tools & Execution | Core | [Phase 2 · Tool execution](phase2-tools.md) |
+| 04. The Agent Loop | Core | [Phase 3 · Agent loop](phase3-agent-loop.md) |
 | 05. Streaming | Deep dive | [API reference · Streaming events](reference/agent-loop.md) |
-| 06. Structured output | Deep dive | [Phase 6 · Structured output](phase6-context-engineering.md) |
+| 06. Structured Output | Deep dive | [Phase 6 · Structured output](phase6-context-engineering.md) |
 | 07. Sessions | Core | [Phase 4 · Context and sessions](phase4-context.md) |
 | 08. Branches | Deep dive | [API reference · Context branches](reference/branches.md) |
-| 09. Context compaction | Core | [Phase 4 · Context and sessions](phase4-context.md) |
+| 09. Context Compaction | Core | [Phase 4 · Context and sessions](phase4-context.md) |
 | 10. Retrieval | Deep dive | [Phase 11 · Retrieval memory](phase11-retrieval.md) |
-| 11-a. Saved facts | Deep dive | [Phase 6 · Long-term memory](phase6-context-engineering.md) |
-| 11-b. Updates & expiry | Deep dive | [Phase 11 · Retrieval memory](phase11-retrieval.md) |
+| 11-a. Saved Facts | Deep dive | [Phase 6 · Long-term memory](phase6-context-engineering.md) |
+| 11-b. Updates & Expiry | Deep dive | [Phase 11 · Retrieval memory](phase11-retrieval.md) |
 | 12. Hooks | Core | [Phase 6 · Context engineering](phase6-context-engineering.md) |
 | 13-a. Skills | Core | [Phase 9 · Skills and discovery](phase9-skills.md) |
-| 13-b. Tool search | Deep dive | [Phase 9 · Skills and discovery](phase9-skills.md) |
+| 13-b. Tool Search | Deep dive | [Phase 9 · Skills and discovery](phase9-skills.md) |
 | 14. Model Context Protocol | Core | [Phase 5 · MCP client](phase5-mcp.md) |
-| 15. Approval & sandbox | Core | [Phase 5 · Sandbox and safety](phase5-safety.md) |
+| 15. Approval & Sandbox | Core | [Phase 5 · Sandbox and safety](phase5-safety.md) |
 | 16. Permissions | Core | [Phase 15 · Injection and authority](phase15-capabilities.md) |
 | 17. Subagents | Core | [Phase 5 · Subagents](phase5-subagents.md) |
-| 18. Agent coordination | Deep dive | [Phase 14 · Agent coordination](phase14-coordination.md) |
-| 19. Plans & verification | Core | [Phase 10 · Plans and verification](phase10-planning.md) |
-| 20. Programmatic tools | Deep dive | [Phase 12 · Programmatic tools](phase12-programmatic.md) |
-| 21. Async tools | Deep dive | [Phase 7 · Asynchronous tools](phase7-async-tools.md) |
-| 22. Durable execution | Deep dive | [Phase 8 · Durable execution](phase8-durable.md) |
-| 23. Durable approvals | Deep dive | [Phase 13 · Durable approvals](phase13-approvals.md) |
+| 18. Agent Coordination | Deep dive | [Phase 14 · Agent coordination](phase14-coordination.md) |
+| 19. Plans & Verification | Core | [Phase 10 · Plans and verification](phase10-planning.md) |
+| 20. Programmatic Tools | Deep dive | [Phase 12 · Programmatic tools](phase12-programmatic.md) |
+| 21. Async Tools | Deep dive | [Phase 7 · Asynchronous tools](phase7-async-tools.md) |
+| 22. Durable Execution | Deep dive | [Phase 8 · Durable execution](phase8-durable.md) |
+| 23. Durable Approvals | Deep dive | [Phase 13 · Durable approvals](phase13-approvals.md) |
 | 24. Evaluation | Core | [Phase 5 · Evaluation](phase5-evaluation.md) |
 | 25. Outcomes | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
 

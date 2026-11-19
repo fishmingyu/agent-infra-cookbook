@@ -505,6 +505,25 @@ const ORDER = [
   "trajectory",
 ];
 
+// Which part of the runtime each lesson is about. The home map hangs a lesson's numbered tab on its part, and a
+// lesson's page names that part at its top, as a link back to the map.
+export const PART_LESSONS = {
+  interface: ["eval", "trajectory"],
+  multi: ["subagents", "coordination"],
+  loop: ["loop", "planning"],
+  context: ["system", "compaction", "skills"],
+  session: ["messages", "sessions", "branches", "durable", "approvals"],
+  client: ["request", "stream", "output"],
+  tools: ["tools", "program", "async"],
+  mcp: ["mcp"],
+  hooks: ["hooks"],
+  memory: ["retrieval", "memory", "revisions"],
+  sandbox: ["safety", "capabilities"],
+};
+/** The part a lesson is about. A lesson the map does not number stands with the first lesson of its unit. */
+export const lessonPart = (lesson) => Object.keys(PART_LESSONS).find((part) =>
+  PART_LESSONS[part].includes(lesson.id) || PART_LESSONS[part].includes(lesson.parent));
+
 // The home map. Numbered tabs connect the compact runtime topology to its questions.
 function architecture(lessons = []) {
   const ids = lessons.length ? lessons.map((l) => l.id) : ORDER;
@@ -657,7 +676,7 @@ function architecture(lessons = []) {
         family: "yours",
         edge: "Agent runtime",
         h: 48,
-        questions: ["eval", "trajectory"],
+        questions: PART_LESSONS.interface,
       }),
       // Several agents working together. No line: it is not one part of a run but more runs of this picture.
       part("multi", col.R, 128, "Multi-Agent", "", {
@@ -665,7 +684,7 @@ function architecture(lessons = []) {
         lesson: "subagents",
         w: W,
         h: 48,
-        questions: ["subagents", "coordination"],
+        questions: PART_LESSONS.multi,
       }),
       part("loop", col.L, row.a, "Loop", "", {
         family: "loop",
@@ -673,45 +692,45 @@ function architecture(lessons = []) {
         active: true,
         tabs: "left",
         inset: 34,
-        questions: ["loop", "planning"],
+        questions: PART_LESSONS.loop,
       }),
       part("context", col.M, row.a, "Context", "", {
         family: "data",
         lesson: "compaction",
         tabs: "left",
-        questions: ["system", "compaction", "skills"],
+        questions: PART_LESSONS.context,
       }),
       part("session", col.R, row.a, "Session", "", {
         family: "data",
         kind: "store",
         lesson: "sessions",
-        questions: ["messages", "sessions", "branches", "durable", "approvals"],
+        questions: PART_LESSONS.session,
       }),
       part("client", col.L, row.b, "Model Client", "", {
         family: "reach",
         lesson: "stream",
-        questions: ["request", "stream", "output"],
+        questions: PART_LESSONS.client,
       }),
       part("tools", col.M, row.b, "Tools", "", {
         family: "reach",
         lesson: "tools",
         tabs: "left",
-        questions: ["tools", "program", "async"],
+        questions: PART_LESSONS.tools,
       }),
-      part("mcp", col.R, row.b, "MCP Client", "", { family: "reach", lesson: "mcp", questions: ["mcp"] }),
+      part("mcp", col.R, row.b, "MCP Client", "", { family: "reach", lesson: "mcp", questions: PART_LESSONS.mcp }),
       // Smaller parts sit above the part they belong to; the sandbox sits on the line it checks.
       part("hooks", col.L + W - SMALL, row.a - over - 40, "Hooks", "", {
-        family: "yours", lesson: "hooks", questions: ["hooks"], minor: true, w: SMALL, h: 40,
+        family: "yours", lesson: "hooks", questions: PART_LESSONS.hooks, minor: true, w: SMALL, h: 40,
       }),
       part("memory", col.M + W - SMALL, row.a - over - 44, "Memory", "", {
-        kind: "store", family: "data", lesson: "memory", questions: ["retrieval", "memory", "revisions"], minor: true, w: SMALL, h: 44,
+        kind: "store", family: "data", lesson: "memory", questions: PART_LESSONS.memory, minor: true, w: SMALL, h: 44,
       }),
       part("sandbox", mid.M - SMALL / 2, bottom - gate / 2, "Sandbox", "", {
         family: "reach",
         minor: true,
         edge: "Agent runtime",
         lesson: "safety",
-        questions: ["safety", "capabilities"],
+        questions: PART_LESSONS.sandbox,
         tabs: "split",
         w: SMALL,
         h: gate,
