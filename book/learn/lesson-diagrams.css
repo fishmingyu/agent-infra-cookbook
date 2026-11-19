@@ -45,7 +45,7 @@
 .diagram-status > span {
   display: inline-block;
   color: var(--status-ink);
-  font: 500 var(--text-xs) / 1.35 var(--sans);
+  font: 400 var(--text-xs) / 1.35 var(--sans);
 }
 .diagram-status > span:empty { visibility: hidden; }
 .diagram-datum .diagram-status .diagram-previous-status {
@@ -111,7 +111,7 @@
   border-top: 1px solid var(--line);
 }
 .schedule-group > .diagram-name { width: var(--name-width); min-height: 22px; }
-.schedule-group .diagram-lane > .diagram-name { padding-left: 14px; font-weight: 500; }
+.schedule-group .diagram-lane > .diagram-name { padding-left: 14px; font-weight: 400; }
 .schedule-bar {
   --bar-fill: var(--accent-pale);
   --bar-ink: var(--accent);
@@ -164,7 +164,7 @@
 }
 [data-lesson-diagram="async"] .schedule-queue .diagram-name {
   color: var(--muted);
-  font-weight: 500;
+  font-weight: 400;
 }
 .schedule-queue .schedule-elapsed {
   inset-block: auto 6px;
@@ -234,7 +234,7 @@
   display: grid;
   align-content: start;
   padding: 12px 16px;
-  border: 1px solid var(--line-strong);
+  background: var(--sunken);
 }
 .publication-current {
   display: flex;
@@ -244,7 +244,8 @@
   min-height: 30px;
 }
 .publication-current .diagram-detail { display: none; }
-.publication-current .diagram-status > span { font: 600 var(--text-sm) / 1.3 var(--mono); }
+/* A count is a label, set in the sans. */
+.publication-current .diagram-status > span { font: 600 var(--text-sm) / 1.3 var(--sans); font-variant-numeric: tabular-nums; }
 .publication-contents {
   position: relative;
   display: grid;
@@ -270,7 +271,7 @@
   border: 1px solid var(--line-strong);
   border-bottom: 3px double var(--wire);
 }
-.publication-line .diagram-name { font-weight: 500; }
+.publication-line .diagram-name { font-weight: 400; }
 .publication-line .diagram-status { display: none; }
 .publication-check {
   min-height: 61px;
@@ -297,7 +298,7 @@
 .plan-source .diagram-detail { grid-column: 1 / -1; }
 .plan-coverage { display: grid; gap: 3px; grid-column: 1 / -1; width: 100%; padding-top: 2px; }
 .plan-months, .plan-coverage-track { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.plan-months { color: var(--muted); font: 400 var(--text-xs) / 1.1 var(--mono); }
+.plan-months { color: var(--muted); font: 400 var(--text-xs) / 1.1 var(--sans); }
 .plan-months span { padding-inline-start: 3px; }
 .plan-source[data-tone="bad"] .plan-months span:last-child { color: var(--danger); }
 .plan-coverage-track { position: relative; height: 8px; background: var(--sunken); }
@@ -326,16 +327,15 @@
 .program-calls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .program-calls .diagram-datum + .diagram-datum { border-left: 1px solid var(--line); padding-left: 10px; }
 .program-local {
-  border: 1px solid var(--fig-tool-line);
   padding: 9px 12px;
   background: var(--fig-tool-pale);
   gap: 7px;
 }
 .program-ledger { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
-.program-ledger-label { color: var(--muted); font: 500 var(--text-xs) / 1.3 var(--sans); }
+.program-ledger-label { color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--sans); }
 .program-operand { min-height: 37px; gap: 1px; }
 .program-operand .diagram-name { color: var(--muted); font-size: var(--text-xs); }
-.program-operand .diagram-status > span { color: var(--ink); font: 500 var(--text-sm) / 1.25 var(--mono); }
+.program-operand .diagram-status > span { color: var(--ink); font: 400 var(--text-sm) / 1.25 var(--mono); }
 .program-accumulator {
   display: flex;
   align-items: baseline;
@@ -457,7 +457,6 @@
 .approval-lane .diagram-datum { min-height: 67px; }
 .approval-slip {
   padding: 7px 12px;
-  border: 1px solid var(--line-strong);
   background: var(--sunken);
 }
 .approval-slip[data-tone="ok"] { background: var(--ok-pale); }
@@ -556,7 +555,7 @@
   border-top: 1px solid var(--line);
   background: var(--sunken);
 }
-.lesson-diagram-caption p { max-width: var(--measure); margin: 0; font: 400 var(--text-body) / 1.4 var(--sans); }
+.lesson-diagram-caption p { margin: 0; font: 400 var(--text-body) / 1.4 var(--sans); }
 .lesson-diagram-caption strong { font-weight: 600; }
 .lesson-diagram .flow-timeline { border-top: 1px solid var(--line); }
 .lesson-diagram .flow-checkpoints button { width: max-content; min-width: 84px; }

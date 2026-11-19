@@ -263,7 +263,7 @@ export const lessonDiagrams = {
         frame("The journal now holds **the proposed call**, before any order has been placed.", {
           intent: state("Call saved", "ok"),
         }, { during: "Save **the call**.", transfers: [move("call", "intent", "Order 41 call")] }),
-        frame("The Harness records **the start of attempt 1** in the journal.", {
+        frame("The runtime records **the start of attempt 1** in the journal.", {
           intent: state("Attempt started", "active", "Call saved"),
         })),
       stage("Order System",

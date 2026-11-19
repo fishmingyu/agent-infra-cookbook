@@ -732,11 +732,11 @@
         },
         {
           "title": "A tool for the answer",
-          "text": "Answer fields become tool parameters. With strict tool calling, the provider constrains their generation; the harness validates and takes the arguments as the answer."
+          "text": "Answer fields become tool parameters. With strict tool calling, the provider constrains their generation; the runtime validates and takes the arguments as the answer."
         },
         {
           "title": "Form, not truth",
-          "text": "A schema checks the structure; the harness must still verify the contents against the source data."
+          "text": "A schema checks the structure; the runtime must still verify the contents against the source data."
         }
       ],
       "code": "schema = {\"type\": \"object\", \"properties\": {\n    \"country\": {\"type\": \"string\"},\n    \"population\": {\"type\": \"number\"},\n}, \"required\": [\"country\", \"population\"], \"additionalProperties\": False}\nresult = agent.run(\"Return France's population as a JSON object.\", output_schema=schema, max_turns=3)\nprint(result.output)",
@@ -781,7 +781,7 @@
       "short": "Sessions",
       "summary": "Keep a conversation and continue a run across a restart.",
       "minutes": 8,
-      "scenario": "The harness saves a report and records the tool result. The app closes before the final reply.",
+      "scenario": "The runtime saves a report and records the tool result. The app closes before the final reply.",
       "predict": {
         "type": "marks",
         "prompt": "Which later runs can still answer?",
@@ -856,7 +856,7 @@
         "intro": "Run the same three requests with no session, with a session that is never saved, and with one saved to a file. Inspect what each request carries.",
         "action": "Run all three"
       },
-      "takeaway": "The **harness** adds completed replies and tool exchanges to **Context**, then saves them to **Session**. Resume loads Session back into Context.",
+      "takeaway": "The **runtime** adds completed replies and tool exchanges to **Context**, then saves them to **Session**. Resume loads Session back into Context.",
       "concepts": [
         {
           "title": "Completed tool calls",
@@ -2160,7 +2160,7 @@
       "group": "multi-agent",
       "title": "Subagents",
       "short": "Subagents",
-      "summary": "A parent agent can give part of its task to a **subagent**, a child with its own model conversation and tools.",
+      "summary": "A **subagent** takes part of a task into a Session of its own",
       "resources": [
         {
           "kind": "specimen",
@@ -2311,14 +2311,14 @@
       "group": "multi-agent",
       "title": "Agent Coordination",
       "short": "Agent Coordination",
-      "summary": "The **Board** tracks who owns each task and the numbered versions (**revisions**) of a shared report.",
+      "summary": "The **Board** tracks task owners and each **revision** of a shared report",
       "resources": [
         {
           "kind": "diagram"
         },
         {
           "kind": "comparison",
-          "title": "What happens to Bo’s task?",
+          "title": "Bo’s task after each submission",
           "columns": [
             "Bo’s submission",
             "Shared report",
@@ -2471,7 +2471,7 @@
       "group": "long-horizon",
       "title": "Plans & Verification",
       "short": "Plans & Verification",
-      "summary": "The app supplies a **plan** of tool calls and **verifies** each result against a rule.",
+      "summary": "The app supplies a **plan** and **verifies** each result against a rule",
       "resources": [
         {
           "kind": "comparison",
@@ -2642,7 +2642,7 @@
       "group": "long-horizon",
       "title": "Programmatic Tools",
       "short": "Programmatic Tools",
-      "summary": "A **tool program** is a short piece of code the model writes to call tools and choose which data to return.",
+      "summary": "A **tool program** is code the model writes to call tools for it",
       "resources": [
         {
           "kind": "specimen",
@@ -2672,7 +2672,7 @@
         },
         {
           "kind": "comparison",
-          "title": "Who chooses the next call?",
+          "title": "Choosing the next call",
           "columns": [
             "",
             "One call per request",
@@ -2787,7 +2787,7 @@
       "concepts": [
         {
           "title": "Permissions",
-          "text": "The Harness checks the **whole program** before starting. Each tool call still needs permission."
+          "text": "The runtime checks the **whole program** before starting. Each tool call still needs permission."
         },
         {
           "title": "Call limit",
@@ -2836,7 +2836,7 @@
       "group": "long-horizon",
       "title": "Async Tools",
       "short": "Async Tools",
-      "summary": "A **background tool** can keep working while the model prepares its next call.",
+      "summary": "A **background tool** runs while the model plans its next call",
       "resources": [
         {
           "kind": "pair",
@@ -2873,7 +2873,7 @@
                 ],
                 [
                   "Result",
-                  "When ready, the Harness puts the **finished data** in the next model request."
+                  "When ready, the runtime puts the **finished data** in the next model request."
                 ]
               ]
             }
@@ -2884,7 +2884,7 @@
         },
         {
           "kind": "comparison",
-          "title": "When can the model use a finished read?",
+          "title": "When a finished read reaches the model",
           "columns": [
             "How tools run",
             "When the model gets the sheet"
@@ -3019,7 +3019,7 @@
       "group": "long-horizon",
       "title": "Durable Execution",
       "short": "Durable Execution",
-      "summary": "A worker can stop in the middle of a tool call. **What evidence survives a restart?**",
+      "summary": "A worker stops in the middle of a tool call: **what survives a restart**",
       "resources": [
         {
           "kind": "terms",
@@ -3035,13 +3035,13 @@
             ],
             [
               "Order system",
-              "Stores the **actual order** separately from the Harness."
+              "Stores the **actual order** separately from the runtime."
             ]
           ]
         },
         {
           "kind": "comparison",
-          "title": "What can the next worker do?",
+          "title": "What the next worker can do",
           "columns": [
             "What survived",
             "What the worker can do"
@@ -3150,7 +3150,7 @@
       "concepts": [
         {
           "title": "Retry permission",
-          "text": "The Harness retries within its limit only if the tool allowed repeats **before and after the restart**."
+          "text": "The runtime retries within its limit only if the tool allowed repeats **before and after the restart**."
         },
         {
           "title": "Two different IDs",
@@ -3199,7 +3199,7 @@
       "group": "long-horizon",
       "title": "Durable Approvals",
       "short": "Durable Approvals",
-      "summary": "A tool call needs **human approval**. A reviewer may answer after the worker that asked has stopped.",
+      "summary": "**Human approval** may arrive after the worker that asked has stopped",
       "resources": [
         {
           "kind": "specimen",
@@ -3363,7 +3363,7 @@
       "group": "evaluation",
       "title": "Evaluation",
       "short": "Evaluation",
-      "summary": "How often does the agent produce **the correct answer** on repeated runs of one task?",
+      "summary": "How often is the agent **correct** on repeated runs of one task",
       "resources": [
         {
           "kind": "specimen",
@@ -3376,7 +3376,7 @@
               ]
             },
             {
-              "label": "What the Harness checks",
+              "label": "What the runtime checks",
               "lines": [
                 "Accept exactly **14**, within five model requests."
               ]
@@ -3570,11 +3570,11 @@
       "group": "evaluation",
       "title": "Outcomes",
       "short": "Outcomes",
-      "summary": "An agent can **describe an action** in its answer. How can the application check what actually happened?",
+      "summary": "Check **what an agent did**, not what its answer says it did",
       "resources": [
         {
           "kind": "terms",
-          "title": "What counts as a save?",
+          "title": "What counts as a save",
           "items": [
             [
               "Before the trial",
@@ -3591,13 +3591,13 @@
         },
         {
           "kind": "specimen",
-          "title": "Could the second request go ahead?",
+          "title": "The budget check before the second request",
           "parts": [
             {
               "label": "Before the model can answer",
               "lines": [
                 "180 used + about 210 input + 32 reserved for output = **about 422 tokens**.",
-                "Below the **1,000-token limit**, so the Harness sends the request."
+                "Below the **1,000-token limit**, so the runtime sends the request."
               ]
             },
             {
@@ -3704,7 +3704,7 @@
         },
         {
           "title": "Enforcing the budget",
-          "text": "The Harness **stops before sending** a request whose estimate exceeds the remaining budget."
+          "text": "The runtime **stops before sending** a request whose estimate exceeds the remaining budget."
         }
       ],
       "code": "agent = Agent(hooks=[Budget(5000, reserve_output=256), Trace()])\nreport = run_eval(agent, tasks, prepare=reset_world,\n    observe=read_backend_state, grade=check_actual_outcome)\n# Fixture runs validate the harness, not live model quality.",
