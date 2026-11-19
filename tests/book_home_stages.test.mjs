@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { MAP_PARTS, STAGE_CHANGES, engineeringSpec, renderRuntimeMap, stageLine } from "../book/learn/engineering.mjs";
+
+const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
+const pages = [curriculum.introduction, ...curriculum.lessons];
+const stages = Object.keys(STAGE_CHANGES);
+const drawn = (map) => [...map.matchAll(/data-component="([a-z]+)"/g)].map(([, id]) => id);
+const tabs = (map) => [...map.matchAll(/class="e-badge" href="#\/lesson\/([a-z]+)\/0"/g)].map(([, id]) => id);
+const groupOf = (id) => pages.find((page) => page.id === id).group;
+
+test("every part of the home map is added by exactly one stage, in the course's order of stages", () => {
+  assert.deepEqual(stages, curriculum.groups.map((group) => group.id));
+  const whole = drawn(renderRuntimeMap(pages));
+  const added = stages.flatMap((stage) => STAGE_CHANGES[stage].adds);
+  assert.deepEqual([...added].sort(), [...whole].sort());
+  assert.equal(new Set(added).size, added.length);
+  assert.deepEqual(Object.keys(MAP_PARTS).sort(), [...whole].sort());
+  // A stage changes only a part that is already there by then.
+  for (const [i, stage] of stages.entries()) {
+    const there = new Set(stages.slice(0, i + 1).flatMap((name) => STAGE_CHANGES[name].adds));
+    for (const [id, what] of STAGE_CHANGES[stage].changes) assert.ok(there.has(id) && what, `${stage}: ${id}`);
+    assert.match(STAGE_CHANGES[stage].line, /^[A-Z].*\.$/);
+  }
+});
+
+test("the map at a stage shows the parts, lines and tabs up to it, in the places of the whole map", () => {
+  const whole = renderRuntimeMap(pages);
+  // Without a stage the map is the whole runtime, with no outline or mark for a stage.
+  assert.equal(renderRuntimeMap(pages, { stage: null }), whole);
+  assert.ok(!/class="e-block[^"]*is-(new|changed)/.test(whole) && !whole.includes('<g class="e-change">')
+    && !whole.includes("map-stages"));
+  const boxes = (stage) => Object.fromEntries(engineeringSpec({ id: "runtime", lessons: pages, stage }).layout.boxes
+    .map(({ id, x, y, w, h }) => [id, [x, y, w, h]]));
+  const all = boxes(null);
+  for (const [i, stage] of stages.entries()) {
+    const map = renderRuntimeMap(pages, { stage });
+    const parts = new Set(stages.slice(0, i + 1).flatMap((name) => STAGE_CHANGES[name].adds));
+    assert.deepEqual(new Set(drawn(map)), parts, stage);
+    for (const [id, box] of Object.entries(boxes(stage))) assert.deepEqual(box, all[id], `${stage}: ${id} stays where it is`);
+    // A tab is there only for a lesson the course has taught by this stage.
+    const reached = stages.slice(0, i + 1);
+    assert.ok(tabs(map).every((id) => reached.includes(groupOf(id))), stage);
+    assert.ok(tabs(map).length > 0, stage);
+    // A stage after the first outlines what it adds and marks what it changes; the first outlines nothing.
+    const outlined = [...map.matchAll(/class="e-block [^"]*is-new[^"]*"[^>]*data-component="([a-z]+)"/g)].map(([, id]) => id);
+    assert.deepEqual(outlined.sort(), i ? [...STAGE_CHANGES[stage].adds].sort() : [], stage);
+    const marked = [...map.matchAll(/class="e-block [^"]*is-changed[^"]*"[^>]*data-component="([a-z]+)"/g)].map(([, id]) => id);
+    assert.deepEqual(marked.sort(), [...new Set(STAGE_CHANGES[stage].changes.map(([id]) => id))].sort(), stage);
+  }
+  // Before the sandbox Tools reaches the systems below directly, and the stage that adds it puts it on that line.
+  const lines = (stage) => engineeringSpec({ id: "runtime", lessons: pages, stage }).wires.map(String).join("");
+  assert.ok(lines("basics").includes(">access<") && lines("basics").includes(">data<"));
+  const route = (stage) => engineeringSpec({ id: "runtime", lessons: pages, stage }).wires.map((w) => w.path ?? w).join("");
+  assert.ok(route("basics").includes('d="M407 462 L407 612"') && !route("basics").includes('d="M407 462 L407 549"'));
+  assert.ok(route("safety").includes('d="M407 462 L407 549"') && !route("safety").includes('d="M407 462 L407 612"'));
+  // A line to a part not yet drawn is not drawn either: Loop to Tools is the only "execute" before Extensions,
+  // which adds Tools to the MCP Client and the MCP Client to its servers.
+  const executes = (stage) => (lines(stage).match(/>execute</g) || []).length;
+  assert.deepEqual(stages.map(executes), [1, 1, 1, 3, 3, 3, 3, 3]);
+  // The key under the map is the same at every stage, so choosing one never moves it.
+  const key = (stage) => renderRuntimeMap(pages, { stage }).match(/class="e-text e-legend"[^>]*><tspan[^>]*>[^<]+</g).join("");
+  for (const stage of stages) assert.equal(key(stage), key(null), stage);
+});
+
+test("the stage control names every stage, presses the one shown, and the line under it says what it adds", () => {
+  const map = renderRuntimeMap(pages, { groups: curriculum.groups });
+  const buttons = [...map.matchAll(/data-action="map-stage" data-stage="([a-z-]*)"\s+aria-pressed="(true|false)">([\s\S]*?)<\/button>/g)]
+    .map(([, stage, pressed, label]) => [stage, pressed, label.replace(/<[^>]+>/g, "").trim()]);
+  assert.deepEqual(buttons.map(([stage]) => stage), ["", ...stages]);
+  assert.deepEqual(buttons.map(([, pressed]) => pressed), ["true", ...stages.map(() => "false")]);
+  assert.deepEqual(buttons.slice(1).map(([, , label]) => label),
+    curriculum.groups.map((group, i) => `${i + 1}${group.label}`));
+  const safety = renderRuntimeMap(pages, { groups: curriculum.groups, stage: "safety" });
+  assert.ok(safety.includes('data-stage="safety"\n        aria-pressed="true"') || /data-stage="safety"\s+aria-pressed="true"/.test(safety));
+  assert.equal(stageLine("safety"), "A call is decided before it runs, and bounded while it runs."
+    + ' <span class="map-add">+ Sandbox</span> <span class="map-change">~ Tools: approval and permissions decide before a call runs</span>');
+  assert.ok(stageLine("long-horizon").startsWith("No new part") && !stageLine("long-horizon").includes("map-add"));
+});
+
+test("the map at every stage keeps text inside its parts and labels clear of one another", () => {
+  const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  for (const stage of stages) {
+    const { layout } = engineeringSpec({ id: "runtime", lessons: pages, stage });
+    for (const box of layout.boxes) {
+      assert.ok(box.need <= box.h && box.width <= box.w, `${stage}: ${box.id}`);
+      for (const label of layout.labels) assert.ok(label.owner === box.id || !overlaps(box, label), `${stage}: "${label.text}" covers ${box.id}`);
+    }
+    layout.labels.forEach((a, i) => layout.labels.slice(i + 1).forEach((b) =>
+      assert.ok(!overlaps(a, b), `${stage}: "${a.text}" / "${b.text}"`)));
+  }
+});

@@ -117,6 +117,9 @@ const style = `
   .tone-muted{fill:var(--fig-faint,#616b7a)}
   .e-block{cursor:pointer}.e-block:hover .e-shape,.e-block:hover .e-lid{stroke:var(--fig-accent,#1a4fc4)}
   .e-block.is-active .e-shape,.e-block.is-active .e-lid{stroke:var(--fig-accent,#1a4fc4);stroke-width:1.7}
+  .e-block.is-new .e-shape,.e-block.is-new .e-lid{stroke:var(--fig-accent,#1a4fc4);stroke-width:2}
+  .e-change circle{fill:var(--fig-warn-pale,#fbf0da);stroke:var(--fig-warn,#8a5300);stroke-width:1}
+  .e-change-text{fill:var(--fig-warn,#8a5300);font-size:14px;font-weight:600}
   .e-block.is-blocked .e-shape{stroke:var(--fig-danger,#b3261e);stroke-width:1.4;stroke-dasharray:5 4;
     fill:var(--fig-danger-pale,#fbe9e7)}
   .e-block.is-blocked .e-lid{stroke:var(--fig-danger,#b3261e)}
@@ -521,15 +524,50 @@ export const PART_LESSONS = {
   memory: ["retrieval", "memory", "revisions"],
   sandbox: ["sandbox"],
 };
+// What each stage of the course adds to the runtime and what it changes in a part already there, by the curriculum's
+// group ids in course order. Every part on the home map, the systems outside included, is added by exactly one
+// stage; the map drawn at a stage shows the parts added up to it.
+export const STAGE_CHANGES = {
+  basics: { line: "One loop: ask the model, run the tools, ask again.",
+    adds: ["interface", "loop", "context", "session", "client", "tools", "provider", "world"], changes: [] },
+  sessions: { line: "The conversation is stored outside the process.", adds: [],
+    changes: [["session", "saved outside the process; a restart reads it back"], ["session", "branches from an earlier message"]] },
+  context: { line: "A long conversation fits one request, and chosen facts outlive it.", adds: ["memory"],
+    changes: [["context", "a summary is sent in place of old turns"]] },
+  extensions: { line: "Your code and other programs join the same loop.", adds: ["hooks", "mcp", "servers"],
+    changes: [["context", "skills listed, their text loaded when asked"]] },
+  safety: { line: "A call is decided before it runs, and bounded while it runs.", adds: ["sandbox"],
+    changes: [["tools", "approval and permissions decide before a call runs"]] },
+  "multi-agent": { line: "More runs of the same picture.", adds: ["multi"], changes: [] },
+  "long-horizon": { line: "No new part: three parts each learn one more thing.", adds: [],
+    changes: [["loop", "plans with checks"], ["tools", "tool programs and async calls"], ["session", "a run journal for crash recovery"]] },
+  evaluation: { line: "Many runs from outside, scored by what they did.", adds: [],
+    changes: [["interface", "trials, graders and a score"]] },
+};
+// The name each part of the home map carries, for the line that says what a stage adds and changes.
+export const MAP_PARTS = { interface: "Interface", multi: "Multi-Agent", loop: "Loop", context: "Context",
+  session: "Session", client: "Model Client", tools: "Tools", mcp: "MCP Client", hooks: "Hooks", memory: "Memory",
+  sandbox: "Sandbox", provider: "Model API", world: "Internet / File System", servers: "MCP Servers" };
+const STAGES = Object.keys(STAGE_CHANGES);
+
 /** The part a lesson is about: the one that lists it, or else the one that lists the first lesson of its unit. */
 export const lessonPart = (lesson) => {
   const lists = (id) => Object.keys(PART_LESSONS).find((part) => PART_LESSONS[part].includes(id));
   return lists(lesson.id) || lists(lesson.parent);
 };
 
-// The home map. Numbered tabs connect the compact runtime topology to its questions.
-function architecture(lessons = []) {
+// The home map. Numbered tabs connect the compact runtime topology to its questions. Drawn at a `stage`, it shows the
+// parts added up to that stage, in the places they have on the whole map, with only the lines between parts it
+// shows and the tabs of the lessons taught by then; a part the stage adds has an accent outline, one it changes a
+// mark at its corner. The first stage adds every part it shows, so it outlines none.
+function architecture(lessons = [], stage = null) {
   const ids = lessons.length ? lessons.map((l) => l.id) : ORDER;
+  const reached = stage ? STAGES.slice(0, STAGES.indexOf(stage) + 1) : STAGES;
+  const present = new Set(reached.flatMap((group) => STAGE_CHANGES[group].adds));
+  const has = (...parts) => parts.every((id) => present.has(id));
+  const fresh = new Set(stage && stage !== STAGES[0] ? STAGE_CHANGES[stage].adds : []);
+  const changed = new Set(stage ? STAGE_CHANGES[stage].changes.map(([id]) => id) : []);
+  const taught = (q) => !stage || !lessons.length || reached.includes(lessons[ids.indexOf(q)]?.group);
   const open = (id) => `#/lesson/${id}/0`;
   const W = 184,
     H = 54;
@@ -543,6 +581,7 @@ function architecture(lessons = []) {
   const part = (id, x, y, name, sub, options = {}) => {
     const { kind = "process", lesson = "", questions = [], tabs = "right", inset = 12, family = "",
       active = false, minor = false, edge = "", w = W, h = H } = options;
+    if (!present.has(id)) return "";
     const lid = kind === "store" ? LID : 0;
     const cx = x + w / 2;
     const nameY = y + lid + (h - lid) / 2 + 5 - (sub ? 10 : 0);
@@ -566,7 +605,7 @@ function architecture(lessons = []) {
     // A tab carries a lesson's number without the letter of its part. The parts of one unit that hang on the same
     // part of the runtime share one tab, which opens the first of them and is named after the unit.
     const asked = questions
-      .filter((q) => ids.includes(q))
+      .filter((q) => ids.includes(q) && taught(q))
       .sort((a, b) => ids.indexOf(a) - ids.indexOf(b))
       .map((q) => {
         const lesson = lessons[ids.indexOf(q)];
@@ -593,12 +632,18 @@ function architecture(lessons = []) {
         ${text(bx + TAB.w / 2, y + 4, q.n, "e-badge-text", "middle")}</a>`;
       })
       .join("");
-    const body = `<g class="e-block k-${kind} ${family ? `c-${family}` : ""} ${active ? "is-active" : ""}" data-scene-node="${esc(id)}"
+    // A part the stage changes carries a small mark at its top right corner, clear of the tabs on that edge.
+    if (changed.has(id)) record("labels", { x: x + w - 8, y: y - 10, w: 16, h: 16, text: "~", owner: id });
+    const altered = changed.has(id)
+      ? `<g class="e-change"><circle cx="${x + w}" cy="${y - 2}" r="8"/>${text(x + w, y + 2.5, "~", "e-change-text", "middle")}</g>`
+      : "";
+    const body = `<g class="e-block k-${kind} ${family ? `c-${family}` : ""} ${active ? "is-active" : ""}${
+      fresh.has(id) ? " is-new" : ""}${changed.has(id) ? " is-changed" : ""}" data-scene-node="${esc(id)}"
       data-component="${esc(id)}">${shape(kind, x, y, w, h)}
       ${icon ? mark(id, icon.size, `x="${cx - named / 2}" y="${nameY - icon.size + 3}" `) : ""}
       ${icon ? text(cx - named / 2 + icon.size + icon.gap, nameY, name, minor ? "e-label" : "e-name e-part")
         : text(cx, nameY, name, minor ? "e-label" : "e-name e-part", "middle")}
-      ${sub ? text(cx, nameY + 20, sub, "e-body", "middle") : ""}</g>`;
+      ${sub ? text(cx, nameY + 20, sub, "e-body", "middle") : ""}${altered}</g>`;
     return (lesson && ids.includes(lesson) ? `<a href="${open(lesson)}">${body}</a>` : body) + badges;
   };
 
@@ -742,14 +787,15 @@ function architecture(lessons = []) {
       part("world", mid.M - 104, row.out, "Internet / File System", "", { kind: "external", family: "outside", w: 208, h: 48 }),
       part("servers", col.R, row.out, "MCP Servers", "", { kind: "external", family: "outside", h: 48 }),
     ],
+    // A line is drawn only between two parts the map shows.
     wires: [
       // The interface's two lines stand at the loop's left, with both names to their right, so the loop's tabs
       // have the middle of its edge.
-      wire([[col.L + 16 - d, runtime.y + 24], [col.L + 16 - d, row.a - 2]], "run or resume",
+      ...(has("interface", "loop") ? [wire([[col.L + 16 - d, runtime.y + 24], [col.L + 16 - d, row.a - 2]], "run or resume",
         { x: col.L + 16 + d + 8, y: 137, anchor: "start" }),
       wire([[col.L + 16 + d, row.a], [col.L + 16 + d, runtime.y + 26]], "events, result",
-        { x: col.L + 16 + d + 8, y: 155, anchor: "start", reply: true }),
-      wire(
+        { x: col.L + 16 + d + 8, y: 155, anchor: "start", reply: true })] : []),
+      ...(has("loop", "session") ? [wire(
         [
           [col.L + W - 20, row.a + H],
           [col.L + W - 20, row.a + H + 28],
@@ -758,26 +804,26 @@ function architecture(lessons = []) {
         ],
         "save each step",
         { x: mid.M, y: row.a + H + 21, anchor: "middle" },
-      ),
-      wire(
+      )] : []),
+      ...(has("context", "loop") ? [wire(
         [
           [col.M, row.a + H / 2],
           [col.L + W + 2, row.a + H / 2],
         ],
         "model's view",
         { x: (col.L + W + col.M) / 2, y: row.a + H / 2 - 7, anchor: "middle" },
-      ),
-      wire(
+      )] : []),
+      ...(has("session", "context") ? [wire(
         [
           [col.M + W, row.a + H / 2],
           [col.R - 2, row.a + H / 2],
         ],
         "selects from",
         { x: (col.M + W + col.R) / 2, y: row.a + H / 2 - 7, anchor: "middle" },
-      ),
-      ...down(mid.L - 40, row.a + H, row.b, "request", "response", row.b - 14, true),
+      )] : []),
+      ...(has("loop", "client") ? down(mid.L - 40, row.a + H, row.b, "request", "response", row.b - 14, true) : []),
       // Both legs keep the reply on the right, as every vertical pair does, so the reply takes the upper run.
-      wire(
+      ...(has("loop", "tools") ? [wire(
         [
           [exit - d, row.a + H],
           [exit - d, run + d],
@@ -796,14 +842,17 @@ function architecture(lessons = []) {
         ],
         "result",
         { x: (exit + enter) / 2, y: run - d - 7, anchor: "middle", reply: true, active: true },
-      ),
-      ...across(col.M + W, col.R, row.b + H / 2, "execute", "result"),
-      ...down(mid.L, row.b + H, row.out, "request", "response", row.b + H + 26),
-      ...down(mid.M, row.b + H, bottom - gate / 2, "access", "data", 516),
-      wire([[mid.M, bottom + gate / 2], [mid.M, row.out]], "", { arrow: false }), // the sandbox is the way out
-      ...down(mid.R, row.b + H, row.out, "execute", "result", row.b + H + 26),
-      stub(col.L + W - SMALL / 2),
-      stub(col.M + W - SMALL / 2),
+      )] : []),
+      ...(has("tools", "mcp") ? across(col.M + W, col.R, row.b + H / 2, "execute", "result") : []),
+      ...(has("client", "provider") ? down(mid.L, row.b + H, row.out, "request", "response", row.b + H + 26) : []),
+      // Before the sandbox, Tools reaches the systems below directly; once it is there, the sandbox is the way out.
+      ...(has("sandbox", "world")
+        ? [...down(mid.M, row.b + H, bottom - gate / 2, "access", "data", 516),
+          wire([[mid.M, bottom + gate / 2], [mid.M, row.out]], "", { arrow: false })]
+        : has("tools", "world") ? down(mid.M, row.b + H, row.out, "access", "data", 516) : []),
+      ...(has("mcp", "servers") ? down(mid.R, row.b + H, row.out, "execute", "result", row.b + H + 26) : []),
+      ...(has("hooks", "loop") ? [stub(col.L + W - SMALL / 2)] : []),
+      ...(has("memory", "context") ? [stub(col.M + W - SMALL / 2)] : []),
     ],
   };
 }
@@ -3080,7 +3129,7 @@ export function engineeringSpec(model, options = {}) {
   try {
     const spec =
       model.id === "runtime"
-        ? architecture(model.lessons)
+        ? architecture(model.lessons, model.stage)
         : model.id in expandedDefaults
           ? expandedFigure(model, { block, wire, note, boundary, caption, text })
           : builders[model.id](model, options);
@@ -3156,18 +3205,38 @@ export function renderEngineering(model, options = {}) {
   </svg>`;
 }
 
-export function renderRuntimeMap(lessons = []) {
+// What a stage adds and changes, in one line under the stage control: its sentence, then "+ Part" for each part it
+// adds and "~ Part: what changes" for each change.
+export function stageLine(stage) {
+  if (!stage) return "The whole runtime, as the course leaves it.";
+  const { line, adds, changes } = STAGE_CHANGES[stage];
+  return `${esc(line)}${adds.map((id) => ` <span class="map-add">+ ${esc(MAP_PARTS[id])}</span>`).join("")}${
+    changes.map(([id, what]) => ` <span class="map-change">~ ${esc(MAP_PARTS[id])}: ${esc(what)}</span>`).join("")}`;
+}
+
+// The home map. Given the curriculum's `groups`, it has a control under it that draws the map as it stands after
+// each stage; `stage` is the group shown, or none for the whole runtime.
+export function renderRuntimeMap(lessons = [], { stage = null, groups = [] } = {}) {
   const model = {
     id: "runtime",
     lessons,
+    stage,
     caption: "The loop calls the model and the tools; context decides what the model sees from the saved history.",
   };
-  return `<figure class="runtime-map visual-scene" data-visual="runtime" data-scene-mode="overview">
+  const stages = groups.filter((group) => group.id in STAGE_CHANGES);
+  const control = stages.length ? `<div class="map-stages" role="group" aria-label="Show the runtime after a stage">
+      <button type="button" data-action="map-stage" data-stage="" aria-pressed="${!stage}">All</button>
+      ${stages.map((group, i) => `<button type="button" data-action="map-stage" data-stage="${esc(group.id)}"
+        aria-pressed="${stage === group.id}"><span class="map-stage-n">${i + 1}</span>${esc(group.label)}</button>`).join("")}
+    </div>
+    <p class="map-stage-line" aria-live="polite">${stageLine(stage)}</p>` : "";
+  return `<figure class="runtime-map visual-scene" data-visual="runtime" data-scene-mode="overview"${
+    stage ? ` data-stage="${esc(stage)}"` : ""}>
     <div class="scene-heading"><h2>One loop, and what it reaches.</h2>
       <div class="diagram-actions"><button data-action="diagram-expand">Expand diagram</button>
       <button data-action="diagram-download">Save SVG</button></div></div>
     <div class="engineering-viewport" tabindex="0" aria-label="Agent runtime architecture diagram">
-      ${renderEngineering(model)}</div><figcaption class="runtime-map-caption">
+      ${renderEngineering(model)}</div>${control}<figcaption class="runtime-map-caption">
       Each numbered tab opens that lesson. Select a part to open the lesson about it.
     </figcaption></figure>`;
 }
