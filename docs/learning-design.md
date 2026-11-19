@@ -200,8 +200,10 @@ both. A control is drawn where it acts. Approval is a gate inside Tools, where a
 call arrives, and the user it asks stands outside the runtime, above it.
 Permissions is a gate in front of it, with the application above it and the rule
 the application set beside that; a call outside the rule is refused there and
-nobody is asked. The sandbox is around the command a tool starts, between Tools
-and the files, and around neither Tools nor the Loop. The first two lessons end
+nobody is asked. The command a tool starts runs in a place of its own, between
+Tools and the two folders it can write to, each of which shows a file it already
+holds; the sandbox is drawn around that place, and around neither Tools nor the
+Loop. The lines a write travels appear, with their names, when the command writes. The first two lessons end
 on what a gate cannot see: a command whose text hides a write outside the
 project is let through, and with no sandbox in the picture yet that write
 lands. In the third the same command passes both gates and the write stops

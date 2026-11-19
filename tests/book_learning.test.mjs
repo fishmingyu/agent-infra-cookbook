@@ -1015,15 +1015,15 @@ test("the three control figures are one picture that grows by a control a lesson
   }
   // What two lessons share stands at one place: the gate, the user above it, the Loop, the tool and the files.
   const [first, second, third] = ["safety", "capabilities", "sandbox"].map(controlBoxes);
-  for (const part of ["approval", "user", "loop", "project", "home"]) {
+  for (const part of ["approval", "user", "loop", "process", "project", "home"]) {
     assert.deepEqual(first(part), second(part), part);
     assert.deepEqual(second(part), third(part), part);
   }
   for (const part of ["permissions", "app", "tools"]) assert.deepEqual(second(part), third(part), part);
   // Both gates are inside Tools, where a call arrives, Permissions in front of Approval; whoever decides at a
   // gate stands outside the runtime, above it. The sandbox is around neither Tools nor the Loop.
-  const [tools, approval, permissions, user, app, sandbox, loop] =
-    ["tools", "approval", "permissions", "user", "app", "sandbox", "loop"].map(third);
+  const [tools, approval, permissions, user, app, sandbox, loop, process] =
+    ["tools", "approval", "permissions", "user", "app", "sandbox", "loop", "process"].map(third);
   assert.ok(within(approval, tools) && within(permissions, tools) && permissions[0] + permissions[2] <= approval[0]);
   assert.equal(permissions[0] - tools[0], 14, "the first gate is at the entrance of Tools");
   assert.ok(within(first("approval"), first("tools")) && first("approval")[0] - first("tools")[0] === 14);
@@ -1032,9 +1032,27 @@ test("the three control figures are one picture that grows by a control a lesson
     assert.equal(who[0] + who[2] / 2, gate[0] + gate[2] / 2, "who decides stands over the gate");
   }
   assert.ok(sandbox[0] >= tools[0] + tools[2] && !within(tools, sandbox) && !within(loop, sandbox));
-  // One grid: the main row shares a bottom, Tools and the sandbox a top, and the two gates are one size.
-  assert.deepEqual([loop, tools, sandbox].map(([, y, , h]) => y + h), [284, 284, 284]);
-  assert.equal(tools[1], sandbox[1]);
+  // The command runs in a place of its own in every lesson, between Tools and the folders, so nothing points
+  // at an empty space; the sandbox, where there is one, is drawn around that place.
+  for (const boxes of [first, second, third]) assert.ok(boxes("process")[0] >= boxes("tools")[0] + boxes("tools")[2]);
+  assert.ok(within(process, sandbox) && process[0] - sandbox[0] === 10);
+  assert.ok(!first("sandbox") && !second("sandbox"));
+  // The place a command runs in says so while nothing runs there, and stops saying it when a command starts.
+  for (const id of ["safety", "capabilities", "sandbox"])
+    for (const state of controlFrames(id).flat())
+      assert.notEqual(state.things.idle.show, state.things.script.show && state.things.script.at[0] > 734, `${id}: ${state.caption}`);
+  // A folder shows a file it already holds, so it reads as a folder before anything is written to it.
+  for (const id of ["safety", "capabilities", "sandbox"])
+    for (const name of ["setup.sh", "id_ed25519"]) assert.ok(flowMarkup(id).includes(`flow-pill is-there">${name}<`), `${id}: ${name}`);
+  // The lines a write travels, and their names, are not there until the command writes.
+  for (const id of ["safety", "capabilities", "sandbox"]) {
+    const states = controlFrames(id).flat();
+    assert.ok(states[0].hide.includes("writes"), id);
+    for (const state of states) assert.equal(state.hide.includes("writes"), !state.things.inside.show, `${id}: ${state.caption}`);
+  }
+  // One grid: the main row shares a bottom, Tools and the command's place a top, and the two gates are one size.
+  assert.deepEqual([loop, tools, process].map(([, y, , h]) => y + h), [284, 284, 284]);
+  assert.equal(tools[1], process[1]);
   assert.deepEqual(approval.slice(1), permissions.slice(1));
 });
 
@@ -1076,7 +1094,7 @@ test("the permissions figure refuses a call outside the rule before anyone is as
 });
 
 test("the sandbox figure passes a command through both gates and stops its write outside the project", () => {
-  assert.deepEqual(flowStages("sandbox").map((stage) => stage.name), ["Start inside", "Stay inside"]);
+  assert.deepEqual(flowStages("sandbox").map((stage) => stage.name), ["Start the command", "Limit its writes"]);
   const box = controlBoxes("sandbox"), [start, stay] = controlFrames("sandbox");
   const sandbox = box("sandbox");
   // The same command as the lesson before, through the same two gates, and then into the sandbox.

@@ -154,11 +154,17 @@ const tool = (name) => `<span class="player-chip actor-tool">${name}</span>`;
 //                (agent/ext/capabilities.py; the registry runs this check first);
 //   Sandbox      around the command the tool starts, not around Tools or the Loop: it decides which of the
 //                command's writes land (agent/tools/shell/sandbox.py).
+// The command runs in a place of its own, outside the runtime, between Tools and the two folders it can write
+// to; each folder shows a file it already holds. The lines a write travels, and their names, are there only
+// from the moment the command writes.
 // Everything a lesson shares with the next stands at the same place in both. One grid: the main row has its bottom
 // at 284 and, but for the Loop, its top at 84; the Loop is as tall as the two lines it sends and receives need.
 // A gate is 134 wide and keeps 14 from the edges of Tools; the tool and the command it starts stand on one line.
 const DOOR = { permissions: 397, approval: 541 };
-const SAFE = { loop: 68, tool: 654, run: 806, edge: 831, file: 978, call: 172, result: 236, at: 204, say: 66 };
+const SAFE = { loop: 68, tool: 654, run: 800, edge: 829, file: 978, call: 172, result: 236, at: 204, say: 66 };
+// A file a folder already holds, and where a write lands under it.
+const there = (name) => `<span class="flow-pill is-there">${name}</span>`;
+const LANDS = { project: 151, home: 259 };
 // The first gate a call meets, and where a command waits before it, beside the name of its line.
 const entry = (gates) => DOOR[gates[0]] - 67;
 const waitAt = (gates) => entry(gates) - 14 - 12 - 59;
@@ -172,14 +178,17 @@ const controls = ({ gates, sandbox = false }) => ({
     { id: "loop", label: "Loop", box: [20, 124, 96, 160], as: "loop" },
     { id: "tools", label: "Tools", box: [entry(gates) - 14, 84, 704 - entry(gates) + 14, 200], top: true, as: "tools",
       holds: [[SAFE.at, tool("shell")]] },
-    { id: "project", label: "project/", box: [924, 84, 108, 92], top: true },
-    { id: "home", label: "~/.ssh/", box: [924, 192, 108, 92], top: true, outside: true },
+    // The sandbox is drawn around the place the command runs in, a little larger than it on every side, and
+    // under it, so the place is still seen.
+    ...(sandbox ? [{ id: "sandbox", label: "Sandbox", box: [724, 56, 152, 238], top: true, as: "sandbox" }] : []),
+    { id: "process", label: "Command", box: [734, 84, 132, 200], top: true, outside: true },
+    { id: "project", label: "project/", box: [924, 84, 108, 92], top: true, holds: [[126, there("setup.sh")]] },
+    { id: "home", label: "~/.ssh/", box: [924, 192, 108, 92], top: true, outside: true, holds: [[234, there("id_ed25519")]] },
   ],
   focus: [
     ...(gates.includes("permissions")
       ? [{ id: "permissions", label: "Permissions", box: [330, 118, 134, 150], labelAt: 136, family: "yours" }] : []),
     { id: "approval", label: "Approval", box: [474, 118, 134, 150], labelAt: 136, family: "yours" },
-    ...(sandbox ? [{ id: "sandbox", label: "Sandbox", box: [734, 84, 144, 200], labelAt: 104, as: "sandbox" }] : []),
   ],
   gates: [],
   lanes: [
@@ -190,10 +199,13 @@ const controls = ({ gates, sandbox = false }) => ({
     ...(gates.includes("permissions") ? [{ x: DOOR.permissions, from: 48, to: 118, plain: true }] : []),
     { x: DOOR.approval, from: 118, to: 48, plain: true },
     { y: SAFE.at, from: 704, to: 734 },
-    { label: "write", y: 130, from: 878, to: 924 },
-    { label: "write", y: 238, from: 878, to: 924 },
+    // A write leaves the place the command runs in, or the sandbox around it, with room for the line's name.
+    { label: "write", y: 130, from: sandbox ? 876 : 866, to: 924, of: "writes" },
+    { label: "write", y: 238, from: sandbox ? 876 : 866, to: 924, of: "writes" },
   ],
 });
+// A stage in which nothing is written yet does without the two lines a write travels.
+const NO_WRITES = ["writes"];
 // What the three figures move. Two commands the model proposes: the text of the first shows what it would write,
 // the second's does not. A third names a program the run may not use.
 const MOVED = {
@@ -212,6 +224,8 @@ const MOVED = {
   // The two writes the started command makes: one inside the project, one outside it.
   inside: `<span class="flow-pill is-file">${MARK.done}setup.md</span>`,
   outside: `<span class="flow-pill is-file">${MARK.stop}config</span>`,
+  // What the place a command runs in says until one has started.
+  idle: `<span class="flow-idle">Nothing running</span>`,
 };
 const pick = (...keys) => Object.fromEntries(keys.map((key) => [key, MOVED[key]]));
 // Where everything is before a stage plays.
@@ -223,18 +237,19 @@ const atRest = (gates, keys) => Object.fromEntries(Object.entries({
   refused: { ...hidden(DOOR.permissions, SAFE.result), is: "is-stopped" },
   failed: { ...hidden(SAFE.tool, SAFE.result), is: "is-stopped" },
   inside: { ...hidden(SAFE.run, 130), is: "" }, outside: { ...hidden(SAFE.run, 238), is: "" },
+  idle: { at: [SAFE.run, SAFE.at], show: true },
 }).filter(([key]) => keys.includes(key)));
 const goes = (thing, gates, y) => [{ [thing]: { at: [waitAt(gates), y] } }, { [thing]: hidden(SAFE.loop, y) }];
 // The writes of a command no sandbox bounds: both land, the one outside the project too.
 const unbounded = (caption) => [
-  { caption: "It writes inside the project, and outside it.", inside: { show: true }, outside: { show: true } },
-  { caption, inside: { at: [SAFE.file, 146], is: "is-landed" }, outside: { at: [SAFE.file, 254], is: "is-breach" } },
+  { caption: "It writes inside the project, and outside it.", hide: [], inside: { show: true }, outside: { show: true } },
+  { caption, inside: { at: [SAFE.file, LANDS.project], is: "is-landed" }, outside: { at: [SAFE.file, LANDS.home], is: "is-breach" } },
 ];
 
 // Approval. A refused command never starts and the model is told; an approved one starts. What it then writes,
 // the user never saw.
 const APPROVAL = ["approval"];
-const APPROVAL_THINGS = ["plain", "script", "say", "rejected", "inside", "outside"];
+const APPROVAL_THINGS = ["plain", "script", "say", "rejected", "inside", "outside", "idle"];
 const safety = {
   title: "Ask Before a Command Starts",
   timeline: true,
@@ -243,6 +258,7 @@ const safety = {
   stages: [
     {
       name: "Refuse",
+      hide: NO_WRITES,
       frames: [
         { caption: "The model proposes a command.", ...atRest(APPROVAL, APPROVAL_THINGS) },
         { caption: "Its text shows a write outside the project.", plain: { at: [waitAt(APPROVAL), SAFE.call], show: true } },
@@ -257,12 +273,13 @@ const safety = {
     },
     {
       name: "Allow",
+      hide: NO_WRITES,
       frames: [
         { caption: "The model proposes another command.", ...atRest(APPROVAL, APPROVAL_THINGS),
           script: { at: [waitAt(APPROVAL), SAFE.call], show: true, is: "" } },
         { script: { at: [DOOR.approval, SAFE.call] } },
         { caption: "Its text looks harmless, and the user says yes.", say: { show: true, is: "is-yes" }, gate: "approval" },
-        { caption: "The command starts.", script: { at: [SAFE.run, SAFE.at] }, say: { show: false } },
+        { caption: "The command starts.", script: { at: [SAFE.run, SAFE.at] }, say: { show: false }, idle: { show: false } },
         ...unbounded("Both writes land: the user saw the command, not what it writes."),
       ],
     },
@@ -272,7 +289,7 @@ const safety = {
 // Permissions. The application says what this run may do; a call outside that is refused where it arrives and
 // nobody is asked. A call inside it goes on to Approval, and what the command then writes no rule has seen.
 const BOTH = ["permissions", "approval"];
-const PERMISSION_THINGS = ["rule", "other", "script", "say", "refused", "inside", "outside"];
+const PERMISSION_THINGS = ["rule", "other", "script", "say", "refused", "inside", "outside", "idle"];
 const capabilities = {
   title: "A Rule Decides Before Anyone Is Asked",
   timeline: true,
@@ -281,6 +298,7 @@ const capabilities = {
   stages: [
     {
       name: "Set permissions",
+      hide: NO_WRITES,
       frames: [
         { caption: "The application knows who the run is for.", ...atRest(BOTH, PERMISSION_THINGS),
           rule: hidden(DOOR.permissions, 31) },
@@ -290,6 +308,7 @@ const capabilities = {
     },
     {
       name: "Refuse",
+      hide: NO_WRITES,
       frames: [
         { caption: "The model proposes a command.", ...atRest(BOTH, PERMISSION_THINGS),
           other: { at: [waitAt(BOTH), SAFE.call], show: true, is: "" } },
@@ -302,13 +321,14 @@ const capabilities = {
     },
     {
       name: "Pass",
+      hide: NO_WRITES,
       frames: [
         { caption: "The model proposes a command this user may run.", ...atRest(BOTH, PERMISSION_THINGS),
           script: { at: [waitAt(BOTH), SAFE.call], show: true, is: "" } },
         { caption: "Permissions lets it pass.", script: { at: [DOOR.permissions, SAFE.call] }, gate: "permissions" },
         { caption: "Approval still asks the user, who says yes.", script: { at: [DOOR.approval, SAFE.call] },
           say: { show: true, is: "is-yes" }, gate: "approval" },
-        { caption: "The command starts.", script: { at: [SAFE.run, SAFE.at] }, say: { show: false } },
+        { caption: "The command starts.", script: { at: [SAFE.run, SAFE.at] }, say: { show: false }, idle: { show: false } },
         ...unbounded("Both writes land: a rule reads the call, as the user did."),
       ],
     },
@@ -317,7 +337,7 @@ const capabilities = {
 
 // Sandbox. The picture now has all three. The command that passed both gates starts inside the sandbox, which
 // lets its write inside the project land and stops the one outside it.
-const SANDBOX_THINGS = ["rule", "script", "say", "failed", "inside", "outside"];
+const SANDBOX_THINGS = ["rule", "script", "say", "failed", "inside", "outside", "idle"];
 const sandbox = {
   title: "A Boundary Around the Running Command",
   timeline: true,
@@ -325,7 +345,8 @@ const sandbox = {
   things: pick(...SANDBOX_THINGS),
   stages: [
     {
-      name: "Start inside",
+      name: "Start the command",
+      hide: NO_WRITES,
       frames: [
         { caption: "The model proposes the same command.", ...atRest(BOTH, SANDBOX_THINGS),
           script: { at: [waitAt(BOTH), SAFE.call], show: true, is: "" } },
@@ -333,16 +354,17 @@ const sandbox = {
         { caption: "The user says yes.", script: { at: [DOOR.approval, SAFE.call] }, say: { show: true, is: "is-yes" },
           gate: "approval" },
         { caption: "The command starts inside the sandbox.", script: { at: [SAFE.run, SAFE.at] }, say: { show: false },
-          gate: "sandbox" },
+          idle: { show: false }, gate: "sandbox" },
       ],
     },
     {
-      name: "Stay inside",
+      name: "Limit its writes",
       frames: [
         { caption: "It makes two writes its text did not show.", ...atRest(BOTH, SANDBOX_THINGS),
-          script: { at: [SAFE.run, SAFE.at], show: true, is: "" }, inside: { at: [SAFE.run, 130], show: true, is: "" },
+          script: { at: [SAFE.run, SAFE.at], show: true, is: "" }, idle: { show: false },
+          inside: { at: [SAFE.run, 130], show: true, is: "" },
           outside: { at: [SAFE.run, 238], show: true, is: "" }, gate: "sandbox" },
-        { caption: "The write inside the project lands.", inside: { at: [SAFE.file, 146], is: "is-landed" }, gate: "sandbox" },
+        { caption: "The write inside the project lands.", inside: { at: [SAFE.file, LANDS.project], is: "is-landed" }, gate: "sandbox" },
         { caption: "The sandbox blocks the write outside the project.",
           outside: { at: [SAFE.edge, 238], is: "is-stopped" }, gate: "sandbox" },
         { caption: "The command fails, and the model is told.", failed: { show: true } },

@@ -354,6 +354,12 @@
 .flow-pill.is-file { border-color: var(--actor-tool); }
 .is-landed .flow-pill { border-color: var(--ok); background: var(--ok-pale); color: var(--ok); }
 .is-landed .flow-pill .flow-mark { display: block; }
+/* The sandbox is named in the band over the place it is drawn around. */
+.flow[data-flow="sandbox"] [data-part="sandbox"] { padding-top: 4px; border-color: var(--fig-tool); }
+/* What the place a command runs in says while nothing runs there. */
+.flow-idle { white-space: nowrap; font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
+/* A file a folder already holds: a write's shape, with no colour of its own. */
+.flow-pill.is-there { border-color: var(--line-strong); color: var(--muted); }
 /* A write that landed where it should not have: written, and marked as the harm it is. */
 .is-breach .flow-pill { border-color: var(--danger); background: var(--danger-pale); color: var(--danger); }
 /* Approval, Permissions and Sandbox share one picture: Tools is named at its top right, over the tool it holds,
