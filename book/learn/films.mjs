@@ -5,10 +5,11 @@ import { film as systemFilm } from "./film-system.mjs";
 import { film as toolsFilm } from "./film-tools.mjs";
 import { film as loopFilm } from "./film-loop.mjs";
 import { film as streamFilm } from "./film-stream.mjs";
-import { film as contextFilm } from "./film-context.mjs";
+import { film as hooksFilm } from "./film-hooks.mjs";
 import { film as compactionFilm } from "./film-compaction.mjs";
 import { film as outputFilm } from "./film-output.mjs";
 import { film as memoryFilm } from "./film-memory.mjs";
+import { film as revisionsFilm } from "./film-revisions.mjs";
 import { film as retrievalFilm } from "./film-retrieval.mjs";
 import { film as skillsFilm } from "./film-skills.mjs";
 import { film as mcpFilm } from "./film-mcp.mjs";
@@ -16,6 +17,7 @@ import { film as planningFilm } from "./film-planning.mjs";
 import { film as programFilm } from "./film-program.mjs";
 import { film as asyncFilm } from "./film-async.mjs";
 import { film as sessionsFilm } from "./film-sessions.mjs";
+import { film as resumeFilm } from "./film-resume.mjs";
 import { film as safetyFilm } from "./film-safety.mjs";
 import { film as capabilitiesFilm } from "./film-capabilities.mjs";
 import { film as durableFilm } from "./film-durable.mjs";
@@ -34,10 +36,11 @@ export const films = Object.fromEntries(
     tools: toolsFilm,
     loop: loopFilm,
     stream: streamFilm,
-    context: contextFilm,
+    hooks: hooksFilm,
     compaction: compactionFilm,
     output: outputFilm,
     memory: memoryFilm,
+    revisions: revisionsFilm,
     retrieval: retrievalFilm,
     skills: skillsFilm,
     mcp: mcpFilm,
@@ -45,6 +48,7 @@ export const films = Object.fromEntries(
     program: programFilm,
     async: asyncFilm,
     sessions: sessionsFilm,
+    resume: resumeFilm,
     safety: safetyFilm,
     capabilities: capabilitiesFilm,
     durable: durableFilm,

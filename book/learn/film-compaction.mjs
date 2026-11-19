@@ -4,7 +4,7 @@ const COMPACTION_CODE = [
   "size = estimate(view) + tools + max_tokens",
   "if compact_at and size >= compact_at * window:",
   "    summary = summarize(older_turns(view))",
-  "    session.append(marker(summary, keep=3))",
+  "    session.add_items([marker(summary, keep=3)])",
   "    view = model_view(session)  # summary + recent",
   "response = send(view, max_tokens)",
 ];
@@ -23,6 +23,10 @@ function compactionFilm({ compact = true } = {}) {
   }));
   f.bars.request = request;
   f.bars.stored = stored;
+  // What the runtime and the session do is the application's work, not a message: those rows are grey.
+  const record = f.event;
+  f.event = (actor, label, note, extra = {}) =>
+    record(actor, label, note, actor === "runtime" || actor === "session" ? { ...extra, tag: "app", aside: true } : extra);
   // History goes in before the reserved output, which always closes the request.
   const say = (actor, label, size) => {
     const reserve = request.findIndex((s) => s.actor === "reserve");
@@ -35,7 +39,7 @@ function compactionFilm({ compact = true } = {}) {
     f.event("runtime", `check ${size} ${size >= threshold ? "≥" : "<"} ${threshold}`, note, { line: 1 });
   };
 
-  f.phase("Before you type", "Every request pays for the system prompt, the tool schemas and the room it reserves for the answer.");
+  f.phase("Before you type", "A model reads at most one context window per request. The system prompt, tool schemas and room for the answer already fill part of it.");
   request.push(f.segment("runtime", "system", 60));
   f.event("runtime", "system prompt", "Sent with every request, before any conversation.", { size: "+60" });
   request.push(f.segment("runtime", "tools", 120));
@@ -83,7 +87,7 @@ function compactionFilm({ compact = true } = {}) {
   check("At or above 80% of the window: compact before sending.");
   f.event("model", "summarize turn 1 → 90 units", "A separate model call writes a handoff summary of the older turn.", { line: 2 });
   stored.push(f.segment("session", "marker", 10));
-  f.event("session", 'append {"role": "compaction", "keep": 3}', "Nothing is deleted. The marker records the summary and how many recent messages stay in view.", {
+  f.event("session", 'add_items([{"role": "compaction", "keep": 3}])', "Nothing is deleted. The marker records the summary and how many recent messages stay in view.", {
     line: 3,
     size: "+10",
   });

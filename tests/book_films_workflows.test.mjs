@@ -135,25 +135,48 @@ test("the async film delivers a finished result only at the next request boundar
   assert.equal(run.at(-1).label, plain.at(-1).label);
 });
 
-test("the sessions film keeps the effect, loses memory, and resumes only from a durable batch", () => {
+test("the sessions film carries a conversation between runs with a session, and past a restart only when saved", () => {
+  const requests = (run) => run.filter((e) => e.label.startsWith("request #")).map((e) => e.bars.request.length);
+  const exit = (run) => run.findIndex((e) => e.label.startsWith("process exits"));
+  const by = Object.fromEntries(["none", "memory", "file"].map((session) => [session, events("sessions", { session }).events]));
+  // Messages in the requests of run 1, run 2 (same process) and run 3 (after the restart).
+  assert.deepEqual(requests(by.none), [1, 1, 1]);
+  assert.deepEqual(requests(by.memory), [1, 3, 1]);
+  assert.deepEqual(requests(by.file), [1, 3, 5]);
+  for (const [session, run] of Object.entries(by)) {
+    // The process takes its session and its request with it; only the file is left.
+    assert.equal(run[exit(run)].bars.session.length, 0, session);
+    assert.equal(run[exit(run)].bars.request.length, 0, session);
+    assert.equal(run[exit(run)].bars.disk.length, session === "file" ? 4 : 0, session);
+    // Only save() writes to disk.
+    for (const [i, event] of run.entries())
+      if (i && event.bars.disk.length !== run[i - 1].bars.disk.length) assert.ok(event.label.startsWith("session.save"), event.label);
+  }
+  assert.ok(by.none.every((e) => e.bars.session.length === 0));
+  assert.equal(by.none.at(-2).label, '"Double what?"');
+  assert.equal(by.memory.findLast((e) => e.actor === "model").label, '"Double what?"');
+  assert.equal(by.file.findLast((e) => e.actor === "model").label, '"16"');
+  assert.equal(by.file.at(-1).bars.disk.length, 6);
+});
+test("the resume film keeps the effect, loses memory, and resumes only from a durable batch", () => {
   // Stored history never holds a call without its result.
   const whole = (list) => list.every((s, i) => s.label !== "call c1" || list[i + 1]?.label === "result c1");
   const kill = (run) => run.findIndex((e) => e.label.startsWith("process killed"));
   for (const backend of ["sqlite", "json", "save"]) {
-    const run = events("sessions", { backend }).events;
+    const run = events("resume", { backend }).events;
     for (const event of run) assert.ok(whole(event.bars.disk), `${backend}: ${event.label}`);
     // Only add_items() or save() writes to disk; a message is created in memory first.
     for (const [i, event] of run.entries()) {
       if (i && event.bars.disk.length !== run[i - 1].bars.disk.length) assert.equal(event.actor, "session", event.label);
     }
     // The file write happens before any record of it, under every backend, and outlives the process.
-    const write = run.findIndex((e) => e.tag === "file" && !e.skipped);
+    const write = run.findIndex((e) => e.actor === "tool" && !e.skipped);
     assert.equal(run[write].counter.value, "1 line");
     assert.equal(run[kill(run)].bars.memory.length, 0);
     assert.equal(run[kill(run)].counter.value, "1 line");
   }
 
-  const sqlite = events("sessions", { backend: "sqlite" }).events;
+  const sqlite = events("resume", { backend: "sqlite" }).events;
   const committed = sqlite.findIndex((e) => e.label.startsWith("add_items([call c1"));
   assert.deepEqual(sqlite[committed].bars.disk.map((s) => s.label), ["user", "call c1", "result c1"]);
   assert.ok(committed < sqlite.findIndex((e) => e.label.startsWith("request #2")));
@@ -165,14 +188,14 @@ test("the sessions film keeps the effect, loses memory, and resumes only from a 
   assert.equal(sqlite.at(-1).counter.value, "1 line");
   assert.equal(sqlite.at(-1).bars.disk.length, 4);
 
-  const json = events("sessions", { backend: "json" }).events;
+  const json = events("resume", { backend: "json" }).events;
   assert.ok(json.every((e) => e.bars.disk.length === 0));
   assert.ok(json.some((e) => e.actor === "error" && e.label.includes("ValueError")));
-  assert.equal(json.filter((e) => e.tag === "file" && !e.skipped).length, 2);
+  assert.equal(json.filter((e) => e.actor === "tool" && !e.skipped).length, 2);
   assert.equal(json.at(-1).counter.value, "2 lines");
   assert.equal(json.at(-1).counter.over, true);
 
-  const saved = events("sessions", { backend: "save" }).events;
+  const saved = events("resume", { backend: "save" }).events;
   const save = saved.findIndex((e) => e.label.startsWith("session.save"));
   assert.ok(save > 0 && save < kill(saved));
   assert.ok(saved.slice(0, save).every((e) => e.bars.disk.length === 0));

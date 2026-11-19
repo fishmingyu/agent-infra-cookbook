@@ -2253,6 +2253,22 @@ dialog::backdrop {
   margin: 12px 0;
   font-size: var(--text-sm);
 }
+.request-feedback.is-wrong {
+  color: var(--danger);
+}
+.request-feedback.is-right {
+  color: var(--ok);
+}
+/* The material a choice check asks about, such as the passage a search might return. */
+.choice-context {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--sunken);
+  font: var(--text-sm) / 1.5 var(--mono);
+  color: var(--ink);
+}
 .pr-trace {
   background: var(--surface);
   border: 1px solid var(--line-strong);

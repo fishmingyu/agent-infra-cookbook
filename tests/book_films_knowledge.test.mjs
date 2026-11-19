@@ -8,93 +8,91 @@ const ids = (segments) => segments.map((s) => s.id);
 const sum = (segments) => segments.reduce((total, s) => total + s.size, 0);
 const inPhases = (run, from) => run.events.filter((e) => e.phase >= from);
 
-test("the memory film carries a fact to the same person's next conversation and to no one else", () => {
-  const run = events("memory", { scope: "user" });
-  // Phases: Ada saves, Ada's new conversation, then Bo's conversation in two phases.
-  assert.equal(run.phases.length, 4);
+test("the memory film carries a saved fact into a new conversation, and none of its messages", () => {
+  const run = events("memory", { memory: true });
+  // Phases: save a preference, a new conversation that uses it, a third that forgets it.
+  assert.equal(run.phases.length, 3);
   const fresh = run.events.filter((e) => e.phase === 1);
-  assert.equal(fresh[0].bars.request.filter((s) => s.owner).length, 0, "a new conversation starts with no listed fact");
-  assert.equal(fresh[0].bars.request.length, 2, "and with none of conversation 1's messages");
-  assert.ok(fresh.at(-1).bars.request.some((s) => s.owner === "ada"), "the hook lists Ada's fact again");
-  // Bo's requests never carry Ada's fact; the one listing it is struck out.
-  for (const event of inPhases(run, 2)) assert.ok(event.bars.request.every((s) => !s.owner || s.owner === "bo"), event.label);
-  assert.ok(run.events.some((e) => e.phase === 2 && e.skipped && e.line === 5));
-  assert.ok(run.events.every((e) => !e.counter.over));
-  const store = run.events.at(-1).bars.store;
-  assert.deepEqual(store.map((s) => [s.scope, s.fact]), [["ada", 1], ["bo", 2]], "one counter: Bo's fact gets id 2");
+  assert.equal(fresh[0].bars.request.length, 2, "a new conversation starts with the system prompt and one message");
+  assert.ok(fresh.at(-1).bars.request.some((s) => s.fact === 1), "and the saved fact is listed in it");
+  // forget empties the file, and the listing goes with it.
+  assert.deepEqual(run.events.at(-1).bars.store, []);
+  assert.ok(!run.events.at(-1).bars.request.some((s) => s.fact));
+  assert.equal(run.events.at(-1).counter.detail, "next_id 2");
 });
 
-test("the memory film saves only after approval and never rewrites a saved fact", () => {
-  for (const scope of ["user", "none"]) {
-    const run = events("memory", { scope }).events;
-    let approved = false;
-    for (const [i, event] of run.entries()) {
-      if (event.tag === "approve") approved = true;
-      const before = i ? run[i - 1].bars.store : [];
-      if (event.bars.store.length > before.length) {
-        assert.ok(approved, `${scope}: ${event.label} saves only after an approval`);
-        approved = false;
-      }
-      assert.deepEqual(ids(event.bars.store).slice(0, before.length), ids(before), `${scope}: memory.json only grows`);
-    }
-  }
+test("the memory film saves only after approval", () => {
+  const run = events("memory", { memory: true }).events;
+  const saved = run.findIndex((e) => e.bars.store.length === 1);
+  assert.ok(saved > 0);
+  assert.ok(run[saved - 1].label.startsWith("approve remember?"));
+  assert.ok(run.slice(0, saved).every((e) => e.bars.store.length === 0));
 });
 
-test("the memory film without a scope leaks Ada's preference into Bo's requests", () => {
-  const run = events("memory", { scope: "none" });
-  const bo = inPhases(run, 2);
-  assert.ok(bo.some((e) => e.bars.request.some((s) => s.owner === "ada")), "Bo's request lists Ada's fact");
-  assert.ok(!run.events.some((e) => e.skipped), "nothing keeps it out");
-  assert.equal(run.events.at(-1).counter.over, true);
-  assert.deepEqual(new Set(run.events.at(-1).bars.store.map((s) => s.scope)), new Set(["default"]));
-  assert.ok(!run.events.some((e) => e.actor === "error"), "a shared scope fails silently");
+test("the memory film without memory saves nothing and lists nothing in the new conversation", () => {
+  const run = events("memory", { memory: false });
+  assert.ok(run.events.every((e) => e.bars.store.length === 0 && !e.bars.request.some((s) => s.fact)));
+  // The new conversation's last request: system prompt, the question and the long reply.
+  assert.equal(run.events.at(-1).bars.request.length, 3);
 });
-
-test("the retrieval film searches only the current revision of each key in the trusted scope", () => {
+test("the revisions film searches only the latest revision of each key", () => {
   for (const state of ["live", "expired", "forgotten"]) {
-    const run = events("retrieval", { state }).events;
+    const run = events("revisions", { state }).events;
     // The archive is append-only: every event keeps every earlier row, in order.
     for (const [i, event] of run.entries()) {
       const before = i ? run[i - 1].bars.archive : [];
       assert.deepEqual(ids(event.bars.archive).slice(0, before.length), ids(before), `${state}: ${event.label}`);
     }
-    const archive = run.at(-1).bars.archive;
-    const latest = new Map(archive.filter((r) => r.scope === "ada").map((r) => [r.key, r.id]));
-    const step = run.findIndex((e) => e.line === 4 && !e.skipped);
+    const latest = new Map(run.at(-1).bars.archive.map((r) => [r.key, r.id]));
+    const step = run.findIndex((e) => e.label.startsWith("MAX(id) per key"));
     assert.ok(step > 0, `${state}: a latest-revision step`);
-    assert.ok(run[step - 1].bars.pool.every((r) => r.scope === "ada"), `${state}: the scope comes first`);
-    for (const event of run.slice(step)) {
-      for (const row of event.bars.pool) {
-        assert.equal(row.scope, "ada", `${state}: ${event.label}`);
-        assert.equal(row.id, latest.get(row.key), `${state}: ${event.label} keeps only the latest revision`);
-      }
-    }
+    for (const event of run.slice(step))
+      for (const row of event.bars.pool) assert.equal(row.id, latest.get(row.key), `${state}: ${event.label} keeps only the latest revision`);
     // A superseded revision is shown as never taking part.
-    assert.ok(run.some((e) => e.skipped && e.line === 4), state);
-    // Every write after the archive was set up needs an approval first.
-    for (const [i, event] of run.entries()) {
-      if (event.phase > 0 && event.size === "+1 row") assert.ok(run.slice(0, i).some((e) => e.tag === "approve"), event.label);
-    }
+    assert.ok(run.slice(step).some((e) => e.skipped && e.label.startsWith("language r1")), state);
+    // Every write after the archive was set up asks first.
+    for (const [i, event] of run.entries())
+      if (event.phase > 0 && event.size === "+1 row") assert.ok(run[i - 2].label.startsWith("approve ") || run[i - 1].label.startsWith("approve "), event.label);
   }
 });
 
-test("the retrieval film finds the live revision and revives nothing once it expires or is forgotten", () => {
-  const live = events("retrieval", { state: "live" }).events;
-  const found = live.at(-1).bars.pool;
+test("the revisions film finds the live revision and revives nothing once it expires or is forgotten", () => {
+  const found = events("revisions", { state: "live" }).events.at(-1).bars.pool;
   assert.equal(found.length, 1);
   assert.deepEqual([found[0].key, found[0].revision, found[0].source], ["language", 2, "profile-v2"]);
   assert.ok(found[0].score > 0);
-  for (const state of ["expired", "forgotten"]) {
-    const run = events("retrieval", { state }).events;
-    assert.equal(run.at(-1).bars.pool.length, 0, `${state}: nothing is retrieved, and r1 does not stand in`);
-  }
-  const expired = events("retrieval", { state: "expired" }).events;
-  assert.equal(expired.at(-1).counter.value, "now = 30");
-  const forgotten = events("retrieval", { state: "forgotten" }).events.at(-1).bars.archive;
-  assert.equal(forgotten.length, 5);
+  for (const state of ["expired", "forgotten"])
+    assert.equal(events("revisions", { state }).events.at(-1).bars.pool.length, 0, `${state}: r1 does not stand in`);
+  assert.equal(events("revisions", { state: "expired" }).events.at(-1).counter.value, "now = 30");
+  const forgotten = events("revisions", { state: "forgotten" }).events.at(-1).bars.archive;
+  assert.equal(forgotten.length, 4);
   assert.equal(forgotten.at(-1).deleted, true, "a forget appends a tombstone");
 });
 
+test("the retrieval film sends two of four saved passages, and the request fits", () => {
+  const run = events("retrieval", { search: true }).events;
+  const inRequest = (e) => e.bars.request.filter((s) => s.passage).map((s) => s.label);
+  // A passage reaches the request only as the search's result.
+  const result = run.findIndex((e) => e.label.startsWith("→ [{"));
+  assert.ok(result > 0);
+  assert.ok(run.slice(0, result).every((e) => inRequest(e).length === 0));
+  assert.deepEqual(inRequest(run.at(-1)), ["3-4 leave", "6 part-time"]);
+  assert.equal(run.at(-1).bars.store.length, 4);
+  assert.ok(run.every((e) => !e.counter.over));
+  assert.ok(sum(run.at(-1).bars.request) <= 1200);
+  assert.ok(run.at(-1).label.includes("handbook.md:3-4"), "the answer names its passage");
+  assert.ok(run.some((e) => e.skipped && e.label.includes("not sent")));
+});
+
+test("the retrieval film with the handbook pasted is refused for its size", () => {
+  const run = events("retrieval", { search: false }).events;
+  assert.equal(run[0].bars.request.filter((s) => s.passage).length, 4);
+  assert.ok(run.every((e) => e.bars.store.length === 0));
+  const refused = run.findIndex((e) => e.actor === "error" && e.label.includes("ContextLimitExceeded"));
+  assert.ok(refused > 0 && run[refused].counter.over);
+  assert.ok(sum(run[refused].bars.request) > 1200);
+  assert.ok(run.slice(refused).every((e) => e.actor !== "model" || e.skipped));
+});
 test("the skills film offers a candidate only after a receipt, and never one the policy removed", () => {
   const run = events("skills", { hook: true }).events;
   const requests = run.filter((e) => e.actor === "loop" || e.actor === "model");

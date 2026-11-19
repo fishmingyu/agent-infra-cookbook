@@ -19,25 +19,28 @@ After the [setup](../README.md#quickstart), run the offline example:
 uv run python -m examples.12_context
 ```
 
-One agent serves a viewer and an editor. Scripted replies print what each
-request offered:
+One hook, `Guard`, runs at the three places the loop calls it; then the same
+task runs with no hook. Scripted replies print the system prompt each request
+carried:
 
 ```text
-Ada, viewer:
-  request: tools ['read_file'], system 'You manage files. You help Ada, whose role is viewer.', last '(Attached: notes.txt)'
+hooks=[Guard()]:
+  request: system 'You manage files. Today is Friday.'
+  request: system 'You manage files. Today is Friday.'
+  answer: {"error": {"type": "Refused", "message": "only files under drafts/ may be written"}} | wrote drafts/plan.md
+  stored: ['user', 'assistant', 'tool', 'tool', 'assistant']
+  log: ['write_file refused', 'write_file ran']
+  files: {'drafts/plan.md': 'Ship on Monday.', 'config.env': 'API_KEY=sk-live-1234'}
+hooks=[]:
+  request: system 'You manage files.'
   ...
-  answer: API_KEY=[key masked]
-  stored: ['user', 'assistant', 'tool', 'assistant']
-Bo, editor:
-  request: tools ['read_file', 'write_file'], system 'You manage files. You help Bo, whose role is editor.', last '(Attached: plan.md, todo.md)'
-  ...
-  answer: API_KEY=[key masked] | {"error": {"type": "Refused", "message": "only files under drafts/ may be written"}} | wrote drafts/plan.md for Bo
-  stored: ['user', 'assistant', 'tool', 'tool', 'tool', 'assistant']
+  answer: wrote config.env | wrote drafts/plan.md
+  files: {'drafts/plan.md': 'Ship on Monday.', 'config.env': 'API_KEY='}
 ```
 
-The viewer was never offered `write_file`. The editor's write to `config.env`
-was refused before it ran, and the key never reached the model. The reminder of
-attached files ended each request but is not in the stored history.
+`before_request` added the date to both requests, and the stored history holds
+none of it. `before_tool` refused the write to `config.env` before it ran, and
+`after_tool` logged both calls. With no hook, the config was overwritten.
 
 ## What a request is made of
 
@@ -62,14 +65,12 @@ again from the history, so whatever a hook adds is added again or not at all.
 from dataclasses import replace
 from agent import Agent, Hook
 
-class ForThePerson(Hook):
+class ReadOnly(Hook):
     def before_request(self, request):
-        person = request.context
-        tools = request.tools if person["role"] == "editor" else request.tools.only(["read_file"])
-        return replace(request, system=f"{request.system} You help {person['name']}.", tools=tools)
+        return replace(request, system=f"{request.system} Today is Friday.", tools=request.tools.only(["read_file"]))
 
-agent = Agent.from_files(tools=TOOLS, hooks=[ForThePerson()])  # read_file and write_file, as in 12_context
-agent.run("Tidy the drafts.", context={"name": "Ada", "role": "viewer"})
+agent = Agent.from_files(tools=TOOLS, hooks=[ReadOnly()])  # read_file and write_file
+agent.run("Tidy the drafts.")
 ```
 
 What a hook may change, and what for:
@@ -198,26 +199,27 @@ preferences, a decision or a name, goes in long-term memory:
 ```python
 from agent.ext.memory import Memory
 
-memory = Memory("memory.json", scope=lambda context: context["user"])
+memory = Memory("memory.json")
 agent = Agent.from_files(tools=[*TOOLS, *memory.tools()], hooks=[memory.hook()])
-agent.run("Remember that I prefer one-sentence answers.", context={"user": "ada"})
+agent.run("Remember that I prefer one-sentence answers.")
 ```
 
 `memory.tools()` gives the model `remember(text)` and `forget(id)`, and
-`memory.hook()` lists the facts of the run's scope after each request's system
+`memory.hook()` lists the saved facts after each request's system
 prompt:
 
 ```text
 You are a helpful assistant.
 
 What you remember from earlier conversations (forget a fact by its id when it no longer holds):
-[1] Ada prefers answers in one sentence.
+[1] The user prefers answers in one sentence.
 ```
 
-Run `uv run python -m examples.14_memory`: Ada's fact, saved in one
-conversation, is in the system prompt of her next one, which reads the file
-again as a new process would, and not in Bo's. `scope(context)` names a run's
-scope from its context; without it every run shares one.
+Run `uv run python -m examples.14_memory`: the fact saved in one conversation
+is in the system prompt of the next, which reads the file again as a new process
+would, and gone from the one after `forget`. To keep several people's facts
+apart in one file, pass `scope`: `Memory(path, scope=lambda context: context["user"])`
+names a run's scope from its [context](#pass-the-runs-context); without it every run shares one.
 
 The facts are kept in a JSON file, written to a new file and renamed over the
 old one after every change, so a crash never leaves half a file, and a write

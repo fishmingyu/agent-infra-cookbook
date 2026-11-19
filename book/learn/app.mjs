@@ -1,7 +1,16 @@
 import { expandedControls } from "./expanded-models.mjs";
 import { renderRuntimeMap } from "./engineering.mjs";
 import { defaults, forget, newMemory, remember, simulate } from "./labs.mjs";
-import { lessonNumber, nextLesson, pathLessons, pathProgress, resumeLesson, unitPages } from "./learning-path.mjs";
+import {
+  PROGRESS_IDS,
+  lessonNumber,
+  migrateProgress,
+  nextLesson,
+  pathLessons,
+  pathProgress,
+  resumeLesson,
+  unitPages,
+} from "./learning-path.mjs";
 import { mountRequest } from "./request-ui.mjs";
 import { highlightPython } from "./highlight.mjs";
 import { hasFilm, mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
@@ -104,6 +113,7 @@ if (progress.path !== "full") progress.path = "core";
 if (!progress.notes || Array.isArray(progress.notes) || typeof progress.notes !== "object") progress.notes = {};
 if (!progress.firstTry || Array.isArray(progress.firstTry) || typeof progress.firstTry !== "object")
   progress.firstTry = {};
+progress = migrateProgress(progress);
 let storageAvailable = true;
 let theme = stored(THEME, "light") === "dark" ? "dark" : "light";
 document.documentElement.dataset.theme = theme;
@@ -354,7 +364,7 @@ function home() {
           .join("")}
       </ol>
       <p class="project-line">
-        One report assistant runs through the six stages: it reads expenses, prepares a draft, requests approval and
+        One report assistant runs through the eight stages: it reads expenses, prepares a draft, requests approval and
         verifies the saved result. Each lab isolates one mechanism; each stage asks how it applies to
         the assistant.
         <a href="docs/learning-path.html">Routes and reference map ${icon("arrow")}</a>
@@ -373,7 +383,7 @@ function home() {
     </section>
     <section class="path-section" aria-labelledby="path-title">
       <div class="section-heading">
-        <h2 id="path-title">The learning path: six questions</h2>
+        <h2 id="path-title">The learning path: eight stages</h2>
         <span class="path-count"
           >${completed} / ${total} on your ${progress.path === "core" ? "core route" : "full course"} · explore any
           question</span
@@ -384,7 +394,7 @@ function home() {
           (group, groupIndex) =>
             html`<section class="path-group" id="stage-${group.id}">
               <div class="path-group-title">
-                <h3>${groupIndex + 1}. ${escape(group.question)}</h3>
+                <h3>${groupIndex + 1}. ${escape(group.question || group.label)}</h3>
                 <p>${escape(group.description)}</p>
                 <p class="stage-milestone"><span>Report assistant:</span> ${escape(group.milestone)}</p>
                 ${!lessons.some((lesson) => lesson.group === group.id && lesson.path === "core")
@@ -476,7 +486,8 @@ function lessonPage(lesson) {
   const complete = progress.completed.includes(lesson.id);
   const next = nextLesson(lessons, lesson, progress.path);
   const before = (lesson.id === "messages" ? [curriculum.introduction.id, ...lesson.prerequisites] : lesson.prerequisites)
-    .map((id) => html`<a href="#/lesson/${id}/0">${escape(coursePages().find((item) => item.id === id).short)}</a>`)
+    .map((id) => coursePages().find((item) => item.id === id))
+    .map((item) => html`<a href="#/lesson/${item.id}/0">${lessonNumber(coursePages(), item)} · ${escape(item.short)}</a>`)
     .join('<span aria-hidden="true">, </span>');
   return html`<main id="main" class="main lesson-main" tabindex="-1">
     <header class="lesson-heading">
@@ -490,7 +501,7 @@ function lessonPage(lesson) {
       <p class="lesson-meta">
         <span>${lesson.path === "core" ? "Core route" : "Optional deep dive"}</span
         ><span>${icon("clock")} ~${lesson.minutes} min</span
-        ><span>${before ? html`After ${before}` : "No earlier question needed"}</span>${complete
+        ><span>${before ? html`After <span>${before}</span>` : "No earlier question needed"}</span>${complete
           ? html`<span class="lesson-done"
               >${icon("check")} Completed${progress.firstTry[lesson.id] ? " on the first try" : ""}</span
             >`
@@ -575,9 +586,11 @@ ${conceptRows(concept.rows)}
               </div>`
           : ""}
         ${route.step === 3
-          ? html`${debugView(lesson, s.picks, false, s.assembly)}${checkComplete(lesson, s)
+          ? html`${lesson.debug ? debugView(lesson, s.picks, false, s.assembly) : ""}${checkComplete(lesson, s)
               ? completion(lesson)
-              : ""}`
+              : lesson.debug
+                ? ""
+                : finishButton(lesson)}`
           : ""}
       </div>
     </div>`}
@@ -605,7 +618,7 @@ ${conceptRows(concept.rows)}
         <div class="more-item">
           <h3>Your report assistant</h3>
           <p>${escape(lesson.project)}</p>
-          <div class="more-links"><a href="docs/learning-path.html">The six-stage project ${icon("arrow")}</a></div>
+          <div class="more-links"><a href="docs/learning-path.html">The eight-stage project ${icon("arrow")}</a></div>
         </div>
       </div>
     </section>
@@ -639,7 +652,12 @@ const conceptRows = (rows) =>
       </ul>`
     : "";
 
+// A lesson without a check asks nothing at its end: the reader marks it complete.
+const finishButton = (lesson) =>
+  html`<button class="button primary" data-action="finish">Mark this lesson complete ${icon("check")}</button>`;
+
 function checkComplete(lesson, s) {
+  if (!lesson.debug) return progress.completed.includes(lesson.id);
   return lesson.debug.type === "assemble"
     ? assemblyComplete(lesson.debug, s.assembly)
     : s.picks.includes(lesson.debug.answer);
@@ -668,12 +686,14 @@ ${conceptRows(concept.rows)}
               .join("")}
           </div>`
         : ""}
-      <section class="film-check" aria-label="Check yourself">
-        <h2>Check yourself</h2>
-        ${debugView(lesson, s.picks, true, s.assembly)}${found
-          ? completion(lesson)
-          : ""}
-      </section>
+      ${lesson.debug
+        ? html`<section class="film-check" aria-label="Check yourself">
+            <h2>Check yourself</h2>
+            ${debugView(lesson, s.picks, true, s.assembly)}${found ? completion(lesson) : ""}
+          </section>`
+        : html`<section class="film-check" aria-label="Finish the lesson">
+            ${found ? completion(lesson) : finishButton(lesson)}
+          </section>`}
     </div>
   </div>`;
 }
@@ -693,7 +713,9 @@ function completion(lesson) {
               <small>Apply the idea to the report assistant. This reflection does not run or grade a project.</small>
             </div>`
           : ""}
-        ${next ? html`<p class="next-question">Next: ${escape(next.title)}</p>` : ""}
+        ${next
+          ? html`<p class="next-question">Next: ${lessonNumber(coursePages(), next)} · ${escape(next.title)}</p>`
+          : ""}
         <div class="completion-actions">
           ${next
             ? html`<a class="button primary" href="#/lesson/${next.id}/0"
@@ -701,12 +723,9 @@ function completion(lesson) {
               >`
             : progress.path === "core"
               ? '<button class="button primary" data-action="set-path" data-path="full" data-start="true">Explore the full course</button>'
-              : '<a class="button primary" href="#/">Back to your learning path</a>'}<button
-            class="text-button"
-            data-action="retry"
-          >
-            Try this question again
-          </button>
+              : '<a class="button primary" href="#/">Back to your learning path</a>'}${lesson.debug
+            ? '<button class="text-button" data-action="retry">Try this question again</button>'
+            : ""}
         </div>
       </div>
     </section>
@@ -886,6 +905,17 @@ function controls(lesson) {
     case "stream":
       return toggle("wait", "Wait for a complete response", "Validate before executing the tool", p.wait);
     case "sessions":
+      return select(
+        "session",
+        "Session",
+        [
+          ["file", "JSONSession, saved to chat.json"],
+          ["memory", "JSONSession(), not saved"],
+          ["none", "No session"],
+        ],
+        p.session,
+      );
+    case "resume":
       return (
         select(
           "backend",
@@ -981,31 +1011,17 @@ function controls(lesson) {
           p.found,
         )
       );
-    case "context":
-      return select(
-        "role",
-        "Who is this run for?",
-        [
-          ["viewer", "Ada · viewer"],
-          ["editor", "Bo · editor"],
-        ],
-        p.role,
-      );
+    case "hooks":
+      return toggle("guard", "Attach the Guard hook", "hooks=[Guard()] instead of hooks=[]", p.guard);
     case "output":
       return range("maxTurns", "Model-request budget", p.maxTurns, 1, 4, 1, " turns");
+    case "retrieval":
+      return toggle("search", "Search the handbook", "Offer search_knowledge instead of pasting the handbook", p.search);
     case "memory":
       return (
-        select(
-          "person",
-          "Current person",
-          [
-            ["ada", "Ada"],
-            ["bo", "Bo"],
-          ],
-          p.person,
-        ) +
+        toggle("memory", "Give the agent memory", "Save facts, and list them in each request", p.memory) +
         html`<label class="fact-input"
-            ><span>A fact to remember for this person</span
+            ><span>A fact to remember</span
             ><input
               data-setting="text"
               type="text"
@@ -1013,6 +1029,17 @@ function controls(lesson) {
               maxlength="500"
               placeholder="A short preference…" /></label
           ><button class="button secondary" data-action="remember">Remember this fact ${icon("arrow")}</button>`
+      );
+    case "revisions":
+      return select(
+        "state",
+        "When the search runs",
+        [
+          ["live", "At time 10 · Rust holds until 20"],
+          ["expired", "At time 30 · Rust has expired"],
+          ["forgotten", "After the preference was forgotten"],
+        ],
+        p.state,
       );
     default:
       return "";
@@ -1137,7 +1164,7 @@ function resultView(lesson, s) {
       : ""}
     ${r.facts
       ? html`<div class="memory-facts">
-          <span class="label">Facts in ${escape(s.settings.person[0].toUpperCase() + s.settings.person.slice(1))}’s scope</span>${r.facts.length
+          <span class="label">Saved facts in this request</span>${r.facts.length
             ? r.facts
                 .map(
                   (fact) =>
@@ -1147,7 +1174,7 @@ function resultView(lesson, s) {
                     </div>`,
                 )
                 .join("")
-            : "<p>No saved facts in this scope.</p>"}
+            : "<p>No saved facts.</p>"}
         </div>`
       : ""}
     ${r.payload && finished
@@ -1492,7 +1519,7 @@ document.addEventListener("click", async (event) => {
     resetDialog.showModal();
   } else if (action === "cancel-reset") resetDialog.close();
   else if (action === "confirm-reset") {
-    progress = { completed: [], notes: {}, firstTry: {}, path: progress.path };
+    progress = { completed: [], notes: {}, firstTry: {}, path: progress.path, ids: PROGRESS_IDS };
     states.clear();
     persist();
     resetDialog.close();
@@ -1564,6 +1591,15 @@ document.addEventListener("click", async (event) => {
         document.querySelector('.request-followup button:not(:disabled)') ||
         document.querySelector('.completion-actions a');
       target?.focus({ preventScroll: true });
+    } else if (action === "finish") {
+      if (!progress.completed.includes(lesson.id)) {
+        progress.completed.push(lesson.id);
+        persist();
+      }
+      const scroll = window.scrollY;
+      render(false);
+      window.scrollTo(0, scroll);
+      document.querySelector(".completion-actions a, .completion-actions button")?.focus({ preventScroll: true });
     } else if (action === "debug-pick") {
       const line = Number(button.dataset.line);
       if (!s.picks.includes(line)) s.picks.push(line);
@@ -1596,8 +1632,8 @@ document.addEventListener("click", async (event) => {
       try {
         s.memory =
           action === "remember"
-            ? remember(s.memory, s.settings.person, s.settings.text)
-            : forget(s.memory, s.settings.person, Number(button.dataset.id));
+            ? remember(s.memory, "default", s.settings.text)
+            : forget(s.memory, "default", Number(button.dataset.id));
         s.memoryError = "";
         s.result = simulate(route.id, s.settings, s.memory);
         s.observed = true;

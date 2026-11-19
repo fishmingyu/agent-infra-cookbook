@@ -89,6 +89,15 @@ export const stories = {
     ],
   },
   sessions: {
+    title: "A conversation across runs and a restart",
+    prompt: "Three runs, the last one in a new process. Which of them can read the earlier messages?",
+    frames: [
+      ["No session", "Each run starts from its own message. Nothing is kept between runs."],
+      ["A session, not saved", "The second run reads the session. After the restart nothing is left of it."],
+      ["Saved and loaded", "The session is written to chat.json. The new process loads it and goes on."],
+    ],
+  },
+  resume: {
     title: "Side effects, process state, and durable storage",
     prompt:
       "A tool changes a file. Then the process dies. Inspect the effect, the working record, and durable storage.",
@@ -148,16 +157,13 @@ export const stories = {
       ["Find weather", "A successful match adds weather to the next request, while current permission still applies."],
     ],
   },
-  context: {
-    title: "Run context and request derivation",
-    prompt: "Ada is a viewer. Bo is an editor. Follow how the application constructs a request for each person.",
+  hooks: {
+    title: "A hook between a call and its handler",
+    prompt: "The model proposes two writes. Follow each one from the proposal to its handler.",
     frames: [
-      ["Ada's request", "The application supplies viewer context. The hook offers read_file to this request."],
-      [
-        "Bo's request",
-        "Editor context allows both tools to be offered. Other approval and execution guards still apply.",
-      ],
-      ["Shared base", "Switch back to Ada. The shared registry still holds both tools; only this request is narrowed."],
+      ["No hook", "Both proposed writes go straight to their handlers. config.env is overwritten."],
+      ["A hook refuses one", "before_tool returns a reason for config.env. That call never reaches its handler."],
+      ["The other runs", "drafts/plan.md is under drafts/. The hook returns None, and the handler runs."],
     ],
   },
   output: {
@@ -169,16 +175,31 @@ export const stories = {
       ["The right shape", "The third answer satisfies the schema. Only then is run.output published."],
     ],
   },
-  memory: {
-    title: "Scope-aware retrieval across sessions",
-    prompt: "Trace how run identity selects a memory scope before a fresh request is assembled.",
+  retrieval: {
+    title: "From a handbook to two passages",
+    prompt: "A handbook is larger than the window. Follow what reaches the request.",
     frames: [
-      ["Save scoped fact", "A preference is saved in Ada's scope with its own identity."],
-      ["Switch identity", "Bo's scope has no facts. Ada's preference does not appear in Bo's request."],
-      [
-        "New session",
-        "A new conversation for Ada can load her scoped fact. It does not need the earlier chat messages.",
-      ],
+      ["Paste it all", "The whole handbook goes into the system prompt. The request is larger than the window."],
+      ["Save passages", "The handbook is split into passages, each saved under the lines it came from."],
+      ["Search", "The model asks for passages. The best two enter the request, each with its key."],
+    ],
+  },
+  revisions: {
+    title: "The latest revision, then expiry and deletion",
+    prompt: "A fact was updated, and the update expired. Follow which row a search can still return.",
+    frames: [
+      ["Current revision", "The Rust preference is the latest row of its key and has not expired."],
+      ["It expires", "The latest row has expired. The Python row it replaced stays superseded."],
+      ["It is forgotten", "A tombstone is the latest row. No revision of the key is returned."],
+    ],
+  },
+  memory: {
+    title: "Facts carried across sessions",
+    prompt: "A new conversation starts with an empty session. Trace what else reaches its first request.",
+    frames: [
+      ["Save a fact", "A preference is saved in memory with its own id."],
+      ["New session, no memory", "Without memory, the new conversation's request has none of it."],
+      ["New session, with memory", "The saved fact is listed in the new request. The earlier messages are not."],
     ],
   },
 };
@@ -214,7 +235,8 @@ export function sceneModel(id, options = {}) {
       system: [{ rule: "sentence" }, { rule: "french" }, { rule: "french" }],
       tools: [{ execute: false }, { execute: true, arguments: "invalid" }, { execute: true }],
       stream: [{ wait: false }, { wait: false }, { wait: true }],
-      sessions: [{ backend: "json" }, { backend: "json" }, { backend: "sqlite" }],
+      sessions: [{ session: "none" }, { session: "memory" }, { session: "file" }],
+      resume: [{ backend: "json" }, { backend: "json" }, { backend: "sqlite" }],
       compaction: [{ compact: false }, { compact: true }, { compact: true, output: 1000 }],
       safety: [{ approval: false }, { approval: true }, { approval: true, target: "inside" }],
       eval: [{ k: 1 }, { k: 3 }, { k: 3, errors: 3 }],
@@ -224,12 +246,14 @@ export function sceneModel(id, options = {}) {
         { refresh: true, scope: "all", defer: true, found: false },
         { refresh: true, scope: "all", defer: true, found: true },
       ],
-      context: [{ role: "viewer" }, { role: "editor" }, { role: "viewer" }],
+      hooks: [{ guard: false }, { guard: true }, { guard: true }],
       output: [{ maxTurns: 1 }, { maxTurns: 2 }, { maxTurns: 3 }],
-      memory: [{ person: "ada" }, { person: "bo" }, { person: "ada" }],
+      retrieval: [{ search: false }, { search: true }, { search: true }],
+      memory: [{ memory: true }, { memory: false }, { memory: true }],
+      revisions: [{ state: "live" }, { state: "expired" }, { state: "forgotten" }],
     };
     Object.assign(settings, changes[id]?.[frame]);
-    if (id === "memory") memory = remember(newMemory(), "ada", "Short answers, please.");
+    if (id === "memory") memory = remember(newMemory(), "default", "Short answers, please.");
     result = simulate(id, settings, memory);
     if (id === "loop") cursor = [2, 5, result.events.length][frame];
   }
@@ -242,7 +266,6 @@ export function sceneModel(id, options = {}) {
   switch (id) {
     case "skills":
     case "planning":
-    case "retrieval":
     case "program":
     case "approvals":
     case "coordination":
@@ -582,6 +605,43 @@ export function sceneModel(id, options = {}) {
       break;
     }
     case "sessions": {
+      const saved = p.session !== "none" && p.session !== "memory";
+      nodes = [
+        node(
+          "disk",
+          saved ? "chat.json" : p.session === "memory" ? "Session, never saved" : "No session",
+          "database",
+          observed ? (saved ? ["4 messages"] : ["Nothing on disk"]) : ["What outlives the process?"],
+          "A session outlives its process only when it was written to disk.",
+          "blue",
+          observed ? (saved ? "complete" : "blocked") : "idle",
+        ),
+        node(
+          "request",
+          "Run 3's request",
+          "envelope",
+          observed
+            ? [...(result.payload.run3.length > 1 ? [`${result.payload.run3.length - 1} earlier messages`] : []), "Double it."]
+            : ["Double it.", "Earlier messages: ?"],
+          "The new process builds its request from the session it loaded, then the new message.",
+        ),
+        node(
+          "model",
+          "Model API",
+          "model",
+          observed ? [saved ? "Answer: 16" : "Double what?"] : ["Which messages arrive?"],
+          "The model receives this request's payload. The experiment uses a scripted answer.",
+          "green",
+          observed ? (saved ? "complete" : "blocked") : "idle",
+        ),
+      ];
+      edges = [
+        edge("disk", "request", observed ? (saved ? "load the session" : "nothing to load") : "open the session", observed && saved, observed && !saved),
+        edge("request", "model", "send payload", observed),
+      ];
+      break;
+    }
+    case "resume": {
       const beforeCrash = mode === "story" && frame === 0;
       const saved = p.backend === "sqlite" || p.save;
       nodes = [
@@ -861,39 +921,42 @@ export function sceneModel(id, options = {}) {
       ];
       break;
     }
-    case "context": {
-      const editor = p.role === "editor";
+    case "hooks": {
+      const guard = p.guard !== false;
       nodes = [
         node(
-          "identity",
-          editor ? "Bo · editor" : "Ada · viewer",
-          "person",
-          [`context.role = ${p.role}`],
-          "The application supplies identity and permissions as run context; the model does not assign them.",
-          "violet",
+          "call",
+          "Proposed calls",
+          "envelope",
+          ["write_file config.env", "write_file drafts/plan.md"],
+          "The model proposes calls. Nothing has run yet.",
         ),
         node(
-          "shared",
-          "Shared base state",
-          "server",
-          ["read_file", "write_file", "Base registry unchanged"],
-          "A hook derives the request's registry without mutating this shared base.",
-          "blue",
-        ),
-        node(
-          "request",
-          "Derived Request",
+          "hook",
+          guard ? "Guard hook" : "No hook",
           "filter",
-          observed ? result.payload.offered_tools : ["Which tools get offered?"],
-          "The request hook narrows tools using run context. Context itself is not stored as a conversation entry.",
+          observed
+            ? guard
+              ? ["config.env: refused", "drafts/plan.md: allowed"]
+              : ["Nothing is checked"]
+            : ["Which calls get through?"],
+          "before_tool sees each call's name and arguments, and may return a reason that refuses it.",
           "green",
+          observed ? (guard ? "complete" : "blocked") : "idle",
+        ),
+        node(
+          "handler",
+          "write_file handler",
+          "file",
+          observed ? result.payload.written : ["Which files change?"],
+          "A handler runs only for a call that nothing refused.",
+          "blue",
           observed ? "complete" : "idle",
         ),
       ];
-      layout = "merge";
       edges = [
-        edge("identity", "request", "run context", observed),
-        edge("shared", "request", "copy + narrow", observed),
+        edge("call", "hook", "each call", observed),
+        edge("hook", "handler", observed ? (guard ? "1 of 2 calls" : "2 of 2 calls") : "allowed calls", observed),
       ];
       break;
     }
@@ -944,45 +1007,120 @@ export function sceneModel(id, options = {}) {
       ];
       break;
     }
-    case "memory": {
-      const person = p.person === "ada" ? "Ada" : "Bo";
+    case "retrieval": {
+      const search = p.search !== false;
       nodes = [
         node(
-          "ada",
-          "Scope: ada",
-          "locker",
-          memory.scopes.ada.length ? memory.scopes.ada.slice(-2).map((f) => `#${f.id} ${f.text}`) : ["No saved facts"],
-          "Ada's saved facts have stable identities and belong only to Ada's scope.",
+          "store",
+          search ? "docs.sqlite" : "handbook.md",
+          "database",
+          ["3-4 · 6 · leave", "10-11 · expenses", "15-16 · remote work"],
+          "The handbook, saved as passages. Each one keeps the lines it came from.",
           "violet",
-          observed && p.person === "ada" ? "active" : "idle",
-        ),
-        node(
-          "bo",
-          "Scope: bo",
-          "locker",
-          memory.scopes.bo.length ? memory.scopes.bo.slice(-2).map((f) => `#${f.id} ${f.text}`) : ["No saved facts"],
-          "Switching people selects a different scope. Deleting a fact does not reuse its identifier.",
-          "blue",
-          observed && p.person === "bo" ? "active" : "idle",
+          observed && search ? "active" : "idle",
         ),
         node(
           "request",
-          `Request for ${person}`,
+          "Next request",
           "envelope",
           observed
-            ? [
-                result.facts.length ? `${result.facts.length} scoped fact(s) added` : "No memory text added",
-                "Fresh conversation",
-              ]
-            : ["Which scope is selected?", "Fresh conversation"],
-          "A memory hook can add scoped facts to a fresh request. Sample facts here live only in this tab.",
+            ? [`${result.payload.passages.length} passages`, `${result.payload.total} of ${result.payload.window} units`]
+            : ["How much is sent?"],
+          "A passage enters a request only when it is pasted there or a search returns it.",
+          "blue",
+          observed ? (search ? "complete" : "blocked") : "idle",
+        ),
+        node(
+          "model",
+          "Model API",
+          "model",
+          observed ? [result.payload.answer ?? "Request refused"] : ["What can it answer?"],
+          "The model answers from the passages in this request. The experiment uses a scripted answer.",
+          "green",
+          observed ? (search ? "complete" : "blocked") : "idle",
+        ),
+      ];
+      edges = [
+        edge("store", "request", search ? "search · limit=2" : "paste all", observed),
+        edge("request", "model", "send", observed && search, observed && !search),
+      ];
+      break;
+    }
+    case "revisions": {
+      const forgotten = p.state === "forgotten";
+      const found = observed && result.payload.found.length > 0;
+      nodes = [
+        node(
+          "archive",
+          "facts.sqlite",
+          "database",
+          ["language r1 · Python", "language r2 · Rust · expires 20", ...(forgotten ? ["language r3 · deleted"] : [])],
+          "Every save and every deletion appends a row. Nothing is updated in place.",
+          "violet",
+        ),
+        node(
+          "filter",
+          "Latest, then eligible",
+          "filter",
+          observed
+            ? [`latest: r${result.payload.latest}`, { live: "not expired", expired: "expired at 20", forgotten: "a tombstone" }[p.state] || "not expired"]
+            : ["Which row is current?"],
+          "A search takes the latest row of each key, then drops it if it has expired or was deleted.",
+          "blue",
+          observed ? (found ? "complete" : "blocked") : "idle",
+        ),
+        node(
+          "result",
+          "Search result",
+          "envelope",
+          observed ? (found ? ["language r2 · profile-v2"] : ["Nothing found"]) : ["What comes back?"],
+          "A result carries its key, revision and source. An older revision never stands in.",
           "green",
           observed ? "complete" : "idle",
         ),
       ];
       edges = [
-        edge("ada", "request", "Ada's scope", observed && p.person === "ada"),
-        edge("bo", "request", "Bo's scope", observed && p.person === "bo"),
+        edge("archive", "filter", "latest row per key", observed),
+        edge("filter", "result", found ? "eligible" : "left out", found, observed && !found),
+      ];
+      break;
+    }
+    case "memory": {
+      const on = p.memory !== false;
+      const saved = memory.scopes.default;
+      nodes = [
+        node(
+          "store",
+          "memory.json",
+          "locker",
+          saved.length ? saved.slice(-2).map((f) => `#${f.id} ${f.text}`) : ["No saved facts"],
+          "Saved facts have stable ids and outlive every conversation.",
+          "violet",
+          observed && on ? "active" : "idle",
+        ),
+        node(
+          "session",
+          "New session",
+          "chat",
+          ["0 earlier messages"],
+          "A new conversation starts with an empty session.",
+          "blue",
+        ),
+        node(
+          "request",
+          "Next request",
+          "envelope",
+          observed
+            ? [result.facts.length ? `${result.facts.length} saved fact(s) added` : "No memory text added", "Fresh conversation"]
+            : ["What reaches it?", "Fresh conversation"],
+          "Memory adds the saved facts to a fresh request. Sample facts here live only in this tab.",
+          "green",
+          observed ? "complete" : "idle",
+        ),
+      ];
+      edges = [
+        edge("store", "request", "saved facts", observed && result.facts.length > 0, observed && !on),
+        edge("session", "request", "messages", observed),
       ];
       layout = "merge";
       break;

@@ -1,230 +1,115 @@
-import { plural, recorder } from "./film-kit.mjs";
+import { recorder } from "./film-kit.mjs";
 
-const RETRIEVAL_CODE = [
-  "put(key, text, source, now() + expires_in)",
-  "INSERT ... COALESCE(MAX(revision), 0) + 1",
-  "SELECT ... FROM knowledge k",
-  "WHERE scope = ?  -- scope(run_context())",
-  "  AND id = (SELECT MAX(id) ... key = k.key)",
-  "  AND deleted = 0",
-  "  AND (expires IS NULL OR expires > now)",
-  "ranked = bm25(query, rows)  # drops score 0",
-];
+// Knowledge in agent/ext/retrieval.py, used as examples/49_documents.py uses it: the handbook is split into
+// passages, each saved under the lines it came from, and the model searches them with search_knowledge.
+// `search` is the film's setting: that, or the whole handbook pasted into the system prompt.
+const CODE = {
+  search: [
+    'docs = Knowledge("docs.sqlite")',
+    "for lines, text in passages(handbook):",
+    '    docs.put(f"handbook.md:{lines}", text, source)',
+    "agent = Agent(tools=[search_knowledge])",
+    "hits = docs.search(query, limit=2)  # BM25",
+    "# the best 2 of 4; the rest are not sent",
+  ],
+  paste: ["system = RULES + handbook  # every passage", "agent = Agent(system_prompt=system)", 'agent.run("How many days of paid leave …?")'],
+};
 
-// BM25 as Knowledge.search scores it: the key and text of each eligible row against the query's words.
-function bm25(query, rows) {
-  const words = (text) => text.toLowerCase().match(/\w+/g) || [];
-  const documents = rows.map((row) => words(`${row.key} ${row.text}`));
-  const terms = new Set(words(query));
-  const average = documents.reduce((sum, doc) => sum + doc.length, 0) / Math.max(1, documents.length) || 1;
-  return documents.map((doc) => {
-    let score = 0;
-    for (const term of terms) {
-      const frequency = doc.filter((word) => word === term).length;
-      const containing = documents.filter((other) => other.includes(term)).length;
-      const idf = Math.log(1 + (documents.length - containing + 0.5) / (containing + 0.5));
-      score += (idf * frequency * 2.2) / (frequency + 1.2 * (0.25 + (0.75 * doc.length) / average));
-    }
-    return score;
-  });
-}
+// What the application does around a request is not a message, so its rows are grey.
+const APP = { tag: "app", aside: true };
+const WINDOW = 1200;
+// The four passages of the example's handbook, by the lines they span. Sizes are illustrative.
+const PASSAGES = ["3-4 leave", "6 part-time", "10-11 expenses", "15-16 remote"];
+const SIZE = { system: 60, tool: 60, user: 40, call: 30, passage: 450, answer: 40 };
 
-const QUERY = "language examples";
-
-// Ada's language preference: Python, then Rust until time 20. The search runs at 10, at 30, or after a forget.
-function retrievalFilm({ state = "live" } = {}) {
-  const searchAt = state === "expired" ? 30 : 10;
-  let now = 5;
-  const archive = [];
-  const pool = [];
-  let searched = false;
+function retrievalFilm({ search = true } = {}) {
+  const request = [];
+  const store = [];
+  const total = () => request.reduce((sum, s) => sum + s.size, 0);
   const f = recorder(() => ({
-    value: `now = ${now}`,
-    label: "the store's clock",
-    detail: `${plural(archive.length, "row")} archived${searched ? ` · ${pool.length} in the search` : ""}`,
+    value: `${total().toLocaleString("en-US")} / ${WINDOW.toLocaleString("en-US")}`,
+    label: "units in the next request",
+    over: total() > WINDOW,
+    detail: search ? `${store.length} passages saved · ${request.filter((s) => s.passage).length} in the request` : "the whole handbook is in the system prompt",
   }));
-  f.bars.archive = archive;
-  f.bars.pool = pool;
-  const film = { id: "retrieval", code: RETRIEVAL_CODE, phases: f.phases };
-
-  const insert = (row) => {
-    const segment = f.segment(row.deleted ? "runtime" : "session", `${row.scope} ${row.key} r${row.revision}`, 1, row);
-    archive.push(segment);
-    return segment;
-  };
-  const drop = (test) => {
-    const before = pool.length;
-    for (let i = pool.length - 1; i >= 0; i -= 1) if (test(pool[i])) pool.splice(i, 1);
-    return before - pool.length;
+  f.bars.request = request;
+  f.bars.store = store;
+  const film = { id: "retrieval", code: search ? CODE.search : CODE.paste, phases: f.phases };
+  const passage = (label) => f.segment("session", label, SIZE.passage, { passage: true });
+  const ask = () => {
+    request.push(f.segment("you", "user", SIZE.user));
+    f.event("you", '"How many days of paid leave do staff get?"', "The answer is in one passage of the handbook.", { size: `+${SIZE.user}`, seen: true });
   };
 
-  f.phase("The archive", "Every save appends a row under its scope and key. Nothing is updated in place, so the history stays whole.");
-  insert({ scope: "ada", key: "language", revision: 1, text: "Use Python examples.", source: "profile-v1" });
-  f.event("session", 'ada · language r1 · "Use Python examples."', "Saved earlier from profile-v1. A row carries scope, key, revision, source and an optional expiry.", {
-    tag: "sqlite",
-    size: "+1 row",
-    line: 1,
-  });
-  insert({ scope: "ada", key: "project", revision: 1, text: "Python stdlib runtime.", source: "README" });
-  f.event("session", 'ada · project r1 · "Python stdlib runtime."', "Another key in Ada's scope, from the README. It mentions Python too.", {
-    tag: "sqlite",
-    size: "+1 row",
-    line: 1,
-  });
-  insert({ scope: "bo", key: "language", revision: 1, text: "Use Python examples.", source: "bo-profile" });
-  f.event("session", 'bo · language r1 · "Use Python examples."', "Bo's preference, in Bo's scope. Same key and same words as Ada's first row.", {
-    tag: "sqlite",
-    size: "+1 row",
-    line: 1,
-  });
-
-  f.phase("Ada changes her mind", "r2 supersedes r1 the moment it is written. r1 stays in the archive, but it is no longer the key's current value.");
-  f.event("you", "ada: Use Rust examples until time 20.", "The store's clock reads 5. Ada wants Rust examples for a while.", { seen: true });
-  f.event("model", 'save_knowledge(key="language", expires_in=15)', "The model has no clock, so it gives seconds from now. The same key means this replaces her preference.");
-  f.event("you", "approve save_knowledge? → yes", "Knowledge writes need approval by default. A saved fact shapes every later answer in this scope.", {
-    tag: "approve",
-    seen: true,
-  });
-  f.event("tool", "expires_at = now() + 15 = 20", "The tool turns the relative expiry into a time on the store's own clock.", { tag: "save", line: 0 });
-  const rust = insert({ scope: "ada", key: "language", revision: 2, text: "Use Rust examples.", source: "profile-v2", expires: 20 });
-  f.event("session", "INSERT ada · language r2 · expires 20", 'r2 is "Use Rust examples.", revision MAX(revision) + 1 for this scope and key. r1 is untouched, and superseded.', {
-    tag: "sqlite",
-    size: "+1 row",
-    line: 1,
-  });
-
-  let latest = rust;
-  if (state === "forgotten") {
-    f.phase("Ada forgets it", "A deletion is one more revision. The tombstone is now the key's latest row, so r1 and r2 both sit behind it.");
-    now = 8;
-    f.event("you", "ada: Forget my language preference.", "The clock reads 8. Ada withdraws the preference before it expires.", { seen: true });
-    f.event("model", 'forget_knowledge(key="language")', "Forgetting is a write too, so it goes through the same approval.");
-    f.event("you", "approve forget_knowledge? → yes", "Knowledge writes need approval by default, deletions included.", { tag: "approve", seen: true });
-    latest = insert({ scope: "ada", key: "language", revision: 3, text: "[deleted]", source: "ada request", deleted: true });
-    f.event("session", 'INSERT ada · language r3 · "[deleted]"', "A tombstone row with deleted = 1. Nothing is removed, and no older row can come back.", {
-      tag: "sqlite",
-      size: "+1 row",
-      line: 1,
+  if (!search) {
+    f.phase("Paste the handbook", "With the handbook in the system prompt, every request carries every passage, whatever the question.");
+    request.push(f.segment("runtime", "system", SIZE.system), ...PASSAGES.map(passage));
+    f.event("runtime", "system = RULES + handbook · 4 passages", "All four passages go in, whether this question needs them or not.", {
+      ...APP,
+      size: `+${4 * SIZE.passage}`,
+      line: 0,
     });
+    ask();
+    f.phase("It does not fit", "The request is larger than the window, so the provider refuses it. A longer handbook only makes it worse.");
+    f.event("loop", `send ${total().toLocaleString("en-US")} units · window ${WINDOW.toLocaleString("en-US")}`, "Nothing chose what to send, so everything is sent.", { line: 2 });
+    f.event("error", "context length exceeded → ContextLimitExceeded", "The provider refuses the whole request. No part of it is answered.", { seen: true, line: 2 });
+    f.event("model", '"20 days a year." · never answered', "The passage that holds the answer was in the request, with three that did not matter.", { skipped: true });
+    return film;
   }
 
-  f.phase(
-    `Search at now=${searchAt}`,
-    {
-      live: "Scope first, then the latest row per key, then expiry and deletion. Only then does ranking see a row.",
-      expired: "The latest revision expired, so the key has no current value. The superseded r1 is never reconsidered.",
-      forgotten: "The tombstone is the key's latest revision, so the key has no current value. Older rows stay behind it.",
-    }[state],
-  );
-  now = searchAt;
-  f.event(
-    "you",
-    "ada: Which language should examples use?",
-    {
-      live: "The clock reads 10. The Rust preference holds until 20.",
-      expired: "The clock now reads 30. The Rust preference expired at 20.",
-      forgotten: "The clock reads 10. Ada forgot the preference at 8.",
-    }[state],
-    { seen: true },
-  );
-  searched = true;
-  pool.push(...archive.map((s) => ({ ...s })));
-  f.event("model", `search_knowledge(query="${QUERY}")`, "Both words appear in every language row, Python and Rust alike, so only the filters decide.");
-  drop((s) => s.scope !== "ada");
-  f.event("runtime", 'WHERE scope = "ada" → Bo\'s row out', "The scope comes from run_context(), set by the application. The query cannot name another person.", {
-    tag: "scope",
-    size: "−1 row",
-    line: 3,
+  f.phase("Load the handbook", "The app splits the handbook into passages once, and saves each under the file and lines it came from.");
+  f.event("runtime", "passages(handbook) → 4 passages", "Split at blank lines. One passage is small enough to send whole.", { ...APP, line: 1 });
+  store.push(...PASSAGES.map((label) => f.segment("session", label, 1)));
+  f.event("runtime", 'put("handbook.md:3-4", text, "handbook.md") · ×4', "Each passage is saved with a key that says where it came from.", {
+    ...APP,
+    size: "+4",
+    line: 2,
   });
-  const stale = drop((s) => s.key === "language" && s.id !== latest.id);
-  f.event("session", `MAX(id) per key → language r${latest.revision}, project r1`, "One latest row per key, chosen before any check of time or deletion.", {
-    tag: "sqlite",
-    size: `−${plural(stale, "row")}`,
+
+  f.phase("Ask", "The request carries the question and one tool. The model asks for passages instead of reading the handbook.");
+  request.push(f.segment("runtime", "system", SIZE.system), f.segment("tool", "search_knowledge", SIZE.tool));
+  ask();
+  f.event("loop", "request #1 · system + tool + 1 message", "No part of the handbook is in the request yet.", { line: 3 });
+  request.push(f.segment("model", "call", SIZE.call));
+  f.event("model", 'search_knowledge(query="How many days of…", limit=2)', "The model passes the question on as the query.", { size: `+${SIZE.call}` });
+
+  f.phase("Search", "BM25 ranks the saved passages by the query's words. The best two enter the request, each with its key.");
+  f.event("tool", "BM25 · 3-4 scores 3.52 · 6 scores 2.80", "These two share the most words with the query. The ranking counts words; it does not read meaning.", {
     line: 4,
   });
-  f.event(
-    "session",
-    'language r1 · "Use Python examples."',
-    {
-      live: "r1 matches both query words, but a newer revision of its key exists, so it never takes part.",
-      expired: "r2 has expired, and r1 still stays out. Expiry does not undo the update that superseded it.",
-      forgotten: "Neither r1 nor r2 returns. The tombstone is the latest revision of the key.",
-    }[state],
-    { tag: "sqlite", line: 4, skipped: true },
-  );
-  if (state === "live") {
-    f.event("session", "expires 20 > now 10 → r2 stays", "The current revision has not expired, so it reaches the ranking.", { tag: "sqlite", line: 6 });
-  } else if (state === "expired") {
-    drop((s) => s.id === rust.id);
-    f.event("session", "expires 20 ≤ now 30 → r2 out", "The current revision has expired. Nothing replaces it: the key has no value now.", {
-      tag: "sqlite",
-      size: "−1 row",
-      line: 6,
-    });
-  } else {
-    drop((s) => s.id === latest.id);
-    f.event("session", "r3 deleted = 1 → out", "The latest revision is a tombstone, so the key is left out.", { tag: "sqlite", size: "−1 row", line: 5 });
-  }
+  request.push(passage("3-4 leave"), passage("6 part-time"));
+  f.event("tool", '→ [{"key": "handbook.md:3-4", …}, {"key": "…:6", …}]', "The result is a tool message: two passages, each with its key, source and score.", {
+    size: `+${2 * SIZE.passage}`,
+    line: 4,
+  });
+  f.event("runtime", "10-11 expenses · 15-16 remote · not sent", "They stay in docs.sqlite. This request does not pay for them.", { ...APP, skipped: true, line: 5 });
 
-  f.phase(
-    "Rank and answer",
-    state === "live"
-      ? "Ranking runs only over current rows. The answer cites the revision and source it came from."
-      : "No eligible row matches, so the search is empty and the model asks. Python does not come back.",
-  );
-  const scores = bm25(QUERY, pool);
-  const kept = pool.filter((_, i) => scores[i] > 0);
-  const scored = Object.fromEntries(pool.map((s, i) => [s.id, scores[i]]));
-  pool.splice(0, pool.length, ...kept.map((s) => ({ ...s, actor: "tool", label: `${s.key} r${s.revision} · ${scored[s.id].toFixed(2)}`, score: scored[s.id] })));
-  f.event(
-    "tool",
-    kept.length ? `BM25 → language r2 ${scored[rust.id].toFixed(2)} · project r1 0` : "BM25 → project r1 scores 0 · dropped",
-    kept.length
-      ? "Scored by shared words. The project row shares none with the query, so it is left out."
-      : "The only row left shares no word with the query, so the search returns nothing.",
-    { tag: "bm25", line: 7 },
-  );
-  f.event(
-    "tool",
-    kept.length ? '→ [{"key": "language", "revision": 2, …}]' : "→ []",
-    kept.length
-      ? 'The result keeps its source, profile-v2, and trust "retrieved-data". It is tool output, not an instruction.'
-      : state === "expired"
-        ? "An empty list. No older revision stands in for the one that expired."
-        : "An empty list. The tombstone hides every revision of the key.",
-    { tag: "search", size: "+1 msg" },
-  );
-  f.event(
-    "model",
-    kept.length ? '"Rust, until time 20 (profile-v2)."' : '"No current preference. Python or Rust?"',
-    kept.length
-      ? "The answer names its revision and source. At time 20 it would no longer be found."
-      : "The model asks instead of guessing. The archive still holds r1, but it is history, not the answer.",
-    { seen: true },
-  );
+  f.phase("Answer", "The model answers from the passages it was sent and names the one it used. The handbook was never in a request.");
+  f.event("loop", `request #2 · ${total().toLocaleString("en-US")} units · window ${WINDOW.toLocaleString("en-US")}`, "The question and two passages fit.", { line: 3 });
+  request.push(f.segment("model", "answer", SIZE.answer));
+  f.event("model", '"20 days a year (handbook.md:3-4)."', "The answer names its passage, so a reader can check it.", { size: `+${SIZE.answer}`, seen: true });
   return film;
 }
 
 export const film = {
-  title: "A preference with revisions",
-  subtitle: "Ada's language: Python, then Rust until time 20",
+  title: "A handbook larger than the window",
+  subtitle: "One question; its answer is in one of four passages",
   source: "agent/ext/retrieval.py",
   bars: [
-    { key: "archive", label: "facts.sqlite · every revision", capacity: 6, unit: "row" },
-    { key: "pool", label: "Rows this search can still return", capacity: 6, unit: "row" },
+    { key: "request", label: "Next request", capacity: WINDOW, scale: 2000, unit: "unit" },
+    { key: "store", label: "docs.sqlite · saved passages", capacity: 4, unit: "passage" },
   ],
   controls: [
     {
-      key: "state",
-      label: "language",
+      key: "search",
+      label: "handbook",
       options: [
-        { value: "live", label: "live" },
-        { value: "expired", label: "expired" },
-        { value: "forgotten", label: "forgotten" },
+        { value: true, label: "search" },
+        { value: false, label: "paste" },
       ],
     },
   ],
-  defaults: { state: "live" },
-  intro: "Press play to watch a search narrow the archive to current rows, or step with the arrow keys. Click any event to inspect it.",
+  defaults: { search: true },
+  intro: "Press play to watch one question reach the handbook, or step with the arrow keys. Compare what is saved with what the request carries.",
   build: retrievalFilm,
 };

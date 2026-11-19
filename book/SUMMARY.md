@@ -9,35 +9,41 @@
 - [2. Tools](../docs/phase2-tools.md)
 - [3. Agent Loop](../docs/phase3-agent-loop.md)
 
-# 2. What does it know?
+# 2. Sessions
+
+- [4. Context and Sessions](../docs/phase4-context.md)
+
+# 3. Context and memory
 
 - [6. Context Engineering](../docs/phase6-context-engineering.md)
 - [11. Retrieval memory](../docs/phase11-retrieval.md)
+
+# 4. Extending the agent
+
 - [9. Skills & discovery](../docs/phase9-skills.md)
-
-# 3. How does it organize work?
-
 - [5. MCP Client](../docs/phase5-mcp.md)
-- [10. Plans & verification](../docs/phase10-planning.md)
-- [12. Programmatic tools](../docs/phase12-programmatic.md)
-- [7. Asynchronous Tools](../docs/phase7-async-tools.md)
-- [17. Decision models](../docs/phase17-decisions.md)
 
-# 4. How does it stay safe and recover?
+# 5. What is it allowed to do?
 
-- [4. Context and Sessions](../docs/phase4-context.md)
 - [5. Sandbox and Safety](../docs/phase5-safety.md)
 - [15. Injection & authority](../docs/phase15-capabilities.md)
-- [8. Durable Execution](../docs/phase8-durable.md)
-- [13. Durable approvals](../docs/phase13-approvals.md)
 
-# 5. How do agents work together?
+# 6. How do agents work together?
 
 - [5. Subagents](../docs/phase5-subagents.md)
 - [14. Agent coordination](../docs/phase14-coordination.md)
 - [Agent Swarms: Topology, Scheduling and Recovery](../docs/agent-swarms.md)
 
-# 6. Did it actually work?
+# 7. Long-horizon tasks
+
+- [10. Plans & verification](../docs/phase10-planning.md)
+- [12. Programmatic tools](../docs/phase12-programmatic.md)
+- [7. Asynchronous Tools](../docs/phase7-async-tools.md)
+- [8. Durable Execution](../docs/phase8-durable.md)
+- [13. Durable approvals](../docs/phase13-approvals.md)
+- [17. Decision models](../docs/phase17-decisions.md)
+
+# 8. Did it actually work?
 
 - [5. Evaluation](../docs/phase5-evaluation.md)
 - [16. Outcomes & resource evidence](../docs/phase16-trajectory.md)

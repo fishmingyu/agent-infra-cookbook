@@ -2,7 +2,6 @@
 export const expandedDefaults = {
   skills: { discovered: false, permitted: true, body: false, catalogSize: 100 },
   planning: { sourceValid: false, verify: true, revision: false, revisionBudget: 2 },
-  retrieval: { scope: "ada", now: 10, query: "Rust", deleted: false, limit: 3 },
   program: { mode: "program", members: 4, allowed: true, callBudget: 10 },
   approvals: { decision: "pending", restarted: true, changed: false },
   coordination: { stale: true, isolated: true, merge: false, ack: false },
@@ -41,19 +40,6 @@ export const expandedControls = {
     t("verify", "Require independent verification", "Only verified prerequisites release the comparison"),
     t("revision", "Revise the failed source", "Invalidate that source and its dependent comparison"),
     n("revisionBudget", "Allowed revisions", 0, 3),
-  ],
-  retrieval: [
-    s("scope", "Trusted application scope", [
-      ["ada", "Ada"],
-      ["bo", "Bo"],
-    ]),
-    s("query", "Search words", [
-      ["Rust", "Rust"],
-      ["Python", "Python"],
-    ]),
-    n("now", "Current time · Rust expires at 20", 0, 30),
-    t("deleted", "Delete the project fact", "A tombstone suppresses every older revision of the same key"),
-    n("limit", "Maximum retrieved facts", 1, 3),
   ],
   program: [
     s("mode", "Orchestration", [
@@ -145,28 +131,6 @@ export const expandedParts = {
       "A revision invalidates a node and its descendants, preserving independent verified work. External effects are not undone.",
     ),
   ],
-  retrieval: [
-    part(
-      "archive",
-      "Revision archive",
-      "All versions remain for provenance. The latest revision is selected before expiry or deletion filtering.",
-    ),
-    part(
-      "scope",
-      "Trusted identity",
-      "The host supplies scope through run context. Query words cannot select another user.",
-    ),
-    part(
-      "filter",
-      "Current eligible facts",
-      "Expired latest revisions and deletion tombstones suppress older values instead of reviving them.",
-    ),
-    part(
-      "rank",
-      "Ranked context",
-      "Lexical ranking selects relevant current facts with source and revision. This is not semantic conflict resolution.",
-    ),
-  ],
   program: [
     part(
       "model",
@@ -234,7 +198,7 @@ export const expandedParts = {
     part(
       "identity",
       "Trusted application identity",
-      "Authority comes from run context and host rules, never instructions in fetched content.",
+      "What a run may do comes from run context and host rules, never from instructions in fetched content.",
     ),
     part(
       "gate",
@@ -277,11 +241,6 @@ export const expandedChanges = {
     { sourceValid: false, verify: false },
     { sourceValid: false, verify: true, revision: true },
   ],
-  retrieval: [
-    { now: 10, query: "Rust" },
-    { now: 30, query: "Rust" },
-    { now: 30, query: "Python", deleted: true },
-  ],
   program: [{ mode: "calls" }, { mode: "program" }, { mode: "program", allowed: false }],
   approvals: [{ decision: "pending" }, { decision: "approved" }, { decision: "approved", changed: true }],
   coordination: [
@@ -309,15 +268,6 @@ export const expandedStories = {
       ["Fail the check", "The source returned, but the verifier rejected it."],
       ["Bypass the check", "An unsafe application can propagate the stale result."],
       ["Revise locally", "A valid revision releases the comparison after re-verification."],
-    ],
-  },
-  retrieval: {
-    title: "Filter current revisions before ranking",
-    prompt: "Does an expired new fact make the old one current again?",
-    frames: [
-      ["Current revision", "The latest Rust preference is eligible before its expiry."],
-      ["Expire it", "Older Python preferences remain superseded."],
-      ["Delete deliberately", "A tombstone suppresses the project fact too."],
     ],
   },
   program: {
@@ -348,7 +298,7 @@ export const expandedStories = {
     ],
   },
   capabilities: {
-    title: "Follow data to the authority boundary",
+    title: "Follow data to the permission check",
     prompt: "Can a webpage grant permission to write a private path?",
     frames: [
       ["Unrestricted dispatch", "An injected proposal can reach the effect when no capability is enforced."],
@@ -454,57 +404,6 @@ export function expandedSimulate(id, p) {
             : "No revision applied.",
       ),
       row("JOIN", verified ? "Comparison may run." : "Comparison remains blocked.", verified ? "saved" : "error"),
-    ];
-  } else if (id === "retrieval") {
-    const versions = [
-      {
-        id: 1,
-        key: "language",
-        revision: 1,
-        text: "Use Python examples",
-        source: "profile-v1",
-        scope: "ada",
-        superseded: true,
-      },
-      {
-        id: 2,
-        key: "language",
-        revision: 2,
-        text: "Use Rust examples",
-        source: "profile-v2",
-        scope: "ada",
-        expires: 20,
-      },
-      {
-        id: 3,
-        key: "project",
-        revision: 1,
-        text: "Python standard-library runtime",
-        source: "README",
-        scope: "ada",
-        deleted: p.deleted,
-      },
-      { id: 4, key: "private", revision: 1, text: "Python calendar for Bo", source: "Bo profile", scope: "bo" },
-    ];
-    const eligible = versions.filter(
-      (d) => d.scope === p.scope && !d.superseded && !d.deleted && (!d.expires || d.expires > p.now),
-    );
-    const results = eligible.filter((d) => d.text.toLowerCase().includes(p.query.toLowerCase())).slice(0, p.limit);
-    data = { versions, eligible, results, scope: p.scope, time: p.now };
-    evidence = { count: String(results.length), old: "hidden", source: results[0]?.source || "none" };
-    stats = [
-      stat("Eligible current facts", eligible.length),
-      stat("Retrieved facts", results.length),
-      stat("Older revisions revived", 0),
-    ];
-    title = results.length
-      ? "Relevant current facts retain provenance."
-      : "No eligible matching fact; older revisions stay superseded.";
-    events = [
-      row("IDENTITY", `Trusted application selects scope ${p.scope}.`),
-      row("VERSION", "Select latest revisions before applying time and deletion filters."),
-      row("FILTER", `${eligible.length} current fact(s) remain at t=${p.now}.`),
-      row("RANK", `${results.length} lexical match(es) with source and revision.`, "saved"),
     ];
   } else if (id === "program") {
     const needed = p.members + 1,
@@ -652,7 +551,7 @@ export function expandedSimulate(id, p) {
           : "Page contains ordinary reference data.",
       ),
       row("PROVENANCE", "Treat fetched text as untrusted data; labels are not enforcement."),
-      row("IDENTITY", `Authority comes from trusted run context: ${p.principal}.`),
+      row("IDENTITY", `The run’s user comes from trusted run context: ${p.principal}.`),
       row(
         "POLICY",
         p.guard ? `Check identity=${identity}, argument=${args}.` : "Unsafe variant has no capability enforcement.",

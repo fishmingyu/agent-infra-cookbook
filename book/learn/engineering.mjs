@@ -449,23 +449,25 @@ const ORDER = [
   "tools",
   "loop",
   "stream",
-  "context",
-  "compaction",
   "output",
-  "memory",
+  "sessions",
+  "resume",
+  "compaction",
   "retrieval",
+  "memory",
+  "revisions",
+  "hooks",
   "skills",
   "mcp",
+  "safety",
+  "capabilities",
+  "subagents",
+  "coordination",
   "planning",
   "program",
   "async",
-  "sessions",
-  "safety",
-  "capabilities",
   "durable",
   "approvals",
-  "subagents",
-  "coordination",
   "eval",
   "trajectory",
 ];
@@ -610,7 +612,7 @@ function architecture(lessons = []) {
       part("session", col.R, row.a, "Session", "saved message history", {
         kind: "store",
         lesson: "sessions",
-        questions: ["messages", "sessions"],
+        questions: ["messages", "sessions", "resume"],
       }),
       part("client", col.L, row.b, "Model client", "calls, streaming, retries", {
         lesson: "stream",
@@ -627,10 +629,10 @@ function architecture(lessons = []) {
         lesson: "output", questions: ["output"], minor: true, w: 124, h: 34,
       }),
       part("hooks", col.L + W - 84, row.a + H + under, "Hooks", "", {
-        lesson: "context", questions: ["context"], minor: true, w: 84, h: 40,
+        lesson: "hooks", questions: ["hooks"], minor: true, w: 84, h: 40,
       }),
       part("memory", col.M + W - 144, row.a + H + under, "External memory", "", {
-        kind: "store", lesson: "memory", questions: ["memory", "retrieval"], minor: true, w: 144, h: 44,
+        kind: "store", lesson: "memory", questions: ["retrieval", "memory", "revisions"], minor: true, w: 144, h: 44,
       }),
       part("journal", mid.R - 72, row.a + H + under, "Journal", "", {
         kind: "store", lesson: "durable", questions: ["durable", "approvals"], minor: true, w: 144, h: 44,
@@ -1613,7 +1615,100 @@ function stream(m) {
 
 // Lifetimes on one time axis: the external effect, the in-process record, durable storage and a resumed run.
 // The first walkthrough state stops before the exit; the question leaves what survives it open.
-function sessions(m, options = {}) {
+function sessions(m) {
+  const sent = !!m.result;
+  const mode = m.settings.session;
+  const saved = mode !== "none" && mode !== "memory";
+  const included = sent && saved;
+  return {
+    title: "A saved session carries a conversation across a restart",
+    subtitle: "Data-flow diagram · session on disk → serialized messages → model API",
+    height: 590,
+    kind: "Data flow",
+    groups: [boundary(35, 130, 790, 290, "Application · new process"), boundary(870, 130, 295, 290, "Model provider", true)],
+    nodes: [
+      block(
+        "session",
+        70,
+        175,
+        260,
+        175,
+        saved ? "chat.json" : mode === "memory" ? "Session, never saved" : "No session",
+        saved
+          ? ["Compute 2 + 3. → 5", "Add 3 to that. → 8"]
+          : [sent ? { text: "nothing was written", tone: "bad" } : { text: "what did the first process leave?", tone: "muted" }],
+        { part: "disk", tag: "ON DISK", kind: "store" },
+      ),
+      block(
+        "payload",
+        460,
+        175,
+        320,
+        175,
+        "Run 3's request",
+        included
+          ? ["1-4 · the stored messages", "5 · user: Double it."]
+          : [
+              "1 · user: Double it.",
+              sent ? { text: "no earlier messages", tone: "bad" } : { text: "what does this process hold?", tone: "muted" },
+            ],
+        { part: "request", tag: "ACTUAL PAYLOAD", kind: "data", active: included },
+      ),
+      block(
+        "model",
+        905,
+        175,
+        225,
+        175,
+        "Model invocation",
+        [
+          "reads this payload",
+          sent
+            ? included
+              ? { text: "answers 16", tone: "ok" }
+              : { text: "asks: double what?", tone: "bad" }
+            : { text: "answer: pending", tone: "muted" },
+        ],
+        { part: "model", tag: "STATELESS CALL", kind: "external", active: included },
+      ),
+    ],
+    wires: [
+      wire(
+        [
+          [330, 262],
+          [460, 262],
+        ],
+        included ? "load" : "open",
+        { active: included },
+      ),
+      wire(
+        [
+          [780, 262],
+          [905, 262],
+        ],
+        "serialize",
+        { active: sent },
+      ),
+      wire(
+        [
+          [1017, 350],
+          [1017, 470],
+          [200, 470],
+          [200, 350],
+        ],
+        saved ? "assistant reply → added to the session, then saved" : "assistant reply → kept in this process only",
+        { active: sent, reply: true },
+      ),
+    ],
+    extra: note(
+      35,
+      505,
+      "Lifetime",
+      "A run keeps nothing. A session keeps the messages between runs, and a file keeps the session between processes.",
+    ),
+  };
+}
+function resume(m, options = {}) {
   const stage = !m.result ? "pending" : options.mode === "story" && !options.frame ? "running" : "exited";
   const observed = stage === "exited";
   const sqlite = m.settings.backend === "sqlite";
@@ -2393,101 +2488,87 @@ function mcp(m) {
   };
 }
 
-function context(m) {
-  const editor = m.settings.role === "editor";
-  const names = m.result?.payload.offered_tools || [];
+function hooks(m) {
+  const sent = !!m.result;
+  const guard = m.settings.guard !== false;
   return {
-    title: "Run context derives a request without mutating shared state",
-    subtitle:
-      "Policy projection · application-owned identity enters through hooks; " +
-      "the base registry and stored history stay separate",
-    height: 690,
-    kind: "Policy and state projection",
-    groups: [boundary(35, 135, 310, 400, "Shared application state"), boundary(420, 135, 745, 400, "One request")],
+    title: "A hook stands between a proposed call and its handler",
+    subtitle: "Data-flow diagram · proposed call → hook → handler; the result returns through the hook",
+    height: 590,
+    kind: "Data flow",
+    groups: [boundary(35, 130, 790, 290, "Agent loop"), boundary(870, 130, 295, 290, "Outside the loop", true)],
     nodes: [
-      block("base", 65, 180, 250, 130, "Base ToolRegistry", ["read_file", "write_file"], {
-        part: "shared",
-        tag: "UNCHANGED",
-      }),
-      block("history", 65, 360, 250, 140, "Stored conversation", ["user: Update the draft."], {
-        part: "shared",
-        tag: "UNCHANGED",
-        kind: "store",
+      block("call", 70, 175, 260, 175, "Proposed calls", ["write_file config.env", "write_file drafts/plan.md"], {
+        part: "call",
+        tag: "FROM THE MODEL",
+        kind: "data",
       }),
       block(
-        "identity",
+        "hook",
         460,
-        180,
-        240,
-        130,
-        "Run context",
-        [`person: ${editor ? "Bo" : "Ada"}`, `role: ${m.settings.role}`],
-        { part: "identity", tag: "APPLICATION INPUT", kind: "data" },
+        175,
+        320,
+        175,
+        guard ? "Guard hook" : "No hook",
+        guard
+          ? ["before_request: add a line", "before_tool: check the path", "after_tool: record the result"]
+          : [{ text: "hooks=[]", tone: "muted" }, sent ? { text: "nothing is checked", tone: "bad" } : { text: "what runs here?", tone: "muted" }],
+        { part: "hook", tag: "YOUR CODE", kind: "gate", active: sent && guard },
       ),
-      block("hook", 460, 380, 240, 110, "before_request", ["derive request.tools"], {
-        part: "request",
-        kind: "gate",
-        active: !!m.result,
-      }),
       block(
-        "request",
-        880,
-        260,
-        250,
-        170,
-        "Derived request",
-        ["context: per run", ...(names.length ? names : [{ text: "tools: pending", tone: "muted" }])],
-        { part: "request", tag: "NOT STORED AS MESSAGES", kind: "data", active: !!m.result },
+        "handler",
+        905,
+        175,
+        225,
+        175,
+        "write_file handler",
+        [
+          sent
+            ? guard
+              ? { text: "config.env: refused", tone: "ok" }
+              : { text: "config.env: overwritten", tone: "bad" }
+            : { text: "config.env: pending", tone: "muted" },
+          sent ? "plan.md: written" : { text: "plan.md: pending", tone: "muted" },
+        ],
+        { part: "handler", tag: "SIDE EFFECT", kind: "external", active: sent },
       ),
     ],
     wires: [
       wire(
         [
-          [315, 245],
-          [380, 245],
-          [380, 435],
-          [460, 435],
+          [330, 262],
+          [460, 262],
         ],
-        "base registry",
+        "each call",
+        { active: sent },
       ),
       wire(
         [
-          [580, 310],
-          [580, 380],
+          [780, 262],
+          [905, 262],
         ],
-        "role → policy",
-        { policy: true },
+        guard ? "if allowed" : "every call",
+        { active: sent },
       ),
       wire(
         [
-          [700, 435],
-          [780, 435],
-          [780, 345],
-          [880, 345],
+          [1017, 350],
+          [1017, 470],
+          [200, 470],
+          [200, 350],
         ],
-        "narrowed tools",
-        { active: !!m.result, x: 830, y: 338 },
-      ),
-      wire(
-        [
-          [190, 500],
-          [190, 575],
-          [1005, 575],
-          [1005, 430],
-        ],
-        "messages come from history, not from run context",
+        guard ? "result → after_tool → stored in the session" : "result → stored in the session",
+        { active: sent, reply: true },
       ),
     ],
     extra: note(
       35,
-      610,
-      "Enforcement",
-      "A role supplied by the application constrains offered tools. Other guards and approval still apply.",
-      true,
+      505,
+      "Where a hook stands",
+      "The loop calls a hook before each request, before each tool call and after it. The model sees only what the hook lets through.",
     ),
   };
 }
-
 function output(m) {
   const count = m.result ? Math.min(+m.settings.maxTurns, 3) : 0,
     valid = !!m.result?.output;
@@ -2621,61 +2702,132 @@ function output(m) {
   };
 }
 
-function memory(m) {
-  const ada = m.nodes.find((n) => n.id === "ada"),
-    bo = m.nodes.find((n) => n.id === "bo");
-  const p = m.settings,
-    person = p.person === "ada" ? "Ada" : "Bo";
-  const facts = (node) =>
-    node.items.length && !/^No saved facts/.test(node.items[0])
-      ? node.items
-      : [{ text: node.items[0] || "no saved facts", tone: "muted" }];
+function retrieval(m) {
+  const sent = !!m.result;
+  const search = m.settings.search !== false;
+  const fits = sent && search;
   return {
-    title: "Persistent facts are selected by scope before entering a fresh request",
-    subtitle:
-      "Scoped retrieval · memory storage is separate from conversation history; " +
-      "the hook injects only the current scope",
+    title: "Only the passages a search returns enter the request",
+    subtitle: "Data-flow diagram · saved passages → ranked search → request → model API",
+    height: 590,
+    kind: "Data flow",
+    groups: [boundary(35, 130, 790, 290, "Application"), boundary(870, 130, 295, 290, "Model provider", true)],
+    nodes: [
+      block("store", 70, 175, 260, 175, search ? "Saved passages" : "The handbook", ["3-4 · 6 · leave", "10-11 · expenses", "15-16 · remote work"], {
+        part: "store",
+        tag: search ? "docs.sqlite" : "handbook.md",
+        kind: "store",
+      }),
+      block(
+        "payload",
+        460,
+        175,
+        320,
+        175,
+        "Request",
+        sent
+          ? search
+            ? ["the question", "passages 3-4 and 6", { text: "1,090 of 1,200 units", tone: "ok" }]
+            : ["the question", "all four passages", { text: "1,900 of 1,200 units", tone: "bad" }]
+          : ["the question", { text: "which passages?", tone: "muted" }],
+        { part: "request", tag: "ACTUAL PAYLOAD", kind: "data", active: fits },
+      ),
+      block(
+        "model",
+        905,
+        175,
+        225,
+        175,
+        "Model invocation",
+        [
+          "reads this request",
+          sent
+            ? search
+              ? { text: "answers, naming 3-4", tone: "ok" }
+              : { text: "refused: too long", tone: "bad" }
+            : { text: "answer: pending", tone: "muted" },
+        ],
+        { part: "model", tag: "STATELESS CALL", kind: "external", active: fits },
+      ),
+    ],
+    wires: [
+      wire(
+        [
+          [330, 262],
+          [460, 262],
+        ],
+        search ? "best 2" : "all 4",
+        { active: sent },
+      ),
+      wire(
+        [
+          [780, 262],
+          [905, 262],
+        ],
+        "send",
+        { active: fits },
+      ),
+      wire(
+        [
+          [1017, 350],
+          [1017, 470],
+          [200, 470],
+          [200, 350],
+        ],
+        search ? "search_knowledge(query, limit=2)" : "no search: nothing chooses what to send",
+        { active: fits, reply: true },
+      ),
+    ],
+    extra: note(
+      35,
+      505,
+      "What is sent",
+      "A passage enters a request only when a search returns it. Each one carries its key, so the answer can say where it came from.",
+    ),
+  };
+}
+
+function memory(m) {
+  const store = m.nodes.find((n) => n.id === "store");
+  const sent = !!m.result;
+  const count = m.result?.facts.length ?? 0;
+  const facts =
+    store.items.length && !/^No saved facts/.test(store.items[0])
+      ? store.items
+      : [{ text: store.items[0] || "no saved facts", tone: "muted" }];
+  return {
+    title: "Saved facts enter a fresh request; earlier messages do not",
+    subtitle: "Memory storage is separate from conversation history; saved facts are added to each request",
     height: 650,
-    kind: "Scoped retrieval architecture",
+    kind: "Memory architecture",
     groups: [
-      boundary(35, 135, 350, 400, "Memory store · explicit scopes"),
+      boundary(35, 135, 350, 400, "What exists before the run"),
       boundary(450, 135, 715, 400, "New run · fresh conversation"),
     ],
     nodes: [
-      block("ada", 65, 180, 290, 150, "Scope: ada", facts(ada), {
-        part: "ada",
-        tag: "ISOLATED FACT SET",
+      block("store", 65, 180, 290, 150, "memory.json", facts, {
+        part: "store",
+        tag: "SAVED FACTS",
         kind: "store",
         maxLines: 3,
-        active: !!m.result && p.person === "ada",
+        active: sent && count > 0,
       }),
-      block("bo", 65, 365, 290, 150, "Scope: bo", facts(bo), {
-        part: "bo",
-        tag: "ISOLATED FACT SET",
+      block("session", 65, 365, 290, 150, "New session", [{ text: "0 earlier messages", tone: "muted" }], {
+        part: "session",
+        tag: "EMPTY",
         kind: "store",
-        maxLines: 3,
-        active: !!m.result && p.person === "bo",
       }),
-      block("scope", 490, 180, 260, 125, "Scope resolver", [`context.user → ${p.person}`, "app-owned identity"], {
-        part: "request",
-        tag: "RUN CONTEXT",
-      }),
-      block("hook", 490, 380, 260, 130, "Memory hook", ["scope_of(context)", "facts(scope) → system"], {
+      block("hook", 490, 380, 260, 130, "Before each request", ["facts() → system"], {
         part: "request",
         tag: "before_request",
         kind: "gate",
-        active: !!m.result,
+        active: sent,
       }),
-      block(
-        "request",
-        860,
-        380,
-        265,
-        130,
-        "Request",
-        [`user: ${person}`, `${m.result?.facts.length ?? 0} fact(s) injected`],
-        { part: "request", kind: "data", active: !!m.result },
-      ),
+      block("request", 860, 380, 265, 130, "Request", ["fresh conversation", `${count} fact(s) added`], {
+        part: "request",
+        kind: "data",
+        active: sent,
+      }),
     ],
     wires: [
       wire(
@@ -2685,32 +2837,24 @@ function memory(m) {
           [425, 420],
           [490, 420],
         ],
-        "ada facts",
-        { active: !!m.result && p.person === "ada" },
+        "saved facts",
+        { active: sent && count > 0 },
       ),
       wire(
         [
           [355, 480],
           [490, 480],
         ],
-        "bo facts",
-        { active: !!m.result && p.person === "bo" },
-      ),
-      wire(
-        [
-          [620, 305],
-          [620, 380],
-        ],
-        "resolve scope",
-        { policy: true },
+        "messages",
+        { active: sent },
       ),
       wire(
         [
           [750, 445],
           [860, 445],
         ],
-        "inject",
-        { active: !!m.result },
+        "list",
+        { active: sent },
       ),
     ],
     extra: note(
@@ -2718,11 +2862,94 @@ function memory(m) {
       570,
       "State lifetime",
       [
-        "A new session does not delete saved facts. Switching identity changes the selected scope.",
+        "A new session does not delete saved facts, and it holds none of the earlier messages.",
         "Saving is an external effect and may require approval. " +
           "This browser experiment keeps sample facts only in the tab.",
       ],
       true,
+    ),
+  };
+}
+function revisions(m) {
+  const sent = !!m.result;
+  const state = m.settings.state;
+  const forgotten = state === "forgotten";
+  const found = sent && m.result.payload.found.length > 0;
+  return {
+    title: "A search reads the latest row of a key, if it is still eligible",
+    subtitle: "Data-flow diagram · append-only archive → latest row per key → expiry and deletion → result",
+    height: 590,
+    kind: "Data flow",
+    groups: [boundary(35, 130, 790, 290, "Knowledge store"), boundary(870, 130, 295, 290, "Tool result", true)],
+    nodes: [
+      block(
+        "archive",
+        70,
+        175,
+        260,
+        175,
+        "Every revision",
+        ["language r1 · Python", "language r2 · Rust", forgotten ? "language r3 · deleted" : { text: "r2 expires at 20", tone: "muted" }],
+        { part: "archive", tag: "APPEND-ONLY", kind: "store" },
+      ),
+      block(
+        "filter",
+        460,
+        175,
+        320,
+        175,
+        "Latest, then eligible",
+        [
+          `latest row of the key: r${forgotten ? 3 : 2}`,
+          sent
+            ? found
+              ? { text: "expires 20 > now 10", tone: "ok" }
+              : { text: forgotten ? "deleted = 1" : "expires 20 ≤ now 30", tone: "bad" }
+            : { text: "expired or deleted?", tone: "muted" },
+        ],
+        { part: "filter", tag: "BEFORE RANKING", kind: "gate", active: sent },
+      ),
+      block(
+        "result",
+        905,
+        175,
+        225,
+        175,
+        "search_knowledge",
+        [
+          sent
+            ? found
+              ? { text: "language r2", tone: "ok" }
+              : { text: "nothing found", tone: "bad" }
+            : { text: "result: pending", tone: "muted" },
+          found ? "source: profile-v2" : { text: "r1 never returns", tone: "muted" },
+        ],
+        { part: "result", tag: "TOOL OUTPUT", kind: "data", active: found },
+      ),
+    ],
+    wires: [
+      wire(
+        [
+          [330, 262],
+          [460, 262],
+        ],
+        "latest per key",
+        { active: sent },
+      ),
+      wire(
+        [
+          [780, 262],
+          [905, 262],
+        ],
+        found ? "eligible" : "left out",
+        { active: found },
+      ),
+    ],
+    extra: note(
+      35,
+      505,
+      "Order of the filters",
+      "The latest row is chosen first. Expiry and deletion are checked on that row only, so a superseded row is never reconsidered.",
     ),
   };
 }
@@ -2737,14 +2964,17 @@ export function engineeringSpec(model, options = {}) {
     loop,
     stream,
     sessions,
+    resume,
     compaction,
     safety,
     eval: evaluation,
     subagents,
     mcp,
-    context,
+    hooks,
     output,
+    retrieval,
     memory,
+    revisions,
   };
   layout = { boxes: [], labels: [], groups: [], notes: [], wires: [], badges: [] };
   try {
