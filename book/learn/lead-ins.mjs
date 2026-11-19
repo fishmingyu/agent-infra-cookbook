@@ -257,6 +257,16 @@ const mark = (role, text, tone) => `<div class="sf-row is-${tone}">${chip(role)}
 const legend = (...keys) => `<div class="sf-legend">${keys.map(([tone, name]) =>
   `<span><i class="sf-seg is-${tone}"></i>${escape(name)}</span>`).join("")}</div>`;
 
+// Groups of requests on one scale, each under a short name, with no window: a picture of what each conversation
+// sends, set against another way of doing the same task. A group is { label, rows }, a row [label, segments, note].
+export const requestBars = (groups, keys = []) => {
+  const size = (segments) => segments.reduce((sum, [, units]) => sum + units, 0);
+  const scale = Math.max(...groups.flatMap(({ rows: lines }) => lines.map(([, segments]) => size(segments))));
+  return `<div class="sf-groups">${groups.map(({ label, rows: lines }) => `<div class="sf-group"><h4>${escape(label)}</h4>${
+    lines.map(([name, segments, note]) => bar(name, segments, { note, scale, window: false })).join("")}</div>`).join("")}</div>${
+    keys.length ? legend(...keys) : ""}`;
+};
+
 const LEAD = {
   // The first lesson's page is the workbench itself, so its one still section stands above it: the two parts the
   // rest of the book builds on.

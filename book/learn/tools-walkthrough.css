@@ -120,7 +120,49 @@
   place-items: start; padding: 8px 12px; border-style: dashed; background: transparent;
   font: 600 var(--text-sm) / 1.2 var(--sans); color: var(--muted);
 }
+/* A process that has exited: its outline and name turn to the failure colour. What ran in it is faded by the
+   stage, and a new process that takes its place is drawn in the same outline under its own name. */
+.flow-part.is-frame { transition: border-color 200ms ease-out, background-color 200ms ease-out, color 200ms ease-out; }
+.flow-part.is-frame.is-down { border-color: var(--danger); background: var(--danger-pale); color: var(--danger); }
 .flow-part.is-gone, .flow-lines path.is-gone { opacity: 0; }
+/* The numbers a reader compares from step to step. Each has a box of its own width, so a change moves nothing. */
+.flow-metrics {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; padding: 14px 20px 0;
+}
+.flow-metric {
+  display: grid; align-content: start; gap: 2px; min-height: 54px; padding: 7px 12px;
+  border: 1px solid var(--line); border-radius: var(--radius);
+}
+.flow-metric > span { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
+.flow-metric > b {
+  font: 600 var(--text-body) / 1.3 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink);
+  transition: color 180ms ease-out;
+}
+.flow-metric[data-tone="ok"] > b { color: var(--ok); }
+.flow-metric[data-tone="warn"] > b { color: var(--warn); }
+.flow-metric[data-tone="bad"] > b { color: var(--danger); }
+/* What a stage adds, changes or removes, a part to an item, on one row that wraps. The row keeps its height from
+   stage to stage. */
+.flow-changed {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; min-height: 46px; padding: 11px 20px;
+  border-top: 1px solid var(--line);
+}
+.flow-changed h3 { margin: 0; font: 600 var(--text-xs) / 1.5 var(--sans); color: var(--faint); }
+.flow-changed ul { display: contents; }
+.flow-changed li { display: inline-flex; align-items: baseline; gap: 6px; font: 400 var(--text-sm) / 1.5 var(--sans); color: var(--muted); }
+.flow-changed li > b { font: 600 var(--text-sm) / 1.5 var(--mono); }
+.flow-changed [data-sign="add"] > b { color: var(--ok); }
+.flow-changed [data-sign="change"] > b { color: var(--warn); }
+.flow-changed [data-sign="remove"] > b { color: var(--danger); }
+/* A stage that shows a problem, and the stage that fixes it, say so before the stage's number. */
+.flow-step-tag {
+  flex: none; padding: 1px 8px; border-radius: var(--radius-sm); font: 600 var(--text-xs) / 1.6 var(--sans);
+}
+.flow-step-tag[data-tag="problem"] { background: var(--danger-pale); color: var(--danger); }
+.flow-step-tag[data-tag="fix"] { background: var(--ok-pale); color: var(--ok); }
+/* A record a store keeps, such as an entry of the run journal; one not yet written is a dashed outline. */
+.flow-pill.is-entry { border-color: var(--fig-store-line); }
+.flow-pill.is-missing { border-style: dashed; border-color: var(--line-strong); color: var(--muted); }
 /* A name over a column of the figure: no box. */
 .flow-part.is-bare { justify-items: start; border-color: transparent; background: transparent; }
 /* A running program drawn as a window with a title bar, the disk under it, and a file on the disk. */

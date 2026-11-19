@@ -1,4 +1,3 @@
-import { enterEvidenceMotion } from "./lesson-evidence-motion.mjs";
 import { enterWorkMotion } from "./lesson-work-motion.mjs";
 
 const ARRIVE = "cubic-bezier(0.16, 1, 0.3, 1)";
@@ -10,7 +9,6 @@ const MS_PER_CLOCK_UNIT = 300;
 export function mountDiagramMotion(scene, cells, settleReducedMotion) {
   const overlay = scene.querySelector(".diagram-motions");
   const cursor = scene.querySelector(".diagram-time-cursor");
-  const order = scene.querySelector(".recovery-effect-line > i");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const running = new Set();
 
@@ -144,20 +142,12 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
         animate(node, [{ opacity: 0 }, { opacity: 1 }], 160, { delay: origin ? clockDelay : delay });
       }
       if (former.status !== next.status) showStatus(node, former, delay);
-      if (node.classList.contains("outcome-verdict") && delay) {
-        animate(node, [{ backgroundColor: "var(--sunken)" }, { backgroundColor: "var(--status-fill)" }],
-          180, { delay });
-      }
       if (former.detail !== next.detail) {
         animate(node.querySelector(".diagram-detail"), [{ opacity: delay ? 0 : 0.3 }, { opacity: 1 }], 210, { delay });
       }
     }
 
-    if (order && before.retained !== after.retained) {
-      animate(order, [{ transform: `scaleX(${before.retained})` }, { transform: `scaleX(${after.retained})` }], 410);
-    }
-    return Math.max(evidenceAt, enterWorkMotion(scene, before, after, animate) || 0,
-      enterEvidenceMotion(scene, before, after, animate, arrivals) || 0);
+    return Math.max(evidenceAt, enterWorkMotion(scene, before, after, animate) || 0);
   }
 
   function reduceMotion() {

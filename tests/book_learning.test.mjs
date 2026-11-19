@@ -916,7 +916,7 @@ test("the runtime map links every question and exported figures carry their own 
 test("the hooks figure sets three places side by side, and shows what the hook does at each without code", () => {
   assert.deepEqual(curriculum.lessons.map((lesson) => lesson.id).filter(hasFlow),
     ["output", "sessions", "branches", "compaction", "retrieval", "memory", "hooks", "skills", "discovery",
-     "mcp", "safety", "capabilities", "sandbox"]);
+     "mcp", "safety", "capabilities", "sandbox", "coordination", "durable", "approvals", "trajectory"]);
   // A lesson with no experiment behind it has a figure to open with.
   assert.deepEqual(curriculum.lessons.filter((lesson) => !lesson.predict).map((lesson) => lesson.id), ["branches", "discovery", "sandbox"]);
   assert.ok(curriculum.lessons.every((lesson) => lesson.predict || hasFlow(lesson.id)));

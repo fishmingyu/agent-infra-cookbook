@@ -2231,6 +2231,160 @@
           "layout": "handoff"
         },
         {
+          "kind": "context",
+          "title": "What each request carries",
+          "text": "The same comparison, done by the parent alone or by two children. A child's request carries **its own task and its own reads**; the parent gets back **only the answers**.",
+          "groups": [
+            {
+              "label": "The parent reads both licenses",
+              "rows": [
+                [
+                  "Parent’s next request",
+                  [
+                    [
+                      "",
+                      1500,
+                      "system"
+                    ],
+                    [
+                      "",
+                      40,
+                      "user"
+                    ],
+                    [
+                      "",
+                      30,
+                      "assistant"
+                    ],
+                    [
+                      "httpx",
+                      400,
+                      "tool"
+                    ],
+                    [
+                      "",
+                      30,
+                      "assistant"
+                    ],
+                    [
+                      "requests license",
+                      2800,
+                      "tool"
+                    ]
+                  ],
+                  "4,800 tokens"
+                ]
+              ]
+            },
+            {
+              "label": "Two children read one license each",
+              "rows": [
+                [
+                  "Parent’s next request",
+                  [
+                    [
+                      "",
+                      1500,
+                      "system"
+                    ],
+                    [
+                      "",
+                      40,
+                      "user"
+                    ],
+                    [
+                      "",
+                      60,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      20,
+                      "tool"
+                    ],
+                    [
+                      "",
+                      20,
+                      "tool"
+                    ]
+                  ],
+                  "1,640 tokens"
+                ],
+                [
+                  "First child’s request",
+                  [
+                    [
+                      "",
+                      1200,
+                      "system"
+                    ],
+                    [
+                      "",
+                      30,
+                      "user"
+                    ],
+                    [
+                      "",
+                      30,
+                      "assistant"
+                    ],
+                    [
+                      "httpx",
+                      400,
+                      "tool"
+                    ]
+                  ],
+                  "1,660 tokens"
+                ],
+                [
+                  "Second child’s request",
+                  [
+                    [
+                      "",
+                      1200,
+                      "system"
+                    ],
+                    [
+                      "",
+                      30,
+                      "user"
+                    ],
+                    [
+                      "",
+                      30,
+                      "assistant"
+                    ],
+                    [
+                      "requests license",
+                      2800,
+                      "tool"
+                    ]
+                  ],
+                  "4,060 tokens"
+                ]
+              ]
+            }
+          ],
+          "legend": [
+            [
+              "system",
+              "system prompt, tool definitions"
+            ],
+            [
+              "user",
+              "user"
+            ],
+            [
+              "assistant",
+              "assistant"
+            ],
+            [
+              "tool",
+              "tool result"
+            ]
+          ]
+        },
+        {
           "kind": "diagram"
         }
       ],
@@ -2356,7 +2510,7 @@
       "summary": "The **Board** tracks task owners and each **revision** of a shared report",
       "resources": [
         {
-          "kind": "diagram"
+          "kind": "flow"
         },
         {
           "kind": "comparison",
@@ -2713,6 +2867,9 @@
           "layout": "program"
         },
         {
+          "kind": "diagram"
+        },
+        {
           "kind": "comparison",
           "title": "Choosing the next call",
           "columns": [
@@ -2737,10 +2894,6 @@
               "**2** to write the program and give the answer."
             ]
           ]
-        },
-        {
-          "kind": "diagram",
-          "disclosure": "Follow the data into Context"
         }
       ],
       "minutes": 10,
@@ -3110,7 +3263,7 @@
           ]
         },
         {
-          "kind": "diagram"
+          "kind": "flow"
         }
       ],
       "minutes": 12,
@@ -3275,7 +3428,7 @@
           "layout": "slip"
         },
         {
-          "kind": "diagram"
+          "kind": "flow"
         }
       ],
       "minutes": 10,
@@ -3635,7 +3788,7 @@
           ]
         },
         {
-          "kind": "diagram"
+          "kind": "flow"
         },
         {
           "kind": "specimen",
