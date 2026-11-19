@@ -87,6 +87,7 @@ const hooks = {
     {
       name: "Before a request",
       does: "Add to the request",
+      changed: [["~", "The request: a line about the user, for this request only"]],
       frames: [
         { caption: "Loop builds a request.", active: ["request"],
           request: { at: [HOME, LANE.request], show: true, is: "" }, reply: hidden(HOME, LANE.response),
@@ -107,6 +108,7 @@ const hooks = {
     {
       name: "Before a tool call",
       does: "Let a call pass, or block it",
+      changed: [["−", "The write: blocked, and sent back as its result"]],
       frames: [
         // The reply has arrived: the loop holds it, and sends its calls one at a time.
         { caption: "Loop has the model’s reply: two tool calls.", active: ["call"],
@@ -126,6 +128,7 @@ const hooks = {
     {
       name: "After a tool call",
       does: "Change the result",
+      changed: [["~", "The result: its secret masked"]],
       frames: [
         { caption: "Tools runs the read.", active: ["result"],
           request: hidden(HOME, LANE.request), reply: { at: [HOME, LANE.response], show: true }, write: hidden(HOME, LANE.call),
@@ -204,6 +207,12 @@ const controls = ({ gates, sandbox = false }) => ({
     { label: "write", y: 238, from: sandbox ? 876 : 866, to: 924, of: "writes" },
   ],
 });
+// What the three lessons let a reader compare: who decided about the command, and where what it writes lands.
+const CONTROL_METRICS = [
+  { id: "decided", label: "Decided by" },
+  { id: "writes", label: "Its writes land in" },
+];
+const BOTH_FOLDERS = ["project/ and ~/.ssh/", "bad"];
 // A stage in which nothing is written yet does without the two lines a write travels.
 const NO_WRITES = ["writes"];
 // What the three figures move. Two commands the model proposes: the text of the first shows what it would write,
@@ -243,7 +252,8 @@ const goes = (thing, gates, y) => [{ [thing]: { at: [waitAt(gates), y] } }, { [t
 // The writes of a command no sandbox bounds: both land, the one outside the project too.
 const unbounded = (caption) => [
   { caption: "It writes inside the project, and outside it.", hide: [], inside: { show: true }, outside: { show: true } },
-  { caption, inside: { at: [SAFE.file, LANDS.project], is: "is-landed" }, outside: { at: [SAFE.file, LANDS.home], is: "is-breach" } },
+  { caption, inside: { at: [SAFE.file, LANDS.project], is: "is-landed" }, outside: { at: [SAFE.file, LANDS.home], is: "is-breach" },
+    metrics: { writes: BOTH_FOLDERS } },
 ];
 
 // Approval. A refused command never starts and the model is told; an approved one starts. What it then writes,
@@ -254,17 +264,20 @@ const safety = {
   title: "Ask Before a Command Starts",
   timeline: true,
   ...controls({ gates: APPROVAL }),
+  metrics: CONTROL_METRICS,
   things: pick(...APPROVAL_THINGS),
   stages: [
     {
       name: "Refuse",
       hide: NO_WRITES,
+      changed: [["+", "Approval: a gate inside Tools, the user above it"]],
       frames: [
-        { caption: "The model proposes a command.", ...atRest(APPROVAL, APPROVAL_THINGS) },
+        { caption: "The model proposes a command.", ...atRest(APPROVAL, APPROVAL_THINGS), metrics: { decided: "—", writes: "—" } },
         { caption: "Its text shows a write outside the project.", plain: { at: [waitAt(APPROVAL), SAFE.call], show: true } },
         { plain: { at: [DOOR.approval, SAFE.call] } },
         { caption: "Some calls pass without a question. This one is put to the user.", gate: "approval" },
-        { caption: "The user reads the command and says no.", say: { show: true, is: "is-no" }, gate: "approval" },
+        { caption: "The user reads the command and says no.", say: { show: true, is: "is-no" }, gate: "approval",
+          metrics: { decided: "the user: no", writes: "nowhere, it never starts" } },
         { caption: "The command never starts, and the model is told.", plain: { is: "is-stopped" },
           rejected: { show: true }, gate: "approval" },
         { plain: { show: false }, say: { show: false }, ...goes("rejected", APPROVAL, SAFE.result)[0] },
@@ -274,11 +287,13 @@ const safety = {
     {
       name: "Allow",
       hide: NO_WRITES,
+      changed: [["~", "The command starts, and writes wherever it likes"]],
       frames: [
         { caption: "The model proposes another command.", ...atRest(APPROVAL, APPROVAL_THINGS),
-          script: { at: [waitAt(APPROVAL), SAFE.call], show: true, is: "" } },
+          script: { at: [waitAt(APPROVAL), SAFE.call], show: true, is: "" }, metrics: { decided: "—", writes: "—" } },
         { script: { at: [DOOR.approval, SAFE.call] } },
-        { caption: "Its text looks harmless, and the user says yes.", say: { show: true, is: "is-yes" }, gate: "approval" },
+        { caption: "Its text looks harmless, and the user says yes.", say: { show: true, is: "is-yes" }, gate: "approval",
+          metrics: { decided: "the user: yes" } },
         { caption: "The command starts.", script: { at: [SAFE.run, SAFE.at] }, say: { show: false }, idle: { show: false } },
         ...unbounded("Both writes land: the user saw the command, not what it writes."),
       ],
@@ -294,11 +309,13 @@ const capabilities = {
   title: "A Rule Decides Before Anyone Is Asked",
   timeline: true,
   ...controls({ gates: BOTH }),
+  metrics: CONTROL_METRICS,
   things: pick(...PERMISSION_THINGS),
   stages: [
     {
       name: "Set permissions",
       hide: NO_WRITES,
+      changed: [["+", "Permissions: a gate before Approval"], ["+", "Application: what this user may run"]],
       frames: [
         { caption: "The application knows who the run is for.", ...atRest(BOTH, PERMISSION_THINGS),
           rule: hidden(DOOR.permissions, 31) },
@@ -309,12 +326,13 @@ const capabilities = {
     {
       name: "Refuse",
       hide: NO_WRITES,
+      changed: [["~", "Permissions: refuses, and nobody is asked"]],
       frames: [
         { caption: "The model proposes a command.", ...atRest(BOTH, PERMISSION_THINGS),
           other: { at: [waitAt(BOTH), SAFE.call], show: true, is: "" } },
         { caption: "Its program is not one this user may run.", other: { at: [DOOR.permissions, SAFE.call] }, gate: "permissions" },
         { caption: "Permissions refuses it, and the user is never asked.", other: { is: "is-stopped" },
-          refused: { show: true }, gate: "permissions" },
+          refused: { show: true }, gate: "permissions", metrics: { decided: "a rule: no", writes: "nowhere, it never starts" } },
         { other: { show: false }, ...goes("refused", BOTH, SAFE.result)[0] },
         goes("refused", BOTH, SAFE.result)[1],
       ],
@@ -322,12 +340,13 @@ const capabilities = {
     {
       name: "Pass",
       hide: NO_WRITES,
+      changed: [["~", "Both gates pass the call; nothing checks its writes"]],
       frames: [
         { caption: "The model proposes a command this user may run.", ...atRest(BOTH, PERMISSION_THINGS),
-          script: { at: [waitAt(BOTH), SAFE.call], show: true, is: "" } },
+          script: { at: [waitAt(BOTH), SAFE.call], show: true, is: "" }, metrics: { decided: "—", writes: "—" } },
         { caption: "Permissions lets it pass.", script: { at: [DOOR.permissions, SAFE.call] }, gate: "permissions" },
         { caption: "Approval still asks the user, who says yes.", script: { at: [DOOR.approval, SAFE.call] },
-          say: { show: true, is: "is-yes" }, gate: "approval" },
+          say: { show: true, is: "is-yes" }, gate: "approval", metrics: { decided: "a rule, then the user: yes" } },
         { caption: "The command starts.", script: { at: [SAFE.run, SAFE.at] }, say: { show: false }, idle: { show: false } },
         ...unbounded("Both writes land: a rule reads the call, as the user did."),
       ],
@@ -342,23 +361,26 @@ const sandbox = {
   title: "A Boundary Around the Running Command",
   timeline: true,
   ...controls({ gates: BOTH, sandbox: true }),
+  metrics: CONTROL_METRICS,
   things: pick(...SANDBOX_THINGS),
   stages: [
     {
       name: "Start the command",
       hide: NO_WRITES,
+      changed: [["+", "Sandbox: around the command, not around Tools"]],
       frames: [
         { caption: "The model proposes the same command.", ...atRest(BOTH, SANDBOX_THINGS),
           script: { at: [waitAt(BOTH), SAFE.call], show: true, is: "" } },
         { caption: "It passes Permissions.", script: { at: [DOOR.permissions, SAFE.call] }, gate: "permissions" },
         { caption: "The user says yes.", script: { at: [DOOR.approval, SAFE.call] }, say: { show: true, is: "is-yes" },
-          gate: "approval" },
+          gate: "approval", metrics: { decided: "a rule, then the user: yes" } },
         { caption: "The command starts inside the sandbox.", script: { at: [SAFE.run, SAFE.at] }, say: { show: false },
           idle: { show: false }, gate: "sandbox" },
       ],
     },
     {
       name: "Limit its writes",
+      changed: [["~", "Sandbox: the project write lands, the other is stopped"]],
       frames: [
         { caption: "It makes two writes its text did not show.", ...atRest(BOTH, SANDBOX_THINGS),
           script: { at: [SAFE.run, SAFE.at], show: true, is: "" }, idle: { show: false },
@@ -366,7 +388,7 @@ const sandbox = {
           outside: { at: [SAFE.run, 238], show: true, is: "" }, gate: "sandbox" },
         { caption: "The write inside the project lands.", inside: { at: [SAFE.file, LANDS.project], is: "is-landed" }, gate: "sandbox" },
         { caption: "The sandbox blocks the write outside the project.",
-          outside: { at: [SAFE.edge, 238], is: "is-stopped" }, gate: "sandbox" },
+          outside: { at: [SAFE.edge, 238], is: "is-stopped" }, gate: "sandbox", metrics: { writes: ["project/ only", "ok"] } },
         { caption: "The command fails, and the model is told.", failed: { show: true } },
         ...goes("failed", BOTH, SAFE.result),
       ],
@@ -388,7 +410,11 @@ const mcp = {
   wires: true,
   frameMs: 1300,
   size: [1000, 330],
+  // The server is a program of its own: the agent's process and the server's each have an outline, and the
+  // line between them is the transport, stdio for a server the agent starts or HTTP for one it reaches.
   parts: [
+    { id: "agent", label: "Agent · process", box: [10, 8, 696, 300], frame: true },
+    { id: "elsewhere", label: "Server · process", box: [794, 8, 194, 300], frame: true },
     { id: "loop", label: "Loop", box: [24, 74, 110, 216], as: "loop" },
     { id: "tools", label: "Tools", box: [256, 40, 160, 250], top: true, chips: ["read_file"], as: "tools" },
     { id: "server", label: "MCP Server", box: [806, 40, 170, 250], top: true, outside: true, chips: ["echo", "write_file"] },
@@ -400,7 +426,7 @@ const mcp = {
     { label: "result", y: WIRE.result, from: 256, to: 134 },
     { label: "", y: WIRE.call, from: 416, to: 500 },
     { label: "", y: WIRE.result, from: 500, to: 416 },
-    { label: "", y: WIRE.call, from: 690, to: 806 },
+    { label: "stdio or HTTP", y: WIRE.call, from: 690, to: 806, nameAt: 714 },
     { label: "", y: WIRE.result, from: 806, to: 690 },
   ],
   things: {
@@ -558,11 +584,17 @@ const sessions = {
   timeline: true,
   frameMs: 1800,
   size: [1040, 508],
+  // How many messages each place holds, and whether the app's process is running: what closing it takes away.
+  metrics: [
+    { id: "app", label: "App process", start: "running" },
+    { id: "context", label: "Messages in Context", start: "1" },
+    { id: "session", label: "Messages in Session", start: "1" },
+  ],
   parts: [
     { id: "overview", label: "Harness", box: [20, 0, 468, 26], kind: "pane" },
     { id: "detail", label: "Context & Session", box: [552, 0, 468, 26], kind: "pane" },
     { id: "divider", label: "", box: [520, 0, 1, 502], kind: "divider" },
-    { id: "app", label: "App", box: [20, 170, 468, 132], frame: true },
+    { id: "app", label: "App · process", box: [20, 170, 468, 132], frame: true },
     { id: "model", label: "Model Client", box: [198, 44, 112, 64], kind: "node" },
     { id: "loop", label: "Loop", box: [198, 206, 112, 64], kind: "node" },
     { id: "history", label: "Context", box: [36, 206, 112, 64], kind: "node" },
@@ -602,6 +634,7 @@ const sessions = {
   stages: [
     {
       name: "Save results", does: "Context, then Session",
+      changed: [["+", "Context: the tool call and its result"], ["+", "Session: the same two, saved"]],
       frames: [
         { caption: "Start with the recorded user request.",
           active: ["history", "store", "detailMemory", "detailStore"],
@@ -620,7 +653,7 @@ const sessions = {
           result: { show: true, is: "is-response" } },
         { caption: "Add the completed tool exchange to Context.",
           active: ["loop", "remember", "history", "detailMemory", "call", "result"],
-          call: { ...contextRow(1), is: "is-new" }, result: { ...contextRow(2), is: "is-new" } },
+          call: { ...contextRow(1), is: "is-new" }, result: { ...contextRow(2), is: "is-new" }, metrics: { context: "3" } },
         { caption: "The completed exchange is now in Context.", active: ["history", "detailMemory"],
           call: { is: "" }, result: { is: "" } },
         { caption: "Save the new Context messages to Session.",
@@ -629,13 +662,17 @@ const sessions = {
           keptCall: { show: true, is: "" }, keptResult: { show: true, is: "" } },
         { keptCall: { ...sessionRow(1), is: "is-new" }, keptResult: { ...sessionRow(2), is: "is-new" } },
         { caption: "Session records the completed tool exchange.",
-          active: ["store", "detailStore"], keptCall: { is: "" }, keptResult: { is: "" } },
+          active: ["store", "detailStore"], keptCall: { is: "" }, keptResult: { is: "" }, metrics: { session: "3" } },
       ],
     },
     {
       name: "App closes", does: "Session and report remain",
+      // The process exits: its outline turns red and what ran in it fades; Session and the report are outside it.
+      down: ["app"],
+      changed: [["−", "App process, and Context with it"], ["~", "Session and the report: still on disk"]],
       frames: [
-        { caption: "Closing the app clears Context.", active: ["app", "detailMemory"], off: appParts,
+        { caption: "Closing the app clears Context.", active: ["app", "detailMemory"], off: appParts.filter((part) => part !== "app"),
+          metrics: { app: ["exited", "bad"], context: ["0", "warn"] },
           user: { show: false }, call: { show: false }, result: { show: false }, lost: { show: true },
           keptCall: { is: "" }, keptResult: { is: "" } },
         { caption: "Session and the saved report remain.", active: ["store", "output", "detailStore", "effect"] },
@@ -644,25 +681,28 @@ const sessions = {
     },
     {
       name: "Resume", does: "Load Session, continue",
+      changed: [["+", "App process, started again"], ["~", "Context: loaded from Session"], ["+", "Session: the answer"]],
       frames: [
-        { caption: "Reopen the app.", off: [], active: ["app", "loop", "detailMemory"], lost: { show: false } },
+        { caption: "Reopen the app.", off: [], active: ["app", "loop", "detailMemory"], lost: { show: false },
+          metrics: { app: "running" } },
         { caption: "Load Session into Context.",
           active: ["store", "load", "history", "detailStore", "detailMemory", "detailLoad", "user", "call", "result"],
           user: sessionRow(0), call: sessionRow(1), result: sessionRow(2) },
-        { user: contextRow(0), call: contextRow(1), result: contextRow(2) },
+        { user: contextRow(0), call: contextRow(1), result: contextRow(2), metrics: { context: "3" } },
         { caption: "Use the restored Context for the next request.",
           active: ["history", "read", "loop", "request", "model", "detailMemory", "result"] },
         { caption: "The model answers from the recorded tool result.", active: ["model", "reply", "loop", "answer"],
           answer: { show: true, is: "is-response" } },
         { caption: "Add the model's answer to Context.",
-          active: ["loop", "remember", "history", "detailMemory", "answer"], answer: { ...contextRow(3), is: "is-new" } },
+          active: ["loop", "remember", "history", "detailMemory", "answer"], answer: { ...contextRow(3), is: "is-new" },
+          metrics: { context: "4" } },
         { caption: "Context includes the final answer.", active: ["history", "detailMemory"], answer: { is: "" } },
         { caption: "Save the new answer to Session.",
           active: ["history", "save", "store", "detailMemory", "detailStore", "detailSave", "answer"],
           answer: { is: "" }, keptAnswer: { show: true, is: "" } },
         { keptAnswer: { ...sessionRow(3), is: "is-new" } },
         { caption: "Session is up to date; the report stays saved.",
-          active: ["store", "output", "detailStore", "effect"], keptAnswer: { is: "" } },
+          active: ["store", "output", "detailStore", "effect"], keptAnswer: { is: "" }, metrics: { session: "4" } },
       ],
     },
   ],
@@ -1288,6 +1328,11 @@ const discovery = {
   detail: true,
   frameMs: 1800,
   size: [1040, 472],
+  // A request carries the definition of every tool it offers, so what it costs is how many it offers.
+  metrics: [
+    { id: "held", label: "Tools the runtime holds", start: "100" },
+    { id: "offered", label: "Definitions in the request", start: "0 of 100" },
+  ],
   parts: [
     { id: "held", label: "Tools", box: LISTS.held, kind: "record", as: "tools" },
     { id: "offered", label: "Tools the request offers", box: LISTS.offered, kind: "record" },
@@ -1312,6 +1357,7 @@ const discovery = {
   stages: [
     {
       name: "Offer one tool",
+      changed: [["+", "The request: one tool, a search for the rest"]],
       frames: [
         { caption: "Tools holds a hundred tools.", active: ["held"],
           ...Object.fromEntries(HELD.map(([name], row) => [name, { ...inHeld(row), is: "" }])), more: inHeld(9),
@@ -1319,13 +1365,14 @@ const discovery = {
           ...Object.fromEntries(FOUND.map(([name], row) => [`${name}_offered`, inHeld(row, false)])),
           asked: inSaid(0, false), search: inSaid(1, false), found: inSaid(2, false), use: inSaid(3, false) },
         { caption: "The request offers one of them: a tool that searches the rest.", active: ["offered", "finder"],
-          finder: { show: true, is: "is-new" }, noneOffered: { show: false } },
+          finder: { show: true, is: "is-new" }, noneOffered: { show: false }, metrics: { offered: "1 of 100" } },
         { caption: "The user asks to cancel a meeting.", active: ["said"], finder: { is: "" },
           asked: { show: true, is: "is-new" }, noMessages: { show: false } },
       ],
     },
     {
       name: "Search",
+      changed: [["+", "Context: three tools’ names, not their definitions"]],
       frames: [
         { caption: "The model cannot cancel anything yet, so it searches.", active: ["said", "offered", "finder"],
           asked: { is: "" }, search: { show: true, is: "is-new" } },
@@ -1337,11 +1384,13 @@ const discovery = {
     },
     {
       name: "Use what was found",
+      changed: [["+", "The request: three more definitions, from the next request on"]],
       frames: [
         { caption: "The next request offers those three as well.", active: ["held", "offered", ...FOUND.map(([name]) => `${name}_offered`)],
           found: { is: "" }, ...Object.fromEntries(FOUND.map(([name]) => [`${name}_offered`, { show: true }])) },
         { active: ["offered", ...FOUND.map(([name]) => `${name}_offered`)],
-          ...Object.fromEntries(FOUND.map(([name], row) => [`${name}_offered`, { ...inOffered(row + 1), is: "is-new" }])) },
+          ...Object.fromEntries(FOUND.map(([name], row) => [`${name}_offered`, { ...inOffered(row + 1), is: "is-new" }])),
+          metrics: { offered: "4 of 100" } },
         { caption: "The model now calls one of them.", active: ["said", "offered", "calendar_search_offered"],
           ...Object.fromEntries(FOUND.map(([name]) => [`${name}_offered`, { is: "" }])),
           use: { show: true, is: "is-new" } },

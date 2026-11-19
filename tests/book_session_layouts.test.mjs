@@ -14,8 +14,17 @@ const inside = (item, box) => item.show && item.at[0] > box.x && item.at[0] < bo
 
 for (const layout of ["overview", "expanded"]) test(`${layout} preserves commit order and an independent Report file`, () => {
   const markup = flowMarkup("sessions", { layout });
-  for (const removed of ["overview", "detail", "app"])
+  for (const removed of ["overview", "detail"])
     assert.ok(!markup.includes(`data-part="${removed}"`));
+  // The app's process holds the parts that run, and neither the Session store nor the file system.
+  const app = rect(markup, "app");
+  const within = (box) => box.x >= app.x && box.y >= app.y && box.x + box.w <= app.x + app.w && box.y + box.h <= app.y + app.h;
+  for (const part of ["model", "loop", "tools", ...(layout === "overview" ? ["history"] : [])]) assert.ok(within(rect(markup, part)), part);
+  for (const part of ["output", "detailStore", ...(layout === "overview" ? ["store"] : [])]) assert.ok(!within(rect(markup, part)), part);
+  assert.ok(markup.includes(">App · process<"));
+  const closed = flowState("sessions", 1, 0, { layout });
+  assert.deepEqual([closed.down, closed.metrics.app], [["app"], ["exited", "bad"]]);
+  assert.deepEqual(flowState("sessions", 2, 0, { layout }).down, []);
   assert.ok(markup.includes("File System") && markup.includes("session-document"));
   assert.ok(!markup.includes('class="flow-effect">Saved'));
   const context = rect(markup, "detailMemory"), session = rect(markup, "detailStore");
