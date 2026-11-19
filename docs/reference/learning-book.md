@@ -259,6 +259,7 @@ preview between turns and replaces the system segment in place. With
 | `film-<id>.mjs` | One question's film: its scenario as phases of events, the code sketch they point at, its bars and its one setting |
 | [highlight.mjs](../../book/learn/highlight.mjs) | The one rule that colours code: `highlightJSON` and `highlightPython` mark keys, strings, numbers and literals, keywords, defined names and comments with `syntax-*` classes. Every lesson, film and panel calls it |
 | [player.mjs](../../book/learn/player.mjs) | Plays a film in one fixed box: rows, bars, the highlighted code line, one setting, transport controls and visible playback instructions. A film with `lean` has a one-line head with the setting at its right, no count, and bars named at their left |
+| [lesson-resources.mjs](../../book/learn/lesson-resources.mjs) | Reads the ordered `resources` of lessons 17–25 from the curriculum. Renders specimens, tables and definitions. A diagram can play inline or in a disclosure. |
 | [tokens.css](../../book/learn/tokens.css) | The book's fonts, colours for both themes, type scale and reading measure. `DESIGN.md` says what each is for |
 | [scenes.css](../../book/learn/scenes.css) | Figure presentation and the `--fig-*` theme colours, preserved topology, expansion and inspection controls |
 | [player.css](../../book/learn/player.css) | The film player: its fixed box, actor colours, bars and the phone layout |
@@ -427,11 +428,9 @@ closes it. The mobile menu closes when navigating to a question.
 
 A question page is one column. The breadcrumb above the title ends with the
 question's number ("Lesson 04", "Lesson 02-b"). Under the title, one line gives its
-route, the expected minutes and the suggested prerequisites. The
-film comes next, then the idea to keep, a note where the question has one, and the Apply trace. After the step, "Go
-deeper" links the reference chapter and the Python source, the runnable
-example under the question's number ("Run example 02-b"; example files keep their
-own numbers) and the question's place in the report assistant. The footer links the
+route, the expected minutes and the suggested prerequisites. The lesson's **teaching material** comes next.
+Lessons 17–25 place static evidence and demonstrations in their authored order. **Go deeper** opens their event film.
+It also links the **chapter, source and runnable example** alongside selected readings. The footer links the
 next question on the selected route. In the sidebar and the learning path a unit
 has a row of its own with the number, linked to its first part in the sidebar;
 its parts sit one step in under their letters, and the unit's row is checked

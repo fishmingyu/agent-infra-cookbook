@@ -337,7 +337,7 @@ def build(out: Path = HTML) -> None:
     numbers = lesson_numbers(pages)
     for lesson in pages:
         index.append({"page": f"Question {numbers[lesson['id']]}", "section": lesson["title"],
-                      "url": f"index.html#/lesson/{lesson['id']}/0", "text": lesson["summary"]})
+                      "url": f"index.html#/lesson/{lesson['id']}/0", "text": lesson["summary"].replace("**", "")})
     write(Path("search-index.json"), json.dumps(index, ensure_ascii=False, separators=(",", ":")))
     print(f"Built {len(documents)} reference pages and {len(sources)} source pages.", flush=True)
     check(out)

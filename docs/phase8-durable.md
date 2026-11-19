@@ -23,9 +23,8 @@ safe recovery: Recorded order #41. effects=1; attempts=2
 duplicate submission: inputs=1; no new execution
 ```
 
-The scripted client demonstrates recovery policy, not a live model's ability to
-reconcile an uncertain effect. The browser experiment models the same five
-boundaries without killing a process: intent, attempt, effect, result, batch.
+The lesson follows **one interrupted write** across the worker, the run journal and the order system.
+Its recovery table also covers a call that never started and a result that was already saved.
 
 ## The reference: Pi Durable
 

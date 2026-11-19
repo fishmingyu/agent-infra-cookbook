@@ -35,7 +35,8 @@ The workload follows [AsyncLM Figure 2](https://arxiv.org/html/2412.07017v1#S1.F
 read HTML, attendee rows and style; summarize/save a PDF from HTML, resolve
 contacts from the attendee rows, then send using PDF, contacts and style.
 
-The browser lesson renders all four protocols on a common time scale:
+The lesson compares **four delivery rules**. Its clock follows the attendee sheet, event page and style file
+through the turn-boundary run.
 
 1. **Sequential.** Decode one call, execute it, prefill its result, then continue.
 2. **Batch-parallel.** Decode a set of independent calls in one response. Release
@@ -55,7 +56,7 @@ execution-time-first strategy. Its
 [API variant](https://arxiv.org/html/2412.07017v1#S5.SS5) restarts a request to emulate
 an interrupt. Our extension instead lets the current response complete.
 
-Changing Save-first to Fetch-first in the lab is a counterfactual under the
+Changing Save-first to Fetch-first in the [scheduling model](../book/learn/async-schedule.mjs) is a counterfactual under the
 **same synthetic costs**, not a claim that one order is always better. There
 is one sequential LLM resource and concurrent function execution. Dependents
 become ready after their inputs are delivered and prefilling completes.

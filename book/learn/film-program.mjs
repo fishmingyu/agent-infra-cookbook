@@ -182,8 +182,8 @@ function programFilm({ mode = "program" } = {}) {
 }
 
 export const film = {
-  title: "One program instead of six turns",
-  subtitle: "Four members, four expense records, one sum",
+  title: "Totaling the team’s expenses",
+  subtitle: "Follow the **expense records** through each tool call.",
   source: "agent/ext/program.py",
   bars: [
     { key: "request", label: "History the next request carries", capacity: 1000, unit: "unit" },
@@ -201,6 +201,5 @@ export const film = {
     },
   ],
   defaults: { mode: "program" },
-  intro: "Press play to watch the run, or step with the arrow keys. Click any event to inspect it.",
   build: programFilm,
 };

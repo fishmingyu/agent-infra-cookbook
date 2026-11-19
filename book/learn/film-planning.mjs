@@ -163,8 +163,8 @@ function planningFilm({ verify = "check" } = {}) {
 }
 
 export const film = {
-  title: "A step runs only on verified inputs",
-  subtitle: "Two sources and a comparison; source A is a month stale",
+  title: "A plan for quarterly expenses",
+  subtitle: "Compare **two expense sources** under the selected date check.",
   source: "agent/ext/planning.py",
   bars: [
     { key: "steps", label: "Step status now", capacity: 3, unit: "step" },
@@ -181,6 +181,5 @@ export const film = {
     },
   ],
   defaults: { verify: "check" },
-  intro: "Press play to watch the plan run, or step with the arrow keys. Click any event to inspect it.",
   build: planningFilm,
 };

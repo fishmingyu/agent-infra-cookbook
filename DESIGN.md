@@ -399,13 +399,33 @@ above its compact numbered label, joined by a vertical dashed guide. Do not repe
 the track dot. Pointer seeking maps back to actual frames; arrow keys move one actual frame. Guides
 refit on resize. Active data paths in the diagram remain solid.
 
-Lessons 17–25 share the progress bar, role marks, type and semantic colors.
-Their diagrams take the shape of the mechanism: measured schedules, document
-revisions, dependencies, process boundaries, or trial evidence. Keep a fixed
-canvas through playback. Move a result from its real source to its destination
-and show acceptance or refusal where it happens. Pausing freezes that motion
-and the remainder of the frame's hold. Seeking and reduced motion show the
-settled state immediately. The full run trace sits under Go deeper.
+### Static lesson resources
+
+Give a reader the **task and its inputs** before asking them to interpret a change. Put a new term beside a
+recognizable example on first use. Keep the material in reading order, visible without operating a player.
+
+| What the reader needs | Form |
+| --- | --- |
+| See what someone receives | Show the message, review slip or code with its actual fields. Label the sender or recipient. |
+| Compare choices or interpret a record | Give each row the same columns. Keep the inputs, units, rule and score denominator beside the values they explain. |
+| Distinguish responsibilities | Place the name and its short definition on one line or row. Group related entries with spacing and a rule. |
+| Follow a change | Use a shared clock for overlap, moving data for a handoff, or an event record for an individual run. |
+
+A wrapped explanation carries **one identifiable focus** in bold, code or a labeled value. Keep the palette and
+module marks from the home map. Use neutral surfaces for records and color the individual status that changed.
+Keep labels and values together when columns stack. In a table, the row and column headings must still identify
+the value without color.
+
+Lessons 17–25 use these resources before or after playback, wherever the reader needs them. A diagram reserves
+space for future events while keeping the actual values out of view and out of the accessibility tree. Time bars
+grow only to the current instant. Show a handoff from its source to its destination, and hold the first and last
+frames for reading. Pause freezes both motion and reading time. Manual seeking and reduced motion show the settled
+state. The optional run trace under **Go deeper** exposes the individual events and alternative conditions.
+
+In these lessons, a short cue may direct attention while an action is in flight. Show the result caption when its
+evidence can be seen, and count its reading time from that point. Keep a finished comparison on screen while the
+second case runs. On a shared time axis, equal units take equal time to play. When a new item changes a count or
+subtotal, show the updated value as that item lands.
 
 Context and Session records draw subtle 1px dividers centered exactly in the gaps between occupied
 message rows, matching the message width. Draw dividers in the same stage coordinate system as the

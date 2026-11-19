@@ -155,8 +155,8 @@ function durableFilm({ replay = "never" } = {}) {
 }
 
 export const film = {
-  title: "A worker dies after the effect",
-  subtitle: "Order #41 is committed, then its result is lost",
+  title: "An order across a restart",
+  subtitle: "Follow **order 41** across the worker and the order system.",
   source: "agent/ext/durable.py",
   bars: [
     { key: "journal", label: "work.sqlite · survives the worker", capacity: 6, unit: "row" },
@@ -175,6 +175,6 @@ export const film = {
   ],
   defaults: { replay: "never" },
   intro:
-    "[] declares nothing replay-safe. keyed and no key declare record_order, over a backend with or without a unique operation_id. Press play or step with the arrow keys.",
+    "**[]** forbids retries. **keyed** and **no key** allow retries with or without duplicate detection.",
   build: durableFilm,
 };

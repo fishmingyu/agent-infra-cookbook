@@ -469,6 +469,18 @@
 .player-key p {
   color: var(--ink);
 }
+.player[data-run-trace] .player-now-head strong {
+  min-width: 0;
+}
+.player[data-run-trace] .player-now-head code {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.player[data-run-trace] .player-key strong {
+  display: block;
+}
 .player-code pre {
   margin: 0;
   padding: 8px 0;

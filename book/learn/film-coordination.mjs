@@ -159,7 +159,7 @@ function coordinationFilm({ publish = "merge" } = {}) {
 
 export const film = {
   title: "Two workers, one report",
-  subtitle: "Ada and Bo publish sections of one shared artifact",
+  subtitle: "Follow **Ada and Bo** as they edit one report.",
   source: "agent/ext/coordination.py",
   bars: [
     { key: "report", label: 'artifact "report" in SQLite', capacity: 2, unit: "section" },
@@ -177,6 +177,5 @@ export const film = {
     },
   ],
   defaults: { publish: "merge" },
-  intro: "Press play to watch two workers publish to one artifact, or step with the arrow keys. Click any event to inspect it.",
   build: coordinationFilm,
 };

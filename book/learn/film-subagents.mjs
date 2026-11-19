@@ -177,7 +177,7 @@ const lane = (key, label) => ({ key, label, capacity: 7, unit: "time unit" });
 
 export const film = {
   title: "Two children, one comparison",
-  subtitle: "Read two licences in parallel, then compare them",
+  subtitle: "Compare **two licenses** under different worker limits.",
   source: "agent/ext/subagents.py",
   bars: [
     lane("parent", "parent · waits, then compares"),
@@ -186,6 +186,5 @@ export const film = {
   ],
   controls: [{ key: "maxRunning", label: "max_running", options: [1, 2, 4].map((n) => ({ value: n, label: String(n) })) }],
   defaults: { maxRunning: 2 },
-  intro: "Press play to watch the children share a clock, or step with the arrow keys. Click any event to inspect it.",
   build: subagentsFilm,
 };

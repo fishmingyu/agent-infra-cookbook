@@ -6,10 +6,6 @@ Verification releases dependencies; a revision invalidates only the affected sub
 
 Source A returns stale content while source B is valid. A comparison depends on both. Decide whether a successful handler return is enough, and what changes when A is revised.
 
-The browser question starts with a prediction, then lets the reader change a condition,
-inspect the authored engineering figure and debug a faulty implementation. Its values
-are illustrative. The Python example below exercises real handlers through the runtime.
-
 ## Run it offline
 
 After the [setup](../README.md#quickstart):

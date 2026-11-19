@@ -20,7 +20,7 @@ import { leadIn, partLink } from "./lead-ins.mjs";
 import { hasTimeAxis, mountTimeAxis, timeAxisMarkup } from "./time-axis.mjs";
 import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
 import { mountStructuredOutput, structuredOutputMarkup } from "./structured-output.mjs";
-import { hasLessonDiagram, lessonDiagramMarkup, mountLessonDiagram } from "./lesson-diagrams.mjs";
+import { lessonResourcesMarkup, mountLessonResources } from "./lesson-resources.mjs";
 import { renderScene } from "./scenes.mjs";
 import {
   CONFIDENCE,
@@ -444,7 +444,7 @@ function home() {
                       <div class="path-row-copy">
                         <h4>${escape(lesson.title)}${lesson.path === "deep-dive"
                           ? '<abbr class="lesson-optional" title="Optional deep dive">*</abbr>' : ""}</h4>
-                        <p>${escape(lesson.summary)}</p>
+                        <p>${emphasis(lesson.summary)}</p>
                         ${lesson.path === "introduction" ? '<span class="path-tier">Introduction</span>' : ""}
                       </div>
                       <span class="path-duration">~${lesson.minutes} min</span>${icon("arrow", "path-arrow")}</a
@@ -538,9 +538,8 @@ function goDeeper(lesson) {
           </ul>
         </div>
       </div>
-      ${hasLessonDiagram(lesson.id) ? html`<details class="lesson-run-trace">
-        <summary>Run trace</summary>
-        ${playerMarkup(lesson.id)}
+      ${lesson.resources ? html`<details class="lesson-run-trace">
+        <summary>Run trace</summary><div></div>
       </details>` : ""}
     </section>`;
 }
@@ -563,7 +562,7 @@ function lessonPage(lesson) {
         ><span aria-current="page">${icon("chevron")}Lesson ${number}</span>
       </nav>${lesson.part ? partLink(lesson.part) : ""}</div>
       <div class="lesson-title"><h1>${escape(lesson.title)}</h1>
-        <p class="lesson-summary">${escape(lesson.summary.replace(/\.$/, ""))}</p></div>
+        <p class="lesson-summary">${emphasis(lesson.summary.replace(/\.$/, ""))}</p></div>
       <p class="lesson-meta">
         <span>${lesson.path === "core" ? "Core route" : "Optional deep dive"}</span
         ><span>${icon("clock")} ~${lesson.minutes} min</span
@@ -745,8 +744,8 @@ function filmBody(lesson, s) {
           ? streamReplayMarkup()
           : lesson.id === "output"
             ? structuredOutputMarkup()
-            : hasLessonDiagram(lesson.id)
-              ? lessonDiagramMarkup(lesson.id)
+            : lesson.resources
+              ? lessonResourcesMarkup(lesson)
               : hasTimeAxis(lesson.id)
                 ? timeAxisMarkup()
                 : hasFlow(lesson.id)
@@ -1328,15 +1327,7 @@ function render(focus = true) {
   else if (route.id === "tools") releaseTools = mountToolsWalkthrough(app);
   else if (route.id === "stream") releaseStream = mountStreamReplay(app);
   else if (route.id === "output") releaseWalk = mountStructuredOutput(app);
-  else if (hasLessonDiagram(route.id)) {
-    releaseWalk = mountLessonDiagram(app, route.id);
-    const trace = app.querySelector(".lesson-run-trace");
-    trace.addEventListener("toggle", () => {
-      if (!trace.isConnected) return;
-      if (trace.open) mountPlayer(app);
-      else stopPlayer();
-    });
-  }
+  else if (app.querySelector(".lesson-resources")) releaseWalk = mountLessonResources(app, route.id);
   else if (hasTimeAxis(route.id)) releaseWalk = mountTimeAxis(app);
   else if (hasFlow(route.id)) releaseWalk = mountFlow(app, route.id);
   else mountPlayer(app);
@@ -1443,7 +1434,7 @@ function runLab(stepped = false) {
 
 function search(query = "") {
   const matched = coursePages().filter((lesson) =>
-    `${lesson.title} ${lesson.summary} ${lesson.short} ${plain(lesson.takeaway)}`
+    `${lesson.title} ${plain(lesson.summary)} ${lesson.short} ${plain(lesson.takeaway)}`
       .toLowerCase()
       .includes(query.toLowerCase().trim()),
   );
@@ -1454,7 +1445,7 @@ function search(query = "") {
           .map(
             (lesson) =>
               html`<a href="#/lesson/${lesson.id}/0" data-action="search-result"
-                ><span>${escape(lesson.title)}<small>${escape(lesson.summary)}</small></span
+                ><span>${escape(lesson.title)}<small>${emphasis(lesson.summary)}</small></span
                 >${icon("arrow")}</a
               >`,
           )

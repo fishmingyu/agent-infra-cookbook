@@ -109,10 +109,9 @@ Updates & expiry is about time, so its figure is a time axis the reader moves,
 with no playback. Branches adds a still picture of what each session sends
 next.
 
-## One question, one film
+## Lessons with a film
 
-A question shows its mechanism before it explains it. The page opens with a
-film: one concrete run of the question's scenario, played event by event in a
+A film shows one concrete run of the question's scenario, played event by event in a
 fixed box. Each row says who acted (you as `user`, the model as `assistant`,
 the app, a tool, the session, the runtime) and what changed, in the runtime's
 own terms; a bar shows what the run holds after each event; the panel
@@ -451,10 +450,23 @@ identical architecture.
 
 ## The lessons
 
-Lessons 17–25 open with a short diagram played on the shared timeline. The
-schedule, dependency graph, or aligned outcomes show the lesson's decision
-and its consequence. Readers who want individual events, settings, and the
-implementation sketch can open the run trace under Go deeper.
+### Lessons 17–25
+
+Keep the **evidence the reader needs to inspect** on the page. Use playback when the order, overlap or loss of an
+event explains its consequence. Each lesson offers the detailed event film and its alternative settings under
+**Go deeper**.
+
+| Lesson | What stays on the page | What playback adds |
+| --- | --- | --- |
+| 17 · Subagents | Parent request and separate child assignments | A shared clock shows when the parent can compare both answers. |
+| 18 · Agent coordination | Shared report and task ownership after each submission | Publication changes the report and closes the task together. A conflicting submission leaves both intact. |
+| 19 · Plans & verification | Inputs and acceptance rule for each step | One export misses the cutoff. Only work that depends on that input has to wait. |
+| 20 · Programmatic tools | The program, four amounts, returned fields and request counts | An optional diagram follows the data into Context under each approach. |
+| 21 · Async tools | Inputs for the announcement and when different callers can use a result | A clock shows a finished read waiting while the model is already generating. |
+| 22 · Durable execution | Records kept by each system and recovery decisions | The order survives a crash between the write and its recorded result. |
+| 23 · Durable approvals | The action, arguments and pending decision for one review | A new worker resumes the same review. A second call gets its own decision. |
+| 24 · Evaluation | The task, all trial outcomes and the scored denominator | The optional film changes one trial to a connection error, exhausted budget or pass. |
+| 25 · Outcomes | A clean starting folder, the grading rule and evidence for the request budget | The answer passes its text check before the grader inspects the file. |
 
 A lesson's title is its topic. The line under it is one sentence: what the part
 does, or a question about the topic itself. Neither names one example, which a

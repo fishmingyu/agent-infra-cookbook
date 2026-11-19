@@ -11,20 +11,32 @@ const planFor = diagram => timelinePlan(diagram.stages.map(stage => ({
   name: stage.name, frames: stage.frames.length,
 })), { frameMs: diagram.frameMs ?? 1850 });
 
-export const hasLessonDiagram = id => Object.hasOwn(lessonDiagrams, id);
-
 export function lessonDiagramState(id, position) {
   const diagram = lessonDiagrams[id];
   const frames = diagram.stages.flatMap(stage => stage.frames);
   const index = Math.max(0, Math.min(frames.length - 1, position));
   const cells = Object.fromEntries(diagram.cells.map(cell => [cell.id, { status: "", tone: "idle", detail: cell.detail }]));
+  const seenLinks = new Set();
   for (const frame of frames.slice(0, index + 1)) {
-    for (const [key, { status, tone, detail }] of Object.entries(frame.changes)) {
-      cells[key] = { status, tone, detail: detail ?? cells[key].detail };
+    for (const [key, update] of Object.entries(frame.changes)) {
+      Object.assign(cells[key], update, { detail: update.detail ?? cells[key].detail });
+    }
+    for (const link of frame.links) seenLinks.add(link);
+    if (frame.time !== undefined) {
+      for (const { id: key, column, span } of diagram.cells) {
+        const cell = cells[key];
+        if (cell.tone === "idle") continue;
+        // A second schedule starts its own clock. Keep the finished first schedule for comparison.
+        cell.elapsed = Math.max(cell.elapsed ?? 0, Math.min(1, (frame.time - column) / span));
+      }
     }
   }
-  const { caption, links, changes, time, transfer } = frames[index];
-  return { caption, links, time, transfer, cells, changed: Object.keys(changes) };
+  const { caption, during, links, changes, time, transfers } = frames[index];
+  let retained = 0;
+  if (id === "durable" && cells.order.tone !== "idle") {
+    retained = cells.resume.tone !== "idle" ? 1 : cells.crash.tone !== "idle" ? 2 / 3 : 1 / 3;
+  }
+  return { position: index, caption, during, links, seenLinks, time, transfers, cells, retained, changed: Object.keys(changes) };
 }
 
 export function lessonDiagramMarkup(id) {
@@ -35,7 +47,7 @@ export function lessonDiagramMarkup(id) {
   const { stage } = timelineFrame(plan, position);
   return `<section class="walkthrough lesson-diagram" data-lesson-diagram="${id}" aria-labelledby="lesson-diagram-title" tabindex="0">
     <header class="tw-head"><h2 id="lesson-diagram-title">${escape(diagram.title)}</h2></header>
-    <div class="lesson-diagram-scroll">${lessonDiagramScene(id, diagram, current)}</div>
+    <div class="lesson-diagram-scroll">${lessonDiagramScene(id, diagram, current, stage)}</div>
     <div class="lesson-diagram-caption" aria-live="polite"><p>${emphasis(current.caption)}</p></div>
     ${timelineMarkup(plan, stage)}
   </section>`;
@@ -56,41 +68,59 @@ export function mountLessonDiagram(root, id) {
   const next = el.querySelector('[data-tw="frame-next"]');
   const linkNodes = [...el.querySelectorAll("[data-link]")];
   const playhead = el.querySelector(".diagram-time-cursor");
-  const overlap = el.querySelector(".diagram-overlap");
-  const score = el.querySelector("[data-score-meter]");
+  const retainedOrder = el.querySelector(".recovery-effect-line > i");
   const ticks = [...el.querySelectorAll("[data-diagram-tick]")];
-  const motion = mountDiagramMotion(canvas, cellNodes);
+  const motion = mountDiagramMotion(canvas, cellNodes, settleReducedMotion);
+  // The frame stays readable after the movement and while the caption is read.
+  const holdFor = text => Math.max(plan.frameMs, 350 + text.split(/\s+/).length * 230);
   let position = positions.get(id) ?? 0;
   let timer = null;
   let dueAt = 0;
-  const firstHold = 720;
-  let remaining = position === 0 ? firstHold : plan.frameMs;
   let current = lessonDiagramState(id, position);
+  let remaining = holdFor(current.caption);
+  let finished = position === plan.end;
+  let awaitingEvidence = false;
+
+  function showCaption(text) {
+    caption.innerHTML = emphasis(text);
+    caption.dataset.position = position;
+  }
+
+  function markTime(time) {
+    for (const [index, tick] of ticks.entries()) {
+      tick.classList.toggle("is-current", index === time);
+      tick.setAttribute("aria-current", index === time ? "time" : "false");
+    }
+  }
 
   function paint() {
     const { stage, frame } = timelineFrame(plan, position);
-    const { caption: text, cells, links, time } = current;
-    if (caption.dataset.position !== String(position)) {
-      caption.innerHTML = emphasis(text);
-      caption.dataset.position = position;
-    }
+    const { cells, links, time } = current;
+    canvas.dataset.frame = position;
+    canvas.dataset.stage = stage;
     for (const [key, cell] of cellNodes) {
-      const { status, tone, detail } = cells[key];
+      const { status, tone, detail, elapsed, coverage } = cells[key];
       cell.dataset.tone = tone;
-      cell.querySelector(".diagram-status > span").textContent = status;
-      cell.querySelector(".diagram-detail").textContent = detail;
+      if (cell.hasAttribute("data-reveal")) cell.setAttribute("aria-hidden", String(tone === "idle"));
+      if (playhead) cell.style.setProperty("--elapsed", elapsed ?? 0);
+      if (coverage !== undefined) cell.style.setProperty("--coverage", coverage);
+      else if (cell.style.getPropertyValue("--coverage")) cell.style.removeProperty("--coverage");
+      const label = cell.querySelector(".diagram-status > span");
+      const description = cell.querySelector(".diagram-detail");
+      if (label.textContent !== status) label.textContent = status;
+      if (description.textContent !== detail) description.textContent = detail;
     }
     linkNodes.forEach((node, index) => {
       const active = links.includes(index);
       node.classList.toggle("is-current", active);
       node.setAttribute("marker-end", `url(#lesson-diagram-${id}-${active ? "active" : "rest"})`);
+      if (id === "approvals") node.setAttribute("aria-hidden", String(!current.seenLinks.has(index)));
     });
     if (playhead) {
       playhead.style.setProperty("--time", (time / diagram.columns * 100) + "%");
-      overlap.classList.toggle("is-visible", id === "async" && time >= 5);
-      for (const [index, tick] of ticks.entries()) tick.classList.toggle("is-current", index === time);
+      markTime(time);
     }
-    if (score) score.hidden = !cells.scored.status;
+    if (retainedOrder) retainedOrder.style.setProperty("--retained", current.retained);
     stageNodes.forEach((node, index) => node.setAttribute("aria-current", index === stage ? "step" : "false"));
     for (const node of marks) node.classList.toggle("is-current", Number(node.dataset.timeMark ?? node.dataset.timeGuide) === stage);
     input.value = timelinePosition(plan, position);
@@ -101,7 +131,7 @@ export function mountLessonDiagram(root, id) {
   }
 
   function paintPlay() {
-    play.textContent = timer !== null ? "Pause" : position === plan.end ? "Replay" : "Play";
+    play.textContent = timer !== null ? "Pause" : finished ? "Replay" : "Play";
   }
 
   function seek(to, animate = false) {
@@ -110,8 +140,16 @@ export function mountLessonDiagram(root, id) {
     position = Math.max(0, Math.min(plan.end, to));
     positions.set(id, position);
     current = lessonDiagramState(id, position);
+    canvas.dataset.settled = String(!animate);
     paint();
-    if (animate) motion.enter(before, current, diagram);
+    const evidenceAt = animate ? motion.enter(before, current, diagram) : 0;
+    awaitingEvidence = evidenceAt > 0;
+    canvas.dataset.settled = String(!awaitingEvidence);
+    if (awaitingEvidence && before.time !== current.time) markTime(null);
+    if (!awaitingEvidence) showCaption(current.caption);
+    else if (current.during) showCaption(current.during);
+    const cueWords = awaitingEvidence && current.during ? current.during.split(/\s+/).length : 0;
+    return Math.max(evidenceAt, cueWords * 220);
   }
 
   function pause() {
@@ -124,34 +162,69 @@ export function mountLessonDiagram(root, id) {
   }
 
   function tick() {
-    const at = position + 1;
     timer = null;
-    if (at < plan.end) schedule(plan.frameMs);
-    seek(at, true);
+    if (awaitingEvidence) {
+      awaitingEvidence = false;
+      canvas.dataset.settled = "true";
+      markTime(current.time);
+      showCaption(current.caption);
+      schedule(holdFor(current.caption));
+      return;
+    }
+    if (position === plan.end) {
+      finished = true;
+      paintPlay();
+      return;
+    }
+    const evidenceAt = seek(position + 1, true);
+    schedule(evidenceAt || holdFor(current.caption));
   }
 
   function schedule(delay) {
     remaining = delay;
     dueAt = performance.now() + delay;
     timer = setTimeout(tick, delay);
+    paintPlay();
+  }
+
+  function settleReducedMotion() {
+    if (!awaitingEvidence) return;
+    awaitingEvidence = false;
+    canvas.dataset.settled = "true";
+    markTime(current.time);
+    showCaption(current.caption);
+    remaining = holdFor(current.caption);
+    if (timer !== null) {
+      clearTimeout(timer);
+      schedule(remaining);
+    }
   }
 
   function togglePlayback() {
     if (timer !== null) return pause();
-    if (position === plan.end) {
+    requestAnimationFrame(() => {
+      if (!el.isConnected) return;
+      const inset = parseFloat(getComputedStyle(el).scrollMarginTop);
+      const bounds = el.getBoundingClientRect();
+      if (bounds.top < inset || bounds.bottom > innerHeight) {
+        window.scrollBy({ top: bounds.top - inset, behavior: "instant" });
+      }
+    });
+    if (finished) {
+      finished = false;
       seek(0);
-      remaining = firstHold;
+      remaining = holdFor(current.caption);
     }
     motion.resume();
     schedule(remaining);
-    paintPlay();
   }
 
-  function manualSeek(to, animate = false) {
+  function manualSeek(to) {
     clearTimeout(timer);
     timer = null;
-    seek(to, animate);
-    remaining = position === 0 ? firstHold : plan.frameMs;
+    finished = to >= plan.end;
+    seek(to);
+    remaining = holdFor(current.caption);
   }
 
   el.addEventListener("click", event => {
@@ -159,7 +232,7 @@ export function mountLessonDiagram(root, id) {
     if (!button) return;
     if (button === play) togglePlayback();
     else if (button === previous) manualSeek(position - 1);
-    else if (button === next) manualSeek(position + 1, true);
+    else if (button === next) manualSeek(position + 1);
     else if (button.hasAttribute("data-tw-stage")) manualSeek(plan.offsets[Number(button.dataset.twStage)]);
   });
   input.addEventListener("input", () => manualSeek(timelineSeek(plan, Number(input.value))));
@@ -173,8 +246,7 @@ export function mountLessonDiagram(root, id) {
   });
 
   function hide() {
-    if (timer !== null) pause();
-    else if (motion.active) motion.clear();
+    pause();
   }
   const offscreen = new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) hide(); });
   offscreen.observe(el);

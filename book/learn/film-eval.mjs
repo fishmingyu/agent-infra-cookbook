@@ -38,9 +38,9 @@ function evalFilm({ trial4 = "api" } = {}) {
   const count = (outcome) => outcomes.filter((o) => o === outcome).length;
   const scoredCount = () => outcomes.length - count("error");
   const f = recorder(() => ({
-    value: `${count("passed")} / ${scoredCount()}`,
+    value: scoredCount() ? `${count("passed")} / ${scoredCount()}` : "–",
     label: "passed / scored trials",
-    detail: `pass@1 ${scoredCount() ? rate(count("passed") / scoredCount()) : "–"} · ${plural(count("error"), "error")} beside`,
+    detail: `pass@1 ${scoredCount() ? rate(count("passed") / scoredCount()) : "–"} · ${count("error")} unscored`,
   }));
   f.bars.recorded = recorded;
   f.bars.scored = scored;
@@ -52,45 +52,46 @@ function evalFilm({ trial4 = "api" } = {}) {
   const settle = (n, outcome, label, note, line) => {
     outcomes.push(outcome);
     const [actor, text] = LOOK[outcome];
-    recorded[recorded.length - 1] = f.segment(actor, text, 1);
-    if (outcome !== "error") scored.push(f.segment(actor, text, 1));
+    const trial = { ...recorded[n - 1], actor, label: text, pending: false };
+    recorded[n - 1] = trial;
+    if (outcome !== "error") scored.push(trial);
     f.event("runtime", label, note, { tag: label.startsWith("check_answer") ? "check" : trialTag(n), line });
   };
   const answer = (n, reply, note) =>
     f.event("model", `3 requests · add ×3 → "${reply}"`, note, { tag: trialTag(n), line: 1 });
 
-  f.phase("One task, four trials", "A versioned task fixes the prompt, the check and max_turns. Each trial runs it from an empty session.");
-  f.event("you", "run_eval(agent, tasks, trials=4)", 'One task, four attempts. With record="results.jsonl", each finished trial appends one JSON line.');
-  f.event("runtime", 'add-nested v1 · equals "14" · max_turns 5', "Every trial is scored by the same check on its final answer, within the same request budget.", {
+  f.phase("One task, four trials", "All four trials get the same prompt, answer check and request limit.");
+  f.event("you", "run_eval(agent, tasks, trials=4)", "Each attempt starts with an empty session.");
+  f.event("runtime", 'add-nested v1 · equals "14" · max_turns 5', "The expected answer is 14. Each trial gets up to five model requests.", {
     tag: "task",
   });
 
-  f.phase("Trials 1 and 2", "The same prompt in separate sessions gives different answers. A wrong answer is a scored failure.");
-  start(1, "A fresh session per trial, so no trial can reuse another's answer.");
+  f.phase("Trials 1 and 2", "A wrong answer still counts as a scored trial.");
+  start(1, "Trial 1 is open. The score still has no checked trials.");
   answer(1, "14", "The model adds 2 + 3, then 4 + 5, then 5 + 9.");
-  settle(1, "passed", 'check_answer("14") → [] · passed', "No check failed, so the trial passes.", 2);
-  start(2, "Trial 1's answer is not in this history. Whatever trial 2 does is its own.");
+  settle(1, "passed", 'check_answer("14") → [] · passed', "The first scored trial also gives the first pass.", 2);
+  start(2, "Trial 2 starts fresh. Trial 1 stays in the record.");
   answer(2, "15", "Same prompt, another sample: this time the model mis-adds.");
-  settle(2, "failed", "check_answer(\"15\") → [\"equals '14'\"] · failed", "The model answered and the answer was checked. It counts against the pass rate.", 2);
+  settle(2, "failed", "check_answer(\"15\") → [\"equals '14'\"] · failed", "15 was checked and failed. The denominator grows to two while passes stay at one.", 2);
 
   f.phase(
     "Trials 3 and 4",
     {
-      api: "A connection error is not an attempt. It is recorded and reported, but it never enters the denominator.",
-      budget: "Running out of requests is the agent's failure. budget_exceeded is scored, like a wrong answer.",
-      pass: "Every trial reached the model and was checked. Three passes in four scored trials.",
+      api: "Four trials were recorded. Three could be scored.",
+      budget: "Reaching the request limit counts as a scored failure.",
+      pass: "All four trials were scored. Three passed.",
     }[trial4],
   );
-  start(3, "Empty again: trial 2's mistake does not carry over.");
-  answer(3, "14", "Back to the right answer.");
-  settle(3, "passed", 'check_answer("14") → [] · passed', "A second pass.", 2);
+  start(3, "The same task starts from an empty session.");
+  answer(3, "14", "Trial 3 returns 14.");
+  settle(3, "passed", 'check_answer("14") → [] · passed', "The score is now two passes in three scored trials.", 2);
   start(4, "The last attempt, from the same empty history.");
   if (trial4 === "api") {
     f.event("error", "APIConnectionError · no response", "The first request never reached the model, so there is no answer to check.", {
       tag: trialTag(4),
       line: 4,
     });
-    settle(4, "error", 'outcome = "error" · not scored', "The trial is recorded with its error. It is left out of scored trials, not hidden.", 4);
+    settle(4, "error", 'outcome = "error" · not scored', "The fourth row records the error. The score stays at 2 / 3.", 4);
   } else if (trial4 === "budget") {
     f.event("model", "5 requests · still calling add", "The model keeps asking for tools and never answers within max_turns.", { tag: trialTag(4), line: 1 });
     f.event("error", "MaxTurnsExceeded(5)", "The model answered every request; it just never finished. That is the agent's doing.", {
@@ -106,9 +107,9 @@ function evalFilm({ trial4 = "api" } = {}) {
   const n = scoredCount();
   const c = count("passed");
   const errors = count("error");
-  f.phase("Score the evidence", "The same outcomes answer two questions: can it succeed (pass@3), and does it keep succeeding (pass^3).");
+  f.phase("Score the evidence", "Among three tries, pass@3 needs any success. pass^3 needs all three.");
   const scoredNote = errors
-    ? "Only trials whose answer could be checked count. The error is reported beside them."
+    ? "Wrong answers and exhausted budgets count as scored failures. Connection errors stay outside the rate."
     : "Every trial reached the model, so all four are scored.";
   f.event("runtime", `scored = 4 trials − ${plural(errors, "error")} = ${n}`, scoredNote, { tag: "summary", line: 5 });
   if (errors) {
@@ -136,28 +137,46 @@ function evalFilm({ trial4 = "api" } = {}) {
     tag: "report",
     seen: true,
   });
-  return { id: "eval", code: EVAL_CODE, phases: f.phases };
+  // Keep a trial on the same line as its status changes. Future results have no text.
+  const ledger = (trials, line) => ({
+    title: "Trial ledger",
+    code: ["Trial   Outcome       In score", ...Array.from({ length: 4 }, (_, index) => {
+      if (!trials[index]) return " ";
+      const { label, pending } = trials[index];
+      const outcome = pending ? "Running" : { passed: "Passed", failed: "Failed", error: "Conn. error", budget: "Turn limit" }[label];
+      return `  ${index + 1}     ${outcome.padEnd(14)}${pending ? "–" : label === "error" ? "No" : "Yes"}`;
+    })],
+    line,
+  });
+  for (const phase of f.phases) {
+    for (const event of phase.events) {
+      const trials = event.bars.recorded;
+      event.view = ledger(trials, phase === f.phases.at(-1) ? null : trials.length || null);
+    }
+  }
+  return { id: "eval", code: EVAL_CODE, initialView: ledger([], null), phases: f.phases };
 }
 
-const trialBar = (key, label) => ({ key, label, capacity: 4, unit: "trial" });
+const trialBar = (key, label, countLabel) => ({
+  key, label, capacity: 4, unit: "trial", total: segments => `${segments.length} ${countLabel}`,
+});
 
 export const film = {
   title: "Four trials of one task",
-  subtitle: "Compute (2 + 3) + (4 + 5), four times, from empty sessions",
+  subtitle: "Run **the same arithmetic task** in four fresh sessions.",
   source: "agent/ext/evals.py",
-  bars: [trialBar("recorded", "trials in results.jsonl"), trialBar("scored", "scored trials · the denominator")],
+  bars: [trialBar("recorded", "All trials", "started"), trialBar("scored", "Scored trials · denominator", "scored")],
   controls: [
     {
       key: "trial4",
-      label: "trial 4",
+      label: "Trial 4",
       options: [
-        { value: "api", label: "error" },
-        { value: "budget", label: "max_turns" },
-        { value: "pass", label: "passed" },
+        { value: "api", label: "Connection error" },
+        { value: "budget", label: "Request limit" },
+        { value: "pass", label: "Passed" },
       ],
     },
   ],
   defaults: { trial4: "api" },
-  intro: "Press play to watch four trials become evidence, or step with the arrow keys. Click any event to inspect it.",
   build: evalFilm,
 };

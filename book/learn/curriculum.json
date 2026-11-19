@@ -2122,7 +2122,38 @@
       "group": "multi-agent",
       "title": "Subagents",
       "short": "Subagents",
-      "summary": "Give independent tasks to child agents and combine their results in the parent.",
+      "summary": "A parent agent can give part of its task to a **subagent**, a child with its own model conversation and tools.",
+      "resources": [
+        {
+          "kind": "specimen",
+          "title": "One request, two child conversations",
+          "parts": [
+            {
+              "label": "Parent’s conversation",
+              "lines": [
+                "Compare the licenses of **httpx and requests**."
+              ],
+              "mark": "loop"
+            },
+            {
+              "label": "First child’s new Session",
+              "lines": [
+                "Read the **httpx license** and return its name."
+              ]
+            },
+            {
+              "label": "Second child’s new Session",
+              "lines": [
+                "Read the **requests license** and return its name."
+              ]
+            }
+          ],
+          "layout": "handoff"
+        },
+        {
+          "kind": "diagram"
+        }
+      ],
       "minutes": 6,
       "scenario": "Worker A reads one source in 2 time units. Worker B reads another in 3. Comparing both results takes 2 more units.",
       "predict": {
@@ -2190,15 +2221,15 @@
         "intro": "Change the worker limit and inspect the timeline. Time units are illustrative; this experiment is a dependency schedule, not a performance benchmark.",
         "action": "Schedule work"
       },
-      "takeaway": "A **child agent** runs with its own task and Session. Parallel reads save time, and the parent still waits for every result the comparison needs.",
+      "takeaway": "A child gets **the task its parent sends** and works in a separate Session. Its answer goes back to the parent.",
       "concepts": [
         {
-          "title": "Task Context",
-          "text": "Give each child the details it needs. Its Session starts without the parent’s conversation."
+          "title": "Starting a child",
+          "text": "The parent receives a **child ID** immediately. Its worker limit caps how many children can run together."
         },
         {
-          "title": "Worker Limit",
-          "text": "A limit caps the number of children running at once. Extra workers help only when more independent work is ready."
+          "title": "Collecting answers",
+          "text": "The parent can **wait for a specific child**. Other finished answers arrive before the parent’s next request."
         }
       ],
       "code": "team = Subagents([Subagent(\"research\", \"Read a source\", child)])\nparent = Agent(\n    tools=team.tools(),\n    inbox=team.finished,\n)\n# Spawn independent reads, wait for both, then compare.",
@@ -2231,7 +2262,8 @@
       ],
       "path": "core",
       "prerequisites": [
-        "hooks"
+        "loop",
+        "sessions"
       ],
       "project": "Choose report sections that can be drafted independently.",
       "referenceLabel": "Phase 5 · Subagents"
@@ -2241,7 +2273,33 @@
       "group": "multi-agent",
       "title": "Agent coordination",
       "short": "Agent coordination",
-      "summary": "Keep drafts separate and publish against the current report revision.",
+      "summary": "The **Board** tracks who owns each task and the numbered versions (**revisions**) of a shared report.",
+      "resources": [
+        {
+          "kind": "diagram"
+        },
+        {
+          "kind": "comparison",
+          "title": "What happens to Bo’s task?",
+          "columns": [
+            "Bo’s submission",
+            "Shared report",
+            "Bo’s task"
+          ],
+          "rows": [
+            [
+              "Appendix based on the **empty report**",
+              "Revision 1 · **introduction**",
+              "**Still assigned** to Bo"
+            ],
+            [
+              "Appendix merged with the **introduction**",
+              "Revision 2 · **both sections**",
+              "**Complete**"
+            ]
+          ]
+        }
+      ],
       "minutes": 10,
       "scenario": "Ada published artifact revision 1. Bo has independent draft notes but tries to publish against revision 0. Compare rejection of that stale write with an explicit merge against the current revision.",
       "predict": {
@@ -2322,15 +2380,15 @@
         "intro": "Ada published artifact revision 1. Bo has independent draft notes but tries to publish against revision 0. Compare rejection of that stale write with an explicit merge against the current revision. The diagram shows which boundary changes the result.",
         "action": "Run the experiment"
       },
-      "takeaway": "Each worker writes its own draft. The **Board** accepts a publication only when its starting revision matches the current report.",
+      "takeaway": "The Board updates the shared report and marks the task complete **in the same operation**.",
       "concepts": [
         {
-          "title": "Worker Identity",
-          "text": "The Harness provides tools tied to each worker’s identity."
+          "title": "Ownership",
+          "text": "The app **binds each worker’s identity** to its tools. Only the current owner can publish a claimed task."
         },
         {
-          "title": "Revision Conflict",
-          "text": "The draft stays available after a refusal. Read the current report, merge the draft, and publish against that revision."
+          "title": "Worker messages",
+          "text": "A message stays in the recipient’s inbox until they **acknowledge it**, even if they read it twice."
         }
       ],
       "code": "with Board(\"board.sqlite\", \"drafts\", [\"ada\", \"bo\"]) as board:\n    ada = Agent(tools=board.tools(\"ada\"))\n    bo = Agent(tools=board.tools(\"bo\"))\n# Claims and publications carry expected revisions.\n# A stale write must be inspected and merged explicitly.",
@@ -2375,7 +2433,38 @@
       "group": "long-horizon",
       "title": "Plans & verification",
       "short": "Plans & verification",
-      "summary": "Run a plan in dependency order and verify each result before using it.",
+      "summary": "The app supplies a **plan** of tool calls and **verifies** each result against a rule.",
+      "resources": [
+        {
+          "kind": "comparison",
+          "title": "The plan for July–September",
+          "columns": [
+            "Step",
+            "Required inputs",
+            "What to check"
+          ],
+          "rows": [
+            [
+              "Read source A",
+              "Expense records from A",
+              "Expenses through **September 30**"
+            ],
+            [
+              "Read source B",
+              "Expense records from B",
+              "Expenses through **September 30**"
+            ],
+            [
+              "Compare totals",
+              "**Both verified reads**",
+              "Do the two totals agree?"
+            ]
+          ]
+        },
+        {
+          "kind": "diagram"
+        }
+      ],
       "minutes": 10,
       "scenario": "Source A returns stale content while source B is valid. A comparison depends on both. Decide whether a successful handler return is enough, and what changes when A is revised.",
       "predict": {
@@ -2459,15 +2548,19 @@
         "intro": "Source A returns stale content while source B is valid. A comparison depends on both. Decide whether a successful handler return is enough, and what changes when A is revised. The diagram shows which boundary changes the result.",
         "action": "Run the experiment"
       },
-      "takeaway": "A step can run once its **dependencies are verified**. Revising an input resets the steps that depend on it and preserves the rest.",
+      "takeaway": "A tool can return normally and still produce **unusable evidence**. The app’s check decides when later steps can run.",
       "concepts": [
         {
-          "title": "Plan Validation",
-          "text": "The Harness checks that every named dependency exists and that following them cannot lead back to the same step."
+          "title": "Before any tool runs",
+          "text": "Every prerequisite must **exist**. A chain that leads back to its starting step can never become ready."
         },
         {
-          "title": "Revision Scope",
-          "text": "A revision changes which steps must run again. External effects from earlier runs persist."
+          "title": "Revising a step",
+          "text": "Changing a step resets **the work that depends on it**. Independent results still count."
+        },
+        {
+          "title": "Earlier effects",
+          "text": "A revision **leaves earlier tool effects in place**. A file already written still exists."
         }
       ],
       "code": "plan = Plan(steps, tools, verify=check_actual_result)\nagent = Agent(tools=plan.tools())\n# run_step requires verified prerequisites.\n# revise_step invalidates the step and its descendants.",
@@ -2511,7 +2604,65 @@
       "group": "long-horizon",
       "title": "Programmatic tools",
       "short": "Programmatic tools",
-      "summary": "Use one program to coordinate tool calls and return a compact result.",
+      "summary": "A **tool program** is a short piece of code the model writes to call tools and choose which data to return.",
+      "resources": [
+        {
+          "kind": "specimen",
+          "title": "Adding four expense records",
+          "parts": [
+            {
+              "label": "Expense amounts",
+              "lines": [
+                "Ada **$310** · Bo **$275** · Cy **$420** · Dee **$235**"
+              ]
+            },
+            {
+              "label": "Program sent by the model",
+              "language": "python",
+              "code": "total = 0\nfor person in members():\n    row = expense(member=person)\n    total = total + row[\"amount\"]\nresult = total"
+            },
+            {
+              "label": "Result sent back to the model",
+              "language": "json",
+              "code": "{\"result\": 1240, \"calls\": 5}",
+              "lines": [
+                "**Five tool calls** read one member list and four records."
+              ]
+            }
+          ],
+          "layout": "program"
+        },
+        {
+          "kind": "comparison",
+          "title": "Who chooses the next call?",
+          "columns": [
+            "",
+            "One call per request",
+            "Tool program"
+          ],
+          "rows": [
+            [
+              "Next expense",
+              "The **model** reads a name and asks for its record.",
+              "The **program** reads the next name."
+            ],
+            [
+              "What the model sees",
+              "The member list and **each expense record**.",
+              "Rows stay local. **Total and call count** return."
+            ],
+            [
+              "Model requests",
+              "**6** to ask for the list, four records and the answer.",
+              "**2** to write the program and give the answer."
+            ]
+          ]
+        },
+        {
+          "kind": "diagram",
+          "disclosure": "Follow the data into Context"
+        }
+      ],
       "minutes": 10,
       "scenario": "Read four members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables.",
       "predict": {
@@ -2594,15 +2745,15 @@
         "intro": "Read four members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables. The diagram shows which boundary changes the result.",
         "action": "Run the experiment"
       },
-      "takeaway": "A **tool program** can read, filter and add data locally. The next model request receives the program’s result.",
+      "takeaway": "Use a **tool program** when the rule for choosing the next call can be written down in advance.",
       "concepts": [
         {
-          "title": "Tool Policy",
-          "text": "The Harness checks the program before running it. Each tool call inside still goes through hooks and approvals."
+          "title": "Permissions",
+          "text": "The Harness checks the **whole program** before starting. Each tool call still needs permission."
         },
         {
-          "title": "Call Budget",
-          "text": "A program can stop when it reaches its call limit. Earlier tool effects persist."
+          "title": "Call limit",
+          "text": "At the limit, the program returns **an error**. Any writes from earlier calls still stand."
         }
       ],
       "code": "program = ProgramTools(read_tools, check=policy.check, max_calls=20)\nagent = Agent(tools=program.tools())\n# Model supplies a supported program that assigns result.\n# Only result and the call count return to model context.",
@@ -2636,7 +2787,8 @@
       ],
       "path": "deep-dive",
       "prerequisites": [
-        "planning"
+        "loop",
+        "capabilities"
       ],
       "project": "Reduce expense rows locally and decide what the model needs to see.",
       "referenceLabel": "Phase 12 · Programmatic tools"
@@ -2646,7 +2798,79 @@
       "group": "long-horizon",
       "title": "Async tools",
       "short": "Async tools",
-      "summary": "Let tools run while the model works, then deliver their results in a later request.",
+      "summary": "A **background tool** can keep working while the model prepares its next call.",
+      "resources": [
+        {
+          "kind": "pair",
+          "blocks": [
+            {
+              "kind": "comparison",
+              "title": "Inputs for the announcement",
+              "columns": [
+                "Work",
+                "Input it needs"
+              ],
+              "rows": [
+                [
+                  "Look up contacts",
+                  "Names from the **attendee sheet**"
+                ],
+                [
+                  "Create a PDF",
+                  "Text from the **event page**"
+                ],
+                [
+                  "Prepare the announcement",
+                  "The **PDF, contacts and style**"
+                ]
+              ]
+            },
+            {
+              "kind": "terms",
+              "title": "Receipt and result",
+              "items": [
+                [
+                  "Receipt",
+                  "At launch, the tool returns a **task ID and status**."
+                ],
+                [
+                  "Result",
+                  "When ready, the Harness puts the **finished data** in the next model request."
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "diagram"
+        },
+        {
+          "kind": "comparison",
+          "title": "When can the model use a finished read?",
+          "columns": [
+            "How tools run",
+            "When the model gets the sheet"
+          ],
+          "rows": [
+            [
+              "One call per request",
+              "The sheet reaches the model **after its own read**. Other reads run in separate turns."
+            ],
+            [
+              "Together, one group",
+              "The reads overlap. The sheet still waits for the **slowest read**."
+            ],
+            [
+              "In the background",
+              "After the sheet finishes, the **next request** can use it while the other reads continue."
+            ],
+            [
+              "During generation",
+              "A model server with this feature can accept a result **inside a response**, at a safe stopping point."
+            ]
+          ]
+        }
+      ],
       "minutes": 12,
       "scenario": "Read webpage.html, attendee.xls and style.txt. Summarize the page into a PDF, resolve contacts from the spreadsheet, then prepare the announcement. The three reads are independent; the final send needs the PDF, contacts and style.",
       "predict": {
@@ -2714,15 +2938,11 @@
         "intro": "Run the same dependency graph under sequential, batch-parallel, token-level research and turn-boundary execution. White blocks decode calls, colored blocks execute functions, hatching prefills results, and dashed regions are resource idle time. Adjust costs or swap the ready branches before comparing makespan.",
         "action": "Compare execution models"
       },
-      "takeaway": "A background tool returns a **receipt** when it starts. The Harness delivers its finished result at the **start of a request**.",
+      "takeaway": "A tool may finish during a request. The model can use its result **when the next request starts**.",
       "concepts": [
         {
-          "title": "Result Delivery",
-          "text": "A result that finishes during a model response waits for the next request. The current request already has its inputs."
-        },
-        {
-          "title": "Concurrent Work",
-          "text": "Independent tools can overlap with each other and with model generation. The model still generates one response at a time."
+          "title": "Finishing the announcement",
+          "text": "The sheet starts the contact lookup and the page supplies the PDF. Sending waits for **contacts, PDF and style**."
         }
       ],
       "code": "with AsyncTools([read_html, read_xls, fetch_contacts]) as background:\n    agent = Agent(\n        tools=background.tools(),\n        inbox=background.finished,\n    )\n    result = agent.run(task)\n# Wrapped calls return receipts. Completions enter a later request.\n# wait_tasks waits for any result, never the entire active batch.",
@@ -2761,7 +2981,52 @@
       "group": "long-horizon",
       "title": "Durable execution",
       "short": "Durable execution",
-      "summary": "Use the run journal to decide what can continue after a crash.",
+      "summary": "A worker can stop in the middle of a tool call. **What evidence survives a restart?**",
+      "resources": [
+        {
+          "kind": "terms",
+          "title": "Where the order is recorded",
+          "items": [
+            [
+              "Session",
+              "Stores the **conversation**. The Loop adds a tool call with the results for its whole group."
+            ],
+            [
+              "Run journal",
+              "Stores **work in progress**, including each attempt and any result saved so far."
+            ],
+            [
+              "Order system",
+              "Stores the **actual order** separately from the Harness."
+            ]
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "What can the next worker do?",
+          "columns": [
+            "What survived",
+            "What the worker can do"
+          ],
+          "rows": [
+            [
+              "Call saved, no attempt",
+              "Make the **first attempt** under current permissions."
+            ],
+            [
+              "Attempt saved, result missing",
+              "Treat the outcome as **unknown**. Repeating a write could create a duplicate."
+            ],
+            [
+              "Result saved",
+              "**Reuse the result** to finish the conversation without writing again."
+            ]
+          ]
+        },
+        {
+          "kind": "diagram"
+        }
+      ],
       "minutes": 12,
       "scenario": "Order #41 was committed by a backend. The worker dies before its result reaches the tool journal. Reopen the same database and decide which work may run again.",
       "predict": {
@@ -2843,15 +3108,15 @@
         "intro": "Choose where the worker dies, then recover it. Follow the journal, worker and backend lanes. Switch replay policy or remove backend deduplication to expose the gap between a saved task and a repeated external effect.",
         "action": "Crash and recover"
       },
-      "takeaway": "The **run journal** saves the call before execution and its result after it returns. Recovery reuses a saved result and treats an interrupted external effect as uncertain.",
+      "takeaway": "To make this write safe to retry, give it a **stable operation ID** that the order system records with the order.",
       "concepts": [
         {
-          "title": "Replay Policy",
-          "text": "The Harness repeats an interrupted call only when that tool is declared safe to repeat."
+          "title": "Retry permission",
+          "text": "The Harness retries within its limit only if the tool allowed repeats **before and after the restart**."
         },
         {
-          "title": "External Effects",
-          "text": "The order system and the journal save independently. An order can exist even when its tool result is missing."
+          "title": "Two different IDs",
+          "text": "A **request ID** prevents duplicate user submissions. An **operation ID** lets the order system recognize the same write."
         }
       ],
       "code": "with DurableSession(\"work.sqlite\", replay_safe=[\"record_order\"]) as session:\n    admitted = session.submit(\"job-41\", \"Record order #41.\")\n    if admitted[\"status\"] == \"pending\":\n        result = session.resume(agent, context=current_identity)\n# Reopen the same file after a crash and submit job-41 again.\n# The handler must reuse a backend-enforced operation_id.",
@@ -2896,7 +3161,37 @@
       "group": "long-horizon",
       "title": "Durable approvals",
       "short": "Durable approvals",
-      "summary": "Save a human decision across restarts and apply it to the exact call.",
+      "summary": "A tool call needs **human approval**. A reviewer may answer after the worker that asked has stopped.",
+      "resources": [
+        {
+          "kind": "specimen",
+          "title": "Request for review",
+          "parts": [
+            {
+              "label": "Action",
+              "lines": [
+                "**Record** an order"
+              ]
+            },
+            {
+              "label": "Order number",
+              "lines": [
+                "**41**"
+              ]
+            },
+            {
+              "label": "Decision",
+              "lines": [
+                "**Pending** human review"
+              ]
+            }
+          ],
+          "layout": "slip"
+        },
+        {
+          "kind": "diagram"
+        }
+      ],
       "minutes": 10,
       "scenario": "A protected order call is recorded, then the worker waits for a reviewer and restarts. Compare an approval of those exact arguments with a later proposal that changes them.",
       "predict": {
@@ -2977,15 +3272,15 @@
         "intro": "A protected order call is recorded, then the worker waits for a reviewer and restarts. Compare an approval of those exact arguments with a later proposal that changes them. The diagram shows which boundary changes the result.",
         "action": "Run the experiment"
       },
-      "takeaway": "The **run journal** keeps pending requests and decisions across a restart. Each decision applies to the **exact call recorded with it**.",
+      "takeaway": "The decision names **one call and its arguments**. Another call to the same tool needs its own review.",
       "concepts": [
         {
-          "title": "Pending Decision",
-          "text": "The Harness can pause for review without charging an execution attempt. The application records the reviewer’s decision."
+          "title": "Who decides",
+          "text": "The **application** records the reviewer's decision. The model cannot grant permission."
         },
         {
-          "title": "Resume Check",
-          "text": "The Harness still applies its current tool policy before executing an approved call. Changed arguments need a fresh decision."
+          "title": "On resume",
+          "text": "A **rejection** blocks the tool. An approved call still has to pass the current permission checks."
         }
       ],
       "code": "try:\n    session.resume(agent, approve=session.approve)\nexcept Paused:\n    pending = session.pending_approvals\n# Trusted host, possibly in a later process:\nsession.resolve(pending[0][\"id\"], approved=True, actor=\"reviewer\")\nsession.resume(agent, approve=session.approve)",
@@ -3030,7 +3325,97 @@
       "group": "evaluation",
       "title": "Evaluation",
       "short": "Evaluation",
-      "summary": "Run the same task in fresh Sessions and compare the outcomes.",
+      "summary": "How often does the agent produce **the correct answer** on repeated runs of one task?",
+      "resources": [
+        {
+          "kind": "specimen",
+          "title": "One task, fresh starts",
+          "parts": [
+            {
+              "label": "What the model sees",
+              "lines": [
+                "Compute **(2 + 3) + (4 + 5)**. Return only the final integer."
+              ]
+            },
+            {
+              "label": "What the Harness checks",
+              "lines": [
+                "Accept exactly **14**, within five model requests."
+              ]
+            },
+            {
+              "label": "Trial",
+              "lines": [
+                "Each run starts in an **empty Session** with the same prompt and limit."
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "pair",
+          "blocks": [
+            {
+              "kind": "comparison",
+              "title": "Trial results",
+              "columns": [
+                "Trial",
+                "Final answer",
+                "Result"
+              ],
+              "rows": [
+                [
+                  "1",
+                  "14",
+                  "**Passed**"
+                ],
+                [
+                  "2",
+                  "15",
+                  "**Failed**"
+                ],
+                [
+                  "3",
+                  "14",
+                  "**Passed**"
+                ],
+                [
+                  "4",
+                  "No response",
+                  "**Connection error** · unscored"
+                ]
+              ],
+              "footer": [
+                "Score",
+                "**2 passed** out of **3 scored**"
+              ],
+              "rowTones": [
+                "ok",
+                "bad",
+                "ok",
+                "quiet"
+              ]
+            },
+            {
+              "kind": "terms",
+              "title": "What the scores tell you",
+              "items": [
+                [
+                  "Single try · pass@1",
+                  "**2 of 3** scored trials pass (about 67%)."
+                ],
+                [
+                  "Any of 3 · pass@3",
+                  "**100%** for this group. It contains at least one pass."
+                ],
+                [
+                  "All 3 · pass^3",
+                  "**0%** for this group. One of its three trials failed."
+                ]
+              ]
+            }
+          ]
+        }
+      ],
       "minutes": 6,
       "scenario": "An agent passes twice and fails once on the same task. Another test run never reached the model because its connection failed.",
       "predict": {
@@ -3101,15 +3486,15 @@
         "intro": "Adjust passed and failed scored trials. Connection errors remain separate. These are exact combinatorial estimates from the simulated outcomes, not a model benchmark.",
         "action": "Calculate evidence"
       },
-      "takeaway": "A useful evaluation reports the **scored trials** and shows errors separately. At least one pass measures whether the agent can succeed. Repeated passes measure consistency.",
+      "takeaway": "For a fair comparison, keep the **task, grading rule and limits** fixed across agent versions.",
       "concepts": [
         {
-          "title": "Scored Failures",
-          "text": "A checked wrong answer and an agent that runs out of turns both count as failures."
+          "title": "A run at its limit",
+          "text": "An agent that uses **all its requests** without finishing counts as a scored failure."
         },
         {
-          "title": "Unscored Errors",
-          "text": "A connection error leaves no answer to check. The report lists it outside the pass-rate denominator."
+          "title": "Run cost",
+          "text": "Report **requests and token usage** beside scores. Missing token counts stay unknown."
         }
       ],
       "code": "report = run_eval(\n    agent, load_tasks(\"evals/arithmetic.json\"),\n    trials=3, record=\"results.jsonl\",\n)\nprint(format_report(report))\n# Name the source, outcomes, coverage, and usage.",
@@ -3136,7 +3521,8 @@
       ],
       "path": "core",
       "prerequisites": [
-        "loop"
+        "loop",
+        "sessions"
       ],
       "project": "Measure repeated report outcomes rather than one convincing answer.",
       "referenceLabel": "Phase 5 · Evaluation"
@@ -3146,7 +3532,46 @@
       "group": "evaluation",
       "title": "Outcomes",
       "short": "Outcomes",
-      "summary": "Check what the agent changed and use the run record to explain the outcome.",
+      "summary": "An agent can **describe an action** in its answer. How can the application check what actually happened?",
+      "resources": [
+        {
+          "kind": "terms",
+          "title": "What counts as a save?",
+          "items": [
+            [
+              "Before the trial",
+              "The application starts with an **empty folder** so an old report cannot earn credit."
+            ],
+            [
+              "After the trial",
+              "The application's **grader** checks for the requested report after the tools finish."
+            ]
+          ]
+        },
+        {
+          "kind": "diagram"
+        },
+        {
+          "kind": "specimen",
+          "title": "Could the second request go ahead?",
+          "parts": [
+            {
+              "label": "Before the model can answer",
+              "lines": [
+                "180 used + about 210 input + 32 reserved for output = **about 422 tokens**.",
+                "Below the **1,000-token limit**, so the Harness sends the request."
+              ]
+            },
+            {
+              "label": "After the “Saved.” response",
+              "lines": [
+                "The provider reports **214 tokens** for this request.",
+                "Measured usage is now **180 + 214 = 394 tokens**."
+              ]
+            }
+          ]
+        }
+      ],
       "minutes": 10,
       "scenario": "An agent returns the exact expected answer “Saved.”, but the backend has no file. Compare answer-only scoring with a grader that inspects the environment and the recorded trajectory.",
       "predict": {
@@ -3233,15 +3658,15 @@
         "intro": "An agent returns the exact expected answer “Saved.”, but the backend has no file. Compare answer-only scoring with a grader that inspects the environment and the recorded trajectory. The diagram shows which boundary changes the result.",
         "action": "Run the experiment"
       },
-      "takeaway": "Grade the **observed outcome**. A matching answer can pass its text check while a missing file still fails the trial.",
+      "takeaway": "The **file check** settles whether the report exists. The tool record explains the attempt.",
       "concepts": [
         {
-          "title": "Execution Record",
-          "text": "The recorded tool result shows where the save failed, even when the final answer claims success."
+          "title": "If the check breaks",
+          "text": "An inspection error turns a passing trial into an **unscored error**. An existing failure stands."
         },
         {
-          "title": "Request Budget",
-          "text": "Before each request, the Harness checks reported use, the estimated next input and reserved output against the available budget."
+          "title": "Enforcing the budget",
+          "text": "The Harness **stops before sending** a request whose estimate exceeds the remaining budget."
         }
       ],
       "code": "agent = Agent(hooks=[Budget(5000, reserve_output=256), Trace()])\nreport = run_eval(agent, tasks, prepare=reset_world,\n    observe=read_backend_state, grade=check_actual_outcome)\n# Fixture runs validate the harness, not live model quality.",
@@ -3276,7 +3701,6 @@
       "path": "core",
       "prerequisites": [
         "eval",
-        "planning",
         "compaction"
       ],
       "project": "Check the saved report and execution evidence before calling the task successful.",
