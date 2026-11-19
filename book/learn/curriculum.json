@@ -3,8 +3,7 @@
   "groups": [
     {
       "id": "basics",
-      "label": "The basic agent",
-      "question": "How does an agent run?",
+      "label": "Basic agent",
       "description": "Follow a request from the model’s proposal to a checked tool result.",
       "milestone": "The report assistant reads expenses and uses the results to answer.",
       "checkpoint": "Trace one proposed expense lookup through decoding, execution and the next request."
@@ -25,7 +24,7 @@
     },
     {
       "id": "extensions",
-      "label": "Extending the agent",
+      "label": "Extensions",
       "description": "Change a request with a hook, load a Skill when it is relevant, and take tools from an MCP server.",
       "milestone": "The assistant prepares each request for its current user, finds the reporting instructions and connects an expense service.",
       "checkpoint": "List what one request offers: which tools, for which user, from which server."
@@ -33,7 +32,6 @@
     {
       "id": "safety",
       "label": "Safety and permissions",
-      "question": "What is it allowed to do?",
       "description": "Constrain effects with approval, isolation and trusted authority.",
       "milestone": "The assistant writes a report file only after approval, and only to a destination its user may write.",
       "checkpoint": "Separate what approval permits, what isolation constrains and whose authority names the report destination."
@@ -41,7 +39,6 @@
     {
       "id": "multi-agent",
       "label": "Multi-agent",
-      "question": "How do agents work together?",
       "description": "Delegate independent work and publish shared results without overwriting newer evidence.",
       "milestone": "Workers draft report sections while one revision controls the published artifact.",
       "checkpoint": "Explain who owns each draft and why a stale worker cannot replace the approved report."
@@ -56,7 +53,6 @@
     {
       "id": "evaluation",
       "label": "Evaluation",
-      "question": "Did it actually work?",
       "description": "Check the environment, repeated outcomes and the resources a run actually reports.",
       "milestone": "The assistant’s success is checked against the saved report and its execution evidence.",
       "checkpoint": "Grade the saved artifact independently of a “Saved” answer and inspect the next-request budget."

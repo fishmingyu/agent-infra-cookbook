@@ -3,7 +3,7 @@
 [Introduction and Quickstart](../README.md)
 [Learning Routes and Reference Map](../docs/learning-path.md)
 
-# 1. How does an agent run?
+# 1. Basic agent
 
 - [1. Talk to the Model](../docs/phase1-model.md)
 - [2. Tools](../docs/phase2-tools.md)
@@ -18,17 +18,17 @@
 - [6. Context Engineering](../docs/phase6-context-engineering.md)
 - [11. Retrieval memory](../docs/phase11-retrieval.md)
 
-# 4. Extending the agent
+# 4. Extensions
 
 - [9. Skills & discovery](../docs/phase9-skills.md)
 - [5. MCP Client](../docs/phase5-mcp.md)
 
-# 5. What is it allowed to do?
+# 5. Safety and permissions
 
 - [5. Sandbox and Safety](../docs/phase5-safety.md)
 - [15. Injection & authority](../docs/phase15-capabilities.md)
 
-# 6. How do agents work together?
+# 6. Multi-agent
 
 - [5. Subagents](../docs/phase5-subagents.md)
 - [14. Agent coordination](../docs/phase14-coordination.md)
@@ -43,7 +43,7 @@
 - [13. Durable approvals](../docs/phase13-approvals.md)
 - [17. Decision models](../docs/phase17-decisions.md)
 
-# 8. Did it actually work?
+# 8. Evaluation
 
 - [5. Evaluation](../docs/phase5-evaluation.md)
 - [16. Outcomes & resource evidence](../docs/phase16-trajectory.md)

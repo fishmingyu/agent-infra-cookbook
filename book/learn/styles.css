@@ -468,10 +468,6 @@ kbd {
   line-height: 1.5;
   margin-top: 8px;
 }
-.stage-milestone > span {
-  font-weight: 600;
-  color: var(--ink);
-}
 .stage-checkpoint {
   border-top: 1px solid var(--line);
   padding-top: 14px;
@@ -540,18 +536,31 @@ kbd {
   padding-left: 44px;
 }
 .path-row.is-part .path-state {
-  width: 12px;
-  text-align: left;
+  width: 22px;
 }
+/* A lesson's number or part letter, as a pill. The accent marks the core route, an outline a deep dive, and
+   green a lesson that is done. */
 .path-state {
-  width: 24px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 22px;
   flex-shrink: 0;
-  color: var(--faint);
-  font-size: var(--text-xs);
-  line-height: 22px;
-  text-align: right;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--accent-pale);
+  color: var(--accent-ink);
+  font: 600 var(--text-xs) / 1 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+.is-optional .path-state {
+  border-color: var(--line-strong);
+  background: transparent;
+  color: var(--muted);
 }
 .is-complete .path-state {
+  border-color: transparent;
+  background: var(--ok-pale);
   color: var(--ok);
 }
 .path-row-copy {
@@ -2705,10 +2714,9 @@ details.nav-group:not([open]) {
   }
 }
 
-/* Home: how a question works, in one row of four steps. */
+/* Home: how a lesson works, in one row of three steps. */
 .how-it-works {
-  padding: 28px 0 8px;
-  border-top: 1px solid var(--line);
+  padding: 8px 0 8px;
 }
 .how-it-works h2 {
   font: 600 var(--text-xl) / 1.25 var(--sans);
@@ -2834,16 +2842,22 @@ details.nav-group:not([open]) {
   font-size: var(--text-xs);
 }
 
-/* Home: the standalone labs, a plain two-column list. */
+/* Home: the deep dive labs, a line saying what they are and a plain two-column list. */
 .labs-section {
   margin-top: 32px;
   padding-top: 28px;
   border-top: 1px solid var(--line);
 }
 .labs-section h2 {
-  margin: 0 0 12px;
+  margin: 0 0 6px;
   font: 600 var(--text-xl) / 1.25 var(--sans);
   letter-spacing: -0.01em;
+}
+.labs-note {
+  margin: 0 0 14px;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--muted);
 }
 .lab-list {
   display: grid;

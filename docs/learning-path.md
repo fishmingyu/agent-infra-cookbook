@@ -46,10 +46,10 @@ proves an implemented project or live model.
 
 | Stage | Apply it to the report assistant |
 | --- | --- |
-| 1. The basic agent | The report assistant reads expenses and uses the results to answer. |
+| 1. Basic agent | The report assistant reads expenses and uses the results to answer. |
 | 2. Sessions | The report conversation continues after the assistant restarts. |
 | 3. Context and memory | The assistant keeps a long report conversation usable and follows the user’s reporting preferences in a new one. |
-| 4. Extending the agent | The assistant prepares each request for its current user, finds the reporting instructions and connects an expense service. |
+| 4. Extensions | The assistant prepares each request for its current user, finds the reporting instructions and connects an expense service. |
 | 5. Safety and permissions | The assistant writes a report file only after approval, and only to a destination its user may write. |
 | 6. Multi-agent | Workers draft report sections while one revision controls the published artifact. |
 | 7. Long-horizon tasks | The assistant checks source data before comparing expenses and preparing the report. |
