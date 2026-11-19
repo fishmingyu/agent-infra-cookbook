@@ -207,6 +207,32 @@
 .sf-spot { position: absolute; display: grid; width: 148px; }
 .sf-spot > .sf-part { padding-inline: 8px; }
 .sf-map > small { position: absolute; white-space: nowrap; font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
+/* One picture in several forms. The choices stand over it as one control; the form chosen shows. */
+.sf-switch { display: grid; gap: 12px; justify-items: start; }
+.sf-forms { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); overflow: hidden; }
+.sf-forms label { padding: 5px 14px; font: 400 var(--text-sm) / 1.3 var(--sans); color: var(--muted); cursor: pointer; }
+.sf-forms label + label { border-left: 1px solid var(--line-strong); }
+.sf-forms label:hover { background: var(--hover); }
+.sf-forms label:has(input:checked) { background: var(--accent); color: var(--on-accent); }
+.sf-forms label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sf-forms input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.sf-switch:has(input[value="0"]:checked) .sf-stack > [data-pick="0"],
+.sf-switch:has(input[value="1"]:checked) .sf-stack > [data-pick="1"],
+.sf-switch:has(input[value="2"]:checked) .sf-stack > [data-pick="2"] { visibility: visible; }
+/* A line that flows without end round the parts it passes: a pale bed, short strokes that stream along it, and a
+   longer stroke that runs its whole length, over and over. */
+.sf-flowline { position: relative; }
+.sf-flowline > svg { position: absolute; inset: 0; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.sf-flowline .is-bed { stroke: color-mix(in srgb, var(--accent) 16%, var(--surface)); stroke-width: 6; }
+.sf-flowline .is-stream { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 8 14; animation: sf-stream 0.5s linear infinite; }
+.sf-flowline .is-pulse { stroke: var(--accent); stroke-width: 6; stroke-dasharray: 6 100; stroke-dashoffset: 6; opacity: 0.45; animation: sf-pulse 3.6s linear infinite; }
+.sf-flowline .is-head { stroke: var(--accent); stroke-width: 2; }
+.sf-flowline > .sf-spot { z-index: 1; }
+.sf-flowline > .sf-spot.is-idle { opacity: 0.4; }
+.sf-flowline > small { position: absolute; white-space: nowrap; font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
+@keyframes sf-stream { to { stroke-dashoffset: -22; } }
+@keyframes sf-pulse { to { stroke-dashoffset: -100; } }
+@media (prefers-reduced-motion: reduce) { .sf-flowline .is-stream { animation: none; } .sf-flowline .is-pulse { display: none; } }
 /* Tools as a request offers them, a card each, under where each comes from. The three boxes of a card are the
    three colours the Tools lesson gives a tool's name, what it is for and its parameters. */
 .sf-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 820px; max-width: 100%; }

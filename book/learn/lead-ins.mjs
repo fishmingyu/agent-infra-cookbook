@@ -164,6 +164,28 @@ const SKILL_FILES = [
   ["expenses", "File an expense report.", ["Ask for the receipt before you file.", "File one report for each trip."], 43],
   ["travel", "Book and change trips.", ["Check the calendar before you book.", "Ask before you cancel a booking."], 78],
 ];
+// Four parts in a row and one line that flows without end. It leaves the part `from` at its top, runs over the
+// parts on its way, turns round the server and comes back under them into the part `to`: `there` names what goes
+// out and `back` what comes of it, each in a few plain words. A part in `idle` has no hand in it.
+const FLOW = { x: { loop: 0, tools: 204, mcp: 408, server: 612 }, top: 54, names: { loop: "Loop", tools: "Tools", mcp: "MCP Client" } };
+const flowline = (from, to, there, back, idle = []) => {
+  const { x, top } = FLOW, [a, b, right, over, under] = [x[from] + 74, x[to] + 74, x.server + 142, top - 18, top + 62];
+  const line = `M${a} ${top - 2}V${over + 10}Q${a} ${over} ${a + 10} ${over}H${right}A40 40 0 0 1 ${right} ${under}H${b + 10}Q${b} ${under} ${b} ${under - 10}V${top + 49}`;
+  const names = [[there, (a + right) / 2, over - 6, "translate(-50%,-100%)"], [back, (b + right) / 2, under + 6, "translateX(-50%)"]];
+  return `<div class="sf-flowline" style="width:800px;height:${under + 30}px">
+    <svg viewBox="0 0 800 ${under + 30}" width="800" height="${under + 30}" aria-hidden="true"><path class="is-bed" d="${line}"/>
+      <path class="is-stream" d="${line}"/><path class="is-pulse" pathLength="100" d="${line}"/>
+      <path class="is-head" d="M${b - 5} ${top + 55}L${b} ${top + 48}L${b + 5} ${top + 55}"/></svg>
+    ${Object.entries(x).map(([id, left]) => `<span class="sf-spot${idle.includes(id) ? " is-idle" : ""}" style="left:${left}px;top:${top}px">${
+      id === "server" ? outside("MCP Server") : part(id, FLOW.names[id])}</span>`).join("")}
+    ${names.map(([name, left, y, move]) => `<small style="left:${left}px;top:${y}px;transform:${move}">${escape(name)}</small>`).join("")}
+  </div>`;
+};
+// One picture in several forms, of which the reader shows one: a choice for each over the picture, and the forms
+// laid on one another so that choosing moves nothing.
+const forms = (...items) => `<div class="sf-switch"><div class="sf-forms" role="radiogroup" aria-label="Which the picture shows">${
+  items.map(([name], pick) => `<label><input type="radio" name="sf-form" value="${pick}"${pick ? "" : " checked"}>${escape(name)}</label>`).join("")}</div>
+  <div class="sf-stack">${items.map(([, body], pick) => `<div data-pick="${pick}">${body}</div>`).join("")}</div></div>`;
 // A tool as a request offers it: where it comes from, then its name, what it is for and its parameters, each in
 // the colour the Tools lesson gives it.
 const toolCard = (from, name, does, takes) => `<div class="sf-tool"><small>${escape(from)}</small><div class="sf-card">
@@ -379,15 +401,13 @@ const LEAD = {
     before: [
       {
         // The lesson's title and the line beside it have already named MCP, so the section has no heading.
-        bare: "The Loop, Tools, the MCP Client and an MCP server, with what passes between each two",
+        bare: "Two things the MCP Client does. Discover: it asks the server for its tools, and what the server offers goes into Tools. Call: a tool call goes from the Loop past Tools and the MCP Client to the server, and its result comes back the same way",
         wordsFirst: true,
         text: "**MCP** is a protocol by which any program, an **MCP server**, offers its tools to any agent. The **MCP Client** lists them, adds them to Tools and passes each call on.",
-        // One picture of the parts. Each arrow names what goes along it: a list first, then every call.
-        figure: map([[0, 0, part("loop", "Loop")], [0, 1, part("tools", "Tools")], [1, 1, part("mcp", "MCP Client")],
-          [2, 1, outside("MCP Server")]],
-          [{ from: [0, 0], to: [0, 1], there: "tool call", back: "result" },
-            { from: [0, 1], to: [1, 1], there: "name · arguments", back: "tools · result" },
-            { from: [1, 1], to: [2, 1], there: "tools/list · tools/call", back: "tool list · result" }], { gap: 176 }),
+        // The same four parts in two forms, each one line that keeps flowing: out over the parts it passes, round
+        // the server and back under them. The reader chooses the form.
+        figure: forms(["Discover", flowline("mcp", "tools", "asks for its tools", "the tools it offers", ["loop"])],
+          ["Call", flowline("loop", "loop", "a tool call", "its result")]),
       },
       {
         title: "What the model sees",

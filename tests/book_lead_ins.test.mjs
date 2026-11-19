@@ -94,13 +94,25 @@ test("a lesson defines the words its figure uses before the figure", () => {
   assert.ok(!leadSections("mcp")[0].title && leadSections("mcp")[0].text.startsWith("**MCP** is a protocol"));
   assert.ok(/<section class="lead-section"><p class="lead-text"><strong>MCP<\/strong> is a protocol/.test(leadIn("mcp", "before")));
   assert.ok(said("mcp").includes("MCP server") && leadSections("mcp")[0].figure.includes("MCP Server"));
-  // The picture is the parts, once, and every arrow names what goes along it: the list and the calls to the
-  // server, the tools and the results back. What happens first and what later is the figure's two pages.
-  const parts = leadSections("mcp")[0].figure;
-  assert.ok(!parts.includes("sf-side") && parts.split('class="sf-map"').length === 2);
-  for (const part of ["Loop", "Tools", "MCP Client"]) assert.ok(parts.includes(`</svg>${part}</span>`), part);
-  for (const name of ["tool call", "result", "name · arguments", "tools · result", "tools/list · tools/call",
-    "tool list · result"]) assert.ok(parts.includes(`>${name}<`), name);
+  // The picture has two forms, Discover and Call, of which the reader shows one. Each is the same four parts and
+  // one line that keeps flowing: out over the parts on its way, round the server and back under them. What goes
+  // out and what comes back are each a few plain words, with no name out of the protocol or the code.
+  const picture = leadSections("mcp")[0].figure;
+  assert.deepEqual([...picture.matchAll(/<input type="radio" name="sf-form" value="\d"[^>]*>([^<]+)</g)].map((m) => m[1]),
+    ["Discover", "Call"]);
+  const [discover, call] = picture.split(/<div data-pick="\d">/).slice(1);
+  for (const form of [discover, call]) {
+    for (const part of ["Loop", "Tools", "MCP Client"]) assert.ok(form.includes(`</svg>${part}</span>`), part);
+    assert.ok(form.includes(">MCP Server<") && form.includes('class="is-stream"') && form.includes('class="is-pulse"'));
+    assert.ok(!/tools\/|mcp__|\(\)/.test(form));
+  }
+  assert.ok(discover.includes(">asks for its tools<") && discover.includes(">the tools it offers<"));
+  assert.ok(call.includes(">a tool call<") && call.includes(">its result<"));
+  // Listing the tools is the MCP Client's doing and ends in Tools; the Loop has no hand in it. A call leaves the
+  // Loop and its result comes back to the Loop.
+  assert.ok(discover.includes('class="sf-spot is-idle" style="left:0px') && !call.includes("is-idle"));
+  const ends = (form) => [form.match(/class="is-stream" d="M(\d+) /)[1], form.match(/class="is-head" d="M\d+ \d+L(\d+) /)[1]].map(Number);
+  assert.deepEqual([ends(discover), ends(call)], [[482, 278], [74, 74]]);
   // What the model sees is whole tools: the local one and the server's two, each with its name, what it is for
   // and its parameters, and the server's named for where they come from.
   const seen = leadSections("mcp")[1].figure;

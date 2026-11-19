@@ -64,14 +64,19 @@ messages: the three lines the system prompt is given, one for each skill, with
 the open file's line ringed. A row of "…" stands for what is not drawn, in the
 tree and in each message; a note on how many lines a file has left is set in
 the sans, without a line's ground.
-The MCP lesson's opening picture is the parts once, the Loop over Tools and
-the MCP Client and the server beside it, and every arrow names what goes along
-it: the list and the calls to the server, the tools and the results back. The
-order of those is not the still picture's to tell. The figure under it tells
-it, on two pages that play on their own, Discover and Call, as a hook's places
-do. Between them, what the model sees is drawn as whole tools, a card each
-with the name, what it is for and the parameters in the Tools lesson's three
-colours, the local tool beside the server's two.
+The MCP lesson's opening picture has two forms, Discover and Call, and the
+reader shows one. Each is the same four parts in a row and one line that flows
+without end: it leaves a part, runs over the parts on its way, turns round the
+server and comes back under them into another part. In Discover the MCP Client
+asks for the server's tools and what the server offers ends in Tools, with the
+Loop dimmed, since it has no hand in it; in Call a tool call leaves the Loop
+and its result comes back to it. The two ends of a line are named in a few
+plain words, never by a name out of the protocol or the code. The line is a
+pale bed, short strokes that stream along it and a longer stroke that runs its
+length; with reduced motion it stands still. Under that picture, what the
+model sees is drawn as whole tools, a card each with the name, what it is for
+and the parameters in the Tools lesson's three colours, the local tool beside
+the server's two.
 A lesson that adds a part to the runtime draws it once among the parts it
 talks to, with their marks and class colours: the Model Client beside the model
 in the first lesson, where a box named request rides one arrow there and a box
