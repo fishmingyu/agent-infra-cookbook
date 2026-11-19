@@ -308,6 +308,23 @@ const LEAD = {
       },
     ],
   },
+  // The figure of Sessions shows a line's name only while something is on it. Before it plays, the same parts
+  // stand still with every line named, under the two words the lesson is about.
+  sessions: {
+    before: [
+      {
+        title: "Context and Session",
+        sub: "Where a conversation is while the app is open, and after it closes",
+        text: "**Context** holds the messages of a run while the app is open. **Session** stores them, so they are still there after it closes.",
+        figure: map([[0, 0, part("tools", "Tools")], [1, 0, part("loop", "Loop")], [2, 0, part("context", "Context")],
+          [0, 1, outside("File System")], [2, 1, part("session", "Session")]],
+        [{ from: [1, 0], to: [0, 0], there: "call", back: "result" },
+          { from: [1, 0], to: [2, 0], there: "update", back: "use" },
+          { from: [0, 0], to: [0, 1], there: "write" },
+          { from: [2, 0], to: [2, 1], there: "save", back: "load" }]),
+      },
+    ],
+  },
   branches: {
     before: [
       {

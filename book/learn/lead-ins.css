@@ -208,6 +208,8 @@
 /* Parts stood as the home map stands them, with the arrows between neighbours and a name on each arrow's outer
    side. Every part in such a picture is one width. */
 .sf-map { position: relative; margin: 6px 8px; }
+/* A picture of a few parts alone in a section has a frame as wide as the parts and no wider. */
+.lead-figure:has(> .sf-map:only-child) { width: fit-content; }
 .sf-map > svg { position: absolute; inset: 0; overflow: visible; }
 .sf-map > svg path { fill: none; stroke: var(--wire); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .sf-spot { position: absolute; display: grid; width: 148px; }
