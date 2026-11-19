@@ -181,6 +181,12 @@
           "title": "Pi: extra message kinds for coding",
           "note": "Message types",
           "href": "https://github.com/earendil-works/pi/blob/1f6f319bb28992a40b99c147fffb23b65a23129d/packages/coding-agent/docs/message-types.md"
+        },
+        {
+          "source": "DeepSeek Harness",
+          "title": "DeepSeek Harness: history derived from a log",
+          "note": "Sessions",
+          "href": "https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70496aa02986ca6a820c5d497e816b69d7e/docs/subsystems/session.md"
         }
       ],
       "hints": [
@@ -271,7 +277,7 @@
       "reading": [
         {
           "source": "Claude Agent SDK",
-          "title": "Claude Agent SDK: four ways to set the prompt",
+          "title": "Claude Agent SDK: preset, append or custom prompt",
           "note": "Modifying system prompts",
           "href": "https://code.claude.com/docs/en/agent-sdk/modifying-system-prompts"
         },
@@ -748,17 +754,17 @@
           "source": "Codex",
           "title": "Codex: a schema for the final answer",
           "note": "Non-interactive mode",
-          "href": "https://learn.chatgpt.com/docs/non-interactive-mode"
+          "href": "https://learn.chatgpt.com/docs/non-interactive-mode#create-structured-outputs-with-a-schema"
         },
         {
           "source": "Claude Agent SDK",
-          "title": "Claude Agent SDK: structured output support",
+          "title": "Claude Agent SDK: the answer as a tool call",
           "note": "Get structured output from agents",
           "href": "https://code.claude.com/docs/en/agent-sdk/structured-outputs"
         },
         {
           "source": "LangChain",
-          "title": "LangChain: one of the two, per model",
+          "title": "LangChain: provider or tool strategy",
           "note": "Structured output",
           "href": "https://docs.langchain.com/oss/python/langchain/structured-output"
         }
@@ -933,7 +939,7 @@
         {
           "source": "Pi",
           "title": "Pi: one file holds the tree",
-          "note": "Sessions and Context",
+          "note": "Sessions and context",
           "href": "https://github.com/earendil-works/pi/blob/1f6f319bb28992a40b99c147fffb23b65a23129d/packages/coding-agent/docs/sessions.md"
         },
         {
@@ -1171,6 +1177,12 @@
           "title": "LangChain Deep Agents: retrieval architectures compared",
           "note": "Retrieval",
           "href": "https://docs.langchain.com/oss/python/deepagents/retrieval"
+        },
+        {
+          "source": "LangChain",
+          "title": "LangChain: split, index and query passages",
+          "note": "Build a semantic search engine with LangChain",
+          "href": "https://docs.langchain.com/oss/python/langchain/knowledge-base"
         }
       ],
       "hints": [
@@ -1275,7 +1287,7 @@
         },
         {
           "source": "Codex",
-          "title": "Codex: memories you can review",
+          "title": "Codex: memories generated from earlier chats",
           "note": "Memories",
           "href": "https://learn.chatgpt.com/docs/customization/memories"
         },
@@ -1388,9 +1400,15 @@
       "reading": [
         {
           "source": "LangGraph",
-          "title": "LangGraph: namespaces and semantic search",
+          "title": "LangGraph: items saved under a key",
           "note": "Stores",
           "href": "https://docs.langchain.com/oss/python/langgraph/stores"
+        },
+        {
+          "source": "LangGraph",
+          "title": "LangGraph: store items that expire",
+          "note": "How to add TTLs to your application",
+          "href": "https://docs.langchain.com/langsmith/configure-ttl"
         }
       ],
       "hints": [
@@ -1516,9 +1534,9 @@
         },
         {
           "source": "LangChain",
-          "title": "LangChain: middleware wraps the loop",
-          "note": "Middleware overview",
-          "href": "https://docs.langchain.com/oss/python/langchain/middleware/overview"
+          "title": "LangChain: hooks before and around calls",
+          "note": "Custom middleware",
+          "href": "https://docs.langchain.com/oss/python/langchain/middleware/custom"
         }
       ],
       "hints": [
@@ -1643,9 +1661,15 @@
         },
         {
           "source": "Codex",
-          "title": "Codex: skills shipped in plugins",
+          "title": "Codex: a budget for the skills list",
           "note": "Build skills",
           "href": "https://learn.chatgpt.com/docs/build-skills"
+        },
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: a loaded skill stays in context",
+          "note": "Extend Claude with skills",
+          "href": "https://code.claude.com/docs/en/skills"
         }
       ],
       "hints": [
@@ -1695,6 +1719,12 @@
           "title": "Claude Agent SDK: tools loaded by search",
           "note": "Scale to many tools with tool search",
           "href": "https://code.claude.com/docs/en/agent-sdk/tool-search"
+        },
+        {
+          "source": "Pi",
+          "title": "Pi: deferred tools loaded by search",
+          "note": "MCP servers",
+          "href": "https://github.com/earendil-works/pi/blob/5a14e69c067d40dfbff4f2fff7d3b34c897e2dc9/packages/coding-agent/docs/mcp.md#control-tool-exposure"
         }
       ]
     },
@@ -1825,7 +1855,7 @@
         },
         {
           "source": "LangChain",
-          "title": "LangChain: handling requests from a server",
+          "title": "LangChain: a server's tools become agent tools",
           "note": "Tools",
           "href": "https://docs.langchain.com/oss/python/langchain/mcp/tools"
         }
@@ -1957,6 +1987,12 @@
           "title": "Claude Code: who answers a permission prompt",
           "note": "Choose a permission mode",
           "href": "https://code.claude.com/docs/en/permission-modes"
+        },
+        {
+          "source": "Claude Agent SDK",
+          "title": "Claude Agent SDK: a callback answers each approval",
+          "note": "Handle approvals and user input",
+          "href": "https://code.claude.com/docs/en/agent-sdk/user-input"
         }
       ],
       "hints": [
@@ -2151,6 +2187,12 @@
           "title": "DeepSeek Harness: a sandbox policy per call",
           "note": "Process sandbox",
           "href": "https://github.com/deepseek-ai/deepseek-harness/blob/39163dd30f703a79079e2d2446545cff3c453738/docs/subsystems/sandbox.md"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: a boundary for spawned commands",
+          "note": "Sandbox",
+          "href": "https://learn.chatgpt.com/docs/sandboxing"
         }
       ],
       "referenceLabel": "Phase 5 · Sandbox and safety"
@@ -2283,7 +2325,7 @@
         },
         {
           "source": "Codex",
-          "title": "Codex: models and approvals per subagent",
+          "title": "Codex: a model per subagent, inherited approvals",
           "note": "Subagents",
           "href": "https://learn.chatgpt.com/docs/agent-configuration/subagents"
         },
@@ -2436,7 +2478,7 @@
       "reading": [
         {
           "source": "DeepSeek Harness",
-          "title": "DeepSeek Harness: a shared task graph and mailbox",
+          "title": "DeepSeek Harness: task owners and compare-and-set revisions",
           "note": "Agent teams",
           "href": "https://github.com/deepseek-ai/deepseek-harness/blob/39163dd30f703a79079e2d2446545cff3c453738/docs/subsystems/agent-team.md"
         },
@@ -2619,10 +2661,10 @@
           "href": "https://learn.chatgpt.com/docs/long-running-work"
         },
         {
-          "source": "Claude Agent SDK",
-          "title": "Claude Agent SDK: progress as a todo list",
-          "note": "Track todos",
-          "href": "https://code.claude.com/docs/en/agent-sdk/todo-tracking"
+          "source": "Claude Code",
+          "title": "Claude Code: a script holds the plan",
+          "note": "Orchestrate subagents at scale with dynamic workflows",
+          "href": "https://code.claude.com/docs/en/workflows"
         }
       ],
       "hints": [
@@ -2999,6 +3041,12 @@
           "title": "LangChain Deep Agents: background subagents report back",
           "note": "Async subagents",
           "href": "https://docs.langchain.com/oss/python/deepagents/async-subagents"
+        },
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: commands that run in background",
+          "note": "Interactive mode",
+          "href": "https://code.claude.com/docs/en/interactive-mode#background-bash-commands"
         }
       ],
       "hints": [
@@ -3171,7 +3219,7 @@
         {
           "source": "Pi",
           "title": "Pi: commits before it shows",
-          "note": "pi-durable README",
+          "note": "@earendil-works/pi-durable",
           "href": "https://github.com/earendil-works/pi/blob/1f6f319bb28992a40b99c147fffb23b65a23129d/packages/durable/README.md"
         },
         {
@@ -3334,15 +3382,15 @@
         },
         {
           "source": "DeepSeek Harness",
-          "title": "DeepSeek Harness: approval policy per session",
+          "title": "DeepSeek Harness: a one-shot grant per call",
           "note": "User approval",
           "href": "https://github.com/deepseek-ai/deepseek-harness/blob/39163dd30f703a79079e2d2446545cff3c453738/docs/subsystems/approval.md"
         },
         {
-          "source": "Claude Agent SDK",
-          "title": "Claude Agent SDK: approvals and clarifying questions",
-          "note": "Handle approvals and user input",
-          "href": "https://code.claude.com/docs/en/agent-sdk/user-input"
+          "source": "Pi",
+          "title": "Pi: an approval bound to its arguments",
+          "note": "@earendil-works/pi-durable",
+          "href": "https://github.com/earendil-works/pi/blob/5a14e69c067d40dfbff4f2fff7d3b34c897e2dc9/packages/durable/README.md#gates-before-a-tool-runs"
         }
       ],
       "hints": [
@@ -3725,10 +3773,10 @@
           "href": "https://github.com/openai/codex/blob/c8d1ba814eb984e8fdd2f595ffd9b287e825a5b3/codex-rs/rollout-trace/README.md"
         },
         {
-          "source": "Claude Agent SDK",
-          "title": "Claude Agent SDK: cost per step and model",
-          "note": "Track cost and usage",
-          "href": "https://code.claude.com/docs/en/agent-sdk/cost-tracking"
+          "source": "Codex",
+          "title": "Codex: grade the trace and the files",
+          "note": "Testing Agent Skills Systematically with Evals",
+          "href": "https://developers.openai.com/blog/eval-skills"
         }
       ],
       "hints": [
@@ -3762,13 +3810,13 @@
       {
         "source": "OpenAI API",
         "title": "OpenAI API: every field of the request",
-        "note": "Chat Completions reference",
-        "href": "https://developers.openai.com/api/reference/resources/chat"
+        "note": "Create chat completion",
+        "href": "https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create"
       },
       {
         "source": "Claude API",
         "title": "Claude API: the same request, as messages",
-        "note": "Messages reference",
+        "note": "Messages",
         "href": "https://platform.claude.com/docs/en/api/messages"
       }
     ],
