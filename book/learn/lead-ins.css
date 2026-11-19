@@ -214,6 +214,15 @@
 .sf-map > svg path { fill: none; stroke: var(--wire); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .sf-spot { position: absolute; display: grid; width: 148px; }
 .sf-spot > .sf-part { padding-inline: 8px; }
+/* The part a picture is about has its class's full colour and a deeper ground, as a part in use has in a flow
+   figure, and a few words under it for what it does there. A part the picture does without is faded. */
+.sf-map > .sf-spot.is-idle { opacity: 0.4; }
+.sf-spot.is-on > .sf-part.c-runs { border-color: var(--fig-model); background: color-mix(in srgb, var(--fig-model) 18%, var(--surface)); }
+.sf-spot.is-on > .sf-part.c-data { border-color: var(--fig-store); background: color-mix(in srgb, var(--fig-store) 18%, var(--surface)); }
+.sf-spot.is-on > .sf-part.c-reach { border-color: var(--fig-tool); background: color-mix(in srgb, var(--fig-tool) 18%, var(--surface)); }
+.sf-spot.is-on > .sf-part.c-yours { border-color: var(--fig-you); background: color-mix(in srgb, var(--fig-you) 18%, var(--surface)); }
+.sf-spot.is-on > .sf-part.is-outside { border-color: var(--ink); }
+.sf-spot > small { margin-top: 6px; text-align: center; white-space: nowrap; font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--ink); }
 .sf-map > small { position: absolute; white-space: nowrap; font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
 /* What a part holds, inside that part: the part's mark and name, on its own ground. The things in it stand on
    the page's surface, as cards on a table. A picture that is one such part needs no frame round it. */

@@ -55,6 +55,10 @@
 .so-format li.is-unmet { color: var(--muted); }
 .so-format li.is-unmet svg { color: var(--danger); }
 @media (max-width: 760px) { .so-formats { grid-template-columns: minmax(0, 1fr); } }
+/* The two ways side by side. The words under the model's part hang below the picture, so both leave room for them. */
+.so-ways .sf-map { margin-bottom: 28px; justify-self: center; }
+/* The two frames share the width of the figures under them. */
+.so-ways .sf-side { flex: 1 1 0; }
 .so-section { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--line); }
 .so-lesson .so-footnote { color: var(--muted); font-size: var(--text-sm); }
 .so-figure { margin: 24px 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius); }

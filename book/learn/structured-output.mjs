@@ -1,5 +1,5 @@
 import { highlightJSON } from "./highlight.mjs";
-import { outside, part } from "./lead-ins.mjs";
+import { map, outside, part, sides } from "./lead-ins.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g,
   char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -61,6 +61,19 @@ function formatsMarkup() {
       <pre><code>${isJSON ? highlightJSON(answer) : escape(answer)}</code></pre>
       <ul>${verdict(isJSON, "Valid JSON")}${verdict(schema, "Matches the schema")}</ul></div>`;
   }).join("")}</div>`;
+}
+
+// The two ways the lesson shows, on the four parts of the Loop's lesson in its places: where the schema is held
+// to. The model does it as it generates; or Tools does it to a call, and an error goes back for another try.
+const WAY_LINKS = [{ from: [0, 0], to: [0, 1], there: "request", back: "response" }, { from: [0, 1], to: [1, 1], back: "" }];
+const way = (tools, model, links = []) => map([[0, 0, part("loop", "Loop")], [1, 0, ...tools],
+  [0, 1, part("client", "Model Client")], [1, 1, ...model]], [...links, ...WAY_LINKS]);
+function waysMarkup() {
+  return `<div class="lead-figure so-ways">${sides(
+    ["Constrained decoding", way([part("tools", "Tools"), "idle"],
+      [`${outside("Model")}<small>filters tokens</small>`, "on"])],
+    ["Answer via a tool call", way([`${part("tools", "Tools")}<small>validates the call</small>`, "on"],
+      [outside("Model")], [{ from: [0, 0], to: [1, 0], there: "tool call", back: "error" }])])}</div>`;
 }
 
 // Unshown allowed tokens retain their probability mass. The visual ellipsis is not a token.
@@ -364,6 +377,11 @@ export function structuredOutputMarkup() {
       ${formatsMarkup()}
       <aside class="so-note" role="note"><p>Valid JSON can still be the wrong shape:
         <code>"total": "125"</code> is a string where the schema asks for a number.</p></aside>
+    </section>
+    <section class="so-section" aria-labelledby="so-ways-title">
+      <div class="so-intro-heading"><h2 id="so-ways-title">Where the schema is enforced</h2>
+        <p class="so-subtitle">Inside the model as it generates, or in the runtime after it answers</p></div>
+      ${waysMarkup()}
     </section>
     <section class="so-section" aria-labelledby="so-decoding-title">
       <div class="so-intro-heading"><h2 id="so-decoding-title">Constrained decoding</h2>
