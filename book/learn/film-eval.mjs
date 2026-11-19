@@ -47,7 +47,7 @@ function evalFilm({ trial4 = "api" } = {}) {
 
   const start = (n, note) => {
     recorded.push(f.segment("model", `trial ${n}`, 1, { pending: true }));
-    f.event("session", `JSONSession() · empty · trial ${n}`, note, { tag: trialTag(n), line: 1 });
+    f.event("session", `new session · empty · trial ${n}`, note, { tag: trialTag(n), line: 1 });
   };
   const settle = (n, outcome, label, note, line) => {
     outcomes.push(outcome);

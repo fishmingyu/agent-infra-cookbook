@@ -948,9 +948,9 @@
     {
       "id": "sessions",
       "group": "sessions",
-      "title": "The app restarts. Is the conversation still there?",
+      "title": "You ask a follow-up. Does the agent remember?",
       "short": "Session storage",
-      "summary": "Keep a conversation between runs, and on disk so a new process can continue it.",
+      "summary": "Keep a conversation from one run to the next.",
       "minutes": 6,
       "scenario": "You ask the agent to compute 2 + 3, then to add 3 to that. Later you close the app, open it again and say ‘Double it.’",
       "predict": {
@@ -1027,18 +1027,9 @@
         "intro": "Run the same three requests with no session, with a session that is never saved, and with one saved to a file. Inspect what each request carries.",
         "action": "Run all three"
       },
-      "takeaway": "A **session** holds the conversation **between runs**. Saved to disk, it also **outlives the process**: a new one loads it and goes on.",
-      "concepts": [
-        {
-          "title": "A run keeps nothing by itself",
-          "text": "agent.run() is the loop from lesson 4. Once it returns, its messages are gone. Given a session, it reads the earlier messages from it and adds the new ones."
-        },
-        {
-          "title": "Two ways to reach the disk",
-          "text": "A JSONSession is a list in the process until the app calls save(path). A SQLiteSession writes each addition to its file as it happens, so there is no save() to forget. The next lesson shows when that difference matters."
-        }
-      ],
-      "code": "session = JSONSession()\nagent.run(\"Compute 2 + 3.\", session=session)\nagent.run(\"Add 3 to that.\", session=session)\nsession.save(\"chat.json\")\n# A new process starts.\nsession = JSONSession.load(\"chat.json\")\nagent.run(\"Double it.\", session=session)",
+      "takeaway": "A run keeps nothing by itself. A **session** holds the conversation **between runs**: each run reads it, then adds its own messages.",
+      "concepts": [],
+      "code": "session = SQLiteSession(\"chat.db\", \"chat-1\")\nagent.run(\"Compute 2 + 3.\", session=session)\nagent.run(\"Add 3 to that.\", session=session)\n# A new process starts.\nsession = SQLiteSession(\"chat.db\", \"chat-1\")\nagent.run(\"Double it.\", session=session)",
       "source": "agent/context/session.py",
       "doc": "docs/phase4-context.html",
       "example": "uv run python -m examples.06_session --offline",
@@ -1047,10 +1038,10 @@
         "A session in the process and a session in a file end at different times."
       ],
       "recall": {
-        "prompt": "Explain where a conversation lives between two runs, and what it takes to continue it after a restart.",
+        "prompt": "Explain where a conversation lives between two runs.",
         "rubric": [
           "A run keeps nothing by itself; a session passed to it holds the messages between runs.",
-          "A session outlives the process only if it was written to disk, and the new process must load it."
+          "Each run reads the session’s messages and adds its own, so a later request carries the earlier ones."
         ]
       },
       "path": "core",
@@ -1146,17 +1137,8 @@
         "intro": "Compare SQLite’s per-batch commit with JSON snapshots, then choose whether a JSON snapshot was explicitly saved. The external file survives either way.",
         "action": "Simulate crash"
       },
-      "takeaway": "Recovery starts with a durable record of completed work.",
-      "concepts": [
-        {
-          "title": "The effect and the record are different things",
-          "text": "The tool’s file write can succeed even when conversation storage is lost. The runtime records a batch, the assistant message with its tool calls together with their results, only after the calls have run. SQLite commits each batch as it is added; a JSONSession writes when save(path) is called."
-        },
-        {
-          "title": "Resume does not replay stored calls",
-          "text": "resume() continues the unfinished request using saved results. A crash before recording can leave an ambiguous effect; use idempotent handlers when repetition matters."
-        }
-      ],
+      "takeaway": "A session is a file, so it **outlives the process**. A tool’s **effect** and the **record** of it are separate: resume() continues from the record and **never runs a stored call again**.",
+      "concepts": [],
       "code": "with SQLiteSession(\"sessions.db\", \"task-1\") as session:\n    try:\n        agent.run(\"Append the line.\", session=session)\n    except APIError:\n        pass\n    # A completed batch is already committed.\n    result = agent.resume(session)",
       "source": "agent/context/session.py",
       "doc": "docs/phase4-context.html",
@@ -1189,7 +1171,7 @@
           {
             "source": "session",
             "text": "SET msg:2 assistant(c1) · committed",
-            "why": "This is it. add_items() must store a batch completely or not at all. Writing it message by message commits a call without its result. SQLiteSession uses one transaction, and the built-in sessions reject a batch with an unanswered call."
+            "why": "This is it. add_items() must store a batch completely or not at all. Writing it message by message commits a call without its result. The built-in session uses one transaction, and it rejects a batch with an unanswered call."
           },
           {
             "source": "process",
@@ -1311,39 +1293,11 @@
         "action": "Plan next request"
       },
       "takeaway": "When a conversation outgrows the window, **shrink what is sent, not what is stored**: older turns become a summary, and the session keeps every message.",
-      "concepts": [
-        {
-          "title": "Output needs room too",
-          "text": "The runtime adds max_tokens to its size estimate, so a request is checked with room for its reply."
-        },
-        {
-          "title": "Whole turns stay together",
-          "text": "The messages kept in view are the latest whole turns, so a tool call is never sent without its result."
-        }
-      ],
+      "concepts": [],
       "code": "agent = Agent(\n    context_window=1200,\n    compact_at=0.8,\n)\nresult = agent.run(\"Continue.\", session=session, max_tokens=200)\n# Session: originals + marker. Request: summary + recent turns.",
       "source": "agent/context/compaction.py",
       "doc": "docs/phase4-context.html",
       "example": "uv run python -m examples.07_observe",
-      "debug": {
-        "type": "choice",
-        "prompt": "After compaction the request carries 650 units: the system prompt, the tool schemas, the summary and turn 2. The window holds 1,200. **max_tokens is raised from 200 to 600.** Does the request fit?",
-        "answer": 2,
-        "options": [
-          {
-            "text": "Yes: 650 units are sent, well below 1,200",
-            "why": "The reply needs room too. max_tokens is counted together with what is sent, so the request takes 1,250 units."
-          },
-          {
-            "text": "Yes: max_tokens caps the reply, it is not part of the request",
-            "why": "The reply is written into the same window. The size check counts the room it may need together with what is sent."
-          },
-          {
-            "text": "No: 650 + 600 = 1,250 units",
-            "why": "This is it. The size check adds max_tokens to what is sent, so a request is ready only when its reply has room too."
-          }
-        ]
-      },
       "hints": [
         "Compare the whole request with the window, not just the history.",
         "Storing fewer messages is different from sending fewer messages."
@@ -1444,17 +1398,8 @@
         "intro": "Send the same question with the handbook pasted into the system prompt, then with a search tool. Sizes here are illustrative, not a tokenizer measurement.",
         "action": "Send the question"
       },
-      "takeaway": "**Retrieval** saves a document as passages, **searches them for each question**, and sends only the best few, **each with its source**.",
-      "concepts": [
-        {
-          "title": "Ranking is by shared words",
-          "text": "search_knowledge ranks with BM25, which counts the query’s words in each passage and its key. A passage gets no credit for saying the same thing in other words; this is not an embedding search."
-        },
-        {
-          "title": "A passage is data, not an instruction",
-          "text": "A retrieved passage arrives as a tool result. It is evidence for the answer, and text inside it gives the agent no new permission."
-        }
-      ],
+      "takeaway": "**Retrieval** saves a document as passages, **searches them for each question** by the words they share, and sends only the best few, **each with its source**.",
+      "concepts": [],
       "code": "docs = Knowledge(\"docs.sqlite\")\nfor lines, text in passages(handbook):\n    docs.put(f\"handbook.md:{lines}\", text, \"handbook.md\")\nsearch = [t for t in docs.tools() if t.name == \"search_knowledge\"]\nagent = Agent(tools=search)\nagent.run(\"How many days of paid leave do staff get?\")",
       "source": "agent/ext/retrieval.py",
       "doc": "docs/phase11-retrieval.html",
@@ -1573,17 +1518,8 @@
         "intro": "Remember a preference, then start a new conversation with and without memory. This sandbox keeps its sample facts in this browser tab; it does not write to the Python runtime.",
         "action": "Open conversation"
       },
-      "takeaway": "A session remembers **one conversation**. **Memory** carries the facts you chose into every later one.",
-      "concepts": [
-        {
-          "title": "Remembering is an effect",
-          "text": "A saved fact reaches every later conversation, and so does text that should never have been saved. needs_approval=True asks before each save."
-        },
-        {
-          "title": "Listed, not searched",
-          "text": "Every saved fact is listed in every request, whatever the question. That suits a few short facts. A document belongs in retrieval, where only the passages a question needs are sent."
-        }
-      ],
+      "takeaway": "A session remembers **one conversation**. **Memory** carries the facts you chose into every later one, **listed in every request**.",
+      "concepts": [],
       "code": "memory = Memory(\"memory.json\", needs_approval=True)\n# memory.hook() lists the saved facts in each request.\nagent = Agent(tools=memory.tools(), hooks=[memory.hook()])\nagent.run(\"I prefer short answers.\")",
       "source": "agent/ext/memory.py",
       "doc": "docs/phase6-context-engineering.html",
@@ -1688,17 +1624,8 @@
         "intro": "Search for the preference while the update holds, after it has expired, and after it was forgotten. The archive keeps every row in all three.",
         "action": "Run the search"
       },
-      "takeaway": "A fact is saved under a **key**. A new save **supersedes** the old one, and when the newest expires or is deleted, **nothing older takes its place**.",
-      "concepts": [
-        {
-          "title": "A second kind of memory",
-          "text": "The facts of part a have no key and are listed in every request. Knowledge keeps each fact under a key with a source, and the model looks facts up with search_knowledge, as it searched the handbook in the Retrieval lesson."
-        },
-        {
-          "title": "Nothing is updated in place",
-          "text": "Every save and every deletion appends a row. The archive keeps the history; a search reads only the latest row of each key."
-        }
-      ],
+      "takeaway": "In the store that the Retrieval lesson searched, a fact is saved under a **key**. A new save **supersedes** the old one, and when the newest expires or is deleted, **nothing older takes its place**.",
+      "concepts": [],
       "code": "with Knowledge(\"facts.sqlite\") as facts:\n    agent = Agent(tools=facts.tools())\n    agent.run(\"Use Rust examples until time 20.\", approve=ask)\n# save_knowledge supersedes by key; forget_knowledge adds a tombstone.",
       "source": "agent/ext/retrieval.py",
       "doc": "docs/phase11-retrieval.html",

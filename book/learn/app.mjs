@@ -58,7 +58,7 @@ const paths = {
   bulb: "M5 12h6m-5 3h4M5 10C0 5 4 1 8 1s8 4 3 9v1H5v-1Z",
   code: "m5 4-4 4 4 4m6-8 4 4-4 4M9 2 7 14",
   dots: "M3 8h.01M8 8h.01M13 8h.01",
-  plus: "M8 3v10M3 8h10",
+  diamond: "M8 3.5 12.5 8 8 12.5 3.5 8Z",
 };
 const icon = (name, cls = "") =>
   html`<svg
@@ -257,7 +257,7 @@ function sidebar() {
                     <span class="lesson-number">${done ? icon("check") : number.slice(unit.length ? 3 : 0)}</span
                     ><span>${escape(lesson.short)}</span>${lesson.path === "deep-dive"
                       ? html`<span class="lesson-depth" title="Optional deep dive" aria-label="Optional deep dive"
-                          >${icon("plus")}</span
+                          >${icon("diamond")}</span
                         >`
                       : ""}</a
                   >`;
@@ -282,7 +282,7 @@ function sidebar() {
       >
         <i style="width:${(count / total) * 100}%"></i>
       </div>
-      <p class="path-legend">${icon("plus")} Optional deep dive</p>
+      <p class="path-legend">${icon("diamond")} Optional deep dive</p>
       <div class="progress-foot">
         <span>${storageAvailable ? "Saved on this device" : "Progress available for this visit"}</span
         ><button data-action="reset-progress">Reset</button>

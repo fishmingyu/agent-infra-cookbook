@@ -84,7 +84,7 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
       tag: "parent",
       line: 0,
     });
-    spawn(a, "A thread with an empty JSONSession: the child sees its task and none of the parent's history.");
+    spawn(a, "A thread with an empty session: the child sees its task and none of the parent's history.");
     f.event("error", "ValueError: 1 subagents are already running", "Refused before any thread starts. The model reads: wait for or cancel one first.", {
       tag: "spawn",
       line: 1,
@@ -119,7 +119,7 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
       tag: "parent",
       line: 0,
     });
-    spawn(a, "A thread with an empty JSONSession: the child sees its task and none of the parent's history.");
+    spawn(a, "A thread with an empty session: the child sees its task and none of the parent's history.");
     spawn(b, `${maxRunning > 2 ? "Two of four slots are now used." : "Both slots are now used."} The two reads overlap from t=0.`);
     commit(2, 'Both results read {"status": "running"}. The batch is recorded while the children work.');
     if (maxRunning > 2) {

@@ -93,7 +93,7 @@ appear once; this table links each learning question to its owning guide.
 | 04. Why isn’t one model request enough? | Core | [Phase 3 · Agent loop](phase3-agent-loop.md) |
 | 05. Can a tool run before its arguments finish streaming? | Deep dive | [API reference · Streaming events](reference/agent-loop.md) |
 | 06. Valid JSON. Wrong answer shape. What should happen? | Deep dive | [Phase 6 · Structured output](phase6-context-engineering.md) |
-| 07. The app restarts. Is the conversation still there? | Core | [Phase 4 · Context and sessions](phase4-context.md) |
+| 07. You ask a follow-up. Does the agent remember? | Core | [Phase 4 · Context and sessions](phase4-context.md) |
 | 08. The tool finished. The connection died. What now? | Core | [Phase 4 · Context and sessions](phase4-context.md) |
 | 09. What happens when the conversation no longer fits? | Core | [Phase 4 · Context and sessions](phase4-context.md) |
 | 10. The handbook does not fit in the window. What do you send? | Deep dive | [Phase 11 · Retrieval memory](phase11-retrieval.md) |

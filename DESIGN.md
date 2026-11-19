@@ -199,7 +199,7 @@ in the configuration column. Status uses text as well as semantic colour.
 
 - **Buttons:** one primary per view, `button-primary`. Hover changes the background and never moves the button.
 - **Step tabs:** four equal columns, sticky under the header. On a phone each number stacks over its name.
-- **Sidebar:** a contents list. The current link is `accent-pale`; a plain number marks position and a drawn plus marks
+- **Sidebar:** a contents list. The current link is `accent-pale`; a plain number marks position and a drawn diamond marks
   an optional question. A unit's row carries the number in `ink`; its parts sit one step in and carry a letter.
 - **Panels:** an experiment is one outlined panel, with its sections divided by rules. Never an outlined card inside it.
 - **Films:** a lesson's run, played event by event in one box. See "Films" below.
@@ -226,7 +226,7 @@ under a question's title, and a lesson that has one is a single page: the film, 
   the panel. Below 1464px the two share the width, so the longest line fits without scrolling sideways down to a
   1356px window. The code keeps one size: on a narrower window a long line scrolls sideways inside the panel.
 - **One setting.** A film exposes the one condition the lesson is about, as a segmented control. Changing it plays the
-  run again. System prompt keeps the corresponding phase and step so its two rules can be compared in place.
+  run again. A film whose lesson compares nothing has no control. System prompt keeps the corresponding phase and step so its two rules can be compared in place.
 - **Motion.** A new row fades in and a bar part grows or shrinks to its new width. A replaced bar label fades in
   at the same position. Nothing animates with reduced motion.
 

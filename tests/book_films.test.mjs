@@ -26,7 +26,7 @@ for (const [id, spec] of Object.entries(films)) {
     assert.ok(spec.title.length <= 40, `${id}: title`);
     assert.ok(spec.subtitle.length <= 64, `${id}: subtitle`);
     assert.ok(spec.bars.length >= 1 && spec.bars.length <= 3, `${id}: one to three bars`);
-    assert.ok(spec.controls.length >= 1 && spec.controls.length <= 2, `${id}: one or two settings`);
+    assert.ok(spec.controls.length <= 2, `${id}: at most two settings`);
     for (const control of spec.controls) {
       assert.ok(control.options.length >= 2 && control.options.length <= 5, `${id}: ${control.key} options`);
       assert.ok(control.options.some((o) => o.value === spec.defaults[control.key]), `${id}: ${control.key} default`);
@@ -70,6 +70,7 @@ for (const [id, spec] of Object.entries(films)) {
       }
       endings.add(run.events.map((e) => e.label).join("\n"));
     }
-    assert.ok(endings.size > 1, `${id}: changing a setting changes the run`);
+    // A film without a setting has one run.
+    assert.ok(endings.size > 1 || !spec.controls.length, `${id}: changing a setting changes the run`);
   });
 }

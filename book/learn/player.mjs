@@ -73,7 +73,9 @@ export function playerMarkup(id) {
   return `<section class="player" data-player="${id}" data-bars="${spec.bars.length}" aria-label="${escape(spec.title)}" tabindex="-1">
     <header class="player-head">
       <div class="player-title"><h2>${escape(spec.title)}</h2><p>${escape(spec.subtitle)}</p>
-    <div class="player-settings">${spec.controls
+    ${
+      spec.controls.length
+        ? `<div class="player-settings">${spec.controls
       .map(
         (control) =>
           `<div class="player-setting"><code>${escape(control.label)}</code><div class="player-segmented" role="group" aria-label="${escape(
@@ -87,7 +89,9 @@ export function playerMarkup(id) {
             )
             .join("")}</div></div>`,
       )
-      .join("")}<span class="player-hint">${escape(spec.settingHint || "Change it and the run plays again.")}</span></div></div>
+      .join("")}<span class="player-hint">${escape(spec.settingHint || "Change it and the run plays again.")}</span></div>`
+        : ""
+    }</div>
       <div class="player-count" aria-live="off"><strong data-count-value></strong><span data-count-label></span><small data-count-detail></small></div>
     </header>
     <div class="player-bars">${spec.bars
