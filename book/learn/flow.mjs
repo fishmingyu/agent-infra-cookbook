@@ -752,47 +752,71 @@ const compaction = {
   ],
 };
 
-// A figure with an overview and its detail, as the Sessions figure has: the runtime's parts on the left, and on
-// the right what two of them hold, row by row. One timeline lights the same step in both. OVER gives the overview
-// its places, `over` its parts and lines, and `rowOf` the place of a row in a detail panel.
-const OVER = { loop: [190, 153, 132, 64], model: [190, 29, 132, 64], tools: [20, 153, 132, 64],
-  upper: [360, 153, 132, 64], lower: [360, 357, 132, 88], outside: [20, 371, 132, 60],
-  detailUpper: [552, 78, 468, 182], detailLower: [552, 310, 468, 182] };
-const rowOf = (panel) => (row, show = true) => ({ at: [786, OVER[panel][1] + 50 + row * 36], show });
-const over = {
-  parts: [
-    { id: "model", label: "Model Client", box: OVER.model, kind: "node", as: "client" },
-    { id: "loop", label: "Loop", box: OVER.loop, kind: "node", as: "loop" },
-    { id: "tools", label: "Tools", box: OVER.tools, kind: "node", as: "tools" },
-  ],
-  lanes: [
-    { id: "request", x: 244, from: 153, to: 93, label: "Request", labelAt: [206, 127] },
-    { id: "reply", x: 268, from: 93, to: 153, label: "Response", labelAt: [312, 127] },
-    { id: "execute", y: 173, from: 190, to: 152, label: "Call", labelAt: [171, 163] },
-    { id: "return", y: 197, from: 152, to: 190, label: "Result", labelAt: [171, 215] },
-    { id: "read", y: 173, from: 360, to: 322, label: "Use", labelAt: [341, 163] },
-    { id: "remember", y: 197, from: 322, to: 360, label: "Update", labelAt: [341, 215] },
-    // The dashed guides from the two parts on the right to their detail panels.
-    { d: "M492 153L552 78M492 217L552 260", plain: true },
-    { d: "M492 357L552 310M492 445L552 492", plain: true },
-  ],
-};
 // What a panel with nothing in it says, where its first row will stand.
 const EMPTY = (text) => `<div class="flow-line is-empty">${text}</div>`;
 // A passage as Memory holds it: where it came from, then its text.
 const passage = (source, text) =>
   `<div class="flow-line is-passage"><span class="flow-source">${escape(source)}</span><span>${escape(text)}</span></div>`;
 
-// Retrieval, as examples/49_documents.py does it, drawn as three places side by side: the document, Memory and
-// Context. The same pieces go from one to the next. A paragraph is cut out of the document where it stands,
-// becomes a passage with the lines it came from, and is saved; a search scores every passage against the
-// question; copies of the two best enter the context, and the model's answer names the lines it used.
-const DOC = [
-  { source: "lines 3-4", lines: [[3, "Full-time staff get 20 days"], [4, "of paid leave."]] },
-  { source: "line 6", lines: [[6, "Part-time staff get leave by their hours."]] },
-  { source: "lines 8-9", lines: [[8, "Receipts are due"], [9, "within 30 days."]] },
-  { source: "lines 11-12", lines: [[11, "Staff may work remotely"], [12, "two days a week."]] },
-].map((piece) => ({ ...piece, text: piece.lines.map(([, text]) => text).join(" ") }));
+// Retrieval, as examples/49_documents.py does it, drawn as four places side by side: the document, Memory, the
+// search and Context. The document is real text that the figure shows only as its lines. A paragraph is cut out
+// where it stands and becomes a passage named by the lines it came from, which is saved. A search scores every
+// saved passage against the question; copies of the two best enter the context, and the answer names its lines.
+const HANDBOOK = `Full-time staff get 20 days of paid leave a year.
+The count starts on the first of January.
+New staff earn leave from their first month.
+Ask your manager two weeks before you go.
+A request is answered within three working days.
+Unused days carry over for three months.
+After that the unused days are lost.
+Weekends are not counted as leave.
+Sick days are recorded apart from leave.
+A doctor's note is needed after three sick days.
+Parents receive twelve more weeks after a birth.
+Leave without pay needs a director's approval.
+
+Part-time staff get paid leave by their hours.
+Someone working half the week receives ten days.
+Hours are taken from the signed contract.
+A change in hours applies from the next month.
+Extra hours are paid, not added to leave.
+Shifts are published two weeks ahead.
+Swap a shift with a colleague through the rota.
+A swap needs the team lead's agreement.
+Breaks follow the same rules as full-time work.
+Training is held on your usual work days.
+
+Receipts are due within 30 days of the purchase.
+Send them through the expenses form.
+Each claim names the project it belongs to.
+Travel over 500 dollars needs approval before booking.
+Book trains in standard class.
+Flights are economy under six hours.
+Hotels are covered up to the city rate.
+Meals on a trip are covered up to a daily limit.
+Taxis are covered when no train runs.
+Mileage is refunded per kilometre for a private car.
+Claims are refunded with the next salary.
+A claim without a receipt is refused.
+Gifts to clients need a manager's approval.
+
+Staff may work remotely two days a week.
+Core hours are 10:00 to 15:00 office time.
+Remote days are agreed with the team lead.
+Join the morning call from wherever you are.
+The company lends a laptop and a screen.
+Use the VPN on any network outside the office.
+Keep client files off private devices.
+Working abroad needs approval a month ahead.
+A desk is booked through the office calendar.
+Visitors sign in at the front desk.
+The office closes at 20:00 on weekdays.`;
+// The document cut at its blank lines, each paragraph with the lines it spans.
+const DOC = HANDBOOK.split("\n\n").reduce((pieces, text) => {
+  const first = pieces.length ? pieces.at(-1).last + 2 : 1, lines = text.split("\n");
+  return [...pieces, { first, last: first + lines.length - 1, lines, text, source: `lines ${first}-${first + lines.length - 1}` }];
+}, []);
+export const handbookPassages = DOC.map(({ source, text }) => ({ source, text }));
 const QUESTION = "How many days of paid leave do staff get?";
 const wordsOf = (text) => text.toLowerCase().match(/\w+/g) || [];
 // BM25 as agent/ext/retrieval.py computes it: a word of the question counts for more the fewer passages have it,
@@ -814,37 +838,52 @@ const shared = (text, other) => {
   const terms = new Set(wordsOf(other));
   return escape(text).replace(/\w+/g, (word) => terms.has(word.toLowerCase()) ? `<b class="flow-word">${word}</b>` : word);
 };
-// A piece of text as every place shows it: what it is on a short first line, then its words.
-const piece = (head, text, extra = "") => `<div class="flow-piece">${head}<p>${text}</p>${extra}</div>`;
-const sourceTag = (source) => `<span class="flow-source">${escape(source)}</span>`;
-const passageCard = ({ source, text }, score) => piece(sourceTag(source), shared(text, QUESTION),
-  score === undefined ? "" : `<span class="flow-score"><i style="--w:${Math.round(score / Math.max(...SCORES) * 34)}px"></i><b>${
-    score.toFixed(1)}</b></span>`);
-// A paragraph where it stands in the file, each line under its number.
-const paragraph = ({ lines }) => `<div class="flow-para">${lines.map(([n, text]) =>
-  `<span><i>${n}</i>${escape(text)}</span>`).join("")}</div>`;
+// A text as its lines alone: a bar as long as each line, `perChar` wide for a character, with a mark where a
+// word of the question stands, which a search lights.
+const ASKED = new Set(wordsOf(QUESTION));
+const textLines = (lines, perChar) => `<span class="flow-text">${lines.map((line) =>
+  `<i style="width:${Math.round(line.length * perChar)}px">${[...line.matchAll(/\w+/g)]
+    .filter(([word]) => ASKED.has(word.toLowerCase())).map((match) =>
+      `<b style="left:${Math.round(match.index * perChar)}px;width:${Math.round(match[0].length * perChar)}px"></b>`)
+    .join("")}</i>`).join("")}</span>`;
+// A message in Context or the question the search was given: what it is on a short first line, then its words.
+const piece = (head, text, kind = "") => `<div class="flow-piece${kind ? ` is-${kind}` : ""}">${head}<p>${text}</p></div>`;
 const said3 = (role, text) => piece(chip(role), text);
-// Three columns, a card 250 wide in each, 20 from its column's left edge. Memory has room beside a card for
-// its score.
-const PLACE = { doc: [20, 20, 290, 348], memory: [326, 20, 350, 348], context: [692, 20, 290, 348] };
-const COLUMN = { doc: 165, memory: 471, context: 837 };
-const slotY = (row) => 92 + row * 60;
-const inDoc = (row, show = true) => ({ at: [COLUMN.doc, slotY(row)], show });
-const inStore = (row, show = true) => ({ at: [COLUMN.memory, slotY(row)], show });
-const inRequest = (row, show = true) => ({ at: [COLUMN.context, slotY(row)], show });
-// Where a paragraph stands before the document is cut: the lines of the file, a blank line between paragraphs.
-const WHOLE = [80, 123, 166, 218];
+// A paragraph where it stands in the file: its first and last line numbers beside its lines.
+const paragraph = ({ first, last, lines }) =>
+  `<div class="flow-para"><span class="flow-para-n"><i>${first}</i><i>${last}</i></span>${textLines(lines, 2.5)}</div>`;
+// A passage wherever it goes: the lines it came from and those lines in small. In the search it has its score.
+const passageCard = ({ source, lines }, score) =>
+  `<div class="flow-passage"><span class="flow-source">${escape(source)}</span>${textLines(lines, 1.2)}${
+    score === undefined ? "" : `<span class="flow-score"><i style="--w:${Math.round(score / Math.max(...SCORES) * 34)}px"></i><b>${
+      score.toFixed(1)}</b></span>`}</div>`;
+// Four columns. A paragraph is 5 high for a line and 6 for its own margin, 6 from the next; a passage card, a
+// message and the question are a row each in the column they stand in. Context has two messages, the two
+// passages the search returned and the answer.
+const PLACE = { doc: [20, 20, 196, 336], memory: [228, 20, 190, 336], search: [430, 20, 268, 336], context: [710, 20, 282, 336] };
+const SAID = [84, 142, 200, 254, 312];
+const COLUMN = { doc: 118, memory: 323, search: 526, query: 564, context: 851, sent: 808 };
+const FIRST = 60;
+const BLOCK = DOC.reduce((tops, { lines }) => [...tops, tops.at(-1) + lines.length * 5 + 6 + 6], [FIRST])
+  .slice(0, -1).map((top, index) => top + (DOC[index].lines.length * 5 + 6) / 2);
+const inDoc = (index, show = true) => ({ at: [COLUMN.doc, BLOCK[index]], show });
+const inStore = (row, show = true) => ({ at: [COLUMN.memory, FIRST + 24 + row * 54], show });
+const inSearch = (row, show = true) => ({ at: [COLUMN.search, FIRST + 86 + row * 54], show });
+const inRequest = (row, show = true) => ({ at: [COLUMN.context, SAID[row]], show });
+const sent = (row, show = true) => ({ at: [COLUMN.sent, SAID[row]], show });
 const each = (prefix, change) => Object.fromEntries(DOC.map((_, index) => [`${prefix}${index + 1}`, change(index)]));
 const best = (change) => Object.fromEntries(BEST.map((index, rank) => [`c${rank + 1}`, change(index, rank)]));
+const emptyNote = (text) => `<div class="flow-piece is-note">${text}</div>`;
 const retrieval = {
   title: "Search First, Then Send",
   timeline: true,
   detail: true,
   frameMs: 1800,
-  size: [1002, 388],
+  size: [1012, 376],
   parts: [
     { id: "doc", label: "handbook.md", box: PLACE.doc, kind: "record" },
     { id: "memory", label: "Memory", box: PLACE.memory, kind: "record", as: "memory" },
+    { id: "search", label: "Search", box: PLACE.search, kind: "record", as: "tools" },
     { id: "context", label: "Context", box: PLACE.context, kind: "record", as: "context" },
   ],
   focus: [],
@@ -852,55 +891,65 @@ const retrieval = {
   lanes: [],
   things: {
     ...each("d", (index) => paragraph(DOC[index])),
-    ...each("p", (index) => passageCard(DOC[index], SCORES[index])),
-    // The two passages the search returns, as the copies that enter the context.
+    // A passage as Memory keeps it, the copy the search scores, and the copy of each of the best two that
+    // enters the context.
+    ...each("p", (index) => passageCard(DOC[index])),
+    ...each("s", (index) => passageCard(DOC[index], SCORES[index])),
     ...best((index) => passageCard(DOC[index])),
-    question: said3("user", shared(QUESTION, DOC.map((item) => item.text).join(" "))),
+    question: said3("user", shared(QUESTION, HANDBOOK)),
+    query: piece("", shared(QUESTION, HANDBOOK), "query"),
     call: said3("assistant", "Tool call: search the handbook"),
     answer: said3("assistant", `20 days a year (${escape(DOC[BEST[0]].source)}).`),
-    noMessages: `<div class="flow-piece is-note">No messages yet</div>`,
-    nothingSaved: `<div class="flow-piece is-note">Nothing saved yet</div>`,
+    noMessages: emptyNote("No messages yet"),
+    nothingSaved: emptyNote("Nothing saved yet"),
+    noSearch: emptyNote("No search yet"),
   },
   stages: [
     {
       name: "Cut and save",
       frames: [
         { caption: "A document is one long text.", active: [],
-          ...each("d", (index) => ({ at: [COLUMN.doc, WHOLE[index]], show: true, is: "" })),
-          ...each("p", (index) => ({ ...inDoc(index, false), is: "" })), ...best((index) => inStore(index, false)),
+          ...each("d", (index) => ({ ...inDoc(index), is: "" })),
+          ...each("p", (index) => ({ ...inDoc(index, false), is: "" })),
+          ...each("s", (index) => ({ ...inStore(index, false), is: "" })),
+          ...best((index) => inSearch(index, false)),
           question: { ...inRequest(0, false), is: "" }, call: inRequest(1, false), answer: inRequest(4, false),
-          noMessages: { at: [COLUMN.context, 78], show: true }, nothingSaved: { at: [COLUMN.memory, 78], show: true } },
-        { caption: "It is cut where a paragraph ends.",
-          ...each("d", (index) => ({ ...inDoc(index), is: "is-cut" })) },
-        { caption: "Each piece is a passage, with the lines it came from.",
-          ...each("d", () => ({ is: "is-cut is-faint" })), ...each("p", () => ({ show: true, is: "is-new" })) },
-        { caption: "The passages are saved in Memory.", active: ["memory"], nothingSaved: { show: false },
-          ...each("p", (index) => ({ ...inStore(index), is: "" })) },
+          query: { at: [COLUMN.context, SAID[0]], show: false, is: "" },
+          noMessages: { at: [COLUMN.context, FIRST + 14], show: true },
+          nothingSaved: { at: [COLUMN.memory, FIRST + 14], show: true },
+          noSearch: { at: [COLUMN.query, FIRST + 14], show: true } },
+        { caption: "It is cut where a paragraph ends.", ...each("d", () => ({ is: "is-cut" })) },
+        { caption: "Each piece is saved in Memory as a passage, named by its lines.", active: ["memory"],
+          nothingSaved: { show: false }, ...each("p", (index) => ({ ...inStore(index), is: "is-new" })) },
       ],
     },
     {
       name: "Search",
       frames: [
         { caption: "The user asks a question.", active: ["context"], noMessages: { show: false },
-          question: { show: true, is: "is-new" } },
+          ...each("p", () => ({ is: "" })), question: { show: true, is: "is-new" } },
         { caption: "The model calls the search tool.", active: ["context"], question: { is: "" },
           call: { show: true, is: "is-new" } },
-        { caption: "The search looks for the question’s words in every passage.", active: ["memory", "question"],
-          call: { is: "" }, question: { is: "is-matched" }, ...each("p", () => ({ is: "is-matched" })) },
-        { caption: "BM25 gives each passage a score.", active: ["memory"],
-          ...each("p", () => ({ is: "is-matched is-scored" })) },
-        { caption: "The two with the highest scores are returned.", active: ["memory", ...BEST.map((index) => `p${index + 1}`)],
-          ...each("p", (index) => ({ is: `is-matched is-scored${BEST.includes(index) ? " is-best" : " is-faint"}` })),
-          ...best(() => ({ show: true, is: "is-matched" })) },
-        { caption: "Copies of them enter Context as the tool result.", active: ["context", "c1", "c2"],
-          ...best((_, rank) => ({ ...inRequest(rank + 2), is: "is-new" })) },
+        { caption: "The search is given the question.", active: ["search"], call: { is: "" }, noSearch: { show: false },
+          query: { at: [COLUMN.query, FIRST + 24], show: true, is: "is-new" } },
+        { caption: "It reads every passage in Memory.", active: ["search", "memory"], query: { is: "" },
+          ...each("s", (index) => inSearch(index)) },
+        { caption: "It looks for the question’s words in each one.", active: ["search"],
+          query: { is: "is-matched" }, ...each("s", () => ({ is: "is-matched" })) },
+        { caption: "BM25 gives each passage a score.", active: ["search"],
+          ...each("s", () => ({ is: "is-matched is-scored" })) },
+        { caption: "The two with the highest scores are returned.", active: ["search"],
+          ...each("s", (index) => ({ is: `is-matched is-scored${BEST.includes(index) ? " is-best" : " is-faint"}` })),
+          ...best((index) => ({ ...inSearch(index), is: "is-matched" })) },
+        { caption: "Copies of them enter Context as the tool result.", active: ["context"],
+          ...best((_, rank) => ({ ...sent(rank + 2), is: "is-new" })) },
       ],
     },
     {
       name: "Answer",
       frames: [
         { caption: "The model reads the question and the two passages.", active: ["context", "question", "c1", "c2"],
-          question: { is: "" }, ...best(() => ({ is: "" })) },
+          ...best(() => ({ is: "" })) },
         { caption: "It answers, and names the lines it used.", active: ["context", "c1"],
           answer: { show: true, is: "is-new" } },
         { caption: "The other two passages were never sent.", active: ["memory"], answer: { is: "" } },
@@ -909,31 +958,52 @@ const retrieval = {
   ],
 };
 
-const inContext = rowOf("detailUpper"), inMemory = rowOf("detailLower");
-// The parts and lines the two lessons on saved facts share with the Retrieval figure: a tool writes to Memory.
-const memoryParts = [
-  ...over.parts,
-  { id: "context", label: "Context", box: OVER.upper, kind: "node", as: "context" },
-  { id: "memory", label: "Memory", box: OVER.lower, kind: "store", as: "memory" },
-  { id: "detailContext", label: "Context", box: OVER.detailUpper, kind: "record", as: "context" },
-  { id: "detailMemory", label: "Memory", box: OVER.detailLower, kind: "record", as: "memory" },
-];
-
-// Memory in agent/ext/memory.py: the model saves a fact with a tool, and before every request the saved facts
-// are listed after the system prompt. A new conversation starts with an empty context and still gets the fact.
+// Memory: the model saves a fact with a tool, and when a conversation starts the saved facts are listed after
+// its system prompt, once. A new conversation starts with none of the first one's messages and still has the
+// fact. agent/ext/memory.py lists them before every request instead, which the runtime is to change.
+// The runtime's parts stand small at the left, as a block. At the right is what they hold, large enough to read:
+// the context of each of two conversations, one under the other, and Memory under both. The conversation that
+// is not running is faded, so the change from the first to the second is the whole right side changing.
+// Each part of the overview stands at the height of what it holds: Context between the two conversations, Tools
+// and Memory beside what is saved.
+const FACTS = { model: [20, 64, 124, 44], loop: [20, 247, 124, 44], tools: [20, 468, 124, 44],
+  context: [220, 247, 124, 44], memory: [220, 458, 124, 64],
+  first: [400, 20, 620, 202], second: [400, 236, 620, 202], saved: [400, 452, 620, 82] };
+const factRow = (panel) => (row, show = true) => ({ at: [710, FACTS[panel][1] + 58 + row * 40], show });
+const inFirst = factRow("first"), inSecond = factRow("second"), inSaved = factRow("saved");
+const FIRST_SAID = ["system", "said", "call", "result"];
+const faded = (keys, is = "is-faint") => Object.fromEntries(keys.map((key) => [key, { is }]));
 const facts = {
   title: "A Fact Outlives Its Conversation",
   timeline: true,
   detail: true,
   frameMs: 1800,
-  size: [1040, 508],
-  parts: memoryParts,
+  size: [1040, 554],
+  parts: [
+    { id: "model", label: "Model Client", box: FACTS.model, kind: "node", as: "client" },
+    { id: "loop", label: "Loop", box: FACTS.loop, kind: "node", as: "loop" },
+    { id: "tools", label: "Tools", box: FACTS.tools, kind: "node", as: "tools" },
+    { id: "context", label: "Context", box: FACTS.context, kind: "node", as: "context" },
+    { id: "memory", label: "Memory", box: FACTS.memory, kind: "store", as: "memory" },
+    { id: "detailFirst", label: "Context · Conversation 1", box: FACTS.first, kind: "record", as: "context" },
+    { id: "detailSecond", label: "Context · Conversation 2", box: FACTS.second, kind: "record", as: "context" },
+    { id: "detailMemory", label: "Memory", box: FACTS.saved, kind: "record", as: "memory" },
+  ],
   focus: [],
   gates: [],
   lanes: [
-    ...over.lanes,
-    { id: "save", d: "M74 217V288H402V357", label: "Save", labelAt: [238, 280] },
-    { id: "list", x: 450, from: 357, to: 217, label: "Facts", labelAt: [472, 292] },
+    { id: "request", x: 70, from: 247, to: 108, label: "Request", labelAt: [36, 181] },
+    { id: "reply", x: 94, from: 108, to: 247, label: "Response", labelAt: [132, 181] },
+    { id: "execute", x: 70, from: 291, to: 468, label: "Call", labelAt: [48, 383] },
+    { id: "return", x: 94, from: 468, to: 291, label: "Result", labelAt: [120, 383] },
+    { id: "read", y: 260, from: 220, to: 144, label: "Use", labelAt: [182, 252] },
+    { id: "remember", y: 278, from: 144, to: 220, label: "Update", labelAt: [182, 296] },
+    { id: "save", y: 490, from: 144, to: 220, label: "Save", labelAt: [182, 482] },
+    { id: "list", x: 282, from: 458, to: 291, label: "Facts", labelAt: [306, 378] },
+    // The dashed guides from Context to the conversation it holds now, and from Memory to what it holds.
+    { d: "M344 247L400 20M344 291L400 222", plain: true, of: "guideFirst" },
+    { d: "M344 247L400 236M344 291L400 438", plain: true, of: "guideSecond" },
+    { d: "M344 458L400 452M344 522L400 534", plain: true },
   ],
   things: {
     system: line("system", "You are a helpful assistant."),
@@ -941,64 +1011,69 @@ const facts = {
     call: line("assistant", "Tool call: remember the preference"),
     result: line("tool", "Saved"),
     fact: passage("fact 1", "The user prefers short answers."),
-    // The fact on its way into a request, and as the request lists it.
+    // The second conversation starts from the same system prompt. The fact on its way into a request, and as
+    // the request lists it.
+    system2: line("system", "You are a helpful assistant."),
     copy: passage("fact 1", "The user prefers short answers."),
     listed: line("system", "Saved facts: the user prefers short answers."),
     asked: line("user", "What is a context window?"),
     answer: line("assistant", "The text a model can read at once."),
-    // Which conversation Context holds, beside its name.
-    first: `<span class="flow-tagline">Conversation 1</span>`,
-    second: `<span class="flow-tagline">Conversation 2</span>`,
+    notStarted: EMPTY("Not started yet"),
     nothingSaved: EMPTY("Nothing saved yet"),
   },
   stages: [
     {
       name: "Save a fact",
+      off: ["detailSecond"],
+      hide: ["guideSecond"],
       frames: [
-        { caption: "A conversation starts from the system prompt.", active: ["context", "detailContext"],
-          first: { at: [958, OVER.detailUpper[1] + 14], show: true },
-          second: { at: [958, OVER.detailUpper[1] + 14], show: false },
-          nothingSaved: inMemory(0), system: inContext(0), said: inContext(1, false), call: inContext(2, false), result: inContext(3, false),
-          fact: inMemory(0, false), copy: inMemory(0, false), listed: inContext(1, false), asked: inContext(1, false),
-          answer: inContext(3, false) },
-        { caption: "The user states a preference.", active: ["context", "detailContext"], said: { show: true, is: "is-new" } },
+        { caption: "A conversation starts from the system prompt.", active: ["context", "detailFirst"],
+          notStarted: { ...inSecond(0), is: "is-faint" }, nothingSaved: inSaved(0),
+          system: { ...inFirst(0), is: "" }, said: { ...inFirst(1, false), is: "" }, call: { ...inFirst(2, false), is: "" },
+          result: { ...inFirst(3, false), is: "" }, fact: inSaved(0, false), copy: inSaved(0, false),
+          system2: inSecond(0, false), listed: inSecond(1, false), asked: inSecond(2, false), answer: inSecond(3, false) },
+        { caption: "The user states a preference.", active: ["context", "detailFirst"], said: { show: true, is: "is-new" } },
         { caption: "Loop sends Context to the model.",
-          active: ["context", "read", "loop", "request", "model", "detailContext"], said: { is: "" } },
+          active: ["context", "read", "loop", "request", "model", "detailFirst"], said: { is: "" } },
         { caption: "The model calls a tool to remember it.",
-          active: ["model", "reply", "loop", "remember", "context", "detailContext"], call: { show: true, is: "is-new" } },
+          active: ["model", "reply", "loop", "remember", "context", "detailFirst"], call: { show: true, is: "is-new" } },
         { caption: "Tools saves the fact to Memory.",
           active: ["loop", "execute", "tools", "save", "memory", "detailMemory"], call: { is: "" },
           fact: { show: true, is: "is-new" }, nothingSaved: { show: false } },
         { caption: "The result goes back into Context.",
-          active: ["tools", "return", "loop", "remember", "context", "detailContext"], fact: { is: "" },
+          active: ["tools", "return", "loop", "remember", "context", "detailFirst"], fact: { is: "" },
           result: { show: true, is: "is-new" } },
       ],
     },
     {
       name: "New conversation",
+      off: ["detailFirst"],
+      hide: ["guideFirst"],
       frames: [
         { caption: "A new conversation starts: its Context has none of those messages.",
-          active: ["context", "detailContext"], said: { show: false }, call: { show: false },
-          result: { show: false, is: "" }, first: { show: false }, second: { show: true } },
-        { caption: "Memory still holds the fact.", active: ["memory", "detailMemory", "fact"] },
-        { caption: "The user asks a question.", active: ["context", "detailContext"], asked: { show: true, is: "is-new" } },
+          active: ["context", "detailSecond"], ...faded(FIRST_SAID), notStarted: { show: false },
+          system2: { show: true, is: "is-new" } },
+        { caption: "Memory still holds the fact.", active: ["memory", "detailMemory", "fact"], system2: { is: "" } },
+        { caption: "As the conversation starts, the saved facts are read from Memory.",
+          active: ["memory", "list", "context", "detailMemory", "copy"], copy: { show: true } },
+        { caption: "They are listed after the system prompt, before any message.",
+          active: ["context", "detailSecond", "copy"], copy: inSecond(1) },
+        { active: ["context", "detailSecond"], copy: { show: false }, listed: { show: true, is: "is-new" } },
       ],
     },
     {
-      name: "List the fact",
+      name: "Use the fact",
+      off: ["detailFirst"],
+      hide: ["guideFirst"],
       frames: [
-        { caption: "Before the request, Loop reads the saved facts.",
-          active: ["memory", "list", "context", "detailMemory", "copy"], asked: { ...inContext(2), is: "" },
-          copy: { show: true } },
-        { caption: "They are listed after the system prompt.", active: ["context", "detailContext", "copy"],
-          copy: inContext(1) },
-        { active: ["context", "detailContext"], copy: { show: false }, listed: { show: true, is: "is-new" } },
+        { caption: "The user asks a question.", active: ["context", "detailSecond"], listed: { is: "" },
+          asked: { ...inSecond(2), show: true, is: "is-new" } },
         { caption: "Loop sends Context to the model.",
-          active: ["context", "read", "loop", "request", "model", "detailContext", "listed"], listed: { is: "" } },
+          active: ["context", "read", "loop", "request", "model", "detailSecond", "listed"], asked: { is: "" } },
         { caption: "The model answers briefly.",
-          active: ["model", "reply", "loop", "remember", "context", "detailContext"], answer: { show: true, is: "is-new" } },
-        { caption: "The fact reached a conversation that never mentioned it.", active: ["memory", "detailMemory"],
-          answer: { is: "" } },
+          active: ["model", "reply", "loop", "remember", "context", "detailSecond"], answer: { show: true, is: "is-new" } },
+        { caption: "The fact reached a conversation that never mentioned it.",
+          active: ["memory", "detailMemory", "fact", "listed"], answer: { is: "" } },
       ],
     },
   ],
@@ -1007,8 +1082,12 @@ const facts = {
 // Skills in agent/ext/skills.py, as examples/17_skills.py uses them. A skill is a folder with a file of
 // instructions. The context lists every skill by its name and one line; the model asks for a skill's full text
 // with a tool when it judges a task needs it, and the skills it never asks for stay on disk.
-const SKILLS = { upper: [552, 40, 468, 254], lower: [552, 326, 468, 166] };
-const rowIn = ([, y]) => (row, show = true) => ({ at: [786, y + 50 + row * 36], show });
+// The overview is a small block at the left, each part at the height of what it holds; the two panels take the
+// rest of the width, with rows large enough to read.
+const SKILLS = { model: [20, 30, 124, 44], loop: [20, 140, 124, 44], tools: [20, 378, 124, 44],
+  context: [220, 140, 124, 44], files: [220, 368, 124, 64],
+  upper: [400, 20, 620, 284], lower: [400, 318, 620, 164] };
+const rowIn = ([, y]) => (row, show = true) => ({ at: [710, y + 58 + row * 40], show });
 const inPrompt = rowIn(SKILLS.upper), onDisk = rowIn(SKILLS.lower);
 const skill = (name, does, lines) => `<div class="flow-line is-passage"><span class="flow-source">${name}</span>
   <span>${does}</span><span class="flow-tag"><i class="when-live">${lines} lines</i></span></div>`;
@@ -1017,23 +1096,31 @@ const skills = {
   timeline: true,
   detail: true,
   frameMs: 1800,
-  size: [1040, 508],
+  size: [1040, 502],
   parts: [
-    ...over.parts,
-    { id: "context", label: "Context", box: OVER.upper, kind: "node", as: "context" },
-    { id: "files", label: "File System", box: OVER.lower, kind: "node", outside: true },
+    { id: "model", label: "Model Client", box: SKILLS.model, kind: "node", as: "client" },
+    { id: "loop", label: "Loop", box: SKILLS.loop, kind: "node", as: "loop" },
+    { id: "tools", label: "Tools", box: SKILLS.tools, kind: "node", as: "tools" },
+    { id: "context", label: "Context", box: SKILLS.context, kind: "node", as: "context" },
+    { id: "files", label: "File System", box: SKILLS.files, kind: "node", outside: true },
     { id: "detailContext", label: "Context", box: SKILLS.upper, kind: "record", as: "context" },
     { id: "detailFiles", label: "Skills in File System", box: SKILLS.lower, kind: "record" },
   ],
   focus: [],
   gates: [],
   lanes: [
-    ...over.lanes.filter((lane) => !lane.plain),
-    { d: "M492 153L552 40M492 217L552 294", plain: true },
-    { d: "M492 357L552 326M492 445L552 492", plain: true },
-    { id: "list", x: 450, from: 357, to: 217, label: "Names", labelAt: [476, 292] },
-    { id: "open", d: "M74 217V288H402V357", label: "Read", labelAt: [238, 280] },
-    { id: "text", d: "M426 357V312H98V217", label: "Instructions", labelAt: [262, 330] },
+    { id: "request", x: 70, from: 140, to: 74, label: "Request", labelAt: [36, 111] },
+    { id: "reply", x: 94, from: 74, to: 140, label: "Response", labelAt: [132, 111] },
+    { id: "execute", x: 70, from: 184, to: 378, label: "Call", labelAt: [48, 285] },
+    { id: "return", x: 94, from: 378, to: 184, label: "Result", labelAt: [120, 285] },
+    { id: "read", y: 153, from: 220, to: 144, label: "Use", labelAt: [182, 145] },
+    { id: "remember", y: 171, from: 144, to: 220, label: "Update", labelAt: [182, 189] },
+    { id: "list", x: 282, from: 368, to: 184, label: "Names", labelAt: [308, 280] },
+    { id: "open", y: 391, from: 144, to: 220, label: "Read", labelAt: [182, 383] },
+    { id: "text", y: 409, from: 220, to: 144, label: "Instructions", labelAt: [182, 427] },
+    // The dashed guides from Context and the file system to what each holds.
+    { d: "M344 140L400 20M344 184L400 304", plain: true },
+    { d: "M344 368L400 318M344 432L400 482", plain: true },
   ],
   things: {
     calendar: skill("calendar", "Manage calendar events.", 60),
@@ -1127,7 +1214,7 @@ const discovery = {
   things: {
     ...Object.fromEntries(HELD.map(([name, does]) => [name, toolRow(name, does)])),
     more: EMPTY("91 more tools"),
-    finder: toolRow("find_tools", "Search tools by name and description."),
+    finder: toolRow("find_tools", "Search the other tools."),
     // The three tools a search finds, as the copies the next request offers.
     ...Object.fromEntries(FOUND.map(([name, does]) => [`${name}_offered`, toolRow(name, does)])),
     asked: line("user", "Cancel Thursday’s design review."),

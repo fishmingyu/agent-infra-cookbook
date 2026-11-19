@@ -220,7 +220,18 @@ test("the page locates the schema in a request and keeps both mechanisms indepen
   // No picture in the first section repeats the part the lesson is about: the page's top row names it.
   assert.ok(!markup.includes("sf-exchange") && !markup.includes("lead-figure"));
   assert.ok(!/so-intro-heading[^]*?<\/h2>[^]*?sf-part c-reach/.test(markup.split('data-output-figure="tool"')[0]));
-  for (const text of ["JSON Schema", "fields, types and constraints", "response_format",
+  // The first section is its heading and the line beside it, which says what a schema is and names JSON Schema
+  // as the way one is written; then the request. No paragraph repeats the line, and nothing stops to define JSON,
+  // which the reader has used since lesson 01.
+  const opening = markup.slice(markup.indexOf('id="so-shape-title"'), markup.indexOf('class="so-contract"'));
+  assert.ok(opening.startsWith('id="so-shape-title">Schema</h2>'));
+  assert.ok(/class="so-subtitle">The fields an answer must have and the type of each, written as JSON Schema</.test(opening));
+  assert.equal(opening.split("<p").length - 1, 1, "the line beside the heading is the only sentence before the request");
+  assert.ok(!/JSON is|JSON stands/i.test(markup));
+  // It gives no example before the request has shown the report: `total` and "125" come under the request.
+  assert.ok(!/total|125/.test(opening.replace(/<[^>]+>/g, "")));
+  assert.ok(markup.indexOf("is a string where the schema asks for a number") > markup.indexOf('class="so-example"'));
+  for (const text of ["JSON Schema", "the type of each", "response_format",
     "message.content", "before sampling", "outside the harness", "input_schema",
     "Assistant tool call", "StructuredOutput", "In this cookbook", "source data"])
     assert.ok(markup.includes(text), text);

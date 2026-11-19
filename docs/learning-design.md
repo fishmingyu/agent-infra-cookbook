@@ -56,6 +56,20 @@ name everything it needs, as Hooks does. It opens with one or two still sections
 that say what the reader already has, what is missing, and the new word, with a
 still picture of the thing where a picture adds something: a request against
 its window, a skill's file. A section whose sentence says it all has no figure.
+A still picture may let the reader choose what it shows, where it shows one of
+several like things: the Skills section draws three skill files in a tree, each
+a choice, and the file opened shows beside it, with all three laid on one
+another so that opening one moves nothing. Beside it stands a request as its
+messages: the three lines the system prompt is given, one for each skill, with
+the open file's line ringed. A row of "…" stands for what is not drawn, in the
+tree and in each message; a note on how many lines a file has left is set in
+the sans, without a line's ground.
+The MCP lesson's opening picture is two moments with the same parts in the
+same places: before a run the MCP Client asks the server for its tools and
+adds them to Tools, and the Loop is not drawn, since it has no part in it;
+during a run a call goes from the Loop to Tools, to the MCP Client and to the
+server. It shows where a server's tool comes from, which a picture of the
+call alone would leave to look like any function that sends a request.
 A lesson that adds a part to the runtime draws it once among the parts it
 talks to, with their marks and class colours: the Model Client beside the model
 in the first lesson, where a box named request rides one arrow there and a box
@@ -129,7 +143,7 @@ the controls; the reading panel explains the current event and its key point.
 
 Twelve lessons have a flow figure instead of a film:
 Structured output, Sessions, Branches, Context compaction, Retrieval, Saved facts, Hooks, Skills, Tool
-search, MCP client, Approval & sandbox and Permissions. Updates & expiry has a time axis the reader moves. Each is about where a part stands and what it does to what
+search, Model Context Protocol, Approval & sandbox and Permissions. Updates & expiry has a time axis the reader moves. Each is about where a part stands and what it does to what
 passes it, which a list of events shows poorly. A flow figure has no setting to
 choose and no bars; it names parts, shows payloads, and carries no code and no
 sentences. A figure whose stages follow one another plays on one timeline from
@@ -137,12 +151,15 @@ its first stage to its last, with the stages marked on the track. A figure
 whose stages stand side by side has a tab for each, and a tab plays alone.
 Either way one line beside the title says what is happening at each step.
 
-The Retrieval figure is three places side by side: the document, Memory and
-Context. A paragraph is cut out of the document where it stands, becomes a
-passage with the lines it came from, and moves to Memory. A search lights the
-words the question shares with each passage and gives each a BM25 score,
-computed in the page by the runtime's own formula. Copies of the two best move
-into Context, and the answer names the lines it used. The figure has no lines
+The Retrieval figure is four places side by side: the document, Memory, the
+search and Context. The document is a real handbook of some fifty lines, drawn
+as its lines and never as its words, since a passage of ten lines or more is
+what a reader will meet and its wording is beside the point. A paragraph is cut
+out where it stands and saved in Memory as a passage named by the lines it came
+from. The search has a column of its own: it is given the question, reads the
+saved passages, marks where the question's words stand in each and gives each
+a BM25 score, computed in the page by the runtime's own formula. Copies of the
+two best move into Context, and the answer names the lines it used. The figure has no lines
 and no overview of the runtime.
 
 The MCP figure shows the server's tools as labels that travel: from the server
@@ -162,7 +179,12 @@ call that reads a web page passes, the page's text comes back to the loop, and
 the call that does what the page asks stops at the check; a call inside the
 permissions then passes it.
 
-Structured output introduces JSON Schema by showing the request directly.
+Structured output opens on a heading, Schema, and the line beside it: the
+fields an answer must have and the type of each, written as JSON Schema. No
+paragraph repeats that line and nothing defines JSON, which the reader has
+used since the first lesson. No example comes before the request has shown
+the report; the wrong type, `"total": "125"`, is a note under it. The request
+shows the schema directly.
 Compact, muted request context surrounds a larger, highlighted `schema` block;
 the corresponding JSON answer sits beside it. There is no separate user-message
 row, field table or full-request disclosure. Two independent figures follow,
@@ -271,8 +293,14 @@ row by row, with one timeline lighting the same step in both. Retrieval saves a
 handbook as four passages; the search a question starts returns two of them, the
 two enter Context as one tool result, and the other two are never sent. Saved
 facts saves one fact through a tool, starts a new conversation whose Context has
-none of the first one's messages, and lists the fact after the system prompt
-before the request goes out. Updates & expiry adds a second save under the key
+none of the first one's messages, and lists the fact after the system prompt as
+that conversation starts, once, before the user has asked anything. The runtime
+lists the facts before every request instead; the figure shows the form the
+runtime is to take. In Saved facts and Skills the overview is small, a
+block of parts at the left, and what they hold is large, in rows of reading size,
+which the Sessions figure has too. In Saved facts each conversation has a Context
+panel of its own, one under the other, over Memory. The conversation that is not running is faded,
+so the start of the second is the whole right side changing. Updates & expiry adds a second save under the key
 of the first, which is marked replaced; a search returns the newer save, and
 once that has expired it finds nothing, and the older save does not come back;
 that figure has since given way to the time axis described above.
@@ -446,7 +474,7 @@ reader could not place before the lesson and would take for the whole of it.
 | Updates & expiry | A search reads the latest row of a key; expiry and deletion revive nothing older |
 | Retrieval | A search returns the passages a question needs, each with its source |
 | Skills | Discover relevant context on demand, then intersect it with current authority |
-| MCP client | Discovery, registry refresh and per-request selection are separate |
+| Model Context Protocol | Discovery, registry refresh and per-request selection are separate |
 | Plans & verification | Verification releases dependencies; a revision invalidates only the affected subgraph |
 | Programmatic tools | Orchestration and data reduction move into bounded code that keeps tool policy |
 | Async tools | Resource overlap, batch barriers and result-delivery boundaries differ |

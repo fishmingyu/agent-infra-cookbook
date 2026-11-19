@@ -23,6 +23,16 @@ test("the tool walkthrough keeps a proposed call separate from its correlated ex
   for (const name of ["read_file", "add", "web_search"]) assert.equal(text(states[0]).split(name).length - 1 >= 2, true, name);
   assert.match(text(states[0]), /Read the text of a local file\.[\s\S]*path: string/);
   assert.ok(!/def |import |ToolRegistry|kept by|sent to the model/.test(text(states[0])));
+  // A tool's name, what it is for and its parameters each sit in a box of one colour, on all three cards and
+  // around the lines of the definition that say the same thing: one line, one line, and the whole parameters block.
+  const boxes = (tone) => [...states[0].panes.matchAll(new RegExp(`class="([^"]*tw-part ${tone}[^"]*)"`, "g"))].map((m) => m[1]);
+  for (const tone of ["is-name", "is-does", "is-takes"]) assert.equal(boxes(tone).filter((c) => !c.includes("tw-code-line")).length, 3, tone);
+  const lines = (tone) => boxes(tone).filter((c) => c.includes("tw-code-line"));
+  assert.deepEqual(["is-name", "is-does", "is-takes"].map((tone) => lines(tone).length), [1, 1, 5]);
+  for (const tone of ["is-name", "is-does", "is-takes"]) {
+    assert.ok(lines(tone)[0].includes("is-first") && lines(tone).at(-1).includes("is-last"), tone);
+  }
+  assert.ok(!states[1].panes.includes("tw-part"), "only the stage that sets the card beside the definition boxes them");
   assert.match(text(states[1]), /"system"/);
   assert.match(text(states[1]), /"user"/);
   assert.match(text(states[2]), /"call_1"/);

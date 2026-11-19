@@ -322,8 +322,8 @@ export function requestParts() {
 export function structuredOutputMarkup() {
   return `<div class="so-lesson">
     <section class="so-intro" aria-labelledby="so-shape-title">
-      <div class="so-intro-heading"><h2 id="so-shape-title">JSON Schema</h2>
-        <p class="so-subtitle">Defines the answer's fields, types and constraints</p></div>
+      <div class="so-intro-heading"><h2 id="so-shape-title">Schema</h2>
+        <p class="so-subtitle">The fields an answer must have and the type of each, written as JSON Schema</p></div>
       <div class="so-contract"><div class="so-request-source"><h3>Request</h3>
         <div class="so-request-code" aria-label="Request JSON with the output schema highlighted">
           <pre class="so-request-context"><code>${highlightJSON(requestParts().before)}</code></pre>
@@ -332,8 +332,8 @@ export function structuredOutputMarkup() {
         </div></div><span class="so-arrow" aria-hidden="true">${arrow}</span>
         <div class="so-example"><h3>Response · Answer</h3><span>JSON in <code>message.content</code></span>
           <pre><code>${json(REPORT)}</code></pre></div></div>
-      <aside class="so-note" role="note"><p>Valid JSON can still violate the schema:
-        <code>"125"</code> is a string; <code>125</code> is a number.</p></aside>
+      <aside class="so-note" role="note"><p>Valid JSON can still be the wrong shape:
+        <code>"total": "125"</code> is a string where the schema asks for a number.</p></aside>
     </section>
     <section class="so-section" aria-labelledby="so-decoding-title">
       <div class="so-intro-heading"><h2 id="so-decoding-title">Constrained decoding</h2>

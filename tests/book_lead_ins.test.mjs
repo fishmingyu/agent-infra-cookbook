@@ -88,12 +88,40 @@ test("a lesson defines the words its figure uses before the figure", () => {
   assert.ok(!unrelated.figure.includes("refused") && !unrelated.figure.includes("is-window"));
   assert.equal(unrelated.figure.split("sf-bar is-open").length - 1, 2);
   // An abbreviation is spelled out where it first appears.
-  assert.ok(leadSections("mcp")[0].title === "Model Context Protocol" && said("mcp").includes("MCP server"));
+  // The lesson's own title is the full name and the line beside it gives the letters, so the first section needs
+  // no heading: it says what MCP is, and the picture of the parts follows.
+  assert.ok(lesson("mcp").title === "Model Context Protocol" && lesson("mcp").summary.startsWith("MCP: "));
+  assert.ok(!leadSections("mcp")[0].title && leadSections("mcp")[0].text.startsWith("**MCP** is a protocol"));
+  assert.ok(/<section class="lead-section"><p class="lead-text"><strong>MCP<\/strong> is a protocol/.test(leadIn("mcp", "before")));
+  assert.ok(said("mcp").includes("MCP server") && leadSections("mcp")[0].figure.includes("MCP Server"));
+  // The picture is two moments. Before a run the MCP Client lists the server's tools and adds them to Tools, and
+  // the Loop has no part in it; during a run a call reaches the server through Tools and the MCP Client.
+  const [listing, calling] = leadSections("mcp")[0].figure.split('<div class="sf-side">').slice(1);
+  assert.ok(listing.includes("<h4>Before a run</h4>") && calling.includes("<h4>During a run</h4>"));
+  assert.ok(listing.includes(">tool list<") && listing.includes(">as tools<") && !listing.includes("</svg>Loop</span>"));
+  assert.ok(calling.includes("</svg>Loop</span>") && calling.includes(">tool call<") && calling.includes(">over MCP<"));
+  for (const picture of [listing, calling])
+    for (const part of ["Tools", "MCP Client"]) assert.ok(picture.includes(`</svg>${part}</span>`), part);
   // One word for one thing: the sandbox is never also "isolation".
   assert.ok(leadIn("safety", "before").includes("<strong>sandbox</strong>"));
   assert.ok(!/isolation/i.test(said("safety") + lesson("safety").takeaway));
   assert.ok(leadIn("capabilities", "before").includes("<strong>prompt injection</strong>"));
   assert.ok(said("request").includes("Model Client") && leadIn("request", "before").includes("part-mark"));
+  // The Skills section lets the reader open each of its three files: a choice in the tree for each, a file for
+  // each laid in one place, and a line for each in the request, inside the system message that is given them.
+  const skills = leadIn("skills", "before");
+  assert.equal(skills.split('<input type="radio" name="sf-pick"').length - 1, 3);
+  assert.equal(skills.split(" checked").length - 1, 1);
+  for (const [pick, name] of ["calendar", "expenses", "travel"].entries()) {
+    assert.ok(skills.includes(`aria-label="Open ${name}/SKILL.md"`), name);
+    assert.ok(new RegExp(`<div data-pick="${pick}"><div class="sf-doc"><h4>${name}/SKILL.md</h4>`).test(skills), name);
+    assert.ok(new RegExp(`class="sf-row is-listed" data-pick="${pick}"><span class="sf-name">${name}<`).test(skills), name);
+  }
+  // What is not drawn is an ellipsis: more skills in the tree, the rest of each message in the request. The note
+  // on a file's remaining lines is not one of its lines.
+  assert.ok(skills.includes('class="is-more" style="--depth:1">…<') && skills.split("<span>…</span>").length - 1 === 2);
+  assert.equal(skills.split('class="is-more">… ').length - 1, 3);
+  assert.ok(/class="sf-group"><div class="sf-row"><span class="player-chip actor-runtime">system</.test(skills));
   // Hooks has no still section. Its page opens on its idea, the paragraph that says what a hook is, and the line
   // beside its title says what a hook is for, so the two do not say one thing twice.
   assert.ok(!hasLeadIn("hooks") && lesson("hooks").opens === "idea");

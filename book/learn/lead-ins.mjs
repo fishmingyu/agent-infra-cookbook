@@ -70,10 +70,19 @@ const ICON = {
   folder: "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z",
   file: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM14 2v4a2 2 0 0 0 2 2h4",
 };
+// A row of a tree is [depth, kind, name, tone]. A file given `pick` in place of a tone is a choice: the reader opens
+// it, and whatever beside the tree is marked with the same number shows. A row of kind "more" stands for what is
+// not drawn.
+const treeIcon = (kind) => `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"
+      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[kind]}"/></svg>`;
 const tree = (title, ...items) => `<div class="sf-tree">${title ? `<h4>${escape(title)}</h4>` : ""}${
-  items.map(([depth, kind, name, tone = ""]) => `<span${tone ? ` class="is-${tone}"` : ""} style="--depth:${depth}">
-    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75"
-      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[kind]}"/></svg>${escape(name)}</span>`).join("")}</div>`;
+  items.map(([depth, kind, name, tone = ""]) => kind === "more"
+    ? `<span class="is-more" style="--depth:${depth}">…</span>`
+    : typeof tone === "object"
+      ? `<label style="--depth:${depth}"><input type="radio" name="sf-pick" value="${tone.pick}"${
+        tone.pick ? "" : " checked"} aria-label="${escape(tone.label)}">${treeIcon(kind)}${escape(name)}</label>`
+      : `<span${tone ? ` class="is-${tone}"` : ""} style="--depth:${depth}">
+    ${treeIcon(kind)}${escape(name)}</span>`).join("")}</div>`;
 // Parts stood in rows and columns, so a picture of a few parts is a block and not a line. A part is
 // [column, row, markup]; a link joins two parts that are neighbours in a row or a column, with a name for what
 // goes `there` and, if something comes `back`, a name for that. `gap` is the room between columns, as wide as the
@@ -147,6 +156,14 @@ const sides = (...items) => `<div class="sf-sides">${items.map(([title, body]) =
 const doc = (name, ...lines) => `<div class="sf-doc"><h4>${escape(name)}</h4>${lines.map((line) =>
   typeof line === "string" ? `<span>${escape(line)}</span>`
     : `<span class="is-${line[1]}">${escape(line[0])}</span>`).join("")}</div>`;
+// The three skills of the lesson: a name, the one line a request lists, the first of its instructions, and how
+// many more lines the file has.
+const SKILL_FILES = [
+  ["calendar", "Manage calendar events.", ["Search for the event before you change it.",
+    "Cancel one event; never a whole series."], 58],
+  ["expenses", "File an expense report.", ["Ask for the receipt before you file.", "File one report for each trip."], 43],
+  ["travel", "Book and change trips.", ["Check the calendar before you book.", "Ask before you cancel a booking."], 78],
+];
 // A table that sets two or more things side by side: the first row names them.
 const table = (head, ...body) => `<table class="sf-table"><thead><tr>${head.map((cell) =>
   `<th>${escape(cell)}</th>`).join("")}</tr></thead><tbody>${body.map(([name, ...cells]) =>
@@ -266,7 +283,7 @@ const LEAD = {
         figure: table(["", "Session", "Memory"],
           ["Holds", "every message of one conversation", "a few facts someone chose to keep"],
           ["Lasts", "as long as that conversation", "until a fact is removed"],
-          ["Reaches a request", "as its messages", "listed after the system prompt"]),
+          ["Enters Context", "message by message", "listed after the system prompt, when a conversation starts"]),
       },
     ],
     after: [
@@ -302,15 +319,20 @@ const LEAD = {
       {
         title: "Skill",
         sub: "A folder with one file of instructions",
-        text: "The file opens with the skill’s **name** and **one line** on what it is for.",
+        text: "The file opens with the skill’s **name** and **one line** on what it is for. Open each file to see.",
         figure: `<div class="sf-compare has-tree">
-          ${tree("Three skills", [0, "folder", "skills"], [1, "folder", "calendar"], [2, "file", "SKILL.md", "open"],
-            [1, "folder", "expenses"], [2, "file", "SKILL.md"], [1, "folder", "travel"], [2, "file", "SKILL.md"])}
-          ${doc("calendar/SKILL.md", ["name: calendar", "listed"], ["description: Manage calendar events.", "listed"],
-            "", ["Search for the event before you change it.", "body"], ["Cancel one event; never a whole series.", "body"],
-            ["… 58 more lines", "body"])}
+          ${tree("Skills", [0, "folder", "skills"], ...SKILL_FILES.flatMap(([name], pick) => [[1, "folder", name],
+            [2, "file", "SKILL.md", { pick, label: `Open ${name}/SKILL.md` }]]), [1, "more"])}
+          <div class="sf-stack">${SKILL_FILES.map(([name, does, lines, more], pick) => `<div data-pick="${pick}">${
+            doc(`${name}/SKILL.md`, [`name: ${name}`, "listed"], [`description: ${does}`, "listed"], "",
+              ...lines.map((line) => [line, "body"]), [`… ${more} more lines`, "more"])}</div>`).join("")}</div>
           ${arrow("listed as")}
-          ${rows("In every request", entry("calendar", "Manage calendar events."))}
+          <div class="sf-list sf-request"><h4>In every request</h4>
+            <div class="sf-group">${row("system", "…")}${SKILL_FILES.map(([name, does], pick) =>
+              `<div class="sf-row is-listed" data-pick="${pick}"><span class="sf-name">${escape(name)}</span><span>${
+                escape(does)}</span></div>`).join("")}</div>
+            ${row("user", "…")}
+          </div>
         </div>
         ${legend(["listed", "listed in every request"], ["body", "read only when the model asks"])}`,
       },
@@ -351,13 +373,17 @@ const LEAD = {
   mcp: {
     before: [
       {
-        title: "Model Context Protocol",
-        sub: "MCP: one way for any agent to use a tool that lives elsewhere",
-        text: "A tool can also live in **another program**, an **MCP server**. The **MCP Client** passes calls on to it.",
+        // The lesson's title and the line beside it have already named MCP, so the section has no heading.
+        bare: "Before a run the MCP Client lists a server’s tools and adds them to Tools. During a run a call goes from Tools through the MCP Client to the server",
+        wordsFirst: true,
+        text: "**MCP** is a protocol by which any program, an **MCP server**, offers its tools to any agent. The **MCP Client** lists them, adds them to Tools and passes each call on.",
+        // Two moments, the same parts in the same places. The Loop has no part in the first: the MCP Client asks
+        // the server for its tools and puts them in Tools, each as a tool that passes its call back to the client.
         figure: sides(
-          ["A local tool", map([[0, 0, part("loop", "Loop")], [0, 1, part("tools", "Tools")]],
-            [{ from: [0, 0], to: [0, 1], there: "tool call" }])],
-          ["An MCP tool", map([[0, 0, part("loop", "Loop")], [0, 1, part("tools", "Tools")],
+          ["Before a run", map([[0, 1, part("tools", "Tools")], [1, 1, part("mcp", "MCP Client")],
+            [1, 0, outside("MCP Server")]],
+            [{ from: [1, 0], to: [1, 1], there: "tool list", side: "left" }, { from: [1, 1], to: [0, 1], there: "as tools" }])],
+          ["During a run", map([[0, 0, part("loop", "Loop")], [0, 1, part("tools", "Tools")],
             [1, 1, part("mcp", "MCP Client")], [1, 0, outside("MCP Server")]],
             [{ from: [0, 0], to: [0, 1], there: "tool call" }, { from: [0, 1], to: [1, 1] },
               { from: [1, 1], to: [1, 0], there: "over MCP", side: "left" }])]),
@@ -461,11 +487,15 @@ const LEAD = {
   },
 };
 
-const section = ({ title, sub, text, figure, note, figureFirst, bare }) => {
-  // A section that is its picture alone has no heading: `bare` is what the picture shows, for a reader who
-  // cannot see it.
-  if (bare) return `<section class="lead-section is-figure-first"><div class="lead-figure" role="img" aria-label="${
-    escape(bare)}">${figure}</div>${text ? `<p class="lead-text">${emphasis(text)}</p>` : ""}</section>`;
+const section = ({ title, sub, text, figure, note, figureFirst, bare, wordsFirst }) => {
+  // A section with no heading, where the lesson's title already says what it is about: `bare` is what the picture
+  // shows, for a reader who cannot see it. Its sentence follows the picture, or leads to it when `wordsFirst`.
+  if (bare) {
+    const [picture, words] = [`<div class="lead-figure" role="img" aria-label="${escape(bare)}">${figure}</div>`,
+      text ? `<p class="lead-text">${emphasis(text)}</p>` : ""];
+    return wordsFirst ? `<section class="lead-section">${words}${picture}</section>`
+      : `<section class="lead-section is-figure-first">${picture}${words}</section>`;
+  }
   const picture = figure ? `<div class="lead-figure" role="img" aria-label="${escape(title)}">${figure}</div>` : "";
   const words = text ? `<p class="lead-text">${emphasis(text)}</p>` : "";
   return `<section class="lead-section${figureFirst ? " is-figure-first" : ""}">

@@ -61,7 +61,7 @@ These reflections are ungraded and have no side effects.
 
 ## Recommended first pass
 
-Talk to an LLM → Message history → System prompt → Tools & execution → The agent loop → Sessions → Context compaction → Hooks → Skills → MCP client → Approval & sandbox → Permissions → Subagents → Plans & verification → Evaluation → Outcomes.
+Talk to an LLM → Message history → System prompt → Tools & execution → The agent loop → Sessions → Context compaction → Hooks → Skills → Model Context Protocol → Approval & sandbox → Permissions → Subagents → Plans & verification → Evaluation → Outcomes.
 
 Message history and System prompt form the two parts of Messages. Their films show what the application keeps
 and what each request sends. Tools follows four stages: define the handler and schema, send the descriptions,
@@ -102,7 +102,7 @@ appear once; this table links each learning question to its owning guide.
 | 12. Hooks | Core | [Phase 6 · Context engineering](phase6-context-engineering.md) |
 | 13-a. Skills | Core | [Phase 9 · Skills and discovery](phase9-skills.md) |
 | 13-b. Tool search | Deep dive | [Phase 9 · Skills and discovery](phase9-skills.md) |
-| 14. MCP client | Core | [Phase 5 · MCP client](phase5-mcp.md) |
+| 14. Model Context Protocol | Core | [Phase 5 · MCP client](phase5-mcp.md) |
 | 15. Approval & sandbox | Core | [Phase 5 · Sandbox and safety](phase5-safety.md) |
 | 16. Permissions | Core | [Phase 15 · Injection and authority](phase15-capabilities.md) |
 | 17. Subagents | Core | [Phase 5 · Subagents](phase5-subagents.md) |

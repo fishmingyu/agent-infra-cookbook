@@ -1261,7 +1261,7 @@
         "intro": "Remember a preference, then start a new conversation with and without memory. This sandbox keeps its sample facts in this browser tab; it does not write to the Python runtime.",
         "action": "Open conversation"
       },
-      "takeaway": "A session remembers **one conversation**. **Memory** carries the facts you chose into every later one, **listed in every request**.",
+      "takeaway": "A session remembers **one conversation**. **Memory** carries the facts you chose into every later one, **listed as it starts**.",
       "concepts": [],
       "code": "memory = Memory(\"memory.json\")\n# memory.hook() lists the saved facts in each request.\nagent = Agent(tools=memory.tools(), hooks=[memory.hook()])\nagent.run(\"I prefer short answers.\")",
       "source": "agent/ext/memory.py",
@@ -1702,9 +1702,9 @@
     {
       "id": "mcp",
       "group": "extensions",
-      "title": "MCP client",
-      "short": "MCP client",
-      "summary": "Use tools that live on other servers, through one protocol.",
+      "title": "Model Context Protocol",
+      "short": "MCP",
+      "summary": "MCP: one protocol for using tools that live in other programs.",
       "minutes": 7,
       "scenario": "An MCP server advertises echo and write_file. Later it announces a new weather tool. Your agent still sends its old registry snapshot. The host catalog has 100 tools. Compare preloading their schemas with keeping echo resident and finding weather on demand.",
       "predict": {

@@ -211,7 +211,8 @@ in the configuration column. Status uses text as well as semantic colour.
 - **Films:** a lesson's run, played event by event in one box. See "Films" below.
 - **Walkthroughs and flow figures:** a few numbered stages in one outlined panel, and no setting to choose. The
   Tools walkthrough shows two panes per stage, with Previous, Play and Next under them. Its first stage shows no
-  code: Tools with a card for each tool (its name, what it is for, its parameters) over the actual functions, each
+  code: Tools with a card for each tool (its name, what it is for, its parameters, each in a box of its own colour,
+  the same box that surrounds the lines of the definition beside it that say it) over the actual functions, each
   a Python mark and a name under the card it is registered as, beside the definition of one. A stage with no line
   over or under its panes gives that room to the panes, so the controls stay where they are. A flow figure whose
   stages follow one another plays on the shared timeline: Play runs every stage to the end, the stages are numbered

@@ -31,13 +31,28 @@ const messages = [
 const matched = (text) => text.replace(/\b(?:read_file|notes\.txt|call_1)\b/g, '<mark class="tw-match">$&</mark>');
 const highlighted = (text, python = false) => (python ? highlightPython : highlightJSON)(text, matched);
 
-const code = (text, python = false, focus = []) => `<pre class="${python ? "tw-python" : "tw-json"}"><code>${
-  text.split("\n").map((line, index) => `<span class="tw-code-line${focus.includes(index) ? " tw-focus-line" : ""}">${
-    highlighted(line, python) || " "}</span>`).join("\n")}</code></pre>`;
-const json = (value) => code(JSON.stringify(value, null, 2)
+// `boxes` puts a line in a box of its part's colour: the line's number to the classes it takes.
+const code = (text, python = false, focus = [], boxes = () => ({})) => {
+  const lines = text.split("\n"), boxed = boxes(lines);
+  return `<pre class="${python ? "tw-python" : "tw-json"}"><code>${lines.map((line, index) =>
+    `<span class="tw-code-line${focus.includes(index) ? " tw-focus-line" : ""}${boxed[index] ? ` ${boxed[index]}` : ""}">${
+      highlighted(line, python) || " "}</span>`).join("\n")}</code></pre>`;
+};
+const json = (value, boxes) => code(JSON.stringify(value, null, 2)
   .replace(/\{\n\s+"path": \{\n\s+"type": "string"\n\s+\}\n\s+\}/g,
     '{ "path": { "type": "string" } }')
-  .replace(/\[\n\s+"path"\n\s+\]/g, '["path"]'));
+  .replace(/\[\n\s+"path"\n\s+\]/g, '["path"]'), false, [], boxes);
+// The three things Tools holds for a tool, each in a colour of its own, on a tool's card and in its definition: a
+// box on the card and the same box around the lines of the definition that say it.
+const PARTS = [["name", "is-name"], ["description", "is-does"], ["parameters", "is-takes"]];
+const definitionBoxes = (lines) => Object.fromEntries(PARTS.flatMap(([key, tone]) => {
+  const first = lines.findIndex((line) => line.trimStart().startsWith(`"${key}":`));
+  const indent = lines[first].match(/^ */)[0];
+  // A value that opens a brace runs to the line that closes it at the same depth.
+  const last = /\{$/.test(lines[first]) ? lines.findIndex((line, at) => at > first && line.startsWith(`${indent}}`)) : first;
+  return lines.slice(first, last + 1).map((_, at) => [first + at,
+    `tw-part ${tone}${at === 0 ? " is-first" : ""}${first + at === last ? " is-last" : ""}`]);
+}));
 const pane = (title, content, actor = "runtime") =>
   `<section class="tw-pane"><h4><span class="tw-dot tw-dot-${actor}" aria-hidden="true"></span>${title}</h4>${content}</section>`;
 const arrow = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 8h10m-4-4 4 4-4 4"/></svg>';
@@ -55,8 +70,8 @@ const more = '<span class="tw-more" aria-label="and more">…</span>';
 // it is registered as. The cards arrive one after another.
 const registered = () => `<section class="tw-pane"><div class="tw-blocks">
   <div class="tw-block is-tools"><h5>${partMark("tools", 14)}Tools</h5><div class="tw-cards">${
-    TOOLS.map(([name, does, takes], i) => `<div class="tw-card" style="--i:${i}"><code class="tw-card-name">${matched(name)}</code>
-      <p>${escape(does)}</p><code class="tw-card-takes">${takes.split(", ").map((one) => `<span>${escape(one)}</span>`).join("")}</code></div>`).join("")}${more}</div></div>
+    TOOLS.map(([name, does, takes], i) => `<div class="tw-card" style="--i:${i}"><code class="tw-card-name tw-part is-name">${matched(name)}</code>
+      <p class="tw-part is-does">${escape(does)}</p><code class="tw-card-takes tw-part is-takes">${takes.split(", ").map((one) => `<span>${escape(one)}</span>`).join("")}</code></div>`).join("")}${more}</div></div>
   <div class="tw-ups">${TOOLS.map(() => `<span>${up}</span>`).join("")}<span></span></div>
   <div class="tw-block"><h5>The actual functions</h5><div class="tw-cards">${
     TOOLS.map(([name]) => `<span class="tw-fn">${PYTHON}<code>${matched(name)}</code></span>`).join("")}${more}</div></div>
@@ -66,7 +81,7 @@ const stages = [
     // The two panes say it: the functions and what Tools holds for them, and the definition of one. No line over
     // or under them.
     name: "Define the tool", title: "", note: "",
-    panes: () => registered() + pane("Tool definition", json(definition), "model"),
+    panes: () => registered() + pane("Tool definition", json(definition, definitionBoxes), "model"),
   },
   {
     name: "Send the request", title: "The request carries **messages** and the available **tools**.",

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { bm25, flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
+import { bm25, flowMarkup, flowStages, flowState, handbookPassages } from "../book/learn/flow.mjs";
 import { DAYS, KEYS, searchAt, timeAxisMarkup } from "../book/learn/time-axis.mjs";
 
 // Every frame of a figure, in order, as the timeline plays them.
@@ -23,58 +23,97 @@ test("figures with an overview and detail name the runtime's parts as the home m
   }
 });
 
-test("the retrieval figure cuts a document into passages, scores them by BM25 and sends the two best", () => {
+test("the retrieval figure cuts a document into passages, scores them in the search and sends the two best", () => {
   const run = frames("retrieval");
   const figure = flowMarkup("retrieval");
   assert.deepEqual(flowStages("retrieval").map((stage) => stage.name), ["Cut and save", "Search", "Answer"]);
-  // Three places side by side and nothing else: no overview of the runtime, no line, no arrow.
-  for (const name of ["handbook.md", "Memory", "Context"]) assert.ok(figure.includes(name), name);
+  // Four places side by side and nothing else: no overview of the runtime, no line, no arrow. The search has a
+  // place of its own, between what is saved and what is sent.
+  const places = ["handbook.md", "Memory", "Search", "Context"].map((name) => figure.indexOf(`${name}</`));
+  assert.ok(places.every((at) => at > 0) && places.every((at, index) => !index || at > places[index - 1]));
   assert.ok(!figure.includes("data-edge") && !figure.includes(">Loop<") && !figure.includes("flow-wire-name"));
-  // The document is cut where it stands: every paragraph is there from the first frame, and a passage appears
-  // on its paragraph before it moves to Memory.
+  // The document is shown as its lines and never as its words: a passage is ten lines or more, named by the lines
+  // it came from, and no sentence of the handbook is in the figure.
+  assert.deepEqual(handbookPassages.map(({ source }) => source), ["lines 1-12", "lines 14-23", "lines 25-37", "lines 39-49"]);
+  for (const { source, text } of handbookPassages) {
+    assert.ok(text.split("\n").length >= 10 && figure.includes(`>${source}<`), source);
+    assert.ok(!figure.includes(text.split("\n")[0]), source);
+  }
+  assert.equal(figure.split('class="flow-para"').length - 1, 4);
+  // The document is cut where it stands: every paragraph is there from the first frame and stays, and a passage
+  // leaves its paragraph for Memory.
   assert.deepEqual(shown(run[0], "d1", "d2", "d3", "d4"), [true, true, true, true]);
   const cut = first(run, (state) => state.things.d1.is.includes("is-cut"));
-  const made = first(run, (state) => state.things.p1.show);
-  const saved = first(run, (state) => state.things.p1.show && state.things.p1.at[0] > 326);
-  assert.ok(cut < made && made < saved);
-  for (const n of [1, 2, 3, 4]) assert.deepEqual(run[made].things[`p${n}`].at, run[made].things[`d${n}`].at);
-  assert.ok(run.at(-1).things.d1.show, "the document is still there after it is cut");
+  const saved = first(run, (state) => state.things.p1.show);
+  assert.ok(cut < saved && run[saved].things.p1.at[0] > 228 && run[saved].things.p1.at[0] < 418);
+  for (const n of [1, 2, 3, 4]) assert.deepEqual(run[saved - 1].things[`p${n}`].at, run[saved - 1].things[`d${n}`].at);
+  assert.ok(run.at(-1).things.d1.show && !run.at(-1).things.d1.is.includes("is-faint"));
   // All four passages are saved before the question is asked.
   assert.ok(saved < first(run, (state) => state.things.question.show));
-  // The scores are BM25's, as the runtime computes it, and the two highest are the passages that are copied.
-  const scores = bm25("How many days of paid leave do staff get?", ["Full-time staff get 20 days of paid leave.",
-    "Part-time staff get leave by their hours.", "Receipts are due within 30 days.", "Staff may work remotely two days a week."]);
-  assert.deepEqual(scores.map((score) => score.toFixed(1)), ["4.2", "1.7", "0.4", "0.7"]);
+  // The search is given the question, then reads the passages out of Memory: its copies start on the saved ones
+  // and stand in its own column, and nothing in Memory is marked or scored.
+  const asked = first(run, (state) => state.things.query.show);
+  const read = first(run, (state) => state.things.s1.show);
+  assert.ok(first(run, (state) => state.things.call.show) < asked && asked < read);
+  for (const n of [1, 2, 3, 4]) {
+    assert.deepEqual(run[read - 1].things[`s${n}`].at, run[saved].things[`p${n}`].at);
+    assert.ok(run[read].things[`s${n}`].at[0] > 430 && run[read].things[`s${n}`].at[0] < 698);
+  }
+  assert.ok(run.every((state) => !/is-matched|is-scored|is-best/.test(state.things.p1.is)));
+  // The scores are BM25's, as the runtime computes it, on the handbook's own words.
+  const scores = bm25("How many days of paid leave do staff get?", handbookPassages.map(({ text }) => text));
+  assert.deepEqual(scores.map((score) => score.toFixed(1)), ["4.2", "3.2", "0.8", "0.5"]);
   for (const score of scores) assert.ok(figure.includes(`<b>${score.toFixed(1)}</b>`));
-  const scored = first(run, (state) => state.things.p1.is.includes("is-scored"));
+  // The lesson's table says a search by words finds nothing for a word no passage has.
+  assert.deepEqual(bm25("holidays", handbookPassages.map(({ text }) => text)), [0, 0, 0, 0]);
+  const matched = first(run, (state) => state.things.s1.is.includes("is-matched"));
+  const scored = first(run, (state) => state.things.s1.is.includes("is-scored"));
   const returned = first(run, (state) => state.things.c1.show);
-  assert.ok(first(run, (state) => state.things.call.show) < scored && scored < returned);
-  assert.deepEqual(["p1", "p2", "p3", "p4"].map((key) => run[returned].things[key].is.includes("is-best")),
+  assert.ok(read < matched && matched < scored && scored < returned);
+  assert.deepEqual(["s1", "s2", "s3", "s4"].map((key) => run[returned].things[key].is.includes("is-best")),
     [true, true, false, false]);
-  // A copy starts on its passage in Memory and lands in Context; the passage itself stays.
-  assert.deepEqual(run[returned].things.c1.at, run[returned].things.p1.at);
-  assert.ok(run[returned + 1].things.c1.at[0] > 692);
+  // A copy starts on its passage in the search and lands in Context; Memory keeps all four where they were.
+  assert.deepEqual(run[returned].things.c1.at, run[returned].things.s1.at);
+  assert.ok(run[returned + 1].things.c1.at[0] > 710);
   for (const key of ["p1", "p2", "p3", "p4"]) assert.deepEqual(run.at(-1).things[key].at, run[saved].things[key].at, key);
   // The answer comes after the passages, and names the lines of the best one.
-  assert.ok(returned < first(run, (state) => state.things.answer.show) && figure.includes("20 days a year (lines 3-4)."));
-  // The words the question shares with a passage are marked in both.
-  assert.ok(figure.includes('<b class="flow-word">paid</b>') && !figure.includes('<b class="flow-word">Receipts</b>'));
+  assert.ok(returned < first(run, (state) => state.things.answer.show) && figure.includes("20 days a year (lines 1-12)."));
+  // The question's words are marked in the question, and where they stand in a passage's lines.
+  assert.ok(figure.includes('<b class="flow-word">paid</b>') && /class="flow-text"><i style="width:\d+px"><b style=/.test(figure));
   assert.equal(run.at(-1).caption, "The other two passages were never sent.");
+  assert.ok(run.every((state) => /^[A-Z].*\.$/.test(state.caption) && state.caption.length <= 72));
 });
 
 test("the saved facts figure lists a fact in a conversation that never mentioned it", () => {
   const run = frames("memory");
   const saved = first(run, (state) => state.things.fact.show);
   assert.ok(first(run, (state) => state.things.call.show) < saved, "the model's call comes before the save");
-  // A new conversation starts without the first one's messages; the fact is still in memory.
+  // Each conversation has a panel of its own, named as the context of that conversation, over Memory. The one that
+  // is not running is faded, so the change to the second is the whole right side changing, not a label.
+  const figure = flowMarkup("memory");
+  const panels = ["Context · Conversation 1", "Context · Conversation 2", "Memory</span></div>"].map((name) => figure.indexOf(name));
+  assert.ok(panels.every((at) => at > 0) && panels[0] < panels[1]);
   const fresh = first(run, (state) => state.stage === "New conversation");
-  assert.deepEqual(shown(run[fresh], "said", "call", "result", "fact"), [false, false, false, true]);
-  assert.deepEqual([shown(run[fresh - 1], "first", "second"), shown(run[fresh], "first", "second")],
-    [[true, false], [false, true]], "Context says which conversation it holds");
-  // The fact is listed right after the system prompt, above the question, before the request is sent.
+  assert.deepEqual([run[fresh - 1].off, run[fresh].off], [["detailSecond"], ["detailFirst"]]);
+  // The first conversation's messages stay where they were, faded; the second starts from the system prompt
+  // alone, below them, and the fact is still in Memory.
+  for (const key of ["system", "said", "call", "result"]) {
+    assert.ok(run[fresh].things[key].show && run[fresh].things[key].is === "is-faint", key);
+    assert.deepEqual(run[fresh].things[key].at, run[fresh - 1].things[key].at, key);
+  }
+  assert.deepEqual(shown(run[fresh - 1], "system2", "notStarted"), [false, true]);
+  assert.deepEqual(shown(run[fresh], "system2", "notStarted", "asked", "fact"), [true, false, false, true]);
+  assert.ok(run[fresh].things.system2.at[1] > run[fresh].things.result.at[1]);
+  // The overview is the smaller side: every part of it stands left of the panels, which take most of the width.
+  assert.ok(/data-part="detailFirst"[^>]*left:400px;top:20px;width:620px/.test(figure.replace(/\s+/g, " ")));
+  // The fact is listed once, as the second conversation starts: right after its system prompt, before the user
+  // has asked anything, and the question then stands under it.
   const listed = first(run, (state) => state.things.listed.show);
-  const [system, fact, question] = ["system", "listed", "asked"].map((key) => run[listed].things[key].at[1]);
+  const asked = first(run, (state) => state.things.asked.show);
+  assert.ok(fresh < listed && listed < asked && run[listed].stage === "New conversation");
+  const [system, fact, question] = ["system2", "listed", "asked"].map((key) => run[asked].things[key].at[1]);
   assert.ok(system < fact && fact < question);
+  assert.ok(run.every((state) => !/every request|Before the request/.test(state.caption)));
   assert.ok(listed < first(run, (state) => state.things.answer.show));
 });
 
