@@ -65,7 +65,7 @@
       "group": "basics",
       "title": "Message history",
       "short": "Message history",
-      "summary": "The model keeps no memory, so the app sends the conversation with every request.",
+      "summary": "The model keeps no memory; the app resends the conversation.",
       "minutes": 5,
       "scenario": "You told a model your name is Ada. On the next request you ask, ‘What is my name?’",
       "predict": {
@@ -542,7 +542,7 @@
       "group": "basics",
       "title": "Streaming",
       "short": "Streaming",
-      "summary": "Show text as it arrives; run a call only when the response is complete.",
+      "summary": "Text shows as it arrives; a call waits for the whole response.",
       "minutes": 5,
       "scenario": "A stream has produced the fragment {\"a\": 2, but the rest of the tool arguments has not arrived.",
       "predict": {
@@ -907,7 +907,7 @@
       "group": "sessions",
       "title": "Branches",
       "short": "Branches",
-      "summary": "Try another direction from an earlier point, and keep the conversation you had.",
+      "summary": "Try another direction from an earlier point.",
       "minutes": 5,
       "takeaway": "A **fork** starts a new session at a point of an existing one. It has its **own id** and shares every message before that point, and **the original stays as it was**. A **rewind** moves a session’s pointer back; nothing is deleted.",
       "concepts": [
@@ -1076,7 +1076,7 @@
       "group": "context",
       "title": "Retrieval",
       "short": "Retrieval",
-      "summary": "Search a document for the passages a question needs, and send only those.",
+      "summary": "Search a document and send only the passages a question needs.",
       "minutes": 6,
       "scenario": "A staff handbook is larger than the context window. Someone asks how many days of paid leave they get.",
       "predict": {
@@ -1303,7 +1303,7 @@
       "group": "context",
       "title": "Updates & expiry",
       "short": "Updates & expiry",
-      "summary": "Update a saved fact, let it expire or delete it, without an older value coming back.",
+      "summary": "Update, expire or delete a saved fact.",
       "minutes": 6,
       "scenario": "You first preferred Python examples, then changed the preference to Rust until time 20. Both revisions stay in the archive. What does a search find before and after the expiry?",
       "predict": {
@@ -1410,7 +1410,7 @@
       "group": "extensions",
       "title": "Hooks",
       "short": "Hooks",
-      "summary": "Run your own code at three places in the loop: before a request, before a tool call and after it.",
+      "summary": "Your code, run at three places in the loop.",
       "minutes": 6,
       "scenario": "You ask the agent to check the config and move the plan to Monday. The model proposes two writes, and one of them targets config.env.",
       "predict": {
@@ -1671,7 +1671,7 @@
       "prerequisites": [
         "skills"
       ],
-      "summary": "Hold many tools, and offer a request only the few a search has found.",
+      "summary": "Offer a request only the tools a search has found.",
       "takeaway": "A request offers **one search tool** in place of every definition. What a search finds is offered **from the next request on**, and the tools it never finds are **never sent**.",
       "concepts": [
         {
@@ -1801,16 +1801,8 @@
       "takeaway": "An **MCP server** offers tools from another program. The **MCP Client** lists them and forwards calls to them, so the model uses a server’s tool **like any other tool**.",
       "concepts": [
         {
-          "title": "The client handles the connection",
-          "text": "It talks to the server and lists its tools. Those tools then sit beside the local ones."
-        },
-        {
           "title": "A fresh list is not permission",
           "text": "It does not widen what the application chose to offer, and a call to an untrusted server still asks first."
-        },
-        {
-          "title": "Many tools, few per request",
-          "text": "Many tools can be available while each request carries only the few it needs."
         }
       ],
       "code": "catalog = Catalog(servers.tools,\n    always=[\"mcp__expenses__read_policy\"])\n# Refresh MCP discovery, then run the hooks that remove\n# tools, then narrow with catalog.hook().\n# Register catalog.search_tool() alongside server tools.",
@@ -3294,7 +3286,7 @@
     "group": "basics",
     "title": "Talk to an LLM",
     "short": "Talk to an LLM",
-    "summary": "Send a message to a scripted model, and inspect the request and the response.",
+    "summary": "Send one request and read the response.",
     "minutes": 5,
     "doc": "docs/phase1-model.html",
     "source": "agent/model/client.py",

@@ -204,7 +204,10 @@ in the configuration column. Status uses text as well as semantic colour.
 - **Panels:** an experiment is one outlined panel, with its sections divided by rules. Never an outlined card inside it.
 - **Films:** a lesson's run, played event by event in one box. See "Films" below.
 - **Walkthroughs and flow figures:** a few numbered stages in one outlined panel, and no setting to choose. The
-  Tools walkthrough shows two panes of code per stage, with Previous, Play and Next under them. A flow figure whose
+  Tools walkthrough shows two panes per stage, with Previous, Play and Next under them. Its first stage shows no
+  code: Tools with a card for each tool (its name, what it is for, its parameters) over the actual functions, each
+  a Python mark and a name under the card it is registered as, beside the definition of one. A stage with no line
+  over or under its panes gives that room to the panes, so the controls stay where they are. A flow figure whose
   stages follow one another plays on the shared timeline: Play runs every stage to the end, the stages are numbered
   marks on the track, and one line beside the figure's title says what is happening now. A figure whose stages
   stand side by side, as the three places of a hook do, has a tab for each instead, with its name and what is
@@ -231,15 +234,20 @@ in the configuration column. Status uses text as well as semantic colour.
 - **Still sections:** a lesson says what its figure needs before the figure moves. A section is a heading (`lg`)
   with one line beside it (`sm`, `muted`), a sentence or two of reading text that marks the new word, and a still
   figure in an outlined panel as wide as the lesson's figure. A still figure uses the flow figures' marks, class
-  colours and message rows: a request to scale against its window, parts and arrows in a row, a file as text, a
-  table that sets things side by side. A picture of two or three parts is a small figure, in a frame as wide as
-  the parts and no wider. Where the same parts stand in two rows, each part keeps its column. Of two
-  arrows between two parts, the first carries its name above it and the second below. Requests set one under another share one scale, so the window stands at the
+  colours and message rows: a request to scale against its window, a few parts and the arrows between them, a file
+  as text, a table that sets things side by side. A picture of a few parts is a small figure, in a frame as wide
+  as the parts and no wider. Three or more parts stand as a block, in rows and columns, and not strung along one
+  line; they are one width, and the block is laid out to look well, not to copy where the home map puts them.
+  Between two parts, the arrow there carries its name on its outer side and the arrow back on the other. Two
+  pictures to set against each other stand side by side, each in a frame of its own under a short name. Requests set one under another share one scale, so the window stands at the
   same place in every row and a request too large for it runs past its end. A section has a still figure only when
-  the figure shows something its sentence and the lesson's figure do not. A section after the figure says what the
+  the figure shows something its sentence and the lesson's figure do not, and a sentence only when it says
+  something the heading, the line beside it and the picture do not: two sentences at most, and often none. An
+  arrow in a picture of parts carries a word or two; what travels and why is the lesson's figure's to show. A section after the figure says what the
   figure leaves out, with or without a figure. No section narrates the animation.
-- **Lesson pages:** every lesson page has one scale. The title is `2xl`, the summary under it `body` and as tall
-  as its text, a section heading `lg`, reading text `body`. Whatever a lesson opens with stands 24 under its
+- **Lesson pages:** every lesson page has one scale. The title is `2xl`; the line that says what the lesson is
+  about stands beside it on the title's line, `body` and `muted`, without a full stop, and goes under the title
+  only where the column is too narrow. A section heading is `lg`, reading text `body`. Whatever a lesson opens with stands 24 under its
   heading.
 - **The time axis:** where time is the subject, as in Updates & expiry, the axis is real time and the reader moves
   "now": a column for each day, a row for each key, a save as a bar from the day it is made to the day something
@@ -285,6 +293,9 @@ takes the film's place.
 - **Code that fits.** A film's code line has at most 52 characters. On a wide screen the log is a little wider than
   the panel. Below 1464px the two share the width, so the longest line fits without scrolling sideways down to a
   1356px window. The code keeps one size: on a narrower window a long line scrolls sideways inside the panel.
+- **A lean head.** Message history has a head of one line: the film's title, what to try beside it, and the
+  setting at the right. It shows no count and no hint, and each of its bars carries its name at the left, at reading
+  size, with no total. A film takes this form with `lean`.
 - **One setting.** A film exposes the one condition the lesson is about, as a segmented control. Changing it plays the
   run again. A film whose lesson compares nothing has no control. System prompt keeps the corresponding phase and step so its two rules can be compared in place.
 - **Motion.** A new row fades in and a bar part grows or shrinks to its new width. A replaced bar label fades in

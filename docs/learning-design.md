@@ -50,19 +50,27 @@ and browser progress remain stable when the teaching order changes.
 
 ## Say it still, then show it
 
-A lesson does not open on its figure. It opens with one or two still sections
+A lesson's title carries, on the same line, one short line on what the lesson
+is about. A lesson does not open on its figure, unless the figure's own tabs
+name everything it needs, as Hooks does. It opens with one or two still sections
 that say what the reader already has, what is missing, and the new word, with a
 still picture of the thing where a picture adds something: a request against
 its window, a skill's file. A section whose sentence says it all has no figure.
 A lesson that adds a part to the runtime draws it once among the parts it
 talks to, with their marks and class colours: the Model Client beside the model
-in the first lesson, the Loop between Tools and the Model Client. Streaming
-is drawn on that same row, with what passes between the parts now. Structured
+in the first lesson, and in the lesson on the loop a block of four: the Loop
+and Tools above, the Model Client and the model below. Streaming opens on a
+picture that keeps moving, with no control: the model sends one small piece
+after another, the Model Client joins them into one line as they arrive, and
+the whole reply goes on to the Loop. A picture that stands right over a
+workbench is followed by one sentence that hands the workbench to the reader:
+try it below. Structured
 output has a small picture for each half: the Model Client and the model for
 the schema and constrained decoding, and all four parts where the answer comes
 back as a tool call. For
-compaction Session, Context and the Model Client in two rows, one for every
-turn and one for what passes between them when a request nears the window. The figure that follows
+compaction Session, Context and the Model Client twice, side by side: once
+for every turn, once for what passes between them when a request nears the
+window. These pictures are blocks of parts, never one line of them. The figure that follows
 then moves things the reader has already been shown. A section after the figure
 says what the figure leaves out: what a summary drops, that a server's code is
 not trusted, the four controls that can stop a call set side by side. A word is

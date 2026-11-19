@@ -18,7 +18,11 @@ test("the tool walkthrough keeps a proposed call separate from its correlated ex
   assert.deepEqual(states.map(s => s.name), ["Define the tool", "Send the request", "Receive a call", "Return the result"]);
   for (const state of states.slice(0, 3)) assert.equal(state.result, null);
   const text = state => state.panes.replace(/<[^>]+>/g, "").replaceAll("&quot;", '"');
-  assert.match(text(states[0]), /def read_file\(path\)/);
+  // The first stage shows no code: three functions by name, and for each what Tools holds, a name, what it is
+  // for and its parameters. The definition beside them is the first one's.
+  for (const name of ["read_file", "add", "web_search"]) assert.equal(text(states[0]).split(name).length - 1 >= 2, true, name);
+  assert.match(text(states[0]), /Read the text of a local file\.[\s\S]*path: string/);
+  assert.ok(!/def |import |ToolRegistry|kept by|sent to the model/.test(text(states[0])));
   assert.match(text(states[1]), /"system"/);
   assert.match(text(states[1]), /"user"/);
   assert.match(text(states[2]), /"call_1"/);

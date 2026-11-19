@@ -1,4 +1,5 @@
 import { highlightJSON, highlightPython } from "./highlight.mjs";
+import { mark as partMark } from "./marks.mjs";
 
 const escape = (value) => String(value).replace(/[&<>"']/g,
   (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -25,17 +26,6 @@ const messages = [
   { role: "system", content: "Help the user inspect their notes." },
   { role: "user", content: "What does notes.txt say?" },
 ];
-const handler = [
-  "from pathlib import Path",
-  "",
-  "def read_file(path):",
-  '    return Path(path).read_text(',
-  '        encoding="utf-8")',
-  "",
-  'tools = ToolRegistry([Tool("read_file",',
-  '    "Read the text of a local file.",',
-  '    schema, read_file)])',
-];
 
 // Matching tool names, paths and call ids share one mark across the panes.
 const matched = (text) => text.replace(/\b(?:read_file|notes\.txt|call_1)\b/g, '<mark class="tw-match">$&</mark>');
@@ -51,13 +41,32 @@ const json = (value) => code(JSON.stringify(value, null, 2)
 const pane = (title, content, actor = "runtime") =>
   `<section class="tw-pane"><h4><span class="tw-dot tw-dot-${actor}" aria-hidden="true"></span>${title}</h4>${content}</section>`;
 const arrow = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 8h10m-4-4 4 4-4 4"/></svg>';
+const PYTHON = `<svg class="tw-py" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z"/></svg>`;
+// The functions a program has, and what Tools holds for each: its name, what it is for, and its parameters. The
+// lesson follows the first; the others are there because Tools holds more than one.
+const TOOLS = [
+  ["read_file", "Read the text of a local file.", "path: string"],
+  ["add", "Add two numbers.", "a: number, b: number"],
+  ["web_search", "Search the web.", "query: string"],
+];
+const up = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 13V3m-4 4 4-4 4 4"/></svg>';
+const more = '<span class="tw-more" aria-label="and more">…</span>';
+// The first stage's left pane: Tools above, a card for each tool; the actual functions below, each under the card
+// it is registered as. The cards arrive one after another.
+const registered = () => `<section class="tw-pane"><div class="tw-blocks">
+  <div class="tw-block is-tools"><h5>${partMark("tools", 14)}Tools</h5><div class="tw-cards">${
+    TOOLS.map(([name, does, takes], i) => `<div class="tw-card" style="--i:${i}"><code class="tw-card-name">${matched(name)}</code>
+      <p>${escape(does)}</p><code class="tw-card-takes">${takes.split(", ").map((one) => `<span>${escape(one)}</span>`).join("")}</code></div>`).join("")}${more}</div></div>
+  <div class="tw-ups">${TOOLS.map(() => `<span>${up}</span>`).join("")}<span></span></div>
+  <div class="tw-block"><h5>The actual functions</h5><div class="tw-cards">${
+    TOOLS.map(([name]) => `<span class="tw-fn">${PYTHON}<code>${matched(name)}</code></span>`).join("")}${more}</div></div>
+</div></section>`;
 const stages = [
   {
-    name: "Define the tool", title: "One name. A **description** for the model, a **function** for the program.",
-    note: "The registry keeps the **Python function**. definitions() produces the description sent to the model.",
-    panes: () => pane("Python · kept by the app", code(handler.join("\n"), true, [2]) +
-      '<div class="tw-binding"><code>"read_file"</code>' + arrow + '<code>read_file(path)</code><span>registered handler</span></div>') +
-      pane("Tool definition · sent to the model", json(definition), "model"),
+    // The two panes say it: the functions and what Tools holds for them, and the definition of one. No line over
+    // or under them.
+    name: "Define the tool", title: "", note: "",
+    panes: () => registered() + pane("Tool definition", json(definition), "model"),
   },
   {
     name: "Send the request", title: "The request carries **messages** and the available **tools**.",
@@ -130,8 +139,13 @@ export function mountToolsWalkthrough(root) {
   function paint() {
     savedStage = stage;
     const current = toolsStep(stage);
-    el.querySelector(".tw-scene").innerHTML = `<div class="tw-scene-heading"><h3>${emphasis(current.title)}</h3></div>
-      <div class="tw-panes">${current.panes}</div><p class="tw-note">${emphasis(current.note)}</p>`;
+    el.querySelector(".tw-scene").innerHTML = `${current.title
+      ? `<div class="tw-scene-heading"><h3>${emphasis(current.title)}</h3></div>` : ""}
+      <div class="tw-panes">${current.panes}</div>${current.note ? `<p class="tw-note">${emphasis(current.note)}</p>` : ""}`;
+    // A stage with no line over or under its panes gives that room to the panes, so the controls stay where they
+    // are and no empty band stands around the panes.
+    el.querySelector(".tw-scene").classList.toggle("has-no-note", !current.note);
+    el.querySelector(".tw-scene").classList.toggle("has-no-title", !current.title);
     el.querySelectorAll("[data-tw-stage]").forEach((button, index) => {
       button.setAttribute("aria-current", index === stage ? "step" : "false");
     });

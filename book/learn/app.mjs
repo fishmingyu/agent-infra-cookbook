@@ -540,8 +540,8 @@ function lessonPage(lesson) {
           >${icon("chevron")}Stage ${curriculum.groups.indexOf(group) + 1} · ${escape(group.label)}</span
         ><span aria-current="page">${icon("chevron")}Lesson ${number}</span>
       </nav>
-      <h1>${escape(lesson.title)}</h1>
-      <p class="lesson-summary">${escape(lesson.summary)}</p>
+      <div class="lesson-title"><h1>${escape(lesson.title)}</h1>
+        <p class="lesson-summary">${escape(lesson.summary.replace(/\.$/, ""))}</p></div>
       <p class="lesson-meta">
         <span>${lesson.path === "core" ? "Core route" : "Optional deep dive"}</span
         ><span>${icon("clock")} ~${lesson.minutes} min</span

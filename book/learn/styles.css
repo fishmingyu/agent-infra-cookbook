@@ -2518,10 +2518,19 @@ dialog::backdrop {
   height: 12px;
   color: var(--faint);
 }
+/* A lesson's title and the line that says what it is about stand on one line, the line beside the title; where
+   the column is too narrow for both, the line goes under the title. */
+.lesson-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 20px;
+  margin: 14px 0 0;
+}
 .lesson-heading h1 {
   font: 600 var(--text-2xl) / 1.2 var(--sans);
   letter-spacing: -0.015em;
-  margin: 14px 0 8px;
+  margin: 0;
 }
 .lesson-heading .lesson-summary {
   margin: 0;

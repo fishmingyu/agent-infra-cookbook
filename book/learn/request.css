@@ -10,7 +10,8 @@
 .request-page pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .rq-heading { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 24px; }
 .rq-heading > div { flex: 1; min-width: 0; }
-.rq-heading h1 { font-size: var(--text-2xl); font-weight: 600; line-height: 1.2; letter-spacing: -.015em; margin: 0 0 8px; }
+.rq-heading h1 { font-size: var(--text-2xl); font-weight: 600; line-height: 1.2; letter-spacing: -.015em; margin: 0; }
+.rq-heading .lesson-title { margin: 0; }
 .rq-heading p:not(.lesson-meta) { margin: 0; color: var(--muted); max-width: var(--measure); font-size: var(--text-body); line-height: 1.5; }
 .rq-next, .rq-footer a { color: var(--accent-ink); text-decoration: none; white-space: nowrap; }
 .rq-next:hover, .rq-footer a:hover { text-decoration: underline; }

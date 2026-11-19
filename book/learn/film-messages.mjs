@@ -112,20 +112,23 @@ function messagesFilm({ history = true } = {}) {
 }
 
 export const film = {
-  title: "What the Model Sees of a Chat",
-  subtitle: "Tell it your name, then ask for it in the next request",
+  title: "The Model Keeps No History",
+  subtitle: "Tell it your name, then ask for it",
   source: "agent/model/client.py",
+  // One line of head, the setting at its right, and the two bars named at their left: what this request holds,
+  // and the history the app keeps.
+  lean: true,
   bars: [
-    { key: "request", label: "The request carries", capacity: 4, unit: "message" },
-    { key: "kept", label: "The app's messages list", capacity: 4, unit: "message" },
+    { key: "request", label: "Request", capacity: 4, unit: "message" },
+    { key: "kept", label: "Message history", capacity: 4, unit: "message" },
   ],
   controls: [
     {
       key: "history",
-      label: "history",
+      label: "Send history",
       options: [
-        { value: true, label: "True" },
-        { value: false, label: "False" },
+        { value: true, label: "Yes" },
+        { value: false, label: "No" },
       ],
     },
   ],

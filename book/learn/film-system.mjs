@@ -58,11 +58,11 @@ function systemFilm({ rule = "sentence" } = {}) {
     viewLine: 0,
   });
 
-  f.phase("Turn 1", "The app puts the rule at the front of the request and the list behind it. Only the list grows.");
+  f.phase("Turn 1", "The app puts the rule at the front of the request and the session behind it. Only the session grows.");
   kept.push(f.segment("you", "context window?", 1, {
     message: { role: "user", content: "What is a context window?" },
   }));
-  record("you", '"What is a context window?"', 'Your message joins the app\'s list, with role "user".', {
+  record("you", '"What is a context window?"', 'Your message joins the session, with role "user".', {
     size: "+1 msg",
     seen: true,
     line: 2,
@@ -79,7 +79,7 @@ function systemFilm({ rule = "sentence" } = {}) {
   }));
   record("model", '"The text a model can read at once."', "One sentence, as the rule asks.", { seen: true, line: 5 });
   commit();
-  record("runtime", 'messages.append(r["message"]) · 2 msgs', "The list holds your question and the reply. The rule is not in it.", {
+  record("runtime", 'messages.append(r["message"]) · 2 msgs', "The session holds your question and the reply. The rule is not in it.", {
     ...APP,
     size: "+1 msg",
     line: 6,
@@ -88,7 +88,7 @@ function systemFilm({ rule = "sentence" } = {}) {
   f.phase(
     "Between requests",
     changed
-      ? "The app replaces the rule. Its messages list is not touched: the English reply stays as it was."
+      ? "The app replaces the rule. The session is not touched: the English reply stays as it was."
       : "The model keeps nothing between calls, the rule included. The app still holds it.",
   );
   preview = true;
@@ -98,7 +98,7 @@ function systemFilm({ rule = "sentence" } = {}) {
     current = RULES[rule];
     head = { ...head, label: current.short, message: { role: "system", content: current.text } };
     request[0] = head;
-    record("runtime", `system = "${current.text}"`, "The app replaces the rule. Nothing in the messages list changes.", {
+    record("runtime", `system = "${current.text}"`, "The app replaces the rule. Nothing in the session changes.", {
       ...APP,
       line: 7,
       viewLine: 0,
@@ -108,14 +108,14 @@ function systemFilm({ rule = "sentence" } = {}) {
   f.phase(
     "Turn 2 · the request",
     changed
-      ? "The request is built again: the new rule in front, the same list behind it."
-      : "The request is built again: the same rule in front, the longer list behind it.",
+      ? "The request is built again: the new rule in front, the same session behind it."
+      : "The request is built again: the same rule in front, the longer session behind it.",
   );
   kept.push(f.segment("you", "a token?", 1, {
     message: { role: "user", content: "And what is a token?" },
   }));
   send();
-  record("you", '"And what is a token?"', "Your second message joins the app's list, which now holds 3 messages.", {
+  record("you", '"And what is a token?"', "Your second message joins the session, which now holds 3 messages.", {
     size: "+1 msg",
     seen: true,
     line: 2,
@@ -128,7 +128,7 @@ function systemFilm({ rule = "sentence" } = {}) {
     "chat([system, *messages]) · rule + 3 messages",
     changed
       ? "The new rule goes in front. Behind it are the same 3 messages, the English reply among them."
-      : "The same rule, sent again, in front of the whole list.",
+      : "The same rule, sent again, in front of the whole session.",
     { ...APP, line: 4, viewLine: 2 },
   );
 
@@ -153,8 +153,8 @@ function systemFilm({ rule = "sentence" } = {}) {
     "runtime",
     'messages.append(r["message"]) · 4 msgs',
     changed
-      ? "The list holds an English reply and a French one. The rule that shaped each is not in it."
-      : "The list grew by one exchange. The rule is still outside it.",
+      ? "The session holds an English reply and a French one. The rule that shaped each is not in it."
+      : "The session grew by one exchange. The rule is still outside it.",
     { ...APP, size: "+1 msg", line: 6 },
   );
   return { id: "system", code, initialView, phases: f.phases };
@@ -162,19 +162,24 @@ function systemFilm({ rule = "sentence" } = {}) {
 
 export const film = {
   title: "A Rule in Front of Every Request",
-  subtitle: "Set a rule, then change it before the second request",
+  subtitle: "Set a rule, then pick the rule for the second turn",
   source: "agent/loop.py",
+  // As the film before it: one line of head, the setting at its right, the bars named at their left. The lesson
+  // before taught the list of messages and its name, so here it is the Session.
+  lean: true,
   bars: [
-    { key: "request", label: "The request carries", capacity: 4, unit: "message" },
-    { key: "kept", label: "The app's messages list", capacity: 4, unit: "message" },
+    { key: "request", label: "Request", capacity: 4, unit: "message" },
+    { key: "kept", label: "Session", capacity: 4, unit: "message" },
   ],
+  // The setting names the rule itself: what the second request is sent under. Keeping the first rule and replacing
+  // it are the two choices, said as the rule the reader will see in front of that request.
   controls: [
     {
       key: "rule",
-      label: "change system prompt between turns",
+      label: "Rule for turn 2",
       options: [
-        { value: "sentence", label: "No" },
-        { value: "french", label: "Yes" },
+        { value: "sentence", label: "One sentence" },
+        { value: "french", label: "In French" },
       ],
     },
   ],

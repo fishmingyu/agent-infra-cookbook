@@ -70,12 +70,10 @@ export function playerMarkup(id) {
   const run = events(id, where.settings);
   const at = Math.min(where.at, run.events.length - 1);
   const view = run.events[at]?.view || run.initialView;
-  return `<section class="player" data-player="${id}" data-bars="${spec.bars.length}" aria-label="${escape(spec.title)}" tabindex="-1">
-    <header class="player-head">
-      <div class="player-title"><h2>${escape(spec.title)}</h2><p>${escape(spec.subtitle)}</p>
-    ${
-      spec.controls.length
-        ? `<div class="player-settings">${spec.controls
+  // A lean film has a head of one line: its title, what to try beside it, and its setting at the right. It shows
+  // no count, and its bars carry their names at the left and no total.
+  const lean = Boolean(spec.lean);
+  const settings = !spec.controls.length ? "" : `<div class="player-settings">${spec.controls
       .map(
         (control) =>
           `<div class="player-setting"><code>${escape(control.label)}</code><div class="player-segmented" role="group" aria-label="${escape(
@@ -89,16 +87,18 @@ export function playerMarkup(id) {
             )
             .join("")}</div></div>`,
       )
-      .join("")}<span class="player-hint">${escape(spec.settingHint || "Change it and the run plays again.")}</span></div>`
-        : ""
-    }</div>
-      <div class="player-count" aria-live="off"><strong data-count-value></strong><span data-count-label></span><small data-count-detail></small></div>
+      .join("")}${lean ? "" : `<span class="player-hint">${escape(spec.settingHint || "Change it and the run plays again.")}</span>`}</div>`;
+  return `<section class="player" data-player="${id}" data-bars="${spec.bars.length}" aria-label="${escape(spec.title)}" tabindex="-1">
+    <header class="player-head${lean ? " is-lean" : ""}">
+      <div class="player-title"><h2>${escape(spec.title)}</h2>${spec.subtitle ? `<p>${escape(spec.subtitle)}</p>` : ""}
+    ${lean ? "" : settings}</div>${lean ? settings : ""}
+      <div class="player-count" aria-live="off"${lean ? " hidden" : ""}><strong data-count-value></strong><span data-count-label></span><small data-count-detail></small></div>
     </header>
     <div class="player-bars">${spec.bars
       .map(
         (bar) =>
-          `<div class="player-bar" data-bar-row="${bar.key}" ${bar.when && !bar.when(where.settings) ? "hidden" : ""}>
-          <div class="player-bar-label"><span>${escape(bar.label)}</span><span data-bar-total="${bar.key}"></span></div>
+          `<div class="player-bar${lean ? " is-side" : ""}" data-bar-row="${bar.key}" ${bar.when && !bar.when(where.settings) ? "hidden" : ""}>
+          <div class="player-bar-label"><span>${escape(bar.label)}</span><span data-bar-total="${bar.key}"${lean ? " hidden" : ""}></span></div>
           <div class="player-track"><div class="player-segs" data-bar="${bar.key}"></div>${
             scaleOf(bar) > bar.capacity
               ? `<i class="player-over" style="left:${(bar.capacity / scaleOf(bar)) * 100}%" title="beyond the ${bar.capacity}-${bar.unit} window"></i>`
