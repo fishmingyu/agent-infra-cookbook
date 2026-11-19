@@ -115,9 +115,9 @@ export const stories = {
     prompt:
       "Separate stored history from model_view(history), then account for input, tool schemas, and reserved output.",
     frames: [
-      ["Full context", "History, tool schemas, and reserved output compete for a 1,200-unit window."],
+      ["Full context", "History, tool schemas, and reserved output compete for a 20,000-unit window."],
       ["Compact view", "Summarize older history into a smaller reading view. The stored originals remain."],
-      ["Output overflow", "Reserve 1,000 output units: even the smaller history view no longer fits."],
+      ["Output overflow", "Reserve 16,000 output units: even the smaller history view no longer fits."],
     ],
   },
   safety: {
@@ -168,11 +168,11 @@ export const stories = {
   },
   output: {
     title: "Validation before structured output publication",
-    prompt: "The application needs a name and a role. Watch where an answer can be rejected and repaired.",
+    prompt: "The application needs a country and its population. Watch where an answer can be rejected and repaired.",
     frames: [
-      ["Plain prose", "The first answer is not JSON. A notice records why it was rejected; output stays null."],
-      ["A missing field", "Valid JSON can still miss the required role. The next notice asks for a correction."],
-      ["The right shape", "The third answer satisfies the schema. Only then is run.output published."],
+      ["A number is required", "Prose and a population written as text are rejected. The third answer is published."],
+      ["A string is allowed", "The same text now matches the schema, so the second answer is published."],
+      ["The right type", "An answer is published only when every value has the type its schema asks for."],
     ],
   },
   retrieval: {
@@ -237,7 +237,7 @@ export function sceneModel(id, options = {}) {
       stream: [{ wait: false }, { wait: false }, { wait: true }],
       sessions: [{ session: "none" }, { session: "memory" }, { session: "file" }],
       resume: [{ backend: "json" }, { backend: "json" }, { backend: "sqlite" }],
-      compaction: [{ compact: false }, { compact: true }, { compact: true, output: 1000 }],
+      compaction: [{ compact: false }, { compact: true }, { compact: true, output: 16000 }],
       safety: [{ approval: false }, { approval: true }, { approval: true, target: "inside" }],
       eval: [{ k: 1 }, { k: 3 }, { k: 3, errors: 3 }],
       subagents: [{ workers: 1 }, { workers: 2 }, { workers: 4 }],
@@ -247,7 +247,7 @@ export function sceneModel(id, options = {}) {
         { refresh: true, scope: "all", defer: true, found: true },
       ],
       hooks: [{ guard: false }, { guard: true }, { guard: true }],
-      output: [{ maxTurns: 1 }, { maxTurns: 2 }, { maxTurns: 3 }],
+      output: [{ populationType: "number" }, { populationType: "string" }, { populationType: "number" }],
       retrieval: [{ search: false }, { search: true }, { search: true }],
       memory: [{ memory: true }, { memory: false }, { memory: true }],
       revisions: [{ state: "live" }, { state: "expired" }, { state: "forgotten" }],
@@ -695,7 +695,7 @@ export function sceneModel(id, options = {}) {
           "archive",
           "Stored history",
           "archive",
-          [`History: ${p.history} units`, observed ? "Original turns stay here" : "What will change here?"],
+          [`History: ${Number(p.history).toLocaleString("en-US")} units`, observed ? "Original turns stay here" : "What will change here?"],
           "Compaction keeps original messages and appends a marker; it does not replace the stored record.",
           "violet",
         ),
@@ -704,7 +704,7 @@ export function sceneModel(id, options = {}) {
           "model_view()",
           "bag",
           b
-            ? [b.compacted ? "Summary + recent turns" : "Full history view", `History sent: ${b.view} units`]
+            ? [b.compacted ? "Summary + recent turns" : "Full history view", `History sent: ${b.view.toLocaleString("en-US")} units`]
             : ["Which turns get packed?", "Summary + recent turns?"],
           "The request can use a smaller view derived from the stored conversation.",
           "blue",
@@ -716,11 +716,11 @@ export function sceneModel(id, options = {}) {
           "window",
           b
             ? [
-                `${b.total} / ${b.window} units`,
-                `Tools 120 + output ${b.output}`,
+                `${b.total.toLocaleString("en-US")} / ${b.window.toLocaleString("en-US")} units`,
+                `Tools ${b.schemas.toLocaleString("en-US")} + output ${b.output.toLocaleString("en-US")}`,
                 b.fits ? "Fits inside the window" : "Too large for the window",
               ]
-            : ["Capacity: 1,200 units", "History + tools + output"],
+            : ["Capacity: 20,000 units", "History + tools + output"],
           "Reserve space for tool schemas and output as well as history. Units here are illustrative.",
           "green",
           b ? (b.fits ? "complete" : "blocked") : "idle",
@@ -961,19 +961,15 @@ export function sceneModel(id, options = {}) {
       break;
     }
     case "output": {
-      const count = observed ? Math.min(+p.maxTurns, 3) : 0;
+      const count = observed ? result.history.filter((m) => m.role === "assistant").length : 0;
       const valid = !!result?.output;
+      const population = JSON.stringify(result?.output?.population);
       nodes = [
         node(
           "answer",
           "Assistant content",
           "sheet",
-          count
-            ? [
-                ["Ada is a viewer.", '{"name":"Ada"}', '{"name":"Ada",', '"role":"viewer"}'][count - 1],
-                ...(count === 3 ? ['"role":"viewer"}'] : []),
-              ]
-            : ["Name and role requested", "What comes back?"],
+          count ? ['{"country":"France",', `"population":${population}}`] : ["Population requested", "What comes back?"],
           "Model content can be prose, malformed data, or a valid object. Requesting a schema is not proof.",
           "blue",
         ),
@@ -983,10 +979,10 @@ export function sceneModel(id, options = {}) {
           "filter",
           observed
             ? [
-                valid ? "Both required fields present" : count === 1 ? "Not JSON" : "Required role missing",
+                valid ? `population is a ${p.populationType}` : "Wrong type for population",
                 valid ? "Schema check passes" : "Append a correction notice",
               ]
-            : ["name: string", "role: viewer | editor"],
+            : ["country: string", `population: ${p.populationType}`],
           "Rejected answers and their correction notices stay in history. Repair consumes the same bounded budget.",
           "amber",
           observed ? (valid ? "complete" : "blocked") : "idle",
@@ -995,7 +991,7 @@ export function sceneModel(id, options = {}) {
           "published",
           "run.output",
           "file",
-          [observed ? (valid ? "Ada · viewer" : "run.output = null") : "Published only after validation"],
+          [observed ? (valid ? `France · ${population}` : "run.output = null") : "Published only after validation"],
           "The runtime exposes output only after validation. It can run out of turns before that happens.",
           "green",
           valid ? "complete" : "idle",

@@ -5,6 +5,7 @@ import { durableDefaults, durableRecovery } from "./durable-model.mjs";
 
 const row = (role, text, kind = "normal") => ({ role, text, kind });
 const stat = (label, value) => ({ label, value: String(value) });
+const n = (value) => Number(value).toLocaleString("en-US");
 
 export const defaults = {
   ...expandedDefaults,
@@ -17,13 +18,13 @@ export const defaults = {
   stream: { wait: true },
   sessions: { session: "file" },
   resume: { backend: "sqlite", save: false },
-  compaction: { history: 760, output: 200, compact: true },
+  compaction: { history: 14000, output: 1000, compact: true },
   safety: { approval: false, target: "outside" },
   eval: { passed: 2, failed: 1, errors: 1, k: 3 },
   subagents: { workers: 2 },
   mcp: { refresh: false, scope: "all", defer: false, found: false, count: 100, source: "mcp" },
   hooks: { guard: true },
-  output: { maxTurns: 3 },
+  output: { populationType: "number" },
   retrieval: { search: true },
   memory: { memory: true, text: "I prefer short answers." },
   revisions: { state: "live" },
@@ -73,13 +74,13 @@ export function evidence(passed, failed, k) {
 }
 
 export function contextBudget(history, output, compact) {
-  const window = 1200;
-  const schemas = 120;
+  const window = 20000;
+  const schemas = 2000;
   const threshold = window * 0.8;
   const before = history + schemas + output;
-  // This scenario has older, summarizable history; keep a 180-unit summary/recent-turn view.
-  const compacted = compact && before >= threshold && history > 180;
-  const view = compacted ? 180 : history;
+  // This scenario has older, summarizable history; keep a 3,000-unit view: a 1,000 summary and 2,000 of recent turns.
+  const compacted = compact && before >= threshold && history > 3000;
+  const view = compacted ? 3000 : history;
   const total = view + schemas + output;
   return { history, output, schemas, window, threshold, before, view, total, compacted, fits: total <= window };
 }
@@ -410,21 +411,21 @@ export function simulate(id, settings = {}, memory = newMemory()) {
           "Illustrative token units: the stored history stays intact. This scenario assumes an " +
           "older turn can be summarized; not every oversized request is compactable.",
         stats: [
-          stat("Stored history", budget.history),
-          stat("History sent", budget.view),
-          stat("Total / window", `${budget.total} / ${budget.window}`),
+          stat("Stored history", n(budget.history)),
+          stat("History sent", n(budget.view)),
+          stat("Total / window", `${n(budget.total)} / ${n(budget.window)}`),
         ],
         events: [
-          row("CHECK", `${budget.before} total units; compact at ${budget.threshold}`),
+          row("CHECK", `${n(budget.before)} total units; compact at ${n(budget.threshold)}`),
           ...(budget.compacted
             ? [
                 row("SESSION", "Retain originals. Append compaction marker.", "saved"),
-                row("VIEW", "Summary + recent whole turns → 180 units"),
+                row("VIEW", "Summary + recent whole turns → 3,000 units"),
               ]
             : []),
           row(
             "REQUEST",
-            `${budget.view} history + 120 tools + ${budget.output} output`,
+            `${n(budget.view)} history + ${n(budget.schemas)} tools + ${n(budget.output)} output`,
             budget.fits ? "success" : "error",
           ),
         ],
@@ -598,26 +599,32 @@ export function simulate(id, settings = {}, memory = newMemory()) {
       };
     }
     case "output": {
-      const answers = ["Ada is a viewer.", '{"name":"Ada"}', '{"name":"Ada","role":"viewer"}'];
-      const problems = ["the answer is not JSON", "$ is missing role"];
-      const count = Math.min(Number(p.maxTurns), 3);
+      // The schema's type for population decides which of the three scripted answers is the first to pass.
+      const type = p.populationType === "string" ? "string" : "number";
+      const answers = [
+        "France has about 68 million people.",
+        '{"country":"France","population":"68 million"}',
+        '{"country":"France","population":68000000}',
+      ];
+      const problems = ["the answer is not JSON", "$.population should be number, not string"];
+      const count = type === "string" ? 2 : 3;
       const events = [];
       const history = [];
       for (let i = 0; i < count; i += 1) {
         events.push(row(`MODEL ${i + 1}`, answers[i], "model"));
         history.push({ role: "assistant", content: answers[i] });
-        if (i < 2) {
+        if (i < count - 1) {
           events.push(row("NOTICE", problems[i] + ". Answer again with only the JSON.", "note"));
           history.push({ role: "notice", content: problems[i] });
         }
       }
-      const output = count === 3 ? { name: "Ada", role: "viewer" } : null;
-      if (!output) events.push(row("RUNTIME", "MaxTurnsExceeded; correction history remains on the run", "error"));
+      const output = JSON.parse(answers[count - 1]);
       return {
-        tone: output ? "success" : "note",
-        title: output
-          ? "The third answer matches. Now output is available."
-          : "The budget ran out with no schema-valid output.",
+        tone: "success",
+        title:
+          type === "string"
+            ? "The second answer matches a schema that asks for a string."
+            : "The third answer matches. Now output is available.",
         note:
           "The provider’s response_format does not replace the runtime’s check. Rejected answers " +
           "and their notices remain in history.",
@@ -625,18 +632,19 @@ export function simulate(id, settings = {}, memory = newMemory()) {
         history,
         stats: [
           stat("Model requests", count),
-          stat("Rejected answers", Math.min(count, 2)),
-          stat("run.output", output ? "Validated object" : "null"),
+          stat("Rejected answers", count - 1),
+          stat("run.output", "Validated object"),
         ],
         events,
         payload: {
           output_schema: {
             type: "object",
-            required: ["name", "role"],
+            required: ["country", "population"],
             properties: {
-              name: { type: "string" },
-              role: { enum: ["viewer", "editor"] },
+              country: { type: "string" },
+              population: { type },
             },
+            additionalProperties: false,
           },
           "run.output": output,
         },
@@ -646,7 +654,7 @@ export function simulate(id, settings = {}, memory = newMemory()) {
       const search = p.search !== false;
       const keys = ["handbook.md:3-4", "handbook.md:6", "handbook.md:10-11", "handbook.md:15-16"];
       const passages = search ? keys.slice(0, 2) : keys;
-      const total = search ? 1090 : 1900;
+      const total = search ? 12880 : 22640;
       return {
         tone: search ? "success" : "note",
         title: search ? "Two passages answer the question." : "The whole handbook does not fit.",
@@ -656,10 +664,10 @@ export function simulate(id, settings = {}, memory = newMemory()) {
         stats: [
           stat("Passages in the request", passages.length),
           stat("Request units", total),
-          stat("Window", 1200),
+          stat("Window", 20000),
           stat("Answer names its passage", search ? "yes" : "no"),
         ],
-        payload: { passages, total, window: 1200, answer: search ? "20 days a year (handbook.md:3-4)." : null },
+        payload: { passages, total, window: 20000, answer: search ? "20 days a year (handbook.md:3-4)." : null },
         events: [
           row("APP", search ? "Save 4 passages and offer search_knowledge" : "Put the handbook in the system prompt"),
           row(

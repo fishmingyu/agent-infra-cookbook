@@ -90,6 +90,8 @@ const style = `
   .e-caps{fill:var(--fig-muted,#4a5261);font-size:${SIZE.caps}px;letter-spacing:.6px;font-weight:600}
   .e-region{fill:var(--fig-region,#3a4a66);fill-opacity:.075}
   .e-region.is-outside{fill:var(--fig-outside,#8a5300);fill-opacity:.1}
+  .e-region.is-ground{fill:var(--fig-external,#f4f5f7);fill-opacity:1}
+  .e-region.is-panel{fill:var(--fig-bg,#ffffff);fill-opacity:1;stroke:var(--fig-stroke,#c6ccd5);stroke-width:1}
   .e-shape{fill:var(--fig-node,#ffffff);stroke:var(--fig-stroke,#c6ccd5);stroke-width:1}
   .e-lid{fill:none;stroke:var(--fig-stroke,#c6ccd5);stroke-width:1}
   .k-external .e-shape{fill:var(--fig-external,#f4f5f7)}
@@ -198,13 +200,17 @@ function caption(x, y, value, cls = "e-label", anchor = "start", size = SIZE.lab
   return text(x, y, value, cls, anchor);
 }
 
-// A tinted region; "outside" marks systems beyond the process. Its name sits inside the top-left corner.
-function boundary(x, y, w, h, label, outside = false) {
+// A tinted region; "outside" marks systems beyond the process. Its name sits inside the top-left corner, or
+// labelX units from the left edge. look "ground" fills it with the inset colour and look "panel" draws a plain
+// outlined panel, so a panel can sit on a ground without the tints mixing.
+function boundary(x, y, w, h, label, outside = false, options = {}) {
+  const { look = "", labelX = 18 } = options;
   const title = label.toUpperCase();
+  const cls = look ? ` is-${look}` : outside ? " is-outside" : "";
   record("groups", { x, y, w, h, label });
-  record("labels", { x: x + 18, y: y + 12, w: sansWidth(title, SIZE.caps) + title.length * 1.3, h: SIZE.caps + 3, text: title });
-  return `<rect class="e-region${outside ? " is-outside" : ""}" x="${x}" y="${y}" width="${w}" height="${h}" rx="12"/>
-    ${text(x + 18, y + 24, title, "e-caps")}`;
+  record("labels", { x: x + labelX, y: y + 12, w: sansWidth(title, SIZE.caps) + title.length * 1.3, h: SIZE.caps + 3, text: title });
+  return `<rect class="e-region${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="12"/>
+    ${text(x + labelX, y + 24, title, "e-caps")}`;
 }
 
 // Five component kinds, told apart by outline: runtime process, external system, stored state, a check
@@ -478,15 +484,15 @@ function architecture(lessons = []) {
   const open = (id) => `#/lesson/${id}/0`;
   const W = 200,
     H = 64;
-  const col = { L: 24, M: 320, R: 616 };
+  const col = { L: 32, M: 320, R: 608 };
   const mid = { L: col.L + W / 2, M: col.M + W / 2, R: col.R + W / 2 };
-  const row = { top: 14, a: 208, b: 420, gate: 536, out: 636 };
+  const row = { a: 228, b: 420, out: 636 };
   const d = 5; // half the gap between a call and its reply
 
   // A part: its name opens its own question, and each numbered tab opens a question built on it.
   const part = (id, x, y, name, sub, options = {}) => {
     const { kind = "process", lesson = "", questions = [], tabs = "right",
-      active = false, minor = false, w = W, h = H } = options;
+      active = false, minor = false, edge = "", w = W, h = H } = options;
     const lid = kind === "store" ? LID : 0;
     const cx = x + w / 2;
     const nameY = y + lid + (h - lid) / 2 + 5 - (sub ? 10 : 0);
@@ -501,6 +507,7 @@ function architecture(lessons = []) {
       blocked: false,
       need: nameY + (sub ? 20 : 0) + 12 - y,
       width: Math.max(sansWidth(name, minor ? SIZE.label : 16), sansWidth(sub, 12.5)) + 32,
+      edge,
     });
     const asked = questions
       .filter((q) => ids.includes(q))
@@ -572,28 +579,36 @@ function architecture(lessons = []) {
   const exit = mid.L; // where the loop's lines to tools leave it, left of the hooks
   const enter = mid.M + 30; // where the loop's lines enter tools, clear of its tabs
   const gate = 38;
-  const under = 12; // a smaller part hangs this far below the part it belongs to
-  const stub = (x, y) => wire([[x, y], [x, y + under]], "", { arrow: false });
+  const runtime = { x: 20, y: 96, w: 800, h: 496 };
+  const bottom = runtime.y + runtime.h;
+  const over = 24; // a smaller part sits this far above the part it belongs to
+  const stub = (x) => wire([[x, row.a], [x, row.a - over]], "", { arrow: false });
   return {
     title: "One loop, and what it reaches.",
     subtitle: "The parts that carry a run, and the questions about each",
     width: 840,
-    top: 0,
+    top: 4,
     height: 720,
     kind: "System architecture",
     activeLabel: "the agent loop",
     groups: [
-      boundary(16, 96, 808, 496, "Agent runtime"),
-      boundary(16, 604, 808, 102, "Outside", true),
+      boundary(6, 20, 828, 690, "Outside", false, { look: "ground" }),
+      // The interface covers the panel's top-left corner, so the panel's name sits to its right.
+      boundary(runtime.x, runtime.y, runtime.w, runtime.h, "Agent runtime", false, {
+        look: "panel",
+        labelX: col.L + W + 16 - runtime.x,
+      }),
     ],
     nodes: [
-      part("interface", col.L, row.top, "Interface", "CLI, apps, scripts", {
-        kind: "external",
+      // The interface and the sandbox sit on the runtime's edge: one is where a run comes in, the other where
+      // a tool reaches out.
+      part("interface", col.L, runtime.y - 29, "Interface", "CLI, apps, scripts", {
+        edge: "Agent runtime",
         h: 58,
         questions: ["eval", "trajectory"],
       }),
       // Several agents working together. No line: it is not one part of a run but more runs of this picture.
-      part("multi", col.R, 118, "Multi-agent", "subagents, swarm", {
+      part("multi", col.R, 128, "Multi-agent", "subagents, swarm", {
         lesson: "subagents",
         w: W,
         h: 56,
@@ -603,16 +618,17 @@ function architecture(lessons = []) {
         lesson: "loop",
         active: true,
         tabs: "left",
-        questions: ["loop", "planning"],
+        questions: ["loop", "output", "planning"],
       }),
       part("context", col.M, row.a, "Context", "manages what the model sees", {
         lesson: "compaction",
+        tabs: "left",
         questions: ["system", "compaction", "skills"],
       }),
       part("session", col.R, row.a, "Session", "saved message history", {
         kind: "store",
         lesson: "sessions",
-        questions: ["messages", "sessions", "resume"],
+        questions: ["messages", "sessions", "resume", "durable", "approvals"],
       }),
       part("client", col.L, row.b, "Model client", "calls, streaming, retries", {
         lesson: "stream",
@@ -624,20 +640,15 @@ function architecture(lessons = []) {
         questions: ["tools", "program", "async"],
       }),
       part("mcp", col.R, row.b, "MCP client", "tools from MCP servers", { lesson: "mcp", questions: ["mcp"] }),
-      // Smaller parts hang from the part they belong to, or sit on the line they check.
-      part("output", mid.L + 40 - 62, 140, "Output check", "", {
-        lesson: "output", questions: ["output"], minor: true, w: 124, h: 34,
+      // Smaller parts sit above the part they belong to; the sandbox sits on the line it checks.
+      part("hooks", col.L + W - 76, row.a - over - 40, "Hooks", "", {
+        lesson: "hooks", questions: ["hooks"], minor: true, w: 76, h: 40,
       }),
-      part("hooks", col.L + W - 84, row.a + H + under, "Hooks", "", {
-        lesson: "hooks", questions: ["hooks"], minor: true, w: 84, h: 40,
-      }),
-      part("memory", col.M + W - 144, row.a + H + under, "External memory", "", {
+      part("memory", col.M + W - 144, row.a - over - 44, "Memory", "", {
         kind: "store", lesson: "memory", questions: ["retrieval", "memory", "revisions"], minor: true, w: 144, h: 44,
       }),
-      part("journal", mid.R - 72, row.a + H + under, "Journal", "", {
-        kind: "store", lesson: "durable", questions: ["durable", "approvals"], minor: true, w: 144, h: 44,
-      }),
-      part("sandbox", mid.M - 50, row.gate, "Sandbox", "", {
+      part("sandbox", mid.M - 50, bottom - gate / 2, "Sandbox", "", {
+        edge: "Agent runtime",
         lesson: "safety",
         questions: ["safety", "capabilities"],
         tabs: "split",
@@ -649,16 +660,16 @@ function architecture(lessons = []) {
       part("servers", col.R, row.out, "MCP servers", "local or remote", { kind: "external", h: 58 }),
     ],
     wires: [
-      ...down(mid.L + 40, row.top + 58, row.a, "run or resume", "events, result", 88),
+      ...down(col.L + 108, runtime.y + 29, row.a, "run or resume", "events, result", 142),
       wire(
         [
-          [leave, row.a],
-          [leave, row.a - 16],
-          [mid.R, row.a - 16],
-          [mid.R, row.a - 2],
+          [col.L + W - 20, row.a + H],
+          [col.L + W - 20, row.a + H + 28],
+          [mid.R, row.a + H + 28],
+          [mid.R, row.a + H + 2],
         ],
         "save each step",
-        { x: mid.M - 60, y: row.a - 23, anchor: "middle" },
+        { x: mid.M, y: row.a + H + 21, anchor: "middle" },
       ),
       wire(
         [
@@ -700,15 +711,11 @@ function architecture(lessons = []) {
       ),
       ...across(col.M + W, col.R, row.b + H / 2, "execute", "result"),
       ...down(mid.L, row.b + H, row.out, "request", "response", row.b + H + 26),
-      ...down(mid.M, row.b + H, row.gate, "access", "data", row.gate - 22),
-      wire([[mid.M, row.gate + gate], [mid.M, row.out]], "", { arrow: false }), // the sandbox is the way out
+      ...down(mid.M, row.b + H, bottom - gate / 2, "access", "data", 536),
+      wire([[mid.M, bottom + gate / 2], [mid.M, row.out]], "", { arrow: false }), // the sandbox is the way out
       ...down(mid.R, row.b + H, row.out, "execute", "result", row.b + H + 26),
-      stub(col.L + W - 64, row.a + H),
-      stub(col.M + W - 100, row.a + H),
-      stub(mid.R - 26, row.a + H),
-      wire([[col.M + W - 40, row.b], [col.M + W - 40, row.a + H + under + 46]], "read, write", {
-        x: col.M + W - 32, y: run + 4, anchor: "start",
-      }),
+      stub(col.L + W - 30),
+      stub(col.M + W - 40),
     ],
   };
 }
@@ -1848,12 +1855,18 @@ function compaction(m) {
     output = +m.settings.output;
   const compacted = !!b?.compacted;
   const view = b?.view ?? history;
-  const schemas = 120;
+  // Illustrative units, as in contextBudget: a 20,000 window, 2,000 of tool schemas, a 1,000 summary and 2,000 of
+  // recent turns.
+  const WINDOW = 20000,
+    SUMMARY = 1000,
+    VIEW = 3000;
+  const schemas = 2000;
+  const n = (u) => u.toLocaleString("en-US");
   const total = view + schemas + output;
   const x0 = 300;
-  const s = Math.min(0.62, 840 / Math.max(1200, history, total));
+  const s = Math.min(0.62, 840 / Math.max(WINDOW, history, total));
   const px = (u) => x0 + u * s;
-  const recent = compacted ? 120 : 0;
+  const recent = compacted ? VIEW - SUMMARY : 0;
   const rows = { stored: 178, view: 312, window: 456 };
   const segment = (u1, u2, y, h, cls, label = "") => {
     const w = (u2 - u1) * s;
@@ -1873,15 +1886,15 @@ function compaction(m) {
     ),
   );
   if (compacted) layers.push(segment(history - recent, history, rows.stored, 30, "e-history", "recent"));
-  layers.push(text(px(history) + 10, rows.stored + 5, `${history}`, "e-label"));
+  layers.push(text(px(history) + 10, rows.stored + 5, n(history), "e-label"));
   // Projection of a unit range [a1, a2] on one row onto [b1, b2] on the row below.
   const band = (a1, a2, b1, b2, top = rows.stored + 15, bottom = rows.view - 15) =>
     `<path class="e-projection" d="M${px(a1)} ${top}L${px(a2)} ${top}L${px(b2)} ${bottom}L${px(b1)} ${bottom}Z"/>`;
   if (compacted) {
-    layers.push(band(0, history - recent, 0, 60), band(history - recent, history, 60, 180));
-    layers.push(segment(0, 60, rows.view, 30, "e-history"), segment(0, 60, rows.view, 30, "e-summary"));
-    layers.push(segment(60, 180, rows.view, 30, "e-history"));
-    layers.push(`<path class="e-bar-gap" d="M${px(60)} ${rows.view - 15}V${rows.view + 15}"/>`);
+    layers.push(band(0, history - recent, 0, SUMMARY), band(history - recent, history, SUMMARY, VIEW));
+    layers.push(segment(0, SUMMARY, rows.view, 30, "e-history"), segment(0, SUMMARY, rows.view, 30, "e-summary"));
+    layers.push(segment(SUMMARY, VIEW, rows.view, 30, "e-history"));
+    layers.push(`<path class="e-bar-gap" d="M${px(SUMMARY)} ${rows.view - 15}V${rows.view + 15}"/>`);
     layers.push(
       text(
         (px(0) + px(history - recent)) / 2,
@@ -1891,35 +1904,35 @@ function compaction(m) {
         "middle",
       ),
       text(
-        (px(history - recent / 2) + px(120)) / 2 + 22,
+        (px(history - recent / 2) + px((SUMMARY + VIEW) / 2)) / 2 + 22,
         (rows.stored + rows.view) / 2 - 6,
         "keep",
         "e-label e-active-text",
       ),
     );
-    layers.push(text(px(180) + 10, rows.view + 5, "180 = summary + recent", "e-label"));
+    layers.push(text(px(VIEW) + 10, rows.view + 5, `${n(VIEW)} = summary + recent`, "e-label"));
   } else {
     layers.push(band(0, history, 0, history));
     layers.push(segment(0, history, rows.view, 30, "e-history", "full history"));
-    layers.push(text(px(history) + 10, rows.view + 5, `${history}`, "e-label"));
+    layers.push(text(px(history) + 10, rows.view + 5, n(history), "e-label"));
   }
   layers.push(band(0, view, 0, view, rows.view + 15, rows.window - 18));
-  // The request: history view, tool schemas and reserved output inside a 1,200-unit window.
-  const fit = Math.min(total, 1200);
-  layers.push(`<rect class="e-strip" x="${px(0)}" y="${rows.window - 18}" width="${1200 * s}" height="36"/>`);
-  layers.push(segment(0, Math.min(view, 1200), rows.window, 36, "e-history"));
-  if (view < 1200) layers.push(segment(view, Math.min(view + schemas, 1200), rows.window, 36, "e-tools"));
-  if (view + schemas < 1200) layers.push(segment(view + schemas, fit, rows.window, 36, "e-output"));
-  if (total > 1200) layers.push(segment(1200, total, rows.window, 36, "e-overflow"));
-  layers.push(`<rect class="e-window ${total > 1200 ? "is-blocked" : ""}" x="${px(0)}" y="${rows.window - 18}"
-    width="${1200 * s}" height="36"/>`);
-  layers.push(`<path class="e-route is-policy" d="M${px(960)} ${rows.window - 26}V${rows.window + 26}"/>
-    ${text(px(960), rows.window - 32, "compact at 80%", "e-label e-muted-text", "middle")}
-    ${text(px(1200), rows.window - 32, "1,200", "e-label", total > 1200 ? "start" : "middle")}`);
+  // The request: history view, tool schemas and reserved output inside a 20,000-unit window.
+  const fit = Math.min(total, WINDOW);
+  layers.push(`<rect class="e-strip" x="${px(0)}" y="${rows.window - 18}" width="${WINDOW * s}" height="36"/>`);
+  layers.push(segment(0, Math.min(view, WINDOW), rows.window, 36, "e-history"));
+  if (view < WINDOW) layers.push(segment(view, Math.min(view + schemas, WINDOW), rows.window, 36, "e-tools"));
+  if (view + schemas < WINDOW) layers.push(segment(view + schemas, fit, rows.window, 36, "e-output"));
+  if (total > WINDOW) layers.push(segment(WINDOW, total, rows.window, 36, "e-overflow"));
+  layers.push(`<rect class="e-window ${total > WINDOW ? "is-blocked" : ""}" x="${px(0)}" y="${rows.window - 18}"
+    width="${WINDOW * s}" height="36"/>`);
+  layers.push(`<path class="e-route is-policy" d="M${px(WINDOW * 0.8)} ${rows.window - 26}V${rows.window + 26}"/>
+    ${text(px(WINDOW * 0.8), rows.window - 32, "compact at 80%", "e-label e-muted-text", "middle")}
+    ${text(px(WINDOW), rows.window - 32, n(WINDOW), "e-label", total > WINDOW ? "start" : "middle")}`);
   const keys = [
-    ["e-history", `history view ${view}`],
-    ["e-tools", `tool schemas ${schemas}`],
-    ["e-output", `output reserved ${output}`],
+    ["e-history", `history view ${n(view)}`],
+    ["e-tools", `tool schemas ${n(schemas)}`],
+    ["e-output", `output reserved ${n(output)}`],
   ];
   let kx = x0;
   for (const [cls, label] of keys) {
@@ -1931,10 +1944,10 @@ function compaction(m) {
     text(
       x0,
       rows.window + 78,
-      total > 1200
-        ? `${total} / 1,200 planned units · over by ${total - 1200}${compacted ? ", even with the smaller view" : ""}`
-        : `${total} / 1,200 planned units · fits`,
-      total > 1200 ? "e-label e-danger-text" : "e-label e-active-text",
+      total > WINDOW
+        ? `${n(total)} / ${n(WINDOW)} planned units · over by ${n(total - WINDOW)}${compacted ? ", even with the smaller view" : ""}`
+        : `${n(total)} / ${n(WINDOW)} planned units · fits`,
+      total > WINDOW ? "e-label e-danger-text" : "e-label e-active-text",
     ),
   );
   return {
@@ -1944,7 +1957,7 @@ function compaction(m) {
     kind: "State projection and budget",
     groups: [],
     nodes: [
-      block("original", 35, 124, 230, 112, "Stored history", [`${history} units`], {
+      block("original", 35, 124, 230, 112, "Stored history", [`${history.toLocaleString("en-US")} units`], {
         part: "archive",
         tag: "SESSION · KEPT",
         kind: "store",
@@ -2570,9 +2583,12 @@ function hooks(m) {
   };
 }
 function output(m) {
-  const count = m.result ? Math.min(+m.settings.maxTurns, 3) : 0,
+  const count = m.result ? m.result.history.filter((entry) => entry.role === "assistant").length : 0,
     valid = !!m.result?.output;
-  const answers = ["awaiting content", "Ada is a viewer.", '{"name":"Ada"}', '{"name":"Ada","role":"viewer"}'];
+  const type = m.settings.populationType;
+  const answer = count
+    ? ['{"country":"France",', `"population":${JSON.stringify(m.result.output.population)}}`]
+    : [{ text: "awaiting content", tone: "muted" }];
   return {
     title: "Structured output is published only after runtime validation",
     subtitle: "Bounded correction loop · requesting a response format does not replace checking the returned value",
@@ -2587,7 +2603,7 @@ function output(m) {
         250,
         150,
         "Assistant content",
-        [count ? answers[count] : { text: answers[0], tone: "muted" }, `model requests: ${count}`],
+        [...answer, `model requests: ${count}`],
         { part: "answer", tag: "UNTRUSTED ANSWER", kind: "data" },
       ),
       block(
@@ -2615,15 +2631,11 @@ function output(m) {
         150,
         "Check schema",
         [
-          "name: string",
-          "role: viewer|editor",
-          valid
-            ? { text: "PASS", tone: "ok" }
-            : count === 2
-              ? { text: "FAIL: no role", tone: "bad" }
-              : { text: "pending", tone: "muted" },
+          "country: string",
+          `population: ${type}`,
+          valid ? { text: "PASS", tone: "ok" } : { text: "pending", tone: "muted" },
         ],
-        { part: "check", kind: "gate", active: valid, blocked: count === 2 },
+        { part: "check", kind: "gate", active: valid },
       ),
       block(
         "publish",
@@ -2727,8 +2739,8 @@ function retrieval(m) {
         "Request",
         sent
           ? search
-            ? ["the question", "passages 3-4 and 6", { text: "1,090 of 1,200 units", tone: "ok" }]
-            : ["the question", "all four passages", { text: "1,900 of 1,200 units", tone: "bad" }]
+            ? ["the question", "leave · part-time", { text: "12,880 of 20,000 units", tone: "ok" }]
+            : ["the question", "all four passages", { text: "22,640 of 20,000 units", tone: "bad" }]
           : ["the question", { text: "which passages?", tone: "muted" }],
         { part: "request", tag: "ACTUAL PAYLOAD", kind: "data", active: fits },
       ),

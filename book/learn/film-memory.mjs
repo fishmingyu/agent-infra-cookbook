@@ -4,8 +4,7 @@ import { recorder } from "./film-kit.mjs";
 // listed after the system prompt. `memory` is the film's setting: an agent with it, or a plain Agent().
 const CODE = {
   on: [
-    'memory = Memory("memory.json",',
-    "                needs_approval=True)",
+    'memory = Memory("memory.json")',
     "agent = Agent(tools=memory.tools(),",
     "              hooks=[memory.hook()])",
     "def before_request(request):  # memory.hook()",
@@ -39,16 +38,16 @@ function memoryFilm({ memory = true } = {}) {
   const say = (actor, label, size) => request.push(f.segment(actor, label, size));
   // Facts are listed after the system prompt, before the conversation.
   const list = () => request.splice(1, 0, f.segment("session", "[1] short answers", 40, { fact: 1 }));
-  const read = (note) => f.event("runtime", `memory.facts() → ${store.length} fact${store.length === 1 ? "" : "s"}`, note, { ...APP, line: 5 });
+  const read = (note) => f.event("runtime", `memory.facts() → ${store.length} fact${store.length === 1 ? "" : "s"}`, note, { ...APP, line: 4 });
   const listed = (note) => {
     list();
-    f.event("runtime", 'system += "[1] The user prefers short answers."', note, { ...APP, size: "+40", line: 6 });
+    f.event("runtime", 'system += "[1] The user prefers short answers."', note, { ...APP, size: "+40", line: 5 });
   };
 
   f.phase(
     "Conversation 1",
     memory
-      ? "The model proposes the save and you approve it. The fact lands in memory.json under a fresh id."
+      ? "The model saves the preference with remember. The fact lands in memory.json under a fresh id."
       : "The model can say it will remember. Without a tool that saves, nothing leaves this conversation.",
   );
   open();
@@ -61,15 +60,14 @@ function memoryFilm({ memory = true } = {}) {
   } else {
     read("Before each request, memory reads memory.json. It is empty, so the system prompt goes out as written.");
     say("model", "remember", 30);
-    f.event("model", 'remember(text="The user prefers short answers.")', "The model judges the preference worth keeping and proposes a save. Nothing is written yet.", {
+    f.event("model", 'remember(text="The user prefers short answers.")', "The model judges the preference worth keeping and calls remember.", {
       size: "+30",
-      line: 7,
+      line: 6,
     });
-    f.event("you", "approve remember? → yes", "A saved fact reaches later conversations, so each save asks first.", { seen: true, line: 1 });
     say("tool", "id 1", 20);
     store.push(f.segment("session", "[1] The user prefers short answers.", 1, { fact: 1 }));
     nextId = 2;
-    f.event("tool", 'remember → {"id": 1, "text": "The user prefers…"}', "The fact is written to memory.json with id 1.", { size: "+1 fact", line: 7 });
+    f.event("tool", 'remember → {"id": 1, "text": "The user prefers…"}', "The fact is written to memory.json with id 1.", { size: "+1 fact", line: 6 });
     listed("The next request of this conversation already lists it. The listing is rebuilt per request and never stored.");
     say("model", "reply", 30);
     f.event("model", '"Noted: short answers from now on."', "The session keeps the conversation. memory.json keeps the one fact.", { size: "+30", seen: true });

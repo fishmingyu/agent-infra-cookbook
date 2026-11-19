@@ -199,8 +199,8 @@ in the configuration column. Status uses text as well as semantic colour.
 
 - **Buttons:** one primary per view, `button-primary`. Hover changes the background and never moves the button.
 - **Step tabs:** four equal columns, sticky under the header. On a phone each number stacks over its name.
-- **Sidebar:** a contents list. The current link is `accent-pale`; a plain number marks position and a drawn diamond marks
-  an optional question. A unit's row carries the number in `ink`; its parts sit one step in and carry a letter.
+- **Sidebar:** a contents list. The current link is `accent-pale`; a plain number marks position and an asterisk after
+  the name marks an optional lesson, which the line under the progress bar explains. A unit's row carries the number in `ink`; its parts sit one step in and carry a letter.
 - **Panels:** an experiment is one outlined panel, with its sections divided by rules. Never an outlined card inside it.
 - **Films:** a lesson's run, played event by event in one box. See "Films" below.
 - **Figures:** see "Figures belong to the page" in [the teaching design](docs/learning-design.md). Their colours read
@@ -218,7 +218,8 @@ under a question's title, and a lesson that has one is a single page: the film, 
   group under short phase titles.
 - **State you can see.** A bar shows what the run holds after the current event: the history the next request carries,
   or a request filling its window. Something not yet recorded is hatched in its actor's colour. A bar drawn past its
-  window marks the excess in `danger`.
+  window marks the excess in `danger`. A part too narrow for its name is named on the one line under its bar, with a
+  swatch of its colour; the line keeps its height when empty.
 - **The line that ran.** The panel shows the lesson's code with the current line highlighted, then what the event did,
   then the point of its phase. System prompt instead shows the current request snapshot, with its current rule
   and messages, and distinguishes the next request preview from a sent request.
@@ -237,7 +238,8 @@ under a question's title, and a lesson that has one is a single page: the film, 
 
 Each question's film is `book/learn/film-<id>.mjs`, written with `film-kit.mjs` and checked against the runtime's
 contracts by the `tests/book_films_*.test.mjs` suites; `book/learn/player.mjs` only plays them. A bar may name its
-threshold line (`thresholdLabel`) and say its own total (`total`) when a sum would mean nothing.
+threshold line (`thresholdLabel`), say its own total (`total`) when a sum would mean nothing, and show only for the
+settings it describes (`when`); the player's height does not change when a bar hides.
 
 The System prompt check asks readers to assemble a request from instruction and user-message cards,
 then add the next question while keeping the system prompt and history. Its completion has no recall

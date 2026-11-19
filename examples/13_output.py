@@ -1,7 +1,7 @@
 """Phase 6, offline: ask for an answer that matches a JSON schema, and send back one that does not.
 
-The scripted model first answers in prose, then with JSON that misses a field,
-then with JSON that matches. Each answer that fails the check comes back to it as
+The scripted model first answers in prose, then with JSON whose population is
+text rather than a number, then with JSON that matches. Each answer that fails the check comes back to it as
 a notice saying what is wrong; the run's `output` holds the decoded answer.
 """
 
@@ -9,15 +9,14 @@ import json
 
 from agent import Agent, ScriptedClient
 
-CONTACT = {"type": "object", "properties": {
-    "name": {"type": "string"},
-    "email": {"type": "string"},
-    "role": {"enum": ["viewer", "editor"]},
-}, "required": ["name", "email", "role"], "additionalProperties": False}
+FACTS = {"type": "object", "properties": {
+    "country": {"type": "string"},
+    "population": {"type": "number"},
+}, "required": ["country", "population"], "additionalProperties": False}
 
-ANSWERS = iter(["Ada Lovelace can edit; write to ada@example.com.",
-                '{"name": "Ada Lovelace", "email": "ada@example.com"}',
-                '```json\n{"name": "Ada Lovelace", "email": "ada@example.com", "role": "editor"}\n```'])
+ANSWERS = iter(["France has about 68 million people.",
+                '{"country": "France", "population": "68 million"}',
+                '```json\n{"country": "France", "population": 68000000}\n```'])
 
 
 def model(messages, response_format=None, **params):
@@ -28,8 +27,7 @@ def model(messages, response_format=None, **params):
 
 
 agent = Agent(model="offline", client=ScriptedClient(model), compact_at=None)
-result = agent.run("Ada Lovelace (ada@example.com) edits the drafts. Give her contact as JSON.",
-                   output_schema=CONTACT, max_turns=3)
+result = agent.run("Return France's population as a JSON object.", output_schema=FACTS, max_turns=3)
 for message in result.messages[1:]:
     print(f"{message['role']}: {message['content']}")
 print("output:", result.output)

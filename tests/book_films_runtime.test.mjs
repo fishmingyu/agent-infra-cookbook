@@ -227,10 +227,14 @@ test("the hooks film refuses the write outside drafts/ and never stores what bef
   assert.ok(open.filter((e) => /^(before|after)_/.test(e.label)).every((e) => e.skipped));
 });
 test("the output film publishes output only after every check, and keeps every rejected answer", () => {
-  for (const maxTurns of [1, 2, 3]) {
-    const all = run("output", { maxTurns });
-    const where = `max_turns=${maxTurns}`;
-    assert.equal(all.filter((e) => e.label.startsWith("request #")).length, maxTurns, where);
+  // The schema's type for population decides which answer is the first to pass: the third, or the second.
+  for (const [populationType, answers, value] of [
+    ["number", 3, "68000000"],
+    ["string", 2, '"68 million"'],
+  ]) {
+    const all = run("output", { populationType });
+    const where = `population: ${populationType}`;
+    assert.equal(all.filter((e) => e.label.startsWith("request #")).length, answers, where);
     // A request never goes out with an unrecorded answer in its history.
     for (const e of all.filter((e) => e.label.startsWith("request #"))) assert.ok(e.bars.history.every((m) => !m.pending), where);
     // Every rejected answer stays, followed by the notice that says what was wrong.
@@ -238,24 +242,22 @@ test("the output film publishes output only after every check, and keeps every r
     history.forEach((m, i) => {
       if (m.actor === "model" && i < history.length - 1) assert.equal(history[i + 1].label, "notice", where);
     });
-    const published = all.findIndex((e) => e.label.startsWith("run.output ="));
-    for (const e of all.slice(0, published < 0 ? all.length : published)) assert.ok(e.counter.detail.includes("None"), where);
-    if (maxTurns < 3) {
-      assert.equal(published, -1, where);
-      const raised = index(all, (e) => e.actor === "error" && e.label.includes("MaxTurnsExceeded"));
-      assert.ok(all[raised - 1].label.startsWith("commit · assistant + notice"), `${where}: recorded before raising`);
-      assert.equal(history.length, 1 + 2 * maxTurns, where);
-    } else {
-      const checks = all[published - 1].bars.checks;
-      assert.equal(checks.reduce((total, s) => total + s.size, 0), 4);
-      assert.ok(checks.every((s) => s.actor !== "error"));
-      assert.ok(all.at(-1).counter.detail.includes("{name, role}"));
-      assert.equal(history.filter((m) => m.label === "notice").length, 2);
-      assert.equal(history.length, 6);
-    }
+    const published = index(all, (e) => e.label.startsWith("run.output ="));
+    for (const e of all.slice(0, published)) assert.ok(e.counter.detail.includes("None"), where);
+    assert.ok(all[published].label.endsWith(`"population": ${value}}`), where);
+    const checks = all[published - 1].bars.checks;
+    assert.equal(checks.reduce((total, s) => total + s.size, 0), 4);
+    assert.ok(checks.every((s) => s.actor !== "error"));
+    assert.ok(all.at(-1).counter.detail.startsWith("run.output set"), where);
+    assert.equal(history.filter((m) => m.label === "notice").length, answers - 1, where);
+    assert.equal(history.length, 2 * answers, where);
+    assert.ok(!all.some((e) => e.label.includes("MaxTurnsExceeded")), where);
   }
-  // Valid JSON gets further through the checks than prose, and still fails.
-  const two = run("output", { maxTurns: 2 });
-  const failures = two.filter((e) => e.actor === "error" && e.tag === "check");
-  assert.deepEqual(failures.map((e) => labels(e.bars.checks)), [["not JSON"], ["JSON object", "required"]]);
+  // Valid JSON with every field gets further through the checks than prose, and still fails on a value's type.
+  const failures = run("output", { populationType: "number" }).filter((e) => e.actor === "error" && e.tag === "check");
+  assert.deepEqual(failures.map((e) => labels(e.bars.checks)), [["not JSON"], ["JSON · object · required", "values"]]);
+  assert.equal(failures[1].label, "_mismatch → $.population\nshould be number, not string");
+  // A schema that asks for a string rejects only the prose.
+  const loose = run("output", { populationType: "string" }).filter((e) => e.actor === "error" && e.tag === "check");
+  assert.deepEqual(loose.map((e) => labels(e.bars.checks)), [["not JSON"]]);
 });

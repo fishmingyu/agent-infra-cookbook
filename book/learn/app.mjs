@@ -58,7 +58,6 @@ const paths = {
   bulb: "M5 12h6m-5 3h4M5 10C0 5 4 1 8 1s8 4 3 9v1H5v-1Z",
   code: "m5 4-4 4 4 4m6-8 4 4-4 4M9 2 7 14",
   dots: "M3 8h.01M8 8h.01M13 8h.01",
-  diamond: "M8 3.5 12.5 8 8 12.5 3.5 8Z",
 };
 const icon = (name, cls = "") =>
   html`<svg
@@ -255,11 +254,11 @@ function sidebar() {
                     ${route.id === lesson.id ? 'aria-current="page"' : ""}
                   >
                     <span class="lesson-number">${done ? icon("check") : number.slice(unit.length ? 3 : 0)}</span
-                    ><span>${escape(lesson.short)}</span>${lesson.path === "deep-dive"
-                      ? html`<span class="lesson-depth" title="Optional deep dive" aria-label="Optional deep dive"
-                          >${icon("diamond")}</span
-                        >`
-                      : ""}</a
+                    ><span
+                      >${escape(lesson.short)}${lesson.path === "deep-dive"
+                        ? '<abbr class="lesson-optional" title="Optional deep dive">*</abbr>'
+                        : ""}</span
+                    ></a
                   >`;
                 })
                 .join("")}
@@ -282,11 +281,10 @@ function sidebar() {
       >
         <i style="width:${(count / total) * 100}%"></i>
       </div>
-      <p class="path-legend">${icon("diamond")} Optional deep dive</p>
       <div class="progress-foot">
-        <span>${storageAvailable ? "Saved on this device" : "Progress available for this visit"}</span
-        ><button data-action="reset-progress">Reset</button>
+        <span>* Optional</span><button data-action="reset-progress">Reset</button>
       </div>
+      <p class="progress-note" ${storageAvailable ? "hidden" : ""}>Progress is kept for this visit only</p>
       <a class="sidebar-source" href="https://github.com/fishmingyu/agent-infra-cookbook"
         >Explore the source ${icon("external")}</a
       >
@@ -936,8 +934,8 @@ function controls(lesson) {
       );
     case "compaction":
       return (
-        range("history", "Stored history", p.history, 200, 1600, 40, " units") +
-        range("output", "Requested output", p.output, 100, 1000, 50, " units") +
+        range("history", "Stored history", p.history, 3000, 26000, 500, " units") +
+        range("output", "Requested output", p.output, 1000, 16000, 500, " units") +
         toggle("compact", "Enable compaction", "Summarize older history at the 80% threshold", p.compact)
       );
     case "safety":
@@ -1014,7 +1012,15 @@ function controls(lesson) {
     case "hooks":
       return toggle("guard", "Attach the Guard hook", "hooks=[Guard()] instead of hooks=[]", p.guard);
     case "output":
-      return range("maxTurns", "Model-request budget", p.maxTurns, 1, 4, 1, " turns");
+      return select(
+        "populationType",
+        "The schema's type for population",
+        [
+          ["number", "number"],
+          ["string", "string"],
+        ],
+        p.populationType,
+      );
     case "retrieval":
       return toggle("search", "Search the handbook", "Offer search_knowledge instead of pasting the handbook", p.search);
     case "memory":
@@ -1273,8 +1279,7 @@ function render(focus = true) {
       progress.introDone = true;
       persist();
       document.querySelector("#request-completed").hidden = false;
-      document.querySelector(".progress-foot span").textContent = storageAvailable ?
-        "Saved on this device" : "Progress available for this visit";
+      document.querySelector(".progress-note").hidden = storageAvailable;
       const link = document.querySelector('.lesson-link[href="#/lesson/request/0"]');
       link?.classList.add("completed");
       const number = link?.querySelector(".lesson-number");

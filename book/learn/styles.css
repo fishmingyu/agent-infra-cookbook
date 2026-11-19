@@ -317,11 +317,18 @@ kbd {
   height: 100%;
   background: var(--accent);
 }
+/* Under the bar: what the asterisk in the list means, and the reset. A note joins them only when progress cannot be saved. */
 .progress-foot {
   display: flex;
   justify-content: space-between;
   font-size: var(--text-xs);
-  color: var(--faint);
+  color: var(--muted);
+}
+.progress-note {
+  margin: 6px 0 0;
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--muted);
 }
 .progress-foot button {
   padding: 0;
@@ -447,19 +454,11 @@ kbd {
   font-size: var(--text-xs);
   color: var(--muted);
 }
-.path-legend {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+/* An asterisk after a lesson's name marks it optional; the line under the progress bar says so. */
+.lesson-optional {
+  margin-left: 3px;
   color: var(--muted);
-  font-size: var(--text-xs);
-  line-height: 1.4;
-  margin: 8px 0;
-}
-.lesson-depth {
-  margin-left: auto;
-  color: var(--faint);
-  display: inline-flex;
+  text-decoration: none;
 }
 .path-tier,
 .stage-optional {

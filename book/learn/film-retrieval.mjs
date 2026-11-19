@@ -9,7 +9,7 @@ const CODE = {
     "for lines, text in passages(handbook):",
     '    docs.put(f"handbook.md:{lines}", text, source)',
     "agent = Agent(tools=[search_knowledge])",
-    "hits = docs.search(query, limit=2)  # BM25",
+    "hits = docs.search(query, limit=2)",
     "# the best 2 of 4; the rest are not sent",
   ],
   paste: ["system = RULES + handbook  # every passage", "agent = Agent(system_prompt=system)", 'agent.run("How many days of paid leave …?")'],
@@ -17,10 +17,10 @@ const CODE = {
 
 // What the application does around a request is not a message, so its rows are grey.
 const APP = { tag: "app", aside: true };
-const WINDOW = 1200;
-// The four passages of the example's handbook, by the lines they span. Sizes are illustrative.
-const PASSAGES = ["3-4 leave", "6 part-time", "10-11 expenses", "15-16 remote"];
-const SIZE = { system: 60, tool: 60, user: 40, call: 30, passage: 450, answer: 40 };
+const WINDOW = 20000;
+// The four passages of the example's handbook, by topic (lines 3-4, 6, 10-11 and 15-16). Sizes are illustrative.
+const PASSAGES = ["leave", "part-time", "expenses", "remote"];
+const SIZE = { system: 1000, tool: 1000, user: 40, call: 40, passage: 5400, answer: 40 };
 
 function retrievalFilm({ search = true } = {}) {
   const request = [];
@@ -58,9 +58,9 @@ function retrievalFilm({ search = true } = {}) {
   }
 
   f.phase("Load the handbook", "The app splits the handbook into passages once, and saves each under the file and lines it came from.");
-  f.event("runtime", "passages(handbook) → 4 passages", "Split at blank lines. One passage is small enough to send whole.", { ...APP, line: 1 });
+  f.event("runtime", "passages(handbook) → 4 passages", "Each passage covers one topic: leave, part-time work, expenses, remote work. Each is small enough to send whole.", { ...APP, line: 1 });
   store.push(...PASSAGES.map((label) => f.segment("session", label, 1)));
-  f.event("runtime", 'put("handbook.md:3-4", text, "handbook.md") · ×4', "Each passage is saved with a key that says where it came from.", {
+  f.event("runtime", "save 4 passages · each under file:lines", "Each passage is saved with a key that says where it came from.", {
     ...APP,
     size: "+4",
     line: 2,
@@ -73,16 +73,16 @@ function retrievalFilm({ search = true } = {}) {
   request.push(f.segment("model", "call", SIZE.call));
   f.event("model", 'search_knowledge(query="How many days of…", limit=2)', "The model passes the question on as the query.", { size: `+${SIZE.call}` });
 
-  f.phase("Search", "BM25 ranks the saved passages by the query's words. The best two enter the request, each with its key.");
-  f.event("tool", "BM25 · 3-4 scores 3.52 · 6 scores 2.80", "These two share the most words with the query. The ranking counts words; it does not read meaning.", {
+  f.phase("Search", "The search ranks the saved passages by the query's words. The best two enter the request, each with its key.");
+  f.event("tool", "search · leave and part-time share the most words", "The ranking counts words; it does not read meaning.", {
     line: 4,
   });
-  request.push(passage("3-4 leave"), passage("6 part-time"));
-  f.event("tool", '→ [{"key": "handbook.md:3-4", …}, {"key": "…:6", …}]', "The result is a tool message: two passages, each with its key, source and score.", {
+  request.push(passage(PASSAGES[0]), passage(PASSAGES[1]));
+  f.event("tool", "→ 2 passages, each with its key", "The result is a tool message: the two passages and where each came from.", {
     size: `+${2 * SIZE.passage}`,
     line: 4,
   });
-  f.event("runtime", "10-11 expenses · 15-16 remote · not sent", "They stay in docs.sqlite. This request does not pay for them.", { ...APP, skipped: true, line: 5 });
+  f.event("runtime", "expenses · remote · not sent", "They stay saved. This request does not pay for them.", { ...APP, skipped: true, line: 5 });
 
   f.phase("Answer", "The model answers from the passages it was sent and names the one it used. The handbook was never in a request.");
   f.event("loop", `request #2 · ${total().toLocaleString("en-US")} units · window ${WINDOW.toLocaleString("en-US")}`, "The question and two passages fit.", { line: 3 });
@@ -96,16 +96,25 @@ export const film = {
   subtitle: "One question; its answer is in one of four passages",
   source: "agent/ext/retrieval.py",
   bars: [
-    { key: "request", label: "Next request", capacity: WINDOW, scale: 2000, unit: "unit" },
-    { key: "store", label: "docs.sqlite · saved passages", capacity: 4, unit: "passage" },
+    { key: "request", label: "Next request", capacity: WINDOW, scale: 24000, unit: "unit" },
+    // Pasting saves nothing, so the store shows only when the film searches.
+    {
+      key: "store",
+      label: "saved passages · by topic",
+      capacity: 4,
+      unit: "passage",
+      when: (settings) => settings.search !== false,
+      // The four passages are drawn on the bar; a count would repeat them.
+      total: () => "",
+    },
   ],
   controls: [
     {
       key: "search",
-      label: "handbook",
+      label: "send",
       options: [
-        { value: true, label: "search" },
-        { value: false, label: "paste" },
+        { value: true, label: "matching passages" },
+        { value: false, label: "whole handbook" },
       ],
     },
   ],

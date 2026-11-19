@@ -465,9 +465,9 @@
       "doc": "docs/phase2-tools.html",
       "example": "uv run python -m examples.03_tools --offline",
       "debug": {
-        "prompt": "The model asked for **read_file**, and the app crashed before it read anything. Click the line that causes it.",
+        "prompt": "The user asked what notes.txt says, and the app printed **None**. Click the line that causes it.",
         "context": "handlers = {\"read_file\": read_file}",
-        "answer": 3,
+        "answer": 2,
         "lines": [
           {
             "source": "app",
@@ -477,27 +477,22 @@
           {
             "source": "assistant",
             "text": "tool_calls: read_file · arguments: '{\"path\":\"notes.txt\"}' · id call_1",
-            "why": "A normal reply. The model wrote a name and arguments; nothing has read the file."
+            "why": "A normal reply. The model wrote a call and no text, so content is null. Nothing has read the file yet."
           },
           {
             "source": "app",
-            "text": "function = handlers[call[\"function\"][\"name\"]]",
-            "why": "Looking up the name in the program's own table is right. It finds the Python function."
+            "text": "print(reply[\"content\"])",
+            "why": "This is it. The reply holds a tool call, not an answer. The program has to run read_file and send the result back as a tool message; here it prints the reply's empty content instead."
           },
           {
             "source": "app",
-            "text": "args = call[\"function\"][\"arguments\"]",
-            "why": "This is it. The arguments are JSON text, exactly as the model wrote them. The program has to parse them with json.loads before it can pass path to the function."
-          },
-          {
-            "source": "app",
-            "text": "result = function(**args) → TypeError: must be a mapping, not str",
-            "why": "The crash appears here, but args was already wrong one line earlier. This is the symptom."
+            "text": "→ None",
+            "why": "The symptom. The model asked for the file instead of answering, so there was no text to print."
           }
         ]
       },
       "hints": [
-        "Compare the arguments in the model's reply with what a Python function call needs.",
+        "Look at what a reply holds when it carries a tool call.",
         "The tool definition travels to the model. The Python function stays in your program."
       ],
       "recall": {
@@ -792,82 +787,67 @@
       "short": "Structured output",
       "summary": "Ask for a schema, check the answer, and make correction visible.",
       "minutes": 6,
-      "scenario": "Your program expects {\"name\": string, \"role\": \"viewer\" or \"editor\"}. The model returns {\"name\": \"Ada\"}.",
+      "scenario": "Your program expects {\"country\": string, \"population\": number}. The model returns {\"country\": \"France\", \"population\": \"68 million\"}.",
       "predict": {
         "type": "marks",
         "prompt": "When is run.output set?",
-        "instructions": "The scripted model answers in prose, then with JSON missing role, then with a matching object. Mark the outcome for each request budget.",
-        "figure": "Schema · {name: string, role: viewer | editor}",
+        "instructions": "The scripted model answers in prose, then with population as text, then with population as a number. Mark the outcome for each schema.",
+        "figure": "Schema · {country: string, population: number | string}",
         "columns": [
           {
-            "id": "one",
-            "label": "max_turns = 1",
+            "id": "number",
+            "label": "population: number",
             "condition": {
-              "maxTurns": 1
+              "populationType": "number"
             }
           },
           {
-            "id": "two",
-            "label": "max_turns = 2",
+            "id": "string",
+            "label": "population: string",
             "condition": {
-              "maxTurns": 2
-            }
-          },
-          {
-            "id": "three",
-            "label": "max_turns = 3",
-            "condition": {
-              "maxTurns": 3
+              "populationType": "string"
             }
           }
         ],
         "rows": [
           {
             "id": "output",
-            "label": "run.output is set",
+            "label": "run.output is set after answer",
             "options": [
-              "yes",
-              "no"
+              "2",
+              "3"
             ]
           },
           {
             "id": "rejected",
             "label": "Rejected answers kept in the record",
             "options": [
-              "0",
               "1",
               "2"
             ]
           }
         ],
         "answer": {
-          "one": {
-            "output": "no",
+          "number": {
+            "output": "3",
+            "rejected": "2"
+          },
+          "string": {
+            "output": "2",
             "rejected": "1"
-          },
-          "two": {
-            "output": "no",
-            "rejected": "2"
-          },
-          "three": {
-            "output": "yes",
-            "rejected": "2"
           }
         },
         "feedback": {
-          "right": "Output is published only after an answer validates within the request budget, and every rejected answer stays in the record.",
-          "output=yes@one": "Prose does not parse as JSON, and the budget allows no correction.",
-          "output=yes@two": "{\"name\": \"Ada\"} parses but misses the required role. Schema validation rejects it, and the budget ends before a third answer.",
-          "output=no@three": "The third answer matches the schema, so run.output is set.",
-          "rejected=0": "Rejected answers are not discarded: each stays in the history, followed by a notice naming the problem.",
-          "rejected=2@one": "With one request there is only one answer: the rejected prose.",
-          "rejected=1@two": "Both answers within the budget were rejected: the prose and the JSON without role.",
-          "rejected=1@three": "The prose and the JSON without role were both rejected before the third answer passed."
+          "right": "Output is published only after an answer passes every check, and every rejected answer stays in the record.",
+          "output=2@number": "\"68 million\" is valid JSON but a string, so a schema asking for a number rejects it.",
+          "output=3@string": "A schema asking for a string accepts \"68 million\", so the second answer is published.",
+          "rejected=1@number": "Rejected answers are not discarded: each stays in the history, followed by a notice naming the problem. Here that is the prose and \"68 million\".",
+          "rejected=2@string": "Only the prose is rejected here. The second answer passes, so one rejected answer is kept."
         }
       },
       "lab": {
         "title": "Watch the repair loop",
-        "intro": "The scripted model answers in prose, then omits a required field, then matches the schema. Change the request budget to see when output becomes available.",
+        "intro": "The scripted model answers in prose, then with population as text, then as a number. Change the schema's type for population to see which answer is published.",
         "action": "Validate answers"
       },
       "takeaway": "A response-format request is a hint to a provider. Validation is your boundary.",
@@ -881,13 +861,13 @@
           "text": "Each rejected answer remains in history followed by a notice naming the problem. A valid answer sets run.output."
         }
       ],
-      "code": "schema = {\"type\": \"object\", \"properties\": {\n    \"name\": {\"type\": \"string\"},\n    \"role\": {\"enum\": [\"viewer\", \"editor\"]},\n}, \"required\": [\"name\", \"role\"]}\nresult = agent.run(\"Give Ada’s contact.\", output_schema=schema)\nprint(result.output)",
+      "code": "schema = {\"type\": \"object\", \"properties\": {\n    \"country\": {\"type\": \"string\"},\n    \"population\": {\"type\": \"number\"},\n}, \"required\": [\"country\", \"population\"], \"additionalProperties\": False}\nresult = agent.run(\"Return France's population as a JSON object.\", output_schema=schema, max_turns=3)\nprint(result.output)",
       "source": "agent/model/output.py",
       "doc": "docs/phase6-context-engineering.html",
       "example": "uv run python -m examples.13_output",
       "debug": {
-        "prompt": "The application crashed reading run.output['role']. Find the line where the runtime let a bad answer through.",
-        "context": "agent.run('Give Ada's contact.', output_schema=schema) · schema requires name and role",
+        "prompt": "The application crashed computing with run.output['population']. Find the line where the runtime let a bad answer through.",
+        "context": "agent.run(..., output_schema=schema) · schema: population is a number",
         "answer": 5,
         "lines": [
           {
@@ -897,7 +877,7 @@
           },
           {
             "source": "assistant",
-            "text": "'Ada is a viewer.'",
+            "text": "'France has about 68 million people.'",
             "why": "Prose. The model may ignore the format; that is why the runtime checks."
           },
           {
@@ -912,17 +892,17 @@
           },
           {
             "source": "assistant",
-            "text": "{\"name\": \"Ada\"}",
-            "why": "Valid JSON, wrong shape. What the runtime does next is the question."
+            "text": "{\"country\": \"France\", \"population\": \"68 million\"}",
+            "why": "Valid JSON, wrong type. What the runtime does next is the question."
           },
           {
             "source": "runtime",
-            "text": "parse → object · run.output = {\"name\": \"Ada\"}",
-            "why": "This is it. Parsing is not validation: the schema requires role, so the runtime must reject this answer with a notice instead of publishing it."
+            "text": "parse → object · run.output = {\"country\": \"France\", \"population\": \"68 million\"}",
+            "why": "This is it. Parsing is not validation: the schema says population is a number, so the runtime must reject this answer with a notice instead of publishing it."
           },
           {
             "source": "app",
-            "text": "run.output['role'] → KeyError",
+            "text": "run.output['population'] / 1_000_000 → TypeError",
             "why": "The crash is the symptom of line 06."
           }
         ]
@@ -934,7 +914,7 @@
       "recall": {
         "prompt": "Explain why valid JSON can still require another model request.",
         "rubric": [
-          "JSON syntax is separate from required fields and allowed values.",
+          "JSON syntax is separate from required fields and value types.",
           "A correction consumes a model turn, and output is published only after validation."
         ]
       },
@@ -1219,24 +1199,24 @@
       "predict": {
         "type": "marks",
         "prompt": "What does compaction change, and does the request fit?",
-        "instructions": "Stored history is 760 units, tool schemas take 120, the window holds 1,200, and compaction is on. Mark what happens with two output reservations.",
-        "figure": "Window 1,200 · history 760 · schemas 120",
+        "instructions": "Stored history is 14,000 units, tool schemas take 2,000, the window holds 20,000, and compaction is on. Mark what happens with two output reservations.",
+        "figure": "Window 20,000 · history 14,000 · schemas 2,000",
         "columns": [
           {
             "id": "small",
-            "label": "Reserve 200 output units",
+            "label": "Reserve 1,000 output units",
             "condition": {
-              "history": 760,
-              "output": 200,
+              "history": 14000,
+              "output": 1000,
               "compact": true
             }
           },
           {
             "id": "large",
-            "label": "Reserve 1,000 output units",
+            "label": "Reserve 16,000 output units",
             "condition": {
-              "history": 760,
-              "output": 1000,
+              "history": 14000,
+              "output": 16000,
               "compact": true
             }
           }
@@ -1244,7 +1224,7 @@
         "rows": [
           {
             "id": "stored",
-            "label": "The session still stores all 760 units",
+            "label": "The session still stores all 14,000 units",
             "options": [
               "yes",
               "no"
@@ -1254,13 +1234,13 @@
             "id": "sent",
             "label": "The request carries",
             "options": [
-              "all 760 units",
+              "all 14,000 units",
               "a summary + recent turns"
             ]
           },
           {
             "id": "fits",
-            "label": "The request fits in 1,200",
+            "label": "The request fits in 20,000",
             "options": [
               "yes",
               "no"
@@ -1282,9 +1262,9 @@
         "feedback": {
           "right": "Compaction shrinks the view, not the record, and the output reservation still counts against the window.",
           "stored=no": "Compaction derives a smaller reading view. Every original message stays in the session.",
-          "sent=all 760 units": "The request carries model_view(history): a summary of older turns plus recent whole turns, 180 units here.",
-          "fits=no@small": "180 + 120 + 200 = 500 units, well inside 1,200.",
-          "fits=yes@large": "Reserved output counts: 180 + 120 + 1,000 = 1,300, more than 1,200. Even the smaller view cannot fit."
+          "sent=all 14,000 units": "The request carries model_view(history): a summary of older turns plus recent whole turns, 3,000 units here.",
+          "fits=no@small": "3,000 + 2,000 + 1,000 = 6,000 units, well inside 20,000.",
+          "fits=yes@large": "Reserved output counts: 3,000 + 2,000 + 16,000 = 21,000, more than 20,000. Even the smaller view cannot fit."
         }
       },
       "lab": {
@@ -1294,7 +1274,7 @@
       },
       "takeaway": "When a conversation outgrows the window, **shrink what is sent, not what is stored**: older turns become a summary, and the session keeps every message.",
       "concepts": [],
-      "code": "agent = Agent(\n    context_window=1200,\n    compact_at=0.8,\n)\nresult = agent.run(\"Continue.\", session=session, max_tokens=200)\n# Session: originals + marker. Request: summary + recent turns.",
+      "code": "agent = Agent(\n    context_window=20000,\n    compact_at=0.8,\n)\nresult = agent.run(\"Continue.\", session=session, max_tokens=1000)\n# Session: originals + marker. Request: summary + recent turns.",
       "source": "agent/context/compaction.py",
       "doc": "docs/phase4-context.html",
       "example": "uv run python -m examples.07_observe",
@@ -1327,8 +1307,8 @@
       "predict": {
         "type": "marks",
         "prompt": "What does the request carry?",
-        "instructions": "The handbook has four passages of 450 units each, and the window holds 1,200. Mark what happens when the handbook is pasted into the system prompt, and when the agent searches it with limit=2.",
-        "figure": "Window 1,200 · handbook 1,800",
+        "instructions": "The handbook has four passages of 5,400 units each, and the window holds 20,000. Mark what happens when the handbook is pasted into the system prompt, and when the agent searches it with limit=2.",
+        "figure": "Window 20,000 · handbook 21,600",
         "columns": [
           {
             "id": "paste",
@@ -1356,7 +1336,7 @@
           },
           {
             "id": "fits",
-            "label": "The request fits in 1,200",
+            "label": "The request fits in 20,000",
             "options": [
               "yes",
               "no"
@@ -1387,8 +1367,8 @@
           "right": "Retrieval sends the passages a question needs, each with where it came from, instead of the document.",
           "passages=2@paste": "Pasting puts the whole handbook in the system prompt: all four passages, in every request.",
           "passages=4@search": "limit=2 returns the two best-ranked passages. The other two stay in the store.",
-          "fits=yes@paste": "60 + 1,800 + 40 = 1,900 units, more than 1,200. The provider refuses the request.",
-          "fits=no@search": "60 + 60 + 40 + 30 + 900 = 1,090 units, inside 1,200.",
+          "fits=yes@paste": "1,000 + 21,600 + 40 = 22,640 units, more than 20,000. The provider refuses the request.",
+          "fits=no@search": "1,000 + 1,000 + 40 + 40 + 10,800 = 12,880 units, inside 20,000.",
           "source=yes@paste": "The request was refused, so there is no answer at all.",
           "source=no@search": "Each passage comes back with its key, handbook.md and its lines, so the answer can name it."
         }
@@ -1404,26 +1384,6 @@
       "source": "agent/ext/retrieval.py",
       "doc": "docs/phase11-retrieval.html",
       "example": "uv run python -m examples.49_documents",
-      "debug": {
-        "type": "choice",
-        "prompt": "The store holds the handbook’s four passages. What does search_knowledge return for **‘Is working from home allowed?’**",
-        "context": "handbook.md:15-16 · Staff may work remotely two days a week. Core hours are 10:00 to 15:00 in the office time zone.",
-        "answer": 2,
-        "options": [
-          {
-            "text": "The remote-work passage, handbook.md:15-16",
-            "why": "It is the passage that answers the question, but the search does not read meaning. ‘working’ is not the word ‘work’, and ‘home’ is not in the passage."
-          },
-          {
-            "text": "All four passages, the remote-work one first",
-            "why": "A passage is returned only when it shares a word with the query. None of the four does."
-          },
-          {
-            "text": "Nothing",
-            "why": "This is it. No passage, and no key, contains ‘is’, ‘working’, ‘from’, ‘home’ or ‘allowed’. ‘Can I work from home?’ would find handbook.md:15-16, through the word ‘work’."
-          }
-        ]
-      },
       "hints": [
         "Count what each request carries, not what the store holds.",
         "Compare each total with the window."
@@ -1520,7 +1480,7 @@
       },
       "takeaway": "A session remembers **one conversation**. **Memory** carries the facts you chose into every later one, **listed in every request**.",
       "concepts": [],
-      "code": "memory = Memory(\"memory.json\", needs_approval=True)\n# memory.hook() lists the saved facts in each request.\nagent = Agent(tools=memory.tools(), hooks=[memory.hook()])\nagent.run(\"I prefer short answers.\")",
+      "code": "memory = Memory(\"memory.json\")\n# memory.hook() lists the saved facts in each request.\nagent = Agent(tools=memory.tools(), hooks=[memory.hook()])\nagent.run(\"I prefer short answers.\")",
       "source": "agent/ext/memory.py",
       "doc": "docs/phase6-context-engineering.html",
       "example": "uv run python -m examples.14_memory",
@@ -1615,7 +1575,7 @@
           "right": "A search reads the latest row of each key, and only while it has not expired or been deleted. Nothing older takes its place.",
           "count=0@live": "At time 10 the Rust revision is the latest row of its key and holds until 20, so it is found.",
           "count=1@expired": "The latest row expired at 20. The key has no current value, and nothing stands in for it.",
-          "count=1@forgotten": "Forgetting appended a tombstone, which is now the key's latest row. No revision of the key is returned.",
+          "count=1@forgotten": "Forgetting appended a deletion row, which is now the key's newest row. No revision of the key is returned.",
           "old=returned": "The Python row was superseded when the Rust row was written. Expiry and deletion do not undo that."
         }
       },
@@ -1626,50 +1586,37 @@
       },
       "takeaway": "In the store that the Retrieval lesson searched, a fact is saved under a **key**. A new save **supersedes** the old one, and when the newest expires or is deleted, **nothing older takes its place**.",
       "concepts": [],
-      "code": "with Knowledge(\"facts.sqlite\") as facts:\n    agent = Agent(tools=facts.tools())\n    agent.run(\"Use Rust examples until time 20.\", approve=ask)\n# save_knowledge supersedes by key; forget_knowledge adds a tombstone.",
+      "code": "with Knowledge(\"facts.sqlite\") as facts:\n    agent = Agent(tools=facts.tools())\n    agent.run(\"Use Rust examples until time 20.\", approve=ask)\n# save_knowledge supersedes by key; forget_knowledge adds a deletion row.",
       "source": "agent/ext/retrieval.py",
       "doc": "docs/phase11-retrieval.html",
       "example": "uv run python -m examples.19_retrieval",
       "debug": {
-        "prompt": "The expired preference came back as an older one. Find the line that caused it.",
-        "context": "Knowledge · key 'language' · now = 14:00",
-        "answer": 3,
-        "lines": [
+        "type": "choice",
+        "prompt": "Earlier the store saved **language** r1, ‘Use Python examples.’ Today the model saves ‘Use Rust examples.’ under the key **rust-preference**. What does a search for **‘Which language should examples use?’** return?",
+        "context": "Knowledge · language r1 · rust-preference r1",
+        "answer": 1,
+        "options": [
           {
-            "source": "put",
-            "text": "language r1: 'Use Python examples.' · source profile-v1",
-            "why": "The first revision. Correct."
+            "text": "Only the Rust preference: it is the newer save",
+            "why": "A save replaces an older one only under the same key. rust-preference is a new key, so language r1 is still current."
           },
           {
-            "source": "put",
-            "text": "language r2: 'Use Rust examples.' · expires 15:00",
-            "why": "A newer revision supersedes r1, with an expiry. Correct."
+            "text": "Both preferences",
+            "why": "This is it. A save supersedes only an older save under the same key. The store does not know the two keys are about the same thing, so both are current, and the model receives two preferences that disagree."
           },
           {
-            "source": "clock",
-            "text": "now = 15:30",
-            "why": "r2 has expired. Nothing about the key should be found now."
+            "text": "Only the Python preference: its key is language",
+            "why": "rust-preference r1 is current too. Nothing supersedes it, and it shares words with the question."
           },
           {
-            "source": "search",
-            "text": "WHERE expires > now, then MAX(revision) per key",
-            "why": "This is it. Filtering expired rows first lets r1 stand in for the expired r2. Pick the latest revision of each key first, then drop it if it has expired or was deleted."
-          },
-          {
-            "source": "search",
-            "text": "→ [{'key': 'language', 'revision': 1, 'text': 'Use Python examples.'}]",
-            "why": "A consequence: a superseded revision is current again."
-          },
-          {
-            "source": "assistant",
-            "text": "'I'll use Python examples, as you prefer.'",
-            "why": "The answer the resurrected fact produced."
+            "text": "Nothing: the two contradict each other",
+            "why": "The store does not compare facts. Both rows are current and match the question, so both return."
           }
         ]
       },
       "hints": [
-        "Find the latest row of the key before asking whether it has expired.",
-        "An expired or deleted row still counts as the latest one."
+        "Which saves share a key?",
+        "Does the store know what a fact is about, or only the key it was saved under?"
       ],
       "recall": {
         "prompt": "Explain why an update that expired does not bring the earlier value back.",
