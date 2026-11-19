@@ -307,7 +307,7 @@ takes the film's place.
   setting at the right. It shows no count and no hint, and each of its bars carries its name at the left, at reading
   size, with no total. A film takes this form with `lean`.
 - **One setting.** A film exposes the one condition the lesson is about, as a segmented control. Changing it plays the
-  run again. A film whose lesson compares nothing has no control. System prompt keeps the corresponding phase and step so its two rules can be compared in place.
+  run again. A film whose lesson compares nothing has no control: System Prompt sets one rule once and plays two turns under it, since replacing a system prompt in the middle of a conversation is not what an app usually does.
 - **Motion.** A new row fades in and a bar part grows or shrinks to its new width. A replaced bar label fades in
   at the same position. Nothing animates with reduced motion.
 

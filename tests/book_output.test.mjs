@@ -232,7 +232,7 @@ test("the page locates the schema in a request and keeps both mechanisms indepen
   assert.ok(!/total|125/.test(opening.replace(/<[^>]+>/g, "")));
   assert.ok(markup.indexOf("is a string where the schema asks for a number") > markup.indexOf('class="so-example"'));
   for (const text of ["JSON Schema", "the type of each", "response_format",
-    "message.content", "before sampling", "outside the harness", "input_schema",
+    "message.content", "before sampling", "outside the runtime", "input_schema",
     "Assistant tool call", "StructuredOutput", "In this cookbook", "source data"])
     assert.ok(markup.includes(text), text);
 });

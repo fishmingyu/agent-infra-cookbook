@@ -602,8 +602,10 @@ test("every wrong mark is explained and every trace has one culprit", () => {
 });
 
 test("every lesson names one to three pages from other agents: whose it is, its point, and the page", () => {
+  // openai.com is there for one article: the provider's own account of constrained decoding, which the lesson
+  // on structured output plays and no agent's documentation explains.
   const hosts = ["code.claude.com", "learn.chatgpt.com", "docs.langchain.com", "opencode.ai", "earendil.com", "x.com",
-    "developers.openai.com", "platform.claude.com"];
+    "developers.openai.com", "platform.claude.com", "openai.com"];
   // Each source has a mark, kept in the repository as logo-<name>.svg.
   const marks = { "Claude Code": "claude", "Claude Agent SDK": "claude", Codex: "openai", Pi: "pi",
     "DeepSeek Harness": "deepseek", OpenCode: "opencode", LangChain: "langchain", "LangChain Deep Agents": "langchain",

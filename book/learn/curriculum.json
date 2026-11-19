@@ -206,7 +206,7 @@
       "short": "System Prompt",
       "summary": "Set general instructions that apply across turns.",
       "minutes": 5,
-      "scenario": "A chat app is told to answer in one sentence. After the first answer, its author changes the rule to ‘Answer in French.’",
+      "scenario": "A chat app is told to answer in one sentence. Its user then asks two questions, one after the other.",
       "predict": {
         "type": "marks",
         "prompt": "What does changing the rule change?",
@@ -268,9 +268,9 @@
         "intro": "Send the second request with the same rule or with a new one. Inspect the request and the stored list in the simulation.",
         "action": "Send request"
       },
-      "takeaway": "The **system prompt** sets the general instructions and constraints for the conversation. It **usually stays the same across turns**, but the app can change it when needed.",
+      "takeaway": "The **system prompt** sets the general instructions and constraints for the conversation. The app **sends it at the front of every request**, so it holds across turns without being part of the conversation.",
       "concepts": [],
-      "code": "system = \"Answer in one sentence.\"\nfor q in questions:\n    messages.append({\"role\": \"user\", \"content\": q})\n    head = {\"role\": \"system\", \"content\": system}\n    raw = client.chat([head, *messages], MODEL)\n    r = extract_response(raw, include_message=True)\n    messages.append(r[\"message\"])\n    system = \"Answer in French.\"",
+      "code": "system = \"Answer in one sentence.\"\nfor q in questions:\n    messages.append({\"role\": \"user\", \"content\": q})\n    head = {\"role\": \"system\", \"content\": system}\n    raw = client.chat([head, *messages], MODEL)\n    r = extract_response(raw, include_message=True)\n    messages.append(r[\"message\"])",
       "source": "agent/loop.py",
       "doc": "docs/phase3-agent-loop.html",
       "example": "uv run python -m examples.47_system_prompt --offline",
@@ -751,6 +751,12 @@
       "example": "uv run python -m examples.13_output",
       "reading": [
         {
+          "source": "OpenAI API",
+          "title": "OpenAI API: how constrained decoding works",
+          "note": "Introducing Structured Outputs in the API",
+          "href": "https://openai.com/index/introducing-structured-outputs-in-the-api/"
+        },
+        {
           "source": "Codex",
           "title": "Codex: a schema for the final answer",
           "note": "Non-interactive mode",
@@ -761,12 +767,6 @@
           "title": "Claude Agent SDK: the answer as a tool call",
           "note": "Get structured output from agents",
           "href": "https://code.claude.com/docs/en/agent-sdk/structured-outputs"
-        },
-        {
-          "source": "LangChain",
-          "title": "LangChain: provider or tool strategy",
-          "note": "Structured output",
-          "href": "https://docs.langchain.com/oss/python/langchain/structured-output"
         }
       ],
       "hints": [

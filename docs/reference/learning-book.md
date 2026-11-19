@@ -235,8 +235,7 @@ the same renderer.
 The System prompt film supplies an `initialView` and per-event `view` snapshots
 for the right panel. Each snapshot carries its title, code and highlighted line;
 other films keep their static code sketches. Its request bar retains a next-request
-preview between turns and replaces the system segment in place. With
-`replayOnChange: false`, changing its setting keeps the corresponding phase and step.
+preview between turns. The film has no setting: one rule is set once and both turns run under it.
 
 | File | Owns |
 | --- | --- |

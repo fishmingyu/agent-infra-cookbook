@@ -339,10 +339,8 @@ export function structuredOutputMarkup() {
       <div class="so-intro-heading"><h2 id="so-decoding-title">Constrained decoding</h2>
         <p class="so-subtitle">How the model makes its output match this schema</p></div>
       <p>The provider sets invalid tokens to <strong>probability 0 before sampling</strong>.
-        This runs during generation, <strong>outside the harness</strong>.</p>
+        This runs during generation, <strong>outside the runtime</strong>.</p>
       ${figure("decoding")}
-      <p class="so-footnote"><a
-        href="https://openai.com/index/introducing-structured-outputs-in-the-api/" rel="noopener">How it works</a>.</p>
     </section>
     <section class="so-section" aria-labelledby="so-tool-title">
       <div class="so-intro-heading"><h2 id="so-tool-title">Answer via a tool call</h2>
@@ -350,9 +348,7 @@ export function structuredOutputMarkup() {
       <p>Claude Code adds a tool named <strong><code>StructuredOutput</code></strong>, whose
         <strong><code>input_schema</code> is your output schema</strong>. The model answers by calling it.</p>
       ${figure("tool")}
-      <p class="so-footnote">This example shows validation and retry.
-        <a href="https://code.claude.com/docs/en/agent-sdk/structured-outputs#recognize-the-structuredoutput-tool-call"
-          rel="noopener">Claude Code’s output tool</a>.</p>
+      <p class="so-footnote">This example shows validation and retry.</p>
     </section>
     <section class="so-section so-conclusion" aria-labelledby="so-example-title">
       <h2 id="so-example-title">In this cookbook</h2>
