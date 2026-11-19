@@ -7,7 +7,7 @@ const stage = (name, ...frames) => ({ name, frames });
 const frame = (caption, changes = {}, { during, links = [], time, transfers = [] } = {}) =>
   ({ caption, during, changes, links, time, transfers });
 const state = (status, tone = "active", detail) => ({ status, tone, detail });
-const move = (from, to, text, tone = "active") => ({ from, to, text, tone });
+const move = (from, to, text) => ({ from, to, text });
 
 export const programExpenses = [
   { id: "local-ada", name: "Ada", amount: 310 },

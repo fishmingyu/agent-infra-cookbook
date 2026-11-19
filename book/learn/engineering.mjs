@@ -3229,7 +3229,9 @@ export function renderRuntimeMap(lessons = [], { stage = null, groups = [] } = {
       ${stages.map((group, i) => `<button type="button" data-action="map-stage" data-stage="${esc(group.id)}"
         aria-pressed="${stage === group.id}"><span class="map-stage-n">${i + 1}</span>${esc(group.label)}</button>`).join("")}
     </div>
-    <p class="map-stage-line" aria-live="polite">${stageLine(stage)}</p>` : "";
+    <div class="map-stage-line"><p aria-live="polite" data-stage-line>${stageLine(stage)}</p>${
+      // Every stage's line, laid unseen under the one shown, so the row is as tall as the longest and nothing moves.
+      [null, ...stages.map((group) => group.id)].map((id) => `<p aria-hidden="true">${stageLine(id)}</p>`).join("")}</div>` : "";
   return `<figure class="runtime-map visual-scene" data-visual="runtime" data-scene-mode="overview"${
     stage ? ` data-stage="${esc(stage)}"` : ""}>
     <div class="scene-heading"><h2>One loop, and what it reaches.</h2>

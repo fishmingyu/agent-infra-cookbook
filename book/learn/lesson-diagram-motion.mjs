@@ -25,7 +25,7 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
     overlay.replaceChildren();
   }
 
-  function transfer({ from, to, fromAnchor, toAnchor, text, tone, via }, delay, state) {
+  function transfer({ from, to, fromAnchor, toAnchor, text }, delay, state) {
     const bounds = scene.getBoundingClientRect();
     const anchor = (cellId, part) => {
       const child = part && cells.get(cellId).querySelector(`[data-anchor="${CSS.escape(part)}"]`);
@@ -48,31 +48,17 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
     const x = startX - bounds.left, y = a.top + a.height / 2 - bounds.top;
     const dx = endX - startX, dy = b.top + b.height / 2 - bounds.top - y;
     const token = document.createElement("span");
-    token.className = `diagram-transfer${tone === "active" ? "" : " is-negative"}`;
+    token.className = "diagram-transfer";
     token.textContent = text;
     token.style.left = x + "px";
     token.style.top = y + "px";
     overlay.append(token);
 
-    const travel = (fraction, opacity, height = dy * fraction) => ({
-      transform: `translate(-50%, -50%) translate(${dx * fraction}px, ${height}px)`, opacity,
+    const travel = (fraction, opacity) => ({
+      transform: `translate(-50%, -50%) translate(${dx * fraction}px, ${dy * fraction}px)`, opacity,
     });
-    const returning = tone === "refused";
-    const duration = returning ? 940 : 560;
-    const gap = (a.top + b.bottom) / 2 - bounds.top - y;
-    const keyframes = via === "row-gap" ? [
-      { ...travel(0, 0), offset: 0 },
-      { ...travel(0.08, 1, gap), offset: 0.23 },
-      { ...travel(0.92, 1, gap), offset: 0.76 },
-      { ...travel(1, 0), offset: 1 },
-    ] : returning ? [
-      { ...travel(0, 0), offset: 0 },
-      { ...travel(0.05, 1), offset: 0.1 },
-      { ...travel(1, 1), offset: 0.48 },
-      { ...travel(1, 1), offset: 0.62 },
-      { ...travel(0, 1), offset: 0.92 },
-      { ...travel(0, 0), offset: 1 },
-    ] : [
+    const duration = 560;
+    const keyframes = [
       { ...travel(0, 0), offset: 0 },
       { ...travel(0.05, 1), offset: 0.14 },
       { ...travel(0.98, 1), offset: 0.83 },
@@ -122,7 +108,7 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
     const arrivals = new Map();
     for (const move of after.transfers) {
       const landed = transfer(move, clockDelay, after);
-      for (const key of [move.from, move.to, ...(move.also ?? [])]) arrivals.set(key, landed);
+      for (const key of [move.from, move.to]) arrivals.set(key, landed);
       evidenceAt = Math.max(evidenceAt, landed + 280);
     }
     const coverageMoves = after.changed.some(key =>

@@ -134,21 +134,29 @@
   border: 1px solid var(--line); border-radius: var(--radius);
 }
 .flow-metric > span { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
-.flow-metric > b {
-  font: 600 var(--text-body) / 1.3 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink);
-  transition: color 180ms ease-out;
-}
-.flow-metric[data-tone="ok"] > b { color: var(--ok); }
-.flow-metric[data-tone="warn"] > b { color: var(--warn); }
-.flow-metric[data-tone="bad"] > b { color: var(--danger); }
-/* What a stage adds, changes or removes, a part to an item, on one row that wraps. The row keeps its height from
-   stage to stage. */
+/* The value shown, over every value the metric takes, laid unseen in one cell so the box keeps its height. */
+.flow-metric-values { display: grid; }
+.flow-metric-values > * { grid-area: 1 / 1; font: 600 var(--text-body) / 1.3 var(--sans); font-variant-numeric: tabular-nums; }
+.flow-metric-values > i { visibility: hidden; font-style: normal; }
+.flow-metric-values > b { color: var(--ink); transition: color 180ms ease-out; }
+.flow-metric[data-tone="ok"] b { color: var(--ok); }
+.flow-metric[data-tone="warn"] b { color: var(--warn); }
+.flow-metric[data-tone="bad"] b { color: var(--danger); }
+/* What a stage adds, changes or removes, a part to an item, on rows that wrap. Every stage's list is laid unseen in
+   one cell under the one shown, so the row is as tall as the longest and keeps its height from stage to stage. */
 .flow-changed {
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; min-height: 46px; padding: 11px 20px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 4px 20px; padding: 11px 20px;
   border-top: 1px solid var(--line);
 }
 .flow-changed h3 { margin: 0; font: 600 var(--text-xs) / 1.5 var(--sans); color: var(--faint); }
-.flow-changed ul { display: contents; }
+.flow-changed-lists { display: grid; }
+.flow-changed-lists > ul {
+  grid-area: 1 / 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin: 0; padding: 0; list-style: none;
+}
+.flow-changed-lists > ul[aria-hidden="true"] { visibility: hidden; }
+/* The word a screen reader says for a sign; the sign alone is seen. */
+.flow-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 560px) { .flow-changed { grid-template-columns: minmax(0, 1fr); } }
 .flow-changed li { display: inline-flex; align-items: baseline; gap: 6px; font: 400 var(--text-sm) / 1.5 var(--sans); color: var(--muted); }
 .flow-changed li > b { font: 600 var(--text-sm) / 1.5 var(--mono); }
 .flow-changed [data-sign="add"] > b { color: var(--ok); }
@@ -158,6 +166,9 @@
 .flow-step-tag {
   flex: none; padding: 1px 8px; border-radius: var(--radius-sm); font: 600 var(--text-xs) / 1.6 var(--sans);
 }
+.flow-step-tag { display: inline-grid; }
+.flow-step-tag > span { grid-area: 1 / 1; text-align: center; }
+.flow-step-tag > span[aria-hidden="true"], .flow-step-tag[data-tag=""] { visibility: hidden; }
 .flow-step-tag[data-tag="problem"] { background: var(--danger-pale); color: var(--danger); }
 .flow-step-tag[data-tag="fix"] { background: var(--ok-pale); color: var(--ok); }
 /* A record a store keeps, such as an entry of the run journal; one not yet written is a dashed outline. */
@@ -222,6 +233,10 @@
   background: var(--accent); color: var(--on-accent); font: 600 var(--text-sm) / 1 var(--mono);
 }
 .flow-current p { margin: 0; color: var(--ink); font: 400 var(--text-body) / 1.4 var(--sans); }
+/* Every line the figure says, laid unseen under the one it says now, so the heading keeps its height. */
+.flow-said-now { display: grid; min-width: 0; }
+.flow-said-now > p { grid-area: 1 / 1; }
+.flow-said-now > p[aria-hidden="true"] { visibility: hidden; }
 .flow-timeline { gap: 20px; align-items: start; }
 .flow-transport { display: flex; flex: none; align-items: center; gap: 6px; }
 .flow-transport [data-tw="play"] { min-width: 82px; }

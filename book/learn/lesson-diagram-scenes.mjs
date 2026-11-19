@@ -112,7 +112,7 @@ export function lessonDiagramScene(id, spec, state, stage) {
   const byId = new Map(spec.cells.map(item => [item.id, item]));
   const cell = (key, options = {}) => datum(byId.get(key), state.cells[key], options);
   return `<div class="diagram-scene" data-frame="${state.position}" data-stage="${stage}" data-settled="true">
-    ${scenes[id](id, spec, cell, state)}
+    ${scenes[id](id, spec, cell)}
     ${spec.links ? dependencyPaths(id, spec.links) : ""}
     <div class="diagram-motions" aria-hidden="true"></div>
   </div>`;

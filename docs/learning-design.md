@@ -194,11 +194,11 @@ to scale says more than any architecture.
 
 A figure about who holds state draws each holder where it stands. A process is
 a dashed outline with what runs in it inside: the app in Sessions, the agent and
-the server in Model Context Protocol, the worker in Durable execution and
-Durable approvals, the trial in Outcomes. A store or a system outside the
-runtime stands outside it. When the process exits, its outline turns red and
+the server in Model Context Protocol, and the worker in Durable execution and
+Durable approvals. A store or a system outside the runtime stands outside it.
+Outcomes has no outline: a trial and its grader run in the caller's process. When the process exits, its outline turns red and
 what ran in it fades; the journal, the order system, the Session and the report
-are untouched, and the process that takes its place has the same outline under
+keep what they hold, and the process that takes its place has the same outline under
 its own name. In Model Context Protocol the line between the two processes is
 the transport, stdio or HTTP.
 
@@ -470,8 +470,9 @@ Each lesson then exposes the relevant mechanism:
   storage and a resumed run on one time axis, cut by the process exit.
 - Durable execution: the worker's process, the run journal and the order system
   side by side; the crash takes only the process and its memory, the next worker
-  reports an unknown effect, and a repeat records a second order without a key
-  the order system keeps and none with one.
+  saves the call's result as an unknown effect and repeats nothing, and a tool
+  marked safe to repeat runs attempt 2, which records a second order without a
+  key the order system keeps and none with one.
 - Compaction: stored history projected onto the derived model view, then onto a
   capacity budget drawn to the same unit scale, with any overflow hatched.
 - Safety: approval to start versus an isolating backend's filesystem authority.
@@ -494,7 +495,7 @@ Each lesson then exposes the relevant mechanism:
 - Programs: a bounded data plane where intermediate results stay out of the model's context,
   shown on the page and not under a disclosure.
 - Approvals: the worker's process, the run journal, the reviewer and the order system across a
-  restart, with the decision saved with one exact call.
+  restart, with the decision saved with one exact call and its result saved before a second call.
 - Coordination: two workers, the board that records owners and revisions, and the shared report;
   a draft from an older revision is refused and stays with its worker.
 - Capabilities: a trust boundary between run context and untrusted page data.

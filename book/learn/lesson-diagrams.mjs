@@ -16,12 +16,10 @@ export function lessonDiagramState(id, position) {
   const frames = diagram.stages.flatMap(stage => stage.frames);
   const index = Math.max(0, Math.min(frames.length - 1, position));
   const cells = Object.fromEntries(diagram.cells.map(cell => [cell.id, { status: "", tone: "idle", detail: cell.detail }]));
-  const seenLinks = new Set();
   for (const frame of frames.slice(0, index + 1)) {
     for (const [key, update] of Object.entries(frame.changes)) {
       Object.assign(cells[key], update, { detail: update.detail ?? cells[key].detail });
     }
-    for (const link of frame.links) seenLinks.add(link);
     if (frame.time !== undefined) {
       for (const { id: key, column, span } of diagram.cells) {
         const cell = cells[key];
@@ -32,7 +30,7 @@ export function lessonDiagramState(id, position) {
     }
   }
   const { caption, during, links, changes, time, transfers } = frames[index];
-  return { position: index, caption, during, links, seenLinks, time, transfers, cells, changed: Object.keys(changes) };
+  return { position: index, caption, during, links, time, transfers, cells, changed: Object.keys(changes) };
 }
 
 export function lessonDiagramMarkup(id) {

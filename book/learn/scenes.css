@@ -255,13 +255,15 @@
   color: inherit;
 }
 .map-stage-line {
+  display: grid;
   margin: 0;
   padding: 10px 20px 0;
-  min-height: calc(var(--text-sm) * 1.5 * 2 + 10px);
   font-size: var(--text-sm);
   line-height: 1.5;
   color: var(--muted);
 }
+.map-stage-line > p { grid-area: 1 / 1; margin: 0; }
+.map-stage-line > p[aria-hidden="true"] { visibility: hidden; }
 .map-add {
   color: var(--ok);
   white-space: nowrap;
@@ -397,9 +399,6 @@
   .map-stage-line {
     padding-left: 18px;
     padding-right: 18px;
-  }
-  .map-stage-line {
-    min-height: calc(var(--text-sm) * 1.5 * 5 + 10px);
   }
   .diagram-dialog-toolbar {
     flex-wrap: wrap;

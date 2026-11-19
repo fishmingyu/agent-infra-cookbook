@@ -1440,9 +1440,10 @@ const BEFORE_CRASH = ["worker-b"], AFTER_CRASH = ["worker-a"];
 
 // Durable execution (agent/ext/durable.py, examples/16_durable.py). The call is saved before it runs, and an
 // attempt before the write; the write lands, and its confirmation reaches only the worker's memory before the
-// worker stops. A new worker finds an attempt with no result: the runtime tells the model the effect is unknown
-// and repeats nothing. A tool the application marks safe to repeat is repeated; without a key the order system
-// keeps, that records a second order, and with one the order system finds the first and records nothing new.
+// worker stops. A new worker finds an attempt with no result: the runtime saves the call's result as an unknown
+// effect, tells the model so and repeats nothing. A tool the application marks safe to repeat is run again as
+// attempt 2 instead; without a key the order system keeps, that records a second order, and with one the order
+// system finds the first and records nothing new.
 const durable = {
   title: "An Order Across a Crash",
   timeline: true,
@@ -1463,6 +1464,8 @@ const durable = {
     attempt: record("attempt 1"),
     none: record("no result", "is-missing"),
     saved: `<span class="flow-pill is-entry">${MARK.done}result: order 41</span>`,
+    interrupted: `<span class="flow-pill is-notice">result: effect unknown</span>`,
+    attempt2: record("attempt 2"),
     write: `<span class="flow-pill">record order 41</span>`,
     first: `<span class="flow-pill is-there">order 41</span>`,
     memo: `<span class="flow-pill is-result">order 41 recorded</span>`,
@@ -1480,7 +1483,7 @@ const durable = {
       changed: [["+", "Run Journal: the call, before it runs"]],
       frames: [
         { caption: "The model asks to record order 41.", ...startHidden({ call: AT.loop, attempt: storeRow(1),
-          none: storeRow(2), saved: storeRow(2), write: AT.tools, first: keptRow(0), memo: [690, AT.reply],
+          none: storeRow(2), saved: storeRow(3), interrupted: storeRow(2), attempt2: storeRow(2), write: AT.tools, first: keptRow(0), memo: [690, AT.reply],
           read: [348, AT.read], unknown: AT.loop, again: AT.tools, second: keptRow(1), keyed: AT.tools,
           known: [690, AT.reply] }), call: { at: AT.loop, show: true, is: "" } },
         { caption: "The call is saved in the journal before it runs.", call: { at: storeRow(0) }, active: ["save"],
@@ -1516,22 +1519,26 @@ const durable = {
     {
       name: "Resume",
       hide: AFTER_CRASH,
-      changed: [["+", "Worker B, a new process"], ["~", "The model: told the effect is unknown"]],
+      changed: [["+", "Worker B, a new process"], ["+", "Run Journal: the result, effect unknown"]],
       frames: [
         { caption: "A new worker reads the journal.", read: { show: true }, active: ["read"] },
         { caption: "It finds an attempt with no saved result.", read: { at: AT.loop }, active: [] },
-        { caption: "The model is told the effect is unknown. Nothing is repeated.", read: { show: false },
-          unknown: { show: true }, metrics: { result: ["effect unknown", "warn"] } },
+        { caption: "It saves the result as an unknown effect, and repeats nothing.", read: { show: false },
+          none: { show: false }, interrupted: { show: true }, active: ["save"],
+          metrics: { journal: ["result: effect unknown", "warn"] } },
+        { caption: "The model is told the effect is unknown.", unknown: { show: true }, active: [],
+          metrics: { result: ["effect unknown", "warn"] } },
       ],
     },
     {
       name: "Repeat, no key",
       tag: "problem",
       hide: AFTER_CRASH,
-      changed: [["+", "Order System: a second order 41"]],
+      changed: [["+", "Run Journal: attempt 2"], ["+", "Order System: a second order 41"]],
       frames: [
-        { caption: "Had the tool been marked safe to repeat, it would run again.", unknown: { show: false },
-          again: { show: true }, metrics: { result: "—" } },
+        { caption: "Had the tool been marked safe to repeat, it would run attempt 2.", unknown: { show: false },
+          interrupted: { show: false }, attempt2: { show: true }, again: { show: true },
+          metrics: { journal: "attempt 2", result: "—" } },
         { again: { at: [690, AT.write] }, active: ["write"] },
         { caption: "The order system records a second order 41.", again: { show: false }, second: { show: true, is: "is-breach" },
           active: [], metrics: { orders: ["2", "bad"] } },
@@ -1550,7 +1557,7 @@ const durable = {
           first: { is: "is-landed" }, active: [], metrics: { orders: ["1", "ok"] } },
         { caption: "It answers with the order it already has.", known: { show: true }, active: ["reply"] },
         { known: { at: AT.tools }, active: [] },
-        { caption: "The result is saved, and the run goes on.", known: { show: false }, none: { show: false },
+        { caption: "The result is saved, and the run goes on.", known: { show: false },
           saved: { show: true, is: "is-landed" }, active: ["save"],
           metrics: { journal: "the result", result: ["order 41", "ok"] } },
       ],
@@ -1595,6 +1602,7 @@ const approvals = {
     yes: `<span class="flow-say"><b class="when-yes">${MARK.done}approve</b></span>`,
     write: `<span class="flow-pill">record order 41</span>`,
     order: `<span class="flow-pill is-there">order 41</span>`,
+    result41: `<span class="flow-pill is-entry">${MARK.done}41: result saved</span>`,
     call99: record("record_order(99)"),
     pending99: record("99: decision pending", "is-missing"),
   },
@@ -1606,7 +1614,8 @@ const approvals = {
       frames: [
         { caption: "The model asks to record order 41, which needs a review.", ...startHidden({ call: AT.loop,
           pending: storeRow(1), approved: storeRow(1), ask: [706, 56], asked: [882, 92], read: [348, AT.read],
-          yes: [706, 120], write: AT.tools, order: [882, 248], call99: AT.loop, pending99: storeRow(3) }),
+          yes: [706, 120], write: AT.tools, order: [882, 248], result41: storeRow(2), call99: AT.loop,
+          pending99: storeRow(3) }),
           call: { at: AT.loop, show: true, is: "" } },
         { caption: "The call is saved with its decision pending.", call: { at: storeRow(0) }, pending: { show: true },
           active: ["save"], metrics: { pending: "1", decision: ["pending", "warn"] } },
@@ -1637,7 +1646,7 @@ const approvals = {
     {
       name: "Decide",
       hide: AFTER_CRASH,
-      changed: [["~", "Run Journal: order 41 approved"], ["+", "Order System: order 41"]],
+      changed: [["~", "Run Journal: order 41 approved, then its result"], ["+", "Order System: order 41"]],
       frames: [
         { caption: "Kim approves order 41.", read: { show: false }, asked: { show: false }, yes: { show: true, is: "is-yes" },
           active: ["decide"] },
@@ -1646,6 +1655,8 @@ const approvals = {
         { caption: "The checks pass, and Tools records order 41.", write: { show: true } },
         { write: { at: [690, AT.write] }, active: ["write"] },
         { write: { show: false }, order: { show: true }, active: [], metrics: { orders: "1" } },
+        { caption: "The result is saved with the call, and the call is done.", result41: { show: true, is: "is-landed" },
+          active: ["save"] },
       ],
     },
     {
@@ -1653,9 +1664,9 @@ const approvals = {
       hide: AFTER_CRASH,
       changed: [["+", "Run Journal: order 99, with its own decision"]],
       frames: [
-        { caption: "The model asks to record order 99 with the same tool.", call99: { show: true } },
-        { caption: "It gets a decision of its own, pending.", call99: { at: storeRow(2) }, pending99: { show: true },
-          active: ["save"], metrics: { pending: "1" } },
+        { caption: "The model asks to record order 99 with the same tool.", call99: { show: true }, active: [] },
+        { caption: "It gets a decision of its own, pending.", call99: { show: false, at: storeRow(3) },
+          pending99: { show: true }, active: ["save"], metrics: { pending: "1" } },
       ],
     },
   ],
@@ -1767,8 +1778,9 @@ const coordination = {
   ],
 };
 
-// Outcomes (examples/09_eval.py). A trial runs the agent in a folder of its own; the grader then reads the answer
-// and inspects the folder. Here the write fails, the answer still says it saved, and only the folder shows it.
+// Outcomes (examples/24_trajectory.py, agent/ext/evals.py). A trial gives the agent an empty folder; after the run
+// the grader reads the answer and inspects the folder. Both run in the caller's process, so no outline is drawn.
+// Here the write fails, the answer still says it saved, and only the folder shows it.
 const trajectory = {
   title: "Outcome Evidence",
   timeline: true,
@@ -1781,7 +1793,6 @@ const trajectory = {
     { id: "trial", label: "Trial" },
   ],
   parts: [
-    { id: "run", label: "Trial · process", box: HOLD.worker, frame: true },
     { id: "loop", label: "Loop", box: HOLD.loop, as: "loop" },
     { id: "tools", label: "Tools", box: HOLD.tools, as: "tools" },
     { id: "folder", label: "reports/", box: [400, 176, 270, 120], top: true, outside: true },
@@ -1916,15 +1927,27 @@ function stateFor(scene, stage, to) {
   return state;
 }
 
-// The numbers a reader compares from step to step, each in a box of its own width so a change moves nothing.
-const metricsMarkup = (scene, state) => scene.metrics ? `<div class="flow-metrics">${scene.metrics.map(({ id, label }) => {
-  const [text, tone = ""] = state.metrics[id];
-  return `<div class="flow-metric" data-metric="${id}" data-tone="${tone}"><span>${escape(label)}</span><b>${escape(text)}</b></div>`;
-}).join("")}</div>` : "";
+// Every state a figure passes through, frame by frame.
+const everyState = (scene) => scene.stages.flatMap((stage, s) => stage.frames.map((_, f) => stateFor(scene, s, f)));
+// The numbers a reader compares from step to step, each in a box of its own width. Every value a metric takes is
+// laid in its box unseen, under the one shown, so the box is as tall as its tallest value and a change moves nothing.
+const metricsMarkup = (scene, state) => {
+  if (!scene.metrics) return "";
+  const states = everyState(scene);
+  return `<div class="flow-metrics">${scene.metrics.map(({ id, label }) => {
+    const [text, tone = ""] = state.metrics[id];
+    const values = [...new Set(states.map((each) => each.metrics[id][0]))];
+    return `<div class="flow-metric" data-metric="${id}" data-tone="${tone}"><span>${escape(label)}</span>
+      <div class="flow-metric-values"><b>${escape(text)}</b>${
+        values.map((value) => `<i aria-hidden="true">${escape(value)}</i>`).join("")}</div></div>`;
+  }).join("")}</div>`;
+};
 // What a stage adds (+), changes (~) or removes (−), a part to an item.
 const SIGN = { "+": "add", "~": "change", "−": "remove" };
+const SIGN_WORD = { "+": "Added:", "~": "Changed:", "−": "Removed:" };
 const changedItems = (changed) => changed.map(([sign, text]) =>
-  `<li data-sign="${SIGN[sign]}"><b aria-hidden="true">${sign}</b><span>${escape(text)}</span></li>`).join("");
+  `<li data-sign="${SIGN[sign]}"><b aria-hidden="true">${sign}</b><span><span class="flow-said">${SIGN_WORD[sign]} </span>${
+    escape(text)}</span></li>`).join("");
 const hasChanges = (scene) => scene.stages.some((stage) => stage.changed);
 const TAGS = { problem: "Problem", fix: "Fix" };
 
@@ -1975,17 +1998,23 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
   const named = ([x, y, w]) => lanes.filter((lane) => lane.label && [lane.from, lane.to].includes(x + w))
     .map(({ label, y: at }) => `<span class="flow-lane" style="top:${at - y}px">${escape(label)}</span>`).join("");
   const opening = stateFor(scene, at, 0);
-  // A stage that shows a problem, or the fix for it, says so before its number.
+  // A stage that shows a problem, or the fix for it, says so before its number; the tag keeps its place, unseen,
+  // in a stage that has none, so the line beside it never moves.
   const tag = scene.stages.some((stage) => stage.tag)
-    ? `<span class="flow-step-tag" data-flow-tag data-tag="${opening.tag}"${opening.tag ? "" : " hidden"}>${
-      TAGS[opening.tag] || ""}</span>` : "";
+    ? `<span class="flow-step-tag" data-flow-tag data-tag="${opening.tag}"><span data-flow-tag-word>${
+      TAGS[opening.tag || "problem"]}</span>${Object.values(TAGS).map((word) => `<span aria-hidden="true">${word}</span>`).join("")}</span>` : "";
+  // The line that says what is happening, read out as it changes, over every line the figure says, laid unseen in
+  // one cell so the heading is as tall as the longest and keeps its height from step to step.
+  const captions = [...new Set(everyState(scene).map((state) => state.caption))];
+  const current = `<div class="flow-said-now"><p data-flow-caption aria-live="polite"></p>${
+    captions.map((caption) => `<p aria-hidden="true">${escape(caption)}</p>`).join("")}</div>`;
   return `<section class="walkthrough flow${scene.timeline ? " has-data-flow" : ""}${scene.detail ? " has-detail" : ""}" data-flow="${id}"
     ${layout ? `data-layout="${escape(layout)}"` : ""}
     aria-label="${escape(scene.title)}" tabindex="-1"
     style="--flow-frame-ms:${plan.frameMs}ms">
     <header class="tw-head"><h2>${escape(scene.title)}</h2>${scene.timeline
-      ? `<div class="flow-current">${tag}<b data-flow-number>${at + 1}</b><p data-flow-caption></p></div>`
-      : `<div class="flow-current">${tag}<p data-flow-caption></p></div>`}</header>
+      ? `<div class="flow-current">${tag}<b data-flow-number>${at + 1}</b>${current}</div>`
+      : `<div class="flow-current">${tag}${current}</div>`}</header>
     ${metricsMarkup(scene, opening)}
     ${scene.timeline ? "" : `<nav class="tw-stages flow-places" style="--tw-count:${scene.stages.length}" aria-label="Places">${
       // A tab is a place: its name, and what is done there. The places stand side by side; none comes first.
@@ -2032,8 +2061,9 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
       ${Object.entries(scene.things).map(([key, body]) =>
         `<div class="flow-thing" aria-hidden="true" data-thing="${key}">${body}</div>`).join("")}
     </div></div>
-    ${hasChanges(scene) ? `<div class="flow-changed"><h3>What changed</h3><ul data-flow-changed>${
-      changedItems(opening.changed)}</ul></div>` : ""}
+    ${hasChanges(scene) ? `<div class="flow-changed"><h3>What changed</h3><div class="flow-changed-lists"><ul data-flow-changed>${
+      changedItems(opening.changed)}</ul>${scene.stages.map((stage) =>
+      `<ul aria-hidden="true">${changedItems(stage.changed || [])}</ul>`).join("")}</div></div>` : ""}
     ${scene.timeline ? timelineMarkup(plan, at) : `<footer class="tw-controls flow-place-controls">${placeControls()}</footer>`}
   </section>`;
 }
@@ -2115,9 +2145,8 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
     if (changed) changed.innerHTML = changedItems(state.changed);
     const tag = el.querySelector("[data-flow-tag]");
     if (tag) {
-      tag.hidden = !state.tag;
       tag.dataset.tag = state.tag;
-      tag.textContent = TAGS[state.tag] || "";
+      tag.querySelector("[data-flow-tag-word]").textContent = TAGS[state.tag || "problem"];
     }
     el.querySelectorAll("[data-part], [data-of]").forEach((node) => {
       node.classList.toggle("is-off", state.off.includes(node.dataset.part || node.dataset.of));

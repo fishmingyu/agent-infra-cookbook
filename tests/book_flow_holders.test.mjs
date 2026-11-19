@@ -27,7 +27,12 @@ test("the figures of state holders say what each stage changes, and mark a probl
     assert.ok(stages.every((stage) => stage.changed.every(([sign]) => ["+", "~", "−"].includes(sign))), id);
     // Every step says what is happening, in one short sentence, and no line of the figure is code to run.
     for (const { caption } of frames(id)) assert.ok(/^[A-Z].*[.”]$/.test(caption) && caption.length <= 72, `${id}: ${caption}`);
-    assert.ok(!/player-setting|\.py|journal\.|\(\)/.test(figure), id);
+    // The sentences beside the title are laid in the figure too, unseen; what is drawn carries no code.
+    assert.ok(!/player-setting|\.py|journal\.|\(\)/.test(figure.replace(/<div class="flow-said-now">[\s\S]*?<\/div>/, "")), id);
+    // The line beside the title is read out as it changes; a sign is read as a word; every stage's changes, and
+    // every value of a metric, are laid unseen under the one shown, so the rows keep their height.
+    assert.ok(figure.includes('data-flow-caption aria-live="polite"') && figure.includes('class="flow-said">'), id);
+    assert.equal(figure.split('<ul aria-hidden="true">').length - 1, stages.length, id);
   }
   // A problem is shown before the stage that fixes it, and only where the lesson is about that failure.
   const tags = (id) => flowStages(id).map((stage) => stage.tag).filter(Boolean);
@@ -46,6 +51,8 @@ test("a crash takes the worker process and its memory, and the journal and the o
   for (const part of ["store", "outside"]) assert.ok(box(figure, part)[0] > x + w, part);
   assert.ok(figure.includes(">Worker A · process<") && figure.includes(">Worker B · process<"));
   assert.ok(/class="flow-part is-top is-outside" data-part="outside"/.test(figure));
+  // A trial runs in the caller's process, beside the grader, so Outcomes draws no process.
+  assert.ok(!flowMarkup("trajectory").includes("process") && !flowMarkup("trajectory").includes("is-frame"));
   // The write to the order system runs below the journal, not across it.
   const [, sy, , sh] = box(figure, "store");
   assert.ok(/data-edge="write"\s+d="M296 216H744"/.test(figure) && 216 > sy + sh);
@@ -58,17 +65,21 @@ test("a crash takes the worker process and its memory, and the journal and the o
   assert.deepEqual(crash.off, ["loop", "tools"]);
   assert.ok(!crash.things.memo.show && crash.things.none.show && crash.things.first.show);
   assert.equal(metric(crash, "result"), "nothing saved warn");
-  // The next worker repeats nothing: the model is told the effect is unknown, and there is still one order.
+  // The next worker repeats nothing: it saves the call's result as an unknown effect, as agent/ext/durable.py
+  // does, the model is told so, and there is still one order.
   const resumed = atEnd("durable", "Resume");
   assert.deepEqual([resumed.hide, resumed.down], [["worker-a"], []]);
   assert.ok(resumed.things.unknown.show && !resumed.things.again.show);
-  assert.equal(metric(resumed, "orders"), "1");
-  // A repeat without a key records a second order; with a key the order system finds the first.
+  assert.ok(resumed.things.interrupted.show && !resumed.things.none.show);
+  assert.deepEqual([metric(resumed, "orders"), metric(resumed, "journal")], ["1", "result: effect unknown warn"]);
+  // A tool marked safe to repeat runs attempt 2 instead. Without a key it records a second order; with a key the
+  // order system finds the first.
   const unkeyed = atEnd("durable", "Repeat, no key");
   assert.ok(unkeyed.things.second.show && unkeyed.things.second.is === "is-breach");
-  assert.equal(metric(unkeyed, "orders"), "2 bad");
+  assert.ok(unkeyed.things.attempt2.show && !unkeyed.things.interrupted.show);
+  assert.deepEqual([metric(unkeyed, "orders"), metric(unkeyed, "journal")], ["2 bad", "attempt 2"]);
   const keyed = atEnd("durable", "Repeat, with a key");
-  assert.ok(!keyed.things.second.show && keyed.things.saved.show && !keyed.things.none.show);
+  assert.ok(!keyed.things.second.show && keyed.things.saved.show && keyed.things.attempt2.show && !keyed.things.none.show);
   assert.deepEqual([metric(keyed, "orders"), metric(keyed, "result")], ["1 ok", "order 41 ok"]);
 });
 
@@ -86,7 +97,9 @@ test("a pending decision outlives the worker and binds to the call it is for", (
   const orderAt = run.findIndex((state) => state.things.order.show);
   assert.ok(approvedAt > 0 && orderAt > approvedAt);
   assert.ok(run.slice(0, orderAt).every((state) => metric(state, "orders") === "0"));
-  // A second call with the same tool waits for a decision of its own.
+  // Order 41's result is saved before a second call is admitted, which then waits for a decision of its own.
+  const resultAt = run.findIndex((state) => state.things.result41.show);
+  assert.ok(resultAt > orderAt && resultAt < run.findIndex((state) => state.things.call99.show));
   const last = run.at(-1);
   assert.ok(last.things.pending99.show && last.things.approved.show);
   assert.deepEqual([metric(last, "pending"), metric(last, "decision")], ["1", "approved ok"]);
@@ -139,4 +152,10 @@ test("tool search shows what the definitions cost a request, offered all at once
   const offered = [...new Set(frames("discovery").map((state) => metric(state, "offered")))];
   assert.deepEqual(offered, ["0 of 100", "1 of 100", "4 of 100"]);
   assert.ok(flowMarkup("discovery").includes('data-metric="held"'));
+});
+
+test("a metric's box holds every value it takes, so a step that changes it moves nothing", () => {
+  const figure = flowMarkup("durable");
+  const box = figure.slice(figure.indexOf('data-metric="orders"'), figure.indexOf('data-metric="journal"'));
+  assert.deepEqual([...box.matchAll(/<i aria-hidden="true">([^<]+)<\/i>/g)].map((m) => m[1]), ["0", "1", "2"]);
 });

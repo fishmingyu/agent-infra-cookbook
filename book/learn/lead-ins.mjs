@@ -552,7 +552,7 @@ const LEAD = {
         sub: "One task, run in fresh sessions and checked",
         text: "An **evaluation** gives one task to several fresh runs of the agent, checks each outcome and counts the passes.",
         figure: map([[0, 0, outside("Task")], [1, 0, part("interface", "Interface")], [2, 0, outside("Report")],
-          [1, 1, part("session", "Fresh Session ×3")]],
+          [1, 1, part("session", "Fresh Session ×4")]],
         [{ from: [0, 0], to: [1, 0], there: "prompt, check" }, { from: [1, 0], to: [1, 1], there: "run", back: "outcome" },
           { from: [1, 0], to: [2, 0], there: "passes" }], { gap: 104 }),
       },

@@ -1488,6 +1488,11 @@ document.addEventListener("click", async (event) => {
     const stage = button.dataset.stage || null;
     button.closest(".runtime-map").outerHTML = renderRuntimeMap(coursePages(), { groups: curriculum.groups, stage });
     document.querySelector(`.runtime-map [data-action="map-stage"][data-stage="${stage || ""}"]`)?.focus({ preventScroll: true });
+    // A live region that arrives with its words is not read out: it comes empty, and its line is set a moment later.
+    const line = document.querySelector(".runtime-map [data-stage-line]");
+    const said = line.innerHTML;
+    line.innerHTML = "";
+    setTimeout(() => { line.innerHTML = said; }, 60);
   } else if (action === "diagram-expand" || action === "diagram-download") {
     const figure = button.closest(".visual-scene");
     const svg = figure.querySelector(".engineering-art").cloneNode(true);

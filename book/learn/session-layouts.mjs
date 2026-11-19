@@ -30,9 +30,10 @@ export function sessionLayout(scene, layout) {
   const alias = id => id === "app" ? "loop" : expanded && id === "history" ? "detailMemory"
     : expanded && id === "store" ? "detailStore" : id;
   const names = list => [...new Set(list.map(alias))];
-  // The app's process holds the Model Client, the Loop, Tools and Context; the Session store and the file system
-  // stand outside it, so closing the app takes only what is inside.
-  const process = expanded ? [94, 5, 368, 212] : [8, 13, 496, 216];
+  // The app's process holds the Model Client, the Loop, Tools and Context, whose rows the overview magnifies at the
+  // right and the expanded view draws in place; the Session store and the file system stand outside it, so closing
+  // the app takes only what is inside.
+  const process = expanded ? [90, 4, 936, 268] : [8, 13, 496, 216];
   const parts = [
     { id: "app", label: "App · process", box: process, frame: true },
     { id: "model", label: "Model Client", box: model, kind: "node", as: "client" },
