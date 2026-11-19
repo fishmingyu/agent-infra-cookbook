@@ -2,7 +2,10 @@
   --scene-padding: 28px;
   scroll-margin-top: calc(var(--header-height) + 10px);
 }
-.lesson-diagram .tw-head { border-bottom: 1px solid var(--line); }
+/* A step's sentence may take two lines beside the title; the head is 64px either way, so the scene never moves. */
+.lesson-diagram .tw-head { padding-block: 6px; }
+.lesson-diagram .flow-current p { text-wrap: balance; }
+.lesson-diagram .flow-current strong { font-weight: 600; }
 .lesson-diagram-scroll { overflow-x: auto; }
 .diagram-scene {
   position: relative;
@@ -363,16 +366,6 @@
   font: 600 var(--text-xs) / 1.4 var(--sans);
 }
 
-.lesson-diagram-caption {
-  display: flex;
-  align-items: center;
-  min-height: 76px;
-  padding: 10px var(--scene-padding);
-  border-top: 1px solid var(--line);
-  background: var(--sunken);
-}
-.lesson-diagram-caption p { margin: 0; font: 400 var(--text-body) / 1.4 var(--sans); }
-.lesson-diagram-caption strong { font-weight: 600; }
 .lesson-diagram .flow-timeline { border-top: 1px solid var(--line); }
 .lesson-diagram .flow-checkpoints button { width: max-content; min-width: 84px; }
 .lesson-diagram .flow-checkpoints strong { white-space: normal; }
@@ -382,12 +375,21 @@
 .lesson-run-trace [data-player="eval"] .player-panel { gap: 9px; }
 .lesson-run-trace [data-player="eval"] .player-code pre { padding-block: 3px; }
 
+/* Where the title and the sentence no longer fit side by side, the sentence takes its own rows under the title,
+   at a height that holds the longest one. */
+@container (max-width: 940px) {
+  .lesson-diagram .tw-head { flex-direction: column; align-items: flex-start; gap: 6px; padding-block: 12px; }
+  .lesson-diagram .flow-current { justify-content: flex-start; align-items: flex-start; min-height: 48px; }
+  .lesson-diagram .flow-current p { text-wrap: wrap; }
+}
+@container (max-width: 560px) {
+  .lesson-diagram .flow-current { min-height: 96px; }
+}
 @media (max-width: 760px) {
   .lesson-diagram { --scene-padding: 16px; }
   [data-lesson-diagram="async"] .diagram-schedule { --name-width: 104px; }
   .lesson-diagram .flow-timeline { flex-direction: column; gap: 8px; }
   .lesson-diagram .flow-scrubber { width: 100%; }
-  .lesson-diagram-caption { min-height: 98px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lesson-diagram :is(.diagram-status > span, [data-link]) { transition: none; }

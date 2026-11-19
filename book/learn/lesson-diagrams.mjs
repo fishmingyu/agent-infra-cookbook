@@ -40,9 +40,9 @@ export function lessonDiagramMarkup(id) {
   const current = lessonDiagramState(id, position);
   const { stage } = timelineFrame(plan, position);
   return `<section class="walkthrough lesson-diagram" data-lesson-diagram="${id}" aria-labelledby="lesson-diagram-title" tabindex="0">
-    <header class="tw-head"><h2 id="lesson-diagram-title">${escape(diagram.title)}</h2></header>
+    <header class="tw-head"><h2 id="lesson-diagram-title">${escape(diagram.title)}</h2>
+      <div class="flow-current" aria-live="polite"><b data-flow-number>${stage + 1}</b><p>${emphasis(current.caption)}</p></div></header>
     <div class="lesson-diagram-scroll">${lessonDiagramScene(id, diagram, current, stage)}</div>
-    <div class="lesson-diagram-caption" aria-live="polite"><p>${emphasis(current.caption)}</p></div>
     ${timelineMarkup(plan, stage)}
   </section>`;
 }
@@ -55,7 +55,8 @@ export function mountLessonDiagram(root, id) {
   const cellNodes = new Map([...el.querySelectorAll("[data-cell]")].map(node => [node.dataset.cell, node]));
   const stageNodes = [...el.querySelectorAll("[data-tw-stage]")];
   const marks = [...el.querySelectorAll("[data-time-mark], [data-time-guide]")];
-  const caption = el.querySelector(".lesson-diagram-caption p");
+  const caption = el.querySelector(".flow-current p");
+  const number = el.querySelector("[data-flow-number]");
   const input = el.querySelector("input[type=range]");
   const play = el.querySelector('[data-tw="play"]');
   const previous = el.querySelector('[data-tw="frame-back"]');
@@ -112,6 +113,7 @@ export function mountLessonDiagram(root, id) {
       playhead.style.setProperty("--time", (time / diagram.columns * 100) + "%");
       markTime(time);
     }
+    number.textContent = stage + 1;
     stageNodes.forEach((node, index) => node.setAttribute("aria-current", index === stage ? "step" : "false"));
     for (const node of marks) node.classList.toggle("is-current", Number(node.dataset.timeMark ?? node.dataset.timeGuide) === stage);
     input.value = timelinePosition(plan, position);

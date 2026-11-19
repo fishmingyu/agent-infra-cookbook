@@ -7,16 +7,21 @@ import { mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { emphasis } from "./predict.mjs";
 
 // Static resources stay in reading order. Each table names its rows and columns so the same
-// comparison works by eye, by keyboard or with a screen reader.
+// comparison works by eye, by keyboard or with a screen reader. A table and a list of terms sit in the frame
+// of a still figure, under their heading.
+const headingId = title => "resource-" + title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
 function comparison(block) {
   const headings = block.columns.map(label => `<th scope="col">${emphasis(label)}</th>`).join("");
   const row = (cells, tone = "") => `<tr data-tone="${tone}"><th scope="row">${emphasis(cells[0])}</th>
     ${cells.slice(1).map(cell => `<td>${emphasis(cell)}</td>`).join("")}</tr>`;
-  return `<table class="resource-table"><caption>${emphasis(block.title)}</caption>
+  const id = headingId(block.title);
+  return `<section class="resource-comparison"><h2 id="${id}">${emphasis(block.title)}</h2>
+    <div class="lead-figure"><table class="sf-table resource-table" aria-labelledby="${id}">
     <thead><tr>${headings}</tr></thead>
     <tbody>${block.rows.map((cells, i) => row(cells, block.rowTones?.[i])).join("")}</tbody>
     ${block.footer ? `<tfoot><tr><th scope="row">${emphasis(block.footer[0])}</th>
-      <td colspan="${block.columns.length - 1}">${emphasis(block.footer[1])}</td></tr></tfoot>` : ""}</table>`;
+      <td colspan="${block.columns.length - 1}">${emphasis(block.footer[1])}</td></tr></tfoot>` : ""}</table></div></section>`;
 }
 
 function specimen(block) {
@@ -40,8 +45,8 @@ function resource(block, id) {
       return comparison(block);
     case "terms":
       return `<section class="resource-terms"><h2>${emphasis(block.title)}</h2>
-        <dl>${block.items.map(([term, meaning]) =>
-          `<div><dt>${emphasis(term)}</dt><dd>${emphasis(meaning)}</dd></div>`).join("")}</dl></section>`;
+        <div class="lead-figure"><dl>${block.items.map(([term, meaning]) =>
+          `<div><dt>${emphasis(term)}</dt><dd>${emphasis(meaning)}</dd></div>`).join("")}</dl></div></section>`;
     case "diagram":
       return block.disclosure
         ? `<details class="resource-replay"><summary>${emphasis(block.disclosure)}</summary><div></div></details>`

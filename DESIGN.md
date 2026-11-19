@@ -149,8 +149,9 @@ panel says are labels, set in the sans; monospace is kept for code, message cont
 The same role has the same type in every figure. A part's name is `--text-sm` at 600, in a still picture as in a flow
 figure; the home map alone sets it larger. A figure's title is `--text-lg`. The sentence that says what a step did is
 `--text-body`. A line's name is `--text-xs`, and an active line is told by its colour, not its weight. A button is 600.
-Every stepped figure has one head, 64px high with a line under it, and the stage a figure is in is named in the accent
-colour under its timeline. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
+Every stepped figure has one head, 64px high with a line under it: the title at the left and, at the right, the
+stage's number on the accent colour and the step's sentence. The sentence may take two lines there, and the head keeps
+its height. The stage a figure is in is named in the accent colour under its timeline. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
 back, play, next. A plain button is filled with `--sunken` and has no outline. No size is off the
 scale: the workbenches' smallest text is `--text-xs`, and an answer is set in the sans like the rest of the page.
 
@@ -265,7 +266,8 @@ in the configuration column. Status uses text as well as semantic colour.
   figure in an outlined panel as wide as the lesson's figure. Inside that panel only a part of the runtime keeps
   an outline: a bar's window, a card, a chip and a row are fills. A still figure uses the flow figures' marks, class
   colours and message rows: a request to scale against its window, a few parts and the arrows between them, a file
-  as text, a table that sets things side by side. A picture of a few parts is a small figure, in a frame as wide
+  as text, a table that sets things side by side. A table stands in that panel under its heading, with its column
+  names at 600 and no band behind them, in every lesson; so does a list of terms. A picture of a few parts is a small figure, in a frame as wide
   as the parts and no wider. Three or more parts stand as a block, in rows and columns, and not strung along one
   line; they are one width, and the block is laid out to look well, not to copy where the home map puts them.
   Between two parts, the arrow there carries its name on its outer side and the arrow back on the other. Two

@@ -98,6 +98,7 @@
 .sf-table th, .sf-table td { padding: 10px 16px 10px 0; text-align: left; vertical-align: top; border-top: 1px solid var(--line); }
 .sf-table thead th { padding-top: 0; border-top: 0; font-weight: 600; color: var(--ink); }
 .sf-table tbody th { width: 150px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.sf-table tbody tr:last-child :is(th, td) { padding-bottom: 0; }
 .sf-row.is-bad { background: var(--danger-pale); color: var(--danger); }
 .sf-row.is-warn { background: var(--warn-pale); }
 /* The time axis of Updates & expiry: a column per day, a row per key, a save as a bar from the day it is made to
