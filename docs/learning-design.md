@@ -124,7 +124,7 @@ used only after a lesson on the reader's route has introduced it; a lesson that
 needs one from an optional lesson introduces it again. The sections are in
 `book/learn/lead-ins.mjs`.
 
-The form follows the lesson. Hooks, Approval & sandbox and Permissions are
+The form follows the lesson. Hooks, Approval, Permissions and Sandbox are
 about a part that stands on a line, so they keep a flow figure; the three
 places of a hook are not steps in time, so they are tabs and not a timeline.
 Retrieval and Tool search are about which place a piece of text is in, so they
@@ -165,9 +165,9 @@ the controls; the reading panel explains the current event and its key point.
    No lesson ends with a review, and the page asks for no free text, because
    it could not answer it.
 
-Twelve lessons have a flow figure instead of a film:
+Thirteen lessons have a flow figure instead of a film:
 Structured output, Sessions, Branches, Context compaction, Retrieval, Saved facts, Hooks, Skills, Tool
-search, Model Context Protocol, Approval & sandbox and Permissions. Updates & expiry has a time axis the reader moves. Each is about where a part stands and what it does to what
+search, Model Context Protocol, Approval, Permissions and Sandbox. Updates & expiry has a time axis the reader moves. Each is about where a part stands and what it does to what
 passes it, which a list of events shows poorly. A flow figure has no setting to
 choose and no bars; it names parts, shows payloads, and carries no code and no
 sentences. A figure whose stages follow one another plays on one timeline from
@@ -193,20 +193,22 @@ and its result comes back the same way; what a server adds later is a sentence
 after the figure. The Tool search figure is three lists and no overview: the
 tools the runtime holds, the tools the request offers and the messages. A
 search marks the tools it finds where they stand, and copies of them enter the
-request's list. The safety figure draws each control where it acts. Approval is a gate
-inside Tools, where a call arrives, and the person it asks stands outside the
-runtime; the sandbox is around the command a tool starts, between Tools and the
-files, and around neither Tools nor the Loop. The tool asks only while no sandbox
-bounds its commands, so each stage is one setup with the other control faded:
-without a sandbox a person refuses one command and approves another whose text
-hides a write outside the project, which lands; with a sandbox nobody is asked,
-and that write stops inside it.
-
-The Permissions figure has one check on the line from the loop to the tools.
-The application hands it who the run is for and what that user may do. The
-call that reads a web page passes, the page's text comes back to the loop, and
-the call that does what the page asks stops at the check; a call inside the
-permissions then passes it.
+request's list. Approval, Permissions and Sandbox are one unit of three
+lessons with one picture that grows: each lesson adds its control to the picture
+of the lesson before, and what two lessons share stands at the same place in
+both. A control is drawn where it acts. Approval is a gate inside Tools, where a
+call arrives, and the user it asks stands outside the runtime, above it.
+Permissions is a gate in front of it, with the application above it and the rule
+the application set beside that; a call outside the rule is refused there and
+nobody is asked. The sandbox is around the command a tool starts, between Tools
+and the files, and around neither Tools nor the Loop. The first two lessons end
+on what a gate cannot see: a command whose text hides a write outside the
+project is let through, and with no sandbox in the picture yet that write
+lands. In the third the same command passes both gates and the write stops
+inside the sandbox. That some calls pass without a question is one sentence
+beside the title. No web page gives an order in the Permissions figure: that
+text the model reads cannot add to a run's permissions is one sentence of the
+lesson's idea to keep.
 
 Structured output opens on a heading, Schema, and the line beside it: the
 fields an answer must have and the type of each, written as JSON Schema. No
@@ -480,7 +482,7 @@ identical architecture.
 
 ## The lessons
 
-### Lessons 17–25
+### Lessons 16–24
 
 Keep the **evidence the reader needs to inspect** on the page. Use playback when the order, overlap or loss of an
 event explains its consequence. Each lesson offers the detailed event film and its alternative settings under
@@ -521,8 +523,9 @@ reader could not place before the lesson and would take for the whole of it.
 | Programmatic Tools | Orchestration and data reduction move into bounded code that keeps tool policy |
 | Async Tools | Resource overlap, batch barriers and result-delivery boundaries differ |
 | Sessions | Saved history survives a process and lets a run continue from its recorded result |
-| Approval & Sandbox | User approval and process isolation are independent controls |
-| Permissions | Untrusted data is labeled; trusted identity and argument rules decide at execution |
+| Approval | A marked call runs only after the user allows it, and the user sees the call, not its effects |
+| Permissions | Trusted identity and argument rules decide at execution, before anyone is asked |
+| Sandbox | The operating system bounds what a started command reaches, whatever let it start |
 | Durable Execution | Intent, attempts, external effects, saved results and safe replay have distinct commit boundaries |
 | Durable Approvals | A pending decision persists and binds to the exact operation it authorizes |
 | Subagents | Independent work can overlap, but dependencies remain |

@@ -165,9 +165,9 @@ Boundaries section says what it leaves out.
 
 ## Learn interactively
 
-The Agent Lab organizes 28 lessons into eight stages: the basic agent,
+The Agent Lab organizes 29 lessons into eight stages: the basic agent,
 sessions, context and memory, extending the agent, safety and permissions, multi-agent,
-long-horizon tasks and evaluation. A recommended 16-lesson core route begins with Talk to an LLM; the full course includes 12 optional deep dives. Each question
+long-horizon tasks and evaluation. A recommended 17-lesson core route begins with Talk to an LLM; the full course includes 12 optional deep dives. Each question
 names its prerequisites and the next question on the selected route.
 
 Follow one report assistant as a shared design exercise: predict what happens,

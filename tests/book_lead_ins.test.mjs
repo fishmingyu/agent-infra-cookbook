@@ -11,7 +11,7 @@ const said = (id) => leadSections(id).map((section) => `${section.title} ${secti
 
 test("lessons open with still sections: a heading, a line beside it, and at most two sentences", () => {
   const ids = ["branches", "compaction", "retrieval", "memory", "revisions", "skills", "discovery", "mcp",
-    "safety", "capabilities"];
+    "safety", "capabilities", "sandbox"];
   for (const id of ["request", "loop", "stream", ...ids]) {
     assert.ok(hasLeadIn(id) && leadIn(id, "before").includes('class="lead-section'), id);
     for (const section of leadSections(id)) {
@@ -171,9 +171,13 @@ test("a lesson defines the words its figure uses before the figure", () => {
   assert.equal(seen.split('class="tw-part is-takes"').length - 1, 3);
   assert.ok(seen.includes("<small>Local</small>") && seen.split("<small>From the MCP server</small>").length === 3);
   // One word for one thing: the sandbox is never also "isolation".
-  assert.ok(leadIn("safety", "before").includes("<strong>sandbox</strong>"));
-  assert.ok(!/isolation/i.test(said("safety") + lesson("safety").takeaway));
-  assert.ok(leadIn("capabilities", "before").includes("<strong>prompt injection</strong>"));
+  assert.ok(leadIn("sandbox", "before").includes("<strong>sandbox</strong>"));
+  assert.ok(!/isolation/i.test(["safety", "capabilities", "sandbox"].map((id) => said(id) + lesson(id).takeaway).join(" ")));
+  // Each lesson of the unit defines its own control and no other: Approval, then Permissions, then the sandbox.
+  assert.ok(leadIn("safety", "before").includes("<strong>Approval</strong>") && !/sandbox|permissions/i.test(said("safety")));
+  assert.ok(leadIn("capabilities", "before").includes("<strong>permissions</strong>"));
+  // Permissions needs no story of a web page to say what it is: the lesson has no section on prompt injection.
+  assert.ok(!/prompt injection/i.test(said("capabilities")));
   assert.ok(said("request").includes("Model Client") && leadIn("request", "before").includes("part-mark"));
   // The Skills section lets the reader open each of its three files: a choice in the tree for each, a file for
   // each laid in one place, and a line for each in the request, inside the system message that is given them.
@@ -201,11 +205,11 @@ test("a lesson defines the words its figure uses before the figure", () => {
 
 test("a still figure draws runtime parts as the flow figures do, and carries no code", () => {
   const all = ["request", "loop", "stream", "branches", "compaction", "retrieval", "memory", "revisions", "skills", "discovery", "mcp",
-    "safety", "capabilities"].map((id) => leadIn(id, "before") + leadIn(id, "after")).join("");
+    "safety", "capabilities", "sandbox"].map((id) => leadIn(id, "before") + leadIn(id, "after")).join("");
   for (const family of ["c-runs", "c-reach"]) assert.ok(all.includes(`sf-part ${family}`), family);
   assert.ok(!/\(\)|SQLite|Knowledge|search_knowledge|read_skill|before_request|compact_at/.test(all));
-  // The closing table of Permissions sets the four controls of lessons 12, 15 and 16 side by side.
-  const table = leadIn("capabilities", "after");
+  // The closing table of the unit's last lesson sets the four controls of lessons 12 and 15 side by side.
+  const table = leadIn("sandbox", "after");
   for (const name of ["Hook", "Approval", "Sandbox", "Permissions"]) assert.ok(table.includes(`<th>${name}</th>`), name);
 });
 
@@ -235,4 +239,9 @@ test("every lesson names the part it is about at the top of its page, as a link 
     [["discovery", "context"]]);
   assert.deepEqual(["request", "output", "messages", "subagents"].map((id) => lessonPart(pages.find((lesson) => lesson.id === id))),
     ["client", "client", "session", "multi"]);
+  // A lesson the table lists is on that part, whatever part the first lesson of its unit is on: the third lesson
+  // of the Approval unit is about the Sandbox, though the unit opens on Tools.
+  assert.deepEqual(["safety", "capabilities", "sandbox"].map((id) => lessonPart(pages.find((lesson) => lesson.id === id))),
+    ["tools", "tools", "sandbox"]);
+  assert.equal(lessonPart({ id: "later", parent: "sandbox" }), "sandbox");
 });

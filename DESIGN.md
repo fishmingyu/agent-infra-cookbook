@@ -416,7 +416,7 @@ module marks from the home map. Use neutral surfaces for records and color the i
 Keep labels and values together when columns stack. In a table, the row and column headings must still identify
 the value without color.
 
-Lessons 17–25 use these resources before or after playback, wherever the reader needs them. A diagram reserves
+Lessons 16–24 use these resources before or after playback, wherever the reader needs them. A diagram reserves
 space for future events while keeping the actual values out of view and out of the accessibility tree. Time bars
 grow only to the current instant. Show a handoff from its source to its destination, and hold the first and last
 frames for reading. Pause freezes both motion and reading time. Manual seeking and reduced motion show the settled

@@ -356,8 +356,14 @@
 .is-landed .flow-pill .flow-mark { display: block; }
 /* A write that landed where it should not have: written, and marked as the harm it is. */
 .is-breach .flow-pill { border-color: var(--danger); background: var(--danger-pale); color: var(--danger); }
-/* Approval & sandbox: the tool Tools holds stands beside the gate, under the part's name. */
-.flow[data-flow="safety"] [data-part="tools"] .flow-held { left: 231px; }
+/* Approval, Permissions and Sandbox share one picture: Tools is named at its top right, over the tool it holds,
+   which stands beside its gates. */
+.flow:is([data-flow="safety"], [data-flow="capabilities"], [data-flow="sandbox"]) [data-part="tools"] {
+  justify-items: end; padding-right: 14px;
+}
+.flow:is([data-flow="safety"], [data-flow="capabilities"], [data-flow="sandbox"]) [data-part="tools"] .flow-held {
+  left: auto; right: 50px; transform: translate(50%, -50%);
+}
 /* An answer that has been handed over, and the notice an answer that failed is sent back with. */
 .is-landed .flow-card { border-color: var(--ok); background: var(--ok-pale); }
 .is-landed .flow-card .flow-mark { display: block; color: var(--ok); }

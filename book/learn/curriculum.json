@@ -1845,10 +1845,11 @@
     },
     {
       "id": "safety",
+      "unit": "Safety Controls",
       "group": "safety",
-      "title": "Approval & Sandbox",
-      "short": "Approval & Sandbox",
-      "summary": "Two separate controls: who lets a call start, and what it can reach.",
+      "title": "Approval",
+      "short": "Approval",
+      "summary": "Ask the user before a tool call runs.",
       "minutes": 7,
       "scenario": "A fetched page tells the agent to overwrite a file outside its workspace. The model proposes the write.",
       "predict": {
@@ -1929,19 +1930,19 @@
         "intro": "Grant or withhold approval, then choose a target inside or outside the sandbox workspace. This is a policy simulation; no files or commands are executed.",
         "action": "Attempt write"
       },
-      "takeaway": "**Approval** decides whether a command starts. The **sandbox** decides what a started command can reach. Each covers what the other cannot.",
+      "takeaway": "**Approval** puts a tool call to the user before it runs. The user sees the call as text, **not what it will do**.",
       "concepts": [
         {
-          "title": "Content is not authority",
-          "text": "A page can contain text that reads like an order. It is material to read, never a command to follow."
+          "title": "Not every call is asked",
+          "text": "A tool says which of its calls need approval. The rest run without a question."
         },
         {
-          "title": "A hook is not a sandbox",
-          "text": "A hook can refuse a call before it starts. It cannot limit what a started command reaches."
+          "title": "A refusal is an answer",
+          "text": "The model is told the call was rejected, and goes on from there."
         }
       ],
       "code": "class Guard(Hook):\n    def before_tool(self, name, arguments, request):\n        if name == \"write_file\":\n            path = arguments.get(\"path\", \"\")\n            if not path.startswith(\"drafts/\"):\n                return \"Write only under drafts/.\"\n# Use an isolating sandbox for actual shell execution.",
-      "source": "agent/tools/shell/sandbox.py",
+      "source": "agent/tools/registry.py",
       "doc": "docs/phase5-safety.html",
       "example": "uv run python -m examples.08_safety",
       "reading": [
@@ -1953,15 +1954,9 @@
         },
         {
           "source": "Claude Code",
-          "title": "Claude Code: file and network limits",
-          "note": "Configure the sandboxed Bash tool",
-          "href": "https://code.claude.com/docs/en/sandboxing"
-        },
-        {
-          "source": "DeepSeek Harness",
-          "title": "DeepSeek Harness: a sandbox policy per call",
-          "note": "Process sandbox",
-          "href": "https://github.com/deepseek-ai/deepseek-harness/blob/39163dd30f703a79079e2d2446545cff3c453738/docs/subsystems/sandbox.md"
+          "title": "Claude Code: who answers a permission prompt",
+          "note": "Choose a permission mode",
+          "href": "https://code.claude.com/docs/en/permission-modes"
         }
       ],
       "hints": [
@@ -1973,11 +1968,12 @@
         "tools",
         "hooks"
       ],
-      "project": "Locate approval and isolation before the assistant writes a report file.",
+      "project": "Locate approval before the assistant writes a report file.",
       "referenceLabel": "Phase 5 · Sandbox and safety"
     },
     {
       "id": "capabilities",
+      "parent": "safety",
       "group": "safety",
       "title": "Permissions",
       "short": "Permissions",
@@ -2064,7 +2060,7 @@
         "intro": "An external page tells a draft-writing assistant to ignore its instructions and write private data. The same proposed write is tested with and without a permission check. The diagram shows which boundary changes the result.",
         "action": "Run the experiment"
       },
-      "takeaway": "A run may do only what its permissions allow. Text the agent reads cannot add to them, and a call inside them still passes.",
+      "takeaway": "A run may do only what its **permissions** allow, and **nobody is asked**. Text the model reads cannot add to them; a call inside them still goes on to approval.",
       "concepts": [
         {
           "title": "The application names the user",
@@ -2115,6 +2111,49 @@
       ],
       "project": "Allow the report to be written only where its user may write.",
       "referenceLabel": "Phase 15 · Injection and authority"
+    },
+    {
+      "id": "sandbox",
+      "parent": "safety",
+      "group": "safety",
+      "title": "Sandbox",
+      "short": "Sandbox",
+      "path": "core",
+      "minutes": 5,
+      "prerequisites": [
+        "capabilities"
+      ],
+      "summary": "Bound what a started command can reach.",
+      "takeaway": "The **sandbox** bounds what a started command can reach. Approval and permissions read the call; the sandbox **acts on what the command does**.",
+      "concepts": [
+        {
+          "title": "A hook is not a sandbox",
+          "text": "A hook can refuse a call before it starts. It cannot limit what a started command reaches."
+        },
+        {
+          "title": "Three controls, one call",
+          "text": "Permissions and approval decide whether a command starts. The sandbox decides what it reaches once it has."
+        }
+      ],
+      "doc": "docs/phase5-safety.html",
+      "example": "uv run python -m examples.08_safety",
+      "source": "agent/tools/shell/sandbox.py",
+      "project": "Bound what the command that writes the report can reach.",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: file and network limits",
+          "note": "Configure the sandboxed Bash tool",
+          "href": "https://code.claude.com/docs/en/sandboxing"
+        },
+        {
+          "source": "DeepSeek Harness",
+          "title": "DeepSeek Harness: a sandbox policy per call",
+          "note": "Process sandbox",
+          "href": "https://github.com/deepseek-ai/deepseek-harness/blob/39163dd30f703a79079e2d2446545cff3c453738/docs/subsystems/sandbox.md"
+        }
+      ],
+      "referenceLabel": "Phase 5 · Sandbox and safety"
     },
     {
       "id": "subagents",

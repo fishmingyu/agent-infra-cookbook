@@ -25,10 +25,10 @@ standalone Python examples do not assemble or run that complete application.
 
 The interactive learning page is the book's entry point. It offers two routes:
 
-- **Core route:** 16 lessons (one introduction and 15 questions), about 115 minutes of estimated activity. Start
+- **Core route:** 17 lessons (one introduction and 16 questions), about 120 minutes of estimated activity. Start
   here to understand an agent with a stored session, a managed context, extensions,
   controlled effects, delegated work, verified plans and outcome checks.
-- **Full course:** all 28 lessons, including 12 optional deep dives into
+- **Full course:** all 29 lessons, including 12 optional deep dives into
   streaming, structured output, branches, memory, tool search, scheduling, recovery and coordination.
 
 Both start with **Talk to an LLM**, an introduction for composing a request to a scripted model and inspecting it.
@@ -61,7 +61,7 @@ These reflections are ungraded and have no side effects.
 
 ## Recommended first pass
 
-Talk to an LLM → Message History → System Prompt → Tools & Execution → The Agent Loop → Sessions → Context Compaction → Hooks → Skills → Model Context Protocol → Approval & Sandbox → Permissions → Subagents → Plans & Verification → Evaluation → Outcomes.
+Talk to an LLM → Message History → System Prompt → Tools & Execution → The Agent Loop → Sessions → Context Compaction → Hooks → Skills → Model Context Protocol → Approval → Permissions → Sandbox → Subagents → Plans & Verification → Evaluation → Outcomes.
 
 Message history and System prompt form the two parts of Messages. Their films show what the application keeps
 and what each request sends. Tools follows four stages: define the handler and schema, send the descriptions,
@@ -103,17 +103,18 @@ appear once; this table links each learning question to its owning guide.
 | 13-a. Skills | Core | [Phase 9 · Skills and discovery](phase9-skills.md) |
 | 13-b. Tool Search | Deep dive | [Phase 9 · Skills and discovery](phase9-skills.md) |
 | 14. Model Context Protocol | Core | [Phase 5 · MCP client](phase5-mcp.md) |
-| 15. Approval & Sandbox | Core | [Phase 5 · Sandbox and safety](phase5-safety.md) |
-| 16. Permissions | Core | [Phase 15 · Injection and authority](phase15-capabilities.md) |
-| 17. Subagents | Core | [Phase 5 · Subagents](phase5-subagents.md) |
-| 18. Agent Coordination | Deep dive | [Phase 14 · Agent coordination](phase14-coordination.md) |
-| 19. Plans & Verification | Core | [Phase 10 · Plans and verification](phase10-planning.md) |
-| 20. Programmatic Tools | Deep dive | [Phase 12 · Programmatic tools](phase12-programmatic.md) |
-| 21. Async Tools | Deep dive | [Phase 7 · Asynchronous tools](phase7-async-tools.md) |
-| 22. Durable Execution | Deep dive | [Phase 8 · Durable execution](phase8-durable.md) |
-| 23. Durable Approvals | Deep dive | [Phase 13 · Durable approvals](phase13-approvals.md) |
-| 24. Evaluation | Core | [Phase 5 · Evaluation](phase5-evaluation.md) |
-| 25. Outcomes | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
+| 15-a. Approval | Core | [Phase 5 · Sandbox and safety](phase5-safety.md) |
+| 15-b. Permissions | Core | [Phase 15 · Injection and authority](phase15-capabilities.md) |
+| 15-c. Sandbox | Core | [Phase 5 · Sandbox and safety](phase5-safety.md) |
+| 16. Subagents | Core | [Phase 5 · Subagents](phase5-subagents.md) |
+| 17. Agent Coordination | Deep dive | [Phase 14 · Agent coordination](phase14-coordination.md) |
+| 18. Plans & Verification | Core | [Phase 10 · Plans and verification](phase10-planning.md) |
+| 19. Programmatic Tools | Deep dive | [Phase 12 · Programmatic tools](phase12-programmatic.md) |
+| 20. Async Tools | Deep dive | [Phase 7 · Asynchronous tools](phase7-async-tools.md) |
+| 21. Durable Execution | Deep dive | [Phase 8 · Durable execution](phase8-durable.md) |
+| 22. Durable Approvals | Deep dive | [Phase 13 · Durable approvals](phase13-approvals.md) |
+| 23. Evaluation | Core | [Phase 5 · Evaluation](phase5-evaluation.md) |
+| 24. Outcomes | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
 
 Use the reference to look up APIs, boundaries and the real Python source. Use
 [the local setup](../book/README.md) to build and open the interactive course.

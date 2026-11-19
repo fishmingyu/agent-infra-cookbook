@@ -494,6 +494,7 @@ const ORDER = [
   "mcp",
   "safety",
   "capabilities",
+  "sandbox",
   "subagents",
   "coordination",
   "planning",
@@ -514,15 +515,17 @@ export const PART_LESSONS = {
   context: ["system", "compaction", "skills"],
   session: ["messages", "sessions", "branches", "durable", "approvals"],
   client: ["request", "stream", "output"],
-  tools: ["tools", "program", "async"],
+  tools: ["tools", "safety", "capabilities", "program", "async"],
   mcp: ["mcp"],
   hooks: ["hooks"],
   memory: ["retrieval", "memory", "revisions"],
-  sandbox: ["safety", "capabilities"],
+  sandbox: ["sandbox"],
 };
-/** The part a lesson is about. A lesson the map does not number stands with the first lesson of its unit. */
-export const lessonPart = (lesson) => Object.keys(PART_LESSONS).find((part) =>
-  PART_LESSONS[part].includes(lesson.id) || PART_LESSONS[part].includes(lesson.parent));
+/** The part a lesson is about: the one that lists it, or else the one that lists the first lesson of its unit. */
+export const lessonPart = (lesson) => {
+  const lists = (id) => Object.keys(PART_LESSONS).find((part) => PART_LESSONS[part].includes(id));
+  return lists(lesson.id) || lists(lesson.parent);
+};
 
 // The home map. Numbered tabs connect the compact runtime topology to its questions.
 function architecture(lessons = []) {
@@ -729,7 +732,7 @@ function architecture(lessons = []) {
         family: "reach",
         minor: true,
         edge: "Agent runtime",
-        lesson: "safety",
+        lesson: "sandbox",
         questions: PART_LESSONS.sandbox,
         tabs: "split",
         w: SMALL,
