@@ -129,8 +129,8 @@ export function playerMarkup(id, { trace = false } = {}) {
       </aside>
     </div>
     <footer class="player-controls">
-      <button type="button" class="player-icon" data-p="toggle" aria-label="Play">${glyph("play")}</button>
       <button type="button" class="player-icon" data-p="back" aria-label="Previous event">${glyph("back")}</button>
+      <button type="button" class="player-icon" data-p="toggle" aria-label="Play">${glyph("play")}</button>
       <button type="button" class="player-icon" data-p="next" aria-label="Next event">${glyph("next")}</button>
       <div class="player-progress" data-p="seek" role="slider" tabindex="0" aria-label="Position in the run" aria-valuemin="0" aria-valuemax="${
         run.events.length

@@ -17,6 +17,10 @@
 .player[data-bars="3"] {
   height: 852px;
 }
+/* A film with few lines is as tall as its lines, not as tall as the longest film. */
+.player[data-player="messages"] {
+  height: 716px;
+}
 .player:focus {
   outline: none;
 }
@@ -551,20 +555,20 @@
   width: 40px;
   height: 40px;
   padding: 0;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--sunken);
   color: var(--ink);
 }
-.player-icon:first-child {
+.player-icon[data-p="toggle"] {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);
 }
 .player-icon:hover {
-  background: var(--hover);
+  background: var(--line);
 }
-.player-icon:first-child:hover {
+.player-icon[data-p="toggle"]:hover {
   background: var(--accent-ink);
 }
 .player-progress {

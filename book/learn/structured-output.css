@@ -154,7 +154,6 @@
   border-radius: var(--radius);
   --choice-fill: var(--surface);
   --choice-ink: var(--muted);
-  --choice-line: var(--line-strong);
   background: var(--sunken);
 }
 .so-token-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -164,24 +163,22 @@
   min-width: 8ch;
   min-height: 28px;
   padding: 4px 8px;
-  border: 1px solid var(--choice-line);
   border-radius: var(--radius-sm);
   background: var(--choice-fill);
   color: var(--choice-ink);
   text-align: center;
-  transition: background-color 240ms ease-out, border-color 240ms ease-out, color 240ms ease-out;
+  transition: background-color 240ms ease-out, color 240ms ease-out;
 }
 .so-token-box {
   display: grid;
   place-items: center;
   width: 38px;
   height: 38px;
-  border: 1px solid var(--choice-line);
   border-radius: var(--radius-sm);
   background: var(--choice-fill);
   color: var(--choice-ink);
   flex: none;
-  transition: background-color 240ms ease-out, border-color 240ms ease-out, color 240ms ease-out;
+  transition: background-color 240ms ease-out, color 240ms ease-out;
 }
 .so-token-box svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .so-token-box code { font-size: var(--text-body); line-height: 1; color: inherit; }
@@ -223,13 +220,13 @@
 }
 .so-token-reason { min-height: 2.7em; color: var(--muted); font-size: var(--text-xs); line-height: 1.35; }
 .so-candidate.is-valid {
-  --choice-fill: var(--ok-pale); --choice-ink: var(--ok); --choice-line: var(--ok);
+  --choice-fill: var(--ok-pale); --choice-ink: var(--ok);
 }
 .so-candidate.is-blocked {
-  --choice-fill: var(--danger-pale); --choice-ink: var(--danger); --choice-line: var(--danger);
+  --choice-fill: var(--danger-pale); --choice-ink: var(--danger);
 }
 .so-candidate.is-selected {
-  --choice-fill: var(--accent-pale); --choice-ink: var(--accent-ink); --choice-line: var(--accent);
+  --choice-fill: var(--accent-pale); --choice-ink: var(--accent-ink);
 }
 .so-check { min-height: 180px; gap: 10px; }
 .so-check > span:last-child { font-size: var(--text-xs); color: var(--ok); }

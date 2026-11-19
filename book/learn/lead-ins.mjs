@@ -715,7 +715,7 @@ const LEAD = {
       {
         title: "What a summary keeps",
         sub: "And what it drops from the request",
-        figure: `<div class="sf-compare">
+        figure: `<div class="sf-compare is-right-wide">
           ${rows("The first turn, as the session stores it", row("user", "What was Q3 revenue?"),
             row("assistant", "Tool call: read q3.csv"), row("tool", "q3.csv: 400 rows", "9,000 tokens"),
             row("assistant", "Q3 revenue was 1.2M."))}

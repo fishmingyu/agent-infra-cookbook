@@ -17,7 +17,8 @@ export function sessionLayout(scene, layout) {
   const loop = expanded ? [314, 141, 136, 64] : [190, 153, 132, 64];
   const model = expanded ? [314, 17, 136, 64] : [190, 29, 132, 64];
   const tools = expanded ? [106, 141, 136, 64] : [20, 153, 132, 64];
-  const filesystem = expanded ? [80, 344, 188, 112] : [12, 345, 148, 112];
+  // Under Tools and as wide as it, so the two share their edges.
+  const filesystem = expanded ? [80, 344, 188, 112] : [20, 345, 132, 112];
   const cy = loop[1] + loop[3] / 2;
   const point = (key, [x, y]) => {
     if (key === "effect") return [filesystem[0] + filesystem[2] / 2, filesystem[1] + 74];
@@ -74,7 +75,7 @@ export function sessionLayout(scene, layout) {
     { d: "M492 153L552 78M492 217L552 260", plain: true, of: "detailMemory" },
     { d: "M492 357L552 310M492 445L552 492", plain: true },
   );
-  return { ...scene, parts, lanes, things: { ...scene.things, effect: fileEntry(filesystem[2] - 32) },
+  return { ...scene, parts, lanes, things: { ...scene.things, effect: fileEntry(filesystem[2] - (expanded ? 32 : 24)) },
     stages: scene.stages.map(stage => ({ ...stage, ...(stage.off ? { off: names(stage.off) } : {}),
       frames: stage.frames.map(frame => Object.fromEntries(Object.entries(frame).map(([key, value]) => {
         if (["active", "off", "hide"].includes(key)) return [key, names(value)];

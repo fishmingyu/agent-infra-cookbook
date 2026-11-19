@@ -580,7 +580,7 @@ const line = (role, text, origin = "") => `<div class="flow-line">${origin
   ? `<small class="flow-origin">${escape(origin)}</small>` : ""}${chip(role)}<span>${escape(text)}</span></div>`;
 const contextRow = (row, show = true) => ({ at: [790, 162 + row * 36], show });
 const sessionRow = (row, show = true) => ({ at: [790, 370 + row * 36], show });
-const appParts = ["app", "loop", "history", "tools", "detailMemory"];
+const appParts = ["app", "model", "loop", "history", "tools", "detailMemory"];
 const sessions = {
   title: "Save and Resume a Session",
   timeline: true,

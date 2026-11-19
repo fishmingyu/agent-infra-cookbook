@@ -178,7 +178,7 @@
 [data-anchor="page-arrival"] { top: 4px; }
 [data-anchor="style-arrival"] { bottom: 3px; }
 
-[data-lesson-diagram="subagents"] .diagram-schedule { --name-width: 154px; }
+[data-lesson-diagram="subagents"] .diagram-schedule { --name-width: 168px; }
 .schedule-difference {
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));

@@ -149,7 +149,9 @@ panel says are labels, set in the sans; monospace is kept for code, message cont
 The same role has the same type in every figure. A part's name is `--text-sm` at 600, in a still picture as in a flow
 figure; the home map alone sets it larger. A figure's title is `--text-lg`. The sentence that says what a step did is
 `--text-body`. A line's name is `--text-xs`, and an active line is told by its colour, not its weight. A button is 600.
-Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high. No size is off the
+Every stepped figure has one head, 64px high with a line under it, and the stage a figure is in is named in the accent
+colour under its timeline. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
+back, play, next. A plain button is filled with `--sunken` and has no outline. No size is off the
 scale: the workbenches' smallest text is `--text-xs`, and an answer is set in the sans like the rest of the page.
 
 ## Layout
