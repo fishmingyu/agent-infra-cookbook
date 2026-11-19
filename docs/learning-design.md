@@ -218,7 +218,10 @@ to the MCP client and on into the tools, where they sit beside a local tool. A
 call then goes from the loop through the tools and the client to the server,
 and its result comes back the same way; what a server adds later is a sentence
 after the figure. The Tool search figure is three lists and no overview: the
-tools the runtime holds, the tools the request offers and the messages. A
+tools the runtime holds, the tools the request offers and the messages. Its
+opening section draws the request to scale with every definition, with only the
+search tool's, and with the four a search leaves it offering, and its metrics
+count the definitions the request carries as it plays. A
 search marks the tools it finds where they stand, and copies of them enter the
 request's list. Approval, Permissions and Sandbox are one unit of three
 lessons with one picture that grows: each lesson adds its control to the picture

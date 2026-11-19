@@ -440,7 +440,8 @@ const LEAD = {
         sub: "What a hundred tools cost a request",
         text: "A request carries the **definition** of every tool it offers.",
         figure: `${bars(["100 tools offered", [["", 1000, "system"], ["", 15000, "tools"], ["", 1200, "messages"]]],
-          ["1 tool offered", [["", 1000, "system"], ["", 300, "tools"], ["", 1200, "messages"]]])}
+          ["1 tool offered", [["", 1000, "system"], ["", 300, "tools"], ["", 1200, "messages"]]],
+          ["After a search, 4", [["", 1000, "system"], ["", 750, "tools"], ["", 1500, "messages"]]])}
           ${legend(["system", "system prompt"], ["tools", "tool definitions"], ["messages", "messages"],
             ["window", "context window"])}`,
       },
