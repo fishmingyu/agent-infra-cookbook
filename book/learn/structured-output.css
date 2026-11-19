@@ -1,6 +1,7 @@
 .so-lesson h2 { margin: 0 0 14px; font: 600 var(--text-lg) / 1.3 var(--sans); }
 .so-lesson h3 { margin: 0 0 10px; font: 600 var(--text-body) / 1.3 var(--sans); }
-.so-lesson p { max-width: var(--measure); margin: 0 0 14px; }
+/* A sentence over a figure runs the figure's width: cut short, its second line reads as an indent. */
+.so-lesson p { margin: 0 0 14px; }
 .so-lesson pre { margin: 0; overflow-x: auto; font: var(--text-xs) / 1.65 var(--mono); }
 .so-lesson code { font-family: var(--mono); }
 .so-lesson p code { white-space: nowrap; }
@@ -40,7 +41,7 @@
 .so-note code { color: inherit; }
 .so-section { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--line); }
 .so-lesson .so-footnote { color: var(--muted); font-size: var(--text-sm); }
-.so-figure { margin: 20px 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius); }
+.so-figure { margin: 24px 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius); }
 .so-animation { position: relative; padding: 24px; }
 .so-provider-head {
   display: flex;
@@ -87,15 +88,19 @@
   transition: background-color 220ms ease-out, color 220ms ease-out;
 }
 .so-stage.is-active { color: var(--accent-ink); }
+/* The mark of the current step has no outline. It moves as a stretch: the edge it is heading with goes first, and
+   the other edge catches up and settles, so the eye is led to the next step before the mark has left the last. */
 .so-stage-indicator {
   position: absolute;
   left: 0;
   top: 0;
-  border: 1px solid var(--accent);
   border-radius: var(--radius-sm);
   background: var(--accent-pale);
   pointer-events: none;
-  transition: transform 420ms cubic-bezier(.16,1,.3,1);
+  transition: right 260ms cubic-bezier(.2,.8,.2,1), left 460ms cubic-bezier(.3,1.35,.5,1) 110ms;
+}
+.so-stage-indicator[data-heading="back"] {
+  transition: left 260ms cubic-bezier(.2,.8,.2,1), right 460ms cubic-bezier(.3,1.35,.5,1) 110ms;
 }
 .so-pipeline > .so-arrow { position: relative; z-index: 1; }
 .so-arrow { display: block; color: var(--wire); }
@@ -248,18 +253,35 @@
 }
 .so-figure figcaption strong { font-weight: 600; }
 .so-controls { display: flex; align-items: center; gap: 20px; padding: 12px 24px; border-top: 1px solid var(--line); }
-.so-controls .button { min-width: 80px; }
+.so-transport { display: flex; flex: none; align-items: center; gap: 6px; }
+.so-controls .button { min-height: 40px; }
+.so-controls [data-output-play] { min-width: 82px; }
+.so-controls [data-output-step-to] { width: 40px; padding-inline: 0; }
 .so-controls input { flex: 1; min-width: 0; height: 24px; accent-color: var(--accent); cursor: pointer; }
 .so-controls > span { min-width: 90px; text-align: right; color: var(--muted); font-size: var(--text-xs); }
-.so-tool-json-flow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 184px minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
+/* The second figure's stage: the parts of the runtime, and one box that rides the arrows between them as the steps
+   go. The box is under the parts, so it comes out of one and goes into the next. */
+.so-map-frame { margin-bottom: 20px; overflow-x: auto; }
+.so-map { position: relative; width: 824px; height: 144px; margin-inline: auto; }
+.so-map > svg { position: absolute; inset: 0; fill: none; stroke: var(--wire); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.so-spot { position: absolute; z-index: 2; display: grid; width: 148px; }
+.so-spot > .sf-part { padding-inline: 8px; }
+.so-lesson .so-carry { position: absolute; left: 0; top: 0; padding-block: 3px; font-family: var(--sans); opacity: 1; }
+/* An error travels in the colour of a refusal. */
+.so-lesson .so-carry.is-error { background: var(--danger-pale); color: var(--danger); }
+/* What Tools found, in a box of its own under Tools, in the colour of the finding. */
+.so-verdict {
+  position: absolute; left: 750px; top: 52px; display: flex; align-items: center; gap: 5px; width: max-content;
+  padding: 4px 9px; border-radius: var(--radius-sm); transform: translateX(-50%);
+  font: 400 var(--text-xs) / 1.3 var(--sans); white-space: nowrap; visibility: hidden;
 }
+.so-verdict.is-no { background: var(--danger-pale); color: var(--danger); visibility: visible; }
+.so-verdict.is-yes { background: var(--ok-pale); color: var(--ok); visibility: visible; }
+.so-verdict svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.so-tool-json-flow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .so-tool-json-pane { min-width: 0; }
 .so-lesson .so-tool-json {
-  height: 420px;
+  height: 340px;
   padding: 12px 0;
   border-radius: var(--radius);
   background: var(--sunken);
@@ -289,47 +311,7 @@
   display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px;
 }
 .so-tool-pane-heading h3 { margin: 0; }
-.so-tool-check {
-  align-self: stretch;
-  display: grid;
-  grid-template-rows: 36px 1fr;
-  text-align: center;
-  --check-ink: var(--accent-ink);
-  --check-fill: var(--accent-pale);
-}
-.so-tool-check > .so-tool-pane-heading { justify-content: center; }
-.so-tool-check-body { position: relative; align-self: center; display: grid; gap: 12px; }
-.so-tool-check-core {
-  display: grid;
-  place-items: center;
-  gap: 8px;
-  min-height: 86px;
-  padding: 12px;
-  border: 1px solid var(--check-ink);
-  border-radius: var(--radius);
-  color: var(--check-ink);
-  background: var(--check-fill);
-  transition: background-color 180ms ease-out, color 180ms ease-out, border-color 180ms ease-out;
-}
-.so-tool-check-core svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; }
-.so-tool-check-core strong { font: 600 var(--text-sm) / 1.4 var(--sans); }
-.so-lesson .so-tool-check p { margin: 0; color: var(--check-ink); font-size: var(--text-sm); line-height: 1.45; }
-.so-tool-check.is-rejected { --check-ink: var(--danger); --check-fill: var(--danger-pale); }
-.so-tool-check.is-accepted { --check-ink: var(--ok); --check-fill: var(--ok-pale); }
-/* The two things the harness compares, each named on the arrow that brings it. The arrows keep one colour
-   whatever the check finds: they say where the two come from, not how the check went. */
-.so-tool-check-core { margin-inline: 36px; }
-.so-tool-wire { position: absolute; top: 14px; width: 60px; display: grid; justify-items: center; gap: 2px; color: var(--wire); }
-.so-tool-wire small { font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
-.so-tool-wire svg, .so-tool-return svg, .so-tool-diff svg {
-  display: block; width: 100%; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5;
-}
-.so-from-schema { left: -24px; }
-.so-from-model { right: -24px; }
-.so-from-model svg { transform: rotate(180deg); }
-.so-tool-return { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--accent-ink);
-  font-size: var(--text-xs); }
-.so-tool-return svg { width: 24px; }
+.so-tool-diff svg { display: block; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .so-tool-diff { display: flex; align-items: center; gap: 5px; font: var(--text-sm) / 1.3 var(--mono); }
 .so-tool-diff del { color: var(--danger); }
 .so-tool-diff strong { color: var(--ok); font-weight: 600; }

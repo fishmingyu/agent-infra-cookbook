@@ -4,7 +4,7 @@ import {
   ANSWER_TOOL, DECODING_FRAMES, DECODING_MOTION, REPORT, REPORT_REQUEST, REPORT_SCHEMA, TOOL_DEFINITION, TOOL_FRAMES,
   TOOL_ERROR, TOOL_MOTION, TOOL_RETRY_REQUEST, answerTool, assistantToolMessage,
   toolCallMarkup, toolDefinitionText, toolResponseText,
-  candidateTransition, frameDuration, reportProblem, requestParts, structuredOutputMarkup, visibleTokenChoices,
+  candidateTransition, carryWay, frameDuration, reportProblem, requestParts, structuredOutputMarkup, visibleTokenChoices,
 } from "../book/learn/structured-output.mjs";
 
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-12, `${actual} != ${expected}`);
@@ -74,14 +74,14 @@ test("successive token sets vary their content and order, with time to read each
   assert.ok(new Set(tokens.flat()).size >= 7);
   assert.notEqual(tokens[0].indexOf("}"), tokens[1].indexOf("}"));
   assert.ok(tokens.some(tokens => tokens.includes(",")) && tokens.some(tokens => tokens.includes("]")));
-  assert.ok(DECODING_FRAMES.every(frame => frameDuration(frame) >= 2400));
-  for (const frame of rounds) assert.ok(frameDuration(frame) >= 3600);
-  assert.ok(frameDuration(DECODING_FRAMES[3]) >= 3600);
+  assert.ok(DECODING_FRAMES.every(frame => frameDuration(frame) >= 1000 && frameDuration(frame) <= 2400));
+  for (const frame of rounds) assert.ok(frameDuration(frame) >= 2000);
+  assert.ok(frameDuration(DECODING_FRAMES[3]) >= 2000);
 });
 
 test("candidate contents reset only from the end of one token round to the start of the next", () => {
   const { exit, gap, enter, typing, token, probabilityMove, probabilityReveal } = DECODING_MOTION;
-  assert.ok(exit >= 600 && gap >= 150 && enter >= 800);
+  assert.ok(exit >= 400 && gap >= 80 && enter >= 600);
   assert.ok(typing < frameDuration(DECODING_FRAMES[1]));
   assert.ok(probabilityMove >= 600 && probabilityMove < frameDuration(DECODING_FRAMES[3]));
   assert.ok(probabilityReveal >= 400 && probabilityReveal < frameDuration(DECODING_FRAMES[3]));
@@ -144,13 +144,13 @@ test("the generic output tool takes its schema from the caller and returns nativ
 });
 
 test("a bad input is marked, rejected and returned as a matching tool result before the model retries", () => {
-  assert.deepEqual(TOOL_FRAMES.map(frame => frame.phase), ["call", "inspect", "reject", "feedback", "retry", "accept"]);
-  const [call, inspect, rejected, feedback, retry, accepted] = TOOL_FRAMES;
+  assert.deepEqual(TOOL_FRAMES.map(frame => frame.phase), ["send", "call", "inspect", "reject", "retry", "accept"]);
+  const [send, call, inspect, rejected, retry, accepted] = TOOL_FRAMES;
   const input = call.response.content[0].input;
   assert.equal(reportProblem(input), rejected.error);
   assert.ok(!toolCallMarkup(call).includes('<mark class="so-value-invalid">'));
   assert.ok(toolCallMarkup(inspect).includes('<mark class="so-value-invalid">'));
-  assert.equal(feedback.feedback, TOOL_ERROR);
+  assert.equal(rejected.feedback, TOOL_ERROR);
   assert.equal(TOOL_ERROR.role, "user");
   assert.equal(TOOL_ERROR.content[0].type, "tool_result");
   assert.equal(TOOL_ERROR.content[0].tool_use_id, call.response.content[0].id);
@@ -162,21 +162,53 @@ test("a bad input is marked, rejected and returned as a matching tool result bef
   assert.ok(toolCallMarkup(retry).includes('<mark class="so-value-correct">'));
   assert.ok(TOOL_FRAMES.slice(0, -1).every(frame => frame.accepted === null));
   assert.deepEqual(accepted.accepted, accepted.response.content[0].input);
-  assert.ok(toolCallMarkup(rejected).includes('data-tool-check'));
-  assert.ok(!toolCallMarkup(rejected).includes('so-tool-result'), "validation stays between schema and response");
+  // Before the model has answered, the pane for its call is empty.
+  assert.ok(/data-tool-response><\/code>/.test(toolCallMarkup(send)));
+  // What Tools found stands under Tools, and only once a call has been checked.
+  assert.ok(toolCallMarkup(rejected).includes('class="so-verdict is-no"'));
+  assert.ok(toolCallMarkup(accepted).includes('class="so-verdict is-yes"'));
+  for (const frame of [send, call, inspect, retry]) assert.ok(toolCallMarkup(frame).includes('class="so-verdict"'));
+  assert.ok(!/Harness|data-tool-check|so-tool-result/.test(toolCallMarkup(rejected)));
 });
 
-test("tool playback stays under ten seconds and does not inherit the slower decoding interval", () => {
-  assert.ok(TOOL_FRAMES.every(frame => frameDuration(frame) <= 2000));
+test("the tool figure plays on the runtime's parts: one box rides from part to part", () => {
+  const [send, , inspect, rejected, retry, accepted] = TOOL_FRAMES;
+  // The stage has the five parts, and each step's box starts under the part the last one ended under.
+  for (const part of ["Interface", "Loop", "Tools", "Model Client"])
+    assert.ok(toolCallMarkup(send).includes(`</svg>${part}</span>`), part);
+  assert.ok(toolCallMarkup(send).includes('class="sf-part is-outside">Model<'));
+  for (const [index, frame] of TOOL_FRAMES.entries())
+    if (index) assert.equal(frame.path[0], TOOL_FRAMES[index - 1].path.at(-1), frame.phase);
+  // The prompt and the schema go from the interface to the model; a call is checked by Tools; a refused one goes
+  // back to the model as an error; an accepted one goes on through the Loop to the interface.
+  assert.deepEqual(send.path, ["interface", "loop", "client", "model"]);
+  assert.equal(inspect.path.at(-1), "tools");
+  assert.deepEqual([rejected.carry, rejected.path], ["error", ["tools", "loop", "client", "model"]]);
+  assert.equal(retry.path.at(-1), "tools");
+  assert.deepEqual([accepted.carry, accepted.path], ["answer", ["tools", "loop", "interface"]]);
+  // A step lasts as long as its box travels at one speed, and then holds; a call leaves time to be typed.
+  for (const frame of TOOL_FRAMES) {
+    const way = carryWay(frame);
+    assert.equal(frameDuration(frame), Math.round(way.length / TOOL_MOTION.speed * 1000) + TOOL_MOTION.hold);
+    assert.deepEqual([way.points[0].offset, way.points.at(-1).offset], [0, 1]);
+    assert.ok(toolCallMarkup(frame).includes(`data-tool-carry style="transform:translate(`));
+  }
   for (const frame of TOOL_FRAMES.filter(frame => ["call", "retry"].includes(frame.phase)))
     assert.ok(frameDuration(frame) >= TOOL_MOTION.typing + 400);
-  assert.ok(TOOL_FRAMES.reduce((total, frame) => total + frameDuration(frame), 0) <= 10000);
+  // The box is slow enough to read what it is called on the way.
+  assert.ok(TOOL_MOTION.speed <= 200 && TOOL_MOTION.hold >= 700);
+  assert.ok(TOOL_FRAMES.reduce((total, frame) => total + frameDuration(frame), 0) <= 26000);
+  // An error travels in the colour of a refusal, and no other box does.
+  assert.deepEqual(TOOL_FRAMES.filter(frame => toolCallMarkup(frame).includes("so-carry is-error")).map(frame => frame.phase), ["reject"]);
 });
 
 test("the page locates the schema in a request and keeps both mechanisms independently playable", () => {
   const markup = structuredOutputMarkup().replace(/\s+/g, " ");
   assert.equal((markup.match(/data-output-figure=/g) || []).length, 2);
   assert.equal((markup.match(/data-output-play/g) || []).length, 2);
+  // Each can be stepped by hand, one step back or one step on.
+  assert.equal((markup.match(/data-output-step-to="-1"/g) || []).length, 2);
+  assert.equal((markup.match(/data-output-step-to="1"/g) || []).length, 2);
   assert.ok(!/role="tab|data-tw-stage|\$\{|one model reply|vocabulary excerpt|alternative/i.test(markup));
   assert.ok(!/tokenization simplified|Illustrative|More tokens|<table|See the full request/.test(markup));
   assert.ok(markup.includes('class="so-request-focus"'));
@@ -185,7 +217,10 @@ test("the page locates the schema in a request and keeps both mechanisms indepen
   assert.equal((markup.match(/class="so-stage-indicator"/g) || []).length, 1);
   assert.ok(markup.includes('class="so-generated-text"'));
   assert.ok(markup.includes("<del"), "filtering preserves the old probability beside the replacement");
-  for (const text of ["JSON Schema", "An answer with a defined shape", "response_format",
+  // No picture in the first section repeats the part the lesson is about: the page's top row names it.
+  assert.ok(!markup.includes("sf-exchange") && !markup.includes("lead-figure"));
+  assert.ok(!/so-intro-heading[^]*?<\/h2>[^]*?sf-part c-reach/.test(markup.split('data-output-figure="tool"')[0]));
+  for (const text of ["JSON Schema", "fields, types and constraints", "response_format",
     "message.content", "before sampling", "outside the harness", "input_schema",
     "Assistant tool call", "StructuredOutput", "In this cookbook", "source data"])
     assert.ok(markup.includes(text), text);

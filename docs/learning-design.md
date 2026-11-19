@@ -58,16 +58,23 @@ still picture of the thing where a picture adds something: a request against
 its window, a skill's file. A section whose sentence says it all has no figure.
 A lesson that adds a part to the runtime draws it once among the parts it
 talks to, with their marks and class colours: the Model Client beside the model
-in the first lesson, and in the lesson on the loop a block of four: the Loop
+in the first lesson, where a box named request rides one arrow there and a box
+named response rides the other back, over and over; and in the lesson on the loop a block of four: the Loop
 and Tools above, the Model Client and the model below. Streaming opens on a
-picture that keeps moving, with no control: the model sends one small piece
-after another, the Model Client joins them into one line as they arrive, and
-the whole reply goes on to the Loop. A picture that stands right over a
+picture that keeps moving, with no control and no word on its arrows: the
+model sends one small piece after another without waiting for the one before,
+each a grey box; under the Model Client they are one box, which rises behind
+the Model Client and rides the arrow to the Loop while the next pieces are
+already on their way. In both pictures a box comes out from under the part it
+leaves and goes in under the part it reaches. A picture that stands right over a
 workbench is followed by one sentence that hands the workbench to the reader:
 try it below. Structured
-output has a small picture for each half: the Model Client and the model for
-the schema and constrained decoding, and all four parts where the answer comes
-back as a tool call. For
+output draws no small picture: the lesson is about the Model Client, whose mark
+stands small at the end of the row over the lesson's title, and its last
+section plays on the parts themselves. That mark is a link: it opens the home
+page, where rings spread from the Model Client on the map and it glows, three
+times, so the reader sees where the part of this lesson is. A lesson gets the
+mark by naming its part in `curriculum.json`. For
 compaction Session, Context and the Model Client twice, side by side: once
 for every turn, once for what passes between them when a request nears the
 window. These pictures are blocks of parts, never one line of them. The figure that follows
@@ -106,7 +113,10 @@ the controls; the reading panel explains the current event and its key point.
    about, such as the task or `compact_at`. Changing it replays the run; where
    the question warns about a failure, one option shows it.
 3. **Keep the idea.** Under the film, the idea to keep names the boundary the
-   run exposed. A note follows it only for something the page has not shown, such
+   run exposed. Where the figure is about a word nothing has defined yet, the
+   idea stands above the figure, with no heading, and only its notes stay
+   under it; the line beside the lesson's title then says what the thing is
+   for, since the idea says what it is. A note follows it only for something the page has not shown, such
    as a limit the film does not play. The idea is one paragraph under a
    heading; a note is a short name with one line beside it, in rows of equal
    height, and never a paragraph of its own. "Go deeper" then lists, each as a
@@ -166,14 +176,14 @@ model probability and keep their positions during filtering and selection.
 Only the transition from a completed token round to the next probability
 calculation resets the candidates. The three gray card shells stay mounted.
 Token and status labels fade out while the small state boxes become neutral;
-numbers and bars fall to zero. After a 160 ms empty interval, the next labels
-fade in and probabilities grow from zero. Exit lasts 650 ms and entry 900 ms.
+numbers and bars fall to zero. After an 80 ms empty interval, the next labels
+fade in and probabilities grow from zero. Exit lasts 400 ms and entry 600 ms.
 Initial candidates appear directly, with their probabilities growing from zero.
 Filtering keeps every card in place and changes only the small token box and
 status badge to green Allowed or red Blocked. Selection turns those boxes blue
 and makes the selected token bold. The large cards retain the neutral surface.
 The original probability moves from the right to the left and scales down over
-700 ms, retaining its typeface and font size. Its strike-through follows the
+600 ms, retaining its typeface and font size. Its strike-through follows the
 movement; the filtered probability fades into the original right-hand position.
 An unboxed ellipsis indicates unshown choices rather than pretending to be a
 token. Selection changes the card's color without a character reveal. The
@@ -181,13 +191,16 @@ appended character itself travels into the generated text, without a boxed
 duplicate. One stepped text width reveals the initial prefix and advances its
 blinking cursor together. Later tokens advance the cursor when they arrive.
 Captions emphasize the changed fact and render fields and tokens in monospace.
-Frames last at least 2.4 seconds; scoring and filtering stay for 3.6 seconds.
+A frame lasts 1.3 seconds; scoring stays for 2 and filtering for 2.2.
 Seeking and reduced motion update directly. The prose locates decoding inside
 provider generation, outside the harness. This example chooses the most
 probable allowed token to keep the focus on schema enforcement.
 
-Both figures retain their mounted scene elements across frames. One persistent
-blue indicator moves between decoding stages. Captions stack in one reserved
+Both figures retain their mounted scene elements across frames, and beside Play
+each has a step back and a step on: on plays the step's own motion, back shows
+the step before as it ended. One persistent blue mark, with no outline, moves
+between decoding stages as a stretch: the edge it is heading with goes first
+and the other catches up. Captions stack in one reserved
 grid slot so text changes do not move the controls. Pausing preserves scene
 animation positions and remaining frame time, while the cursor keeps blinking;
 seeking, width changes and reduced motion settle directly. Playback pauses
@@ -199,16 +212,33 @@ from the caller's output schema. The left pane shows that instantiated definitio
 the right shows a native Claude assistant `tool_use` block with an `input` object,
 without string-encoding the JSON. Both code panes use the small reading size.
 
-Validation sits between the panes. It highlights the mismatched value, rejects
-it, then returns a `tool_result` error linked by `tool_use_id`. The first call and
-correction type into the right pane over 1.3 seconds each. The correction marks
-only the changed value in green, with a compact old-to-new value comparison.
-Pausing freezes typing; seeking and reduced motion show the settled frame.
+The figure plays on the parts of the runtime, which stand over the two panes:
+the Interface, the Loop and Tools above, the Model Client and the model below,
+each link one line with a head at both ends. One grey box rides those lines as
+the steps go, named for what it is: the prompt and the schema go from the
+Interface through the Loop and the Model Client to the model; a tool call comes
+back to the Loop and goes on to Tools; a refused call returns to the model as an
+error; an accepted one goes through the Loop to the Interface as the answer.
+The box is under the parts, so it comes out of one and goes into the next, and
+each step starts under the part the last one ended under. What Tools found
+stands under Tools in a box of its own, the reason on red or a tick on green,
+and the error that goes back travels in a red box. There is no part named
+harness and no separate check box between the panes.
+
+The panes follow the same steps. The definition's name and schema are lit while
+the request goes out, the call types into the right pane over a second while
+its box travels, the mismatched value is marked while Tools checks it, and the
+correction marks only the changed value in green, with a compact old-to-new
+value comparison. Pausing freezes the box and the typing. A step played ends
+with its box under the part it reached; a step only shown, by seeking, stepping
+back or with reduced motion, stands the box on the last arrow of its way.
 Only validated input becomes the answer. This failure example explicitly uses
 `strict: false`; it does not imply strict generation emits invalid tool inputs.
 
-The six tool frames reach acceptance after 7.8 seconds, independently of the
-slower token-decoding figure. The accepted frame stays visible. The conclusion
+A step lasts as long as its box travels at 200 pixels a second, slow enough to
+read its name on the way, then holds for 0.8 seconds; the six reach acceptance
+after about 24 seconds, independently of
+the token-decoding figure. The accepted frame stays visible. The conclusion
 separates this comparison from cookbook's current implementation: its runtime
 sends `response_format`, validates the returned JSON and retries on mismatch.
 

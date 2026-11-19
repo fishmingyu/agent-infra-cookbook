@@ -21,26 +21,44 @@ const rows = (title, ...items) => `<div class="sf-list">${title ? `<h4>${escape(
 // A part of the runtime as every figure draws it: its mark, its name and the colour of its class on the home map.
 const FAMILY = { loop: "runs", context: "data", session: "data", memory: "data", client: "reach", tools: "reach",
   mcp: "reach", sandbox: "reach", hooks: "yours", interface: "yours" };
-const part = (as, label) => `<span class="sf-part c-${FAMILY[as]}">${partMark(as, 16)}${escape(label)}</span>`;
+export const part = (as, label) => `<span class="sf-part c-${FAMILY[as]}">${partMark(as, 16)}${escape(label)}</span>`;
+// The part a lesson is about, as a link to its place on the home map, which then shows where it is.
+const PART_NAME = { client: "Model Client", loop: "Loop", tools: "Tools", context: "Context", session: "Session",
+  memory: "Memory", mcp: "MCP Client", hooks: "Hooks", sandbox: "Sandbox", interface: "Interface" };
+export const partLink = (id) => `<a class="lesson-part" href="#/part/${id}" title="Show ${
+  escape(PART_NAME[id])} on the map">${part(id, PART_NAME[id])}</a>`;
 // Something outside the runtime: no mark, a sunken ground.
-const outside = (label) => `<span class="sf-part is-outside">${escape(label)}</span>`;
+export const outside = (label) => `<span class="sf-part is-outside">${escape(label)}</span>`;
 const arrow = (label = "", back = false) => `<span class="sf-arrow${back ? " is-back" : ""}">${
   label ? `<small>${escape(label)}</small>` : ""}<svg viewBox="0 0 64 10" preserveAspectRatio="none" aria-hidden="true">
   <path d="${back ? "M64 5H2M7 1 2 5l5 4" : "M0 5H62M57 1l5 4-5 4"}"/></svg></span>`;
 
 // A request drawn to scale against the window it must fit. A segment is [name, units, tone]; tones are the
-// actors' colours, `room` for what is left for the reply, and what passes the window's end is marked.
+// actors' colours, as the films and the compaction figure use them, and a request that passes the window's end
+// is marked. `window: false` leaves the window out, for a picture about what a request holds and not its limit.
 const WINDOW = 20000;
-function bar(label, segments, { note = "", scale = 0 } = {}) {
+function bar(label, segments, { note = "", scale = 0, window = true } = {}) {
   const total = segments.reduce((sum, [, units]) => sum + units, 0);
-  scale = Math.max(WINDOW, total, scale);
-  const over = total > WINDOW;
+  scale = Math.max(window ? WINDOW : 0, total, scale);
+  const over = window && total > WINDOW;
   return `<div class="sf-bar-row"><span class="sf-bar-label">${escape(label)}</span>
-    <div class="sf-bar${over ? " is-over" : ""}" style="--window:${WINDOW / scale * 100}%">
+    <div class="sf-bar${over ? " is-over" : ""}${window ? "" : " is-open"}" style="--window:${WINDOW / scale * 100}%">
       ${segments.map(([name, units, tone]) => `<i class="sf-seg is-${tone}" style="width:${units / scale * 100}%"${
         name ? ` data-name="${escape(name)}"` : ""}></i>`).join("")}
     </div>${note ? `<span class="sf-bar-note${over ? " is-over" : ""}">${escape(note)}</span>` : ""}</div>`;
 }
+// What every request starts with, and a task's turns as the messages each adds: a question, then a tool call and
+// its result when the model reads something, then the reply. A turn is [tool result, reply] in units; the short
+// messages are drawn at the least width that still shows.
+const FIXED = [["", 1000, "system"], ["", 2000, "system"]];
+const SHORT = 200;
+const TASK = [[2400, 300], [1500, 300], [0, 500], [3200, 300], [1200, 300], [2600, 400], [0, 400], [3900, 300]];
+const turns = (count) => [...FIXED, ...TASK.slice(0, count).flatMap(([result, reply]) => [
+  ["", SHORT, "user"], ...(result ? [["", SHORT, "assistant"], ["", result, "tool"]] : []), ["", reply, "assistant"]])];
+// A request that asks one question of some documents: what every request starts with, then the question.
+const ASKED = [["", 1000, "system"], ["", 1000, "system"], ["", 600, "user"]];
+// A break in a bar, which sets one document apart from the next.
+const APART = ["", 110, "gap"];
 // Requests set one under another share one scale, so the window stands at the same place in every row and a
 // request too large for it runs past its end. A row is the arguments of `bar`.
 const bars = (...rows) => {
@@ -101,15 +119,22 @@ function map(parts, links, { gap = 88 } = {}) {
 // Streaming, as a picture that keeps moving: the model sends one small piece after another, the Model Client
 // joins them as they arrive, and the Loop gets the reply whole. The pieces are the reply of lesson 02.
 const PIECES = ["Hel", "lo", ",", " Ada", "."];
-const lane = (name, body) => `<span class="sf-lane">${body}<svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
-  <path d="M100 5H1"/></svg><svg class="sf-lane-head" viewBox="0 0 8 10" aria-hidden="true"><path d="M7 1 2 5l5 4"/></svg><small>${escape(name)}</small></span>`;
+// An arrow between two parts of a picture that keeps moving, and what rides it. It points left, or right for
+// `there`. What rides it comes out from under the part it leaves and goes in under the part it reaches.
+const lane = (body = "", there = false) => `<span class="sf-lane${there ? " is-there" : ""}">${body}<svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M100 5H1"/></svg><svg class="sf-lane-head" viewBox="0 0 8 10" aria-hidden="true"><path d="M7 1 2 5l5 4"/></svg></span>`;
+// Two parts and a round trip that keeps playing: one thing rides the upper arrow there, then another rides the
+// lower arrow back. Each is named on itself, so the arrows carry no word.
+const roundTrip = (left, right, there, back) => `<div class="sf-trip">${left}
+  ${lane(`<span class="sf-box sf-there">${escape(there)}</span>`, true)}
+  ${lane(`<span class="sf-box sf-back">${escape(back)}</span>`)}${right}</div>`;
 const streaming = () => `<div class="sf-stream">
   ${part("loop", "Loop")}
-  ${lane("whole reply", `<code class="sf-chip sf-whole">${escape(PIECES.join(""))}</code>`)}
+  ${lane()}
   ${part("client", "Model Client")}
-  ${lane("pieces", PIECES.map((piece, i) => `<code class="sf-chip sf-piece" style="--i:${i}">${escape(piece)}</code>`).join(""))}
+  ${lane(PIECES.map((piece, i) => `<code class="sf-box sf-piece" style="--i:${i}">${escape(piece)}</code>`).join(""))}
   ${outside("Model")}
-  <span class="sf-joined"><code>${PIECES.map((piece, i) => `<i class="sf-seg-${i}">${escape(piece)}</i>`).join("")}</code></span>
+  <code class="sf-box sf-joined">${PIECES.map((piece, i) => `<i class="sf-seg-${i}">${escape(piece)}</i>`).join("")}</code>
 </div>`;
 // The four parts a run of the loop passes between stand as a block: the Loop and Tools above, the Model Client
 // and the model below. Every picture of the four uses these places.
@@ -142,8 +167,7 @@ const LEAD = {
         // The sentence hands the reader the workbench under the picture.
         text: "Try it below: compose a **request**, send it, and read the **response**.",
         figureFirst: true,
-        figure: map([[0, 0, part("client", "Model Client")], [1, 0, outside("Model")]],
-          [{ from: [0, 0], to: [1, 0], there: "request", back: "response" }]),
+        figure: roundTrip(part("client", "Model Client"), outside("Model"), "request", "response"),
       },
     ],
   },
@@ -204,21 +228,21 @@ const LEAD = {
   retrieval: {
     before: [
       {
-        title: "A document too large to send",
-        sub: "Why not put the whole document in the request",
-        text: "Most of a document has nothing to do with the question, and all of it may not fit the **context window**.",
+        title: "Unrelated text",
+        sub: "Why not send every document with the question",
+        text: "A question needs a few lines of your documents. The rest **costs tokens**, can **mislead the answer**, and is often too much for the context window.",
         figure: `${bars(
-          ["Whole document sent", [["", 1000, "system"], ["", 1000, "tools"], ["", 600, "messages"],
-            ["", 21600, "summary"]], { note: "refused" }],
-          ["Two passages sent", [["", 1000, "system"], ["", 1000, "tools"], ["", 600, "messages"],
-            ["", 1600, "summary"]]])}
-          ${legend(["system", "system prompt"], ["tools", "tool definitions"], ["messages", "the question"],
-            ["summary", "text from the document"], ["window", "context window"])}`,
+          ["Every document sent", [...ASKED, APART, ["handbook.md", 3400, "unrelated"], ["", 500, "needed"],
+            ["", 1500, "unrelated"], APART, ["expenses.md", 4600, "unrelated"], APART, ["travel.md", 3800, "unrelated"]],
+            { window: false }],
+          ["Search first, then send", [...ASKED, APART, ["", 500, "needed"]], { window: false }])}
+          ${legend(["system", "system prompt, tool definitions"], ["user", "the question"],
+            ["needed", "text the question needs"], ["unrelated", "unrelated text"])}`,
       },
       {
         title: "Memory",
         sub: "Text the runtime keeps outside a conversation",
-        text: "A document is cut into **passages** and saved in **Memory**. The model **searches** them with a tool.",
+        text: "Each document is cut into **passages** and saved in **Memory**. The model **searches** them with a tool.",
       },
     ],
     after: [
@@ -400,20 +424,12 @@ const LEAD = {
     before: [
       {
         title: "Context window",
-        sub: "How much a model reads in one request",
-        text: "Everything a request carries counts against the **context window**, and the reply has to fit in what is left.",
-        figure: `${bar("One request", [["", 1000, "system"], ["", 2000, "tools"],
-          ["", 9500, "messages"], ["", 7500, "room"]])}
-          ${legend(["system", "system prompt"], ["tools", "tool definitions"], ["messages", "messages"],
-            ["room", "room for the reply"], ["window", "context window"])}`,
-      },
-      {
-        title: "A long task fills it",
-        sub: "Why something has to give",
-        text: "A request larger than the window is **refused**, and the task stops halfway.",
-        figure: bars(["After 1 turn", [["", 1000, "system"], ["", 2000, "tools"], ["", 9480, "messages"]]],
-          ["After 2 turns", [["", 1000, "system"], ["", 2000, "tools"], ["", 13560, "messages"]]],
-          ["After 3 turns", [["", 1000, "system"], ["", 2000, "tools"], ["", 17240, "messages"]], { note: "refused" }]),
+        sub: "The limit every request has to fit",
+        text: "The **context window** is the most a model can read and write in one request, counted in **tokens**, pieces of words, not characters. A larger request is **refused**.",
+        figure: `${bars(["Early in a task", turns(2)], ["Later", turns(5)], ["Later still", turns(8), { note: "refused" }])}
+          ${legend(["system", "system prompt, tool definitions"], ["user", "user"], ["assistant", "assistant"],
+            ["tool", "tool result"], ["window", "context window"])}`,
+        note: "Windows differ by model: GPT-4o reads 128,000 tokens in one request, GPT-5 reads 400,000, and Gemini 2.5 Pro about a million.",
       },
       {
         title: "Compaction",
@@ -458,19 +474,6 @@ const section = ({ title, sub, text, figure, note, figureFirst, bare }) => {
     ${note ? `<p class="lead-note">${emphasis(note)}</p>` : ""}
   </section>`;
 };
-
-// A small picture of the parts a section is about, for a lesson that writes its own sections. Structured output
-// has two: its first half is between the Model Client and the model, its second also takes the Loop and Tools.
-const PARTS = {
-  "output-schema": ["The Model Client sends a schema with the request", () =>
-    map([[0, 0, part("client", "Model Client")], [1, 0, outside("Model")]],
-      [{ from: [0, 0], to: [1, 0], there: "schema", back: "JSON" }])],
-  "output-tool": ["The answer comes back as a tool call, which Tools checks", () =>
-    map(FOUR, [{ from: [0, 0], to: [1, 0], there: "tool call", back: "result" },
-      { from: [0, 0], to: [0, 1], there: "request", back: "response" }, { from: [0, 1], to: [1, 1], back: "" }])],
-};
-export const partsFigure = (name) =>
-  `<div class="lead-figure is-small" role="img" aria-label="${escape(PARTS[name][0])}">${PARTS[name][1]()}</div>`;
 
 export const hasLeadIn = (id) => id in LEAD;
 // The sections of a lesson that stand `where` ("before" or "after") its figure, as markup; "" when it has none.

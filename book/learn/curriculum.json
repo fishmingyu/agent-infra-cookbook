@@ -652,6 +652,7 @@
     },
     {
       "id": "output",
+      "part": "client",
       "group": "basics",
       "title": "Structured output",
       "short": "Structured output",
@@ -1076,7 +1077,7 @@
       "group": "context",
       "title": "Retrieval",
       "short": "Retrieval",
-      "summary": "Search a document and send only the passages a question needs.",
+      "summary": "Search your documents and send only the passages a question needs.",
       "minutes": 6,
       "scenario": "A staff handbook is larger than the context window. Someone asks how many days of paid leave they get.",
       "predict": {
@@ -1153,7 +1154,7 @@
         "intro": "Send the same question with the handbook pasted into the system prompt, then with a search tool. Sizes here are illustrative, not a tokenizer measurement.",
         "action": "Send the question"
       },
-      "takeaway": "**Retrieval** saves a document as passages, **searches them for each question** by the words they share, and sends only the best few, **each with its source**.",
+      "takeaway": "**Retrieval** saves documents as passages, **searches them for each question** by the words they share, and sends only the best few, **each with its source**.",
       "concepts": [],
       "code": "docs = Knowledge(\"docs.sqlite\")\nfor lines, text in passages(handbook):\n    docs.put(f\"handbook.md:{lines}\", text, \"handbook.md\")\nsearch = [t for t in docs.tools() if t.name == \"search_knowledge\"]\nagent = Agent(tools=search)\nagent.run(\"How many days of paid leave do staff get?\")",
       "source": "agent/ext/retrieval.py",
@@ -1410,7 +1411,8 @@
       "group": "extensions",
       "title": "Hooks",
       "short": "Hooks",
-      "summary": "Your code, run at three places in the loop.",
+      "summary": "Change what a run sends and does without changing the loop.",
+      "opens": "idea",
       "minutes": 6,
       "scenario": "You ask the agent to check the config and move the plan to Monday. The model proposes two writes, and one of them targets config.env.",
       "predict": {

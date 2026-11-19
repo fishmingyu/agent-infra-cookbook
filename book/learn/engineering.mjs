@@ -673,7 +673,7 @@ function architecture(lessons = []) {
         active: true,
         tabs: "left",
         inset: 34,
-        questions: ["loop", "output", "planning"],
+        questions: ["loop", "planning"],
       }),
       part("context", col.M, row.a, "Context", "", {
         family: "data",
@@ -690,7 +690,7 @@ function architecture(lessons = []) {
       part("client", col.L, row.b, "Model Client", "", {
         family: "reach",
         lesson: "stream",
-        questions: ["request", "stream"],
+        questions: ["request", "stream", "output"],
       }),
       part("tools", col.M, row.b, "Tools", "", {
         family: "reach",

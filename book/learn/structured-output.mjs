@@ -1,9 +1,12 @@
 import { highlightJSON } from "./highlight.mjs";
-import { partsFigure } from "./lead-ins.mjs";
+import { outside, part } from "./lead-ins.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g,
   char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 const arrow = `<svg viewBox="0 0 24 16" aria-hidden="true"><path d="M2 8h19m-6-5 6 5-6 5"/></svg>`;
+const stepIcon = next => `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="${next ? "M12 3v10M4 4l4 4-4 4" : "M4 3v10M12 4 8 8l4 4"}"/></svg>`;
 const check = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3 3 7-7"/></svg>`;
 const json = value => highlightJSON(JSON.stringify(value, null, 2));
 
@@ -89,7 +92,7 @@ export const DECODING_FRAMES = [
 ];
 
 export const DECODING_MOTION = {
-  typing: 1200, exit: 650, gap: 160, enter: 900, token: 760, probabilityMove: 700, probabilityReveal: 500,
+  typing: 900, exit: 400, gap: 80, enter: 600, token: 520, probabilityMove: 600, probabilityReveal: 400,
 };
 export function candidateTransition(frame, previous) {
   if (frame.phase !== "score" || previous.phase !== "append") return null;
@@ -98,14 +101,15 @@ export function candidateTransition(frame, previous) {
 
 export function frameDuration(frame) {
   if (frame.duration) return frame.duration;
-  return ["score", "filter"].includes(frame.phase) ? 3600 : frame.phase === "prefix" ? 2800 : 2400;
+  return { score: 2000, filter: 2200, prefix: 1800, start: 1000 }[frame.phase] ?? 1300;
 }
 const captionHTML = text => escape(text).replace(/`([^`]+)`/g, "<code>$1</code>")
   .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
 const captionText = text => text.replace(/[*`]/g, "");
 
 export const TOOL_DEFINITION = ANSWER_TOOL;
-export const TOOL_MOTION = { typing: 1300 };
+// How fast the box of the second figure travels, in pixels a second, and how long a step stays after it arrives.
+export const TOOL_MOTION = { typing: 1000, speed: 200, hold: 800 };
 export function assistantToolMessage(input, id = "call_1") {
   return { role: "assistant", content: [{ type: "tool_use", id, name: ANSWER_TOOL.name, input }] };
 }
@@ -117,20 +121,48 @@ export const TOOL_ERROR = {
     is_error: true, content: reportProblem(badReport) }],
 };
 export const TOOL_RETRY_REQUEST = { messages: [REPORT_REQUEST.messages[0], badMessage, TOOL_ERROR] };
-const toolFrame = (phase, caption, options = {}) => ({
-  phase, caption, response: badMessage, accepted: null, error: null, feedback: null, duration: 1400, ...options,
-});
+
+// The second figure plays on the parts of the runtime: where each stands, as the left and top of a 148 by 44 box,
+// and which of them talk. One box rides the arrows from part to part as the steps go.
+const SPOT = { interface: [0, 0], loop: [338, 0], tools: [676, 0], client: [338, 100], model: [676, 100] };
+const LINKS = [["interface", "loop"], ["loop", "tools"], ["loop", "client"], ["client", "model"]];
+const NAMES = { interface: "Interface", loop: "Loop", tools: "Tools", client: "Model Client" };
+const centre = id => [SPOT[id][0] + 74, SPOT[id][1] + 22];
+const at = ([x, y]) => `translate(calc(${x}px - 50%), calc(${y}px - 50%))`;
+/** The way a step's box travels: its length, and each part it passes with how far along that is, 0 to 1. */
+export function carryWay(frame) {
+  const points = frame.path.map(centre);
+  const lengths = points.slice(1).map(([x, y], index) => Math.hypot(x - points[index][0], y - points[index][1]));
+  const length = lengths.reduce((sum, value) => sum + value, 0);
+  let gone = 0;
+  return { length, points: points.map((point, index) =>
+    ({ point, offset: index ? (gone += lengths[index - 1]) / length : 0 })) };
+}
+// Where the box stands when a step is shown without motion: on the last arrow of its way.
+const carryRest = frame => {
+  const [[ax, ay], [bx, by]] = frame.path.slice(-2).map(centre);
+  return [(ax + bx) / 2, (ay + by) / 2];
+};
+// A step lasts as long as its box travels, and then holds.
+const toolFrame = (phase, caption, carry, path, options = {}) => {
+  const frame = { phase, caption, carry, path, response: badMessage, accepted: null, error: null, feedback: null,
+    ...options };
+  return { ...frame, duration: Math.round(carryWay(frame).length / TOOL_MOTION.speed * 1000) + TOOL_MOTION.hold };
+};
 export const TOOL_FRAMES = [
-  toolFrame("call", "The model calls `StructuredOutput` with its answer in `input`.", { duration: 2000 }),
-  toolFrame("inspect", "Validate `input` against **the same schema**.", { duration: 1600, highlight: "invalid" }),
-  toolFrame("reject", "Reject `\"125\"`: **a string is not a number**.",
-    { highlight: "invalid", error: reportProblem(badReport), duration: 1000 }),
-  toolFrame("feedback", "Return the **validation error** to the model.",
+  toolFrame("send", "The request offers `StructuredOutput`, whose `input_schema` is **your output schema**.",
+    "prompt + schema", ["interface", "loop", "client", "model"]),
+  toolFrame("call", "The model calls `StructuredOutput` with its answer in `input`.",
+    "tool call", ["model", "client", "loop"]),
+  toolFrame("inspect", "Tools validates `input` against **the same schema**.",
+    "tool call", ["loop", "tools"], { highlight: "invalid" }),
+  toolFrame("reject", "`\"125\"` is a string, not a number: **the error goes back** to the model.",
+    "error", ["tools", "loop", "client", "model"],
     { highlight: "invalid", error: reportProblem(badReport), feedback: TOOL_ERROR }),
-  toolFrame("retry", "The model retries with `125` as a **number**.",
-    { response: goodMessage, highlight: "correct", duration: 1800 }),
-  toolFrame("accept", "Validation passes. Use `input` as the **final answer**.",
-    { response: goodMessage, highlight: "correct", accepted: REPORT }),
+  toolFrame("retry", "The model calls again, with `125` as a **number**.",
+    "tool call", ["model", "client", "loop", "tools"], { response: goodMessage, highlight: "correct" }),
+  toolFrame("accept", "The check passes: `input` is the **final answer**, and the Loop hands it on.",
+    "answer", ["tools", "loop", "interface"], { response: goodMessage, highlight: "correct", accepted: REPORT }),
 ];
 
 export function toolDefinitionText() {
@@ -152,7 +184,8 @@ function toolJSONLines(source, frame, definition = false, writing = false) {
     const field = !definition && line.includes('"total":');
     const shape = definition && ['"input_schema":', '"title":', '"total":'].some(key => line.includes(key));
     const callShape = !definition && ['"type":', '"input":'].some(key => line.includes(key));
-    const active = frame.phase === "call" ? name || shape || callShape : constraint || field;
+    const active = frame.phase === "send" ? name || shape
+      : ["call", "retry"].includes(frame.phase) ? !definition && (name || callShape) : constraint || field;
     const inside = token => field && frame.highlight && token === value
       ? `<mark class="so-value-${frame.highlight}">${token}</mark>` : token;
     const caret = writing && index === lines.length - 1 ? '<i class="so-tool-caret" aria-hidden="true"></i>' : "";
@@ -213,33 +246,39 @@ function decodingView(frame) {
   </div>`;
 }
 
+const cross = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>';
+// Each link is one line with a head at both ends: things go both ways along it.
+const stageLines = () => LINKS.map(([from, to]) => {
+  const [ax, ay] = SPOT[from], [bx, by] = SPOT[to];
+  return ay === by
+    ? `<path d="M${ax + 156} ${ay + 22}H${bx - 8}M${ax + 162} ${ay + 18}l-6 4 6 4M${bx - 14} ${ay + 18}l6 4-6 4"/>`
+    : `<path d="M${ax + 74} ${ay + 50}V${by - 6}M${ax + 70} ${ay + 56}l4-6 4 6M${ax + 70} ${by - 12}l4 6 4-6"/>`;
+}).join("");
+// What Tools found stands under it: nothing until a call has been checked.
+function toolStage(frame) {
+  const verdict = frame.accepted ? ["yes", check, "Matches the schema"]
+    : frame.phase === "reject" ? ["no", cross, frame.error.replace(/\.$/, "")] : ["", "", ""];
+  return `<div class="so-map-frame"><div class="so-map" role="img" aria-label="The parts the answer passes between">
+    <svg viewBox="0 0 824 144" width="824" height="144" aria-hidden="true">${stageLines()}</svg>
+    <span class="sf-box so-carry${frame.error ? " is-error" : ""}" data-tool-carry style="transform:${
+      at(carryRest(frame))}">${escape(frame.carry)}</span>
+    ${Object.entries(SPOT).map(([id, [x, y]]) => `<span class="so-spot" style="left:${x}px;top:${y}px">${
+      id === "model" ? outside("Model") : part(id, NAMES[id])}</span>`).join("")}
+    <span class="so-verdict${verdict[0] ? ` is-${verdict[0]}` : ""}" data-tool-verdict>${verdict[1]}<span>${
+      escape(verdict[2])}</span></span>
+  </div></div>`;
+}
 export function toolCallMarkup(frame) {
-  const status = { call: "Receiving", inspect: "Validate", reject: "Rejected",
-    feedback: "Retry", retry: "Receiving", accept: "Accepted" }[frame.phase];
-  const detail = { call: "Model → harness", inspect: "total: number", reject: '"125" is a string',
-    feedback: "total must be a number", retry: "New tool call", accept: "Use input as the answer" }[frame.phase];
-  const state = frame.feedback ? "is-feedback" : frame.error || frame.highlight === "invalid" ? "is-rejected"
-    : frame.accepted ? "is-accepted" : "";
-  const icon = frame.accepted ? check : frame.error || frame.highlight === "invalid"
-    ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>'
-    : '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="m10 10 4 4"/></svg>';
-  return `<div class="so-tool-json-flow">
+  return `${toolStage(frame)}<div class="so-tool-json-flow">
     <section class="so-tool-json-pane"><div class="so-tool-pane-heading"><h3>Tool definition</h3></div>
       <pre class="so-tool-json"><code data-tool-definition>${
         toolJSONLines(toolDefinitionText(), frame, true)}</code></pre>
     </section>
-    <div class="so-tool-check ${state}" data-tool-check>
-      <div class="so-tool-pane-heading"><h3>Harness</h3></div><div class="so-tool-check-body">
-      <span class="so-tool-wire so-from-schema" aria-hidden="true"><small>schema</small>${arrow}</span>
-      <span class="so-tool-wire so-from-model" aria-hidden="true"><small>input</small>${arrow}</span>
-      <div class="so-tool-check-core">${icon}<strong data-tool-status>${status}</strong></div>
-      <p data-tool-detail>${escape(detail)}</p>
-      <span class="so-tool-return${frame.feedback ? "" : " is-unrevealed"}">Return error ${arrow}</span>
-    </div></div>
     <section class="so-tool-json-pane"><div class="so-tool-pane-heading"><h3>Assistant tool call</h3>
       <span class="so-tool-diff${["retry", "accept"].includes(frame.phase) ? "" : " is-unrevealed"}"
         data-tool-diff><del>"125"</del>${arrow}<strong>125</strong></span></div>
-      <pre class="so-tool-json"><code data-tool-response>${toolJSONLines(toolResponseText(frame), frame)}</code></pre>
+      <pre class="so-tool-json"><code data-tool-response>${
+        frame.phase === "send" ? "" : toolJSONLines(toolResponseText(frame), frame)}</code></pre>
     </section>
   </div>`;
 }
@@ -255,8 +294,10 @@ function figure(id) {
     <figcaption class="so-caption-stack">${scene.frames.map((frame, index) =>
       `<p data-output-caption="${index}" class="${index === 0 ? "is-current" : ""}" aria-hidden="${index !== 0}">${
         captionHTML(frame.caption)}</p>`).join("")}</figcaption>
-    <div class="so-controls"><button class="button primary" type="button" data-output-play
-      aria-label="Play ${scene.name}">Play</button><input type="range" min="0" max="${scene.frames.length - 1}"
+    <div class="so-controls"><div class="so-transport"><button class="button" type="button" data-output-step-to="-1"
+      aria-label="Previous step" title="Previous step">${stepIcon(false)}</button><button class="button primary"
+      type="button" data-output-play aria-label="Play ${scene.name}">Play</button><button class="button" type="button"
+      data-output-step-to="1" aria-label="Next step" title="Next step">${stepIcon(true)}</button></div><input type="range" min="0" max="${scene.frames.length - 1}"
       step="1" value="0" aria-label="${scene.name} position"><span data-output-step></span></div>
   </figure>`;
 }
@@ -282,9 +323,7 @@ export function structuredOutputMarkup() {
   return `<div class="so-lesson">
     <section class="so-intro" aria-labelledby="so-shape-title">
       <div class="so-intro-heading"><h2 id="so-shape-title">JSON Schema</h2>
-        <p class="so-subtitle">An answer with a defined shape</p></div>
-      <p>A schema defines the answer's <strong>fields, types and constraints</strong>.</p>
-      ${partsFigure("output-schema")}
+        <p class="so-subtitle">Defines the answer's fields, types and constraints</p></div>
       <div class="so-contract"><div class="so-request-source"><h3>Request</h3>
         <div class="so-request-code" aria-label="Request JSON with the output schema highlighted">
           <pre class="so-request-context"><code>${highlightJSON(requestParts().before)}</code></pre>
@@ -306,10 +345,10 @@ export function structuredOutputMarkup() {
         href="https://openai.com/index/introducing-structured-outputs-in-the-api/" rel="noopener">How it works</a>.</p>
     </section>
     <section class="so-section" aria-labelledby="so-tool-title">
-      <h2 id="so-tool-title">Answer via a tool call</h2>
-      <p>Claude Code adds <strong><code>StructuredOutput</code></strong> to return the final answer.
-        Its <strong><code>input_schema</code> comes from your output schema</strong>; the tool name stays the same.</p>
-      ${partsFigure("output-tool")}
+      <div class="so-intro-heading"><h2 id="so-tool-title">Answer via a tool call</h2>
+        <p class="so-subtitle">The same schema, as a tool's input</p></div>
+      <p>Claude Code adds a tool named <strong><code>StructuredOutput</code></strong>, whose
+        <strong><code>input_schema</code> is your output schema</strong>. The model answers by calling it.</p>
       ${figure("tool")}
       <p class="so-footnote">This example shows validation and retry.
         <a href="https://code.claude.com/docs/en/agent-sdk/structured-outputs#recognize-the-structuredoutput-tool-call"
@@ -332,8 +371,10 @@ function updateDecoding(host, fresh, frame, previous) {
     node.className = fresh.querySelectorAll(".so-stage")[index].className;
   });
   const stage = host.querySelector(".so-stage.is-active"), indicator = host.querySelector(".so-stage-indicator");
-  Object.assign(indicator.style, { width: `${stage.offsetWidth}px`, height: `${stage.offsetHeight}px`,
-    transform: `translate(${stage.offsetLeft}px, ${stage.offsetTop}px)` });
+  const left = stage.offsetLeft, right = indicator.parentElement.clientWidth - left - stage.offsetWidth;
+  indicator.dataset.heading = left < parseFloat(indicator.style.left || 0) ? "back" : "on";
+  Object.assign(indicator.style, { left: `${left}px`, right: `${right}px`, top: `${stage.offsetTop}px`,
+    height: `${stage.offsetHeight}px` });
   if (frame.text !== previous.text) {
     host.querySelector(".so-generated pre code").innerHTML = fresh.querySelector(".so-generated pre code").innerHTML;
   }
@@ -379,11 +420,11 @@ function updateTool(host, fresh) {
     });
     while (live.children.length > next.children.length) live.lastElementChild.remove();
   }
-  host.querySelector("[data-tool-check]").className = fresh.querySelector("[data-tool-check]").className;
-  host.querySelector(".so-tool-check-core").innerHTML = fresh.querySelector(".so-tool-check-core").innerHTML;
-  host.querySelector("[data-tool-detail]").textContent = fresh.querySelector("[data-tool-detail]").textContent;
   host.querySelector("[data-tool-diff]").className = fresh.querySelector("[data-tool-diff]").className;
-  host.querySelector(".so-tool-return").className = fresh.querySelector(".so-tool-return").className;
+  const verdict = host.querySelector("[data-tool-verdict]"), next = fresh.querySelector("[data-tool-verdict]");
+  verdict.className = next.className; verdict.innerHTML = next.innerHTML;
+  const carry = host.querySelector("[data-tool-carry]"), carried = fresh.querySelector("[data-tool-carry]");
+  carry.textContent = carried.textContent; carry.className = carried.className;
 }
 
 export function mountStructuredOutput(root) {
@@ -393,6 +434,7 @@ export function mountStructuredOutput(root) {
     const host = figure.querySelector(".so-animation");
     const play = figure.querySelector("[data-output-play]");
     const position = figure.querySelector('input[type="range"]');
+    const [back, next] = figure.querySelectorAll("[data-output-step-to]");
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const animations = new Set(), valueTweens = new Map();
     let valueFrame = 0, renderId = 0, begun = false;
@@ -516,6 +558,7 @@ export function mountStructuredOutput(root) {
         `${captionText(frame.caption)} Step ${index + 1} of ${scene.frames.length}.`);
       const action = running ? "Pause" : index === scene.frames.length - 1 ? "Replay" : "Play";
       play.textContent = action; play.setAttribute("aria-label", `${action} ${scene.name}`);
+      back.disabled = index === 0; next.disabled = index === scene.frames.length - 1;
     }
     function render(moving = false) {
       renderId += 1;
@@ -538,8 +581,15 @@ export function mountStructuredOutput(root) {
       }
       if (scene === scenes.tool) {
         updateTool(host, fresh);
-        if (index === 0 && !begun) host.querySelector("[data-tool-response]").innerHTML = "";
-        else if (smooth && ["call", "retry"].includes(frame.phase)) writeResponse(frame);
+        // Before the first step the box is still under the part it leaves from. A step played rides its way and
+        // ends under the part it reaches; a step only shown stands on the last arrow of its way.
+        const carry = host.querySelector("[data-tool-carry]"), way = carryWay(frame), waiting = index === 0 && !begun;
+        carry.style.transform = at(waiting ? way.points[0].point : smooth ? way.points.at(-1).point : carryRest(frame));
+        if (smooth && !waiting) {
+          animate(carry, way.points.map(({ point, offset }) => ({ transform: at(point), offset })),
+            { duration: frame.duration - TOOL_MOTION.hold, easing: "cubic-bezier(.4,0,.6,1)" });
+          if (["call", "retry"].includes(frame.phase)) writeResponse(frame);
+        }
       }
       figure.querySelectorAll("[data-output-caption]").forEach((node, at) => {
         node.classList.toggle("is-current", at === index); node.setAttribute("aria-hidden", at !== index);
@@ -602,6 +652,14 @@ export function mountStructuredOutput(root) {
       clearTimeout(timer); running = false; index = Number(position.value); begun = index !== 0;
       remaining = frameDuration(scene.frames[index]); render();
     }
+    // One step: on plays the step's own motion, back shows the step before as it ended.
+    function step(event) {
+      const by = Number(event.currentTarget.dataset.outputStepTo);
+      clearTimeout(timer); running = false;
+      if (by > 0 && scene === scenes.tool && index === 0 && !begun) begun = true;
+      else { index = Math.max(0, Math.min(scene.frames.length - 1, index + by)); begun = begun || index !== 0; }
+      remaining = frameDuration(scene.frames[index]); render(by > 0);
+    }
     function motionChanged() { if (motion.matches) render(); }
     function visibility() {
       figure.classList.toggle("so-document-hidden", document.hidden);
@@ -619,12 +677,14 @@ export function mountStructuredOutput(root) {
     });
     size.observe(figure);
     play.addEventListener("click", toggle); position.addEventListener("input", seek);
+    back.addEventListener("click", step); next.addEventListener("click", step);
     document.addEventListener("visibilitychange", visibility);
     motion.addEventListener("change", motionChanged);
     visibility(); render();
     dispose.push(() => {
       clearTimeout(timer); running = false; renderId += 1; cancelMotion(); viewport.disconnect(); size.disconnect();
       play.removeEventListener("click", toggle); position.removeEventListener("input", seek);
+      back.removeEventListener("click", step); next.removeEventListener("click", step);
       document.removeEventListener("visibilitychange", visibility);
       motion.removeEventListener("change", motionChanged);
     });

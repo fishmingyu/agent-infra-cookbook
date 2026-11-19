@@ -16,7 +16,7 @@ import { highlightPython } from "./highlight.mjs";
 import { hasFilm, mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountStreamReplay, streamReplayMarkup } from "./stream-replay.mjs";
 import { flowMarkup, hasFlow, mountFlow } from "./flow.mjs";
-import { leadIn } from "./lead-ins.mjs";
+import { leadIn, partLink } from "./lead-ins.mjs";
 import { hasTimeAxis, mountTimeAxis, timeAxisMarkup } from "./time-axis.mjs";
 import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
 import { mountStructuredOutput, structuredOutputMarkup } from "./structured-output.mjs";
@@ -181,7 +181,29 @@ function readRoute() {
   if (match && coursePages().some((lesson) => lesson.id === match[1])) {
     return { id: match[1], step: Math.max(0, Math.min(3, Number(match[2] || 0))) };
   }
-  return { id: null, step: 0 };
+  // The home page, asked to show where one part of the runtime is.
+  const part = location.hash.match(/^#\/part\/([a-z]+)$/)?.[1];
+  return { id: null, step: 0, ...(part ? { part } : {}) };
+}
+
+// Shows where a part is on the home map: the page stands on the part at once, thin rings spread from it and it
+// glows faintly, three times. Without motion a ring stands around it for a few seconds.
+function showPart(id) {
+  const found = document.querySelector(`.runtime-map [data-component="${CSS.escape(id)}"]`);
+  if (!found) return;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  found.scrollIntoView({ block: "center", behavior: "instant" });
+  const box = found.getBBox(), rings = [0, 1].map((n) => {
+    const ring = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    for (const [name, value] of Object.entries({ x: box.x, y: box.y, width: box.width, height: box.height, rx: 8 }))
+      ring.setAttribute(name, value);
+    ring.setAttribute("class", "e-ripple");
+    ring.style.cssText = `--sx:${(box.width + 56) / box.width};--sy:${(box.height + 56) / box.height};--n:${n}`;
+    found.parentNode.append(ring);
+    return ring;
+  });
+  found.classList.add("is-found");
+  setTimeout(() => { for (const ring of rings) ring.remove(); found.classList.remove("is-found"); }, calm ? 3000 : 5600);
 }
 
 function navigate(id, step = 0) {
@@ -535,11 +557,11 @@ function lessonPage(lesson) {
     .join('<span aria-hidden="true">, </span>');
   return html`<main id="main" class="main lesson-main" tabindex="-1">
     <header class="lesson-heading">
-      <nav class="lesson-crumbs" aria-label="Breadcrumb">
+      <div class="lesson-top"><nav class="lesson-crumbs" aria-label="Breadcrumb">
         <a href="#/">Learning path</a><span
           >${icon("chevron")}Stage ${curriculum.groups.indexOf(group) + 1} · ${escape(group.label)}</span
         ><span aria-current="page">${icon("chevron")}Lesson ${number}</span>
-      </nav>
+      </nav>${lesson.part ? partLink(lesson.part) : ""}</div>
       <div class="lesson-title"><h1>${escape(lesson.title)}</h1>
         <p class="lesson-summary">${escape(lesson.summary.replace(/\.$/, ""))}</p></div>
       <p class="lesson-meta">
@@ -680,14 +702,23 @@ const conceptRows = (rows) =>
       </ul>`
     : "";
 
-// Both lesson forms use the same heading, reading paragraph and definition rows.
-function ideaToKeep(lesson) {
+// A lesson whose figure is about a word that nothing before it defines opens on its idea: the same paragraph, with
+// no heading, above the figure. Under the figure only its notes are left.
+const opensOnIdea = (lesson) => lesson.opens === "idea";
+const openingIdea = (lesson) =>
+  opensOnIdea(lesson) ? html`<p class="keep-idea is-opening">${emphasis(lesson.takeaway)}</p>` : "";
+
+// Both lesson forms use the same heading, reading paragraph and definition rows. `opened` says the page has
+// already shown the idea above its figure.
+function ideaToKeep(lesson, opened = false) {
+  const notes = lesson.concepts.length ? html`<dl class="keep-notes">${lesson.concepts.map(concept => html`<div>
+      <dt>${escape(concept.title)}</dt><dd>${emphasis(concept.text)}${conceptRows(concept.rows)}</dd>
+    </div>`).join("")}</dl>` : "";
+  if (opened) return notes ? html`<section class="keep is-notes" aria-label="Notes">${notes}</section>` : "";
   return html`<section class="keep" aria-labelledby="keep-title">
     <h2 id="keep-title">The idea to keep</h2>
     <p class="keep-idea">${emphasis(lesson.takeaway)}</p>
-    ${lesson.concepts.length ? html`<dl class="keep-notes">${lesson.concepts.map(concept => html`<div>
-      <dt>${escape(concept.title)}</dt><dd>${emphasis(concept.text)}${conceptRows(concept.rows)}</dd>
-    </div>`).join("")}</dl>` : ""}
+    ${notes}
   </section>`;
 }
 
@@ -707,7 +738,7 @@ function filmBody(lesson, s) {
   const found = checkComplete(lesson, s);
   return html`<div class="lesson-body film-body">
     <div class="lesson-primary">
-      ${leadIn(lesson.id, "before")}
+      ${openingIdea(lesson)}${leadIn(lesson.id, "before")}
       ${lesson.id === "tools"
         ? toolsWalkthroughMarkup()
         : lesson.id === "stream"
@@ -722,7 +753,7 @@ function filmBody(lesson, s) {
                   ? flowMarkup(lesson.id)
                   : playerMarkup(lesson.id)}
       ${leadIn(lesson.id, "after")}
-      ${lesson.id === "output" ? "" : ideaToKeep(lesson)}
+      ${lesson.id === "output" ? "" : ideaToKeep(lesson, opensOnIdea(lesson))}
       ${lesson.debug
         ? html`<section class="film-check" aria-label="Check yourself">
             <h2>Check yourself</h2>
@@ -1315,6 +1346,8 @@ function render(focus = true) {
     // Within a question the tabs stay where the reader left them. A new question starts at the top.
     window.scrollTo({ top: route.id && route.id === previous ? Math.min(pageTop, tabsPinAt()) : 0, behavior: "instant" });
     document.querySelector("#main")?.focus({ preventScroll: true });
+    // A link from a lesson's part lands on that part, not at the top of the home page.
+    if (!route.id && route.part) showPart(route.part);
   }
 }
 

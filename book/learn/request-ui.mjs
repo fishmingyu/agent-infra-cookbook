@@ -44,8 +44,7 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
   window.addEventListener("scroll", () => closeHints(), { capture: true, signal: lifetime.signal });
   window.addEventListener("resize", () => closeHints(), { signal: lifetime.signal });
 
-  const fields = { message: "message", stream: "stream", systemOn: "system-on",
-    system: "system", limitOn: "limit-on", limit: "limit", temperatureOn: "temperature-on", temperature: "temperature",
+  const fields = { message: "message", stream: "stream", limitOn: "limit-on", limit: "limit", temperatureOn: "temperature-on", temperature: "temperature",
     topPOn: "top-p-on", topP: "top-p", json: "json", toolsOn: "tools-on", tools: "tools", stopOn: "stop-on", stop: "stop" };
   const numeric = new Set(["limit", "temperature", "topP"]);
   let state = { ...initial }, lastSent = null, showingSent = false, busy = false;
@@ -57,7 +56,7 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     if (writeValues) for (const [key, id] of Object.entries(fields)) {
       if (typeof initial[key] === "boolean") $(id).checked = state[key]; else $(id).value = state[key];
     }
-    for (const [key, id] of [["systemOn", "system"], ["limitOn", "limit"], ["temperatureOn", "temperature"], ["topPOn", "top-p"], ["toolsOn", "tools"], ["stopOn", "stop"]]) {
+    for (const [key, id] of [["limitOn", "limit"], ["temperatureOn", "temperature"], ["topPOn", "top-p"], ["toolsOn", "tools"], ["stopOn", "stop"]]) {
       $(`${id}-fields`).hidden = !state[key];
       for (const input of $(`${id}-fields`).querySelectorAll("input, textarea")) input.disabled = busy || !state[key];
     }

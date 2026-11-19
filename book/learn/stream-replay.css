@@ -30,6 +30,8 @@
 .stream-replay #panel-request .rq-json { height: auto; border-top: 0; padding: 0; background: transparent; }
 /* One block per received line, ruled off like an event; a wrapped line hangs under its own start. */
 .stream-replay-raw { font: var(--text-xs) / 1.6 var(--mono); }
+/* What a panel says while it holds nothing is a sentence of the page's, not data. */
+.stream-replay-empty { font: 400 var(--text-sm) / 1.5 var(--sans); color: var(--muted); }
 .stream-replay-raw p {
   margin: 0;
   padding: 7px 0 7px 2ch;
