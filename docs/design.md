@@ -1,9 +1,9 @@
 # Design
 
 The book's [Talk to an LLM](../book/learn/request.html) belongs to the
-presentation layer. Its local server reuses the public model `Client` and
-attempt observer to inspect one explicit dispatch. It keeps no conversation,
-executes no tools and adds no web-server dependency to `agent/`.
+presentation layer. A scripted model in the page answers its requests, so the
+book needs no server, key or network. It keeps no conversation, executes no
+tools and adds nothing to `agent/`.
 
 The cookbook teaches the boundaries of an agent runtime: requests, execution,
 storage, context and presentation. Each phase introduces one responsibility and

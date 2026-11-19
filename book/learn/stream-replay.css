@@ -1,0 +1,64 @@
+/* The first lesson's response panel, alone in a lesson page: what the app has assembled on the left, the lines it
+   arrived as on the right. Both sides keep one height while lines arrive, so the page never moves. */
+.stream-replay {
+  margin: 0 0 32px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  overflow: clip;
+  background: var(--surface);
+}
+.stream-replay-actions { display: flex; align-items: center; gap: 20px; }
+.stream-replay-actions .rq-toggle-row { gap: 12px; }
+.stream-replay-actions .rq-toggle-row label { white-space: nowrap; }
+.stream-replay-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  border-bottom: 1px solid var(--line);
+}
+.stream-replay-side { min-width: 0; }
+.stream-replay-side + .stream-replay-side { border-left: 1px solid var(--line); }
+/* The answer has no other view to switch to, so its heading only looks like the selected tab beside it. */
+.stream-replay .rq-tabs h3 {
+  margin: 0;
+  padding: 13px 0;
+  border-bottom: 2px solid var(--accent);
+  font: inherit;
+  color: var(--ink);
+}
+.stream-replay .rq-output-panel { height: 400px; min-height: 0; overflow: auto; }
+.stream-replay #panel-request { padding: 20px 24px; }
+.stream-replay #panel-request .rq-json { height: auto; border-top: 0; padding: 0; background: transparent; }
+/* One block per received line, ruled off like an event; a wrapped line hangs under its own start. */
+.stream-replay-raw { font: var(--text-xs) / 1.6 var(--mono); }
+.stream-replay-raw p {
+  margin: 0;
+  padding: 7px 0 7px 2ch;
+  border-bottom: 1px solid var(--line);
+  text-indent: -2ch;
+  overflow-wrap: anywhere;
+}
+.stream-replay .rq-metrics { justify-content: start; gap: 12px 48px; border-bottom: 0; padding: 14px 24px; }
+.stream-replay .rq-metrics div { display: flex; align-items: baseline; gap: 8px; }
+/* A value that updates keeps its width, so the values after it never move while a replay runs. */
+.stream-replay .rq-metrics output { display: inline-block; min-width: 7ch; }
+.stream-replay-note {
+  margin: 0;
+  padding: 10px 24px;
+  border-top: 1px solid var(--line);
+  color: var(--faint);
+  font-size: var(--text-xs);
+}
+@media (max-width: 760px) {
+  .stream-replay .rq-section-heading { height: auto; padding: 14px 18px; flex-wrap: wrap; row-gap: 12px; }
+  /* The button stays beside the title; the switch takes a row of its own. */
+  .stream-replay-actions { display: contents; }
+  .stream-replay .rq-title-with-status { flex: 1; }
+  .stream-replay-actions .rq-primary { order: 1; }
+  .stream-replay-actions .rq-toggle-row { order: 2; width: 100%; justify-content: space-between; }
+  .stream-replay-split { grid-template-columns: minmax(0, 1fr); }
+  .stream-replay-side + .stream-replay-side { border-left: 0; border-top: 1px solid var(--line); }
+  .stream-replay .rq-output-panel { height: 280px; }
+  .stream-replay #panel-answer { height: 400px; }
+  .stream-replay .rq-metrics { gap: 10px 32px; padding: 14px 18px; }
+  .stream-replay-note { padding: 10px 18px; }
+}

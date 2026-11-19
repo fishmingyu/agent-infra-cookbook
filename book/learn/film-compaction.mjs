@@ -50,7 +50,7 @@ function compactionFilm({ compact = true } = {}) {
   });
 
   f.phase("Turn 1", "Tool results are usually the largest part of history. One file read costs more than the whole conversation.");
-  say("you", "you", 40);
+  say("you", "user", 40);
   f.event("you", "Summarize the Q3 expenses.", "Your message joins the stored session and the next request.", { size: "+40", seen: true });
   check("Below the threshold, so the request goes out as it is.");
   say("model", "call", 30);
@@ -62,7 +62,7 @@ function compactionFilm({ compact = true } = {}) {
   f.event("model", "Q3 spend was $18,240; travel led.", "The answer you see, also kept in history.", { size: "+110", seen: true });
 
   f.phase("Turn 2", "Each turn adds to every later request. The next file read pushes the request past the threshold.");
-  say("you", "you", 30);
+  say("you", "user", 30);
   f.event("you", "Compare it with Q2.", "A short question, but the request already carries all of turn 1.", { size: "+30", seen: true });
   check("Close to the threshold, but still below it.");
   say("model", "call", 30);

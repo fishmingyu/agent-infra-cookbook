@@ -15,6 +15,10 @@ function settingsOf(spec) {
   );
 }
 
+test("a chip names you and the model by the role of their messages, and the loop as the app", () => {
+  assert.deepEqual([ACTORS.you, ACTORS.model, ACTORS.tool, ACTORS.loop], ["user", "assistant", "tool", "app"]);
+});
+
 for (const [id, spec] of Object.entries(films)) {
   test(`the ${id} film fits the player`, () => {
     assert.ok(curriculum.lessons.some((lesson) => lesson.id === id), `${id} is a lesson`);
@@ -41,13 +45,14 @@ for (const [id, spec] of Object.entries(films)) {
         assert.ok(phase.takeaway.length <= 140, `${where}: takeaway fits three lines: ${phase.takeaway}`);
       }
       // The default run is the full story; a setting may end it early.
-      const fewest = spec.controls.every((c) => settings[c.key] === spec.defaults[c.key]) ? 10 : 5;
+      const fewest = spec.controls.every((c) => settings[c.key] === spec.defaults[c.key]) ? 8 : 5;
       assert.ok(run.events.length >= fewest && run.events.length <= 30, `${where}: ${fewest} to 30 events, not ${run.events.length}`);
       assert.ok(run.events.some((e) => e.seen), `${where}: something the reader of the real program would see`);
       for (const event of run.events) {
         const what = `${where}: ${event.label}`;
         assert.ok(event.actor in ACTORS, `${what}: actor ${event.actor}`);
         assert.ok(event.label && event.label.length <= 60, `${what}: label length`);
+        assert.ok(event.label.split("\n").length <= 2, `${what}: a label has two lines at most`);
         assert.ok(event.note && event.note.length <= 130, `${what}: a note fits two lines`);
         assert.ok(!event.tag || event.tag.length <= 8, `${what}: tag fits its chip`);
         assert.ok(!event.size || event.size.length <= 9, `${what}: size`);

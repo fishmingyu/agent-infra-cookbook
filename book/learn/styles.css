@@ -1307,13 +1307,6 @@ summary {
   overflow-x: auto;
   font: var(--text-xs)/1.6 var(--mono);
 }
-.code-keyword {
-  color: var(--accent-ink);
-  font-weight: 600;
-}
-.code-comment {
-  color: var(--faint);
-}
 .code-source {
   display: flex;
   flex-wrap: wrap;
@@ -2275,6 +2268,8 @@ dialog::backdrop {
 .pr-trace code {
   font: var(--text-sm)/1.5 var(--mono);
   color: var(--ink);
+  /* A line of code has tokens longer than a phone is wide. */
+  overflow-wrap: anywhere;
 }
 .pr-trace ol {
   list-style: none;
@@ -2399,6 +2394,20 @@ dialog::backdrop {
   gap: 8px;
   font-size: var(--text-xs);
   color: var(--muted);
+}
+/* Each chevron travels with the crumb after it, so a wrapped line never ends on one. */
+.lesson-heading .lesson-crumbs {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.lesson-heading .lesson-crumbs > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.lesson-heading .lesson-crumbs > a,
+.lesson-heading .lesson-crumbs > span {
+  white-space: nowrap;
 }
 .lesson-crumbs a:hover {
   color: var(--accent);
@@ -2898,4 +2907,23 @@ li {
   .step-nav {
     margin: 16px 0 20px;
   }
+}
+
+/* Code, wherever the book shows it: one colour per kind of token. book_markdown.py and highlight.mjs set the classes. */
+.syntax-key,
+.syntax-keyword {
+  color: var(--accent-ink);
+}
+.syntax-keyword,
+.syntax-def {
+  font-weight: 600;
+}
+.syntax-string {
+  color: var(--ok);
+}
+.syntax-number {
+  color: var(--warn);
+}
+.syntax-comment {
+  color: var(--faint);
 }

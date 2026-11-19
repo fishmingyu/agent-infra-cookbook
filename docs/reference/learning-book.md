@@ -4,11 +4,10 @@
 
 [request.html](../../book/learn/request.html) supplies the first course entry,
 **Talk to an LLM**, at `index.html#/lesson/request/0`. The existing course shell
-keeps its directory, Stage 1 breadcrumb and top navigation; old standalone links
+keeps its directory, its breadcrumb (Stage 1, then Lesson 01) and top navigation; old standalone links
 redirect here. The home learning path, runtime map and course search link to the
 introduction; Message history links back to it.
-Input and request options lead the form, with model connection settings collapsed
-below them. Configuration explanations appear on hover, focus or tap. Response
+Input and request options make up the form; the user message is one of three presets. Configuration explanations appear on hover, focus or tap. Response
 and Send share the inspector header. Request, Answer, Raw response and Events
 share one tabbed output area; Request retains draft/sent snapshots and Copy JSON.
 The columns stretch to equal height inside one shared scroll area. On wide
@@ -23,44 +22,30 @@ only navigates. The introduction counts once toward the 14-lesson core route and
 version. Its completion immediately updates the sidebar counter and progress bar;
 continuing preserves existing lesson ids and saved completions. Its pure request builder and response projection
 live in [request-model.mjs](../../book/learn/request-model.mjs); the UI keeps
-credentials, the last sent snapshot and results in page memory only. Every
+the last sent snapshot and results in page memory only. Every
 submission contains one user message and at most one system message.
 
-`scripts/build_book.py serve` uses [book_request.py](../../scripts/book_request.py)
-to expose a same-origin, loopback-only `/api/request` bridge. It reuses `Client`
-with retries disabled and its admission observer to capture the final request
-body. NDJSON envelopes carry the redacted request, provider HTTP outcome, raw
-JSON or SSE lines and terminal completion/error. SSE events retain their order;
-the displayed event time is the browser's receipt time, not provider generation
-time. First-event time measures the first returned data event, not first token.
-No response history is persisted and tool calls are displayed without execution.
-JSON mode requires `json` in an actually sent user/system message, as required by
+A scripted model answers, in [scripted-model.mjs](../../book/learn/scripted-model.mjs): the book runs as
+static pages, holds no API key and sends no request. Each preset message has a reply written in advance, and
+the request's own fields shape it: a system prompt asks for one sentence, an offered `add` tool turns the
+addition into a call, JSON mode returns the bare object, a stop sequence ends the text before it, and
+`max_tokens` cuts the reply, even inside a call's arguments, and ends it with `length`. Temperature and
+`top_p` change only the body. A token is one word with the space after it. The page reads the events a
+request would produce: the request with a placeholder key, the HTTP outcome, raw JSON or SSE lines and
+completion. SSE events keep their order; the displayed event time is when the page reads them. First-event
+time measures the first returned data event. No response history is kept and tool calls are displayed
+without execution. JSON mode requires `json` in an actually sent user/system message, as required by
 [DeepSeek’s JSON output guide](https://api-docs.deepseek.com/guides/json_mode/).
 The build versions browser assets together, and the local preview serves them
 with `Cache-Control: no-store`, so rebuilds do not reuse stale modules.
-The request preview follows every edit, including empty input and incomplete
-tool JSON. Invalid drafts are marked explicitly and cannot be sent; validation
-does not leave the previous request body on screen. Copy JSON copies the displayed
-draft or sent snapshot.
-Without the JSON instruction, the UI shows a message beside the switch and disables Send before
-any live request. A disabled system prompt does not satisfy this requirement.
+The request preview follows every edit. Invalid drafts are marked explicitly and cannot be sent; validation
+does not leave the previous request body on screen. Copy JSON copies the displayed draft or sent snapshot.
+Without the JSON instruction, the UI shows a message beside the switch and disables Send.
+A disabled system prompt does not satisfy this requirement.
 
-Server keys are selected only for the exact configured provider URL. A custom
-endpoint needs an explicitly entered key; local unauthenticated servers receive
-a placeholder credential. Hosted static builds offer an editable preview with
-Send disabled. The local API rejects cross-origin POSTs and plaintext remote
-endpoints. A disconnected browser cannot establish whether provider work or
-billing stopped.
-
-Credentials are normalized before dispatch. Inspection redacts payload strings before NDJSON encoding, including
-literal and JSON-escaped spellings in raw JSON/SSE. Event types and field names remain intact even when a key
-matches a protocol word. Offline echo fixtures cover quotes, backslashes, Latin-1, environment whitespace and
-terminal completion in both transport modes. Redaction preserves JSON member names and SSE framing; a changed
-multiline JSON event can be re-encoded on one data line. Pending data remains inspectable if a stream fails.
-
-Offline checks use a real local HTTP fixture for JSON, SSE, errors, redaction,
-and origin isolation; `node --test tests/book_request.test.mjs` checks option
-omission, independent messages and delta assembly. Neither suite calls a model.
+`node --test tests/book_request.test.mjs` checks option omission, independent messages and delta assembly;
+[book_scripted_model.test.mjs](../../tests/book_scripted_model.test.mjs) checks that a stream and a whole
+body assemble the same reply and that each field shapes it as described.
 
 The Tools walkthrough's `toolsStep()` supplies the same authored state to its controller and offline tests.
 Definition, request and proposal states have no execution result; the final state carries the scripted file
@@ -269,19 +254,21 @@ preview between turns and replaces the system segment in place. With
 | [scheduler_learning.py](../../scripts/scheduler_learning.py) | Eight executable scheduling conditions and 23 canonical projected checkpoints |
 | [engineering.mjs](../../book/learn/engineering.mjs) | Authored architecture, sequence, pipeline, lifetime, dependency, state and evidence figures; component shapes, wrapped text, wire labels, the generated legend and the layout geometry the tests check |
 | [scenes.mjs](../../book/learn/scenes.mjs) | Simulation-derived state, mechanism walkthroughs and component inspection |
-| [films.mjs](../../book/learn/films.mjs) | The film of every question, by lesson id, and `events()`, which lists a film's events in order |
-| [film-kit.mjs](../../book/learn/film-kit.mjs) | The actors and the recorder a film is written with: each event keeps the bars and counter as they stand after it |
+| [films.mjs](../../book/learn/films.mjs) | The film of every question, by lesson id, and `events()`, which lists a film's events in order. Tools and Streaming still register a film, but their pages show the walkthrough and the replay instead; the registered film is also what gives those two pages the film layout |
+| [film-kit.mjs](../../book/learn/film-kit.mjs) | The actors and the recorder a film is written with: each event keeps the bars and counter as they stand after it, a `loop` event is marked as one of the app's grey rows, and the chips of you and the model read `user` and `assistant` |
 | `film-<id>.mjs` | One question's film: its scenario as phases of events, the code sketch they point at, its bars and its one setting |
+| [highlight.mjs](../../book/learn/highlight.mjs) | The one rule that colours code: `highlightJSON` and `highlightPython` mark keys, strings, numbers and literals, keywords, defined names and comments with `syntax-*` classes. Every lesson, film and panel calls it |
 | [player.mjs](../../book/learn/player.mjs) | Plays a film in one fixed box: rows, bars, the highlighted code line, one setting, transport controls and visible playback instructions |
 | [tokens.css](../../book/learn/tokens.css) | The book's fonts, colours for both themes, type scale and reading measure. `DESIGN.md` says what each is for |
 | [scenes.css](../../book/learn/scenes.css) | Figure presentation and the `--fig-*` theme colours, preserved topology, expansion and inspection controls |
 | [player.css](../../book/learn/player.css) | The film player: its fixed box, actor colours, bars and the phone layout |
-| `tools-walkthrough.mjs`, `tools-walkthrough.css` | The Tools lesson's four stages, scripted read_file fixture, paired code/message panes and scoped type/highlight styles; the app releases playback when leaving the lesson |
+| `tools-walkthrough.mjs`, `tools-walkthrough.css` | The Tools lesson's four stages, scripted read_file fixture, paired code/message panes, scoped type styles and the mark that matching names share; the app releases playback when leaving the lesson |
+| `stream-replay.mjs`, `stream-replay.css` | The Streaming lesson's panel: the first lesson's response views, answered by the scripted model at a slower pace, chunk by chunk with the answer assembled so far beside the raw lines and stream events. `replay()` and `answer()` are what its offline tests read; nothing is sent |
 | [app.mjs](../../book/learn/app.mjs) | Routes, accessible controls, experiment playback, feedback, notes, local progress and search |
-| [styles.css](../../book/learn/styles.css) | Responsive workbench layout, focus and reduced-motion presentation |
+| [styles.css](../../book/learn/styles.css) | Responsive workbench layout, focus and reduced-motion presentation, and the colours of the `syntax-*` classes for the course and the reference |
 | [lab.css](../../book/learn/lab.css) | The frame the standalone labs share; each may add its own small stylesheet |
 | [build_book.py](../../scripts/build_book.py) | Reference and source pages in the course's frame, their navigation and search index, course installation and link checks |
-| [book_markdown.py](../../scripts/book_markdown.py) | Markdown to HTML for the subset the docs use, with GitHub heading ids, and Python highlighting |
+| [book_markdown.py](../../scripts/book_markdown.py) | Markdown to HTML for the subset the docs use, with GitHub heading ids, and Python and JSON marked with the classes `highlight.mjs` uses |
 | [reference.css](../../book/learn/reference.css) | Reference reading column, outline, tables, code, source pages and search results |
 | [reference.mjs](../../book/learn/reference.mjs) | Reference theme switch, contents menu, search and the outline's current section |
 
@@ -318,7 +305,8 @@ browser. Links in the Markdown are resolved against the original file and point
 at the page built from their target, keeping fragments such as `#quickstart`. A
 link to a file without a page fails the build. Heading ids follow GitHub's rule,
 so a fragment that works on GitHub works in the book. Python code is coloured
-with `tokenize`; a snippet that does not tokenize stays plain. A Mermaid block
+with `tokenize`; a snippet that does not tokenize stays plain. JSON blocks and
+`.json` source pages are coloured too, by the same rule as the course. A Mermaid block
 is shown as its source with a link to the page on GitHub, which draws it.
 
 The Markdown subset is what the docs use: headings, paragraphs, fenced code,
@@ -349,7 +337,7 @@ Six groups own the teaching order, a guiding `question`, a project `milestone`
 and a design `checkpoint`. Lessons occur in contiguous groups and their array
 order defines question numbers. A lesson with a `parent` is a part of that
 lesson and follows it directly; the parent names the unit in `unit`. The unit
-shares one number and its pages take letters (02a, 02b), so a part does not
+shares one number and its pages take letters (02-a, 02-b), so a part does not
 move the numbers after it, while progress, routes and minutes still count each
 part as a lesson. `lessonNumber` in `learning-path.mjs` and `lesson_numbers` in
 `build_book.py` apply the rule. A lesson's `path` is `core` or `deep-dive`;
@@ -395,11 +383,12 @@ the earlier four steps, 0 to 3 for Predict, Experiment, Understand and Apply. `#
 to the path. A search dialog finds questions without navigating away; Escape
 closes it. The mobile menu closes when navigating to a question.
 
-A question page is one column. Under the title, one line gives the question
-number, its route, the expected minutes and the suggested prerequisites. The
-film comes next, then the idea to keep, its two concepts and the Apply trace. After the step, "Go
+A question page is one column. The breadcrumb above the title ends with the
+question's number ("Lesson 04", "Lesson 02-b"). Under the title, one line gives its
+route, the expected minutes and the suggested prerequisites. The
+film comes next, then the idea to keep, a note where the question has one, and the Apply trace. After the step, "Go
 deeper" links the reference chapter and the Python source, the runnable
-example under the question's number ("Run example 02b"; example files keep their
+example under the question's number ("Run example 02-b"; example files keep their
 own numbers) and the question's place in the report assistant. The footer links the
 next question on the selected route. In the sidebar and the learning path a unit
 has a row of its own with the number, linked to its first part in the sidebar;

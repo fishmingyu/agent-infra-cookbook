@@ -3,7 +3,9 @@ import { renderRuntimeMap } from "./engineering.mjs";
 import { defaults, forget, newMemory, remember, simulate } from "./labs.mjs";
 import { lessonNumber, nextLesson, pathLessons, pathProgress, resumeLesson, unitPages } from "./learning-path.mjs";
 import { mountRequest } from "./request-ui.mjs";
+import { highlightPython } from "./highlight.mjs";
 import { hasFilm, mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
+import { mountStreamReplay, streamReplayMarkup } from "./stream-replay.mjs";
 import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
 import { renderScene } from "./scenes.mjs";
 import {
@@ -91,6 +93,7 @@ function stored(key, fallback) {
 let requestMarkup = "";
 let releaseRequest = null;
 let releaseTools = null;
+let releaseStream = null;
 function coursePages() { return [curriculum.introduction, ...lessons]; }
 let curriculum;
 let lessons;
@@ -241,7 +244,7 @@ function sidebar() {
                     href="#/lesson/${lesson.id}/0"
                     ${route.id === lesson.id ? 'aria-current="page"' : ""}
                   >
-                    <span class="lesson-number">${done ? icon("check") : number.slice(unit.length ? 2 : 0)}</span
+                    <span class="lesson-number">${done ? icon("check") : number.slice(unit.length ? 3 : 0)}</span
                     ><span>${escape(lesson.short)}</span>${lesson.path === "deep-dive"
                       ? html`<span class="lesson-depth" title="Optional deep dive" aria-label="Optional deep dive"
                           >${icon("plus")}</span
@@ -407,11 +410,11 @@ function home() {
                     return head + html`<a
                       class="path-row ${done ? "is-complete" : ""} ${unit.length ? "is-part" : ""}"
                       href="#/lesson/${lesson.id}/0"
-                      ><span class="path-state">${done ? icon("check") : number.slice(unit.length ? 2 : 0)}</span>
+                      ><span class="path-state">${done ? icon("check") : number.slice(unit.length ? 3 : 0)}</span>
                       <div class="path-row-copy">
                         <h4>${escape(lesson.title)}</h4>
                         <p>${escape(lesson.summary)}</p>
-                        ${lesson.path === "introduction" ? '<span class="path-tier">Introduction · live request optional</span>' : lesson.path === "core" ? "" : '<span class="path-tier">Deep dive</span>'}
+                        ${lesson.path === "introduction" ? '<span class="path-tier">Introduction</span>' : lesson.path === "core" ? "" : '<span class="path-tier">Deep dive</span>'}
                       </div>
                       <span class="path-duration">~${lesson.minutes} min</span>${icon("arrow", "path-arrow")}</a
                     >`;
@@ -478,14 +481,14 @@ function lessonPage(lesson) {
   return html`<main id="main" class="main lesson-main" tabindex="-1">
     <header class="lesson-heading">
       <nav class="lesson-crumbs" aria-label="Breadcrumb">
-        <a href="#/">Learning path</a>${icon("chevron")}<span
-          >Stage ${curriculum.groups.indexOf(group) + 1} · ${escape(group.label)}</span
-        >
+        <a href="#/">Learning path</a><span
+          >${icon("chevron")}Stage ${curriculum.groups.indexOf(group) + 1} · ${escape(group.label)}</span
+        ><span aria-current="page">${icon("chevron")}Lesson ${number}</span>
       </nav>
       <h1>${escape(lesson.title)}</h1>
       <p class="lesson-summary">${escape(lesson.summary)}</p>
       <p class="lesson-meta">
-        <span>Question ${number}</span><span>${lesson.path === "core" ? "Core route" : "Optional deep dive"}</span
+        <span>${lesson.path === "core" ? "Core route" : "Optional deep dive"}</span
         ><span>${icon("clock")} ~${lesson.minutes} min</span
         ><span>${before ? html`After ${before}` : "No earlier question needed"}</span>${complete
           ? html`<span class="lesson-done"
@@ -561,7 +564,7 @@ ${conceptRows(concept.rows)}
                   <span>A simplified sketch of the core idea</span
                   ><button class="text-button" data-action="copy-code">Copy</button>
                 </div>
-                <pre><code>${highlight(lesson.code)}</code></pre>
+                <pre><code>${highlightPython(lesson.code)}</code></pre>
                 <a href="${linkSource(lesson.source)}" class="code-source"
                   >Read the real implementation <span>${escape(lesson.source)} ${icon("arrow")}</span></a
                 >
@@ -646,7 +649,7 @@ function filmBody(lesson, s) {
   const found = checkComplete(lesson, s);
   return html`<div class="lesson-body film-body">
     <div class="lesson-primary">
-      ${lesson.id === "tools" ? toolsWalkthroughMarkup() : playerMarkup(lesson.id)}
+      ${lesson.id === "tools" ? toolsWalkthroughMarkup() : lesson.id === "stream" ? streamReplayMarkup() : playerMarkup(lesson.id)}
       <div class="takeaway">
         <h2>The idea to keep</h2>
         <p>${emphasis(lesson.takeaway)}</p>
@@ -729,19 +732,6 @@ ${escape(progress.notes?.[lesson.id] || "")}</textarea
     </section>` : ""}`;
 }
 
-function highlight(code) {
-  return code
-    .split("\n")
-    .map((line) => {
-      if (line.trim().startsWith("#")) return html`<span class="code-comment">${escape(line)}</span>`;
-      return escape(line).replace(
-        /\b(class|def|if|else|elif|for|in|return|raise|with|as|try|except|from|import|not|None|True|False)\b/g,
-        '<span class="code-keyword">$1</span>',
-      );
-    })
-    .join("\n");
-}
-
 function toggle(key, title, detail, checked, disabled = false) {
   return html`<label class="toggle-control ${disabled ? "disabled" : ""}"
     ><span><strong>${title}</strong><small>${detail}</small></span
@@ -811,7 +801,7 @@ function controls(lesson) {
       return (
         range(
           "crashAt",
-          "Crash after boundary (1 intent · 2 attempt · 3 effect · 4 result · 5 batch)",
+          "Crash after boundary (1 intent / 2 attempt / 3 effect / 4 result / 5 batch)",
           p.crashAt,
           1,
           5,
@@ -1228,6 +1218,8 @@ function render(focus = true) {
   stopPlayer();
   releaseTools?.();
   releaseTools = null;
+  releaseStream?.();
+  releaseStream = null;
   releaseRequest?.();
   releaseRequest = null;
   if (searchDialog.open) searchDialog.close();
@@ -1270,6 +1262,7 @@ function render(focus = true) {
     },
   });
   else if (route.id === "tools") releaseTools = mountToolsWalkthrough(app);
+  else if (route.id === "stream") releaseStream = mountStreamReplay(app);
   else mountPlayer(app);
   if (route.id === "request") document.querySelector("#request-completed").hidden = !progress.introDone;
   keepNavPlace(navTop);

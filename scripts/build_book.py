@@ -12,9 +12,9 @@ import subprocess
 from urllib.parse import unquote, urlsplit, urlunsplit
 
 try:  # imported as scripts.build_book
-    from .book_markdown import escape, highlight_python, render
+    from .book_markdown import escape, highlight_json, highlight_python, render
 except ImportError:  # run as python3 scripts/build_book.py
-    from book_markdown import escape, highlight_python, render
+    from book_markdown import escape, highlight_json, highlight_python, render
 
 ROOT = Path(__file__).resolve().parents[1]
 BOOK = ROOT / "book"
@@ -220,7 +220,7 @@ def on_github(name: str, kind: str = "blob") -> str:
 def source_article(path: Path) -> str:
     text = path.read_text(encoding="utf-8").rstrip("\n")
     name = path.relative_to(ROOT).as_posix()
-    code = highlight_python(text) if path.suffix == ".py" else escape(text)
+    code = {".py": highlight_python, ".json": highlight_json}.get(path.suffix, escape)(text)
     count = text.count("\n") + 1
     gutter = "\n".join(f'<span id="L{n}">{n}</span>' for n in range(1, count + 1))
     return (f'<h1 class="source-title"><code>{escape(name)}</code></h1>'
@@ -233,13 +233,13 @@ def lesson_numbers(pages: list[dict]) -> dict[str, str]:
     """Map each lesson id to the number the course shows for it.
 
     A lesson with a "parent" is a part of that lesson: the unit shares one number and its pages take letters
-    (02a, 02b), so a part does not move the numbers after it.
+    (02-a, 02-b), so a part does not move the numbers after it.
     """
     numbers = {}
     for position, top in enumerate((page for page in pages if "parent" not in page), 1):
         unit = [top, *(page for page in pages if page.get("parent") == top["id"])]
         for letter, page in zip("abcdefgh", unit):
-            numbers[page["id"]] = f"{position:02}{letter if len(unit) > 1 else ''}"
+            numbers[page["id"]] = f"{position:02}-{letter}" if len(unit) > 1 else f"{position:02}"
     return numbers
 
 
@@ -410,18 +410,18 @@ def main() -> None:
         check()
     else:
         from functools import partial
-        from http.server import ThreadingHTTPServer
-        import sys
+        from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-        sys.path.insert(0, str(ROOT))
-        from scripts.book_request import RequestHandler
-        from agent import load_env
+        class Handler(SimpleHTTPRequestHandler):
+            """Serve the built book unchanged; no-store, so a rebuild never meets a stale module."""
 
-        load_env()
+            def end_headers(self):
+                self.send_header("Cache-Control", "no-store")
+                super().end_headers()
 
         if not (HTML / "index.html").is_file():
             parser.error("Build the book first: python3 scripts/build_book.py build")
-        handler = partial(RequestHandler, directory=str(HTML))
+        handler = partial(Handler, directory=str(HTML))
         with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
             print(f"Local book: http://127.0.0.1:{args.port}/", flush=True)
             try:

@@ -1,4 +1,5 @@
 import { ACTORS, events, films } from "./films.mjs";
+import { highlightPython } from "./highlight.mjs";
 
 // The player has a fixed size. Playback changes what is inside it and never its outer box,
 // so the page around it does not move. Its place in the film survives a re-render of the page.
@@ -57,29 +58,9 @@ function logMarkup(run, at) {
     .join("");
 }
 
-const PYTHON_KEYWORDS = new Set([
-  "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del",
-  "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal",
-  "not", "or", "pass", "raise", "return", "try", "while", "with", "yield",
-]);
-
-function pythonLine(line) {
-  const tokens = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#[^\n]*|\b[A-Za-z_]\w*\b/g;
-  let at = 0, markup = "";
-  for (const match of line.matchAll(tokens)) {
-    const value = match[0];
-    const kind = value.startsWith("#") ? "comment" : /^["']/.test(value) ? "string"
-      : PYTHON_KEYWORDS.has(value) ? "keyword" : null;
-    markup += escape(line.slice(at, match.index));
-    markup += kind ? `<span class="player-syntax-${kind}">${escape(value)}</span>` : escape(value);
-    at = match.index + value.length;
-  }
-  return markup + escape(line.slice(at));
-}
-
 function codeMarkup(code) {
   return code.map((line, index) => `<span class="player-line" data-line="${index}">${
-    pythonLine(line) || " "
+    highlightPython(line) || " "
   }</span>`).join("");
 }
 

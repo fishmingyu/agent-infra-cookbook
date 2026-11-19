@@ -70,7 +70,7 @@ function contextFilm({ role = "viewer" } = {}) {
   };
 
   f.phase(`${name} asks`, "The person's role comes from the application, with the run. It is not a message, and the session never stores it.");
-  store("you", "you", 30);
+  store("you", "user", 30);
   f.event("you", '"Fix the typo in plan.md."', "The same request in every run. Who asks decides what the model may do.", { size: "+30", seen: true });
   f.event(
     "you",

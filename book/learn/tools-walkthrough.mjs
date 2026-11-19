@@ -1,3 +1,5 @@
+import { highlightJSON, highlightPython } from "./highlight.mjs";
+
 const escape = (value) => String(value).replace(/[&<>"']/g,
   (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 
@@ -35,24 +37,9 @@ const handler = [
   '    schema, read_file)])',
 ];
 
-function highlighted(text, python = false) {
-  const token = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#[^\n]*|\b[A-Za-z_]\w*\b/g;
-  const keywords = new Set(["from", "import", "def", "return", "True", "False", "None"]);
-  let result = "", at = 0;
-  for (const match of text.matchAll(token)) {
-    result += escape(text.slice(at, match.index));
-    const value = match[0];
-    const property = !python && value.startsWith('"') && text.slice(match.index + value.length).trimStart().startsWith(":");
-    const kind = property ? "property" : /^["']/.test(value) ? "string"
-      : value.startsWith("#") ? "comment" : python && keywords.has(value) ? "keyword" : "";
-    let content = escape(value);
-    if (!property && kind !== "comment") content = content.replace(/\b(?:read_file|notes\.txt|call_1)\b/g,
-      '<mark class="tw-match">$&</mark>');
-    result += kind ? `<span class="tw-${kind}">${content}</span>` : content;
-    at = match.index + value.length;
-  }
-  return result + escape(text.slice(at));
-}
+// Matching tool names, paths and call ids share one mark across the panes.
+const matched = (text) => text.replace(/\b(?:read_file|notes\.txt|call_1)\b/g, '<mark class="tw-match">$&</mark>');
+const highlighted = (text, python = false) => (python ? highlightPython : highlightJSON)(text, matched);
 
 const code = (text, python = false, focus = []) => `<pre class="${python ? "tw-python" : "tw-json"}"><code>${
   text.split("\n").map((line, index) => `<span class="tw-code-line${focus.includes(index) ? " tw-focus-line" : ""}">${
@@ -94,7 +81,9 @@ const stages = [
   {
     name: "Return the result", title: "The **file content** becomes a **tool message**.",
     note: "**tool_call_id** matches **call_1** in the model response. The next request can carry this result back to the model.",
-    panes: (result) => pane("notes.txt · file content", '<div class="tw-file">' + code(FILE_TEXT) +
+    // The file is text, not code, so it keeps the text colour.
+    panes: (result) => pane("notes.txt · file content", '<div class="tw-file"><pre class="tw-json"><code><span class="tw-code-line">' +
+      escape(FILE_TEXT) + "</span></code></pre>" +
       '</div><p class="tw-read">read_file(path="notes.txt") returned this text.</p><p class="tw-waiting">Function calls run: <strong>1</strong></p>', "tool") +
       pane("Tool result message", json(result), "tool"),
   },

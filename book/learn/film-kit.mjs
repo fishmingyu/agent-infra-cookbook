@@ -2,10 +2,12 @@
 // it never calls a provider or runs a tool, and its sizes are illustrative.
 
 // Who did each thing. The player colours a row and a bar part by its actor; an event's `tag` can rename the chip.
+// You and the model are named by the role of the messages they write, `user` and `assistant`. The loop is the app's
+// own code, so its chip reads `app`, as the rows the first films tag by hand do.
 export const ACTORS = {
-  you: "you",
-  loop: "loop",
-  model: "model",
+  you: "user",
+  loop: "app",
+  model: "assistant",
   tool: "tool",
   session: "session",
   runtime: "runtime",
@@ -28,7 +30,9 @@ export function recorder(status) {
     },
     event(actor, label, note, extra = {}) {
       const copy = Object.fromEntries(Object.entries(bars).map(([key, list]) => [key, list.map((s) => ({ ...s }))]));
-      phases.at(-1).events.push({ actor, label, note, line: null, ...extra, bars: copy, counter: status() });
+      // What the app does between messages is drawn as a grey row.
+      const base = { actor, label, note, line: null, aside: actor === "loop" };
+      phases.at(-1).events.push({ ...base, ...extra, bars: copy, counter: status() });
     },
   };
 }

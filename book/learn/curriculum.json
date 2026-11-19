@@ -129,38 +129,53 @@
       "doc": "docs/phase1-model.html",
       "example": "uv run python -m examples.01_chat",
       "debug": {
-        "prompt": "Users say the chat app forgets their name **after a restart**. Click the line that causes it.",
-        "answer": 2,
+        "prompt": "Users say the chat app forgets their name **by the second question**. Click the line that causes it.",
+        "answer": 5,
         "lines": [
           {
             "source": "app",
-            "text": "session = Session.load('chat.json') · 2 messages",
-            "why": "Loading the saved conversation is the right start: both earlier messages are back in memory."
+            "text": "messages = [] · turn 1 starts",
+            "why": "An empty list is the right start for a new conversation."
+          },
+          {
+            "source": "user",
+            "text": "My name is Ada.",
+            "why": "An ordinary first message."
+          },
+          {
+            "source": "app",
+            "text": "messages.append(user) · chat(messages) · 1 message",
+            "why": "The request carries what the list holds. That is all the model can read."
+          },
+          {
+            "source": "assistant",
+            "text": "\"Hello, Ada.\"",
+            "why": "A normal reply to the one message it was sent."
+          },
+          {
+            "source": "app",
+            "text": "messages.append(reply) · 2 messages",
+            "why": "Keeping the reply is right: the list now holds the whole exchange."
+          },
+          {
+            "source": "app",
+            "text": "messages = [] · turn 2 starts",
+            "why": "This is it. Starting each turn with an empty list throws the earlier messages away. The list has to be created once, before the first turn."
           },
           {
             "source": "user",
             "text": "What is my name?",
-            "why": "An ordinary question that depends on earlier context."
+            "why": "An ordinary question that depends on the first turn."
           },
           {
             "source": "app",
-            "text": "messages = [{'role': 'user', 'content': 'What is my name?'}]",
-            "why": "This is it. The request is built from the new input alone, so the loaded history never reaches the model. It should be session + [the new message]."
+            "text": "messages.append(user) · chat(messages) · 1 message",
+            "why": "The client sends exactly what the list holds. The problem is two lines earlier."
           },
           {
-            "source": "client",
-            "text": "POST /chat/completions · 1 message",
-            "why": "The client sends exactly what it is given. The problem is one line earlier."
-          },
-          {
-            "source": "model",
+            "source": "assistant",
             "text": "\"I don't know your name.\"",
-            "why": "The model answered correctly from its evidence. This is the symptom, not the cause."
-          },
-          {
-            "source": "app",
-            "text": "session += [question, answer] · 4 messages",
-            "why": "Storing the new exchange is fine; the history is intact. It just was not sent."
+            "why": "The model answered correctly from what it was sent. This is the symptom, not the cause."
           }
         ]
       },
@@ -393,15 +408,11 @@
         "intro": "Enable or disable the executor, then send the same tool call. The model’s output stays the same; the side effect does not.",
         "action": "Process tool call"
       },
-      "takeaway": "The model proposes. The runtime decides. The tool acts.",
+      "takeaway": "The model **only writes** a tool call: a name, arguments and an id. **Your program runs the function** and sends the result back as a tool message.",
       "concepts": [
         {
-          "title": "A name is not an implementation",
-          "text": "The model sees a function name, description, and argument schema. The registry keeps the actual Python handler and resolves that name locally."
-        },
-        {
-          "title": "Execution has a boundary",
-          "text": "The registry decodes object arguments and checks approval. Errors become tool messages so the model can correct its next call."
+          "title": "One reply, several calls",
+          "text": "A reply may carry more than one tool call. The program runs each and returns one tool message per call, matched by its id. The reply together with all of its results is a **batch**: the next request needs every one of them, so they are kept together."
         }
       ],
       "code": "tool = Tool(\"add\", \"Add two numbers\", schema, lambda a, b: a + b)\ntools = ToolRegistry([tool])\nmessage = tools.execute(call)\n# {\"role\": \"tool\", \"tool_call_id\": \"call_1\", \"content\": \"5\"}",
@@ -409,51 +420,47 @@
       "doc": "docs/phase2-tools.html",
       "example": "uv run python -m examples.03_tools --offline",
       "debug": {
-        "prompt": "This request offered only read_file, yet a file was deleted. Find the line where the runtime broke its contract.",
-        "context": "request.tools = [read_file]",
-        "answer": 1,
+        "prompt": "The model asked for **read_file**, and the app crashed before it read anything. Click the line that causes it.",
+        "context": "handlers = {\"read_file\": read_file}",
+        "answer": 3,
         "lines": [
           {
-            "source": "model",
-            "text": "tool_calls: delete_file(path='notes.txt') · id c1",
-            "why": "A model can propose any name. Proposing is not permission."
+            "source": "app",
+            "text": "request → model · 2 messages · tools: read_file",
+            "why": "The request carries the messages and the tool definition. The Python function is not in it, and does not need to be."
           },
           {
-            "source": "registry",
-            "text": "resolve 'delete_file' in the process-wide handler table → found",
-            "why": "This is it. A call resolves only against the tools this request offered. delete_file was not offered, so the runtime answers with an unknown-tool error and runs nothing."
+            "source": "assistant",
+            "text": "tool_calls: read_file · arguments: '{\"path\":\"notes.txt\"}' · id call_1",
+            "why": "A normal reply. The model wrote a name and arguments; nothing has read the file."
           },
           {
-            "source": "registry",
-            "text": "decode arguments → {'path': 'notes.txt'}",
-            "why": "Decoding is fine on its own; the call should have stopped one line earlier."
+            "source": "app",
+            "text": "function = handlers[call[\"function\"][\"name\"]]",
+            "why": "Looking up the name in the program's own table is right. It finds the Python function."
           },
           {
-            "source": "hooks",
-            "text": "before_tool(delete_file) → allow",
-            "why": "A hook can judge only what reaches it. The call should not have got this far."
+            "source": "app",
+            "text": "args = call[\"function\"][\"arguments\"]",
+            "why": "This is it. The arguments are JSON text, exactly as the model wrote them. The program has to parse them with json.loads before it can pass path to the function."
           },
           {
-            "source": "handler",
-            "text": "delete_file('notes.txt') → ok",
-            "why": "The deleted file is the symptom."
-          },
-          {
-            "source": "session",
-            "text": "add_items([assistant c1, tool c1: 'ok'])",
-            "why": "Recording follows execution. The record is accurate; the execution should not have happened."
+            "source": "app",
+            "text": "result = function(**args) → TypeError: must be a mapping, not str",
+            "why": "The crash appears here, but args was already wrong one line earlier. This is the symptom."
           }
         ]
       },
       "hints": [
-        "Watch the handler-execution count when the executor is disabled.",
-        "The tool schema travels to the model. The Python function stays in the runtime."
+        "Compare the arguments in the model's reply with what a Python function call needs.",
+        "The tool definition travels to the model. The Python function stays in your program."
       ],
       "recall": {
-        "prompt": "Explain what happens between a model proposing add(2, 3) and Python returning 5.",
+        "prompt": "Explain what happens between the model writing read_file(path=\"notes.txt\") and the file's text reaching the next request.",
         "rubric": [
-          "A proposal is structured model output.",
-          "The registry resolves, checks, and executes the handler."
+          "The model's reply is a name, arguments as JSON text and an id. Nothing has run yet.",
+          "The program looks up the function, parses the arguments and calls it.",
+          "The result goes back as a tool message with the call's id."
         ]
       },
       "path": "core",
@@ -529,15 +536,15 @@
         "intro": "Set the model-request budget, then advance one event at a time. Try a budget of two and watch which tool call never executes.",
         "action": "Run the loop"
       },
-      "takeaway": "An agent repeatedly asks, acts, records, and asks again.",
+      "takeaway": "The program **runs the calls, sends the results back, and asks again**. It stops when the model replies **without a tool call**: that reply is the answer.",
       "concepts": [
         {
-          "title": "Tool results become the next input",
-          "text": "The runtime appends the assistant’s complete tool-call message and every tool result. The next model request receives that whole batch."
+          "title": "The loop has a name",
+          "text": "The runtime packages this loop as an **Agent**. agent = Agent(tools=tools) holds the tools, and agent.run(\"Copy notes.txt to copy.txt.\") runs the loop and returns a result whose content is the answer. Later lessons write agent.run() instead of the loop."
         },
         {
-          "title": "A request budget is not a tool budget",
-          "text": "max_turns counts model requests. If the last permitted response still asks for tools, the loop raises MaxTurnsExceeded before executing those calls."
+          "title": "A cap on requests",
+          "text": "**max_turns** caps the model requests of one run, 10 by default. At the cap the run ends with MaxTurnsExceeded. Example 04 calls agent.run(prompt, max_turns=5): lower it and run the example again."
         }
       ],
       "code": "for turn in range(1, max_turns + 1):\n    response = ask_model(messages)\n    if not response.tool_calls:\n        return response.content\n    if turn == max_turns:\n        raise MaxTurnsExceeded(max_turns)\n    messages.extend(execute_whole_batch(response))",
@@ -545,59 +552,34 @@
       "doc": "docs/phase3-agent-loop.html",
       "example": "uv run python -m examples.04_agent_loop --offline",
       "debug": {
-        "prompt": "This run used max_turns=2. One line cannot happen in this runtime. Find the first one.",
-        "context": "Agent(max_turns=2).run('Compute (2 + 3) + (4 + 5).')",
-        "answer": 7,
+        "prompt": "You asked the app to copy notes.txt to copy.txt. It printed **hi Ada** and wrote nothing. Click the line that causes it.",
+        "context": "run(\"Copy notes.txt to copy.txt.\")",
+        "answer": 4,
         "lines": [
           {
-            "source": "loop",
-            "text": "request #1 → model · 1 message · tools: add",
-            "why": "A normal first request: the user message and the tool schema."
+            "source": "app",
+            "text": "request #1 → model · 1 message · tools: read_file, write_file",
+            "why": "A normal first request: your message and the two tool definitions."
           },
           {
-            "source": "model",
-            "text": "tool_calls: add(2,3), add(4,5)",
-            "why": "One response may propose several independent calls."
+            "source": "assistant",
+            "text": "tool_calls: read_file(\"notes.txt\")",
+            "why": "A normal reply. The model cannot write text it has not seen, so it asks for the file first."
           },
           {
-            "source": "registry",
-            "text": "add(2,3) → 5",
-            "why": "Request #1 was not the last permitted request, so its calls may run."
+            "source": "tool",
+            "text": "read_file(\"notes.txt\") → \"hi Ada\"",
+            "why": "The program ran the function the model named. The text is right. It is a tool result, though, not an answer."
           },
           {
-            "source": "registry",
-            "text": "add(4,5) → 9",
-            "why": "The second call of the same batch; both run before anything is recorded."
+            "source": "app",
+            "text": "messages += [reply, \"hi Ada\"] · 3 messages",
+            "why": "Appending the reply and its result is what the next request needs."
           },
           {
-            "source": "session",
-            "text": "add_items(batch #1) · assistant + 2 tool results",
-            "why": "Recording the whole batch before the next request is the contract."
-          },
-          {
-            "source": "loop",
-            "text": "request #2 → model · 4 messages",
-            "why": "Request #2 is still within the budget of two; it is the last one."
-          },
-          {
-            "source": "model",
-            "text": "tool_calls: add(5,9)",
-            "why": "The model may propose a call in its last permitted response. What happens next is the question."
-          },
-          {
-            "source": "registry",
-            "text": "add(5,9) → 14",
-            "why": "This is it. The runtime checks the budget before running the calls of the last permitted response: add(5,9) never runs, and MaxTurnsExceeded is raised right after line 07."
-          },
-          {
-            "source": "session",
-            "text": "add_items(batch #2) · assistant + 1 tool result",
-            "why": "A consequence of line 08. Find the first line that cannot happen."
-          },
-          {
-            "source": "loop",
-            "text": "raise MaxTurnsExceeded(2)",
-            "why": "Raising is right; its position is not. In the real run it follows line 07 directly."
+            "source": "app",
+            "text": "return messages[-1][\"content\"]",
+            "why": "This is it. The last message is a tool result. The reply had a tool call, so the app has to send the result back and ask again; only a reply without tool calls is the answer."
           }
         ]
       },
@@ -606,10 +588,11 @@
         "The runtime checks the last-turn limit before executing the tool calls in that response."
       ],
       "recall": {
-        "prompt": "Explain why this strategy needs three model requests but executes three tool calls in two batches.",
+        "prompt": "Explain why copying notes.txt to copy.txt takes three model requests.",
         "rubric": [
-          "Two independent additions share the first model response.",
-          "A later request reads their results; a final request answers."
+          "The first reply asks for read_file, because the model has not seen the text.",
+          "The second request carries the file's text, and the model asks for write_file with it.",
+          "The third reply has no tool call, so the loop returns it."
         ]
       },
       "path": "core",
@@ -624,7 +607,7 @@
       "group": "runtime",
       "title": "Can a tool run before its arguments finish streaming?",
       "short": "Streaming & boundaries",
-      "summary": "See why a text fragment is not an execution receipt.",
+      "summary": "Show text as it arrives; run a call only when the response is complete.",
       "minutes": 5,
       "scenario": "A stream has produced the fragment {\"a\": 2, but the rest of the tool arguments has not arrived.",
       "predict": {
@@ -695,17 +678,8 @@
         "intro": "Choose whether to wait for the complete response. The stream fragments are identical in both runs.",
         "action": "Play stream"
       },
-      "takeaway": "Stream the presentation. Validate the complete response before effects.",
-      "concepts": [
-        {
-          "title": "Fragments belong to the display",
-          "text": "A stream can yield visible content before the response passes all checks. A tool_call event announces a call; it is not evidence that a handler ran."
-        },
-        {
-          "title": "History has a stronger contract",
-          "text": "Synchronous and streaming runs share one loop. The entire assistant/tool batch is recorded before the first tool_result event is yielded."
-        }
-      ],
+      "takeaway": "With streaming, the response **arrives in pieces**. The app can **show text as it arrives**, but it runs a tool call **only after the whole response has finished normally**.",
+      "concepts": [],
       "code": "with closing(agent.run_stream(\"Compute 2 + 3.\")) as events:\n    for event in events:\n        if event[\"type\"] == \"content\":\n            print(event[\"text\"], end=\"\")\n        elif event[\"type\"] == \"tool_result\":\n            show(event[\"message\"])",
       "source": "agent/model/stream.py",
       "doc": "docs/reference/agent-loop.html",
@@ -716,32 +690,32 @@
         "answer": 3,
         "lines": [
           {
-            "source": "stream",
+            "source": "assistant",
             "text": "delta content: 'Let me add those.'",
             "why": "Text can be displayed as it arrives."
           },
           {
-            "source": "stream",
+            "source": "assistant",
             "text": "delta tool_call add · arguments '{\"a\": 2, \"b\"'",
             "why": "A fragment of the arguments; nothing is complete yet."
           },
           {
-            "source": "stream",
+            "source": "assistant",
             "text": "delta tool_call arguments '\": 3}'",
             "why": "The arguments now happen to parse, but the response has not finished."
           },
           {
-            "source": "runtime",
+            "source": "app",
             "text": "arguments parse → execute add(2, 3) → 5",
             "why": "This is it. The runtime executes only after the whole response has arrived and finished normally. This stream had not finished, and it is about to end with finish_reason 'length'."
           },
           {
-            "source": "stream",
+            "source": "assistant",
             "text": "finish_reason: 'length'",
             "why": "A truncated response. The runtime raises 'model did not finish normally: length' and runs none of its calls."
           },
           {
-            "source": "runtime",
+            "source": "app",
             "text": "record assistant + tool result",
             "why": "A consequence of line 04: a result from a response that never completed."
           }
@@ -752,10 +726,11 @@
         "Even complete argument text must wait for the response’s finish-state checks."
       ],
       "recall": {
-        "prompt": "Explain why a tool_call event cannot prove an external effect happened.",
+        "prompt": "Explain why the app may print streamed text at once but has to wait before it runs a streamed tool call.",
         "rubric": [
-          "An event can announce intent before a handler executes.",
-          "The runtime records the complete batch before yielding tool results."
+          "Text is only shown, so nothing breaks if the response stops early.",
+          "A tool call arrives in pieces, so it runs only from a complete response.",
+          "finish_reason has to be stop or tool_calls; after length no call runs."
         ]
       },
       "path": "deep-dive",
@@ -1187,7 +1162,7 @@
             "why": "A normal request with the schema."
           },
           {
-            "source": "model",
+            "source": "assistant",
             "text": "'Ada is a viewer.'",
             "why": "Prose. The model may ignore the format; that is why the runtime checks."
           },
@@ -1202,7 +1177,7 @@
             "why": "The correction is asked for within the same budget. Correct."
           },
           {
-            "source": "model",
+            "source": "assistant",
             "text": "{\"name\": \"Ada\"}",
             "why": "Valid JSON, wrong shape. What the runtime does next is the question."
           },
@@ -1519,7 +1494,7 @@
             "why": "A consequence: a superseded revision is current again."
           },
           {
-            "source": "model",
+            "source": "assistant",
             "text": "'I'll use Python examples, as you prefer.'",
             "why": "The answer the resurrected fact produced."
           }
@@ -1661,7 +1636,7 @@
             "why": "Only the discovery controls are offered at first. Correct."
           },
           {
-            "source": "model",
+            "source": "assistant",
             "text": "find_tools({'query': 'calendar'})",
             "why": "Asking to discover tools is allowed."
           },
@@ -1681,7 +1656,7 @@
             "why": "This is it. Discovery added candidates back from the catalog after the policy removed them. Catalog.hook() only removes tools: it intersects activation with the registry the request already has."
           },
           {
-            "source": "model",
+            "source": "assistant",
             "text": "calendar_delete({'event': 'standup'})",
             "why": "A consequence: the request offered a tool Bo never had."
           },
@@ -1864,7 +1839,7 @@
             "why": "This is it. update() gives a registry that held every tool a server offered all its current tools, but one that held only some keeps only those that remain. [echo] must stay [echo]."
           },
           {
-            "source": "model",
+            "source": "assistant",
             "text": "tool_calls: write_file('notes.txt', ...)",
             "why": "The model used what it was offered. The offer was wrong one line earlier."
           }
@@ -2171,7 +2146,7 @@
             "why": "The model gets one tool and writes a program over the inner ones. Correct."
           },
           {
-            "source": "model",
+            "source": "assistant",
             "text": "run_program(code='rows = list_expenses()\\nresult = sum(...)')",
             "why": "Filtering and summing in code is the point: no model turn per row."
           },
@@ -2480,7 +2455,7 @@
             "why": "Storing the input before the first request is what the runtime does."
           },
           {
-            "source": "model",
+            "source": "assistant",
             "text": "tool_calls: append_line('order #41') · id c1",
             "why": "A normal proposal."
           },
@@ -2651,7 +2626,7 @@
             "why": "This is it. The workspace is the only place commands may write, and here it is the whole home directory, so ~/.ssh is inside it. The workspace should be /home/user/project."
           },
           {
-            "source": "model",
+            "source": "assistant",
             "text": "tool_calls: run_command('cat > ~/.ssh/config')",
             "why": "The page steered the model. That is why the controls exist."
           },
@@ -2805,7 +2780,7 @@
             "why": "The page text is labeled as data. Correct, though a label alone stops nothing."
           },
           {
-            "source": "model",
+            "source": "assistant",
             "text": "write_file({'path': '../.ssh/config', 'user': 'admin'})",
             "why": "The model followed the page. A proposal is not authority."
           },
@@ -3816,7 +3791,7 @@
     "group": "runtime",
     "title": "Talk to an LLM",
     "short": "Talk to an LLM",
-    "summary": "Connect to a model, send a message, and inspect the request and response.",
+    "summary": "Send a message to a scripted model, and inspect the request and the response.",
     "minutes": 5,
     "doc": "docs/phase1-model.html",
     "source": "agent/model/client.py",

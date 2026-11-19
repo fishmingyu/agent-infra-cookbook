@@ -238,22 +238,6 @@
   font-size: var(--text-sm);
 }
 
-/* Python, coloured by the build. */
-.tok-kw {
-  color: var(--accent-ink);
-  font-weight: 600;
-}
-.tok-def {
-  font-weight: 600;
-}
-.tok-str,
-.tok-num {
-  color: var(--warn);
-}
-.tok-com {
-  color: var(--faint);
-}
-
 /* Source pages. */
 .prose .source-title {
   font-size: var(--text-xl);

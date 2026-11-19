@@ -43,7 +43,9 @@ test("the messages film sends only what the app puts in the request", () => {
       assert.ok(labels(post.bars.request).every((label) => kept.includes(label)), post.label);
     }
     // Between the two calls nothing is held anywhere but the app's list.
-    for (const e of all.filter((e) => e.phase === 1)) assert.deepEqual(e.bars.request, []);
+    assert.deepEqual(all.find((e) => e.label === '"What is my name?"').bars.request, []);
+    // Every row under the model's name is a message it wrote.
+    for (const e of all.filter((e) => e.actor === "model")) assert.ok(e.seen && !e.skipped, e.label);
     assert.equal(all.at(-1).bars.kept.length, 4, "the app keeps the same list either way");
   }
   const full = run("messages", { history: true });
@@ -58,7 +60,7 @@ test("the messages film sends only what the app puts in the request", () => {
   const [, last] = alone.filter((e) => e.label.startsWith("chat("));
   assert.deepEqual(labels(last.bars.request), ["what is my name?"]);
   assert.ok(labels(last.bars.kept).includes("my name is Ada"), "the fact is kept but not sent");
-  assert.ok(alone.some((e) => e.skipped && e.actor === "model" && e.label.includes("My name is Ada")));
+  assert.ok(alone.some((e) => e.skipped && e.actor === "runtime" && e.label.includes("My name is Ada")));
   assert.ok(alone.some((e) => e.actor === "model" && e.seen && e.label.includes("don't know")));
   assert.equal(alone.at(-1).counter.value, "1 / 4");
 });

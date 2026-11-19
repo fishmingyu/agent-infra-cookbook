@@ -25,13 +25,13 @@ standalone Python examples do not assemble or run that complete application.
 
 The interactive learning page is the book's entry point. It offers two routes:
 
-- **Core route:** 14 lessons (one live introduction and 13 questions), about 97 minutes of estimated activity. Start
+- **Core route:** 14 lessons (one introduction and 13 questions), about 97 minutes of estimated activity. Start
   here to understand a single-agent system with explicit context, verified work,
   controlled effects and outcome checks.
 - **Full course:** all 25 lessons, including 11 optional deep dives into
   streaming, knowledge retrieval, discovery, scheduling, recovery and collaboration.
 
-Both start with **Talk to an LLM**, an introduction for composing and inspecting a live request.
+Both start with **Talk to an LLM**, an introduction for composing a request to a scripted model and inspecting it.
 Clicking Send with valid input completes the introduction as soon as the request
 starts. It counts once toward both route progress totals; learners may still skip
 ahead without completing it. The first
@@ -71,7 +71,7 @@ not measured completion times.
 ## Find the implementation
 
 Question numbers follow teaching order. A question taught in parts keeps one
-number and gives each part a letter: 02a and 02b are the two parts of Messages,
+number and gives each part a letter: 02-a and 02-b are the two parts of Messages,
 and each is a lesson of its own in the route totals. **Phase numbers follow implementation
 order** and remain stable in filenames, examples and existing links. A phase can
 support more than one question: Phase 4 covers both context compaction and
@@ -84,8 +84,8 @@ appear once; this table links each learning question to its owning guide.
 | Question | Route | Implementation guide |
 | --- | --- | --- |
 | 01. Talk to an LLM | Introduction | [Phase 1 · Model requests](phase1-model.md) |
-| 02a. Does the model remember your name? | Core | [Phase 1 · Model requests](phase1-model.md) |
-| 02b. System prompt | Core | [Phase 3 · Agent loop](phase3-agent-loop.md) |
+| 02-a. Does the model remember your name? | Core | [Phase 1 · Model requests](phase1-model.md) |
+| 02-b. System prompt | Core | [Phase 3 · Agent loop](phase3-agent-loop.md) |
 | 03. Who actually executes a tool call? | Core | [Phase 2 · Tool execution](phase2-tools.md) |
 | 04. Why isn’t one model request enough? | Core | [Phase 3 · Agent loop](phase3-agent-loop.md) |
 | 05. Can a tool run before its arguments finish streaming? | Deep dive | [API reference · Streaming events](reference/agent-loop.md) |

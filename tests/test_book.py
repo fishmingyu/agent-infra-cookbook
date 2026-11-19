@@ -59,8 +59,8 @@ def test_markdown_renders_the_subset_the_docs_use():
             "<li><p>Second item</p><p>A second paragraph.</p></li></ol>") in doc.html
     assert '<li class="task"><input type="checkbox" disabled checked> Done</li>' in doc.html
     assert '<li class="task"><input type="checkbox" disabled> Open</li>' in doc.html
-    assert '<span class="tok-kw">def</span> <span class="tok-def">f</span>():  <span class="tok-com"># note</span>' \
-        in doc.html
+    assert ('<span class="syntax-keyword">def</span> <span class="syntax-def">f</span>():  '
+            '<span class="syntax-comment"># note</span>') in doc.html
     assert [h.text for h, _ in doc.sections] == ["Title with code", "Title with code"]
     assert "A second paragraph." in doc.sections[1][1] and "return" not in doc.sections[1][1]
 
@@ -76,8 +76,17 @@ def test_images_render_with_escaped_targets_and_plain_accessible_labels():
 def test_python_highlighting_keeps_the_code_and_falls_back_to_plain_text():
     for code in ('x = f"{y}"  # done', "a < b", 'class A:\n    """Doc."""\n'):
         assert book_markdown.plain(book_markdown.highlight_python(code)) == code
-    assert '<span class="tok-str">' in book_markdown.highlight_python('x = f"{y}"')
+    assert '<span class="syntax-string">' in book_markdown.highlight_python('x = f"{y}"')
     assert book_markdown.highlight_python("call(1,\n") == "call(1,\n"  # an unfinished call does not tokenize
+
+
+def test_json_highlighting_tells_keys_from_strings_and_keeps_the_text():
+    code = '{"name": "add", "n": 2, "ok": true, "note": "a < \\"b\\""}'
+    marked = book_markdown.highlight_json(code)
+    assert book_markdown.plain(marked) == code
+    assert '<span class="syntax-key">"name"</span>: <span class="syntax-string">"add"</span>' in marked
+    assert '<span class="syntax-number">2</span>' in marked and '<span class="syntax-number">true</span>' in marked
+    assert '<span class="syntax-number">2</span>' in book_markdown.render("```json\n[2]\n```").html
 
 
 def test_the_book_builds_with_the_standard_library_and_every_local_link_resolves(tmp_path):
@@ -100,7 +109,7 @@ def test_the_book_builds_with_the_standard_library_and_every_local_link_resolves
         (ROOT / "docs" / "assets" / "child-tree.svg").read_bytes()
     assert (out / "source" / "book" / "learn" / "child-tree.html.html").is_file()
     source = (out / "source" / "agent" / "loop.py.html").read_text()
-    assert 'id="L1"' in source and '<span class="tok-kw">import</span>' in source
+    assert 'id="L1"' in source and '<span class="syntax-keyword">import</span>' in source
     # A chapter opens a standalone experiment; the source appendix keeps its HTML.
     assert 'href="../learn/decision-calibration.html"' in (out / "docs" / "phase17-decisions.html").read_text()
     assert (out / "source" / "book" / "learn" / "decision-calibration.html.html").exists()
@@ -167,7 +176,7 @@ def test_learning_routes_and_reference_navigation_cover_the_reorganized_course()
     pages = [course['introduction'], *course['lessons']]
     assert [page['id'] for page in pages[:2]] == ['request', 'messages']
     numbers = build_book.lesson_numbers(pages)
-    assert [numbers[page['id']] for page in pages[:4]] == ['01', '02a', '02b', '03']
+    assert [numbers[page['id']] for page in pages[:4]] == ['01', '02-a', '02-b', '03']
     assert numbers[pages[-1]['id']] == f"{sum('parent' not in page for page in pages):02}"
     for position, lesson in enumerate(pages):
         assert f"| {numbers[lesson['id']]}. {lesson['title']} |" in guide

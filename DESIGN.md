@@ -126,9 +126,14 @@ Each colour has one job, so a reader can learn the page's meaning once.
 | Caution | `warn`, `warn-pale` | Hints and unresolved notes. Also systems outside the process in a figure. |
 | Failure | `danger`, `danger-pale` | Refused, failed, wrong. |
 | Data | `series-1`..`series-3` | Marks in a chart with a label beside them. Dark text sits on them in both themes. |
-| Actors | `actor-*`, `actor-*-fill` | Who did each thing in a film: you, the loop or runtime, the model, a tool, the session, an error. Used only in films. |
+| Actors | `actor-*`, `actor-*-fill` | Who did each thing in a film: you, the app's loop or the runtime, the model, a tool, the session, an error. You and the model are shown by the role of their messages, `user` and `assistant`. Used only in films. |
+| Code | `accent-ink`, `ok`, `warn`, `faint` | Inside code only: a key or keyword, a string, a number or literal, a comment. A keyword and a defined name are also semibold. |
 
 `hover` is a neutral wash in `tokens.css`, so a pointer over something never reads as selected.
+
+Code is coloured by one rule wherever the book shows it: a lesson's sketch, a film's code panel, a request or
+response body, and the reference's Python and JSON. `highlight.mjs` marks it in the browser and `book_markdown.py`
+in the build, with the same `syntax-*` classes; `styles.css` holds their colours once.
 
 ## Typography
 
@@ -142,10 +147,10 @@ weight never signals state.
 A fixed header and sidebar, then one column. Running text stops at `--measure` (66ch, about 75 characters); figures and
 code may use the full width. Nothing that a reader moves between should change the box it sits in.
 
-The live **Talk to an LLM** introduction is the first item in the course directory,
+The **Talk to an LLM** introduction is the first item in the course directory,
 inside the existing course shell. Its form leads with message input and request
-options; Input and its User message label share one line above a compact, resizable
-textarea. Each configuration entry has a help control showing its short explanation on
+options; Input and its User message label share one line above the list of preset
+messages. Each configuration entry has a help control showing its short explanation on
 hover, keyboard focus or tap, connected with `aria-describedby`. Response metrics
 and view tabs have hover descriptions. The response leads the inspector, with
 Send in its header. Request, Answer, Raw response and Events share one tabbed
@@ -158,7 +163,7 @@ row stays pinned to its bottom edge. The active output fills the right column,
 and longer content scrolls both columns together.
 Both column headers and the view tabs stay visible while scrolling. Reasoning
 remains available in Raw response.
-Provider, model and credentials sit in a collapsed connection section.
+A scripted model answers, and a line under the measurements says so.
 The request and response inspector remains beside the form on wide screens and
 follows it on narrow screens. It has no separate top-level navigation tab.
 
@@ -209,7 +214,8 @@ under a question's title, and a lesson that has one is a single page: the film, 
 - **One fixed box.** The player has one height per film, so playing, stepping, changing a setting or clicking an event
   never moves the page. The log scrolls inside it; on a phone the log and the panel each keep a fixed height.
 - **Dense rows.** Each event is one row: an actor tag, what happened in monospace, its size, and an eye when the reader
-  of the real program would see it. Rows group under short phase titles.
+  of the real program would see it. A step the app's own code takes between messages is a grey row tagged `app`. Rows
+  group under short phase titles.
 - **State you can see.** A bar shows what the run holds after the current event: the history the next request carries,
   or a request filling its window. Something not yet recorded is hatched in its actor's colour. A bar drawn past its
   window marks the excess in `danger`.
@@ -221,8 +227,9 @@ under a question's title, and a lesson that has one is a single page: the film, 
 - **Motion.** A new row fades in and a bar part grows or shrinks to its new width. A replaced bar label fades in
   at the same position. Nothing animates with reduced motion.
 
-- **Room for text.** A row's tag fits eight characters and its label should stay near 45, so it fits one line beside
-  the tag; the panel shows the label on one line and reserves three lines for the note. The counter's detail stays
+- **Room for text.** A tag a film sets fits eight characters, in a column as wide as `assistant`, and a label should
+  stay near 45, so it fits one line beside the tag; a label that carries two things, such as a reply's text and its tool calls,
+  puts each on its own line. The panel shows each line of the label on one line and reserves three lines for the note. The counter's detail stays
   on one line. `tests/book_films.test.mjs` holds these limits for every film.
 
 Each question's film is `book/learn/film-<id>.mjs`, written with `film-kit.mjs` and checked against the runtime's
@@ -237,8 +244,12 @@ Tools uses a four-stage walkthrough: define the tool, send the request, receive 
 Its paired panes separate Python handlers from descriptions and messages. It keeps Lab Sans and Lab Mono;
 matching tool names, paths and call ids share a highlight. The walkthrough uses scripted data.
 
-All films use ink-coloured code, green strings, blue Python keywords and muted
-comments from the existing tokens. Source links use secondary colour, and the
+Streaming plays the scripted model's reply in the first lesson's response panel instead of a film: the answer
+assembled so far on the left, the raw lines and the stream events on the right. A switch turns the stream off,
+and the same response then arrives whole. It sends nothing, and says so under the panel.
+
+A film's code is coloured by the book's one rule for code, described under
+"Colors". Source links use secondary colour, and the
 key-point label uses ink. Every film separates its key point with a thin rule.
 Fonts, type sizes and line heights use the shared player styles.
 

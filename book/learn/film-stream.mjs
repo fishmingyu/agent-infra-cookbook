@@ -32,7 +32,7 @@ function streamFilm({ end = "tool_calls" } = {}) {
   };
 
   f.phase("Text streams", "Content is yielded the moment it arrives, so the app can print it. Printed text is not yet a recorded reply.");
-  history.push(f.segment("you", "you", 1));
+  history.push(f.segment("you", "user", 1));
   f.event("you", '"Compute 2 + 3."', "run_stream stores your message in the session before the first request.", { size: "+1 msg", seen: true });
   f.event("loop", "request #1 · chat_stream(…, stream=True)", "The body asks for a stream, with usage in the last chunk. Each line is read the moment it arrives.", {
     line: 0,
