@@ -16,8 +16,7 @@ starts a user turn, changes current tool authority or replays source tool calls.
 
 ![Independent branch histories and an explicitly adopted handoff](../assets/branch-context.svg)
 
-[Open the interactive branch replay](../../book/learn/branch-context.html), or
-[save the full-size principle diagram](../assets/branch-context.svg).
+[Save the full-size principle diagram](../assets/branch-context.svg).
 
 ## Contracts to preserve
 

@@ -49,14 +49,8 @@ it uses the public runtime, registry and hook interfaces and adds no runtime dep
 
 ## What if the owner disappears?
 
-The Agent Lab home page links a new experiment: **The lease expired. Did the
-worker stop?** Predict whether expiry proves process death, then move a shared
-timeline through admission, expiry, recovery, reassignment and publication.
-Keep the old worker alive and inspect the ownership fence. Toggle replay safety
-to see the task remain uncertain; reject the new candidate to keep its dependent
-comparison blocked. The diagram exports as a standalone SVG.
-
-The Python example exercises the corresponding durable boundaries:
+A lease expired. Did the worker stop? Expiry does not prove process death. The
+Python example exercises admission, expiry, recovery and publication:
 
 ```bash
 uv run python -m examples.27_swarm_scheduling
@@ -89,12 +83,6 @@ renewal, trusted reconciliation, cancellation and clocks. The host still owns
 dispatch and process cleanup; a task board is not an inbox or a model scheduler.
 
 ## A ready task is not a running child
-
-Try the [dispatch and recovery lab](../book/learn/swarm-dispatch.html) before
-reading the mechanism. Choose how to recover a saved answer or publication,
-pause for an exact-call approval, and compare Board readiness with occupied
-worker capacity. The source-request counter is separate from the dependent
-comparison's requests; billing usage stays unmeasured.
 
 Predict what survives if the host stops after claiming a task but before
 creating its child. The [persistent dispatch bridge](reference/swarm-dispatch.md)

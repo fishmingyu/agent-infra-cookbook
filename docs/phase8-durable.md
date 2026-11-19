@@ -96,7 +96,7 @@ valid final answer, with steering priority. A typed history receipt confirms
 each selection. Failed saves and save-before-ack restarts cannot silently drop
 or duplicate delivery. The full current tool batch always commits first.
 
-Try the [input experiment](../book/learn/interactive-inputs.html), then run:
+Run:
 
 ```bash
 uv run python -m examples.38_interactive_inputs
@@ -122,7 +122,7 @@ separate child admission; exact receipts close the delivery gap. Cancellation
 fences descendant admission and invocation authority, retaining held capacity
 until the host stops and reconciles the old owners.
 
-Try [the ownership experiment](../book/learn/child-tree.html) or run:
+Run:
 
 ```bash
 uv run python -m examples.39_child_tree
@@ -267,11 +267,6 @@ settles an unknown token reservation nor repeats an unsafe missing tool result.
 The control reference distinguishes logical turns, current Run metrics and
 physical model attempts, and describes the version-two model store.
 
-Use the [recovery experiment](../book/learn/context-recovery.html) to trace the
-same failure across the model/control transaction and the separate response,
-history and accounting stores. Then change the current request or provider
-window and predict why restoration holds without a fresh dispatch.
-
 ## Can a background summary outlive its Future?
 
 [Durable summary jobs](reference/compaction-jobs.md) freeze source identity,
@@ -293,14 +288,6 @@ Run `uv run python -m examples.45_automatic_summaries` to let the actual thresho
 admit and collect a job while foreground work continues. With model control,
 version-two checkpoints retain the source-bound handle and original turn budget;
 they never replace a prepared generation or unfinished tool batch with a summary.
-The [automatic summary experiment](../book/learn/automatic-summaries.html)
-lets you predict six conditions, then inspect 52 actual Agent/control/job
-boundaries, including a lost foreground checkpoint and the atomic unhelpful
-decision. Its exportable figure separates the foreground and summary owners.
-
-Use the [background summary experiment](../book/learn/compaction-jobs.html) to
-predict the continuation, then inspect its source/job/model owners. Its 40
-records come from actual public offline journals and real SQLite failures.
 
 On a cold host, `CompactionJobs.jobs()` discovers checked admissions and their
 current or terminal progress without dispatching any ready job. Select the
@@ -327,8 +314,6 @@ uv run python -m examples.43_phase_scheduler
 This example loses a sleeping checkpoint after its child answer commits. Recovery
 revisits the phase but reuses that accepted child result, so physical model
 dispatches remain two. The injected clock later makes the finish phases eligible.
-Open the [scheduler experiment](../book/learn/phase-scheduler.html) to inspect
-eight conditions, actual worker liveness and the separate task/receipt stores.
 
 ## Can the parent wait without holding the last worker?
 
@@ -348,6 +333,4 @@ The `ChildTask` bridge retains their original identities across phase recovery;
 it cannot activate a newer follow-up or grant a model retry. A cancelled task
 still needs its invocation-end receipt, and a decided parent result is held
 until owned work settles. Eight actual process-exit boundaries exercise these
-contracts. Open the [dependency experiment](../book/learn/dependency-waits.html)
-to inspect six conditions and 47 records, with exportable owner/wait/capacity
-figures. Full mixed-journal ownership-graph restoration remains separate work.
+contracts. Full mixed-journal ownership-graph restoration remains separate work.

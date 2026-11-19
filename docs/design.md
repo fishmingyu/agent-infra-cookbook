@@ -11,22 +11,9 @@ keeps its implementation available to read.
 
 The [interactive learning path](learning-design.md) is a browser presentation
 outside `agent/`. Its deterministic experiments illustrate these contracts;
-they do not execute Python tools or provide evidence about a live model. The
-reference book and linked source remain available beside each question. See
+they do not execute Python tools or provide evidence about a live model. Each
+question links to its chapter and its source on GitHub. See
 the [book reference](reference/learning-book.md) for packaging and local state.
-
-The [decision probability lab](../book/learn/decision-calibration.html) keeps
-policy selection, labeled evaluation and tool authority separate. Its authored
-fixture drives live threshold/margin gates and diagnostic SVG plots; public
-Python `ChoicePolicy`, `evaluate_choices`, native encoders and parsers pin the
-browser calculations. Protocol selection changes serialization, not simulated
-model quality. Missing denominators remain unmeasured.
-
-The [dispatch replay](../book/learn/swarm-dispatch.html) keeps presentation out
-of the runtime: a generator invokes public Board, Swarm and ChildJournal APIs
-with authored local replies and normalizes the committed checkpoints. The
-browser selects validated edges and no-change probes; it grants no tool
-authority, executes no model call and invents no billing usage.
 
 ## Layers and ownership
 

@@ -6,6 +6,7 @@ import {
   lessonNumber,
   migrateProgress,
   nextLesson,
+  onGitHub,
   pathLessons,
   pathProgress,
   resumeLesson,
@@ -168,9 +169,6 @@ function state(id) {
   return states.get(id);
 }
 
-function linkSource(path) {
-  return `source/${path}.html`;
-}
 
 function readRoute() {
   const match = location.hash.match(/^#\/lesson\/([a-z-]+)(?:\/(\d))?$/);
@@ -216,10 +214,6 @@ function header() {
       ><img class="brand-mark" src="learn/mark.svg" alt="" width="30" height="30" />
       <span>The Agent Lab<span class="brand-sub">Agent Infra Cookbook</span></span></a
     >
-    <nav class="top-nav" aria-label="Main navigation">
-      <a href="#/" class="top-link active">Learn by doing</a>
-      <a href="reference.html" class="top-link">Reference</a>
-    </nav>
     <div class="top-actions">
       <button class="search-button" data-action="search" aria-label="Search the course">
         ${icon("search")}<span>Find a question</span><kbd>/</kbd>
@@ -321,30 +315,12 @@ function sidebar() {
         <span>* Optional</span><button data-action="reset-progress">Reset</button>
       </div>
       <p class="progress-note" ${storageAvailable ? "hidden" : ""}>Progress is kept for this visit only</p>
-      <a class="sidebar-source" href="https://github.com/fishmingyu/agent-infra-cookbook"
+      <a class="sidebar-source" href="${onGitHub()}"
         >Explore the source ${icon("external")}</a
       >
     </div>
   </aside>`;
 }
-
-// Standalone pages in book/learn, each testing one runtime contract: [page, lab, question].
-const EXPERIMENTS = [
-  ["shared-budget", "Shared budget", "Can two workers spend the same tokens?"],
-  ["decision-calibration", "Probability", "Can a stricter router make more mistakes?"],
-  ["branch-context", "Branches", "Which history changes when a saved handoff arrives late?"],
-  ["interactive-inputs", "Input", "When can a new instruction take effect?"],
-  ["swarm-dispatch", "Dispatch", "The artifact survived. Must the model run again?"],
-  ["swarm-recovery", "Ownership", "Can a replaced worker still publish?"],
-  ["child-tree", "Descendants", "Who still owns the child after restart?"],
-  ["response-records", "Responses", "Which model output survived the failed save?"],
-  ["model-steps", "Model steps", "Where does a cold workflow resume?"],
-  ["context-recovery", "Context", "Which decision survived restart?"],
-  ["phase-scheduler", "Scheduler", "Who owns the phase after restart?"],
-  ["compaction-jobs", "Summaries", "The source committed. Why is the job still running?"],
-  ["automatic-summaries", "Automatic summaries", "Keep answering. What must survive?"],
-  ["dependency-waits", "Dependencies", "Two children. One worker. Now what?"],
-];
 
 function home() {
   const { completed, total } = pathProgress(coursePages(), progress);
@@ -398,7 +374,7 @@ function home() {
           .join("")}
       </ol>
       <p class="project-line">
-        <a href="docs/learning-path.html">Routes and reference map ${icon("arrow")}</a>
+        <a href="${onGitHub("docs/learning-path.md")}" rel="noopener">Routes and reference map ${icon("external")}</a>
       </p>
     </section>
     <section class="path-section" aria-labelledby="path-title">
@@ -457,20 +433,8 @@ function home() {
         )
         .join("")}
     </section>
-    <section class="labs-section" aria-labelledby="labs-title">
-      <h2 id="labs-title">Deep dive labs</h2>
-      <p class="labs-note">Each lab is a page of its own that tests one contract of the runtime, for after the learning path.</p>
-      <ul class="lab-list">
-        ${EXPERIMENTS.map(
-          ([page, name, question]) =>
-            html`<li>
-              <a href="learn/${page}.html"><strong>${name}</strong><span>${question}</span></a>
-            </li>`,
-        ).join("")}
-      </ul>
-    </section>
     <footer class="page-footer">
-      <span>Agent Infra Cookbook</span><a href="reference.html">The complete reference ${icon("arrow")}</a>
+      <span>Agent Infra Cookbook</span>
     </footer>
   </main>`;
 }
@@ -521,12 +485,12 @@ function goDeeper(lesson) {
       <h2 id="lesson-more-title">Go deeper</h2>
       <div class="more-grid">
         <div>
-          <h3>In this book</h3>
+          <h3>In the repository</h3>
           <ul class="more-list">
-            ${moreEntry(lesson.doc, lesson.referenceLabel.split(" · ").slice(1).join(" · "), "The full chapter")}
-            ${moreEntry(linkSource(lesson.source), lesson.source, "The code behind this lesson")}
+            ${moreEntry(onGitHub(lesson.doc), lesson.referenceLabel.split(" · ").slice(1).join(" · "), "The full chapter")}
+            ${moreEntry(onGitHub(lesson.source), lesson.source, "The code behind this lesson")}
             ${moreEntry(
-              linkSource(example),
+              onGitHub(example),
               example,
               `<code>${escape(lesson.example)}</code>${["request", "messages"].includes(lesson.id) ? " · needs an API key" : ""}`,
             )}
@@ -627,7 +591,7 @@ function lessonPage(lesson) {
                   ><button class="text-button" data-action="copy-code">Copy</button>
                 </div>
                 <pre><code>${highlightPython(lesson.code)}</code></pre>
-                <a href="${linkSource(lesson.source)}" class="code-source"
+                <a href="${onGitHub(lesson.source)}" rel="noopener" class="code-source"
                   >Read the real implementation <span>${escape(lesson.source)} ${icon("arrow")}</span></a
                 >
               </div>
@@ -678,9 +642,9 @@ const LOGO = {
 // starts with that agent's mark.
 const moreEntry = (href, title, note, source = "") =>
   html`<li>
-    <a href="${escape(href)}" ${source ? 'rel="noopener"' : ""}
+    <a href="${escape(href)}" ${/^https?:/.test(href) ? 'rel="noopener"' : ""}
       >${source ? `<i class="more-logo logo-${LOGO[source]}" aria-hidden="true"></i>` : ""}${escape(title)}
-      ${icon(source ? "external" : "arrow")}</a
+      ${icon(/^https?:/.test(href) ? "external" : "arrow")}</a
     ><span>${note}</span>
   </li>`;
 
@@ -1563,7 +1527,7 @@ document.addEventListener("click", async (event) => {
   } else if (action === "reset-progress") {
     resetDialog.innerHTML = html`<div class="reset-content">
       <h2 id="reset-title">Start with a fresh workbench?</h2>
-      <p>This clears completed lessons and your notes on this device. Your reference book is unaffected.</p>
+      <p>This clears completed lessons and your notes on this device.</p>
       <div>
         <button class="button secondary" data-action="cancel-reset">Keep my progress</button
         ><button class="button primary" data-action="confirm-reset">Reset progress</button>
@@ -1904,7 +1868,7 @@ try {
   app.innerHTML = html`<main id="main" class="boot">
     <h1>The workbench could not open.</h1>
     <p>${escape(error.message)}</p>
-    <a class="button primary" href="reference.html">Read the complete reference</a>
+    <a class="button primary" href="${onGitHub()}">Read the repository on GitHub</a>
     <p>Try reloading, or rebuild the local book if an asset is missing.</p>
   </main>`;
 }

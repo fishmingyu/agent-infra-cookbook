@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import test from "node:test";
 
 import { highlightJSON, highlightPython } from "../book/learn/highlight.mjs";
@@ -41,16 +40,4 @@ test("text is escaped, and a decoration never reaches a key or a comment", () =>
     '{<span class="syntax-key">&quot;x&quot;</span>: <span class="syntax-string">&quot;<b>x</b>&quot;</span>}',
   );
   assert.equal(highlightPython("x  # x", tag), '<b>x</b>  <span class="syntax-comment"># x</span>');
-});
-
-test("the build marks the reference by the same rule", () => {
-  const python = 'import sys, json; sys.path.insert(0, "scripts"); import book_markdown as b; ' +
-    'print(json.dumps([b.highlight_python(sys.argv[1]), b.highlight_json(sys.argv[2])]))';
-  const code = 'def f(a):  # note\n    return "x" if a else 2\n';
-  const data = '{"a": "x", "n": 2, "ok": false}';
-  const built = execFileSync("python3", ["-c", python, code, data], { encoding: "utf8" });
-  const [builtPython, builtJSON] = JSON.parse(built);
-  // The two escape quotes differently, so compare what each marked, not the markup.
-  assert.deepEqual(kinds(builtPython), kinds(highlightPython(code)));
-  assert.deepEqual(kinds(builtJSON), kinds(highlightJSON(data)));
 });

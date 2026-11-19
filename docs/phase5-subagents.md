@@ -236,7 +236,7 @@ invocation authority and each input's reply destination separate. All depths
 share one activation bound; a creator becoming idle does not erase its
 descendants. Switching the displayed root branch cannot retarget accepted work.
 
-Run `examples.39_child_tree`, then try the [ownership experiment](../book/learn/child-tree.html).
+Run `examples.39_child_tree`.
 This host-driven composition is separate from the in-memory `Subagents` helper
 above. Original/current replay consent, current guards and exact approval still
 apply; closing a subtree is not proof its external effects stopped.

@@ -131,9 +131,8 @@ Each colour has one job, so a reader can learn the page's meaning once.
 
 `hover` is a neutral wash in `tokens.css`, so a pointer over something never reads as selected.
 
-Code is coloured by one rule wherever the book shows it: a lesson's sketch, a film's code panel, a request or
-response body, and the reference's Python and JSON. `highlight.mjs` marks it in the browser and `book_markdown.py`
-in the build, with the same `syntax-*` classes; `styles.css` holds their colours once.
+Code is coloured by one rule wherever the book shows it: a lesson's sketch, a film's code panel, and a request or
+response body. `highlight.mjs` marks it with the `syntax-*` classes; `styles.css` holds their colours once.
 
 ## Typography
 
@@ -149,8 +148,8 @@ panel says are labels, set in the sans; monospace is kept for code, message cont
 
 ## Layout
 
-A fixed header and sidebar, then one column. In the reference, running text stops at `--measure` (66ch, about 75
-characters). On a lesson page a sentence stands over a figure and runs the figure's width: cut short at the measure,
+A fixed header and sidebar, then one column. The header holds the name, search and the theme switch, and no tabs:
+the book is the course. Running text stops at `--measure` (66ch, about 75 characters). On a lesson page a sentence stands over a figure and runs the figure's width: cut short at the measure,
 its second line reads as an indent. Figures and code may use the full width. Nothing that a reader moves between should change the box it sits in.
 
 The **Talk to an LLM** introduction is the first item in the course directory,
@@ -171,7 +170,7 @@ Both column headers and the view tabs stay visible while scrolling. Reasoning
 remains available in Raw response.
 A scripted model answers, and a line under the measurements says so.
 The request and response inspector remains beside the form on wide screens and
-follows it on narrow screens. It has no separate top-level navigation tab.
+follows it on narrow screens.
 
 **Text must not move a reader's place.** These rules exist because each one fixed a visible jump:
 

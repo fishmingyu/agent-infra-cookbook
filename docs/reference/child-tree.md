@@ -5,14 +5,12 @@ accepted input fixes a reply destination. These identities answer different
 questions; neither a displayed name nor the currently selected branch replaces
 them.
 
-[Open the ownership experiment](../../book/learn/child-tree.html), then follow
-the solid ancestry edges and dashed per-input reply edges:
+Follow the solid ancestry edges and dashed per-input reply edges:
 
 ![Creation ancestry, shared capacity and input-bound reply destinations](../assets/child-tree.svg)
 
 [Open or save the full-size SVG](../assets/child-tree.svg).
-The static figure uses a recorded runtime checkpoint and the experiment's pure
-renderer. It shows A's first result, the checker's result to reviewer, and B's
+The figure uses a recorded runtime checkpoint. It shows A's first result, the checker's result to reviewer, and B's
 later result as three separate destinations.
 
 [`ChildTree`](../../agent/ext/child_tree.py) owns a persistent local descendant catalog, sibling-unique immutable

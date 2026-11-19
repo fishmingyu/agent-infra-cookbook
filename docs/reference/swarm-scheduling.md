@@ -69,13 +69,6 @@ for two independent worker loops, a verified join and a real worker-process exit
 uv run python -m examples.27_swarm_scheduling
 ```
 
-The [browser source](../../book/learn/swarm-recovery.html) provides a separate
-experiment linked from the Agent Lab home page. Advance the journal one step
-at a time, keep Ada alive, toggle replay safety and reject the replacement's
-candidate. The authored timeline separates physical lifetime, durable ownership
-and dependency release. It can export a standalone SVG. Its states are compared
-with public Python Board transitions in [the conformance test](../../tests/test_swarm_learning.py).
-
 ## Verification is a host policy
 
 When a task is added through a Board with `verify` configured, its verification

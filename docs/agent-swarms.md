@@ -57,17 +57,14 @@ verification. A lost publication return can be reconciled from its receipt.
 
 ![Verified dependencies, worker reservation and durable child publication](assets/swarm-dispatch.svg)
 
-The [dispatch experiment](../book/learn/swarm-dispatch.html) follows these
-boundaries through nine conditions and 100 public-runtime checkpoints.
 [Task-board scheduling](reference/swarm-scheduling.md) supplies revisioned
 claims, optional leases, cancellation and uncertain-effect reconciliation.
 A lease's expiry does not prove that a worker or an external operation stopped.
 
 The [phase scheduler](reference/phase-scheduler.md) adds a different queue:
 checkpointed phases and persisted sleep deadlines. It binds its worker to the
-actual task-side invocation token before recovering a stopped phase. Its
-[experiment](../book/learn/phase-scheduler.html) shows why revision+1 alone cannot
-identify the caller. A sleeping phase uses no worker after settlement.
+actual task-side invocation token before recovering a stopped phase, because
+revision+1 alone cannot identify the caller. A sleeping phase uses no worker after settlement.
 
 Keep phase capacity, child/DAG capacity and the shared model allowance in their
 declared resource envelope when composing them. Separate pools do not establish
@@ -127,8 +124,7 @@ subtree cancellation requires ancestry authority. Names locate member ids and
 do not grant that authority. An inherited notice cannot acknowledge another
 branch's outbox, and a copied database cannot stand in for the owned store.
 
-Try [the ownership experiment](../book/learn/child-tree.html), then run
-`examples.39_child_tree`. It uses real fixture tools and journal transitions,
+Run `examples.39_child_tree`. It uses real fixture tools and journal transitions,
 with authored replies. Cross-host leases, external execution backends, automatic
 cold-target wakeup and topology quality evaluation remain separate gaps.
 

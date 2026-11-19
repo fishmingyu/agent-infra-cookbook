@@ -12,20 +12,10 @@ Parsed output, raw JSON/SSE and timestamped events expose the same request from 
 No earlier response is accumulated into a later send, and offered tool schemas
 never grant execution.
 
-The [durable dispatch replay](../book/learn/swarm-dispatch.html) starts with a
-lost publication return: must the model run again? Learners choose real host
-operation names and inspect three journals, persistent worker capacity and
-dependency readiness. Nine authored branches distinguish saved answers from
-interrupted inference, exact-call approval, verifier rejection, stale ownership
-and task-level replay vetoes. No-change probes explain why an attempted action
-did not advance. Python public-interface traces pin all 100 checkpoints; the
-browser replays them with source/comparison request counters and unmeasured
-billing usage. Back/reset are replay navigation, not undo semantics.
-
 The Agent Lab helps Python developers build a mental model before following a
 runtime's implementation. The entry point asks what makes a model an agent and
-lets the reader advance a proposed tool call into a simulated execution. The
-full reference remains a click away; it is not a prerequisite to the experiment.
+lets the reader advance a proposed tool call into a simulated execution. Each
+question links to its chapter and code on GitHub; neither is a prerequisite to the experiment.
 
 ## Eight stages, one report assistant
 
@@ -409,15 +399,6 @@ real-model evaluation. Approximate reading times are guidance rather than
 measured outcomes. Every question remains accessible regardless of progress.
 
 ## Engineering figures
-
-The standalone claim-recovery experiment, linked from the home page, extends
-the coordination lesson without changing the course route or progress
-keys. It follows one task across admission, expiry, recovery, reassignment and
-publication. Worker lifetimes occupy separate lanes from the SQLite journal;
-a dependency DAG opens only when completion commits. Prediction, policy controls,
-step navigation, an independent debugging trace and SVG export accompany it.
-Its state vectors are checked against the public Python Board API, not just a
-second JavaScript implementation. It never starts workers in the browser.
 
 A figure must explain a mechanism through real components, interfaces, state
 owners and boundary crossings. Use a system architecture, sequence diagram,
