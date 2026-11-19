@@ -237,6 +237,18 @@ in the configuration column. Status uses text as well as semantic colour.
   stays, as in Retrieval and Tool search. A flow figure names parts and shows payloads, with no code and no sentences in it. A part a stage
   does without is dashed and faded. Where size is the subject, messages are a bar drawn to scale in the role
   colours, with a name on a segment that has room for one and under it otherwise.
+  A figure about who holds state draws each holder where it stands: a process is a dashed outline with its name
+  in the corner ("Worker A · process"), and what runs in it stands inside it; a store and a system outside the
+  runtime stand outside it. A process that exits turns its outline and name `danger` on `danger-pale` while what
+  ran in it fades, and the process that replaces it takes the same outline under its own name, so nothing moves.
+  A line that leaves a process names itself just past the outline. Over the stage, at most four metrics give the
+  numbers a reader compares from step to step, each a `line` outline of one width with a `muted` label and a
+  semibold value in `ok`, `warn` or `danger` when it is good or bad, so a changed value moves nothing. Under the
+  stage, one row says what the stage changed: `+` in `ok` for a part or record it adds, `~` in `warn` for one it
+  changes, `−` in `danger` for one it removes, an item to a part, three at most, on a row that keeps its height.
+  Where a lesson is about a failure and what prevents it, the stage that shows the failure carries a `Problem` tag
+  (`danger` on `danger-pale`) before its number and the stage that prevents it a `Fix` tag (`ok` on `ok-pale`);
+  every other figure plays the mechanism working as designed and has neither.
   Play is the figure's primary action. Figures refit when their available width changes, and reduced motion
   removes their transitions. Messages hidden in a frame are also hidden from assistive technology.
   A stage's name is a short action or topic. The line that says what is happening is one sentence with its own
@@ -419,7 +431,10 @@ module marks from the home map. Use neutral surfaces for records and color the i
 Keep labels and values together when columns stack. In a table, the row and column headings must still identify
 the value without color.
 
-Lessons 16–24 use these resources before or after playback, wherever the reader needs them. A diagram reserves
+Lessons 16–24 use these resources before or after playback, wherever the reader needs them. Where a lesson is
+about which part holds what, its resource is a flow figure on the runtime's parts, as in lessons 1–15; where it is
+about what a request carries, it is requests drawn to one scale, in groups that set two ways of doing a task side by
+side, with no window when the window is not the subject. A diagram reserves
 space for future events while keeping the actual values out of view and out of the accessibility tree. Time bars
 grow only to the current instant. Show a handoff from its source to its destination, and hold the first and last
 frames for reading. Pause freezes both motion and reading time. Manual seeking and reduced motion show the settled

@@ -37,7 +37,7 @@ const hidden = (...at) => ({ at, show: false });
 // then carries its mark and the colour of its class there (control, conversation, outside access, your code).
 // A part the map does not draw may name the class it belongs to with `family`, and has no mark.
 const FAMILY = { loop: "runs", context: "data", session: "data", memory: "data", client: "reach", tools: "reach",
-  mcp: "reach", sandbox: "reach", hooks: "yours", interface: "yours" };
+  mcp: "reach", sandbox: "reach", hooks: "yours", interface: "yours", multi: "runs" };
 const familyOf = ({ as, family }) => family || FAMILY[as] || "";
 const partName = (label, as) => as ? `<span class="flow-name">${partMark(as, 16)}${escape(label)}</span>` : escape(label);
 
@@ -426,8 +426,10 @@ const mcp = {
     { label: "result", y: WIRE.result, from: 256, to: 134 },
     { label: "", y: WIRE.call, from: 416, to: 500 },
     { label: "", y: WIRE.result, from: 500, to: 416 },
-    { label: "stdio or HTTP", y: WIRE.call, from: 690, to: 806, nameAt: 714 },
+    { label: "", y: WIRE.call, from: 690, to: 806 },
     { label: "", y: WIRE.result, from: 806, to: 690 },
+    // The transport is named under the two lines it carries, between the two processes, where nothing rests.
+    { d: "M750 214", plain: true, still: true, label: "stdio or HTTP", labelAt: [750, 246] },
   ],
   things: {
     // What the client asks the server.
@@ -671,7 +673,8 @@ const sessions = {
       down: ["app"],
       changed: [["−", "App process, and Context with it"], ["~", "Session and the report: still on disk"]],
       frames: [
-        { caption: "Closing the app clears Context.", active: ["app", "detailMemory"], off: appParts.filter((part) => part !== "app"),
+        { caption: "Closing the app clears Context.", active: ["app", "detailMemory"],
+          off: [...appParts.filter((part) => part !== "app"), "model"],
           metrics: { app: ["exited", "bad"], context: ["0", "warn"] },
           user: { show: false }, call: { show: false }, result: { show: false }, lost: { show: true },
           keptCall: { is: "" }, keptResult: { is: "" } },
@@ -2015,8 +2018,8 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
         <defs><marker id="flow-head-${viewId}-active" viewBox="0 0 10 10" markerWidth="8" markerHeight="8"
           refX="9.5" refY="5"
           orient="auto" markerUnits="userSpaceOnUse"><path d="M0 1L10 5L0 9Z" class="flow-active-head"/></marker></defs>
-        ${lines}${lanes.filter(lane => lane.labelAt).map(({ id: edge, label, of, labelAt: [x, y] }) =>
-          `<text class="flow-edge-label" data-edge-label="${edge}"${of ? ` data-of="${of}"` : ""}
+        ${lines}${lanes.filter(lane => lane.labelAt).map(({ id: edge, label, of, still, labelAt: [x, y] }) =>
+          `<text class="flow-edge-label${still ? " is-still" : ""}" data-edge-label="${edge}"${of ? ` data-of="${of}"` : ""}
             x="${x}" y="${y}" text-anchor="middle">${escape(label)}</text>`).join("")}</svg>${packets}
       ${scene.wires ? lanes.filter((lane) => lane.label && lane.y !== undefined).map((lane) =>
         // A line's name stands on the line, at its left end, where nothing that travels the line comes to rest, or

@@ -310,6 +310,8 @@
 .flow-edge-label { opacity: 0; fill: var(--muted); font: 400 var(--text-xs) / 1 var(--sans); }
 .flow-edge-label.is-active { opacity: 1; fill: var(--accent-ink); }
 .flow-edge-label.is-off { opacity: 0; }
+/* A line's name that says what the line is, not what is moving on it, stays shown. */
+.flow-edge-label.is-still { opacity: 1; }
 .flow-lines path[data-edge].is-active { stroke: var(--accent); stroke-width: 2.4; }
 .flow-lines marker path.flow-active-head { fill: var(--accent); }
 /* One shared progress value draws the solid line and keeps its only arrowhead at the leading tip. */

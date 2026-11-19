@@ -165,15 +165,42 @@ the controls; the reading panel explains the current event and its key point.
    No lesson ends with a review, and the page asks for no free text, because
    it could not answer it.
 
-Thirteen lessons have a flow figure instead of a film:
+Seventeen lessons have a flow figure instead of a film:
 Structured output, Sessions, Branches, Context compaction, Retrieval, Saved facts, Hooks, Skills, Tool
-search, Model Context Protocol, Approval, Permissions and Sandbox. Updates & expiry has a time axis the reader moves. Each is about where a part stands and what it does to what
+search, Model Context Protocol, Approval, Permissions and Sandbox, and among lessons 16–24 Agent coordination,
+Durable execution, Durable approvals and Outcomes. Updates & expiry has a time axis the reader moves. Each is about where a part stands and what it does to what
 passes it, which a list of events shows poorly. A flow figure has no setting to
 choose and no bars; it names parts, shows payloads, and carries no code and no
 sentences. A figure whose stages follow one another plays on one timeline from
 its first stage to its last, with the stages marked on the track. A figure
 whose stages stand side by side has a tab for each, and a tab plays alone.
 Either way one line beside the title says what is happening at each step.
+
+The form comes from the reference course *Designed to Scale*, which builds one
+architecture step by step, and the book takes three things from it. Over a
+figure, at most four metrics give the numbers a reader compares between steps:
+orders recorded, a report's revision, the definitions a request offers, the
+messages in Context and in Session. Under it, a row says what the stage
+changed: a part or record added, changed or removed. And where a lesson is
+about a failure and what prevents it, the failure is played first, tagged
+*Problem*, and the stage that prevents it is tagged *Fix*: Durable execution
+repeats a write without a key and then with one, Durable approvals stops a
+worker while a review is open, and Agent coordination refuses a draft from an
+older revision before Bo starts again. The rest play the mechanism working as
+designed. Its isometric drawing, its narration beside every step and its single
+form for every lesson are left out: the book is flat, its figures carry no
+sentences, and where a lesson is about what a request carries, a request drawn
+to scale says more than any architecture.
+
+A figure about who holds state draws each holder where it stands. A process is
+a dashed outline with what runs in it inside: the app in Sessions, the agent and
+the server in Model Context Protocol, the worker in Durable execution and
+Durable approvals, the trial in Outcomes. A store or a system outside the
+runtime stands outside it. When the process exits, its outline turns red and
+what ran in it fades; the journal, the order system, the Session and the report
+are untouched, and the process that takes its place has the same outline under
+its own name. In Model Context Protocol the line between the two processes is
+the transport, stdio or HTTP.
 
 The Retrieval figure is four places side by side: the document, Memory, the
 search and Context. The document is a real handbook of some fifty lines, drawn
@@ -434,17 +461,23 @@ Each lesson then exposes the relevant mechanism:
   dotted replies and a whole-batch commit before each re-ask.
 - Streaming: incremental display versus complete-response execution release.
 - Sessions: a stored conversation that a new process reads back and sends before
-  the new message.
+  the new message; the app's process is drawn around the parts that run, and the
+  Session store and the report stand outside it.
 - Resume: a lifetime diagram of the external effect, process memory, durable
   storage and a resumed run on one time axis, cut by the process exit.
-- Durable execution: the task journal, worker and external backend as three
-  lanes on one timeline, a movable crash boundary, then the recovery decision.
+- Durable execution: the worker's process, the run journal and the order system
+  side by side; the crash takes only the process and its memory, the next worker
+  reports an unknown effect, and a repeat records a second order without a key
+  the order system keeps and none with one.
 - Compaction: stored history projected onto the derived model view, then onto a
   capacity budget drawn to the same unit scale, with any overflow hatched.
 - Safety: approval to start versus an isolating backend's filesystem authority.
-- Evaluation: one cell per attempt, the scored denominator bracketed apart from
-  API errors, and the estimators computed from it.
-- Subagents: a dependency DAG paired with an accurately scaled schedule.
+- Evaluation: a still picture of the task, the interface that runs it in fresh
+  sessions and the report; then one cell per attempt, the scored denominator
+  bracketed apart from API errors, and the estimators computed from it.
+- Subagents: what the parent's next request carries when it reads both licenses
+  itself and when two children each read one, on one scale, then an accurately
+  scaled schedule.
 - Async tools: four dual-resource schedules on one time scale, with safe result
   delivery, prefill, request overhead and readiness dependencies shown separately.
 - MCP: source transport, host catalog, permission, tool search, schema loading and model request.
@@ -455,9 +488,12 @@ Each lesson then exposes the relevant mechanism:
 - Skills: discovery intersected with current permission, metadata before bodies.
 - Plans: a dependency DAG whose edges open only on verification.
 - Retrieval: saved passages, the search that returns two of them, and the request they enter.
-- Programs: a bounded data plane where intermediate results stay out of the model's context.
-- Approvals: a sequence across a restart, with the decision bound to one exact call.
-- Coordination: separate draft branches and a revision-checked publication.
+- Programs: a bounded data plane where intermediate results stay out of the model's context,
+  shown on the page and not under a disclosure.
+- Approvals: the worker's process, the run journal, the reviewer and the order system across a
+  restart, with the decision saved with one exact call.
+- Coordination: two workers, the board that records owners and revisions, and the shared report;
+  a draft from an older revision is refused and stays with its worker.
 - Capabilities: a trust boundary between run context and untrusted page data.
 - Trajectory: answer, trace and environment graded separately, beside a token budget gate.
 
@@ -512,15 +548,15 @@ event explains its consequence. Each lesson offers the detailed event film and i
 
 | Lesson | What stays on the page | What playback adds |
 | --- | --- | --- |
-| 17 · Subagents | Parent request and separate child assignments | A shared clock shows when the parent can compare both answers. |
-| 18 · Agent coordination | Shared report and task ownership after each submission | Publication changes the report and closes the task together. A conflicting submission leaves both intact. |
-| 19 · Plans & verification | Inputs and acceptance rule for each step | One export misses the cutoff. Only work that depends on that input has to wait. |
-| 20 · Programmatic tools | The program, four amounts, returned fields and request counts | An optional diagram follows the data into Context under each approach. |
-| 21 · Async tools | Inputs for the announcement and when different callers can use a result | A clock shows a finished read waiting while the model is already generating. |
-| 22 · Durable execution | Records kept by each system and recovery decisions | The order survives a crash between the write and its recorded result. |
-| 23 · Durable approvals | The action, arguments and pending decision for one review | A new worker resumes the same review. A second call gets its own decision. |
-| 24 · Evaluation | The task, all trial outcomes and the scored denominator | The optional film changes one trial to a connection error, exhausted budget or pass. |
-| 25 · Outcomes | A clean starting folder, the grading rule and evidence for the request budget | The answer passes its text check before the grader inspects the file. |
+| 16 · Subagents | Parent request, separate child assignments, and what each request carries on one scale | A shared clock shows when the parent can compare both answers. |
+| 17 · Agent coordination | Shared report and task ownership after each submission | A flow figure: publication changes the report and closes the task together; a draft from an older revision is refused and kept. |
+| 18 · Plans & verification | Inputs and acceptance rule for each step | One export misses the cutoff. Only work that depends on that input has to wait. |
+| 19 · Programmatic tools | The program, four amounts, returned fields and request counts | The data follows each approach into Context, on the page. |
+| 20 · Async tools | Inputs for the announcement and when different callers can use a result | A clock shows a finished read waiting while the model is already generating. |
+| 21 · Durable execution | Records kept by each system and recovery decisions | A flow figure: the order survives a crash between the write and its recorded result; a repeat is safe only with a key. |
+| 22 · Durable approvals | The action, arguments and pending decision for one review | A flow figure: a new worker resumes the same review. A second call gets its own decision. |
+| 23 · Evaluation | The task, all trial outcomes and the scored denominator | The optional film changes one trial to a connection error, exhausted budget or pass. |
+| 24 · Outcomes | A clean starting folder, the grading rule and evidence for the request budget | A flow figure: the answer passes its text check before the grader inspects the folder. |
 
 A lesson's title is its topic. The line under it is one sentence: what the part
 does, or a question about the topic itself. Neither names one example, which a
