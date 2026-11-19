@@ -68,7 +68,7 @@
   --held: #0f766e; /* tokens reserved but not yet spent, in the budget lab */
   /*
    * Actors in a film: who did each thing in a run. The strong colour marks the actor's dot and tag;
-   * the fill colours its part of a bar, with --series-ink on it. Used only inside films.
+   * the fill colours its part of a bar, with --series-ink on it. Used inside films and, through --fig-*, on the home map.
    */
   --actor-you: #2c7a4b;
   --actor-you-fill: #a8d8b7;

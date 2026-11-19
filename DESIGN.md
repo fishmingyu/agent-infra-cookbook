@@ -126,7 +126,7 @@ Each colour has one job, so a reader can learn the page's meaning once.
 | Caution | `warn`, `warn-pale` | Hints and unresolved notes. Also systems outside the process in a figure. |
 | Failure | `danger`, `danger-pale` | Refused, failed, wrong. |
 | Data | `series-1`..`series-3` | Marks in a chart with a label beside them. Dark text sits on them in both themes. |
-| Actors | `actor-*`, `actor-*-fill` | Who did each thing in a film: you, the app's loop or the runtime, the model, a tool, the session, an error. You and the model are shown by the role of their messages, `user` and `assistant`. Used only in films. |
+| Actors | `actor-*`, `actor-*-fill` | Who did each thing in a film: you, the app's loop or the runtime, the model, a tool, the session, an error. You and the model are shown by the role of their messages, `user` and `assistant`. Used in films, and on the home map, where a colour says what a part does in a run. |
 | Code | `accent-ink`, `ok`, `warn`, `faint` | Inside code only: a key or keyword, a string, a number or literal, a comment. A keyword and a defined name are also semibold. |
 
 `hover` is a neutral wash in `tokens.css`, so a pointer over something never reads as selected.
@@ -193,7 +193,7 @@ Flat. Panels are a 1px outline on `surface`, inset areas are `sunken`. Only dial
 ## Shapes
 
 `--radius-sm` (4px) for small controls and chips, `--radius` (6px) for buttons and panels, `--radius-pill` for the toggle
-track. Circles only for step numbers and the completion mark.
+track and the learning path's numbers. Circles only for step numbers and the completion mark.
 
 ## Components
 
@@ -207,6 +207,9 @@ in the configuration column. Status uses text as well as semantic colour.
 - **Step tabs:** four equal columns, sticky under the header. On a phone each number stacks over its name.
 - **Sidebar:** a contents list. The current link is `accent-pale`; a plain number marks position and an asterisk after
   the name marks an optional lesson, which the line under the progress bar explains. A unit's row carries the number in `ink`; its parts sit one step in and carry a letter.
+- **Learning path:** on the home page a lesson's number, or a part's letter, stands in a pill: `accent-pale` with
+  `accent-ink` on the core route, an outline in `line-strong` with `muted` for a deep dive, `ok-pale` with a check when
+  done. An asterisk after the name marks a deep dive, as in the sidebar.
 - **Panels:** an experiment is one outlined panel, with its sections divided by rules. Never an outlined card inside it.
 - **Films:** a lesson's run, played event by event in one box. See "Films" below.
 - **Walkthroughs and flow figures:** a few numbered stages in one outlined panel, and no setting to choose. The

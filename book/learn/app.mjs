@@ -430,7 +430,8 @@ function home() {
                     const unitDone = unit.every((page) => progress.completed.includes(page.id));
                     const head =
                       unit[0] === lesson
-                        ? html`<div class="path-row path-unit ${unitDone ? "is-complete" : ""}">
+                        ? html`<div class="path-row path-unit ${unitDone ? "is-complete" : ""} ${
+                            unit.every((page) => page.path === "deep-dive") ? "is-optional" : ""}">
                             <span class="path-state">${unitDone ? icon("check") : number.slice(0, 2)}</span>
                             <div class="path-row-copy"><h4>${escape(lesson.unit)}</h4></div>
                             <span class="path-duration">${unit.length} parts</span>

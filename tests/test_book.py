@@ -185,7 +185,7 @@ def test_learning_routes_and_reference_navigation_cover_the_reorganized_course()
     guide = (ROOT / "docs" / "learning-path.md").read_text(encoding="utf-8")
     summary = (ROOT / "book" / "SUMMARY.md").read_text(encoding="utf-8")
     for number, group in enumerate(course['groups'], 1):
-        assert f"# {number}. {group.get('question', group['label'])}" in summary
+        assert f"# {number}. {group['label']}" in summary
     pages = [course['introduction'], *course['lessons']]
     assert [page['id'] for page in pages[:2]] == ['request', 'messages']
     numbers = build_book.lesson_numbers(pages)

@@ -468,10 +468,6 @@ kbd {
   line-height: 1.5;
   margin-top: 8px;
 }
-.stage-milestone > span {
-  font-weight: 600;
-  color: var(--ink);
-}
 .stage-checkpoint {
   border-top: 1px solid var(--line);
   padding-top: 14px;
@@ -2858,7 +2854,7 @@ details.nav-group:not([open]) {
   }
 }
 
-/* Home: how a question works, in one row of four steps. */
+/* Home: how a lesson works, in one row of three steps. */
 .how-it-works {
   padding: 8px 0 8px;
 }

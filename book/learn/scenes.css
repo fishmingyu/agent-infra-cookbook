@@ -282,7 +282,7 @@
   height: calc(100% - 80px);
   padding: 16px;
 }
-.diagram-dialog-content svg {
+.diagram-dialog-content > svg {
   min-width: 0;
   width: 100%;
   max-width: none;
