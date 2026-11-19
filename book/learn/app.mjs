@@ -384,7 +384,7 @@ function home() {
         >
         <p class="hero-note">Begin with a live model request, then explore the simulated lessons. Live sending is optional.</p>
       </div>
-      ${renderRuntimeMap(coursePages())}
+      ${renderRuntimeMap(coursePages(), { groups: curriculum.groups })}
     </section>
     <section class="how-it-works" aria-labelledby="how-title">
       <h2 id="how-title">How each lesson works</h2>
@@ -1483,7 +1483,12 @@ document.addEventListener("click", async (event) => {
     document.querySelector("#main")?.focus();
   } else if (action === "search") openSearch();
   else if (action === "close-search" || action === "search-result") searchDialog.close();
-  else if (action === "diagram-expand" || action === "diagram-download") {
+  else if (action === "map-stage") {
+    // The home map, drawn again as it stands after the chosen stage; focus stays on the chosen button.
+    const stage = button.dataset.stage || null;
+    button.closest(".runtime-map").outerHTML = renderRuntimeMap(coursePages(), { groups: curriculum.groups, stage });
+    document.querySelector(`.runtime-map [data-action="map-stage"][data-stage="${stage || ""}"]`)?.focus({ preventScroll: true });
+  } else if (action === "diagram-expand" || action === "diagram-download") {
     const figure = button.closest(".visual-scene");
     const svg = figure.querySelector(".engineering-art").cloneNode(true);
     if (action === "diagram-download") {

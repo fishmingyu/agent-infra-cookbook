@@ -483,7 +483,14 @@ A numbered tab carries a lesson's number without a part's letter and links to
 `#/lesson/<id>/0`; the parts of a unit that hang on one part of the runtime
 share a tab, which opens the first of them and is named after the unit. A part
 links to the lesson about it, has its mark from `marks.mjs` before its name, and
-takes its colour from its `family`.
+takes its colour from its `family`. Given the curriculum's `groups`,
+`renderRuntimeMap(lessons, { groups, stage })` adds a stage control under the
+map and, with a `stage`, draws the map as it stands after that group: the parts
+`STAGE_CHANGES` adds up to it, lines only between parts it shows, tabs only of
+lessons in groups up to it, an `is-new` outline on what the stage adds and a
+`~` mark on what it changes; `stageLine(stage)` is the line under the control.
+`app.mjs` draws the figure again when a stage is chosen, so Expand diagram and
+Save SVG take the map as shown; `tests/book_home_stages.test.mjs` pins it.
 
 A figure is authored in fixed coordinates on a 1200-unit-wide canvas, or on the
 `width` its spec names, as the home map does. `block` draws a component of one

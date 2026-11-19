@@ -410,8 +410,23 @@ the systems outside are white. The interface sits on the
 panel's top edge, where a run comes in, and the sandbox on its bottom edge,
 where a tool reaches the systems below. A numbered tab on a part opens a
 lesson about it, so every lesson has a place on the map; the parts of a unit
-share its number. Each lesson then
-exposes the relevant mechanism:
+share its number.
+
+The map also grows the way the course does, from one request to the whole
+runtime. A row of buttons under it, All and then the eight stages, draws it as
+it stands after a stage: the parts added by then, in the places they have on
+the whole map so nothing moves, the lines between them and the tabs of the
+lessons taught by then. A part the stage adds has an accent outline, one it
+changes a small mark at its corner, and one line under the buttons says the
+stage's sentence, then each part it adds and each change. The key under the
+map is the same at every stage. Tools reaches the systems below directly until
+Safety and Permissions puts the sandbox on that line; Long-Horizon Tasks adds
+no part, only changes. `STAGE_CHANGES` in
+`engineering.mjs` holds what each stage adds and changes, beside `PART_LESSONS`,
+and every part is added by exactly one stage. All, the default, is the map as
+before.
+
+Each lesson then exposes the relevant mechanism:
 
 - Message selection: stored conversation versus serialized request payload.
 - Tool execution: dispatch, argument validation, policy gates, handler and receipt.
