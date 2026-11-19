@@ -4,7 +4,8 @@ import {
   ANSWER_TOOL, DECODING_FRAMES, DECODING_MOTION, REPORT, REPORT_REQUEST, REPORT_SCHEMA, TOOL_DEFINITION, TOOL_FRAMES,
   TOOL_ERROR, TOOL_MOTION, TOOL_RETRY_REQUEST, answerTool, assistantToolMessage,
   toolCallMarkup, toolDefinitionText, toolResponseText,
-  candidateTransition, carryWay, frameDuration, reportProblem, requestParts, structuredOutputMarkup, visibleTokenChoices,
+  FORMAT_ANSWERS, answerChecks, candidateTransition, carryWay, frameDuration, reportProblem, requestParts, structuredOutputMarkup,
+  visibleTokenChoices,
 } from "../book/learn/structured-output.mjs";
 
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-12, `${actual} != ${expected}`);
@@ -200,6 +201,23 @@ test("the tool figure plays on the runtime's parts: one box rides from part to p
   assert.ok(TOOL_FRAMES.reduce((total, frame) => total + frameDuration(frame), 0) <= 26000);
   // An error travels in the colour of a refusal, and no other box does.
   assert.deepEqual(TOOL_FRAMES.filter(frame => toolCallMarkup(frame).includes("so-carry is-error")).map(frame => frame.phase), ["reject"]);
+});
+
+test("the same request under three response formats: what is JSON, and what is the report", () => {
+  // The marks are worked out from the answers: prose is not JSON, JSON object mode's answer parses with a string
+  // where the number belongs, and only the schema's answer is the report.
+  assert.deepEqual(FORMAT_ANSWERS.map(({ name }) => name), ["No format", "JSON object mode", "JSON Schema"]);
+  assert.deepEqual(FORMAT_ANSWERS.map(({ answer }) => answerChecks(answer)),
+    [{ json: false, schema: false }, { json: true, schema: false }, { json: true, schema: true }]);
+  assert.equal(reportProblem(JSON.parse(FORMAT_ANSWERS[1].answer)), "total must be a number.");
+  const markup = structuredOutputMarkup().replace(/\s+/g, " ");
+  const formats = markup.slice(markup.indexOf('class="so-formats"'), markup.indexOf('id="so-decoding-title"'));
+  assert.equal(formats.split('class="so-format"').length - 1, 3);
+  assert.deepEqual([...formats.matchAll(/<li class="is-(met|unmet)">/g)].map((match) => match[1]),
+    ["unmet", "unmet", "met", "unmet", "met", "met"]);
+  // It stands after the request that shows the schema and before the two ways to hold an answer to it.
+  assert.ok(markup.indexOf('class="so-formats"') > markup.indexOf('class="so-example"'));
+  assert.ok(formats.includes("json_object") && formats.includes("is a string where the schema asks for a number"));
 });
 
 test("the page locates the schema in a request and keeps both mechanisms independently playable", () => {

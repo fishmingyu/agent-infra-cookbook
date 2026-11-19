@@ -39,6 +39,30 @@ export function reportProblem(value) {
   return null;
 }
 
+// The same request under the three settings of response_format, and an answer each may bring back. Whether an
+// answer is JSON, and whether it is the report, is worked out from the answer itself.
+export const FORMAT_ANSWERS = [
+  { name: "No format", setting: "response_format not set", answer: "Train $80 and hotel $45 come to $125." },
+  { name: "JSON object mode", setting: '{"type": "json_object"}',
+    answer: JSON.stringify({ title: "Travel report", total: "125" }, null, 2) },
+  { name: "JSON Schema", setting: '{"type": "json_schema", …}', answer: JSON.stringify(REPORT, null, 2) },
+];
+export function answerChecks(answer) {
+  let value;
+  try { value = JSON.parse(answer); } catch { return { json: false, schema: false }; }
+  return { json: true, schema: reportProblem(value) === null };
+}
+const verdict = (met, label) => `<li class="${met ? "is-met" : "is-unmet"}">${met ? check : cross}<span>${label}</span>
+  <span class="sr-only">: ${met ? "yes" : "no"}</span></li>`;
+function formatsMarkup() {
+  return `<div class="so-formats">${FORMAT_ANSWERS.map(({ name, setting, answer }) => {
+    const { json: isJSON, schema } = answerChecks(answer);
+    return `<div class="so-format"><h3>${escape(name)}</h3><code class="so-format-setting">${escape(setting)}</code>
+      <pre><code>${isJSON ? highlightJSON(answer) : escape(answer)}</code></pre>
+      <ul>${verdict(isJSON, "Valid JSON")}${verdict(schema, "Matches the schema")}</ul></div>`;
+  }).join("")}</div>`;
+}
+
 // Unshown allowed tokens retain their probability mass. The visual ellipsis is not a token.
 export function tokenChoices(entries, probabilities) {
   const tokens = entries.map(([token, valid, reason], index) =>
@@ -333,6 +357,11 @@ export function structuredOutputMarkup() {
         </div></div><span class="so-arrow" aria-hidden="true">${arrow}</span>
         <div class="so-example"><h3>Response · Answer</h3><span>JSON in <code>message.content</code></span>
           <pre><code>${json(REPORT)}</code></pre></div></div>
+    </section>
+    <section class="so-section" aria-labelledby="so-formats-title">
+      <div class="so-intro-heading"><h2 id="so-formats-title">Response format</h2>
+        <p class="so-subtitle">An answer to the same request under each setting, and what a program can count on</p></div>
+      ${formatsMarkup()}
       <aside class="so-note" role="note"><p>Valid JSON can still be the wrong shape:
         <code>"total": "125"</code> is a string where the schema asks for a number.</p></aside>
     </section>
