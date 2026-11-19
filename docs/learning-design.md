@@ -65,18 +65,34 @@ the open file's line ringed. A row of "…" stands for what is not drawn, in the
 tree and in each message; a note on how many lines a file has left is set in
 the sans, without a line's ground.
 The MCP lesson's opening picture has two forms, Discover and Call, and the
-reader shows one. Each is the same four parts in a row and one line that flows
-without end: it leaves a part, runs over the parts on its way, turns round the
-server and comes back under them into another part. In Discover the MCP Client
-asks for the server's tools and what the server offers ends in Tools, with the
-Loop dimmed, since it has no hand in it; in Call a tool call leaves the Loop
-and its result comes back to it. The two ends of a line are named in a few
-plain words, never by a name out of the protocol or the code. The line is a
-pale bed, short strokes that stream along it and a longer stroke that runs its
-length; with reduced motion it stands still. Under that picture, what the
-model sees is drawn as whole tools, a card each with the name, what it is for
-and the parameters in the Tools lesson's three colours, the local tool beside
-the server's two.
+reader shows one. Each is the same four parts in a row, with nothing drawn
+between them until a stream is: no line and no arrow stands there beforehand.
+One stream flows at a time. It draws its own line and the head of an arrow at
+each part it meets. Its name comes up over the middle of its way as it sets
+off, large enough to read at a glance, and goes when it does, so only one
+name is ever shown. Under Tools stand the tools it holds, a tool a line: in
+Discover the stream that ends in Tools puts the server's two there beside the
+local one, one after the other, and in Call Tools holds all three. A stream is a thin solid line of
+the accent in a glow that falls away evenly, made of blurred copies of the
+line, and it is uncovered from end to end behind one head of light with a
+fading tail. Nothing along it repeats, so it never reads as a dashed line. It starts
+at the side of the part it leaves, which is not marked. Each part it then
+meets it runs along that part's own border, over it and under it at
+once, with no gap between the two, and goes on from its far side, so the
+stream is seen to pass each part and to reach the server. When it
+has arrived it fades and the stream back begins: never two at once. In
+Discover the MCP Client asks for the server's tools, and what the server
+offers comes back through the client into Tools, with the Loop dimmed, since
+it has no hand in it; in Call a tool call goes from the Loop to the server and
+its result comes back to the Loop. A stream is named in a few plain words over
+the line, never by a name out of the protocol or the code. With reduced motion
+the stream out stands whole. Under that picture, what the model sees is drawn
+as whole tools, a card each with the name, what it is for and the parameters
+in the Tools lesson's three colours, the local tool beside the server's two.
+What a part holds is drawn inside that part, under its mark and name and on
+its own ground, with the things themselves on the page's surface: the tools a
+request offers and a tool's definition in Tools, saved facts in Memory. A
+reader who has met a part by its colour finds its contents by the same colour.
 A lesson that adds a part to the runtime draws it once among the parts it
 talks to, with their marks and class colours: the Model Client beside the model
 in the first lesson, where a box named request rides one arrow there and a box

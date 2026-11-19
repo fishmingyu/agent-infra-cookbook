@@ -94,25 +94,73 @@ test("a lesson defines the words its figure uses before the figure", () => {
   assert.ok(!leadSections("mcp")[0].title && leadSections("mcp")[0].text.startsWith("**MCP** is a protocol"));
   assert.ok(/<section class="lead-section"><p class="lead-text"><strong>MCP<\/strong> is a protocol/.test(leadIn("mcp", "before")));
   assert.ok(said("mcp").includes("MCP server") && leadSections("mcp")[0].figure.includes("MCP Server"));
-  // The picture has two forms, Discover and Call, of which the reader shows one. Each is the same four parts and
-  // one line that keeps flowing: out over the parts on its way, round the server and back under them. What goes
-  // out and what comes back are each a few plain words, with no name out of the protocol or the code.
+  // The picture has two forms, Discover and Call, of which the reader shows one. Each is the same four parts
+  // joined by a line, and one stream at a time: out, then back. A stream runs round the edge of every part it
+  // meets, over it and under it, and it reaches the server. What flows is named in a few plain words, with no
+  // name out of the protocol or the code.
   const picture = leadSections("mcp")[0].figure;
   assert.deepEqual([...picture.matchAll(/<input type="radio" name="sf-form" value="\d"[^>]*>([^<]+)</g)].map((m) => m[1]),
     ["Discover", "Call"]);
   const [discover, call] = picture.split(/<div data-pick="\d">/).slice(1);
+  const streams = (form, which) => [...form.split(`class="sf-run is-${which}"`)[1].split("<filter")[0]
+    .matchAll(/class="is-stream" d="([^"]+)"/g)].map((m) => m[1]);
+  // Where a stream starts and ends, and how many parts it runs round: a part's edge is two quarter turns a side.
+  // The part a stream leaves is not marked: the stream starts at that part's side and marks each part after it.
+  const course = (d) => [Number(d.match(/^M(\d+) /)[1]), Number(d.match(/(\d+) \d+V\d+$/)[1]), d.split("Q").length - 1];
   for (const form of [discover, call]) {
     for (const part of ["Loop", "Tools", "MCP Client"]) assert.ok(form.includes(`</svg>${part}</span>`), part);
-    assert.ok(form.includes(">MCP Server<") && form.includes('class="is-stream"') && form.includes('class="is-pulse"'));
-    assert.ok(!/tools\/|mcp__|\(\)/.test(form));
+    assert.ok(form.includes(">MCP Server<") && !/tools\/|mcp__|\(\)/.test(form));
+    // One stream out and one back, each drawn over and under the parts, so two lines that part round a part. The
+    // stream lies on each part's own border, a pixel inside its box, and is a solid line with lights running down it.
+    for (const which of ["out", "back"]) {
+      assert.equal(streams(form, which).length, 2, which);
+      assert.equal(form.split(`class="is-reveal is-${which}"`).length - 1, 2, which);
+    }
+    // A stream glows by blurred copies of its line, and flows by one head of light with a fading tail: three
+    // strokes, each shorter than the one under it. Nothing along it repeats, so it is no dashed line.
+    assert.ok(form.includes("<feGaussianBlur") && !form.includes("is-spark") && !/stroke-dasharray/.test(form));
+    for (const which of ["out", "back"]) {
+      const head = form.split(`class="is-head is-${which}"`)[1].split("</g>")[0];
+      assert.deepEqual([...head.matchAll(/--length:(\d+)/g)].map((m) => Number(m[1])), [14, 14, 8, 8, 3, 3], which);
+    }
   }
+  // Discover: the MCP Client asks the server, and what comes back passes the client and ends in Tools. The Loop
+  // has no hand in it. Call: from the Loop round Tools and the client to the server, and back to the Loop.
+  assert.deepEqual(streams(discover, "out").map(course), [[643, 887, 2], [643, 887, 2]]);
+  assert.deepEqual(streams(discover, "back").map(course), [[741, 253, 4], [741, 253, 4]]);
+  assert.deepEqual(streams(call, "out").map(course), [[155, 887, 6], [155, 887, 6]]);
+  assert.deepEqual(streams(call, "back").map(course), [[741, 9, 6], [741, 9, 6]]);
+  // Nothing joins the parts until a stream does: no line and no arrow stands there beforehand. A stream draws its
+  // own line and lights the head of an arrow at each part it meets, halfway down the part's side.
+  for (const form of [discover, call]) {
+    assert.ok(!form.includes("is-bed"));
+    assert.deepEqual(["out", "back"].map((which) => Number(streams(form, which)[0].match(/^M\d+ (\d+)/)[1])), [62, 62]);
+    assert.equal(form.split('class="is-tip"').length - 1, 6);
+  }
+  const tips = (form, which) => form.split(`class="sf-run is-${which}"`)[1].match(/class="is-tip" d="([^"]+)"/)[1].split("M").length - 1;
+  assert.deepEqual([tips(discover, "out"), tips(discover, "back"), tips(call, "out"), tips(call, "back")], [1, 2, 3, 3]);
+  // Tools shows what it holds. In Discover it holds the local tool, and the stream that ends in Tools puts the
+  // server's two there, one after the other. In Call it holds all three.
+  const tools = (form) => [...form.match(/<span class="sf-flow-tools"[^>]*>(.*?)<\/span><\/span>/s)[0]
+    .matchAll(/class="player-chip actor-tool( is-new)?"[^>]*>([^<]+)</g)].map((m) => [m[2], Boolean(m[1])]);
+  assert.deepEqual(tools(discover), [["read_file", false], ["echo", true], ["write_file", true]]);
+  assert.deepEqual(tools(call), [["read_file", false], ["echo", false], ["write_file", false]]);
+  // A stream's name comes up with it, one at a time, in the same place over the row.
+  for (const form of [discover, call]) assert.equal(new Set([...form.matchAll(/<small class="is-(?:out|back)" style="left:[\d.]+px;top:(\d+)px"/g)].map((m) => m[1])).size, 1);
   assert.ok(discover.includes(">asks for its tools<") && discover.includes(">the tools it offers<"));
   assert.ok(call.includes(">a tool call<") && call.includes(">its result<"));
-  // Listing the tools is the MCP Client's doing and ends in Tools; the Loop has no hand in it. A call leaves the
-  // Loop and its result comes back to the Loop.
-  assert.ok(discover.includes('class="sf-spot is-idle" style="left:0px') && !call.includes("is-idle"));
-  const ends = (form) => [form.match(/class="is-stream" d="M(\d+) /)[1], form.match(/class="is-head" d="M\d+ \d+L(\d+) /)[1]].map(Number);
-  assert.deepEqual([ends(discover), ends(call)], [[482, 278], [74, 74]]);
+  assert.ok(discover.includes('class="sf-spot is-idle" style="left:8px') && !call.includes("is-idle"));
+  // What a part holds is drawn inside that part, under its mark and name: the tools a request offers and a tool's
+  // definition in Tools, saved facts in Memory.
+  const inside = (id, at, part) => new RegExp(`<div class="sf-held c-[a-z]+"><h4><svg[^>]*class="part-mark[^>]*>.*?</svg>${part}</h4>`, "s")
+    .test(leadSections(id)[at].figure);
+  assert.ok(inside("mcp", 1, "Tools") && inside("discovery", 1, "Tools"));
+  assert.ok(inside("revisions", 0, "Memory") && inside("revisions", 1, "Memory"));
+  // Every kind of part a bar is cut into has a colour.
+  const kinds = new Set([...["compaction", "retrieval", "discovery"].flatMap((id) => leadSections(id))
+    .flatMap((section) => [...(section.figure || "").matchAll(/class="sf-seg is-([a-z]+)/g)].map((m) => m[1]))]);
+  const css = readFileSync(new URL("../book/learn/lead-ins.css", import.meta.url), "utf8");
+  for (const kind of kinds) assert.ok(css.includes(`.sf-seg.is-${kind}`), `no colour for a bar's "${kind}"`);
   // What the model sees is whole tools: the local one and the server's two, each with its name, what it is for
   // and its parameters, and the server's named for where they come from.
   const seen = leadSections("mcp")[1].figure;

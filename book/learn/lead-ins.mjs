@@ -165,21 +165,73 @@ const SKILL_FILES = [
   ["expenses", "File an expense report.", ["Ask for the receipt before you file.", "File one report for each trip."], 43],
   ["travel", "Book and change trips.", ["Check the calendar before you book.", "Ask before you cancel a booking."], 78],
 ];
-// Four parts in a row and one line that flows without end. It leaves the part `from` at its top, runs over the
-// parts on its way, turns round the server and comes back under them into the part `to`: `there` names what goes
-// out and `back` what comes of it, each in a few plain words. A part in `idle` has no hand in it.
-const FLOW = { x: { loop: 0, tools: 204, mcp: 408, server: 612 }, top: 54, names: { loop: "Loop", tools: "Tools", mcp: "MCP Client" } };
-const flowline = (from, to, there, back, idle = []) => {
-  const { x, top } = FLOW, [a, b, right, over, under] = [x[from] + 74, x[to] + 74, x.server + 142, top - 18, top + 62];
-  const line = `M${a} ${top - 2}V${over + 10}Q${a} ${over} ${a + 10} ${over}H${right}A40 40 0 0 1 ${right} ${under}H${b + 10}Q${b} ${under} ${b} ${under - 10}V${top + 49}`;
-  const names = [[there, (a + right) / 2, over - 6, "translate(-50%,-100%)"], [back, (b + right) / 2, under + 6, "translateX(-50%)"]];
-  return `<div class="sf-flowline" style="width:800px;height:${under + 30}px">
-    <svg viewBox="0 0 800 ${under + 30}" width="800" height="${under + 30}" aria-hidden="true"><path class="is-bed" d="${line}"/>
-      <path class="is-stream" d="${line}"/><path class="is-pulse" pathLength="100" d="${line}"/>
-      <path class="is-head" d="M${b - 5} ${top + 55}L${b} ${top + 48}L${b + 5} ${top + 55}"/></svg>
-    ${Object.entries(x).map(([id, left]) => `<span class="sf-spot${idle.includes(id) ? " is-idle" : ""}" style="left:${left}px;top:${top}px">${
+// Four parts in a row, and one stream at a time between them: nothing else is drawn, no line and no arrow, until
+// a stream draws its own. It starts where it leaves its first part, which stays as it is. Each part it then meets
+// it reaches with an arrow's head, runs along that part's own border, over it and under it at once, and goes on
+// from its far side. `out` is the parts one stream passes, first to last, and `back` the parts the stream
+// after it passes; `there` and `back` name the two in a few plain words. A part in `idle` has no hand in either.
+const FLOW = { x: { loop: 8, tools: 252, mcp: 496, server: 740 }, top: 40, corner: 5,  // a part's corner, 6px, less the pixel the line is in from it
+  // How far down a part's side a stream meets it: halfway, so it parts evenly over the part and under it.
+  at: { out: 22, back: 22 }, names: { loop: "Loop", tools: "Tools", mcp: "MCP Client" } };
+const flowRing = (id, dir, upper, y) => {
+  // The line lies on the border itself: one pixel in from the part's box, with the border's own corners.
+  const [left, right, r] = [FLOW.x[id] + 1, FLOW.x[id] + 147, FLOW.corner];
+  const [enter, leave] = dir > 0 ? [left, right] : [right, left], [edge, turn] = upper ? [FLOW.top + 1, 1] : [FLOW.top + 43, -1];
+  return `L${enter} ${y}V${edge + turn * r}Q${enter} ${edge} ${enter + dir * r} ${edge}H${leave - dir * r}Q${leave} ${edge} ${leave} ${edge + turn * r}V${y}`;
+};
+const flowWay = (ids) => Math.sign(FLOW.x[ids[1]] - FLOW.x[ids[0]]);
+const flowRoute = (ids, which, upper) => {
+  const [dir, y] = [flowWay(ids), FLOW.top + FLOW.at[which]];
+  // The part a stream leaves is not marked: the stream begins at the side it leaves by, and runs along the border
+  // of each part after it.
+  return `M${FLOW.x[ids[0]] + (dir > 0 ? 147 : 1)} ${y}${ids.slice(1).map((id) => flowRing(id, dir, upper, y)).join("")}`;
+};
+// An arrow's head, its point at `x` and facing `dir`.
+const flowHead = (x, y, dir) => `M${x - dir * 7} ${y - 4.5}L${x} ${y}L${x - dir * 7} ${y + 4.5}`;
+// The heads of the arrows a stream flows along: one where it meets each part after its first.
+const flowTips = (ids, which) => ids.slice(1).map((id) =>
+  flowHead(FLOW.x[id] + (flowWay(ids) > 0 ? -3 : 151), FLOW.top + FLOW.at[which], flowWay(ids))).join("");
+// One stream, drawn twice, over the parts and under them. It is a thin line of the accent inside two soft halos,
+// each a blurred copy of the line, so the light falls away evenly from it. It is uncovered from its first part to
+// its last behind a head of light with a fading tail: the head is three strokes that end at one point, each
+// shorter and paler than the one under it. What uncovers it is blurred too, so its end fades in and is never a
+// cut across the glow. Nothing along the line repeats.
+const flowStream = (ids, which) => {
+  const [key, routes, area] = [`sf-flow-${which}-${ids.join("-")}`, [true, false].map((upper) => flowRoute(ids, which, upper)),
+    'filterUnits="userSpaceOnUse" x="-24" y="-24" width="944" height="170"'];
+  const each = (name, more = "") => routes.map((d) => `<path class="${name}"${more} d="${d}"/>`).join("");
+  // The heads of its arrows glow with the line that reaches them.
+  const tips = `<path class="is-tip" d="${flowTips(ids, which)}"/>`;
+  return `<filter id="${key}-soft" ${area}><feGaussianBlur stdDeviation="1.6"/></filter>
+    <filter id="${key}-wide" ${area}><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="${key}-edge" ${area}><feGaussianBlur stdDeviation="4"/></filter>
+    <mask id="${key}" maskUnits="userSpaceOnUse" x="-24" y="-24" width="944" height="170"><g filter="url(#${key}-edge)">${
+      each(`is-reveal is-${which}`, ' pathLength="100"')}</g></mask>
+    <g class="sf-run is-${which}" mask="url(#${key})">
+      <g class="is-halo" filter="url(#${key}-wide)">${each("is-line")}${tips}</g>
+      <g class="is-aura" filter="url(#${key}-soft)">${each("is-line")}${tips}</g>
+      ${each("is-stream")}${tips}
+      <g class="is-head is-${which}" filter="url(#${key}-soft)">${[14, 8, 3].map((length, layer) =>
+        each(`is-light is-layer-${layer}`, ` pathLength="100" style="--length:${length}"`)).join("")}</g>
+    </g>`;
+};
+// What Tools holds stands under it, a tool a line. One in `fresh` is put there by the stream that ends in Tools:
+// it comes in as that stream arrives.
+const flowTools = (held, fresh = []) => `<span class="sf-flow-tools" style="left:${FLOW.x.tools}px;top:${FLOW.top + 52}px">${
+  [...held, ...fresh].map((name, n) => `<span class="player-chip actor-tool${n < held.length ? "" : " is-new"}"${
+    n < held.length ? "" : ` style="--i:${n - held.length}"`}>${escape(name)}</span>`).join("")}</span>`;
+const flowline = (out, back, there, returned, { idle = [], held = [], fresh = [] } = {}) => {
+  const { x, top } = FLOW, ids = Object.keys(x), [width, height] = [896, top + 132];
+  // A stream's name comes up over the middle of its way as the stream sets off, and goes when it does.
+  const over = (way) => (x[way[0]] + x[way.at(-1)] + 148) / 2;
+  return `<div class="sf-flowline" style="width:${width}px;height:${height}px">
+    <svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true">
+      ${flowStream(out, "out")}${flowStream(back, "back")}</svg>
+    ${ids.map((id) => `<span class="sf-spot${idle.includes(id) ? " is-idle" : ""}" style="left:${x[id]}px;top:${top}px">${
       id === "server" ? outside("MCP Server") : part(id, FLOW.names[id])}</span>`).join("")}
-    ${names.map(([name, left, y, move]) => `<small style="left:${left}px;top:${y}px;transform:${move}">${escape(name)}</small>`).join("")}
+    ${flowTools(held, fresh)}
+    <small class="is-out" style="left:${over(out)}px;top:${top - 16}px">${escape(there)}</small>
+    <small class="is-back" style="left:${over(back)}px;top:${top - 16}px">${escape(returned)}</small>
   </div>`;
 };
 // One picture in several forms, of which the reader shows one: a choice for each over the picture, and the forms
@@ -187,6 +239,10 @@ const flowline = (from, to, there, back, idle = []) => {
 const forms = (...items) => `<div class="sf-switch"><div class="sf-forms" role="radiogroup" aria-label="Which the picture shows">${
   items.map(([name], pick) => `<label><input type="radio" name="sf-form" value="${pick}"${pick ? "" : " checked"}>${escape(name)}</label>`).join("")}</div>
   <div class="sf-stack">${items.map(([, body], pick) => `<div data-pick="${pick}">${body}</div>`).join("")}</div></div>`;
+// What a part holds, drawn inside that part: its mark and name over the things, on the part's own ground. A
+// reader has met the part by its colour, so its contents wear it too.
+const held = (as, label, body) =>
+  `<div class="sf-held c-${FAMILY[as]}"><h4>${partMark(as, 14)}${escape(label)}</h4>${body}</div>`;
 // A tool as a request offers it: where it comes from, then its name, what it is for and its parameters, each in
 // the colour the Tools lesson gives it.
 const toolCard = (from, name, does, takes) => `<div class="sf-tool"><small>${escape(from)}</small><div class="sf-card">
@@ -329,7 +385,7 @@ const LEAD = {
         sub: "Why a saved fact needs a way out",
         text: "A model that still finds an old fact will **follow it**.",
         figure: `<div class="sf-compare">
-          ${rows("Saved last month", entry("language", "Use Python examples."))}
+          ${held("memory", "Memory", rows("Saved last month", entry("language", "Use Python examples.")))}
           ${arrow("still found")}
           ${rows("Today", row("user", "From now on, show Rust."), mark("assistant", "Here is a Python example…", "bad"))}
         </div>`,
@@ -338,7 +394,8 @@ const LEAD = {
         title: "Memory, searched",
         sub: "The same Memory, reached another way",
         text: "Here Memory is **searched**, not listed. Each fact is saved under a **key**, and a save may carry a time after which it no longer counts.",
-        figure: rows("", entry("language", "Use Python examples."), entry("deadline", "The report is due Friday.")),
+        figure: held("memory", "Memory", rows("", entry("language", "Use Python examples."),
+          entry("deadline", "The report is due Friday."))),
       },
     ],
   },
@@ -382,8 +439,8 @@ const LEAD = {
         sub: "Search by name and description",
         text: "One **search tool** stands in for the rest. What it finds is offered **from the next request on**.",
         figure: `<div class="sf-compare">
-          ${doc("A tool’s definition", ["name: calendar_cancel", "listed"], ["description: Cancel a calendar event.", "listed"],
-            ["schema: { event_id: string, notify: boolean }", "body"])}
+          ${held("tools", "Tools", doc("A tool’s definition", ["name: calendar_cancel", "listed"],
+            ["description: Cancel a calendar event.", "listed"], ["schema: { event_id: string, notify: boolean }", "body"]))}
           ${arrow("a search returns")}
           ${rows("In the search result", entry("found", "calendar_cancel · Cancel a calendar event."))}
         </div>
@@ -402,24 +459,27 @@ const LEAD = {
     before: [
       {
         // The lesson's title and the line beside it have already named MCP, so the section has no heading.
-        bare: "Two things the MCP Client does. Discover: it asks the server for its tools, and what the server offers goes into Tools. Call: a tool call goes from the Loop past Tools and the MCP Client to the server, and its result comes back the same way",
+        bare: "Two things the MCP Client does. Discover: it asks the server for its tools, and what the server offers comes back through it into Tools. Call: a tool call goes from the Loop through Tools and the MCP Client to the server, and its result comes back the same way",
         wordsFirst: true,
         text: "**MCP** is a protocol by which any program, an **MCP server**, offers its tools to any agent. The **MCP Client** lists them, adds them to Tools and passes each call on.",
-        // The same four parts in two forms, each one line that keeps flowing: out over the parts it passes, round
-        // the server and back under them. The reader chooses the form.
-        figure: forms(["Discover", flowline("mcp", "tools", "asks for its tools", "the tools it offers", ["loop"])],
-          ["Call", flowline("loop", "loop", "a tool call", "its result")]),
+        // The same four parts in two forms. In each, one stream at a time: out to the server, along the border
+        // of every part it meets, then back. In Discover what comes back is put in Tools, beside the tool it
+        // already holds; in Call Tools holds all three. The reader chooses the form.
+        figure: forms(["Discover", flowline(["mcp", "server"], ["server", "mcp", "tools"], "asks for its tools",
+          "the tools it offers", { idle: ["loop"], held: ["read_file"], fresh: ["echo", "write_file"] })],
+          ["Call", flowline(["loop", "tools", "mcp", "server"], ["server", "mcp", "tools", "loop"], "a tool call",
+            "its result", { held: ["read_file", "echo", "write_file"] })]),
       },
       {
         title: "What the model sees",
         sub: "The same three things as for any tool",
         text: "To the model, a server’s tool **looks like any other**. Nothing in a request marks where a tool comes from.",
-        figure: `<div class="sf-tools">${[
+        figure: held("tools", "Tools", `<div class="sf-tools">${[
           ["Local", "read_file", "Read the text of a local file.", ["path: string"]],
           ["From the MCP server", "mcp__example__echo", "Repeat the text it is given.", ["text: string"]],
           ["From the MCP server", "mcp__example__write_file", "Write text to a file on the server.",
             ["path: string", "text: string"]],
-        ].map(([from, name, does, takes]) => toolCard(from, name, does, takes)).join("")}</div>`,
+        ].map(([from, name, does, takes]) => toolCard(from, name, does, takes)).join("")}</div>`),
       },
     ],
   },
