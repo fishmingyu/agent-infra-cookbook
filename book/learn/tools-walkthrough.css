@@ -523,6 +523,27 @@
 }
 .flow-part.is-record[class*="c-"].is-active { border-color: var(--line-strong); background: var(--surface); }
 .flow-part.is-node.is-outside.is-active { border-color: var(--ink); background: var(--sunken); color: var(--ink); }
+/* A figure of places, with no parts and arrows between them: a row or a column holds its content with no box around
+   it, and a hairline parts it from the next. A row that is a part of the runtime keeps its class's fill. */
+.flow-part.is-side, .flow-part.is-side.is-active { border-color: transparent; }
+.flow-part.is-side:not([class*="c-"]) { border-radius: 0; background: transparent; }
+.flow-part.is-side:not([class*="c-"]) ~ .flow-part.is-side::before {
+  content: ""; position: absolute; inset: -15px 0 auto; border-top: 1px solid var(--line);
+}
+.flow:is([data-flow="retrieval"], [data-flow="discovery"]) .flow-part.is-record,
+.flow:is([data-flow="retrieval"], [data-flow="discovery"]) .flow-part.is-record.is-active {
+  border-color: transparent; border-radius: 0; background: transparent;
+}
+.flow:is([data-flow="retrieval"], [data-flow="discovery"]) .flow-part.is-record::after { content: none; }
+.flow[data-flow="retrieval"] .flow-part.is-record + .flow-part.is-record::before {
+  content: ""; position: absolute; inset: 0 auto 0 -7px; border-left: 1px solid var(--line);
+}
+.flow[data-flow="discovery"] [data-part="held"]::before {
+  content: ""; position: absolute; inset: 0 -21px 0 auto; border-left: 1px solid var(--line);
+}
+.flow[data-flow="discovery"] [data-part="said"]::before {
+  content: ""; position: absolute; inset: -11px 0 auto; border-top: 1px solid var(--line);
+}
 /* A figure with an overview and its detail: the frame, rows and guides of the Sessions figure. */
 .flow.has-detail .flow-viewport { padding: 12px 16px; }
 .flow.has-detail .flow-timeline { padding-block: 6px; }

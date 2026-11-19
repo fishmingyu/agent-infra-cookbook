@@ -242,7 +242,9 @@ in the configuration column. Status uses text as well as semantic colour.
   came by. A part that hangs on another stands close beside it, with a gap between them, and parts of one rank are one width. Lanes to
   one part are 64 apart, a thing waiting between two parts clears both, and what a part adds to a thing is `ok`. Where a lesson is about which of several places a piece of text is in, the figure is
   those places side by side with no lines at all: the same piece moves, or a copy of it does while the original
-  stays, as in Retrieval and Tool search. A flow figure names parts and shows payloads, with no code and no sentences in it. A part a stage
+  stays, as in Retrieval and Tool search. A figure of places has no box around a place: a row or a column holds
+  its content on the figure's ground, a hairline parts it from the next, and a row that is a part of the runtime
+  keeps its class's fill, as the Session does in Compaction. A flow figure names parts and shows payloads, with no code and no sentences in it. A part a stage
   does without is dashed and faded. Where size is the subject, messages are a bar drawn to scale in the role
   colours, with a name on a segment that has room for one and under it otherwise.
   A figure about who holds state draws each holder where it stands: a process is a dashed outline with its name
