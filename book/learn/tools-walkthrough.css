@@ -47,7 +47,8 @@
 .tw-note { min-height: 63px; margin: 0; padding: 12px 20px; color: var(--muted); font-size: var(--text-sm); line-height: 1.45; }
 .tw-controls { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); }
 .tw-controls > span { margin-left: auto; margin-right: 12px; font-size: var(--text-xs); color: var(--faint); }
-.tw-controls .button { gap: 8px; min-height: 36px; padding: 7px 12px; font-size: var(--text-sm); }
+/* Every figure's controls are one bar: 12px over and under, 20px at the sides, buttons 40px high. */
+.tw-controls .button { gap: 8px; min-height: 40px; padding: 7px 12px; font-size: var(--text-sm); }
 .walkthrough button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 /* A flow figure: parts, the lanes between them and the things that travel the lanes, on a stage of fixed size.
    A narrow page scrolls the stage sideways rather than shrinking it. */
@@ -224,7 +225,6 @@
 .flow-places small { font-size: var(--text-xs); line-height: 1.35; color: var(--muted); }
 .flow-places [aria-current="step"] strong { color: var(--accent-ink); }
 .flow-places button + button { border-left: 1px solid var(--line); }
-.flow .tw-controls .button { min-height: 40px; }
 .flow .tw-controls > span { font-variant-numeric: tabular-nums; min-width: 5ch; text-align: right; }
 /* The overview and message detail share one clock and one active step. */
 .flow-current { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; }
@@ -576,7 +576,8 @@
   position: absolute; transform: translateY(-100%); white-space: nowrap; font: 400 var(--text-xs) / 1 var(--sans);
   color: var(--muted); transition: opacity 200ms ease-out, color 200ms ease-out;
 }
-.flow-wire-name.is-active { color: var(--accent-ink); font-weight: 600; }
+/* An active line is told by its colour: weight never signals state. */
+.flow-wire-name.is-active { color: var(--accent-ink); }
 .flow-wire-name.is-off { opacity: 0.3; }
 .flow-wire-name.is-gone { opacity: 0; }
 .flow-place-controls { justify-content: flex-start; }

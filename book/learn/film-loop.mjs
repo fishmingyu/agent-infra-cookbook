@@ -121,19 +121,21 @@ export const film = {
   title: "One Run of the Agent Loop",
   subtitle: "Ask, run the calls, ask again, until a reply has none",
   source: "agent/loop.py",
-  bars: [{ key: "history", label: "History the next request carries", capacity: 6, unit: "message" }],
+  // As the two films before it: one line of head, the setting at its right, the bar named at its left.
+  lean: true,
+  bars: [{ key: "history", label: "Next request", capacity: 6, unit: "message" }],
   controls: [
     {
       key: "task",
-      label: "task",
+      label: "Task",
       options: [
-        { value: "hello", label: "hello" },
-        { value: "files", label: "read 2 files" },
-        { value: "copy", label: "read then write" },
+        { value: "hello", label: "Say hello" },
+        { value: "files", label: "Read two files" },
+        { value: "copy", label: "Read, then write" },
       ],
     },
   ],
   defaults: { task: "copy" },
-  intro: "Press play to watch one run, or step through it with the arrow keys. Then change the task and count the requests.",
+  intro: "Press play to watch one run, or step through it with the arrow keys. Then change the task and see how many times the model is asked.",
   build: loopFilm,
 };

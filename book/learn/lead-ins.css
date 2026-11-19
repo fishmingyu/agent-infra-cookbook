@@ -64,11 +64,11 @@
 .sf-arrow small { font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); white-space: nowrap; }
 .sf-arrow svg { width: 64px; height: 10px; }
 .sf-arrow path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-/* A part of the runtime, as the flow figures draw it. */
+/* A part of the runtime, as the flow figures draw it, its name at their size. */
 .sf-part {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 16px;
   border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface);
-  font: 600 var(--text-body) / 1.2 var(--sans); color: var(--ink); white-space: nowrap;
+  font: 600 var(--text-sm) / 1.2 var(--sans); color: var(--ink); white-space: nowrap;
 }
 .sf-part.c-runs { border-color: var(--fig-model-line); background: var(--fig-model-pale); }
 .sf-part.c-data { border-color: var(--fig-store-line); background: var(--fig-store-pale); }

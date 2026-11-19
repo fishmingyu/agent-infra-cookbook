@@ -146,6 +146,12 @@ part, a panel's label, the event being explained. Everything that is read is 400
 data, `--text-sm` for sentences and controls. A setting's name and its choices, a bar's name, a count and what an empty
 panel says are labels, set in the sans; monospace is kept for code, message content, field names, paths and sizes.
 
+The same role has the same type in every figure. A part's name is `--text-sm` at 600, in a still picture as in a flow
+figure; the home map alone sets it larger. A figure's title is `--text-lg`. The sentence that says what a step did is
+`--text-body`. A line's name is `--text-xs`, and an active line is told by its colour, not its weight. A button is 600.
+Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high. No size is off the
+scale: the workbenches' smallest text is `--text-xs`, and an answer is set in the sans like the rest of the page.
+
 ## Layout
 
 A fixed header and sidebar, then one column. The header holds the name, search and the theme switch, and no tabs:

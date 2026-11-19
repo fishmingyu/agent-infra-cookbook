@@ -814,7 +814,7 @@ const compaction = {
   title: "A Conversation Outgrows Its Window",
   timeline: true,
   frameMs: 1700,
-  size: [950, 452],
+  size: [950, 464],
   parts: [
     { id: "session", label: "Session", box: [20, 20, 910, 64], side: true, as: "session" },
     { id: "plain", label: "Request", box: [20, 112, 910, 92], side: true, body: rowName("Request", "not compacted") },

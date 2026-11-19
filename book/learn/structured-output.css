@@ -42,7 +42,7 @@
 .so-section { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--line); }
 .so-lesson .so-footnote { color: var(--muted); font-size: var(--text-sm); }
 .so-figure { margin: 24px 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius); }
-.so-animation { position: relative; padding: 24px; }
+.so-animation { position: relative; padding: 20px; }
 .so-provider-head {
   display: flex;
   align-items: center;
@@ -235,12 +235,12 @@
 .so-check > span:last-child { font-size: var(--text-xs); color: var(--ok); }
 .so-figure .is-unrevealed { visibility: hidden; }
 .so-figure figcaption {
-  min-height: 51px;
-  padding: 16px 24px;
+  min-height: 56px;
+  padding: 16px 20px;
   border-top: 1px solid var(--line);
   color: var(--ink);
-  font-size: var(--text-sm);
-  line-height: 1.5;
+  font-size: var(--text-body);
+  line-height: 1.4;
 }
 .so-caption-stack { display: grid; }
 .so-figure .so-caption-stack p { grid-area: 1 / 1; max-width: none; margin: 0; visibility: hidden; }
@@ -252,7 +252,7 @@
   font: var(--text-xs) / 1.4 var(--mono);
 }
 .so-figure figcaption strong { font-weight: 600; }
-.so-controls { display: flex; align-items: center; gap: 20px; padding: 12px 24px; border-top: 1px solid var(--line); }
+.so-controls { display: flex; align-items: center; gap: 20px; padding: 12px 20px; border-top: 1px solid var(--line); }
 .so-transport { display: flex; flex: none; align-items: center; gap: 6px; }
 .so-controls .button { min-height: 40px; }
 .so-controls [data-output-play] { min-width: 82px; }
