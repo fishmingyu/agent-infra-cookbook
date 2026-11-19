@@ -147,6 +147,7 @@
 /* A picture of two or three parts is a small figure: its frame is as wide as the parts, not as the page. */
 .lead-section.is-figure-first .lead-figure, .lead-figure.is-small { width: fit-content; padding: 16px 20px; }
 .lead-figure.is-small { margin: 0 0 18px; }
+.lead-text + .lead-figure.is-small { margin-top: 14px; }
 /* Folders and files, a step in for each level; the file the figure opens beside them is marked. */
 .sf-tree { display: grid; gap: 4px; align-content: start; min-width: 150px; }
 .sf-tree h4 { margin: 0 0 6px; font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink); }
@@ -206,6 +207,17 @@
 .sf-spot { position: absolute; display: grid; width: 148px; }
 .sf-spot > .sf-part { padding-inline: 8px; }
 .sf-map > small { position: absolute; white-space: nowrap; font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
+/* Tools as a request offers them, a card each, under where each comes from. The three boxes of a card are the
+   three colours the Tools lesson gives a tool's name, what it is for and its parameters. */
+.sf-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 820px; max-width: 100%; }
+.lead-figure:has(> .sf-tools) { width: fit-content; }
+.sf-tool { display: grid; grid-template-rows: auto 1fr; gap: 6px; min-width: 0; }
+.sf-tool > small { font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
+.sf-card { display: grid; gap: 6px; align-content: start; min-width: 0; padding: 10px; border-radius: var(--radius-sm); background: var(--sunken); }
+.sf-card > .tw-part { min-width: 0; padding: 5px 8px; border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.sf-card > code:first-child { font: 600 var(--text-sm) / 1.3 var(--mono); color: var(--ink); }
+.sf-card > p { margin: 0; font: 400 var(--text-sm) / 1.4 var(--sans); color: var(--ink); }
+.sf-card > code:last-child { display: grid; font: 400 var(--text-xs) / 1.45 var(--mono); color: var(--muted); }
 /* Pictures that keep moving. What travels is one kind of box, with no outline, on the ground of a quoted value. It
    rides an arrow: it comes out from under the part it leaves and goes in under the part it reaches, so the parts
    stand over it. */

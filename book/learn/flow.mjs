@@ -225,7 +225,8 @@ const ROW = [96, 128, 160, 192];
 const WIRE = { call: 150, result: 214 };
 const mcp = {
   title: "A Server’s Tools, Through the MCP Client",
-  timeline: true,
+  // Listing a server's tools and calling one are two things the MCP Client does, at different times: a page each.
+  places: true,
   wires: true,
   frameMs: 1300,
   size: [1000, 330],
@@ -256,6 +257,7 @@ const mcp = {
   stages: [
     {
       name: "Discover",
+      does: "List a server’s tools into Tools",
       frames: [
         { caption: "Tools holds one local tool.",
           list: hidden(SLOT.client, WIRE.call), echo: hidden(SLOT.server, ROW[0]), write: hidden(SLOT.server, ROW[1]),
@@ -271,8 +273,10 @@ const mcp = {
     },
     {
       name: "Call",
+      does: "Pass a call on to the server",
       frames: [
-        { list: hidden(SLOT.client, WIRE.call), echo: { at: [SLOT.tools, ROW[1]], show: true },
+        { caption: "Tools holds the server’s two tools.",
+          list: hidden(SLOT.client, WIRE.call), echo: { at: [SLOT.tools, ROW[1]], show: true },
           write: { at: [SLOT.tools, ROW[2]], show: true }, call: hidden(79, WIRE.call), result: hidden(SLOT.server, WIRE.result) },
         { caption: "Loop calls a server tool like any other.", call: { at: [SLOT.back, WIRE.call], show: true } },
         { caption: "Tools hands the call to MCP Client.", call: { at: [SLOT.client, WIRE.call] } },

@@ -94,14 +94,22 @@ test("a lesson defines the words its figure uses before the figure", () => {
   assert.ok(!leadSections("mcp")[0].title && leadSections("mcp")[0].text.startsWith("**MCP** is a protocol"));
   assert.ok(/<section class="lead-section"><p class="lead-text"><strong>MCP<\/strong> is a protocol/.test(leadIn("mcp", "before")));
   assert.ok(said("mcp").includes("MCP server") && leadSections("mcp")[0].figure.includes("MCP Server"));
-  // The picture is two moments. Before a run the MCP Client lists the server's tools and adds them to Tools, and
-  // the Loop has no part in it; during a run a call reaches the server through Tools and the MCP Client.
-  const [listing, calling] = leadSections("mcp")[0].figure.split('<div class="sf-side">').slice(1);
-  assert.ok(listing.includes("<h4>Before a run</h4>") && calling.includes("<h4>During a run</h4>"));
-  assert.ok(listing.includes(">tool list<") && listing.includes(">as tools<") && !listing.includes("</svg>Loop</span>"));
-  assert.ok(calling.includes("</svg>Loop</span>") && calling.includes(">tool call<") && calling.includes(">over MCP<"));
-  for (const picture of [listing, calling])
-    for (const part of ["Tools", "MCP Client"]) assert.ok(picture.includes(`</svg>${part}</span>`), part);
+  // The picture is the parts, once, and every arrow names what goes along it: the list and the calls to the
+  // server, the tools and the results back. What happens first and what later is the figure's two pages.
+  const parts = leadSections("mcp")[0].figure;
+  assert.ok(!parts.includes("sf-side") && parts.split('class="sf-map"').length === 2);
+  for (const part of ["Loop", "Tools", "MCP Client"]) assert.ok(parts.includes(`</svg>${part}</span>`), part);
+  for (const name of ["tool call", "result", "name · arguments", "tools · result", "tools/list · tools/call",
+    "tool list · result"]) assert.ok(parts.includes(`>${name}<`), name);
+  // What the model sees is whole tools: the local one and the server's two, each with its name, what it is for
+  // and its parameters, and the server's named for where they come from.
+  const seen = leadSections("mcp")[1].figure;
+  assert.equal(seen.split('class="sf-card"').length - 1, 3);
+  for (const name of ["read_file", "mcp__example__echo", "mcp__example__write_file"])
+    assert.ok(seen.includes(`<code class="tw-part is-name">${name}</code>`), name);
+  assert.equal(seen.split('class="tw-part is-does"').length - 1, 3);
+  assert.equal(seen.split('class="tw-part is-takes"').length - 1, 3);
+  assert.ok(seen.includes("<small>Local</small>") && seen.split("<small>From the MCP server</small>").length === 3);
   // One word for one thing: the sandbox is never also "isolation".
   assert.ok(leadIn("safety", "before").includes("<strong>sandbox</strong>"));
   assert.ok(!/isolation/i.test(said("safety") + lesson("safety").takeaway));

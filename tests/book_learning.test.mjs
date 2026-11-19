@@ -1014,7 +1014,12 @@ test("the MCP figure moves a server's tools into the registry, and every exchang
   for (const name of ["Loop", "Tools", "MCP Client", "MCP Server"]) assert.ok(figure.includes(`>${name}<`), name);
   assert.ok(!/servers\.|update\(|mcp__|\(\)/.test(figure) && !figure.includes("player-setting"));
   const stages = flowStages("mcp");
-  assert.deepEqual(stages.map((stage) => stage.name), ["Discover", "Call"]);
+  // Listing and calling happen at different times, so each is a page that plays on its own, as a hook's places
+  // do, and not two marks on one timeline.
+  assert.deepEqual(stages.map((stage) => [stage.name, stage.does]),
+    [["Discover", "List a server’s tools into Tools"], ["Call", "Pass a call on to the server"]]);
+  for (const stage of stages) assert.ok(figure.includes(`<strong>${stage.name}</strong><small>${stage.does}</small>`));
+  assert.ok(figure.includes("flow-places") && !figure.includes("flow-timeline") && !figure.includes('type="range"'));
   const frames = (stage) => [...Array(stages[stage].frames).keys()].map((frame) => flowState("mcp", stage, frame));
   const xs = (states, thing) => states.filter((state) => state.things[thing].show).map((state) => state.things[thing].at[0]);
   // Discover: the client asks first; then each tool goes from the server to the client and on into the registry.

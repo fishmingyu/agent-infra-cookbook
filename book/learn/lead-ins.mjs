@@ -164,6 +164,11 @@ const SKILL_FILES = [
   ["expenses", "File an expense report.", ["Ask for the receipt before you file.", "File one report for each trip."], 43],
   ["travel", "Book and change trips.", ["Check the calendar before you book.", "Ask before you cancel a booking."], 78],
 ];
+// A tool as a request offers it: where it comes from, then its name, what it is for and its parameters, each in
+// the colour the Tools lesson gives it.
+const toolCard = (from, name, does, takes) => `<div class="sf-tool"><small>${escape(from)}</small><div class="sf-card">
+  <code class="tw-part is-name">${escape(name)}</code><p class="tw-part is-does">${escape(does)}</p>
+  <code class="tw-part is-takes">${takes.map((one) => `<span>${escape(one)}</span>`).join("")}</code></div></div>`;
 // A table that sets two or more things side by side: the first row names them.
 const table = (head, ...body) => `<table class="sf-table"><thead><tr>${head.map((cell) =>
   `<th>${escape(cell)}</th>`).join("")}</tr></thead><tbody>${body.map(([name, ...cells]) =>
@@ -374,26 +379,26 @@ const LEAD = {
     before: [
       {
         // The lesson's title and the line beside it have already named MCP, so the section has no heading.
-        bare: "Before a run the MCP Client lists a server’s tools and adds them to Tools. During a run a call goes from Tools through the MCP Client to the server",
+        bare: "The Loop, Tools, the MCP Client and an MCP server, with what passes between each two",
         wordsFirst: true,
         text: "**MCP** is a protocol by which any program, an **MCP server**, offers its tools to any agent. The **MCP Client** lists them, adds them to Tools and passes each call on.",
-        // Two moments, the same parts in the same places. The Loop has no part in the first: the MCP Client asks
-        // the server for its tools and puts them in Tools, each as a tool that passes its call back to the client.
-        figure: sides(
-          ["Before a run", map([[0, 1, part("tools", "Tools")], [1, 1, part("mcp", "MCP Client")],
-            [1, 0, outside("MCP Server")]],
-            [{ from: [1, 0], to: [1, 1], there: "tool list", side: "left" }, { from: [1, 1], to: [0, 1], there: "as tools" }])],
-          ["During a run", map([[0, 0, part("loop", "Loop")], [0, 1, part("tools", "Tools")],
-            [1, 1, part("mcp", "MCP Client")], [1, 0, outside("MCP Server")]],
-            [{ from: [0, 0], to: [0, 1], there: "tool call" }, { from: [0, 1], to: [1, 1] },
-              { from: [1, 1], to: [1, 0], there: "over MCP", side: "left" }])]),
+        // One picture of the parts. Each arrow names what goes along it: a list first, then every call.
+        figure: map([[0, 0, part("loop", "Loop")], [0, 1, part("tools", "Tools")], [1, 1, part("mcp", "MCP Client")],
+          [2, 1, outside("MCP Server")]],
+          [{ from: [0, 0], to: [0, 1], there: "tool call", back: "result" },
+            { from: [0, 1], to: [1, 1], there: "name · arguments", back: "tools · result" },
+            { from: [1, 1], to: [2, 1], there: "tools/list · tools/call", back: "tool list · result" }], { gap: 176 }),
       },
       {
         title: "What the model sees",
         sub: "The same three things as for any tool",
-        text: "To the model, a server’s tool **looks like any other**.",
-        figure: rows("", entry("local", "read_file · Read a file from the project."),
-          entry("MCP server", "echo · Repeat the text it is given.")),
+        text: "To the model, a server’s tool **looks like any other**: only its name says where it comes from.",
+        figure: `<div class="sf-tools">${[
+          ["Local", "read_file", "Read the text of a local file.", ["path: string"]],
+          ["From the MCP server", "mcp__example__echo", "Repeat the text it is given.", ["text: string"]],
+          ["From the MCP server", "mcp__example__write_file", "Write text to a file on the server.",
+            ["path: string", "text: string"]],
+        ].map(([from, name, does, takes]) => toolCard(from, name, does, takes)).join("")}</div>`,
       },
     ],
   },
@@ -491,7 +496,8 @@ const section = ({ title, sub, text, figure, note, figureFirst, bare, wordsFirst
   // A section with no heading, where the lesson's title already says what it is about: `bare` is what the picture
   // shows, for a reader who cannot see it. Its sentence follows the picture, or leads to it when `wordsFirst`.
   if (bare) {
-    const [picture, words] = [`<div class="lead-figure" role="img" aria-label="${escape(bare)}">${figure}</div>`,
+    // A picture its sentence leads to is a small one, in a frame no wider than itself.
+    const [picture, words] = [`<div class="lead-figure${wordsFirst ? " is-small" : ""}" role="img" aria-label="${escape(bare)}">${figure}</div>`,
       text ? `<p class="lead-text">${emphasis(text)}</p>` : ""];
     return wordsFirst ? `<section class="lead-section">${words}${picture}</section>`
       : `<section class="lead-section is-figure-first">${picture}${words}</section>`;

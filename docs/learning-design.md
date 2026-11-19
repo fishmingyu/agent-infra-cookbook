@@ -64,12 +64,14 @@ messages: the three lines the system prompt is given, one for each skill, with
 the open file's line ringed. A row of "…" stands for what is not drawn, in the
 tree and in each message; a note on how many lines a file has left is set in
 the sans, without a line's ground.
-The MCP lesson's opening picture is two moments with the same parts in the
-same places: before a run the MCP Client asks the server for its tools and
-adds them to Tools, and the Loop is not drawn, since it has no part in it;
-during a run a call goes from the Loop to Tools, to the MCP Client and to the
-server. It shows where a server's tool comes from, which a picture of the
-call alone would leave to look like any function that sends a request.
+The MCP lesson's opening picture is the parts once, the Loop over Tools and
+the MCP Client and the server beside it, and every arrow names what goes along
+it: the list and the calls to the server, the tools and the results back. The
+order of those is not the still picture's to tell. The figure under it tells
+it, on two pages that play on their own, Discover and Call, as a hook's places
+do. Between them, what the model sees is drawn as whole tools, a card each
+with the name, what it is for and the parameters in the Tools lesson's three
+colours, the local tool beside the server's two.
 A lesson that adds a part to the runtime draws it once among the parts it
 talks to, with their marks and class colours: the Model Client beside the model
 in the first lesson, where a box named request rides one arrow there and a box
