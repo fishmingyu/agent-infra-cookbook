@@ -1969,9 +1969,11 @@ const partLabel = (label, kind, as) => kind === "pane"
 // The controls of a figure whose stages are places: play this place, or step through it. Nothing leads from one
 // place to the next.
 const placeControls = () => `<div class="flow-transport">
-  <button type="button" class="button" data-tw="frame-back" aria-label="Previous step" title="Previous step">${stepIcon(false)}</button>
+  <button type="button" class="button secondary" data-tw="frame-back" aria-label="Previous step"
+    title="Previous step">${stepIcon(false)}</button>
   <button type="button" class="button primary" data-tw="play">Play</button>
-  <button type="button" class="button" data-tw="frame-next" aria-label="Next step" title="Next step">${stepIcon(true)}</button></div>`;
+  <button type="button" class="button secondary" data-tw="frame-next" aria-label="Next step"
+    title="Next step">${stepIcon(true)}</button></div>`;
 
 export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undefined } = {}) {
   const scene = layout ? sessionLayout(FLOWS[id], layout) : FLOWS[id];

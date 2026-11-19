@@ -266,6 +266,13 @@ def test_a_state_change_never_moves_or_resizes_text(sheet):
             assert not re.search(r"font-weight|font-size|letter-spacing|transform:", body), f"{sheet}: {selector}"
 
 
+def test_every_button_takes_a_style_of_the_book():
+    # A bare .button would fall back to the browser's own colours, a grey block with white text in the dark theme.
+    for path in sorted([*LEARN.glob("*.mjs"), *LEARN.glob("*.html")]):
+        for classes in re.findall(r'class="([^"]*)"', path.read_text(encoding="utf-8")):
+            if re.search(r"(^|\s)button(\s|$)", classes):  # a class list may go on in a template
+                assert re.search(r"(^|\s)(primary|secondary)\b", classes), f"{path.name}: class=\"{classes}\""
+
 def test_the_fonts_every_page_needs_are_in_the_course():
     tokens = (LEARN / "tokens.css").read_text(encoding="utf-8")
     for font in re.findall(r'url\("([^"]+)"\)', tokens):
