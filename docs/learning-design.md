@@ -170,9 +170,14 @@ and its result comes back the same way; what a server adds later is a sentence
 after the figure. The Tool search figure is three lists and no overview: the
 tools the runtime holds, the tools the request offers and the messages. A
 search marks the tools it finds where they stand, and copies of them enter the
-request's list. The safety figure puts two controls on one line: a person at the first lets
-a command start or not, and the sandbox at the second lets a started command's
-write inside the project land and stops the one outside it.
+request's list. The safety figure draws each control where it acts. Approval is a gate
+inside Tools, where a call arrives, and the person it asks stands outside the
+runtime; the sandbox is around the command a tool starts, between Tools and the
+files, and around neither Tools nor the Loop. The tool asks only while no sandbox
+bounds its commands, so each stage is one setup with the other control faded:
+without a sandbox a person refuses one command and approves another whose text
+hides a write outside the project, which lands; with a sandbox nobody is asked,
+and that write stops inside it.
 
 The Permissions figure has one check on the line from the loop to the tools.
 The application hands it who the run is for and what that user may do. The

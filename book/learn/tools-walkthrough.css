@@ -354,6 +354,10 @@
 .flow-pill.is-file { border-color: var(--actor-tool); }
 .is-landed .flow-pill { border-color: var(--ok); background: var(--ok-pale); color: var(--ok); }
 .is-landed .flow-pill .flow-mark { display: block; }
+/* A write that landed where it should not have: written, and marked as the harm it is. */
+.is-breach .flow-pill { border-color: var(--danger); background: var(--danger-pale); color: var(--danger); }
+/* Approval & sandbox: the tool Tools holds stands beside the gate, under the part's name. */
+.flow[data-flow="safety"] [data-part="tools"] .flow-held { left: 231px; }
 /* An answer that has been handed over, and the notice an answer that failed is sent back with. */
 .is-landed .flow-card { border-color: var(--ok); background: var(--ok-pale); }
 .is-landed .flow-card .flow-mark { display: block; color: var(--ok); }

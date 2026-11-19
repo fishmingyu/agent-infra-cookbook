@@ -985,28 +985,44 @@ test("the hooks figure sets three places side by side, and shows what the hook d
   assert.ok(!figure.includes("flow-log"));
 });
 
-test("the safety figure has one stage per control: a person at the first, the sandbox at the second", () => {
+test("the safety figure has one stage per setup: a person is asked, or a sandbox bounds the command", () => {
   const figure = flowMarkup("safety");
-  for (const name of ["Loop", "Tools", "Approval", "Sandbox", "project/", "~/.ssh/"]) assert.ok(figure.includes(`>${name}<`), name);
+  for (const name of ["Loop", "Tools", "Approval", "Sandbox", "You", "project/", "~/.ssh/"]) assert.ok(figure.includes(`>${name}<`), name);
   assert.ok(!/run_command|needs_approval|\(\)/.test(figure) && !figure.includes("player-setting"));
   const stages = flowStages("safety");
-  assert.deepEqual(stages.map((stage) => stage.name), ["Approval", "Sandbox"]);
-  // The lines carry their names and stop at the edges of the two controls; no control is numbered.
+  // The tool asks only while no sandbox bounds its commands, so each stage does without one of the two.
+  assert.deepEqual(stages.map((stage) => [stage.name, stage.off]), [["No sandbox", ["sandbox"]], ["Sandbox", ["approval", "you"]]]);
+  // The lines carry their names; no control is numbered.
   assert.deepEqual([...figure.matchAll(/class="flow-wire-name"[^>]*>([^<]+)</g)].map((match) => match[1]),
     ["tool call", "result", "write", "write"]);
-  assert.ok(figure.includes('d="M120 110H324"') && figure.includes('d="M494 110H526"') && !figure.includes("flow-gate"));
+  assert.ok(!figure.includes("flow-gate"));
+  // Approval is inside Tools, where a call arrives, and the person it asks is outside the runtime, above it. The
+  // sandbox is not around Tools or the Loop: it stands between Tools and the files, around the command.
+  const box = (part) => figure.replace(/\s+/g, " ").match(new RegExp(`data-part="${part}"[^>]*left:(\\d+)px;top:(\\d+)px;width:(\\d+)px;height:(\\d+)px`)).slice(1).map(Number);
+  const [tools, approval, sandbox, you, loop] = ["tools", "approval", "sandbox", "you", "loop"].map(box);
+  const within = ([x, y, w, h], [X, Y, W, H]) => x >= X && y >= Y && x + w <= X + W && y + h <= Y + H;
+  assert.ok(within(approval, tools) && approval[0] - tools[0] < 20, "the gate is at the entrance of Tools");
+  assert.ok(you[1] + you[3] < tools[1] && !within(you, tools));
+  assert.ok(sandbox[0] >= tools[0] + tools[2] && !within(tools, sandbox) && !within(loop, sandbox));
   const frames = (stage) => [...Array(stages[stage].frames).keys()].map((frame) => flowState("safety", stage, frame));
-  // Approval: the refused command stops inside Approval and never reaches the tools; the approved one goes on.
+  // No sandbox: the command whose text shows the harm is refused inside the gate, never starts, and the model is
+  // told. The one whose text hides it is approved, and both its writes land, the one outside the project too.
   const asked = frames(0);
-  assert.deepEqual(asked.filter((state) => state.gate).map((state) => state.things.say.is), ["is-no", "is-no", "is-yes"]);
-  assert.ok(asked.filter((state) => state.gate).every((state) => state.gate === "approval"));
-  assert.ok(asked.filter((state) => state.things.refused.show).every((state) => state.things.refused.at[0] <= 409));
-  assert.equal(asked.at(-1).things.approved.at[0], 576, "the approved command enters the tools");
-  // Sandbox: the started command makes two writes. The one inside the project lands; the one outside stops at the
-  // sandbox, although the command itself was approved.
-  const reached = frames(1).at(-1).things;
-  assert.deepEqual([reached.inside.is, reached.inside.at[0] > 831], ["is-landed", true]);
-  assert.deepEqual([reached.outside.is, reached.outside.at[0]], ["is-stopped", 831]);
+  assert.deepEqual(asked.filter((state) => state.things.say.show).map((state) => state.things.say.is), ["is-no", "is-no", "is-yes"]);
+  assert.ok(asked.filter((state) => state.things.plain.show).every((state) => state.things.plain.at[0] <= 397));
+  assert.ok(asked.some((state) => state.things.rejected.show) && asked.at(-1).things.script.at[0] > tools[0] + tools[2]);
+  assert.deepEqual([asked.at(-1).things.inside.is, asked.at(-1).things.outside.is], ["is-landed", "is-breach"]);
+  assert.ok(asked.at(-1).things.outside.at[0] > 912, "nothing stopped the write outside the project");
+  // Sandbox: the same command, and nobody is asked. It runs inside the sandbox; the write inside the project
+  // lands and the one outside stops within the sandbox, and the model is told the command failed.
+  const bounded = frames(1);
+  assert.ok(bounded.every((state) => !state.things.say.show && !state.things.plain.show));
+  const reached = bounded.at(-1).things;
+  assert.ok(reached.script.at[0] > sandbox[0] && reached.script.at[0] < sandbox[0] + sandbox[2]);
+  assert.deepEqual([reached.inside.is, reached.inside.at[0] > 912], ["is-landed", true]);
+  assert.deepEqual([reached.outside.is, reached.outside.at[0] < sandbox[0] + sandbox[2]], ["is-stopped", true]);
+  assert.ok(bounded.some((state) => state.things.failed.show));
+  assert.ok([...asked, ...bounded].every((state) => state.caption.length <= 72));
 });
 
 test("the MCP figure moves a server's tools into the registry, and every exchange through the client", () => {

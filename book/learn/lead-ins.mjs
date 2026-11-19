@@ -392,7 +392,7 @@ const LEAD = {
       {
         title: "What the model sees",
         sub: "The same three things as for any tool",
-        text: "To the model, a server’s tool **looks like any other**: only its name says where it comes from.",
+        text: "To the model, a server’s tool **looks like any other**. Nothing in a request marks where a tool comes from.",
         figure: `<div class="sf-tools">${[
           ["Local", "read_file", "Read the text of a local file.", ["path: string"]],
           ["From the MCP server", "mcp__example__echo", "Repeat the text it is given.", ["text: string"]],
@@ -418,7 +418,8 @@ const LEAD = {
         figure: table(["", "Approval", "Sandbox"],
           ["Decides", "whether a command starts", "what a started command can reach"],
           ["Decided by", "you", "the operating system"],
-          ["Looks at", "the command as text", "every write the command makes"]),
+          ["Looks at", "the command as text", "every write the command makes"],
+          ["Used when", "no sandbox bounds the command", "the system can bound it: then nobody is asked"]),
       },
     ],
   },

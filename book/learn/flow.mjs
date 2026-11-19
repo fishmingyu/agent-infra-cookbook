@@ -143,78 +143,105 @@ const hooks = {
 const command = (...rows) =>
   `<div class="flow-card">${rows.map((row, i) => `<span class="flow-row">${i ? "" : MARK.stop}${row}</span>`).join("")}</div>`;
 
-// The two controls between a proposed command and the files it could change. A person decides whether a command
-// starts; the sandbox decides what a started command can reach. One stage per control.
+// A tool, as a registry lists it.
+const tool = (name) => `<span class="player-chip actor-tool">${name}</span>`;
+
+// The two controls on a tool that runs shell commands, as agent/tools/shell/command.py sets them up. Approval is
+// a gate inside Tools, where a call arrives: it asks the person outside the runtime, and a refused command never
+// starts. The sandbox is around the command the tool starts, not around Tools or the Loop: it decides which of
+// the command's writes land. The tool asks only while no sandbox bounds its commands, so each stage is one of
+// the two setups, with the control it does without faded, and the same command runs in both.
+const SAFE = { wait: 215, gate: 397, tool: 541, run: 735, edge: 772, file: 966, call: 166, result: 230, at: 198 };
 const safety = {
-  title: "Approval, Then the Sandbox",
+  title: "Approval, or a Sandbox",
   timeline: true,
   wires: true,
   frameMs: 1300,
-  size: [1040, 270],
+  size: [1040, 300],
   // A gap a thing waits in is wide enough for the line's name and the thing side by side.
   parts: [
-    { id: "loop", label: "Loop", box: [20, 50, 100, 184], as: "loop" },
-    { id: "tools", label: "Tools", box: [526, 50, 100, 184], as: "tools" },
-    { id: "project", label: "project/", box: [912, 42, 108, 88], top: true },
-    { id: "home", label: "~/.ssh/", box: [912, 154, 108, 88], top: true, outside: true },
+    { id: "you", label: "You", box: [347, 8, 100, 34], family: "yours" },
+    { id: "loop", label: "Loop", box: [20, 116, 100, 164], as: "loop" },
+    { id: "tools", label: "Tools", box: [310, 76, 300, 208], top: true, as: "tools", holds: [[SAFE.at, tool("shell")]] },
+    { id: "project", label: "project/", box: [912, 90, 108, 88], top: true },
+    { id: "home", label: "~/.ssh/", box: [912, 196, 108, 88], top: true, outside: true },
   ],
   focus: [
-    { id: "approval", label: "Approval", box: [324, 22, 170, 134], labelAt: 50, family: "yours" },
-    { id: "sandbox", label: "Sandbox", box: [776, 22, 110, 224], labelAt: 142, as: "sandbox" },
+    { id: "approval", label: "Approval", box: [322, 104, 150, 168], labelAt: 122, family: "yours" },
+    { id: "sandbox", label: "Sandbox", box: [650, 76, 170, 208], labelAt: 100, as: "sandbox" },
   ],
   gates: [],
   lanes: [
-    { label: "tool call", y: 110, from: 120, to: 526 },
-    { label: "result", y: 174, from: 526, to: 120 },
-    { label: "write", y: 86, from: 626, to: 912 },
-    { label: "write", y: 198, from: 626, to: 912 },
+    { label: "tool call", y: SAFE.call, from: 120, to: 322 },
+    { label: "result", y: SAFE.result, from: 322, to: 120 },
+    // The question goes up to the person and the answer comes down; the started command leaves Tools.
+    { x: 397, from: 104, to: 42, plain: true, of: "approval" },
+    { y: SAFE.at, from: 610, to: 650 },
+    { label: "write", y: 134, from: 820, to: 912 },
+    { label: "write", y: 240, from: 820, to: 912 },
   ],
   things: {
-    // Two commands the model proposes. The person refuses the first and lets the second start.
-    refused: command("cat &gt;", "~/.ssh/config"),
-    approved: command("tee", "drafts/setup.md", "~/.ssh/config"),
-    // The person's answer, above the gate where it is asked.
+    // Two commands the model proposes. The text of the first shows what it would write; the second's does not.
+    plain: command("cat &gt;", "~/.ssh/config"),
+    script: command("sh setup.sh"),
+    // The person's answer, between the gate where it is asked and the person.
     say: `<span class="flow-say"><b class="when-no">${MARK.stop}no</b><b class="when-yes">${MARK.done}yes</b></span>`,
+    // What the model is told when a command is refused, and when a started command fails.
+    rejected: `<span class="flow-pill is-file">rejected</span>`,
+    failed: `<span class="flow-pill is-file">exit code 1</span>`,
     // The two writes the started command makes: one inside the project, one outside it.
     inside: `<span class="flow-pill is-file">${MARK.done}setup.md</span>`,
     outside: `<span class="flow-pill is-file">${MARK.stop}config</span>`,
   },
   stages: [
     {
-      name: "Approval",
+      name: "No sandbox",
+      off: ["sandbox"],
       frames: [
-        { caption: "The model proposes a command.", refused: { ...hidden(70, 110), is: "" }, approved: hidden(70, 110), say: { ...hidden(409, 22), is: "" },
-          inside: { ...hidden(576, 86), is: "" }, outside: { ...hidden(576, 198), is: "" } },
-        { caption: "The command would write outside the project.", refused: { at: [251, 110], show: true } },
-        { refused: { at: [409, 110] } },
-        { caption: "You are asked, and say no.", say: { show: true, is: "is-no" }, gate: "approval" },
-        { caption: "The command never starts.", refused: { is: "is-stopped" }, gate: "approval" },
-        { refused: { at: [251, 110] }, say: { show: false } },
-        { refused: hidden(70, 110) },
-        { caption: "The model proposes another command.", approved: { at: [251, 110], show: true } },
-        { approved: { at: [409, 110] } },
-        { caption: "You say yes.", say: { show: true, is: "is-yes" }, gate: "approval" },
-        { caption: "The command starts.", approved: hidden(576, 110), say: { show: false } },
+        { caption: "The model proposes a command.", plain: { ...hidden(70, SAFE.call), is: "" },
+          script: { ...hidden(70, SAFE.call), is: "" }, say: { ...hidden(397, 58), is: "" },
+          rejected: { ...hidden(SAFE.gate, SAFE.result), is: "is-stopped" }, failed: { ...hidden(SAFE.tool, SAFE.result), is: "is-stopped" },
+          inside: { ...hidden(SAFE.run, 134), is: "" }, outside: { ...hidden(SAFE.run, 240), is: "" } },
+        { caption: "Its text shows a write outside the project.", plain: { at: [SAFE.wait, SAFE.call], show: true } },
+        { plain: { at: [SAFE.gate, SAFE.call] } },
+        { caption: "With no sandbox, the tool asks you before a command starts.", gate: "approval" },
+        { caption: "You read the command and say no.", say: { show: true, is: "is-no" }, gate: "approval" },
+        { caption: "The command never starts, and the model is told.", plain: { is: "is-stopped" },
+          rejected: { show: true }, gate: "approval" },
+        { plain: { show: false }, say: { show: false }, rejected: { at: [SAFE.wait, SAFE.result] } },
+        { rejected: hidden(70, SAFE.result) },
+        { caption: "The model proposes another command.", script: { at: [SAFE.wait, SAFE.call], show: true } },
+        { script: { at: [SAFE.gate, SAFE.call] } },
+        { caption: "Its text looks harmless, and you say yes.", say: { show: true, is: "is-yes" }, gate: "approval" },
+        { caption: "The command starts, and no sandbox bounds it.", script: { at: [SAFE.run, SAFE.at] }, say: { show: false } },
+        { caption: "It writes inside the project, and outside it.", inside: { show: true }, outside: { show: true } },
+        { caption: "Both writes land: you were asked about the command, not about them.",
+          inside: { at: [SAFE.file, 150], is: "is-landed" }, outside: { at: [SAFE.file, 256], is: "is-breach" } },
       ],
     },
     {
       name: "Sandbox",
+      off: ["approval", "you"],
       frames: [
-        { caption: "The approved command runs inside the sandbox.", refused: hidden(70, 110), approved: { at: [409, 110], show: true }, say: { ...hidden(409, 22), is: "" },
-          inside: { ...hidden(576, 86), is: "" }, outside: { ...hidden(576, 198), is: "" } },
-        { approved: hidden(576, 110) },
-        { caption: "The command makes two writes.", inside: { at: [718, 86], show: true }, outside: { at: [718, 198], show: true } },
-        { caption: "The write inside the project passes.", inside: { at: [831, 86] }, gate: "sandbox" },
-        { inside: { at: [966, 106], is: "is-landed" } },
-        { caption: "The write outside the project reaches the sandbox.", outside: { at: [831, 198] }, gate: "sandbox" },
-        { caption: "The sandbox blocks it.", outside: { is: "is-stopped" }, gate: "sandbox" },
+        { caption: "Now the tool starts every command inside a sandbox.", plain: { ...hidden(70, SAFE.call), is: "" },
+          script: { ...hidden(70, SAFE.call), is: "" }, say: { ...hidden(397, 58), is: "" },
+          rejected: hidden(70, SAFE.result), failed: { ...hidden(SAFE.tool, SAFE.result), is: "is-stopped" },
+          inside: { ...hidden(SAFE.run, 134), is: "" }, outside: { ...hidden(SAFE.run, 240), is: "" }, gate: "sandbox" },
+        { caption: "The model proposes the same command.", script: { at: [SAFE.wait, SAFE.call], show: true } },
+        { caption: "The tool no longer asks: the sandbox bounds what a command reaches.",
+          script: { at: [SAFE.gate, SAFE.call] } },
+        { caption: "The command starts inside the sandbox.", script: { at: [SAFE.run, SAFE.at] }, gate: "sandbox" },
+        { caption: "It makes the same two writes.", inside: { show: true }, outside: { show: true }, gate: "sandbox" },
+        { caption: "The write inside the project lands.", inside: { at: [SAFE.file, 150], is: "is-landed" }, gate: "sandbox" },
+        { caption: "The sandbox blocks the write outside the project.",
+          outside: { at: [SAFE.edge, 240], is: "is-stopped" }, gate: "sandbox" },
+        { caption: "The command fails, and the model is told.", failed: { show: true } },
+        { failed: { at: [SAFE.wait, SAFE.result] } },
+        { failed: hidden(70, SAFE.result) },
       ],
     },
   ],
 };
-
-// A tool, as a registry lists it.
-const tool = (name) => `<span class="player-chip actor-tool">${name}</span>`;
 
 // A server's tools on their way to Tools, and a call on its way to the server. The MCP client stands between
 // Tools and the server; everything between them passes through it.
