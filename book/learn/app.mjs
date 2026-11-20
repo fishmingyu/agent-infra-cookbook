@@ -353,10 +353,7 @@ function home() {
     <section class="hero" aria-labelledby="hero-title">
       <div>
         <h1 id="hero-title">What makes a model an agent?</h1>
-        <p class="hero-description">
-          Watch each mechanism run one event at a time, with the line of Python that does it. Then change the condition it
-          depends on and see what breaks.
-        </p>
+        <p class="hero-description">The runtime around a model, built up from one request</p>
         <a class="button primary hero-cta" href="#/lesson/${start.id}/0"
           >${!progress.introDone
             ? "Start with Talk to an LLM"
@@ -367,30 +364,15 @@ function home() {
               : "Start with the first lesson"}
           ${icon("arrow")}</a
         >
-        <p class="hero-note">Begin with a live model request, then explore the simulated lessons. Live sending is optional.</p>
       </div>
       ${renderRuntimeMap(coursePages(), { groups: curriculum.groups })}
     </section>
-    <section class="how-it-works" aria-labelledby="how-title">
-      <h2 id="how-title">How each lesson works</h2>
-      <ol class="method-steps">
-        ${[
-          ["Watch", "Step through a figure or a film of one run."],
-          ["Keep the idea", "Each lesson leaves one idea, stated in a sentence or two."],
-          ["Go deeper", "Run the example, or read how other agents handle the same thing."],
-        ]
-          .map(([name, detail], i) => html`<li><b>${i + 1}</b><strong>${name}</strong><span>${detail}</span></li>`)
-          .join("")}
-      </ol>
-      <p class="project-line">
-        <a href="${onGitHub("docs/learning-path.md")}" rel="noopener">Learning path and reference map ${icon("external")}</a>
-      </p>
-    </section>
     <section class="path-section" aria-labelledby="path-title">
       <div class="section-heading">
-        <h2 id="path-title">The learning path: nine stages</h2>
+        <h2 id="path-title">The learning path: ${curriculum.groups.length} stages</h2>
         <span class="path-count"
-          >${completed} / ${total} completed · * optional deep dive</span
+          >${completed} / ${total} completed · * optional deep dive ·
+          <a href="${onGitHub("docs/learning-path.md")}" rel="noopener">Reference map ${icon("external")}</a></span
         >
       </div>
       ${curriculum.groups

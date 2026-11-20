@@ -334,12 +334,15 @@ kbd {
   font: 600 var(--text-display) / 1.1 var(--sans);
   letter-spacing: -0.02em;
 }
+/* One line under the title; the button under it stands 28 over the map. */
 .hero-description {
-  max-width: var(--measure);
   margin: 0 0 24px;
   color: var(--muted);
   font-size: var(--text-body);
   line-height: 1.55;
+}
+.hero > div:first-child {
+  margin-bottom: 28px;
 }
 .button {
   display: inline-flex;
@@ -402,6 +405,9 @@ kbd {
   font-size: var(--text-xs);
   white-space: nowrap;
 }
+/* The count ends on a link to the guide that maps each lesson to its chapter. */
+.path-count a { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-ink); }
+.path-count a .icon { width: 12px; height: 12px; }
 /* An asterisk after a lesson's name marks it optional; the line under the progress bar says so. */
 .lesson-optional {
   margin-left: 3px;
@@ -2814,68 +2820,8 @@ details.nav-group:not([open]) {
   }
 }
 
-/* Home: how a lesson works, in one row of three steps. */
-.how-it-works {
-  padding: 8px 0 8px;
-}
-.how-it-works h2 {
-  font: 600 var(--text-xl) / 1.25 var(--sans);
-  letter-spacing: -0.01em;
-  margin: 0 0 18px;
-}
-.method-steps {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-}
-.method-steps li {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
-  gap: 2px 8px;
-  align-content: start;
-}
-.method-steps b {
-  grid-row: span 2;
-  color: var(--faint);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  line-height: 22px;
-}
-.method-steps strong {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  line-height: 22px;
-}
-.method-steps span {
-  color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: 1.45;
-}
-.project-line {
-  max-width: var(--measure);
-  margin: 24px 0 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: 1.5;
-}
-.project-line a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--accent-ink);
-  white-space: nowrap;
-}
 .path-tier {
   margin-top: 6px;
-}
-@media (max-width: 720px) {
-  .method-steps {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
 }
 /* A small label: names what follows, in the sentence case of the rest of the page. */
 .label {
@@ -2925,11 +2871,6 @@ details.nav-group:not([open]) {
   color: var(--accent-ink);
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-.hero-note {
-  margin: 14px 0 0;
-  color: var(--muted);
-  font-size: var(--text-xs);
 }
 
 /* Swapped text: every variant sits in one cell, so the box is as tall as the longest and never changes size. */
