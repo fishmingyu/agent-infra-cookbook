@@ -117,6 +117,12 @@ Each phase doc's Boundaries section says what it leaves out.
 - [x] [Owned descendant composition](docs/reference/child-tree.md) for local durable agents
 - [ ] Automatic workflow continuation and external decision-workflow integration
 
+## [Phase 18: Coding workspace](docs/phase18-workspace.md)
+
+- [x] Workspace file tools: numbered range reads, bounded search, exact-replacement edits and writes, with path and protected-file checks
+- [x] [Workspace checkpoints](docs/reference/workspace.md#checkpoints): a copy of each file before its first change, kept outside the workspace, and restore
+- [ ] Saving what commands change, and checkpoints shared by several processes
+
 ## Frontier harness and swarm work
 
 The [evidence-based gap matrix](docs/frontier-harnesses.md) compares pinned Pi,
