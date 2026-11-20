@@ -19,11 +19,11 @@ question links to its chapter and code on GitHub; neither is a prerequisite to t
 
 ## Eight stages, one report assistant
 
-The [learning routes](learning-path.md) organize 28 questions around eight concerns:
+The [learning routes](learning-path.md) organize 30 questions around eight concerns:
 the basic agent, context and memory, extensions, safety and permissions, tools at
 scale, multi-agent work, long-running work, and evaluation. The recommended core
-route has 17 lessons (the introduction and 16 questions); 12 optional deep
-dives complete the 29-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
+route has 17 lessons (the introduction and 16 questions); 14 optional deep
+dives complete the 31-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
 Tools at Scale is the one stage with no core question: Tool search, Programmatic tools and Async tools cut what
 a request carries and how long the model waits, and a reader on the core route goes from the sandbox to subagents.
 Prerequisites are suggestions rather than access gates.
@@ -157,10 +157,10 @@ the controls; the reading panel explains the current event and its key point.
    No lesson ends with a review, and the page asks for no free text, because
    it could not answer it.
 
-Seventeen lessons have a flow figure instead of a film:
+Nineteen lessons have a flow figure instead of a film:
 Structured output, Sessions, Branches, Context compaction, Retrieval, Saved facts, Hooks, Skills, Tool
-search, Model Context Protocol, Approval, Permissions and Sandbox, and among the lessons with resources Agent
-coordination, Durable execution, Durable approvals and Outcomes. Updates & expiry has a time axis the reader moves. Each is about where a part stands and what it does to what
+search, Model Context Protocol, Approval, Permissions, Sandbox, Shared budget and Tracing, and among the lessons
+with resources Agent coordination, Durable execution, Durable approvals and Outcomes. Updates & expiry has a time axis the reader moves. Each is about where a part stands and what it does to what
 passes it, which a list of events shows poorly. A flow figure has no setting to
 choose and no bars; it names parts, shows payloads, and carries no code and no
 sentences. A figure whose stages follow one another plays on one timeline from
@@ -579,6 +579,8 @@ reader could not place before the lesson and would take for the whole of it.
 | Agent Coordination | Bound identities, isolated drafts and revision checks protect shared results |
 | Evaluation | At-least-one success differs from consistent success; errors remain visible |
 | Outcomes | Grade actual outcomes, keep trajectory evidence and keep resource measurements explicit |
+| Shared Budget | One allowance outside every process: reserve before sending, settle from reported usage, stop on unknown cost |
+| Tracing | A span is saved before its work, under its parent; a restarted worker joins the same trace |
 
 ## Keep the teaching model honest
 
