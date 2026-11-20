@@ -19,16 +19,18 @@ question links to its chapter and code on GitHub; neither is a prerequisite to t
 
 ## Eight stages, one report assistant
 
-The [learning routes](learning-path.md) organize 26 questions around eight concerns:
-the basic agent, sessions, context and memory, extensions, safety and permissions,
-multi-agent work, long-horizon tasks, and evaluation. The recommended core
-route has 16 lessons (the introduction and 15 questions); 12 optional deep
-dives complete the 28-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
+The [learning routes](learning-path.md) organize 28 questions around eight concerns:
+the basic agent, context and memory, extensions, safety and permissions, tools at
+scale, multi-agent work, long-running work, and evaluation. The recommended core
+route has 17 lessons (the introduction and 16 questions); 12 optional deep
+dives complete the 29-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
+Tools at Scale is the one stage with no core question: Tool search, Programmatic tools and Async tools cut what
+a request carries and how long the model waits, and a reader on the core route goes from the sandbox to subagents.
 Prerequisites are suggestions rather than access gates.
 
 Use the same expense-report assistant to connect the stages. Each group names
 the design capability its reader is working toward; each question explains its
-place in that design. A stage ends with an ungraded design checkpoint. The labs
+place in that design. A stage ends with an ungraded design checkpoint. The lessons
 keep their concrete local scenarios and do not claim to execute an integrated
 report application. This thread connects concepts without replacing their
 mechanism-specific experiments or revealing prediction answers.
@@ -157,8 +159,8 @@ the controls; the reading panel explains the current event and its key point.
 
 Seventeen lessons have a flow figure instead of a film:
 Structured output, Sessions, Branches, Context compaction, Retrieval, Saved facts, Hooks, Skills, Tool
-search, Model Context Protocol, Approval, Permissions and Sandbox, and among lessons 16–24 Agent coordination,
-Durable execution, Durable approvals and Outcomes. Updates & expiry has a time axis the reader moves. Each is about where a part stands and what it does to what
+search, Model Context Protocol, Approval, Permissions and Sandbox, and among the lessons with resources Agent
+coordination, Durable execution, Durable approvals and Outcomes. Updates & expiry has a time axis the reader moves. Each is about where a part stands and what it does to what
 passes it, which a list of events shows poorly. A flow figure has no setting to
 choose and no bars; it names parts, shows payloads, and carries no code and no
 sentences. A figure whose stages follow one another plays on one timeline from
@@ -431,7 +433,7 @@ lessons taught by then. A part the stage adds has an accent outline, one it
 changes a small mark at its corner, and one line under the buttons says the
 stage's sentence, then each part it adds and each change. The key under the
 map is the same at every stage. Tools reaches the systems below directly until
-Safety and Permissions puts the sandbox on that line; Long-Horizon Tasks adds
+Safety and Permissions puts the sandbox on that line; Tools at Scale and Long-Running Work add
 no part, only changes. `STAGE_CHANGES` in
 `engineering.mjs` holds what each stage adds and changes, beside `PART_LESSONS`,
 and every part is added by exactly one stage. All, the default, is the map as
@@ -525,7 +527,9 @@ identical architecture.
 
 ## The lessons
 
-### Lessons 16–24
+### Lessons with resources
+
+Programmatic tools, Async tools and every lesson from Multi-Agent on (lessons 17–25) carry `resources`.
 
 Keep the **evidence the reader needs to inspect** on the page. Use playback when the order, overlap or loss of an
 event explains its consequence. Each lesson offers the detailed event film and its alternative settings under
@@ -533,15 +537,15 @@ event explains its consequence. Each lesson offers the detailed event film and i
 
 | Lesson | What stays on the page | What playback adds |
 | --- | --- | --- |
-| 16 · Subagents | Parent request, separate child assignments, and what each request carries on one scale | A shared clock shows when the parent can compare both answers. |
-| 17 · Agent coordination | Shared report and task ownership after each submission | A flow figure: publication changes the report and closes the task together; a draft from an older revision is refused and kept. |
-| 18 · Plans & verification | Inputs and acceptance rule for each step | One export misses the cutoff. Only work that depends on that input has to wait. |
-| 19 · Programmatic tools | The program, four amounts, returned fields and request counts | The data follows each approach into Context, on the page. |
-| 20 · Async tools | Inputs for the announcement and when different callers can use a result | A clock shows a finished read waiting while the model is already generating. |
-| 21 · Durable execution | Records kept by each system and recovery decisions | A flow figure: the order survives a crash between the write and its recorded result; a repeat is safe only with a key. |
-| 22 · Durable approvals | The action, arguments and pending decision for one review | A flow figure: a new worker resumes the same review. A second call gets its own decision. |
-| 23 · Evaluation | The task, all trial outcomes and the scored denominator | The optional film changes one trial to a connection error, exhausted budget or pass. |
-| 24 · Outcomes | A clean starting folder, the grading rule and evidence for the request budget | A flow figure: the answer passes its text check before the grader inspects the folder. |
+| 17 · Programmatic tools | The program, four amounts, returned fields and request counts | The data follows each approach into Context, on the page. |
+| 18 · Async tools | Inputs for the announcement and when different callers can use a result | A clock shows a finished read waiting while the model is already generating. |
+| 19 · Subagents | Parent request, separate child assignments, and what each request carries on one scale | A shared clock shows when the parent can compare both answers. |
+| 20 · Agent coordination | Shared report and task ownership after each submission | A flow figure: publication changes the report and closes the task together; a draft from an older revision is refused and kept. |
+| 21 · Plans & verification | Inputs and acceptance rule for each step | One export misses the cutoff. Only work that depends on that input has to wait. |
+| 22 · Durable execution | Records kept by each system and recovery decisions | A flow figure: the order survives a crash between the write and its recorded result; a repeat is safe only with a key. |
+| 23 · Durable approvals | The action, arguments and pending decision for one review | A flow figure: a new worker resumes the same review. A second call gets its own decision. |
+| 24 · Evaluation | The task, all trial outcomes and the scored denominator | The optional film changes one trial to a connection error, exhausted budget or pass. |
+| 25 · Outcomes | A clean starting folder, the grading rule and evidence for the request budget | A flow figure: the answer passes its text check before the grader inspects the folder. |
 
 A lesson's title is its topic. The line under it is one sentence: what the part
 does, or a question about the topic itself. Neither names one example, which a

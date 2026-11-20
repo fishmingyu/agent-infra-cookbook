@@ -122,7 +122,7 @@ test("an outcome check fails a trial whose answer passed its own check", () => {
   assert.deepEqual([metric(last, "outcome"), metric(last, "trial")], ["failed bad", "failed bad"]);
 });
 
-test("lessons 16 to 24 show these figures in place of their diagrams, and subagents compare requests to scale", () => {
+test("lessons 17 to 25 show these figures in place of their diagrams, and subagents compare requests to scale", () => {
   for (const id of HOLDERS) {
     const markup = lessonResourcesMarkup(lesson(id));
     assert.ok(markup.includes(`data-flow="${id}"`) && !markup.includes("data-lesson-diagram"), id);
