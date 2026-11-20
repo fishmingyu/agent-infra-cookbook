@@ -427,12 +427,12 @@ lesson about it, so every lesson has a place on the map; the parts of a unit
 share its number.
 
 The map also grows the way the course does, from one request to the whole
-runtime. A row of buttons under it, All and then the nine stages, draws it as
-it stands after a stage: the parts added by then, in the places they have on
+runtime. An axis on its right, the nine stages as numbered nodes on one line and All at its end, draws it as
+it stands after a stage, and fills the node of every stage reached: the parts added by then, in the places they have on
 the whole map so nothing moves, the lines between them and the tabs of the
 lessons taught by then. A part the stage adds has an accent outline, one it
-changes a small mark at its corner, and one line under the buttons says the
-stage's sentence, then each part it adds and each change. The key under the
+changes a small mark at its corner, and one sentence under the map says what the
+stage is about; the whole runtime has none. The key under the
 map is the same at every stage. Tools reaches the systems below directly until
 Safety and Permissions puts the sandbox on that line; Tools at Scale, Long-Running Work and Coding Agents add
 no part, only changes. `STAGE_CHANGES` in

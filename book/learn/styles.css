@@ -326,8 +326,10 @@ kbd {
   margin-top: var(--header-height);
   min-height: calc(100vh - var(--header-height));
 }
+/* The home page's opening: the title, the line under it, the button and the map. What follows keeps its own
+   distance from it. */
 .hero {
-  padding: 24px 0 40px;
+  padding: 24px 0 0;
 }
 .hero h1 {
   margin: 0 0 14px;
@@ -386,7 +388,7 @@ kbd {
   font-size: var(--text-sm);
 }
 .path-section {
-  margin-top: 48px;
+  margin-top: 32px;
 }
 .section-heading {
   display: flex;
@@ -1618,7 +1620,7 @@ dialog::backdrop {
     margin-bottom: 23px;
   }
   .path-section {
-    margin-top: 34px;
+    margin-top: 28px;
   }
   .path-row {
     gap: 11px;

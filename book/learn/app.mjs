@@ -1292,6 +1292,55 @@ function tabsPinAt() {
   return Math.max(0, heading.bottom + window.scrollY + parseFloat(getComputedStyle(tabs).marginTop) - parseFloat(getComputedStyle(tabs).top));
 }
 
+// The home map as it stands after a stage. The axis keeps its buttons, so its filled line slides to the chosen
+// stage and focus stays where it is; on the map, what the stage does without fades out, then the map is drawn as it
+// stands and what the stage brings fades in. What stays is told from what is new by where it stands and what it
+// says, not by its classes, which a stage changes.
+let mapTimer;
+const mapPart = (node) => (node.matches("[data-component]") ? node : node.querySelector("[data-component]"))?.dataset.component;
+const mapMark = (node) => mapPart(node) ? `part ${mapPart(node)}`
+  : `${node.tagName} ${["d", "x", "y", "cx", "cy", "href", "transform"].map((name) => node.getAttribute(name) ?? "").join(" ")} ${node.textContent}`;
+const mapMarks = (svg) => new Set([...svg.children].map(mapMark));
+function showMapStage(figure, stage) {
+  clearTimeout(mapTimer);
+  const next = document.createElement("template");
+  next.innerHTML = renderRuntimeMap(coursePages(), { groups: curriculum.groups, stage });
+  const fresh = next.content.firstElementChild;
+  const axis = figure.querySelector(".map-stages"), freshAxis = fresh.querySelector(".map-stages");
+  // The block behind the item shown leaves by the edge on the side it is going to.
+  axis.dataset.dir = Number(freshAxis.style.getPropertyValue("--at")) < Number(axis.style.getPropertyValue("--at")) ? "up" : "down";
+  axis.style.cssText = freshAxis.style.cssText;
+  const items = freshAxis.querySelectorAll("button");
+  axis.querySelectorAll("button").forEach((item, i) => {
+    item.className = items[i].className;
+    item.setAttribute("aria-pressed", items[i].getAttribute("aria-pressed"));
+  });
+  // A live region that arrives with its words is not read out: it is emptied, and its line is set a moment later.
+  const line = figure.querySelector("[data-stage-line]");
+  line.innerHTML = "";
+  setTimeout(() => { line.innerHTML = fresh.querySelector("[data-stage-line]").innerHTML; }, 60);
+  if (stage) figure.dataset.stage = stage;
+  else delete figure.dataset.stage;
+  const viewport = figure.querySelector(".engineering-viewport");
+  const old = viewport.querySelector("svg"), drawn = fresh.querySelector(".engineering-viewport svg");
+  const before = mapMarks(old), after = mapMarks(drawn);
+  const leaving = [...old.children].filter((node) => !after.has(mapMark(node)));
+  // A part that stays may gain the mark that says this stage changes it; the mark fades in with what is new.
+  const changed = new Set([...old.children].filter((node) => node.querySelector(".e-change")).map(mapMark));
+  const draw = () => {
+    [...drawn.children].map((node) => !before.has(mapMark(node)) ? node
+      : !changed.has(mapMark(node)) && node.querySelector(".e-change")).filter(Boolean).forEach((node, n) => {
+      node.classList.add("e-enter");
+      node.style.setProperty("--n", Math.min(n, 10));
+    });
+    old.replaceWith(drawn);
+  };
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!leaving.length || still) return draw();
+  for (const node of leaving) node.classList.add("e-leave");
+  mapTimer = setTimeout(draw, 170);
+}
+
 // Replace a region's content without letting its parts shrink, so what sits below them stays put.
 // [data-hold] marks a part whose height depends on the text in it; each keeps the tallest height it has reached.
 function swap(container, markup) {
@@ -1413,17 +1462,7 @@ document.addEventListener("click", async (event) => {
     document.querySelector("#main")?.focus();
   } else if (action === "search") openSearch();
   else if (action === "close-search" || action === "search-result") searchDialog.close();
-  else if (action === "map-stage") {
-    // The home map, drawn again as it stands after the chosen stage; focus stays on the chosen button.
-    const stage = button.dataset.stage || null;
-    button.closest(".runtime-map").outerHTML = renderRuntimeMap(coursePages(), { groups: curriculum.groups, stage });
-    document.querySelector(`.runtime-map [data-action="map-stage"][data-stage="${stage || ""}"]`)?.focus({ preventScroll: true });
-    // A live region that arrives with its words is not read out: it comes empty, and its line is set a moment later.
-    const line = document.querySelector(".runtime-map [data-stage-line]");
-    const said = line.innerHTML;
-    line.innerHTML = "";
-    setTimeout(() => { line.innerHTML = said; }, 60);
-  } else if (action === "diagram-expand" || action === "diagram-download") {
+  else if (action === "map-stage") showMapStage(button.closest(".runtime-map"), button.dataset.stage || null); else if (action === "diagram-expand" || action === "diagram-download") {
     const figure = button.closest(".visual-scene");
     const svg = figure.querySelector(".engineering-art").cloneNode(true);
     if (action === "diagram-download") {

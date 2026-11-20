@@ -433,6 +433,8 @@ const KINDS = {
 // The line styles and component kinds this figure draws, wrapped onto as many rows as needed.
 // `key.skip` names component kinds a figure does not key, `key.rule: false` leaves out the line above the keys,
 // `key.call` renames the plain line, and `key.columns` sets every key on that many equal columns, row under row.
+// Where a figure's key starts, from the figure's left edge.
+const KEY_LEFT = 35;
 function legend(found, top, activeLabel = "observed path", width = WIDTH, key = {}) {
   const items = [];
   const lineIcon = (cls, marker) =>
@@ -458,13 +460,13 @@ function legend(found, top, activeLabel = "observed path", width = WIDTH, key = 
   for (const [colour, label] of key.colours || [])
     items.push([`<g class="c-${colour}"><rect class="e-shape" x="0" y="0" width="22" height="15" rx="4"/></g>`, label]);
   if (!items.length) return { markup: "", height: 0, text: "" };
-  let x = 35,
+  let x = KEY_LEFT,
     row = 0;
   const step = key.columns ? (width - 70) / key.columns : 0;
   const parts = items.map(([icon, label], index) => {
     const w = step || 32 + sansWidth(label, SIZE.legend) + 24;
     if (x + w > width - 34 || (index === first && index > 0)) {
-      x = 35;
+      x = KEY_LEFT;
       row += 1;
     }
     const place = `translate(${x} ${top + 16 + row * 24})`;
@@ -537,7 +539,7 @@ export const PART_LESSONS = {
 export const STAGE_CHANGES = {
   basics: { line: "One loop: ask the model, run the tools, ask again.",
     adds: ["interface", "loop", "context", "session", "client", "tools", "provider", "world"], changes: [] },
-  context: { line: "The conversation is kept outside the process and fits one request, and chosen facts outlast it.",
+  context: { line: "The conversation is saved and kept within one request, and chosen facts outlast it.",
     adds: ["memory"], changes: [["session", "saved outside the process; a restart reads it back"],
       ["session", "branches from an earlier message"], ["context", "a summary is sent in place of old turns"]] },
   extensions: { line: "Your code and other programs join the same loop.", adds: ["hooks", "mcp", "servers"],
@@ -549,13 +551,13 @@ export const STAGE_CHANGES = {
   "multi-agent": { line: "More runs of the same picture.", adds: ["multi"], changes: [] },
   "long-running": { line: "No new part: a run checks its steps and outlives a crash.", adds: [],
     changes: [["loop", "plans with checks"], ["session", "a run journal for crash recovery and pending approvals"]] },
-  coding: { line: "No new part: the agent changes files by exact text and runs their tests in the sandbox.",
+  coding: { line: "No new part: the agent edits files and runs their tests in the sandbox.",
     adds: [], changes: [["world", "a workspace read by line ranges and changed by exact text"]] },
   evaluation: { line: "Many runs from outside, scored by what they did.", adds: [],
     changes: [["interface", "trials, graders, a score and a trace of each run"],
       ["client", "each request reserved in an allowance shared by every run"]] },
 };
-// The name each part of the home map carries, for the line that says what a stage adds and changes.
+// The name each part of the home map carries.
 export const MAP_PARTS = { interface: "Interface", multi: "Multi-Agent", loop: "Loop", context: "Context",
   session: "Session", client: "Model Client", tools: "Tools", mcp: "MCP Client", hooks: "Hooks", memory: "Memory",
   sandbox: "Sandbox", provider: "Model API", world: "Internet / File System", servers: "MCP Servers" };
@@ -709,8 +711,11 @@ function architecture(lessons = [], stage = null) {
     title: "One loop, and what it reaches.",
     subtitle: "The parts that carry a run, and the lessons about each",
     width: 824,
-    top: 4,
-    height: 686,
+    // The ground reaches this far past the parts' width on each side, and the figure starts at the ground's top:
+    // what stands nearest each of the ground's four edges is 40 from it (at the top, the tabs on the interface).
+    pad: 20,
+    top: 23,
+    height: 712,
     kind: "System architecture",
     activeLabel: "agent loop",
     // The regions are named on the figure and the parts are told apart by colour, so only the lines, storage and
@@ -724,7 +729,7 @@ function architecture(lessons = [], stage = null) {
       colours: [["runs", "control"], ["data", "conversation"], ["reach", "outside access"], ["yours", "your code"]],
     },
     groups: [
-      boundary(6, 20, 812, 656, "Outside", false, { look: "ground", align: "end" }),
+      boundary(-20, 23, 864, 679, "Outside", false, { look: "ground", align: "end" }),
       // The interface covers the panel's top-left corner, so the panel's name sits to its right.
       boundary(runtime.x, runtime.y, runtime.w, runtime.h, "Agent runtime", false, { look: "panel", align: "middle" }),
     ],
@@ -3163,6 +3168,8 @@ export function engineeringHeight(model, options = {}) {
 export function renderEngineering(model, options = {}) {
   const spec = engineeringSpec(model, options);
   const width = spec.width || WIDTH;
+  // A figure with `pad` is drawn that much wider on each side; what stands in it keeps its place.
+  const pad = spec.pad || 0;
   const prefix = `eng-${model.id}-${options.mode || "overview"}-${options.expanded ? "large" : "inline"}`;
   const selected = options.part || model.nodes?.[0]?.id;
   const bottom = Math.max(spec.height, ...spec.layout.notes.map((n) => n.y + n.h + 24));
@@ -3188,11 +3195,13 @@ export function renderEngineering(model, options = {}) {
   const marker = (suffix, cls) => `<marker id="${prefix}-arrow${suffix}" viewBox="0 0 10 10" markerWidth="8"
       markerHeight="8" refX="9.5" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
       <path class="e-head ${cls}" d="M0 1L10 5L0 9Z"/></marker>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" id="${prefix}" width="${width}" height="${height}"
+  return `<svg xmlns="http://www.w3.org/2000/svg" id="${prefix}" width="${width + 2 * pad}" height="${height}"
     class="engineering-art" data-figure="${model.id}"
-    viewBox="0 ${spec.top} ${width} ${height}" role="${model.id === "runtime" ? "group" : "img"}"
-    aria-labelledby="${prefix}-title ${prefix}-desc">
-    <title id="${prefix}-title">${esc(spec.title)}</title><desc id="${prefix}-desc">${esc(spec.subtitle)}.
+    viewBox="${-pad} ${spec.top} ${width + 2 * pad} ${height}" role="${model.id === "runtime" ? "group" : "img"}"
+    ${// The home map is named by an attribute: a title element would show as a tooltip wherever the pointer rests.
+      model.id === "runtime" ? `aria-label="${esc(spec.title)}" aria-describedby="${prefix}-desc">`
+        : `aria-labelledby="${prefix}-title ${prefix}-desc">
+    <title id="${prefix}-title">${esc(spec.title)}</title>`}<desc id="${prefix}-desc">${esc(spec.subtitle)}.
       ${esc(model.caption || "Select a subsystem to explore its learning question.")}${
         key.text ? ` Legend: ${esc(key.text)}.` : ""
       }</desc>
@@ -3208,7 +3217,7 @@ export function renderEngineering(model, options = {}) {
       <style>${scoped
         .replaceAll("#HATCH", `#${prefix}-hatch`)
         .replaceAll("#PREFILL", `#${prefix}-prefill`)}</style></defs>
-    <rect class="e-bg" x="0" y="${spec.top}" width="${width}" height="${height}"/>
+    <rect class="e-bg" x="${-pad}" y="${spec.top}" width="${width + 2 * pad}" height="${height}"/>
     ${body
       .replaceAll("#ARROW", `#${prefix}-arrow`)
       .replaceAll("#PREFILL", `#${prefix}-prefill`)
@@ -3216,17 +3225,17 @@ export function renderEngineering(model, options = {}) {
   </svg>`;
 }
 
-// What a stage adds and changes, in one line under the stage control: its sentence, then "+ Part" for each part it
-// adds and "~ Part: what changes" for each change.
+// What a stage is about, in one sentence under the map. The parts it adds and changes are marked on the map itself,
+// so the line does not list them; the whole runtime has no line.
 export function stageLine(stage) {
-  if (!stage) return "The whole runtime, as the course leaves it.";
-  const { line, adds, changes } = STAGE_CHANGES[stage];
-  return `${esc(line)}${adds.map((id) => ` <span class="map-add">+ ${esc(MAP_PARTS[id])}</span>`).join("")}${
-    changes.map(([id, what]) => ` <span class="map-change">~ ${esc(MAP_PARTS[id])}: ${esc(what)}</span>`).join("")}`;
+  return stage ? esc(STAGE_CHANGES[stage].line) : "";
 }
 
-// The home map. Given the curriculum's `groups`, it has a control under it that draws the map as it stands after
-// each stage; `stage` is the group shown, or none for the whole runtime.
+// The home map. Given the curriculum's `groups`, it has an axis of the stages beside it that draws the map as it
+// stands after each stage; `stage` is the group shown, or none for the whole runtime. A stage the map has reached
+// is marked on the axis: every stage up to the one shown, or all of them for the whole runtime. The axis is as tall
+// as the map's ground: it is told how much of the figure lies over the ground, in it and under it. A block of
+// colour stands behind the item shown, at row `--at`: one for each stage from 0, then the whole runtime.
 export function renderRuntimeMap(lessons = [], { stage = null, groups = [] } = {}) {
   const model = {
     id: "runtime",
@@ -3235,21 +3244,32 @@ export function renderRuntimeMap(lessons = [], { stage = null, groups = [] } = {
     caption: "The loop calls the model and the tools; context decides what the model sees from the saved history.",
   };
   const stages = groups.filter((group) => group.id in STAGE_CHANGES);
-  const control = stages.length ? `<div class="map-stages" role="group" aria-label="Show the runtime after a stage">
-      <button type="button" data-action="map-stage" data-stage="" aria-pressed="${!stage}">All</button>
-      ${stages.map((group, i) => `<button type="button" data-action="map-stage" data-stage="${esc(group.id)}"
+  const shown = stage ? stages.findIndex((group) => group.id === stage) : stages.length;
+  const art = renderEngineering(model);
+  const [, left, top, wide, total] = art.match(/viewBox="(\S+) (\S+) (\S+) (\S+)"/).map(Number);
+  // The sentence under the map starts where the map's key starts, and opens on the stage's number as the axis shows it.
+  const said = (id) => id ? `<span class="map-line-n" aria-hidden="true">${stages.findIndex((group) => group.id === id) + 1}</span><span>${
+    stageLine(id)}</span>` : "";
+  const [, groundTop, ground] = art.match(/class="e-region is-ground" x="\S+" y="(\S+)" width="\S+" height="(\S+)"/).map(Number);
+  // The axis ends on the whole runtime: a node after the last stage, reached only when the whole runtime is shown.
+  const reached = shown + 1;
+  const control = stages.length ? `<div class="map-stages" role="group" aria-label="Show the runtime after a stage"
+      style="--over:${groundTop - top};--ground:${ground};--under:${total - ground - (groundTop - top)};--stages:${
+        stages.length};--reached:${reached};--at:${shown};grid-template-rows:${groundTop - top}fr repeat(${stages.length + 1}, ${
+        ground / (stages.length + 1)}fr) ${total - ground - (groundTop - top)}fr">
+      ${stages.map((group, i) => `<button type="button"${i <= shown ? ' class="is-reached"' : ""} style="grid-row:${
+        i + 2}" data-action="map-stage" data-stage="${esc(group.id)}"
         aria-pressed="${stage === group.id}"><span class="map-stage-n">${i + 1}</span>${esc(group.label)}</button>`).join("")}
+      <button type="button"${stage ? "" : ' class="is-reached"'} style="grid-row:${stages.length + 2}" data-action="map-stage" data-stage=""
+        aria-pressed="${!stage}"><span class="map-stage-n is-end" aria-hidden="true"></span>All</button>
+      <span class="map-stage-box" aria-hidden="true"></span>
     </div>
-    <div class="map-stage-line"><p aria-live="polite" data-stage-line>${stageLine(stage)}</p>${
+    <div class="map-stage-line" style="padding-left:${((KEY_LEFT - left) / wide * 100).toFixed(2)}%"><p aria-live="polite" data-stage-line>${
+      said(stage)}</p>${
       // Every stage's line, laid unseen under the one shown, so the row is as tall as the longest and nothing moves.
-      [null, ...stages.map((group) => group.id)].map((id) => `<p aria-hidden="true">${stageLine(id)}</p>`).join("")}</div>` : "";
-  return `<figure class="runtime-map visual-scene" data-visual="runtime" data-scene-mode="overview"${
+      [null, ...stages.map((group) => group.id)].map((id) => `<p aria-hidden="true">${said(id)}</p>`).join("")}</div>` : "";
+  return `<figure class="runtime-map" data-visual="runtime" data-scene-mode="overview"${
     stage ? ` data-stage="${esc(stage)}"` : ""}>
-    <div class="scene-heading"><h2>One loop, and what it reaches.</h2>
-      <div class="diagram-actions"><button data-action="diagram-expand">Expand diagram</button>
-      <button data-action="diagram-download">Save SVG</button></div></div>
     <div class="engineering-viewport" tabindex="0" aria-label="Agent runtime architecture diagram">
-      ${renderEngineering(model)}</div>${control}<figcaption class="runtime-map-caption">
-      Each numbered tab opens that lesson. Select a part to open the lesson about it.
-    </figcaption></figure>`;
+      ${art}</div>${control}</figure>`;
 }

@@ -303,6 +303,22 @@ in the configuration column. Status uses text as well as semantic colour.
 - **Go deeper:** two lists, "In this book" and "In other agents". An entry is a linked title (`body`, 600) and one
   line under it (`sm`, `muted`). A page from another agent starts with that agent's mark, drawn in the text colour.
   The first lesson has the same section under its workbench; its second list is "From model providers".
+- **The home map's stages:** the map stands on the page with no frame, heading or buttons of its own, at most 720
+  wide, its ground starting at the column's left edge under the title. On its right, 40 away, is an axis of the
+  course's stages. The axis is as tall as the map's ground: a node for each on one `line-strong` line, a circle of
+  26 that holds the stage's number as the stage marks of a figure's timeline do, with the stage's name beside it in
+  the weight of the map's own labels (`sm`, 400), so the axis does not outweigh the map. The axis ends on a node for
+  the whole runtime, "All", which holds a ring in place of a number and is reached only when the whole runtime is
+  shown, as it is until a stage is chosen. A stage the map has reached has an `accent` node with its number in
+  `on-accent`, an `accent` line and its name in `ink`; one it has not is outlined, with `muted` number and name. The
+  item shown is named in `accent-ink` and stands on an `accent-pale` block with no outline, 40 tall. No state
+  changes a weight or a size, so choosing a stage moves no text. Choosing one is shown, not swapped: the block
+  travels to the item, its edge on that side leaving first and the other 90ms after, 300ms each, so it stretches and
+  then settles; the axis's filled line slides to the stage's dot in 360ms; and on the map what the stage does
+  without fades out in 160ms, then what it brings fades in over 400ms, 35ms apart; what stays is not drawn again.
+  With reduced motion both change at once. Under the map, starting where its key starts, one sentence in `ink` says
+  what the stage shown is about, after the stage's number in an `accent` circle of 22, as the axis shows it; the
+  whole runtime has no sentence. Where the column has no room beside the map, the stages stand in rows under it.
 - **The home map:** the one figure that colours its parts. A colour says what a part does in a run, and the key
   under the map names the four: the loop and more loops (Loop in `accent-pale` with an `accent` outline,
   Multi-Agent in a paler `actor-model`), the conversation's data (`actor-session`: Context, Session, Memory), the

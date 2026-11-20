@@ -68,15 +68,19 @@ test("the stage control names every stage, presses the one shown, and the line u
   const map = renderRuntimeMap(pages, { groups: curriculum.groups });
   const buttons = [...map.matchAll(/data-action="map-stage" data-stage="([a-z-]*)"\s+aria-pressed="(true|false)">([\s\S]*?)<\/button>/g)]
     .map(([, stage, pressed, label]) => [stage, pressed, label.replace(/<[^>]+>/g, "").trim()]);
-  assert.deepEqual(buttons.map(([stage]) => stage), ["", ...stages]);
-  assert.deepEqual(buttons.map(([, pressed]) => pressed), ["true", ...stages.map(() => "false")]);
-  assert.deepEqual(buttons.slice(1).map(([, , label]) => label),
-    curriculum.groups.map((group, i) => `${i + 1}${group.label}`));
+  // The axis runs through the stages and ends on the whole runtime, which is shown until a stage is chosen.
+  assert.deepEqual(buttons.map(([stage]) => stage), [...stages, ""]);
+  assert.deepEqual(buttons.map(([, pressed]) => pressed), [...stages.map(() => "false"), "true"]);
+  assert.deepEqual(buttons.map(([, , label]) => label),
+    [...curriculum.groups.map((group, i) => `${i + 1}${group.label}`), "All"]);
   const safety = renderRuntimeMap(pages, { groups: curriculum.groups, stage: "safety" });
   assert.ok(safety.includes('data-stage="safety"\n        aria-pressed="true"') || /data-stage="safety"\s+aria-pressed="true"/.test(safety));
-  assert.equal(stageLine("safety"), "A call is decided before it runs, and bounded while it runs."
-    + ' <span class="map-add">+ Sandbox</span> <span class="map-change">~ Tools: approval and permissions decide before a call runs</span>');
-  assert.ok(stageLine("long-running").startsWith("No new part") && !stageLine("long-running").includes("map-add"));
+  // The line is the stage's sentence alone: what it adds and changes is marked on the map, and the whole runtime
+  // has no line.
+  assert.equal(stageLine("safety"), "A call is decided before it runs, and bounded while it runs.");
+  assert.ok(stageLine("long-running").startsWith("No new part"));
+  assert.equal(stageLine(null), "");
+  for (const stage of stages) assert.ok(/^[A-Z].{20,90}\.$/.test(stageLine(stage)) && !stageLine(stage).includes("<"), stage);
 });
 
 test("the map at every stage keeps text inside its parts and labels clear of one another", () => {

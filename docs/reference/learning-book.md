@@ -281,13 +281,17 @@ A numbered tab carries a lesson's number without a part's letter and links to
 share a tab, which opens the first of them and is named after the unit. A part
 links to the lesson about it, has its mark from `marks.mjs` before its name, and
 takes its colour from its `family`. Given the curriculum's `groups`,
-`renderRuntimeMap(lessons, { groups, stage })` adds a stage control under the
-map and, with a `stage`, draws the map as it stands after that group: the parts
+`renderRuntimeMap(lessons, { groups, stage })` adds an axis of the stages on the
+map's right (a numbered node for each stage on one line, filled for every stage the map has
+reached, and a node for "All" at its end) and, with a `stage`, draws the map as it stands after that group: the parts
 `STAGE_CHANGES` adds up to it, lines only between parts it shows, tabs only of
 lessons in groups up to it, an `is-new` outline on what the stage adds and a
-`~` mark on what it changes; `stageLine(stage)` is the line under the control.
-`app.mjs` draws the figure again when a stage is chosen, so Expand diagram and
-Save SVG take the map as shown; `tests/book_home_stages.test.mjs` pins it.
+`~` mark on what it changes; `stageLine(stage)` is the one sentence under the map, empty for the whole runtime.
+When a stage is chosen, `showMapStage` in `app.mjs` keeps the axis and moves its marks, fades out the
+parts and lines the stage does without, draws the map as `renderRuntimeMap` gives it and fades in what
+is new, telling a part by its id and a line or label by where it stands; `tests/book_home_stages.test.mjs`
+pins what the map holds at each stage.
+The map stands on the page with no frame, heading or buttons of its own.
 
 A figure is authored in fixed coordinates on a 1200-unit-wide canvas, or on the
 `width` its spec names, as the home map does. `block` draws a component of one

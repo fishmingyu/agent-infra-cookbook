@@ -889,9 +889,10 @@ const contains = (outer, a) =>
 
 test("figures keep text inside components and labels clear of them", () => {
   for (const [name, model, options] of figureStates()) {
-    const { layout, height, top, width = 1200 } = engineeringSpec(model, options);
+    const { layout, height, top, width = 1200, pad = 0 } = engineeringSpec(model, options);
     const bottom = Math.max(height, ...layout.notes.map((n) => n.y + n.h));
-    const canvas = { x: 0, y: top, w: width, h: bottom - top };
+    // A figure with `pad` is drawn that much wider on each side.
+    const canvas = { x: -pad, y: top, w: width + 2 * pad, h: bottom - top };
     for (const box of layout.boxes) {
       assert.ok(box.need <= box.h, `${name}: ${box.id} needs ${box.need}px of height, has ${box.h}`);
       assert.ok(box.width <= box.w, `${name}: ${box.id} needs ${Math.ceil(box.width)}px of width, has ${box.w}`);
