@@ -122,12 +122,13 @@ def edit(workspace: Path, path: str, old_text: str, new_text: str,
          before_write: Callable[[Path], None] | None = None) -> str:
     """Replace the one occurrence of `old_text` in a file with `new_text`, and say which lines changed.
 
-    `old_text` is matched as given, and then, in a file with \\r\\n line endings, with each \\n as \\r\\n.
+    `old_text` is matched as given and, in a file with \\r\\n line endings, with each \\n as \\r\\n; the two
+    forms together must occur exactly once.
     `before_write(file)` is called with the absolute path once every check has passed, just before the file
     is written; if it raises, the file is left as it was. Raises ValueError when `old_text` occurs nowhere or
     more than once, naming the number of matches, or for a file that is not UTF-8 text or over MAX_FILE
-    bytes; FileNotFoundError when the file does not exist; PermissionError for a path outside the workspace
-    or a PROTECTED one.
+    bytes; FileNotFoundError when the file does not exist; PermissionError for a path outside the workspace,
+    a PROTECTED one or a file the process may not write.
     """
     if not isinstance(old_text, str) or not old_text:
         raise ValueError("old_text must be the nonempty text to replace, copied from the file")
@@ -139,15 +140,7 @@ def edit(workspace: Path, path: str, old_text: str, new_text: str,
     if not file.is_file():
         raise FileNotFoundError(f"{path} does not exist; create it with write_file")
     text = _text(file, path)
-    count = text.count(old_text)
-    if count == 0 and "\r\n" in text and "\r\n" not in old_text:  # read_file shows lines without their \r
-        crlf = old_text.replace("\n", "\r\n")
-        if crlf != old_text and (count := text.count(crlf)):
-            old_text, new_text = crlf, new_text.replace("\n", "\r\n")
-    if count == 0:
-        raise ValueError(f"old_text occurs nowhere in {path}; read the file and copy the lines exactly")
-    if count > 1:
-        raise ValueError(f"old_text occurs {count} times in {path}; add lines around it so it occurs once")
+    old_text, new_text = _the_one(text, old_text, new_text, path)
     line = text.count("\n", 0, text.index(old_text)) + 1
     _write(file, text.replace(old_text, new_text, 1), before_write)
     old, new = max(1, len(old_text.splitlines())), len(new_text.splitlines())
@@ -157,9 +150,9 @@ def edit(workspace: Path, path: str, old_text: str, new_text: str,
 def write(workspace: Path, path: str, content: str, before_write: Callable[[Path], None] | None = None) -> str:
     """Create a file, or replace all of one, with `content`; parent directories are created.
 
-    `before_write` is called as in `edit`. Raises PermissionError for a path outside the workspace or a
-    PROTECTED one, and ValueError for content over MAX_FILE bytes, a path where something other than a
-    regular file is, or a parent that is a file.
+    `before_write` is called as in `edit`. Raises PermissionError for a path outside the workspace, a
+    PROTECTED one or a file the process may not write, and ValueError for content over MAX_FILE bytes, a
+    path where something other than a regular file is, or a parent that is a file.
     """
     if not isinstance(content, str):
         raise ValueError("content must be a string")
@@ -235,22 +228,35 @@ def protected(relative: str) -> bool:
     return any(folded == name.casefold() or folded.startswith(name.casefold() + "/") for name in PROTECTED)
 
 
-def check_writable(workspace: Path, file: Path) -> None:
+def path_kind(path: Path) -> str | None:
+    """What is at `path`, without following a link: "dir", "file" for a regular file, "other" or None."""
+    try:
+        mode = os.lstat(path).st_mode
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    return "dir" if stat.S_ISDIR(mode) else "file" if stat.S_ISREG(mode) else "other"
+
+
+def check_writable(workspace: Path, file: Path, kind: Callable[[Path], str | None] = path_kind) -> None:
     """Refuse a write to `file`, a path in the resolved `workspace` with no link left in it, before any effect.
 
-    Raises PermissionError for a PROTECTED path, and ValueError when something other than a regular file is
-    at `file`, such as a directory or a named pipe, or when the nearest part of its parent that exists is
-    not a directory, so that the parent could not be created.
+    Raises PermissionError for a PROTECTED path or a file the process may not write, such as one with mode
+    0444, and ValueError when something other than a regular file is at `file`, such as a directory or a
+    named pipe, or when the nearest part of its parent that exists is not a directory, so that the parent
+    could not be created. `kind(path)` answers as `path_kind` does; a restore passes one that also knows what
+    its earlier steps will have deleted and created.
     """
     relative = file.relative_to(workspace).as_posix()
     if protected(relative):
         raise PermissionError(f"{relative} is protected: something outside the workspace runs or loads it")
-    if os.path.lexists(file) and not stat.S_ISREG(os.lstat(file).st_mode):
+    if kind(file) not in (None, "file"):
         raise ValueError(f"{relative} is not a regular file")
+    if kind(file) == "file" and os.path.lexists(file) and not os.access(file, os.W_OK):
+        raise PermissionError(f"{relative} is read-only")  # a rename over it would not ask its permission
     parent = file.parent
-    while not os.path.lexists(parent):
+    while kind(parent) is None:
         parent = parent.parent
-    if not parent.is_dir():
+    if kind(parent) != "dir":
         raise ValueError(f"{relative} cannot be created: {parent.relative_to(workspace).as_posix()} is a file")
 
 
@@ -295,6 +301,24 @@ def _writable(workspace: Path, path: str) -> Path:
     file = _inside(workspace, path)
     check_writable(workspace.resolve(), file)
     return file
+
+
+def _the_one(text: str, old_text: str, new_text: str, path: str) -> tuple[str, str]:
+    """`old_text` and `new_text` in the form `text` holds, which must occur exactly once in all.
+
+    One form is `old_text` as given. In a file with \\r\\n line endings, the other has each \\n as \\r\\n, since
+    read_file shows lines without their \\r. Both forms are counted together, so a block that the file holds
+    once with \\r\\n and once with \\n occurs twice. Text spanning a \\n line and a \\r\\n line matches neither.
+    """
+    forms = [(old_text, new_text)]
+    if "\r\n" in text and "\n" in old_text and "\r\n" not in old_text:
+        forms.append((old_text.replace("\n", "\r\n"), new_text.replace("\n", "\r\n")))
+    counts = [text.count(old) for old, _ in forms]
+    if sum(counts) == 0:
+        raise ValueError(f"old_text occurs nowhere in {path}; read the file and copy the lines exactly")
+    if sum(counts) > 1:
+        raise ValueError(f"old_text occurs {sum(counts)} times in {path}; add lines around it so it occurs once")
+    return forms[counts.index(1)]
 
 
 def _text(file: Path, path: str) -> str:

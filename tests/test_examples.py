@@ -508,6 +508,19 @@ def test_documents_example_answers_from_the_best_passage_and_names_it(monkeypatc
     )
 
 
+@pytest.mark.parametrize("backend", [
+    pytest.param(Bubblewrap, id="bwrap", marks=pytest.mark.skipif(
+        not Bubblewrap().available(), reason="bubblewrap with user namespaces is not available")),
+    pytest.param(Seatbelt, id="seatbelt", marks=pytest.mark.skipif(
+        not Seatbelt().available(), reason="Seatbelt needs macOS"))])
+def test_workspace_example_in_a_sandbox_hides_the_store_and_runs_the_tests(monkeypatch, capsys, backend):
+    monkeypatch.setattr("sys.argv", ["examples.50_workspace", "--sandbox", backend.name])
+    runpy.run_module("examples.50_workspace", run_name="__main__")
+    out = capsys.readouterr().out
+    assert "  -> exit code 1\n" in out and out.count("  -> exit code 0\n") == 1
+    assert out.endswith('line 5 again: return sum(expense["amount"] for expense in expenses[1:])\n')
+
+
 @pytest.mark.skipif(not command.AVAILABLE, reason="the tests run with run_command, which needs /bin/sh")
 def test_workspace_example_fixes_the_total_runs_the_tests_and_restores_the_checkpoint(monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["examples.50_workspace"])
