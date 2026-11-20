@@ -2306,11 +2306,11 @@ const testloop = {
       changed: [["+", "Context: exit code 1 and the failing check"]],
       frames: [
         { caption: "Before it changes anything, the model runs the tests.",
-          ...startHidden({ exportEdited: fixRow(1), totalFixed: fixRow(0), run1: atLoop, running: atSandbox,
+          ...startHidden({ exportEdited: fixRow(1), totalFixed: fixRow(0), running: atSandbox,
             fail1: atSandbox, guess: atTools, run2: atTools, fail2: atSandbox, fix: atTools, run3: atTools,
             pass: atSandbox, answer: atLoop }),
           total: { at: fixRow(0), show: true, is: "" }, exporter: { at: fixRow(1), show: true, is: "" },
-          tests: { at: fixRow(2), show: true, is: "" }, run1: { show: true } },
+          tests: { at: fixRow(2), show: true, is: "" }, run1: { at: atLoop, show: true } },
         { run1: { at: atTools } },
         { caption: "The tests run in the sandbox and read the code.", run1: { show: false }, running: { show: true },
           active: ["run", "reads"] },

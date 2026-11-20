@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { bm25, flowMarkup, flowStages, flowState, handbookPassages } from "../book/learn/flow.mjs";
+import { bm25, flowMarkup, flowStages, flowState, handbookPassages, hasFlow } from "../book/learn/flow.mjs";
 import { DAYS, KEYS, searchAt, timeAxisMarkup } from "../book/learn/time-axis.mjs";
 
 // Every frame of a figure, in order, as the timeline plays them.
@@ -9,6 +10,18 @@ const frames = (id) => flowStages(id).flatMap((stage, s) =>
   [...Array(stage.frames).keys()].map((frame) => ({ stage: stage.name, ...flowState(id, s, frame) })));
 const shown = (state, ...keys) => keys.map((key) => state.things[key].show);
 const first = (run, test) => run.findIndex(test);
+const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
+
+test("every thing a figure shows has been given a place", () => {
+  // A thing with no place stands at the stage's corner, half outside the figure.
+  for (const { id } of course.lessons.filter((lesson) => hasFlow(lesson.id))) {
+    for (const state of frames(id)) {
+      for (const [key, thing] of Object.entries(state.things)) {
+        assert.ok(!thing.show || thing.at[0] > 0 || thing.at[1] > 0, `${id}, ${state.stage}: ${key}`);
+      }
+    }
+  }
+});
 
 test("figures with an overview and detail name the runtime's parts as the home map does", () => {
   for (const id of ["memory", "skills"]) {
