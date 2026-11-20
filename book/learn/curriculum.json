@@ -3655,7 +3655,7 @@
       "short": "Commands & Tests",
       "summary": "Run one command in the sandbox, with a time limit and bounded output.",
       "minutes": 6,
-      "takeaway": "A command runs as **one shell** in the sandbox, with **empty input**, no credentials and a **time limit**. What comes back is its **exit code**, the start and end of its output, and whether it **timed out**.",
+      "takeaway": "A command runs as **one shell** in the sandbox, with **empty input**, no credential variables and a **time limit**. What comes back is its **exit code**, the start and end of its output, and whether it **timed out**.",
       "concepts": [
         {
           "title": "Nothing outlives it",
@@ -3702,7 +3702,7 @@
       "concepts": [
         {
           "title": "Kept outside the workspace",
-          "text": "The copies live in a folder the file tools cannot reach, so they outlast the process."
+          "text": "The copies live in a folder the file tools cannot reach and commands cannot write. They outlast the process."
         },
         {
           "title": "Restore is not the model’s",
