@@ -92,8 +92,8 @@ request and inspect its JSON body, response and SSE events; a scripted model ans
 [local book setup](book/README.md) to build and serve it.
 
 This table follows implementation phases. For a guided first read, start with
-the [learning routes and reference map](docs/learning-path.md): eight stages,
-a 17-lesson core route (an introduction and 16 questions) and 14 optional deep dives.
+the [learning routes and reference map](docs/learning-path.md): nine stages,
+a 19-lesson core route (an introduction and 18 questions) and 16 optional deep dives.
 
 | Phase | What you build | Example |
 | --- | --- | --- |
@@ -167,9 +167,9 @@ Boundaries section says what it leaves out.
 
 ## Learn interactively
 
-The Agent Lab organizes 31 lessons into eight stages: the basic agent,
+The Agent Lab organizes 35 lessons into nine stages: the basic agent,
 context and memory, extending the agent, safety and permissions, tools at scale, multi-agent,
-long-running work and evaluation. A recommended 17-lesson core route begins with Talk to an LLM; the full course includes 14 optional deep dives. Each question
+long-running work, coding agents and evaluation. A recommended 19-lesson core route begins with Talk to an LLM; the full course includes 16 optional deep dives. Each question
 names its prerequisites and the next question on the selected route. Swarms, recovery records, native decisions
 and request evidence have docs and examples but no lesson; the
 [learning path](docs/learning-path.md#runtime-the-course-does-not-teach) lists them.
