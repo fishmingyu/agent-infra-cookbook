@@ -2,6 +2,8 @@
 
 import json
 import os
+import stat
+import threading
 
 import pytest
 
@@ -79,10 +81,12 @@ def test_a_search_follows_no_link_out_of_the_workspace(workspace, tmp_path):
 
 def test_writes_refuse_the_paths_a_sandboxed_command_may_not_write(workspace):
     registry = tools(workspace)
-    for path in (".git/hooks/pre-commit", ".bashrc", ".claude/agents/reviewer.md"):
+    # macOS and Windows file systems ignore case, so .GIT/config would be .git/config there
+    for path in (".git/hooks/pre-commit", ".bashrc", ".claude/agents/reviewer.md",
+                 ".GIT/config", ".Git/hooks/pre-commit", ".BashRC", ".Claude/agents/r.md", ".git/../.GIT/config"):
         refusal = call(registry, "write_file", path=path, content="echo hi\n")
-        assert refusal["type"] == "PermissionError" and "protected" in refusal["message"]
-    assert not (workspace / ".git").exists()
+        assert refusal["type"] == "PermissionError" and "protected" in refusal["message"], path
+    assert sorted(entry.name for entry in workspace.iterdir()) == []
 
 
 def test_a_search_returns_matching_lines_in_name_order_and_bounds_them(workspace, monkeypatch):
@@ -143,3 +147,85 @@ def test_before_write_sees_each_file_first_and_a_failure_there_leaves_it_unwritt
 def test_a_read_only_workspace_offers_no_write_tools(workspace):
     assert [tool.name for tool in file_tools(workspace, writable=False)] == ["read_file", "search_files"]
     assert [tool.name for tool in file_tools(workspace)] == ["read_file", "search_files", "edit_file", "write_file"]
+
+
+def finishes(registry, name, **arguments):
+    """The call's result, from a thread that must finish within 5 seconds: opening a named pipe waits forever."""
+    result = []
+    worker = threading.Thread(target=lambda: result.append(call(registry, name, **arguments)), daemon=True)
+    worker.start()
+    worker.join(5)
+    assert result, "it never finished"
+    return result[0]
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs named pipes")
+def test_a_named_pipe_is_skipped_by_search_and_refused_by_every_other_tool(workspace):
+    (workspace / "a.py").write_text("key\n")
+    os.mkfifo(workspace / "pipe")
+    registry = tools(workspace)
+    assert finishes(registry, "search_files", pattern="key") == "a.py:1: key"
+    assert finishes(registry, "search_files", pattern="key", path="pipe").startswith("No line matches")
+    assert finishes(registry, "read_file", path="pipe")["type"] == "FileNotFoundError"
+    assert finishes(registry, "write_file", path="pipe", content="x") == {"type": "ValueError",
+                                                                         "message": "pipe is not a regular file"}
+
+
+def test_a_write_under_a_file_is_refused_before_before_write_sees_it(workspace):
+    (workspace / "README.md").write_text("hi\n")
+    seen = []
+    refusal = call(tools(workspace, before_write=seen.append), "write_file", path="README.md/notes.txt", content="x")
+    assert refusal == {"type": "ValueError", "message": "README.md/notes.txt cannot be created: README.md is a file"}
+    assert seen == []
+
+
+def test_a_write_that_fails_part_way_leaves_the_file_whole_with_its_mode(workspace, monkeypatch):
+    (workspace / "run.sh").write_text("echo one\n")
+    (workspace / "run.sh").chmod(0o755)
+
+    class Full:  # a disk that fills after a few bytes
+        def __init__(self, path, mode):
+            self.stream = open(path, mode)
+        def __enter__(self):
+            return self
+        def __exit__(self, *exception):
+            self.stream.close()
+        def write(self, data):
+            self.stream.write(data[:3])
+            raise OSError(27, "File too large")
+
+    monkeypatch.setattr(files, "open", Full, raising=False)
+    failed = call(tools(workspace), "edit_file", path="run.sh", old_text="one", new_text="two")
+    assert failed == {"type": "OSError", "message": "[Errno 27] File too large"}
+    assert (workspace / "run.sh").read_text() == "echo one\n"
+    assert sorted(entry.name for entry in workspace.iterdir()) == ["run.sh"]  # no temporary file is left
+    monkeypatch.undo()
+    assert call(tools(workspace), "edit_file", path="run.sh", old_text="one", new_text="two").startswith("Edited")
+    assert stat.S_IMODE((workspace / "run.sh").stat().st_mode) == 0o755
+
+
+def test_a_read_counts_bytes_so_the_registry_never_cuts_it_and_the_offset_it_gives_is_true(workspace):
+    (workspace / "zh.md").write_text("".join("行" * 300 + "\n" for _ in range(400)), encoding="utf-8")
+    out = call(tools(workspace), "read_file", path="zh.md")
+    assert len(out.encode("utf-8")) <= files.MAX_READ + 100 and "bytes omitted" not in out
+    numbers = [int(line.split("\t")[0]) for line in out.splitlines()[:-1]]
+    assert numbers == list(range(1, len(numbers) + 1))
+    assert out.splitlines()[-1] == f"[the file goes on: read from offset={len(numbers) + 1}]"
+
+
+def test_a_search_counts_bytes_too(workspace, monkeypatch):
+    monkeypatch.setattr(files, "MAX_READ", 50)  # 23 bytes a line: two fit
+    (workspace / "zh.md").write_text("行行行 key\n" * 5, encoding="utf-8")
+    assert call(tools(workspace), "search_files", pattern="key").splitlines() == [
+        "zh.md:1: 行行行 key", "zh.md:2: 行行行 key",
+        "[2 lines shown and there are more: narrow the pattern, path or include]"]
+
+
+def test_an_edit_matches_lines_that_end_in_n_in_a_file_that_also_has_crlf(workspace):
+    (workspace / "m.py").write_bytes(b"a = 1\r\nb = 2\nc = 3\n")
+    registry = tools(workspace)
+    assert call(registry, "edit_file", path="m.py", old_text="b = 2\nc = 3", new_text="b = 20\nc = 30") == (
+        "Edited m.py: from line 2, 2 lines replaced by 2 lines.")
+    assert call(registry, "edit_file", path="m.py", old_text="a = 1\nb = 20", new_text="a = 10\nb = 20") == (
+        "Edited m.py: from line 1, 2 lines replaced by 2 lines.")
+    assert (workspace / "m.py").read_bytes() == b"a = 10\r\nb = 20\nc = 30\n"
