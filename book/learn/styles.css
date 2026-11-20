@@ -1504,6 +1504,9 @@ dialog::backdrop {
     padding-left: max(60px, calc((100vw - var(--sidebar-width) - 1150px) / 2));
     padding-right: max(60px, calc((100vw - var(--sidebar-width) - 1150px) / 2));
   }
+  .topbar .lesson-crumbs {
+    margin-left: calc(max(60px, calc((100vw - var(--sidebar-width) - 1150px) / 2)) - 56px);
+  }
 }
 @media (max-width: 1200px) {
   :root {
@@ -1519,6 +1522,12 @@ dialog::backdrop {
   }
   .brand {
     min-width: calc(var(--sidebar-width) + 12px);
+  }
+  .topbar .lesson-crumbs {
+    margin-left: -16px;
+  }
+  .topbar .lesson-meta::before {
+    margin-left: 4px;
   }
   .top-actions {
     gap: 12px;
@@ -2425,22 +2434,37 @@ dialog::backdrop {
 .lesson-main {
   padding-top: 28px;
 }
+/* A lesson's heading is one line: its title, what it is about, and at the end the part of the runtime the lesson
+   is about, as a link to that part on the home map. A line under the heading parts it from the lesson, as a line
+   parts one section from the next. */
 .lesson-heading {
-  padding: 0 0 4px;
-  max-width: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 1049px;
+  margin: 0 0 24px;
+  padding: 0 0 18px;
+  border-bottom: 1px solid var(--line);
 }
+/* Where a lesson is in the course stands in the top bar, starting at the left edge of the page's column, and the
+   bar's line parts it from the lesson. The crumb of the page itself is in ink. */
 .lesson-crumbs {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: var(--text-xs);
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
   color: var(--muted);
 }
-/* The row over a lesson's title: where the lesson is in the course, and at its end the part of the runtime the
-   lesson is about, small, as a link to that part on the home map. */
-.lesson-top { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.lesson-crumbs > [aria-current] { color: var(--ink); }
+/* After the breadcrumb, a short line and then the facts about the lesson, as quiet as the crumbs: that it is
+   optional, how long it takes, and that it is done. */
+.topbar .lesson-meta { flex: none; flex-wrap: nowrap; white-space: nowrap; font-size: var(--text-sm); }
+.topbar .lesson-meta::before { content: ""; width: 1px; height: 16px; margin: 0 20px 0 -12px; background: var(--line-strong); }
 .lesson-part { flex: none; border-radius: var(--radius); text-decoration: none; }
-.lesson-part > .sf-part { min-height: 36px; padding: 6px 14px; gap: 6px; font: 600 var(--text-sm) / 1.2 var(--sans); }
+.lesson-part > .sf-part { min-height: 32px; padding: 4px 12px; gap: 6px; font: 600 var(--text-sm) / 1.2 var(--sans); }
 .lesson-part:hover > .sf-part { border-color: var(--muted); }
 /* On the home map, thin grey rings spread from the part a lesson sent the reader to, and the part glows faintly. */
 .e-ripple {
@@ -2461,18 +2485,14 @@ dialog::backdrop {
   .e-ripple { animation: none; opacity: 1; }
   .e-block.is-found { animation: none; }
 }
-/* Each chevron travels with the crumb after it, so a wrapped line never ends on one. */
-.lesson-heading .lesson-crumbs {
-  flex-wrap: wrap;
-  row-gap: 2px;
-}
-.lesson-heading .lesson-crumbs > span {
+/* Each chevron travels with the crumb after it. */
+.lesson-crumbs > span {
   display: inline-flex;
   align-items: center;
   gap: 8px;
 }
-.lesson-heading .lesson-crumbs > a,
-.lesson-heading .lesson-crumbs > span {
+.lesson-crumbs > a,
+.lesson-crumbs > span {
   white-space: nowrap;
 }
 .lesson-crumbs a:hover {
@@ -2490,7 +2510,7 @@ dialog::backdrop {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 20px;
-  margin: 14px 0 0;
+  margin: 0;
 }
 .lesson-heading h1 {
   font: 600 var(--text-2xl) / 1.2 var(--sans);
@@ -2508,7 +2528,7 @@ dialog::backdrop {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 0;
-  margin: 12px 0 0;
+  margin: 0;
   font-size: var(--text-xs);
   color: var(--muted);
 }
@@ -2517,19 +2537,16 @@ dialog::backdrop {
   align-items: center;
   gap: 6px;
 }
-.lesson-meta > span + span::before {
-  content: "·";
-  margin: 0 10px;
-  color: var(--faint);
+.lesson-meta > span:not([hidden]) + span::before {
+  content: "";
+  width: 1px;
+  height: 12px;
+  margin: 0 12px;
+  background: var(--line-strong);
 }
 .lesson-meta .icon {
   width: 14px;
   height: 14px;
-}
-.lesson-meta a {
-  color: var(--accent-ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .lesson-meta .lesson-done {
   color: var(--ok);
@@ -2779,9 +2796,13 @@ details.nav-group:not([open]) {
   .lesson-meta {
     gap: 6px 16px;
   }
-  .lesson-meta > span + span::before {
+  .lesson-meta > span:not([hidden]) + span::before {
     content: none;
   }
+  /* A phone's top bar has room for the lesson's number alone. */
+  .topbar .lesson-crumbs { margin-left: 0; }
+  .topbar .lesson-crumbs > :not([aria-current]), .topbar .lesson-crumbs > [aria-current] > .icon { display: none; }
+  .topbar .lesson-meta { display: none; }
 }
 @media (max-width: 480px) {
   /* Four step names fit a phone only with each number stacked over its name. */

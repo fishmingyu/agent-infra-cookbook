@@ -12,6 +12,8 @@
 .rq-heading > div { flex: 1; min-width: 0; }
 .rq-heading h1 { font-size: var(--text-2xl); font-weight: 600; line-height: 1.2; letter-spacing: -.015em; margin: 0; }
 .rq-heading .lesson-title { margin: 0; }
+.rq-heading > div > .lesson-meta { margin-top: 12px; }
+.request-embedded .rq-heading { max-width: 1049px; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
 .rq-heading p:not(.lesson-meta) { margin: 0; color: var(--muted); max-width: var(--measure); font-size: var(--text-body); line-height: 1.5; }
 .rq-next, .rq-footer a { color: var(--accent-ink); text-decoration: none; white-space: nowrap; }
 .rq-next:hover, .rq-footer a:hover { text-decoration: underline; }
@@ -138,8 +140,6 @@
 @media (max-width: 720px) {
   .rq-heading .rq-primary { margin-top: 18px; }
 }
-
-.request-embedded .lesson-top { margin-bottom: 14px; }
 
 .rq-config .rq-input-heading { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; }
 .rq-config .rq-input-heading label { margin: 0; font-weight: 400; }

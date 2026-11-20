@@ -12,8 +12,8 @@ proposed call and correlated result without executing a real file read.
 One report assistant connects the stages: read expenses, prepare a draft,
 control its effects, coordinate optional workers and verify the saved result.
 The stage checkpoints are design reflections; the individual lessons and examples
-do not execute a complete report application. Each question names its suggested
-prerequisites, its place in that assistant and the next question. Direct links and progress use stable
+do not execute a complete report application. Each question names its place in that assistant and the next
+question. Direct links and progress use stable
 question ids.
 
 Most lessons show a mechanism film beside its Python sketch. Message history

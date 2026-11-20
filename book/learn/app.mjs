@@ -208,12 +208,35 @@ function navigate(id, step = 0) {
   location.hash = id ? `/lesson/${id}/${step}` : "/";
 }
 
-function header() {
+// Where a lesson is in the course: the path, its stage and its number. It stands in the top bar, over the page's
+// column, so it stays in view as the page scrolls.
+function crumbs(lesson) {
+  const group = curriculum.groups.find((item) => item.id === lesson.group);
+  return html`<nav class="lesson-crumbs" aria-label="Breadcrumb">
+    <a href="#/">Learning path</a><span
+      >${icon("chevron")}Stage ${curriculum.groups.indexOf(group) + 1} · ${escape(group.label)}</span
+    ><span aria-current="page">${icon("chevron")}Lesson ${lessonNumber(coursePages(), lesson)}</span>
+  </nav>`;
+}
+
+// What a reader may want to know before reading on, after the breadcrumb: that the lesson is optional, how long it
+// takes, and that it is done.
+function facts(lesson) {
+  const done = lesson.path === "introduction" ? progress.introDone : progress.completed.includes(lesson.id);
+  return html`<p class="lesson-meta">
+    ${lesson.path === "deep-dive" ? "<span>Optional deep dive</span>" : ""}<span>${icon("clock")} ~${lesson.minutes} min</span
+    ><span class="lesson-done" ${done ? "" : "hidden"}
+      >${icon("check")} Completed${progress.firstTry[lesson.id] ? " on the first try" : ""}</span
+    >
+  </p>`;
+}
+
+function header(lesson) {
   return html`<header class="topbar">
     <a class="brand" href="#/" aria-label="The Agent Lab home"
       ><img class="brand-mark" src="learn/mark.svg" alt="" width="30" height="30" />
       <span>The Agent Lab<span class="brand-sub">Agent Infra Cookbook</span></span></a
-    >
+    >${lesson ? crumbs(lesson) + facts(lesson) : ""}
     <div class="top-actions">
       <button class="search-button" data-action="search" aria-label="Search the course">
         ${icon("search")}<span>Find a question</span><kbd>/</kbd>
@@ -496,31 +519,11 @@ function goDeeper(lesson) {
 
 function lessonPage(lesson) {
   const s = state(lesson.id);
-  const number = lessonNumber(coursePages(), lesson);
-  const group = curriculum.groups.find((item) => item.id === lesson.group);
-  const complete = progress.completed.includes(lesson.id);
   const next = nextLesson(lessons, lesson, progress.path);
-  const before = (lesson.id === "messages" ? [curriculum.introduction.id, ...lesson.prerequisites] : lesson.prerequisites)
-    .map((id) => coursePages().find((item) => item.id === id))
-    .map((item) => html`<a href="#/lesson/${item.id}/0">${lessonNumber(coursePages(), item)} · ${escape(item.short)}</a>`)
-    .join('<span aria-hidden="true">, </span>');
   return html`<main id="main" class="main lesson-main" tabindex="-1">
     <header class="lesson-heading">
-      <div class="lesson-top"><nav class="lesson-crumbs" aria-label="Breadcrumb">
-        <a href="#/">Learning path</a><span
-          >${icon("chevron")}Stage ${curriculum.groups.indexOf(group) + 1} · ${escape(group.label)}</span
-        ><span aria-current="page">${icon("chevron")}Lesson ${number}</span>
-      </nav>${partLink(lessonPart(lesson))}</div>
       <div class="lesson-title"><h1>${escape(lesson.title)}</h1>
-        <p class="lesson-summary">${emphasis(lesson.summary.replace(/\.$/, ""))}</p></div>
-      <p class="lesson-meta">
-        ${lesson.path === "core" ? "" : "<span>Optional deep dive</span>"}<span>${icon("clock")} ~${lesson.minutes} min</span
-        ><span>${before ? html`After <span>${before}</span>` : "No earlier question needed"}</span>${complete
-          ? html`<span class="lesson-done"
-              >${icon("check")} Completed${progress.firstTry[lesson.id] ? " on the first try" : ""}</span
-            >`
-          : ""}
-      </p>
+        <p class="lesson-summary">${emphasis(lesson.summary.replace(/\.$/, ""))}</p></div>${partLink(lessonPart(lesson))}
     </header>
     ${hasFilm(lesson.id) || hasFlow(lesson.id)
       ? filmBody(lesson, s)
@@ -1249,14 +1252,14 @@ function render(focus = true) {
     ? `${coursePages().find((lesson) => lesson.id === route.id).title} — The Agent Lab`
     : "The Agent Lab — Learn by asking";
   app.innerHTML =
-    header() + sidebar() + (route.id === "request" ? requestMarkup : route.id ? lessonPage(lessons.find((lesson) => lesson.id === route.id)) : home());
+    header(route.id && coursePages().find((lesson) => lesson.id === route.id)) + sidebar() + (route.id === "request" ? requestMarkup : route.id ? lessonPage(lessons.find((lesson) => lesson.id === route.id)) : home());
   document.body.classList.remove("menu-open");
   if (route.id === "request") releaseRequest = mountRequest(document.querySelector("#main"), {
     onSend() {
       if (progress.introDone) return;
       progress.introDone = true;
       persist();
-      document.querySelector("#request-completed").hidden = false;
+      document.querySelector(".topbar .lesson-done").hidden = false;
       document.querySelector(".progress-note").hidden = storageAvailable;
       const link = document.querySelector('.lesson-link[href="#/lesson/request/0"]');
       link?.classList.add("completed");
@@ -1278,7 +1281,6 @@ function render(focus = true) {
   else if (hasTimeAxis(route.id)) releaseWalk = mountTimeAxis(app);
   else if (hasFlow(route.id)) releaseWalk = mountFlow(app, route.id);
   else mountPlayer(app);
-  if (route.id === "request") document.querySelector("#request-completed").hidden = !progress.introDone;
   keepNavPlace(navTop);
   if (focus) {
     // Within a question the tabs stay where the reader left them. A new question starts at the top.
@@ -1827,9 +1829,11 @@ try {
   nextLink.nextElementSibling?.remove();
   nextLink.parentElement.insertAdjacentHTML("beforebegin", goDeeper(curriculum.introduction));
   requestMain.querySelector(".rq-heading").insertAdjacentHTML("afterend", leadIn("request", "before"));
-  // The row over the title ends on the lesson's part, as on every lesson's page.
-  const crumbs = requestMain.querySelector(".lesson-crumbs");
-  crumbs.outerHTML = `<div class="lesson-top">${crumbs.outerHTML}${partLink(lessonPart(curriculum.introduction))}</div>`;
+  // As on every lesson's page, the top bar says where the lesson is and how long it takes, and the title's line ends
+  // on the lesson's part.
+  requestMain.querySelector(".lesson-crumbs").remove();
+  requestMain.querySelector(".lesson-meta").remove();
+  requestMain.querySelector(".rq-heading").insertAdjacentHTML("beforeend", partLink(lessonPart(curriculum.introduction)));
   requestMarkup = requestMain.outerHTML;
   progress.completed = progress.completed.filter((id) => lessons.some((lesson) => lesson.id === id));
   persist();

@@ -4,7 +4,7 @@
 
 [request.html](../../book/learn/request.html) supplies the first course entry,
 **Talk to an LLM**, at `index.html#/lesson/request/0`. The existing course shell
-keeps its directory and its breadcrumb (Stage 1, then Lesson 01); old standalone links
+keeps its directory and, in the top bar, its breadcrumb (Stage 1, then Lesson 01); old standalone links
 redirect here. The home learning path, runtime map and course search link to the
 introduction; Message history links back to it.
 Input and request options make up the form; the user message is one of three presets. Configuration explanations appear on hover, focus or tap. Response
@@ -221,9 +221,10 @@ the earlier four steps, 0 to 3 for Predict, Experiment, Understand and Apply. `#
 to the path. A search dialog finds questions without navigating away; Escape
 closes it. The mobile menu closes when navigating to a question.
 
-A question page is one column. The breadcrumb above the title ends with the
-question's number ("Lesson 04", "Lesson 02-b"). Under the title, one line says when the question is an optional
-deep dive and gives the expected minutes and the suggested prerequisites. The lesson's **teaching material** comes next.
+A question page is one column. Its breadcrumb stands in the top bar, over the column, and ends with the
+question's number ("Lesson 04", "Lesson 02-b"); after it the bar says when the question is an optional deep dive,
+gives the expected minutes and says when it is completed. The title's line ends with the question's part of the
+runtime, and a line under it parts the heading from the lesson. A page does not list the question's prerequisites. The lesson's **teaching material** comes next.
 Lessons with resources (17–23, 28 and 29) place static evidence and demonstrations in their authored order. **Go deeper** opens their event film.
 It also links the **chapter, source and runnable example** alongside selected readings. The footer links the
 next question in the course's order. In the sidebar and the learning path a unit

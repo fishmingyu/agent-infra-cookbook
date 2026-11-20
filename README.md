@@ -170,7 +170,7 @@ Boundaries section says what it leaves out.
 The Agent Lab organizes 35 lessons into nine stages: the basic agent,
 context and memory, extending the agent, safety and permissions, tools at scale, multi-agent,
 long-running work, coding agents and evaluation. The course begins with Talk to an LLM and has 19 core lessons and 16 optional deep dives, in one order. Each question
-names its prerequisites and the next question. Swarms, recovery records, native decisions
+names the next question. Swarms, recovery records, native decisions
 and request evidence have docs and examples but no lesson; the
 [learning path](docs/learning-path.md#runtime-the-course-does-not-teach) lists them.
 

@@ -25,8 +25,7 @@ Clicking Send with valid input completes the introduction as soon as the request
 starts. It counts once toward the progress total; learners may still skip
 ahead without completing it. The first
 simulated lesson is Message history. Every question stays
-accessible. “Before this” links identify concepts to know before jumping in;
-“Next lesson” follows the order of the course. Most simulated
+accessible. “Next lesson” follows the order of the course. Most simulated
 lessons end with a check: a debugging trace, a question with a few answers or, for System prompt,
 two assembled requests. A lesson without one is marked complete by the reader. None of these
 proves an implemented project or live model.

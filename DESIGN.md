@@ -283,6 +283,14 @@ in the configuration column. Status uses text as well as semantic colour.
   about stands beside it on the title's line, `body` and `muted`, without a full stop, and goes under the title
   only where the column is too narrow. A section heading is `lg`, reading text `body`. Whatever a lesson opens with stands 24 under its
   heading.
+- **A lesson's heading:** one line. Where the lesson is in the course (the path, the stage, the lesson's number)
+  stands in the top bar, `sm`, starting at the left edge of the page's column, and stays in view as the page
+  scrolls. After it, past a short `line-strong` line, stand the facts about the lesson, as quiet as the crumbs:
+  that it is optional, when it is, its minutes, and that it is done. The lessons before it are not listed: the
+  course is read in order. Under the bar the title and its line stand alone, with the lesson's part at the line's
+  end as a link to the home map. A `line` hairline under the heading, as wide as the section under it, parts the
+  heading from the lesson, as a line parts one section from the next; what the lesson opens with stands 24 under
+  it. No fill and no frame holds the facts: either adds weight, and they are the least of what the page says.
 - **The time axis:** where time is the subject, as in Updates & expiry, the axis is real time and the reader moves
   "now": a column for each day, a row for each key, a save as a bar from the day it is made to the day something
   ends it, and under it what a search finds on that day and why. It has no Play.
