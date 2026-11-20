@@ -29,14 +29,14 @@ The `verify` skill runs everything a pull request needs.
 agent/
   errors.py  messages.py  http.py   the vocabulary every layer shares
   model/      talk to the model: HTTP client, response parsing, streaming
-  tools/      what the model can do: registry, web, shell/ with its sandboxes
+  tools/      what the model can do: registry, web, workspace files, shell/ with its sandboxes
   mcp/        MCP servers over stdio or HTTP: their tools, resources and prompts
   context/    what the model sees: session storage, compaction
   loop.py     one run: request, run the tool calls, feed the results back
   runtime.py  Agent: the loop, with a session and context control
   ext/        built on the runtime: subagents, evaluation, memory, async and durable tools,
-              skills, plans, retrieval, programs, coordination, capabilities, budgets, and
-              recovery: responses, model steps, phases, scheduling, summary jobs
+              skills, plans, retrieval, programs, coordination, capabilities, budgets, workspace
+              checkpoints, and recovery: responses, model steps, phases, scheduling, summary jobs
   cli.py      python -m agent
 ```
 
