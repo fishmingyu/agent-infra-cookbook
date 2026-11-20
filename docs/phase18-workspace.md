@@ -60,8 +60,9 @@ workspace runs those files, so writing one would reach past it. The names are
 compared ignoring case on every system, because macOS and Windows file systems
 ignore it: `.GIT/config` is `.git/config` there. Nothing opens what is not a
 regular file, such as a named pipe, which would make a read or a write wait
-forever, and a write is refused before it starts when a part of its parent is a
-file. These are the checks at "a tool reaching the world", in the
+forever. A write is refused before it starts when a part of its parent is a
+file, or when the file is read-only to the process, such as mode `0444`. These
+are the checks at "a tool reaching the world", in the
 [table of where checks belong](design.md#where-checks-belong); they sit in
 `check_writable`, which the tools and a restore share.
 
@@ -89,10 +90,12 @@ them. The model sends only the text that changes, not the file. A whole-file
 rewrite would put every line into the model's output, and any line it got
 wrong would change the file silently; a replacement that must match exactly
 changes one place or none. The file's bytes are read and written as they are,
-so its line endings stay. `old_text` is matched as given first; in a file with
-`\r\n` line endings it is then tried with each `\n` as `\r\n`, because
-`read_file` shows lines without their `\r`. `write_file` creates a file or
-replaces all of one.
+so its line endings stay. `read_file` shows lines without their `\r`, so in a
+file with `\r\n` line endings `old_text` matches as given or with each `\n` as
+`\r\n`. The two forms are counted together and must occur exactly once in all:
+a block the file holds once with `\r\n` and once with `\n` occurs twice. Text
+that spans a line ending in `\n` and one ending in `\r\n` matches in neither
+form. `write_file` creates a file or replaces all of one.
 
 Either way the new text goes into a new file beside the old one, which is then
 renamed over it, keeping its permission bits. A write that fails part way, on a
@@ -101,15 +104,15 @@ full disk, leaves the file as it was.
 ### Save a file before its first change
 
 A [Checkpoints](../agent/ext/checkpoints.py) object keeps numbered checkpoints
-in a directory outside the workspace:
+in a store, a directory outside the workspace:
 
 ```python
 from agent import Agent, Policy, command_tool, file_tools
 from agent.ext.checkpoints import Checkpoints
 
 checkpoints = Checkpoints(workspace, store)
-agent = Agent(tools=[*file_tools(workspace, before_write=checkpoints.save),
-                     command_tool(sandbox, Policy(workspace))])
+policy = Policy(workspace, deny_read=(store,))   # a sandbox's commands cannot reach the store
+agent = Agent(tools=[*file_tools(workspace, before_write=checkpoints.save), command_tool(sandbox, policy)])
 checkpoints.mark("Fix the report total")   # before each user message
 agent.run("Fix the report total")
 checkpoints.restore(1)                       # the files as they were at mark()
@@ -126,17 +129,29 @@ leaves the file restorable; nothing calls `fsync`, so a power loss can lose
 them. When `before_write` raises, the tool writes nothing and the model gets the
 error.
 
+The store must sit where commands cannot write. A restore puts back what the
+store holds, so a command that could write it could plant a manifest whose
+"copy" is a file the policy hides, such as `~/.ssh/id_rsa`, and let `read_file`
+show it. Bubblewrap and Docker give commands a `/tmp` of their own, but Seatbelt
+lets them write the temporary directories even under a read-only `Policy`. The
+example keeps its store beside the workspace in a temporary directory and hides
+it with `Policy(workspace, deny_read=(store,))` whenever a sandbox runs the
+commands; without one, the person approving each command stands guard.
+
 `restore(n)` puts back every file changed since checkpoint `n` opened, newest
 checkpoint first, deletes the files that did not exist then, and drops the later
 checkpoints, newest first, so a restore stopped part way ends the same when it
 is run again. A command may have changed the workspace since the save, for
-example by replacing a saved directory with a link to `.git`. So before it
-restores anything, a restore checks every name in those checkpoints as the
-tools check a write, and refuses when any part of a path is now a link: it
-never writes or deletes through one. Checkpoint `n` stays open: its copies
-describe the files as they are again, so changes after the restore are saved in
-it. `history()` lists each
-checkpoint with its label and files. A restore is for the person or the host
+example by replacing a saved directory with a link to `.git`. So a restore
+plans every step before it takes the first. It checks each name as the tools
+check a write, refuses when any part of a path is now a link, so it never writes
+or deletes through one, and accepts only copies in the form `save` makes, inside
+their checkpoint. Each write is checked against the workspace as the steps
+before it will have left it: when a newer checkpoint deletes a file `d` that a
+command put where the directory `d` was, the older `d/x` can be put back.
+Checkpoint `n` stays open: its copies describe the files as they are again, so
+changes after the restore are saved in it. `history()` lists each checkpoint
+with its label and files. A restore is for the person or the host
 program; no tool offers it to the model.
 
 ### Why the snapshot is taken at the edit tool
@@ -199,9 +214,9 @@ systems is claimed for it.
 - A restore keeps the permission bits of the file it replaces; a file it
   creates again gets the default mode. Times are not kept. A write replaces the
   file, so another hard link to it keeps the old text.
-- One process owns a checkpoint store, and any number of its threads may use
-  it: `mark`, `save`, `restore` and `history` take turns on a lock. Nothing
-  keeps a second process out.
+- One process owns a checkpoint store, and any number of its threads and of
+  `Checkpoints` objects on that store may use it: `mark`, `save`, `restore` and
+  `history` take turns on one lock per store. Nothing keeps a second process out.
 - Python's `re` has no time limit. A pattern with nested repetition can run
   long; lines are cut to 2,000 characters before matching, which bounds that but
   does not remove it. The search checks for a cancelled run between files.

@@ -229,3 +229,26 @@ def test_an_edit_matches_lines_that_end_in_n_in_a_file_that_also_has_crlf(worksp
     assert call(registry, "edit_file", path="m.py", old_text="a = 1\nb = 20", new_text="a = 10\nb = 20") == (
         "Edited m.py: from line 1, 2 lines replaced by 2 lines.")
     assert (workspace / "m.py").read_bytes() == b"a = 10\r\nb = 20\nc = 30\n"
+
+
+def test_both_forms_of_old_text_are_counted_together_and_neither_spans_mixed_endings(workspace):
+    (workspace / "twice.py").write_bytes(b"if x:\r\n    go()\r\nif x:\n    go()\n")  # read_file shows both alike
+    (workspace / "span.py").write_bytes(b"a\r\nb\nc\r\n")
+    registry = tools(workspace)
+    assert call(registry, "edit_file", path="twice.py", old_text="if x:\n    go()", new_text="if y:\n    go()") == {
+        "type": "ValueError", "message": "old_text occurs 2 times in twice.py; add lines around it so it occurs once"}
+    assert call(registry, "edit_file", path="span.py", old_text="a\nb\nc", new_text="x")["message"].startswith(
+        "old_text occurs nowhere in span.py")
+    assert (workspace / "twice.py").read_bytes() == b"if x:\r\n    go()\r\nif x:\n    go()\n"
+
+
+@pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="root may write a read-only file")
+def test_a_read_only_file_is_neither_edited_nor_replaced(workspace):
+    (workspace / "ro.txt").write_text("ro\n")
+    (workspace / "ro.txt").chmod(0o444)
+    registry = tools(workspace)
+    assert call(registry, "edit_file", path="ro.txt", old_text="ro", new_text="rw") == {
+        "type": "PermissionError", "message": "ro.txt is read-only"}
+    assert call(registry, "write_file", path="ro.txt", content="rw\n")["type"] == "PermissionError"
+    assert (workspace / "ro.txt").read_text() == "ro\n"
+    assert stat.S_IMODE((workspace / "ro.txt").stat().st_mode) == 0o444
