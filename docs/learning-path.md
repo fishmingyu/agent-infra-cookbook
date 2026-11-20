@@ -5,19 +5,19 @@ For current research and the next runtime contracts, use the
 [decision-model series](phase17-decisions.md). These add reading and executable
 Python experiments; they are not counted as completed browser questions below.
 
-Follow one report assistant through eight stages: it reads expenses, prepares a
+Follow one report assistant through nine stages: it reads expenses, prepares a
 draft, requests approval and checks the saved result. Each lesson isolates
 one mechanism. The report assistant is a shared design exercise; the lessons and
 standalone Python examples do not assemble or run that complete application.
 
 The interactive learning page is the book's entry point. It offers two routes:
 
-- **Core route:** 17 lessons (one introduction and 16 questions), about 120 minutes of estimated activity. Start
+- **Core route:** 19 lessons (one introduction and 18 questions), about 135 minutes of estimated activity. Start
   here to understand an agent with a stored session, a managed context, extensions,
-  controlled effects, delegated work, verified plans and outcome checks.
-- **Full course:** all 31 lessons, including 14 optional deep dives into
+  controlled effects, delegated work, verified plans, changes tested in a workspace and outcome checks.
+- **Full course:** all 35 lessons, including 16 optional deep dives into
   streaming, structured output, branches, memory, tool search, tool programs, async tools, coordination,
-  recovery, a shared token budget and tracing.
+  recovery, commands, checkpoints, a shared token budget and tracing.
 
 Both start with **Talk to an LLM**, an introduction for composing a request to a scripted model and inspecting it.
 Clicking Send with valid input completes the introduction as soon as the request
@@ -30,7 +30,7 @@ lessons end with a check: a debugging trace, a question with a few answers or, f
 two assembled requests. A lesson without one is marked complete by the reader. None of these
 proves an implemented project or live model.
 
-## One assistant, eight stages
+## One assistant, nine stages
 
 | Stage | Apply it to the report assistant |
 | --- | --- |
@@ -41,7 +41,8 @@ proves an implemented project or live model.
 | 5. Tools at scale | The assistant holds every reporting tool, totals the expense records in one program, and reads its sources at the same time. |
 | 6. Multi-agent | Workers draft report sections while one revision controls the published artifact. |
 | 7. Long-running work | The assistant checks source data before comparing expenses, and a restart neither repeats a saved effect nor loses a pending approval. |
-| 8. Evaluation | The assistant’s success is checked against the saved report and its execution evidence. |
+| 8. Coding agents | The assistant fixes a bug in its own export code, and its tests show the fix works. |
+| 9. Evaluation | The assistant’s success is checked against the saved report and its execution evidence. |
 
 Every stage but Tools at Scale has at least one core question, and a stage's deep dives come after its core
 questions. Tools at Scale is optional on the core route: its three deep dives cut what a request carries and how
@@ -51,7 +52,7 @@ These reflections are ungraded and have no side effects.
 
 ## Recommended first pass
 
-Talk to an LLM → Message History → System Prompt → Tools & Execution → The Agent Loop → Sessions → Context Compaction → Hooks → Skills → Model Context Protocol → Approval → Permissions → Sandbox → Subagents → Plans & Verification → Evaluation → Outcomes.
+Talk to an LLM → Message History → System Prompt → Tools & Execution → The Agent Loop → Sessions → Context Compaction → Hooks → Skills → Model Context Protocol → Approval → Permissions → Sandbox → Subagents → Plans & Verification → Workspace Tools → Edit, Test, Fix → Evaluation → Outcomes.
 
 Message history and System prompt form the two parts of Messages. Their films show what the application keeps
 and what each request sends. Tools follows four stages: define the handler and schema, send the descriptions,
@@ -103,10 +104,14 @@ owning guide.
 | 21. Plans & Verification | Core | [Phase 10 · Plans and verification](phase10-planning.md) |
 | 22. Durable Execution | Deep dive | [Phase 8 · Durable execution](phase8-durable.md) |
 | 23. Durable Approvals | Deep dive | [Phase 13 · Durable approvals](phase13-approvals.md) |
-| 24. Evaluation | Core | [Phase 5 · Evaluation](phase5-evaluation.md) |
-| 25. Outcomes | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
-| 26. Shared Budget | Deep dive | [API reference · Shared model budget](reference/shared-budget.md) |
-| 27. Tracing | Deep dive | [API reference · Cross-process traces](reference/tracing.md) |
+| 24. Workspace Tools | Core | [Phase 18 · Coding workspace](phase18-workspace.md) |
+| 25. Edit, Test, Fix | Core | [Phase 18 · Coding workspace](phase18-workspace.md) |
+| 26. Commands & Tests | Deep dive | [API reference · Sandbox and commands](reference/safety.md) |
+| 27. Checkpoints | Deep dive | [API reference · Workspace and checkpoints](reference/workspace.md) |
+| 28. Evaluation | Core | [Phase 5 · Evaluation](phase5-evaluation.md) |
+| 29. Outcomes | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
+| 30. Shared Budget | Deep dive | [API reference · Shared model budget](reference/shared-budget.md) |
+| 31. Tracing | Deep dive | [API reference · Cross-process traces](reference/tracing.md) |
 
 Use the guides and `docs/reference/` to look up APIs, boundaries and the real Python
 source. Use [the local setup](../book/README.md) to build and open the interactive course.

@@ -51,6 +51,13 @@
       "checkpoint": "Identify which report steps need verified prerequisites, and what the journal must hold so a restart repeats no effect."
     },
     {
+      "id": "coding",
+      "label": "Coding Agents",
+      "description": "Read and change files by exact text, run the tests in a sandbox, and undo a broken change.",
+      "milestone": "The assistant fixes a bug in its own export code, and its tests show the fix works.",
+      "checkpoint": "Name what the model sees of a file, which result tells it a fix worked, and how a bad edit is undone."
+    },
+    {
       "id": "evaluation",
       "label": "Evaluation",
       "description": "Check the environment, repeated outcomes, the resources runs actually report and what each run did.",
@@ -3555,6 +3562,177 @@
       ],
       "project": "Bind tomorrow’s approval to the original report send operation.",
       "referenceLabel": "Phase 13 · Durable approvals"
+    },
+    {
+      "id": "workspace",
+      "group": "coding",
+      "title": "Workspace Tools",
+      "short": "Workspace Tools",
+      "summary": "Find the lines a task needs, and change a file by naming the exact text to replace.",
+      "minutes": 7,
+      "takeaway": "A coding agent **searches**, then reads **only the lines it needs**, numbered. It changes a file by naming **text that occurs once** and its replacement, and is told **which lines changed**.",
+      "concepts": [
+        {
+          "title": "Numbered lines",
+          "text": "A read returns each line with its number and says where the file goes on, so the next read can start there."
+        },
+        {
+          "title": "Refused, not guessed",
+          "text": "When the old text occurs twice or not at all, nothing is written. The model is told how many times it occurs."
+        }
+      ],
+      "source": "agent/tools/files.py",
+      "doc": "docs/phase18-workspace.md",
+      "example": "uv run python -m examples.50_workspace",
+      "reading": [
+        {
+          "source": "Claude API",
+          "title": "Claude API: view a range, replace exact text",
+          "note": "Text editor tool",
+          "href": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/text-editor-tool"
+        },
+        {
+          "source": "OpenCode",
+          "title": "OpenCode: the old text must match once",
+          "note": "Tools",
+          "href": "https://opencode.ai/docs/tools/"
+        }
+      ],
+      "path": "core",
+      "prerequisites": [
+        "tools"
+      ],
+      "project": "Let the assistant find and fix one line of its own export code without reading the whole file.",
+      "referenceLabel": "Phase 18 · Coding workspace"
+    },
+    {
+      "id": "testloop",
+      "group": "coding",
+      "title": "Edit, Test, Fix",
+      "short": "Edit, Test, Fix",
+      "summary": "Run the tests before and after each change, and treat a failure as evidence.",
+      "minutes": 7,
+      "takeaway": "Run the **tests** before changing anything, and after each change. A failure is **evidence**: read what it names, change one thing, run them again. Answer only after **a run that passes**.",
+      "concepts": [
+        {
+          "title": "The exit code decides",
+          "text": "A run passes when its exit code is 0, not when its output looks right or the model says it is done."
+        },
+        {
+          "title": "Every run is paid again",
+          "text": "Each run’s output goes with every later request, so a quiet test command keeps a long loop affordable."
+        }
+      ],
+      "source": "examples/50_workspace.py",
+      "doc": "docs/phase18-workspace.md",
+      "example": "uv run python -m examples.50_workspace",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: give Claude a way to verify",
+          "note": "Best practices for Claude Code",
+          "href": "https://code.claude.com/docs/en/best-practices"
+        },
+        {
+          "source": "Claude API",
+          "title": "Claude API: run the tests after an edit",
+          "note": "Text editor tool",
+          "href": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/text-editor-tool"
+        }
+      ],
+      "path": "core",
+      "prerequisites": [
+        "workspace",
+        "loop"
+      ],
+      "project": "Have the assistant prove its export fix with its own tests before it says the fix is done.",
+      "referenceLabel": "Phase 18 · Coding workspace"
+    },
+    {
+      "id": "commands",
+      "group": "coding",
+      "title": "Commands & Tests",
+      "short": "Commands & Tests",
+      "summary": "Run one command in the sandbox, with a time limit and bounded output.",
+      "minutes": 6,
+      "takeaway": "A command runs as **one shell** in the sandbox, with **empty input**, no credentials and a **time limit**. What comes back is its **exit code**, the start and end of its output, and whether it **timed out**.",
+      "concepts": [
+        {
+          "title": "Nothing outlives it",
+          "text": "When the command exits or times out, its whole process group is killed, so a server it started stops too."
+        },
+        {
+          "title": "A limit is a choice",
+          "text": "The model can ask for up to 120 seconds for a slow command. A command that never ends is stopped at any limit."
+        }
+      ],
+      "source": "agent/tools/shell/command.py",
+      "doc": "docs/reference/safety.md",
+      "example": "uv run python -m examples.08_safety",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: a time limit, an output limit",
+          "note": "Environment variables",
+          "href": "https://code.claude.com/docs/en/env-vars"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: commands in a workspace sandbox",
+          "note": "Sandbox",
+          "href": "https://developers.openai.com/codex/sandboxing"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "testloop",
+        "sandbox"
+      ],
+      "project": "Run the report tests so a slow or noisy test cannot stall the assistant or flood its requests.",
+      "referenceLabel": "API reference · Sandbox and commands"
+    },
+    {
+      "id": "checkpoints",
+      "group": "coding",
+      "title": "Checkpoints",
+      "short": "Checkpoints",
+      "summary": "Save each file before its first change, and put the files back.",
+      "minutes": 6,
+      "takeaway": "Before a file tool first changes a file, its bytes are **saved** in the open checkpoint, or noted as **not existing**. **Restore** puts every such file back and deletes the new ones.",
+      "concepts": [
+        {
+          "title": "Kept outside the workspace",
+          "text": "The copies live in a folder the file tools cannot reach, so they outlast the process."
+        },
+        {
+          "title": "Restore is not the model’s",
+          "text": "No tool offers restore to the model. The person or the application decides when to go back."
+        }
+      ],
+      "source": "agent/ext/checkpoints.py",
+      "doc": "docs/reference/workspace.md",
+      "example": "uv run python -m examples.50_workspace",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: bash changes are not tracked",
+          "note": "Checkpointing",
+          "href": "https://code.claude.com/docs/en/checkpointing"
+        },
+        {
+          "source": "OpenCode",
+          "title": "OpenCode: undo, and redo what was undone",
+          "note": "TUI",
+          "href": "https://opencode.ai/docs/tui"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "workspace",
+        "branches"
+      ],
+      "project": "Let the person undo every change the assistant made to its export code since their last message.",
+      "referenceLabel": "API reference · Workspace and checkpoints"
     },
     {
       "id": "eval",

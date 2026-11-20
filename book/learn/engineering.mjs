@@ -506,6 +506,10 @@ const ORDER = [
   "planning",
   "durable",
   "approvals",
+  "workspace",
+  "testloop",
+  "commands",
+  "checkpoints",
   "eval",
   "trajectory",
   "budget",
@@ -517,15 +521,15 @@ const ORDER = [
 export const PART_LESSONS = {
   interface: ["eval", "trajectory", "tracing"],
   multi: ["subagents", "coordination"],
-  loop: ["loop", "planning"],
+  loop: ["loop", "planning", "testloop"],
   context: ["system", "compaction", "skills"],
   session: ["messages", "sessions", "branches", "durable", "approvals"],
   client: ["request", "stream", "output", "budget"],
-  tools: ["tools", "safety", "capabilities", "discovery", "program", "async"],
+  tools: ["tools", "safety", "capabilities", "discovery", "program", "async", "workspace", "checkpoints"],
   mcp: ["mcp"],
   hooks: ["hooks"],
   memory: ["retrieval", "memory", "revisions"],
-  sandbox: ["sandbox"],
+  sandbox: ["sandbox", "commands"],
 };
 // What each stage of the course adds to the runtime and what it changes in a part already there, by the curriculum's
 // group ids in course order. Every part on the home map, the systems outside included, is added by exactly one
@@ -545,6 +549,8 @@ export const STAGE_CHANGES = {
   "multi-agent": { line: "More runs of the same picture.", adds: ["multi"], changes: [] },
   "long-running": { line: "No new part: a run checks its steps and outlives a crash.", adds: [],
     changes: [["loop", "plans with checks"], ["session", "a run journal for crash recovery and pending approvals"]] },
+  coding: { line: "No new part: the agent changes files by exact text and runs their tests in the sandbox.",
+    adds: [], changes: [["world", "a workspace read by line ranges and changed by exact text"]] },
   evaluation: { line: "Many runs from outside, scored by what they did.", adds: [],
     changes: [["interface", "trials, graders, a score and a trace of each run"],
       ["client", "each request reserved in an allowance shared by every run"]] },
