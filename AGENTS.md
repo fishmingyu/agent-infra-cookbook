@@ -88,6 +88,19 @@ quickstart changes. Links to code are relative and must resolve.
 A change to how the book looks follows `DESIGN.md`, which holds its colours, type
 and the rules that keep text from moving a reader's place.
 
+## Working on the book
+
+A session that changes the book keeps it served for as long as it works, so the
+person can open the page at any moment:
+
+- When the session starts, serve the book on a port no other session uses and
+  give the person the address: `uv run python scripts/build_book.py serve --port 3109`.
+  In Claude Code, start it with the preview tool from `.claude/launch.json`.
+- After a change, run `uv run python scripts/build_book.py build` and reload;
+  the server keeps running. [book/README.md](book/README.md) has the rest.
+- Check that the address still answers on a timer and before each report, and
+  start the server again when it does not.
+
 ## Git and pull requests
 
 - Branch from `main`; do not push to `main` directly.
