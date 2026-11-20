@@ -234,9 +234,8 @@ test("every lesson names the part it is about at the top of its page, as a link 
     const on = PART_LESSONS[part].includes(lesson.id) ? lesson.id : lesson.parent;
     assert.ok(tabs.includes(`href="#/lesson/${on}/0"`) || PART_LESSONS[part].some((id) => tabs.includes(`href="#/lesson/${id}/0"`)), lesson.id);
   }
-  // The lessons the map does not number are second parts of a unit, and stand with its first.
-  assert.deepEqual(pages.filter((lesson) => !numbered.includes(lesson.id)).map((lesson) => [lesson.id, lessonPart(lesson)]),
-    [["discovery", "context"]]);
+  // Every lesson is listed by its part, the second parts of a unit too.
+  assert.deepEqual(pages.filter((lesson) => !numbered.includes(lesson.id)).map((lesson) => lesson.id), []);
   assert.deepEqual(["request", "output", "messages", "subagents"].map((id) => lessonPart(pages.find((lesson) => lesson.id === id))),
     ["client", "client", "session", "multi"]);
   // A lesson the table lists is on that part, whatever part the first lesson of its unit is on: the third lesson

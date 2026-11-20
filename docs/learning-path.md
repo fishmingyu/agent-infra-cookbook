@@ -6,8 +6,8 @@ For current research and the next runtime contracts, use the
 Python experiments; they are not counted as completed browser questions below.
 
 Follow one report assistant through eight stages: it reads expenses, prepares a
-draft, requests approval and checks the saved result. Each browser lab isolates
-one mechanism. The report assistant is a shared design exercise; the labs and
+draft, requests approval and checks the saved result. Each lesson isolates
+one mechanism. The report assistant is a shared design exercise; the lessons and
 standalone Python examples do not assemble or run that complete application.
 
 The interactive learning page is the book's entry point. It offers two routes:
@@ -16,7 +16,8 @@ The interactive learning page is the book's entry point. It offers two routes:
   here to understand an agent with a stored session, a managed context, extensions,
   controlled effects, delegated work, verified plans and outcome checks.
 - **Full course:** all 29 lessons, including 12 optional deep dives into
-  streaming, structured output, branches, memory, tool search, scheduling, recovery and coordination.
+  streaming, structured output, branches, memory, tool search, tool programs, async tools, coordination and
+  recovery.
 
 Both start with **Talk to an LLM**, an introduction for composing a request to a scripted model and inspecting it.
 Clicking Send with valid input completes the introduction as soon as the request
@@ -34,15 +35,17 @@ proves an implemented project or live model.
 | Stage | Apply it to the report assistant |
 | --- | --- |
 | 1. Basic agent | The report assistant reads expenses and uses the results to answer. |
-| 2. Sessions | The report conversation continues after the assistant restarts. |
-| 3. Context and memory | The assistant keeps a long report conversation usable and follows the user’s reporting preferences in a new one. |
-| 4. Extensions | The assistant prepares each request for its current user, finds the reporting instructions and connects an expense service. |
-| 5. Safety and permissions | The assistant writes a report file only after approval, and only to a destination its user may write. |
+| 2. Context and memory | The report conversation continues after the assistant restarts, stays usable as it grows, and a new one follows the user’s reporting preferences. |
+| 3. Extensions | The assistant prepares each request for its current user, finds the reporting instructions and connects an expense service. |
+| 4. Safety and permissions | The assistant writes a report file only after approval, and only to a destination its user may write. |
+| 5. Tools at scale | The assistant holds every reporting tool, totals the expense records in one program, and reads its sources at the same time. |
 | 6. Multi-agent | Workers draft report sections while one revision controls the published artifact. |
-| 7. Long-horizon tasks | The assistant checks source data before comparing expenses and preparing the report. |
+| 7. Long-running work | The assistant checks source data before comparing expenses, and a restart neither repeats a saved effect nor loses a pending approval. |
 | 8. Evaluation | The assistant’s success is checked against the saved report and its execution evidence. |
 
-Every stage has at least one core question, and its deep dives come last. Each stage
+Every stage but Tools at Scale has at least one core question, and a stage's deep dives come after its core
+questions. Tools at Scale is optional on the core route: its three deep dives cut what a request carries and how
+long the model waits, and no core question relies on them. Each stage
 ends with a design checkpoint that asks how its contracts apply to the same report assistant.
 These reflections are ungraded and have no side effects.
 
@@ -61,7 +64,7 @@ not measured completion times.
 
 Question numbers follow teaching order. A question taught in parts keeps one
 number and gives each part a letter: 02-a and 02-b are the two parts of Messages, 11-a and 11-b those of
-Long-term memory and 13-a and 13-b those of Skills & tool search,
+Long-term memory and 15-a to 15-c those of Safety controls,
 and each is a lesson of its own in the route totals. **Phase numbers follow implementation
 order** and remain stable in filenames, examples and existing links. A phase can
 support more than one question: Phase 4 covers both context compaction and
@@ -81,27 +84,27 @@ owning guide.
 | 05. Streaming | Deep dive | [API reference · Streaming events](reference/agent-loop.md) |
 | 06. Structured Output | Deep dive | [Phase 6 · Structured output](phase6-context-engineering.md) |
 | 07. Sessions | Core | [Phase 4 · Context and sessions](phase4-context.md) |
-| 08. Branches | Deep dive | [API reference · Context branches](reference/branches.md) |
-| 09. Context Compaction | Core | [Phase 4 · Context and sessions](phase4-context.md) |
+| 08. Context Compaction | Core | [Phase 4 · Context and sessions](phase4-context.md) |
+| 09. Branches | Deep dive | [API reference · Context branches](reference/branches.md) |
 | 10. Retrieval | Deep dive | [Phase 11 · Retrieval memory](phase11-retrieval.md) |
 | 11-a. Saved Facts | Deep dive | [Phase 6 · Long-term memory](phase6-context-engineering.md) |
 | 11-b. Updates & Expiry | Deep dive | [Phase 11 · Retrieval memory](phase11-retrieval.md) |
 | 12. Hooks | Core | [Phase 6 · Context engineering](phase6-context-engineering.md) |
-| 13-a. Skills | Core | [Phase 9 · Skills and discovery](phase9-skills.md) |
-| 13-b. Tool Search | Deep dive | [Phase 9 · Skills and discovery](phase9-skills.md) |
+| 13. Skills | Core | [Phase 9 · Skills and discovery](phase9-skills.md) |
 | 14. Model Context Protocol | Core | [Phase 5 · MCP client](phase5-mcp.md) |
 | 15-a. Approval | Core | [Phase 5 · Sandbox and safety](phase5-safety.md) |
 | 15-b. Permissions | Core | [Phase 15 · Injection and authority](phase15-capabilities.md) |
 | 15-c. Sandbox | Core | [Phase 5 · Sandbox and safety](phase5-safety.md) |
-| 16. Subagents | Core | [Phase 5 · Subagents](phase5-subagents.md) |
-| 17. Agent Coordination | Deep dive | [Phase 14 · Agent coordination](phase14-coordination.md) |
-| 18. Plans & Verification | Core | [Phase 10 · Plans and verification](phase10-planning.md) |
-| 19. Programmatic Tools | Deep dive | [Phase 12 · Programmatic tools](phase12-programmatic.md) |
-| 20. Async Tools | Deep dive | [Phase 7 · Asynchronous tools](phase7-async-tools.md) |
-| 21. Durable Execution | Deep dive | [Phase 8 · Durable execution](phase8-durable.md) |
-| 22. Durable Approvals | Deep dive | [Phase 13 · Durable approvals](phase13-approvals.md) |
-| 23. Evaluation | Core | [Phase 5 · Evaluation](phase5-evaluation.md) |
-| 24. Outcomes | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
+| 16. Tool Search | Deep dive | [Phase 9 · Skills and discovery](phase9-skills.md) |
+| 17. Programmatic Tools | Deep dive | [Phase 12 · Programmatic tools](phase12-programmatic.md) |
+| 18. Async Tools | Deep dive | [Phase 7 · Asynchronous tools](phase7-async-tools.md) |
+| 19. Subagents | Core | [Phase 5 · Subagents](phase5-subagents.md) |
+| 20. Agent Coordination | Deep dive | [Phase 14 · Agent coordination](phase14-coordination.md) |
+| 21. Plans & Verification | Core | [Phase 10 · Plans and verification](phase10-planning.md) |
+| 22. Durable Execution | Deep dive | [Phase 8 · Durable execution](phase8-durable.md) |
+| 23. Durable Approvals | Deep dive | [Phase 13 · Durable approvals](phase13-approvals.md) |
+| 24. Evaluation | Core | [Phase 5 · Evaluation](phase5-evaluation.md) |
+| 25. Outcomes | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
 
 Use the guides and `docs/reference/` to look up APIs, boundaries and the real Python
 source. Use [the local setup](../book/README.md) to build and open the interactive course.

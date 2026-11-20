@@ -58,7 +58,7 @@ test("the map at a stage shows the parts, lines and tabs up to it, in the places
   // A line to a part not yet drawn is not drawn either: Loop to Tools is the only "execute" before Extensions,
   // which adds Tools to the MCP Client and the MCP Client to its servers.
   const executes = (stage) => (lines(stage).match(/>execute</g) || []).length;
-  assert.deepEqual(stages.map(executes), [1, 1, 1, 3, 3, 3, 3, 3]);
+  assert.deepEqual(stages.map(executes), [1, 1, 3, 3, 3, 3, 3, 3]);
   // The key under the map is the same at every stage, so choosing one never moves it.
   const key = (stage) => renderRuntimeMap(pages, { stage }).match(/class="e-text e-legend"[^>]*><tspan[^>]*>[^<]+</g).join("");
   for (const stage of stages) assert.equal(key(stage), key(null), stage);
@@ -76,7 +76,7 @@ test("the stage control names every stage, presses the one shown, and the line u
   assert.ok(safety.includes('data-stage="safety"\n        aria-pressed="true"') || /data-stage="safety"\s+aria-pressed="true"/.test(safety));
   assert.equal(stageLine("safety"), "A call is decided before it runs, and bounded while it runs."
     + ' <span class="map-add">+ Sandbox</span> <span class="map-change">~ Tools: approval and permissions decide before a call runs</span>');
-  assert.ok(stageLine("long-horizon").startsWith("No new part") && !stageLine("long-horizon").includes("map-add"));
+  assert.ok(stageLine("long-running").startsWith("No new part") && !stageLine("long-running").includes("map-add"));
 });
 
 test("the map at every stage keeps text inside its parts and labels clear of one another", () => {
