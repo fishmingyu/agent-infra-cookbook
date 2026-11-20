@@ -710,7 +710,7 @@ function completion(lesson) {
           ? html`<div class="stage-checkpoint">
               <span class="label">Stage design checkpoint</span>
               <p>${escape(group.checkpoint)}</p>
-              <small>Apply the idea to the report assistant. This reflection does not run or grade a project.</small>
+              <small>Apply the idea to the report assistant.</small>
             </div>`
           : ""}
         ${next

@@ -552,7 +552,7 @@ const LEAD = {
     after: [
       {
         title: "Four things that can stop a call",
-        sub: "Lesson 12, and the three of this unit",
+        sub: "A hook, approval, permissions and the sandbox",
         text: "They differ in **who decides** and **what they look at**, so one does not replace another.",
         figure: table(["", "Decided by", "When", "Looks at"],
           ["Hook", "your code", "before and after a call", "the call and its result"],
