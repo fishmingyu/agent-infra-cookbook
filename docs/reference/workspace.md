@@ -22,7 +22,7 @@ the registry sends them unescaped. Errors reach the model as the registry's
 
 | Error | When |
 | --- | --- |
-| `PermissionError` | the path, once links are resolved, is outside the workspace; a write to a `PROTECTED` path, compared ignoring case |
+| `PermissionError` | the path, once links are resolved, is outside the workspace; a write to a `PROTECTED` path, compared ignoring case; an edit or overwrite of a file the process may not write, such as one with mode `0444` |
 | `FileNotFoundError` | the file to read or edit does not exist, or what is there to read is not a regular file; the search path does not exist |
 | `ValueError` | an argument of the wrong type or range; a file that is not UTF-8 text or over 1 MB to edit, or content over 1 MB to write; something other than a regular file where a write would go, such as a directory or a named pipe; a parent that is a file; `old_text` that occurs nowhere or more than once, with the count; `new_text` equal to `old_text`; an invalid pattern |
 | `OSError` | the write itself failed, as on a full disk; the file is as it was |
@@ -49,10 +49,14 @@ and checks `cancel_requested()` between files. A registry built with a
 
 `edit_file` decodes the file's bytes as UTF-8 and writes the result back as
 bytes, so line endings and a missing final newline stay as they were.
-`old_text` is matched as given first. Only when it occurs nowhere, in a file
-with `\r\n` line endings and an `old_text` without one, is it tried again with
-each `\n` as `\r\n`, and `new_text` with it; the occurs-once rule applies to the
-form that matched. In a file that mixes the two, lines ending either way match.
+In a file with `\r\n` line endings and an `old_text` with `\n` but no `\r\n`,
+`old_text` has two forms: as given, and with each `\n` as `\r\n` (`new_text`
+changes with it). The occurrences of both forms are counted together, and the
+total must be exactly one; the error names the total. So in
+`if x:\r\n    go()\r\nif x:\n    go()\n`, which `read_file` shows as the same
+two lines twice, `if x:\n    go()` occurs 2 times. Text that spans a line ending
+in `\n` and a line ending in `\r\n` matches in neither form: in `a\r\nb\nc\r\n`,
+`a\nb\nc` occurs nowhere, while `b\nc` and `a\nb` each occur once.
 
 `replace_file(file, data)` writes for both tools and for a restore: into a new
 file beside `file`, named `.tmp-` and a random hex, which is then renamed over
@@ -63,14 +67,22 @@ power loss.
 
 ### Checks before a write
 
-`check_writable(workspace, file)` holds the checks a write makes before any
-effect; a restore makes them too. `file` is a path in the resolved workspace
-with no link left in it. It raises `PermissionError` when `protected(relative)`
-is true: the path is or is under a `PROTECTED` name, compared by `casefold()` on
-every system, as macOS and Windows file systems ignore case. It raises
+`check_writable(workspace, file, kind=path_kind)` holds the checks a write
+makes before any effect; a restore makes them too. `file` is a path in the
+resolved workspace with no link left in it. It raises `PermissionError` when
+`protected(relative)` is true: the path is or is under a `PROTECTED` name,
+compared by `casefold()` on every system, as macOS and Windows file systems
+ignore case. It raises `PermissionError` too for a file the process may not
+write (`os.access(file, os.W_OK)`): a rename over the file would not ask its
+own permission, so this keeps a read-only file read-only. It raises
 `ValueError` when something other than a regular file is at `file`, or when the
 nearest part of its parent that exists is a file, so the parent could not be
 created.
+
+`path_kind(path)` says what is at a path without following a link: `"dir"`,
+`"file"` for a regular file, `"other"` for a link, pipe or device, or `None`.
+A restore passes its own `kind`, which answers for the paths its earlier steps
+will have deleted or created.
 
 ### before_write
 
@@ -84,8 +96,17 @@ exception it raises stops the write and becomes the tool's error.
 
 `Checkpoints(workspace, store)` in [checkpoints.py](../../agent/ext/checkpoints.py)
 keeps numbered checkpoints in `store`, which must be outside the workspace and
-must not contain it. One process owns a store; its threads may call the
-methods at once, and they take turns on a lock.
+must not contain it. One process owns a store. Its threads, and any number of
+`Checkpoints` objects on the same store, may call the methods at once: they take
+turns on one lock per resolved store path.
+
+The store must also sit where commands cannot write. A restore puts back what
+the store holds, and a command that could write it could plant a manifest and a
+copy of its own. Bubblewrap and Docker give commands a fresh `/tmp`, but Seatbelt
+lets them write the temporary directories even under a read-only `Policy`, so a
+store there needs `Policy(..., deny_read=(store,))`, as
+[50_workspace.py](../../examples/50_workspace.py) passes whenever a sandbox runs
+its commands.
 
 | Method | Does |
 | --- | --- |
@@ -103,8 +124,8 @@ store/
   2/manifest.json
 ```
 
-A file's entry is the name of its copy, a random hex, or `null` when the file
-did not exist and a restore deletes it. A file is entered under its path as its
+A file's entry is the name of its copy, 32 lowercase hex digits, or `null` when
+the file did not exist and a restore deletes it. A file is entered under its path as its
 directories list it: a part spelled in another case is looked up in its
 directory and, when it names the same file, spelled as listed. So `a.py` and
 `A.py` are one entry on a case-insensitive file system and two on a
@@ -114,23 +135,31 @@ case-sensitive one.
 place with its manifest. `save()` writes the copy before it replaces the
 manifest whole, through a temporary file of its own, so a crash leaves either
 the old manifest or the new one, and every copy a manifest names exists. A
-checkpoint is a directory named by a plain number that holds a manifest;
-anything else in the store is ignored.
+checkpoint is a directory, not a link, named by a plain number and holding a
+manifest; anything else in the store is ignored.
 
 ### Restore checks
 
 The store is a file the runtime reads back, and a command may have changed
-the workspace since a save. Before restoring anything, `restore` checks every
-entry of every checkpoint it will apply:
+the workspace since a save. Before restoring anything, `restore` plans every
+step of every checkpoint it will apply, in the order it will take them, and
+checks each:
 
 - A name must be a relative path without `..`.
 - No part of it may be a link now. A directory a command replaced with a link
   to `.git`, or a file replaced with a link to another file, refuses the
   restore: nothing is written or deleted through a link.
-- An entry with a copy must pass `check_writable`.
-- An entry saved as `null` must not be `PROTECTED`, and what is there, if
-  anything, must be a regular file. When a part of its parent is a file, the
-  path cannot exist and there is nothing to delete.
+- A copy must be one `save` could have made: 32 lowercase hex digits naming a
+  regular file, not a link, directly in its checkpoint's directory. An absolute
+  path, a path with `..` or a missing copy refuses the restore, so it never reads
+  a file outside the store.
+- An entry with a copy must pass `check_writable`, against the workspace as the
+  steps before it will have left it: a newer checkpoint that deletes the file
+  `d` makes the older `d/x` writable.
+- An entry saved as `null` must not be `PROTECTED`, and what is there must not
+  be a pipe, socket or device. A regular file there is deleted; a directory
+  stays, as directories the tools created do. When a part of its parent is a
+  file, the path cannot exist and there is nothing to delete.
 
 ### Restore order
 
