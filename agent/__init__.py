@@ -31,6 +31,7 @@ from agent.errors import (
 from agent.model import (DEFAULT_MODEL, Client, ModelLimits, ScriptedClient, StreamAccumulator, chat, chat_stream,
                          extract_response, iter_sse_data)
 from agent.tools import Tool, ToolRegistry, run_context
+from agent.tools.files import file_tools
 from agent.tools.shell.command import command_tool
 from agent.tools.shell.sandbox import Policy, Sandbox, choose
 from agent.tools.web import BlockedAddressError, get_json, get_text, private_addresses_allowed
@@ -79,6 +80,7 @@ __all__ = [
     "choose",
     "command_tool",
     "extract_response",
+    "file_tools",
     "get_json",
     "get_text",
     "iter_sse_data",
