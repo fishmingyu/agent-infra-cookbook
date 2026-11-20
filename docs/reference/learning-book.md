@@ -17,8 +17,8 @@ while both columns scroll together. Narrow screens keep the stacked page flow.
 Sending preserves the selected view so streaming
 can be observed from its first event. Starting a request with Send immediately
 marks this introduction complete, even if the request later fails. The Next link
-only navigates. The introduction counts once toward the 19-lesson core route and
-35-lesson full course, including when its completion was saved by an earlier
+only navigates. The introduction counts once toward the 35 lessons of the course,
+including when its completion was saved by an earlier
 version. Its completion immediately updates the sidebar counter and progress bar;
 continuing preserves existing lesson ids and saved completions. Its pure request builder and response projection
 live in [request-model.mjs](../../book/learn/request-model.mjs); the UI keeps
@@ -222,11 +222,11 @@ to the path. A search dialog finds questions without navigating away; Escape
 closes it. The mobile menu closes when navigating to a question.
 
 A question page is one column. The breadcrumb above the title ends with the
-question's number ("Lesson 04", "Lesson 02-b"). Under the title, one line gives its
-route, the expected minutes and the suggested prerequisites. The lesson's **teaching material** comes next.
+question's number ("Lesson 04", "Lesson 02-b"). Under the title, one line says when the question is an optional
+deep dive and gives the expected minutes and the suggested prerequisites. The lesson's **teaching material** comes next.
 Lessons with resources (17–23, 28 and 29) place static evidence and demonstrations in their authored order. **Go deeper** opens their event film.
 It also links the **chapter, source and runnable example** alongside selected readings. The footer links the
-next question on the selected route. In the sidebar and the learning path a unit
+next question in the course's order. In the sidebar and the learning path a unit
 has a row of its own with the number, linked to its first part in the sidebar;
 its parts sit one step in under their letters, and the unit's row is checked
 when every part is. Inside a question, the sidebar opens only
@@ -248,13 +248,13 @@ the tabs pinned where the reader left them. `DESIGN.md` lists the
 rules for new work. A first run still grows the page once, below the figure,
 since the result it reveals has no earlier size to hold.
 
-The home page selects `core` (the default) or `full`. Resume and completion links
-follow that route. Progress counts only its members, while all 26 questions stay
-visible and directly accessible. A core-route completion can switch to the full
-course. Reordering lessons keeps ids and saved completions intact. Session storage and resume now share `sessions`; old `resume` links redirect there.
+The course is one line: the reader chooses no route. Resume, next and completion links
+follow the order of every lesson, and progress counts them all; an optional deep dive
+carries an asterisk and says so under its title, and every lesson stays
+directly accessible. `learning-path.mjs` can still list the core lessons alone; the page
+does not use it. Reordering lessons keeps ids and saved completions intact. Session storage and resume now share `sessions`; old `resume` links redirect there.
 `migrateProgress` in `learning-path.mjs` merges either completion and preserves both sets of notes.
-It also migrates the earlier `context` id to `hooks`, once per saved progress version. Resetting
-progress keeps the selected route.
+It also migrates the earlier `context` id to `hooks`, once per saved progress version.
 
 `simulate(id, settings, memory)` returns observations, outcome text and metrics.
 Each scenario has its own controls and visualization. The loop can advance

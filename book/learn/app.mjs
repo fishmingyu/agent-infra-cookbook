@@ -7,7 +7,6 @@ import {
   migrateProgress,
   nextLesson,
   onGitHub,
-  pathLessons,
   pathProgress,
   resumeLesson,
   unitPages,
@@ -118,7 +117,8 @@ let lessons;
 let progress = stored(STORAGE, {});
 if (!progress || Array.isArray(progress) || typeof progress !== "object") progress = {};
 if (!Array.isArray(progress.completed)) progress.completed = [];
-if (progress.path !== "full") progress.path = "core";
+// The course is one line: every lesson in order, the optional ones marked. A choice saved by an earlier visit is dropped.
+progress.path = "full";
 if (!progress.notes || Array.isArray(progress.notes) || typeof progress.notes !== "object") progress.notes = {};
 if (!progress.firstTry || Array.isArray(progress.firstTry) || typeof progress.firstTry !== "object")
   progress.firstTry = {};
@@ -298,13 +298,13 @@ function sidebar() {
     </nav>
     <div class="sidebar-bottom">
       <div class="progress-label">
-        <span>${progress.path === "core" ? "Core route" : "Full course"}</span
+        <span>Completed</span
         ><strong>${count}<span> / ${total}</span></strong>
       </div>
       <div
         class="progress-track"
         role="progressbar"
-        aria-label="${progress.path === "core" ? "Core route" : "Full course"} lessons completed"
+        aria-label="Lessons completed"
         aria-valuenow="${count}"
         aria-valuemin="0"
         aria-valuemax="${total}"
@@ -325,8 +325,7 @@ function sidebar() {
 function home() {
   const { completed, total } = pathProgress(coursePages(), progress);
   const resume = resumeLesson(coursePages(), progress);
-  const start = !progress.introDone ? curriculum.introduction : resume || pathLessons(coursePages(), progress.path)[0];
-  const core = pathLessons(coursePages(), "core");
+  const start = !progress.introDone ? curriculum.introduction : resume || coursePages()[0];
   return html`<main id="main" class="main home-main" tabindex="-1">
     <section class="hero" aria-labelledby="hero-title">
       <div>
@@ -335,26 +334,13 @@ function home() {
           Watch each mechanism run one event at a time, with the line of Python that does it. Then change the condition it
           depends on and see what breaks.
         </p>
-        <div class="path-choice" role="group" aria-label="Choose a learning route">
-          ${[
-            ["core", "Core route", `${core.length} lessons · recommended first`],
-            ["full", "Full course", `${coursePages().length} lessons · includes deep dives`],
-          ]
-            .map(
-              ([path, title, detail]) =>
-                html`<button data-action="set-path" data-path="${path}" aria-pressed="${progress.path === path}">
-                  <strong>${title}</strong><span>${detail}</span>
-                </button>`,
-            )
-            .join("")}
-        </div>
         <a class="button primary hero-cta" href="#/lesson/${start.id}/0"
           >${!progress.introDone
             ? "Start with Talk to an LLM"
             : !resume
-            ? "Review this route"
+            ? "Review the course"
             : completed || resume.id === progress.last
-              ? "Continue your route"
+              ? "Continue the course"
               : "Start with the first lesson"}
           ${icon("arrow")}</a
         >
@@ -374,15 +360,14 @@ function home() {
           .join("")}
       </ol>
       <p class="project-line">
-        <a href="${onGitHub("docs/learning-path.md")}" rel="noopener">Routes and reference map ${icon("external")}</a>
+        <a href="${onGitHub("docs/learning-path.md")}" rel="noopener">Learning path and reference map ${icon("external")}</a>
       </p>
     </section>
     <section class="path-section" aria-labelledby="path-title">
       <div class="section-heading">
         <h2 id="path-title">The learning path: nine stages</h2>
         <span class="path-count"
-          >${completed} / ${total} on your ${progress.path === "core" ? "core route" : "full course"} · * optional deep
-          dive</span
+          >${completed} / ${total} completed · * optional deep dive</span
         >
       </div>
       ${curriculum.groups
@@ -529,8 +514,7 @@ function lessonPage(lesson) {
       <div class="lesson-title"><h1>${escape(lesson.title)}</h1>
         <p class="lesson-summary">${emphasis(lesson.summary.replace(/\.$/, ""))}</p></div>
       <p class="lesson-meta">
-        <span>${lesson.path === "core" ? "Core route" : "Optional deep dive"}</span
-        ><span>${icon("clock")} ~${lesson.minutes} min</span
+        ${lesson.path === "core" ? "" : "<span>Optional deep dive</span>"}<span>${icon("clock")} ~${lesson.minutes} min</span
         ><span>${before ? html`After <span>${before}</span>` : "No earlier question needed"}</span>${complete
           ? html`<span class="lesson-done"
               >${icon("check")} Completed${progress.firstTry[lesson.id] ? " on the first try" : ""}</span
@@ -613,11 +597,11 @@ function lessonPage(lesson) {
     <footer class="page-footer">
       <a href="#/">All questions</a>${next
         ? html`<a class="footer-next" href="#/lesson/${next.id}/0"
-            ><span>Next on your ${progress.path === "core" ? "core route" : "full course"}</span
+            ><span>Next lesson</span
             ><strong>${escape(next.title)} ${icon("arrow")}</strong></a
           >`
         : html`<a class="footer-next" href="#/"
-            ><span>Route complete</span><strong>Review your route ${icon("arrow")}</strong></a
+            ><span>Course complete</span><strong>Review the course ${icon("arrow")}</strong></a
           >`}
     </footer>
   </main>`;
@@ -750,11 +734,9 @@ function completion(lesson) {
         <div class="completion-actions">
           ${next
             ? html`<a class="button primary" href="#/lesson/${next.id}/0"
-                >${progress.path === "core" ? "Next core question" : "Next question"} ${icon("arrow")}</a
+                >Next question ${icon("arrow")}</a
               >`
-            : progress.path === "core"
-              ? '<button class="button primary" data-action="set-path" data-path="full" data-start="true">Explore the full course</button>'
-              : '<a class="button primary" href="#/">Back to your learning path</a>'}${lesson.debug
+            : '<a class="button primary" href="#/">Back to your learning path</a>'}${lesson.debug
             ? '<button class="text-button" data-action="retry">Try this question again</button>'
             : ""}
         </div>
@@ -1509,18 +1491,6 @@ document.addEventListener("click", async (event) => {
     const themeButton = document.querySelector(".theme-button");
     themeButton.innerHTML = icon(theme === "light" ? "moon" : "sun");
     themeButton.setAttribute("aria-label", `Switch to ${theme === "light" ? "dark" : "light"} theme`);
-  } else if (action === "set-path") {
-    progress.path = button.dataset.path === "full" ? "full" : "core";
-    persist();
-    if (button.dataset.start) {
-      const next = !progress.introDone ? curriculum.introduction : resumeLesson(coursePages(), progress) || pathLessons(coursePages(), progress.path)[0];
-      navigate(next.id);
-    } else {
-      const scroll = window.scrollY;
-      render(false);
-      window.scrollTo(0, scroll);
-      document.querySelector(`[data-action="set-path"][data-path="${progress.path}"]`)?.focus({ preventScroll: true });
-    }
   } else if (action === "menu") {
     const opened = document.body.classList.toggle("menu-open");
     button.setAttribute("aria-expanded", String(opened));

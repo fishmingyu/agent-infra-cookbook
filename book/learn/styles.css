@@ -402,38 +402,6 @@ kbd {
   font-size: var(--text-xs);
   white-space: nowrap;
 }
-.path-choice {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0 0 16px;
-}
-.path-choice button {
-  min-width: 250px;
-  text-align: left;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  padding: 10px 14px;
-  color: var(--ink);
-  background: var(--surface);
-}
-.path-choice button[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent-pale);
-}
-.path-choice strong,
-.path-choice span {
-  display: block;
-}
-.path-choice strong {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  margin-bottom: 2px;
-}
-.path-choice span {
-  font-size: var(--text-xs);
-  color: var(--muted);
-}
 /* An asterisk after a lesson's name marks it optional; the line under the progress bar says so. */
 .lesson-optional {
   margin-left: 3px;
@@ -461,11 +429,6 @@ kbd {
 .completion-card .next-question {
   font-size: var(--text-sm);
   margin-top: 16px;
-}
-@media (max-width: 480px) {
-  .path-choice button {
-    flex: 1 1 100%;
-  }
 }
 .path-group {
   display: grid;

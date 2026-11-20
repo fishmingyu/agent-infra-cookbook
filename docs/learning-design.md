@@ -25,7 +25,7 @@ scale, multi-agent work, long-running work, coding agents, and evaluation. The r
 route has 19 lessons (the introduction and 18 questions); 16 optional deep
 dives complete the 35-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
 Tools at Scale is the one stage with no core question: Tool search, Programmatic tools and Async tools cut what
-a request carries and how long the model waits, and a reader on the core route goes from the sandbox to subagents.
+a request carries and how long the model waits, and a reader who skips the deep dives goes from the sandbox to subagents.
 Prerequisites are suggestions rather than access gates.
 
 Use the same expense-report assistant to connect the stages. Each group names
