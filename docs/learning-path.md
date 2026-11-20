@@ -15,9 +15,9 @@ The interactive learning page is the book's entry point. It offers two routes:
 - **Core route:** 17 lessons (one introduction and 16 questions), about 120 minutes of estimated activity. Start
   here to understand an agent with a stored session, a managed context, extensions,
   controlled effects, delegated work, verified plans and outcome checks.
-- **Full course:** all 29 lessons, including 12 optional deep dives into
-  streaming, structured output, branches, memory, tool search, tool programs, async tools, coordination and
-  recovery.
+- **Full course:** all 31 lessons, including 14 optional deep dives into
+  streaming, structured output, branches, memory, tool search, tool programs, async tools, coordination,
+  recovery, a shared token budget and tracing.
 
 Both start with **Talk to an LLM**, an introduction for composing a request to a scripted model and inspecting it.
 Clicking Send with valid input completes the introduction as soon as the request
@@ -105,9 +105,23 @@ owning guide.
 | 23. Durable Approvals | Deep dive | [Phase 13 · Durable approvals](phase13-approvals.md) |
 | 24. Evaluation | Core | [Phase 5 · Evaluation](phase5-evaluation.md) |
 | 25. Outcomes | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
+| 26. Shared Budget | Deep dive | [API reference · Shared model budget](reference/shared-budget.md) |
+| 27. Tracing | Deep dive | [API reference · Cross-process traces](reference/tracing.md) |
 
 Use the guides and `docs/reference/` to look up APIs, boundaries and the real Python
 source. Use [the local setup](../book/README.md) to build and open the interactive course.
 Browser progress and notes are keyed by stable question ids, so reorganizing the
 learning order preserves saved completions and direct links. The selected route
 is also saved on the current device.
+
+## Runtime the course does not teach
+
+The lessons cover one agent, the runs it starts and the checks around them. Four areas of `agent/ext/` go
+further. Each has its docs and offline examples, and no lesson; read them after the stages they build on.
+
+| Area | Modules | Read | Builds on |
+| --- | --- | --- | --- |
+| Swarms and scheduling | `swarm`, `scheduler`, `task_graph`, `tasks`, `task_children`, `children`, `child_tree` | [When a swarm helps](agent-swarms.md), [swarm scheduling](reference/swarm-scheduling.md), [swarm dispatch](reference/swarm-dispatch.md), [durable children](reference/children.md), [child trees](reference/child-tree.md), [task phases](reference/task-phases.md), [phase scheduler](reference/phase-scheduler.md), [dependency waits](reference/dependency-waits.md) | Multi-Agent, Long-Running Work |
+| Recovery records | `responses`, `model_steps`, `model_control`, `inputs`, `compaction_jobs`, `background` | [Response records](reference/response-records.md), [model steps](reference/model-steps.md), [interactive inputs](reference/interactive-inputs.md), [compaction jobs](reference/compaction-jobs.md), [automatic summaries](reference/automatic-durable-summaries.md), [context recovery](reference/context-recovery.md) | Durable Execution |
+| Native decisions | `decisions`, `decision_journal` | [Phase 17 · Decisions](phase17-decisions.md), [decisions](reference/decisions.md), [decision results](reference/decision-results.md) | Structured Output, Shared Budget |
+| Request evidence | `requests` | [Request evidence](reference/request-evidence.md), [request pipeline](reference/request-pipeline.md) | Tracing |

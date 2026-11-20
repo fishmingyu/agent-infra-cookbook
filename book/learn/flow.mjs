@@ -1857,8 +1857,287 @@ const trajectory = {
   ],
 };
 
+// Shared budget (agent/ext/budget.py, examples/29_shared_budget.py). One allowance in a ledger that neither
+// process holds. A request is reserved there, at its estimated input plus its output cap, before it is sent; the
+// reported usage settles it and frees the rest. Usage that never arrives leaves the request uncertain, and the
+// ledger admits nothing more until the host settles it from the provider's own records.
+const LEDGER = { ledger: [20, 20, 280, 276], parent: [400, 20, 270, 130], child: [400, 166, 270, 130],
+  model: [770, 20, 250, 276] };
+const SPEND = { parent: [535, 96], child: [535, 242], model: [895, 158], rows: [72, 112, 152],
+  toLedger: [350, 0], toWorker: [350, 0], toModel: [720, 0] };
+const ledgerRow = (n) => [160, SPEND.rows[n]];
+const on = ([x], y) => [x, y];
+const budget = {
+  title: "Two Runs, One Allowance",
+  timeline: true,
+  wires: true,
+  frameMs: 1500,
+  size: [1040, 316],
+  metrics: [
+    { id: "held", label: "Held for requests in flight", start: "0" },
+    { id: "spent", label: "Spent", start: "0" },
+    { id: "admit", label: "New requests", start: "admitted" },
+  ],
+  parts: [
+    { id: "ledger", label: "Token Ledger", box: LEDGER.ledger, top: true, family: "data" },
+    { id: "parent", label: "Parent run", box: LEDGER.parent, top: true, as: "loop" },
+    { id: "child", label: "Child run", box: LEDGER.child, top: true, as: "multi" },
+    { id: "model", label: "Model API", box: LEDGER.model, top: true, outside: true },
+  ],
+  focus: [],
+  gates: [],
+  lanes: [
+    { id: "p-record", label: "record", y: 64, from: 400, to: 300 },
+    { id: "p-answer", label: "answer", y: 100, from: 300, to: 400 },
+    { id: "c-record", label: "record", y: 210, from: 400, to: 300 },
+    { id: "c-answer", label: "answer", y: 246, from: 300, to: 400 },
+    { id: "p-send", label: "request", y: 76, from: 670, to: 770 },
+    { id: "p-usage", label: "usage", y: 112, from: 770, to: 670 },
+    { id: "c-send", label: "request", y: 222, from: 670, to: 770 },
+    { id: "c-usage", label: "usage", y: 258, from: 770, to: 670 },
+  ],
+  things: {
+    allowance: `<span class="flow-pill is-there">allowance · 1,000 tokens</span>`,
+    pReserve: `<span class="flow-pill">reserve 500</span>`,
+    pHeld: record("parent · 500 held"),
+    pSpent: `<span class="flow-pill is-entry">${MARK.done}parent · 340 spent</span>`,
+    pAdmitted: `<span class="flow-pill is-result">admitted</span>`,
+    pRequest: `<span class="flow-pill">request</span>`,
+    pUsage: `<span class="flow-pill is-result">340 tokens</span>`,
+    pSettle: `<span class="flow-pill">spent 340</span>`,
+    cReserve: `<span class="flow-pill">reserve 600</span>`,
+    refused: `<span class="flow-pill is-file">500 + 600 &gt; 1,000</span>`,
+    cAdmitted: `<span class="flow-pill is-result">admitted</span>`,
+    cHeld: record("child · 600 held"),
+    cRequest: `<span class="flow-pill">request</span>`,
+    lost: `<span class="flow-pill is-file">connection lost</span>`,
+    unknown: `<span class="flow-pill">usage unknown</span>`,
+    cUnknown: `<span class="flow-pill is-notice">child · 600 held, cost unknown</span>`,
+    pAgain: `<span class="flow-pill">reserve 50</span>`,
+    frozen: `<span class="flow-pill is-file">cost unknown</span>`,
+    cSpent: `<span class="flow-pill is-entry">${MARK.done}child · 580 spent · host</span>`,
+  },
+  stages: [
+    {
+      name: "Reserve",
+      changed: [["+", "Token Ledger: the parent’s 500, held before it sends"]],
+      frames: [
+        { caption: "The parent needs a request: about 300 tokens in, 200 out at most.",
+          ...startHidden({ pHeld: ledgerRow(1), pSpent: ledgerRow(1), pAdmitted: on(SPEND.toWorker, 100),
+            pRequest: SPEND.parent, pUsage: on(SPEND.toModel, 112), pSettle: SPEND.parent, cReserve: SPEND.child,
+            refused: on(SPEND.toWorker, 246), cAdmitted: on(SPEND.toWorker, 246), cHeld: ledgerRow(2),
+            cRequest: SPEND.child, lost: on(SPEND.toModel, 258), unknown: SPEND.child, cUnknown: ledgerRow(2),
+            pAgain: SPEND.parent, frozen: on(SPEND.toWorker, 100), cSpent: ledgerRow(2) }),
+          allowance: { at: ledgerRow(0), show: true, is: "" }, pReserve: { at: SPEND.parent, show: true, is: "" } },
+        { caption: "It reserves 500 in the ledger before anything is sent.", pReserve: { at: ledgerRow(1) },
+          active: ["p-record"] },
+        { pReserve: { show: false }, pHeld: { show: true }, active: [], metrics: { held: "500" } },
+        { caption: "The allowance has room, so the ledger admits it.", pAdmitted: { show: true }, active: ["p-answer"] },
+        { caption: "Only then does the request go out.", pAdmitted: { show: false }, pRequest: { show: true },
+          active: [] },
+        { pRequest: { at: on(SPEND.toModel, 76) }, active: ["p-send"] },
+      ],
+    },
+    {
+      name: "No room",
+      changed: [["~", "Token Ledger: refuses the child’s 600"]],
+      frames: [
+        { caption: "The child asks for 600 while the parent’s 500 is still held.", pRequest: { show: false },
+          cReserve: { show: true }, active: [] },
+        { cReserve: { at: on(SPEND.toLedger, 210) }, active: ["c-record"] },
+        { caption: "Together they would pass 1,000, so the ledger refuses.", cReserve: { show: false },
+          refused: { show: true, is: "is-stopped" }, active: ["c-answer"], metrics: { admit: ["refused", "warn"] } },
+        { caption: "The child sends nothing, so it spends nothing.", refused: { show: false }, active: [] },
+      ],
+    },
+    {
+      name: "Settle",
+      changed: [["~", "Token Ledger: the parent spent 340, and 160 are free again"],
+        ["+", "Token Ledger: the child’s 600"]],
+      frames: [
+        { caption: "The parent’s response reports the tokens it used: 340.", pUsage: { show: true },
+          active: ["p-usage"], metrics: { admit: "admitted" } },
+        { caption: "The parent records them. The 160 it did not use are free again.", pUsage: { show: false },
+          pSettle: { show: true }, active: [] },
+        { pSettle: { at: ledgerRow(1) }, active: ["p-record"] },
+        { pSettle: { show: false }, pHeld: { show: false }, pSpent: { show: true, is: "is-landed" }, active: [],
+          metrics: { held: "0", spent: "340" } },
+        { caption: "Now 340 spent and 600 more fit, so the child is admitted.", cReserve: { at: SPEND.child, show: true },
+          pSpent: { is: "" } },
+        { cReserve: { at: ledgerRow(2) }, active: ["c-record"] },
+        { cReserve: { show: false }, cHeld: { show: true }, cAdmitted: { show: true }, active: ["c-answer"],
+          metrics: { held: "600" } },
+        { caption: "The child’s request goes out.", cAdmitted: { show: false }, cRequest: { show: true }, active: [] },
+        { cRequest: { at: on(SPEND.toModel, 222) }, active: ["c-send"] },
+      ],
+    },
+    {
+      name: "Cost unknown",
+      tag: "problem",
+      changed: [["~", "Token Ledger: the child’s cost unknown, so nothing more is admitted"]],
+      frames: [
+        { caption: "The connection drops before any usage comes back.", cRequest: { show: false },
+          lost: { show: true, is: "is-stopped" }, active: ["c-usage"] },
+        { caption: "The child records that it does not know what the request cost.", lost: { show: false },
+          unknown: { show: true }, active: [] },
+        { unknown: { at: ledgerRow(2) }, active: ["c-record"] },
+        { unknown: { show: false }, cHeld: { show: false }, cUnknown: { show: true }, active: [],
+          metrics: { admit: ["stopped", "bad"] } },
+        { caption: "The parent asks for 50, which would fit, and is refused.", pAgain: { show: true } },
+        { pAgain: { at: on(SPEND.toLedger, 64) }, active: ["p-record"] },
+        { caption: "Nothing is admitted until someone settles the unknown cost.", pAgain: { show: false },
+          frozen: { show: true, is: "is-stopped" }, active: ["p-answer"] },
+      ],
+    },
+    {
+      name: "Settle by hand",
+      tag: "fix",
+      changed: [["~", "Token Ledger: the child’s 580, settled by the host"]],
+      frames: [
+        { caption: "The host reads the provider’s records: the request cost 580.", frozen: { show: false },
+          active: [] },
+        { caption: "It settles the child’s request at 580, and requests are admitted.", cUnknown: { show: false },
+          cSpent: { show: true, is: "is-landed" }, metrics: { held: "0", spent: "920", admit: ["admitted", "ok"] } },
+        { caption: "That leaves 80 tokens for every run that shares the ledger.", cSpent: { is: "" } },
+      ],
+    },
+  ],
+};
+
+// Tracing (agent/ext/tracing.py, examples/36_tracing.py). A span is saved before the work it stands for starts,
+// with the span it runs under. The parent of a child's work is saved with the work, so a worker that starts
+// again reads it from the journal instead of its own memory, and its new span joins the same trace. Recovery
+// marks the old span interrupted; it runs nothing again.
+const TRACE = { journal: [20, 20, 320, 276], parent: [420, 20, 260, 104], worker: [420, 144, 260, 152],
+  reader: [444, 196, 212, 56], model: [780, 144, 240, 152] };
+// A span's row in the journal, a step in for each span it runs under.
+const spanRow = (n, depth = 0) => [150 + depth * 30, 64 + n * 38];
+const spanPill = (text, tone = "is-entry") => `<span class="flow-pill ${tone}">${text}</span>`;
+const tracing = {
+  title: "A Trace Across a Restart",
+  timeline: true,
+  wires: true,
+  frameMs: 1500,
+  size: [1040, 316],
+  metrics: [
+    { id: "spans", label: "Spans saved", start: "0" },
+    { id: "open", label: "Spans still open", start: "0" },
+    { id: "parent", label: "The reader’s parent", start: "—" },
+  ],
+  parts: [
+    { id: "journal", label: "Trace Journal", box: TRACE.journal, top: true, family: "data" },
+    { id: "parent", label: "Parent run", box: TRACE.parent, top: true, as: "loop" },
+    { id: "worker-a", label: "Worker A · process", box: TRACE.worker, frame: true },
+    { id: "worker-b", label: "Worker B · process", box: TRACE.worker, frame: true },
+    { id: "reader", label: "Reader", box: TRACE.reader, as: "multi" },
+    { id: "model", label: "Model API", box: TRACE.model, top: true, outside: true },
+  ],
+  focus: [],
+  gates: [],
+  lanes: [
+    { id: "p-save", label: "save", y: 64, from: 420, to: 340 },
+    { id: "w-save", label: "save", y: 210, from: 444, to: 340 },
+    { id: "w-read", label: "read", y: 240, from: 340, to: 444 },
+    { id: "send", label: "request", y: 214, from: 656, to: 780 },
+    { id: "reply", label: "reply", y: 240, from: 780, to: 656 },
+  ],
+  things: {
+    run: spanPill("parent.run · open"),
+    hand: `<span class="flow-pill">reader’s parent: parent.run</span>`,
+    binding: spanPill("reader’s parent: parent.run"),
+    read: `<span class="flow-pill">parent.run</span>`,
+    act1: spanPill("↳ activation 1 · open"),
+    act1Open: spanPill("↳ activation 1 · still open", "is-notice"),
+    act1Done: spanPill("↳ activation 1 · interrupted", "is-notice"),
+    try1: spanPill("↳ attempt 1 · open"),
+    try1Done: spanPill("↳ attempt 1 · error"),
+    try2: spanPill("↳ attempt 2 · reply"),
+    request: `<span class="flow-pill">request</span>`,
+    failed: `<span class="flow-pill is-file">connection error</span>`,
+    replied: `<span class="flow-pill is-result">reply</span>`,
+    read2: `<span class="flow-pill">parent.run</span>`,
+    act2: spanPill("↳ activation 2 · open"),
+    act2Done: `<span class="flow-pill is-entry">${MARK.done}↳ activation 2 · ok</span>`,
+  },
+  stages: [
+    {
+      name: "Save first",
+      changed: [["+", "Trace Journal: parent.run, before its work"], ["+", "Trace Journal: the reader’s parent"]],
+      frames: [
+        { caption: "The parent run starts, and its span is saved first.",
+          ...startHidden({ hand: [550, 72], binding: spanRow(1), read: [392, 240], act1: spanRow(2, 1),
+            act1Open: spanRow(2, 1), act1Done: spanRow(2, 1), try1: spanRow(3, 2), try1Done: spanRow(3, 2),
+            try2: spanRow(4, 2), request: [550, 224], failed: [718, 240], replied: [718, 240], read2: [392, 240],
+            act2: spanRow(5, 1), act2Done: spanRow(5, 1) }),
+          run: { at: spanRow(0), show: true, is: "" }, active: ["p-save"], metrics: { spans: "1", open: "1" } },
+        { caption: "It hands work to a reader, and saves the reader’s parent first.", hand: { show: true },
+          active: [] },
+        { hand: { at: spanRow(1) }, active: ["p-save"] },
+        { hand: { show: false }, binding: { show: true }, active: [], metrics: { parent: "parent.run" } },
+      ],
+    },
+    {
+      name: "Attempts",
+      hide: BEFORE_CRASH,
+      changed: [["+", "Trace Journal: activation 1, under parent.run"],
+        ["+", "Trace Journal: two attempts, one after the other"]],
+      frames: [
+        { caption: "Worker A starts the reader. It reads the reader’s parent.", read: { show: true },
+          active: ["w-read"] },
+        { caption: "The reader’s span is saved under parent.run.", read: { show: false }, act1: { show: true },
+          active: ["w-save"], metrics: { spans: "2", open: "2" } },
+        { caption: "Its first request is a span too, saved before it is sent.", try1: { show: true },
+          request: { show: true }, active: ["w-save"], metrics: { spans: "3", open: "3" } },
+        { request: { at: [740, 214] }, active: ["send"] },
+        { caption: "The connection fails, and that span ends as an error.", request: { show: false },
+          failed: { show: true, is: "is-stopped" }, active: ["reply"] },
+        { failed: { show: false }, try1: { show: false }, try1Done: { show: true }, active: ["w-save"],
+          metrics: { open: "2" } },
+        { caption: "The retry is a span of its own beside it, and gets a reply.", try2: { show: true },
+          replied: { show: true }, active: ["reply"], metrics: { spans: "4" } },
+      ],
+    },
+    {
+      name: "Crash",
+      tag: "problem",
+      hide: BEFORE_CRASH,
+      down: ["worker-a"],
+      off: ["reader"],
+      changed: [["−", "Worker A, and the span it was in"], ["~", "Trace Journal: activation 1 still open"]],
+      frames: [
+        { caption: "Worker A stops before the reader finishes.", replied: { show: false }, active: [] },
+        { caption: "Nothing ended activation 1, so the journal shows it still open.", act1: { show: false },
+          act1Open: { show: true }, metrics: { open: ["2", "warn"] } },
+      ],
+    },
+    {
+      name: "Start again",
+      tag: "fix",
+      hide: AFTER_CRASH,
+      changed: [["+", "Worker B, a new process"], ["+", "Trace Journal: activation 2, under the same parent"]],
+      frames: [
+        { caption: "Worker B remembers nothing, so it reads the parent from the journal.",
+          read2: { show: true }, active: ["w-read"] },
+        { caption: "Its span joins the same trace, under parent.run.", read2: { show: false }, act2: { show: true },
+          active: ["w-save"], metrics: { spans: "5", open: ["3", "warn"] } },
+        { caption: "The reader finishes, and its span ends.", act2: { show: false },
+          act2Done: { show: true, is: "is-landed" }, active: [], metrics: { open: ["2", "warn"] } },
+      ],
+    },
+    {
+      name: "Close",
+      hide: AFTER_CRASH,
+      changed: [["~", "Trace Journal: activation 1 interrupted"]],
+      frames: [
+        { caption: "The host marks activation 1 interrupted. Nothing runs again.", act1Open: { show: false },
+          act1Done: { show: true }, act2Done: { is: "" }, metrics: { open: "1" } },
+      ],
+    },
+  ],
+};
+
 const FLOWS = { hooks, safety, mcp, capabilities, sandbox, output, sessions, branches, compaction, retrieval,
-  memory: facts, skills, discovery, durable, approvals, coordination, trajectory };
+  memory: facts, skills, discovery, durable, approvals, coordination, trajectory, budget, tracing };
 
 // The lanes of a scene, each with the x it starts and ends at. A lane given only `back` runs between the first two
 // parts, as every lane of the hooks figure does.

@@ -508,17 +508,19 @@ const ORDER = [
   "approvals",
   "eval",
   "trajectory",
+  "budget",
+  "tracing",
 ];
 
 // Which part of the runtime each lesson is about. The home map hangs a lesson's numbered tab on its part, and a
 // lesson's page names that part at its top, as a link back to the map.
 export const PART_LESSONS = {
-  interface: ["eval", "trajectory"],
+  interface: ["eval", "trajectory", "tracing"],
   multi: ["subagents", "coordination"],
   loop: ["loop", "planning"],
   context: ["system", "compaction", "skills"],
   session: ["messages", "sessions", "branches", "durable", "approvals"],
-  client: ["request", "stream", "output"],
+  client: ["request", "stream", "output", "budget"],
   tools: ["tools", "safety", "capabilities", "discovery", "program", "async"],
   mcp: ["mcp"],
   hooks: ["hooks"],
@@ -544,7 +546,8 @@ export const STAGE_CHANGES = {
   "long-running": { line: "No new part: a run checks its steps and outlives a crash.", adds: [],
     changes: [["loop", "plans with checks"], ["session", "a run journal for crash recovery and pending approvals"]] },
   evaluation: { line: "Many runs from outside, scored by what they did.", adds: [],
-    changes: [["interface", "trials, graders and a score"]] },
+    changes: [["interface", "trials, graders, a score and a trace of each run"],
+      ["client", "each request reserved in an allowance shared by every run"]] },
 };
 // The name each part of the home map carries, for the line that says what a stage adds and changes.
 export const MAP_PARTS = { interface: "Interface", multi: "Multi-Agent", loop: "Loop", context: "Context",

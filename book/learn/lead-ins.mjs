@@ -558,6 +558,45 @@ const LEAD = {
       },
     ],
   },
+  // The budget Outcomes checks belongs to one run in one process. A ledger in a file holds an allowance that a
+  // run, its children and its summaries draw on together.
+  budget: {
+    before: [
+      {
+        title: "One run’s budget",
+        sub: "The check from the Outcomes lesson",
+        text: "Before each request, a run adds what it has **spent**, the next request and room for the answer. Only **that run** is counted.",
+      },
+      {
+        title: "One allowance for many runs",
+        sub: "A ledger that no process holds",
+        text: "A **ledger** in a file holds one allowance for a run, its children and its summaries. Each request is **reserved** there before it is sent.",
+        figure: table(["", "The ledger records", "So that"],
+          ["Before a request", "its estimated input and output cap", "two runs cannot spend the same tokens"],
+          ["After the response", "the usage it reports", "what it did not use is free again"],
+          ["No usage comes back", "that its cost is unknown", "nothing new starts until it is settled"]),
+      },
+    ],
+  },
+  // A run's audit and request records stay in its process. A span is saved first, under the span it runs in, so
+  // a child in another process, or a worker after a crash, still finds where its work belongs.
+  tracing: {
+    before: [
+      {
+        title: "Records in one process",
+        sub: "What a run keeps about itself",
+        text: "A run’s audit and request records describe **one process**. A child in another process, or a worker after a crash, has **no memory** of its caller.",
+      },
+      {
+        title: "Span",
+        sub: "One record for each piece of work",
+        text: "A **span** names its trace, the span it runs **under** and how it ended. It is saved **before** its work starts, so a crash leaves it open, not missing.",
+        figure: table(["Span", "Runs under", "Ended"], ["parent.run", "—", "ok"],
+          ["activation 1", "parent.run", "interrupted"], ["attempt 1", "activation 1", "error"],
+          ["attempt 2", "activation 1", "reply"]),
+      },
+    ],
+  },
   compaction: {
     before: [
       {

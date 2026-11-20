@@ -14,7 +14,7 @@ const atEnd = (id, name) => frames(id).filter((state) => state.stage === name).a
 const metric = (state, key) => state.metrics[key].join(" ").trim();
 const box = (figure, part) => figure.replace(/\s+/g, " ")
   .match(new RegExp(`data-part="${part}"[^>]*left:(\\d+)px;top:(\\d+)px;width:(\\d+)px;height:(\\d+)px`)).slice(1).map(Number);
-const HOLDERS = ["durable", "approvals", "coordination", "trajectory"];
+const HOLDERS = ["durable", "approvals", "coordination", "trajectory", "budget", "tracing"];
 
 test("the figures of state holders say what each stage changes, and mark a problem and its fix", () => {
   for (const id of HOLDERS) {
@@ -40,6 +40,8 @@ test("the figures of state holders say what each stage changes, and mark a probl
   assert.deepEqual(tags("approvals"), ["problem"]);
   assert.deepEqual(tags("coordination"), ["problem", "fix"]);
   assert.deepEqual(tags("trajectory"), []);
+  assert.deepEqual(tags("budget"), ["problem", "fix"]);
+  assert.deepEqual(tags("tracing"), ["problem", "fix"]);
   for (const id of ["hooks", "safety", "compaction"]) assert.ok(!flowMarkup(id).includes("flow-step-tag"), id);
 });
 
@@ -123,7 +125,8 @@ test("an outcome check fails a trial whose answer passed its own check", () => {
 });
 
 test("lessons 17 to 25 show these figures in place of their diagrams, and subagents compare requests to scale", () => {
-  for (const id of HOLDERS) {
+  // Shared budget and Tracing have no resources: their figure stands where a film would.
+  for (const id of HOLDERS.filter((id) => lesson(id).resources)) {
     const markup = lessonResourcesMarkup(lesson(id));
     assert.ok(markup.includes(`data-flow="${id}"`) && !markup.includes("data-lesson-diagram"), id);
   }

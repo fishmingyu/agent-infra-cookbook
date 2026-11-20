@@ -53,7 +53,7 @@
     {
       "id": "evaluation",
       "label": "Evaluation",
-      "description": "Check the environment, repeated outcomes and the resources a run actually reports.",
+      "description": "Check the environment, repeated outcomes, the resources runs actually report and what each run did.",
       "milestone": "The assistant’s success is checked against the saved report and its execution evidence.",
       "checkpoint": "Grade the saved artifact independently of a “Saved” answer and inspect the next-request budget."
     }
@@ -3941,6 +3941,98 @@
       ],
       "project": "Check the saved report and execution evidence before calling the task successful.",
       "referenceLabel": "Phase 16 · Outcomes and resource evidence"
+    },
+    {
+      "id": "budget",
+      "group": "evaluation",
+      "title": "Shared Budget",
+      "short": "Shared Budget",
+      "summary": "Hold one token allowance for a run and every run it starts.",
+      "minutes": 6,
+      "takeaway": "A **ledger** outside every process holds the allowance. Each request is **reserved** there before it is sent and **settled** from the usage it reports. A request whose cost is **unknown** stops new requests until the host settles it.",
+      "concepts": [
+        {
+          "title": "An estimate, then the real count",
+          "text": "A reservation is the estimated input plus the output cap. Usage above it is recorded in full, and later requests are refused."
+        },
+        {
+          "title": "Not a billing limit",
+          "text": "The ledger decides which requests may start. It is not the provider’s bill, and a timeout does not prove a request cost nothing."
+        }
+      ],
+      "source": "agent/ext/budget.py",
+      "doc": "docs/reference/shared-budget.md",
+      "example": "uv run python -m examples.29_shared_budget",
+      "reading": [
+        {
+          "source": "Claude Agent SDK",
+          "title": "Claude Agent SDK: count each message once",
+          "note": "Track cost and usage",
+          "href": "https://code.claude.com/docs/en/agent-sdk/cost-tracking"
+        },
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: a budget for a whole session",
+          "note": "Manage costs effectively",
+          "href": "https://code.claude.com/docs/en/costs"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "trajectory",
+        "subagents"
+      ],
+      "project": "Give the report job one allowance that the assistant and its workers all draw on.",
+      "referenceLabel": "API reference · Shared model budget"
+    },
+    {
+      "id": "tracing",
+      "group": "evaluation",
+      "title": "Tracing",
+      "short": "Tracing",
+      "summary": "Record what each run did as spans that outlive a restart.",
+      "minutes": 6,
+      "takeaway": "A **span** is saved **before** its work starts, under the span it runs in. The parent of a child’s work is saved **with the work**, so a worker that starts again joins **the same trace**. Recovery marks an old span **interrupted** and runs nothing again.",
+      "concepts": [
+        {
+          "title": "A retry is a span of its own",
+          "text": "Each physical attempt of a request gets a span, side by side under the run it serves."
+        },
+        {
+          "title": "A carrier, not a grant",
+          "text": "What passes to another process is two ids. It carries no prompt, credentials or permission, and never enters the model’s context."
+        }
+      ],
+      "source": "agent/ext/tracing.py",
+      "doc": "docs/reference/tracing.md",
+      "example": "uv run python -m examples.36_tracing",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: a subprocess joins the trace",
+          "note": "Monitoring",
+          "href": "https://code.claude.com/docs/en/monitoring-usage"
+        },
+        {
+          "source": "Pi",
+          "title": "Pi: a span stays open until ended",
+          "note": "Chord telemetry",
+          "href": "https://github.com/earendil-works/pi/blob/51313540a462f5f865e277e4118a3fde76d12f1b/packages/chord/src/telemetry.ts"
+        },
+        {
+          "source": "LangGraph",
+          "title": "LangGraph: every step of a run, traced",
+          "note": "LangSmith Observability",
+          "href": "https://docs.langchain.com/oss/python/langgraph/observability"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "subagents",
+        "durable"
+      ],
+      "project": "Find, after a crash, which report worker was doing what and for whom.",
+      "referenceLabel": "API reference · Cross-process traces"
     }
   ],
   "introduction": {
