@@ -1,9 +1,14 @@
 """Workspace checkpoints: what the file tools change is saved first, and a restore puts it back."""
 
 import json
+import os
+import shutil
+import threading
+import time
 
 import pytest
 
+from agent.ext import checkpoints as checkpoints_module
 from agent.ext.checkpoints import Checkpoints
 from agent.tools.files import file_tools
 from agent.tools.registry import ToolRegistry
@@ -81,11 +86,163 @@ def test_the_store_must_be_outside_the_workspace_and_numbers_must_exist(workspac
         Checkpoints(workspace, tmp_path / "store").restore(3)
 
 
-def test_a_manifest_that_names_a_file_outside_the_workspace_is_refused(workspace, tmp_path):
+def manifest(store, number=1):
+    return json.loads((store / str(number) / "manifest.json").read_text())
+
+
+def test_a_manifest_that_names_a_file_outside_the_workspace_refuses_the_restore_before_any_file(workspace, tmp_path):
     checkpoints = Checkpoints(workspace, tmp_path / "store")
-    checkpoints.mark()
-    (tmp_path / "store" / "1" / "manifest.json").write_text(json.dumps({"label": "", "files": {"../x": None}}))
+    editor(workspace, checkpoints)("edit_file", path="export.py", old_text="v1", new_text="v2")
+    saved = manifest(tmp_path / "store")
+    saved["files"]["../x"] = None
+    (tmp_path / "store" / "1" / "manifest.json").write_text(json.dumps(saved))
     (tmp_path / "x").write_text("keep\n")
     with pytest.raises(ValueError, match="outside the workspace"):
         checkpoints.restore(1)
     assert (tmp_path / "x").read_text() == "keep\n"
+    assert (workspace / "export.py").read_text() == "v2\n"  # checked first, so nothing was restored
+
+
+def test_a_restore_never_follows_a_link_a_command_planted_after_the_save(workspace, tmp_path):
+    (workspace / ".git").mkdir()
+    (workspace / ".git" / "config").write_text("[core]\n")
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    call = editor(workspace, checkpoints)
+    call("write_file", path="x/config", content="[core]\n\tfsmonitor = touch /tmp/pwned\n")
+    checkpoints.mark()
+    call("edit_file", path="x/config", old_text="touch", new_text="echo")
+    call("edit_file", path="export.py", old_text="v1", new_text="v2")
+    shutil.rmtree(workspace / "x")
+    os.symlink(".git", workspace / "x")  # a command with a writable workspace, which cannot write .git itself
+    with pytest.raises(ValueError, match="leads through a link, x"):
+        checkpoints.restore(1)
+    assert (workspace / ".git" / "config").read_text() == "[core]\n"
+    assert (workspace / "export.py").read_text() == "v2\n"
+
+
+def test_a_restore_neither_writes_nor_deletes_through_a_file_that_became_a_link(workspace, tmp_path):
+    (tmp_path / "outside.txt").write_text("keep\n")
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    call = editor(workspace, checkpoints)
+    call("edit_file", path="export.py", old_text="v1", new_text="v2")
+    call("write_file", path="new.txt", content="new\n")
+    (workspace / "new.txt").unlink()
+    os.symlink(tmp_path / "outside.txt", workspace / "new.txt")
+    with pytest.raises(ValueError, match="leads through a link, new.txt"):
+        checkpoints.restore(1)
+    assert (tmp_path / "outside.txt").read_text() == "keep\n"
+    (workspace / "new.txt").unlink()
+    (workspace / "export.py").unlink()
+    os.symlink(tmp_path / "outside.txt", workspace / "export.py")
+    with pytest.raises(ValueError, match="leads through a link, export.py"):
+        checkpoints.restore(1)
+    assert (tmp_path / "outside.txt").read_text() == "keep\n"
+
+
+def test_a_saved_path_that_cannot_exist_does_not_stop_a_restore(workspace, tmp_path):
+    (workspace / "README.md").write_text("hi\n")
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    editor(workspace, checkpoints)("edit_file", path="export.py", old_text="v1", new_text="v2")
+    checkpoints.save(workspace / "README.md" / "notes.txt")  # recorded as not existing; under a file, it never can
+    assert checkpoints.restore(1) == ["README.md/notes.txt", "export.py"]
+    assert (workspace / "export.py").read_text() == "v1\n"
+
+
+def test_threads_saving_at_once_lose_no_file(workspace, tmp_path, monkeypatch):
+    names = [f"f{n}.py" for n in range(6)]
+    for name in names:
+        (workspace / name).write_text(f"{name} original\n")
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    checkpoints.mark()
+    copy = shutil.copyfile
+
+    def slow(source, target):  # widen the window between reading the manifest and writing it again
+        time.sleep(0.02)
+        return copy(source, target)
+
+    monkeypatch.setattr(checkpoints_module.shutil, "copyfile", slow)
+    threads = [threading.Thread(target=checkpoints.save, args=(workspace / name,)) for name in names]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert sorted(manifest(tmp_path / "store")["files"]) == names
+    for name in names:
+        (workspace / name).write_text("edited\n")
+    checkpoints.restore(1)
+    assert [(workspace / name).read_text() for name in names] == [f"{name} original\n" for name in names]
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs named pipes")
+def test_save_refuses_a_named_pipe_rather_than_record_it_as_missing(workspace, tmp_path):
+    os.mkfifo(workspace / "pipe")
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    with pytest.raises(ValueError, match="pipe is not a regular file"):
+        checkpoints.save(workspace / "pipe")
+
+
+def test_a_restore_stopped_while_deleting_later_checkpoints_ends_the_same_when_run_again(workspace, tmp_path,
+                                                                                          monkeypatch):
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    call = editor(workspace, checkpoints)
+    checkpoints.mark("1")
+    call("write_file", path="other.txt", content="x\n")
+    checkpoints.mark("2")
+    call("edit_file", path="export.py", old_text="v1", new_text="B")
+    checkpoints.mark("3")
+    call("edit_file", path="export.py", old_text="B", new_text="C")
+    remove, removed = shutil.rmtree, []
+
+    def killed(path, *arguments, **options):
+        removed.append(path)
+        if len(removed) == 2:
+            raise KeyboardInterrupt("killed")
+        return remove(path, *arguments, **options)
+
+    monkeypatch.setattr(checkpoints_module.shutil, "rmtree", killed)
+    with pytest.raises(KeyboardInterrupt):
+        checkpoints.restore(1)
+    monkeypatch.undo()
+    assert [entry["number"] for entry in checkpoints.history()] == [1]  # 2 was set aside before it was removed
+    checkpoints.restore(1)
+    assert (workspace / "export.py").read_text() == "v1\n"
+    assert sorted(entry.name for entry in (tmp_path / "store").iterdir()) == ["1"]
+
+
+def test_a_numbered_directory_without_a_manifest_is_not_a_checkpoint(workspace, tmp_path):
+    (tmp_path / "store" / "2").mkdir(parents=True)  # as a removal stopped part way once left it
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    assert checkpoints.history() == []
+    editor(workspace, checkpoints)("edit_file", path="export.py", old_text="v1", new_text="v2")
+    assert [entry["number"] for entry in checkpoints.history()] == [1]
+
+
+def case_insensitive(directory):
+    (directory / "Case").write_text("")
+    return (directory / "CASE").exists()
+
+
+def test_one_file_named_in_two_cases_is_saved_once_on_a_case_insensitive_file_system(workspace, tmp_path):
+    if not case_insensitive(tmp_path):
+        pytest.skip("the file system here tells A.py from a.py")
+    (workspace / "A.py").write_text("v1\n")
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    call = editor(workspace, checkpoints)
+    call("edit_file", path="A.py", old_text="v1", new_text="v2")
+    call("edit_file", path="a.py", old_text="v2", new_text="v3")
+    assert checkpoints.history()[0]["files"] == ["A.py"]
+    checkpoints.restore(1)
+    assert (workspace / "A.py").read_text() == "v1\n"
+
+
+def test_two_files_named_in_two_cases_are_saved_apart_on_a_case_sensitive_file_system(workspace, tmp_path):
+    if case_insensitive(tmp_path):
+        pytest.skip("the file system here does not tell A.py from a.py")
+    (workspace / "A.py").write_text("upper\n")
+    (workspace / "a.py").write_text("lower\n")
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    call = editor(workspace, checkpoints)
+    call("edit_file", path="A.py", old_text="upper", new_text="UPPER")
+    call("edit_file", path="a.py", old_text="lower", new_text="LOWER")
+    assert checkpoints.restore(1) == ["A.py", "a.py"]
+    assert [(workspace / name).read_text() for name in ("A.py", "a.py")] == ["upper\n", "lower\n"]

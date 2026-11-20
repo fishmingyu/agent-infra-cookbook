@@ -56,21 +56,28 @@ path or a link that points out are all refused with a `PermissionError` the
 model can read. The writing tools also refuse the paths a sandboxed command may
 not write: `.git`, shell profiles and agent configuration, the `PROTECTED` list
 of [sandbox.py](../agent/tools/shell/sandbox.py). Something outside the
-workspace runs those files, so writing one would reach past it. This is the
-check at "a tool reaching the world", in the
-[table of where checks belong](design.md#where-checks-belong).
+workspace runs those files, so writing one would reach past it. The names are
+compared ignoring case on every system, because macOS and Windows file systems
+ignore it: `.GIT/config` is `.git/config` there. Nothing opens what is not a
+regular file, such as a named pipe, which would make a read or a write wait
+forever, and a write is refused before it starts when a part of its parent is a
+file. These are the checks at "a tool reaching the world", in the
+[table of where checks belong](design.md#where-checks-belong); they sit in
+`check_writable`, which the tools and a restore share.
 
 ### Read a range, not the whole file
 
 `read_file` returns numbered lines, 200 from `offset` unless the model passes
-`limit`. A line longer than 2,000 characters is cut, a read stops at 64,000
-characters, and when the file goes on its last line says where: `[the file goes
-on: read from offset=6]`. The model reads the two lines it needs, and the next
-request carries those two lines instead of the module.
+`limit`. A line longer than 2,000 characters is cut, and a read stops at 64,000
+bytes of UTF-8, below the registry's 100,000-byte limit, so the registry never
+cuts a read in the middle. When the file goes on, the last line says where:
+`[the file goes on: read from offset=6]`. The model reads the two lines it
+needs, and the next request carries those two lines instead of the module.
 
 `search_files` returns `file:line: text` for each matching line, at most 100,
-in name order. It skips `.git`, `__pycache__`, `node_modules` and `.venv`, files
-over 1 MB and files that are not UTF-8 text. A search is how the model finds
+in name order, within the same 64,000 bytes. It skips `.git`, `__pycache__`,
+`node_modules` and `.venv`, anything that is not a regular file, files over 1 MB
+and files that are not UTF-8 text. A search is how the model finds
 where to read; it costs one line per match, not a file per guess.
 
 ### Edit by exact replacement
@@ -82,8 +89,14 @@ them. The model sends only the text that changes, not the file. A whole-file
 rewrite would put every line into the model's output, and any line it got
 wrong would change the file silently; a replacement that must match exactly
 changes one place or none. The file's bytes are read and written as they are,
-so its line endings stay, and an `old_text` written with `\n` matches a file
-that uses `\r\n`. `write_file` creates a file or replaces all of one.
+so its line endings stay. `old_text` is matched as given first; in a file with
+`\r\n` line endings it is then tried with each `\n` as `\r\n`, because
+`read_file` shows lines without their `\r`. `write_file` creates a file or
+replaces all of one.
+
+Either way the new text goes into a new file beside the old one, which is then
+renamed over it, keeping its permission bits. A write that fails part way, on a
+full disk, leaves the file as it was.
 
 ### Save a file before its first change
 
@@ -102,18 +115,27 @@ agent.run("Fix the report total")
 checkpoints.restore(1)                       # the files as they were at mark()
 ```
 
-`edit_file` and `write_file` call `before_write(file)` just before they write.
-`save(file)` copies the file into the open checkpoint, or notes that it did not
-exist, the first time the checkpoint sees it; later edits of that file in the
-same checkpoint copy nothing. The copy and the checkpoint's manifest are on disk
-before the tool writes, so a crash in the middle of a write still leaves the
-file restorable. When `before_write` raises, the tool writes nothing and the
-model gets the error.
+`edit_file` and `write_file` call `before_write(file)` once every check has
+passed, just before they write. `save(file)` copies the file into the open
+checkpoint, or notes that it did not exist, the first time the checkpoint sees
+it; later edits of that file in the same checkpoint copy nothing. A file is
+saved under its path as its directories list it, so `A.py` and `a.py`, one file
+on a case-insensitive file system, are saved once. The copy and the manifest are
+written before the tool writes, so a crash of the process during the write still
+leaves the file restorable; nothing calls `fsync`, so a power loss can lose
+them. When `before_write` raises, the tool writes nothing and the model gets the
+error.
 
 `restore(n)` puts back every file changed since checkpoint `n` opened, newest
 checkpoint first, deletes the files that did not exist then, and drops the later
-checkpoints. Checkpoint `n` stays open: its copies describe the files as they
-are again, so changes after the restore are saved in it. `history()` lists each
+checkpoints, newest first, so a restore stopped part way ends the same when it
+is run again. A command may have changed the workspace since the save, for
+example by replacing a saved directory with a link to `.git`. So before it
+restores anything, a restore checks every name in those checkpoints as the
+tools check a write, and refuses when any part of a path is now a link: it
+never writes or deletes through one. Checkpoint `n` stays open: its copies
+describe the files as they are again, so changes after the restore are saved in
+it. `history()` lists each
 checkpoint with its label and files. A restore is for the person or the host
 program; no tool offers it to the model.
 
@@ -174,13 +196,19 @@ systems is claimed for it.
 - A checkpoint saves only what the file tools change. A file a command writes,
   or the user edits, is not saved, and a restore leaves it as it is. Directories
   `write_file` created stay after a restore deletes their files.
-- Copies keep a file's bytes, not its permissions or times; a restored file
-  that had been deleted gets the default mode.
-- One process owns a checkpoint store at a time. Nothing locks it.
+- A restore keeps the permission bits of the file it replaces; a file it
+  creates again gets the default mode. Times are not kept. A write replaces the
+  file, so another hard link to it keeps the old text.
+- One process owns a checkpoint store, and any number of its threads may use
+  it: `mark`, `save`, `restore` and `history` take turns on a lock. Nothing
+  keeps a second process out.
 - Python's `re` has no time limit. A pattern with nested repetition can run
   long; lines are cut to 2,000 characters before matching, which bounds that but
   does not remove it. The search checks for a cancelled run between files.
 - An edit reads the whole file: files over 1 MB are neither edited nor
   searched. They can still be read by range.
-- Paths are checked when a tool resolves them. A link created in the workspace
-  between the check and the write, by another process, is not caught.
+- Paths are checked when a tool resolves them, and when a restore starts. A
+  link created in the workspace between the check and the write is not caught,
+  whether another process creates it or a command of the same run does: a
+  `run_command` started in the background through `AsyncTools`, with a writable
+  workspace, can race an edit's check and its write.
