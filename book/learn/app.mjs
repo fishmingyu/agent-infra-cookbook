@@ -379,7 +379,7 @@ function home() {
     </section>
     <section class="path-section" aria-labelledby="path-title">
       <div class="section-heading">
-        <h2 id="path-title">The learning path: eight stages</h2>
+        <h2 id="path-title">The learning path: nine stages</h2>
         <span class="path-count"
           >${completed} / ${total} on your ${progress.path === "core" ? "core route" : "full course"} · * optional deep
           dive</span

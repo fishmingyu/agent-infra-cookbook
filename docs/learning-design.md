@@ -17,13 +17,13 @@ runtime's implementation. The entry point asks what makes a model an agent and
 lets the reader advance a proposed tool call into a simulated execution. Each
 question links to its chapter and code on GitHub; neither is a prerequisite to the experiment.
 
-## Eight stages, one report assistant
+## Nine stages, one report assistant
 
-The [learning routes](learning-path.md) organize 30 questions around eight concerns:
+The [learning routes](learning-path.md) organize 34 questions around nine concerns:
 the basic agent, context and memory, extensions, safety and permissions, tools at
-scale, multi-agent work, long-running work, and evaluation. The recommended core
-route has 17 lessons (the introduction and 16 questions); 14 optional deep
-dives complete the 31-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
+scale, multi-agent work, long-running work, coding agents, and evaluation. The recommended core
+route has 19 lessons (the introduction and 18 questions); 16 optional deep
+dives complete the 35-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
 Tools at Scale is the one stage with no core question: Tool search, Programmatic tools and Async tools cut what
 a request carries and how long the model waits, and a reader on the core route goes from the sandbox to subagents.
 Prerequisites are suggestions rather than access gates.
@@ -36,7 +36,7 @@ report application. This thread connects concepts without replacing their
 mechanism-specific experiments or revealing prediction answers.
 
 Question numbers follow learning order. Phase labels retain implementation
-order, and the reference uses the same eight subject areas. A lesson's reference
+order, and the reference uses the same nine subject areas. A lesson's reference
 panel explicitly names its Phase or API reference. Existing lesson ids, routes
 and browser progress remain stable when the teaching order changes.
 
@@ -157,10 +157,11 @@ the controls; the reading panel explains the current event and its key point.
    No lesson ends with a review, and the page asks for no free text, because
    it could not answer it.
 
-Nineteen lessons have a flow figure instead of a film:
+Twenty-three lessons have a flow figure instead of a film:
 Structured output, Sessions, Branches, Context compaction, Retrieval, Saved facts, Hooks, Skills, Tool
-search, Model Context Protocol, Approval, Permissions, Sandbox, Shared budget and Tracing, and among the lessons
-with resources Agent coordination, Durable execution, Durable approvals and Outcomes. Updates & expiry has a time axis the reader moves. Each is about where a part stands and what it does to what
+search, Model Context Protocol, Approval, Permissions, Sandbox, Workspace tools, Edit, test, fix, Commands and
+tests, Checkpoints, Shared budget and Tracing, and among the lessons with resources Agent coordination, Durable
+execution, Durable approvals and Outcomes. Updates & expiry has a time axis the reader moves. Each is about where a part stands and what it does to what
 passes it, which a list of events shows poorly. A flow figure has no setting to
 choose and no bars; it names parts, shows payloads, and carries no code and no
 sentences. A figure whose stages follow one another plays on one timeline from
@@ -426,14 +427,14 @@ lesson about it, so every lesson has a place on the map; the parts of a unit
 share its number.
 
 The map also grows the way the course does, from one request to the whole
-runtime. A row of buttons under it, All and then the eight stages, draws it as
+runtime. A row of buttons under it, All and then the nine stages, draws it as
 it stands after a stage: the parts added by then, in the places they have on
 the whole map so nothing moves, the lines between them and the tabs of the
 lessons taught by then. A part the stage adds has an accent outline, one it
 changes a small mark at its corner, and one line under the buttons says the
 stage's sentence, then each part it adds and each change. The key under the
 map is the same at every stage. Tools reaches the systems below directly until
-Safety and Permissions puts the sandbox on that line; Tools at Scale and Long-Running Work add
+Safety and Permissions puts the sandbox on that line; Tools at Scale, Long-Running Work and Coding Agents add
 no part, only changes. `STAGE_CHANGES` in
 `engineering.mjs` holds what each stage adds and changes, beside `PART_LESSONS`,
 and every part is added by exactly one stage. All, the default, is the map as
@@ -529,7 +530,8 @@ identical architecture.
 
 ### Lessons with resources
 
-Programmatic tools, Async tools and every lesson from Multi-Agent on (lessons 17–25) carry `resources`.
+Programmatic tools, Async tools, the lessons of Multi-Agent and Long-Running Work, Evaluation and Outcomes
+(lessons 17–23, 28 and 29) carry `resources`.
 
 Keep the **evidence the reader needs to inspect** on the page. Use playback when the order, overlap or loss of an
 event explains its consequence. Each lesson offers the detailed event film and its alternative settings under
@@ -544,8 +546,8 @@ event explains its consequence. Each lesson offers the detailed event film and i
 | 21 · Plans & verification | Inputs and acceptance rule for each step | One export misses the cutoff. Only work that depends on that input has to wait. |
 | 22 · Durable execution | Records kept by each system and recovery decisions | A flow figure: the order survives a crash between the write and its recorded result; a repeat is safe only with a key. |
 | 23 · Durable approvals | The action, arguments and pending decision for one review | A flow figure: a new worker resumes the same review. A second call gets its own decision. |
-| 24 · Evaluation | The task, all trial outcomes and the scored denominator | The optional film changes one trial to a connection error, exhausted budget or pass. |
-| 25 · Outcomes | A clean starting folder, the grading rule and evidence for the request budget | A flow figure: the answer passes its text check before the grader inspects the folder. |
+| 28 · Evaluation | The task, all trial outcomes and the scored denominator | The optional film changes one trial to a connection error, exhausted budget or pass. |
+| 29 · Outcomes | A clean starting folder, the grading rule and evidence for the request budget | A flow figure: the answer passes its text check before the grader inspects the folder. |
 
 A lesson's title is its topic. The line under it is one sentence: what the part
 does, or a question about the topic itself. Neither names one example, which a
@@ -579,6 +581,10 @@ reader could not place before the lesson and would take for the whole of it.
 | Agent Coordination | Bound identities, isolated drafts and revision checks protect shared results |
 | Evaluation | At-least-one success differs from consistent success; errors remain visible |
 | Outcomes | Grade actual outcomes, keep trajectory evidence and keep resource measurements explicit |
+| Workspace Tools | Search, read the lines needed, and replace text that occurs once; a path outside the workspace is refused |
+| Edit, Test, Fix | Run the tests before and after a change; a failure is evidence, and only exit code 0 ends the loop |
+| Commands & Tests | One shell in the sandbox with empty input, no credentials, a time limit and the ends of its output |
+| Checkpoints | Save each file before its first change; restore puts the files back and deletes the new ones |
 | Shared Budget | One allowance outside every process: reserve before sending, settle from reported usage, stop on unknown cost |
 | Tracing | A span is saved before its work, under its parent; a restarted worker joins the same trace |
 
