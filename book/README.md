@@ -1,8 +1,8 @@
 # The Agent Lab
 
-The entry page is an interactive, question-driven course in English. Its 26
+The entry page is an interactive, question-driven course in English. Its 29
 lessons follow eight stages, from a model request to a checked
-outcome. Start with the recommended 16-lesson core route (an introduction and 15 questions), then explore the
+outcome. Start with the recommended 17-lesson core route (an introduction and 16 questions), then explore the
 12 optional deep dives or select the full course. Each simulated lesson opens with
 a film or a step-by-step walkthrough of a concrete task. The reader changes a
 condition, inspects the result, then debugs a different trace or assembles a request. An optional
@@ -11,7 +11,7 @@ proposed call and correlated result without executing a real file read.
 
 One report assistant connects the stages: read expenses, prepare a draft,
 control its effects, coordinate optional workers and verify the saved result.
-The stage checkpoints are design reflections; the individual labs and examples
+The stage checkpoints are design reflections; the individual lessons and examples
 do not execute a complete report application. Each question names its suggested
 prerequisites, its place in that assistant and the next question on the selected
 route. Direct links and progress use stable question ids.
