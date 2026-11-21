@@ -24,11 +24,13 @@ add-nested v1  max_turns 5
   passed 2  failed 1  budget_exceeded 0  error 0
   pass@1 0.67  pass@3 1.00  pass^3 0.00
   requests 9  prompt tokens ?  completion tokens ?  cost ?
+  time median 0.0 s  longest 0.0 s  tokens per pass ?
   trial 2: failed: equals '14'
 add-nested-tight v1  max_turns 2
   passed 0  failed 0  budget_exceeded 3  error 0
   pass@1 0.00  pass@3 0.00  pass^3 0.00
   requests 6  prompt tokens ?  completion tokens ?  cost ?
+  time median 0.0 s  longest 0.0 s  tokens per pass -
   trial 1: budget_exceeded: agent did not finish within 2 model turns
   trial 2: budget_exceeded: agent did not finish within 2 model turns
   trial 3: budget_exceeded: agent did not finish within 2 model turns
@@ -36,6 +38,7 @@ multiply v1  max_turns 5
   passed 0  failed 2  budget_exceeded 0  error 1
   pass@1 0.00  pass@3 -  pass^3 -
   requests 6  prompt tokens ?  completion tokens ?  cost ?
+  time median 0.0 s  longest 0.0 s  tokens per pass -
   trial 1: failed: equals '45'
   trial 2: failed: equals '45'
   trial 3: error: APIConnectionError: simulated connection failure
@@ -46,7 +49,10 @@ mean over tasks: pass@1 0.22  pass@3 0.50 (2 of 3 tasks)  pass^3 0.00 (2 of 3 ta
 The report names its source. A fixture run checks the task file, the checks and
 the report; it says nothing about a model. Omit `--offline` to evaluate the
 configured model; `--trials`, `--tasks` and `--record results.jsonl` change the
-run. The scripted replies carry no usage, so token and cost totals show `?`.
+run. The scripted replies carry no usage, so token and cost totals show `?`, and they answer at once, so
+every time is 0.0 s. Tokens per pass share the tokens of every trial, failed ones too, among the passes;
+`-` means no trial passed. The time is the median trial's, beside the longest: one slow trial moves a mean
+but not the median.
 When every request reports `prompt_tokens_details.cached_tokens`, the prompt
 tokens show how many of them the provider served from its cache.
 

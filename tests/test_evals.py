@@ -11,7 +11,7 @@ import pytest
 
 from agent.model.client import ScriptedClient
 from agent import Agent, APIConnectionError, Tool
-from agent.ext.evals import (EvalReport, EvalTask, TaskSummary, check_answer, format_report, load_tasks,
+from agent.ext.evals import (EvalReport, EvalTask, TaskSummary, Trial, check_answer, format_report, load_tasks,
                          pass_at_k, pass_hat_k, run_eval, run_trial, usage_totals)
 
 ADD = [Tool("add", "Add", {"type": "object", "properties": {}}, lambda a, b: a + b)]
@@ -235,6 +235,19 @@ def test_failed_generation_keeps_known_usage_in_report_and_record(agent, tmp_pat
     assert usage_totals([trial]) == {"requests": 1, "summaries": 0, "subagents": 0, "cached_tokens": None, **usage}
     assert json.loads(path.read_text(encoding="utf-8"))["usage"] == [usage]
     assert "requests 1  prompt tokens 30  completion tokens 10  cost $0.250000" in format_report(report)
+
+
+def test_the_report_gives_a_tasks_median_and_longest_time_and_its_tokens_per_pass():
+    usage = lambda prompt, completion: [{"prompt_tokens": prompt, "completion_tokens": completion}]
+    trials = [Trial("t", 1, n, outcome, seconds=seconds, usage=usage(*tokens)) for n, (outcome, seconds, tokens) in
+              enumerate([("passed", 38, (9000, 800)), ("passed", 41, (9600, 800)), ("failed", 180, (30000, 1000))], 1)]
+    output = format_report(EvalReport("fixture", 3, [TaskSummary("t", 1, 5, trials)]))
+    # Every trial's tokens, the failed one's too, are shared among the two passes.
+    assert "  time median 41.0 s  longest 180.0 s  tokens per pass 25600\n" in output
+    failed = [Trial("t", 1, 1, "failed", seconds=2.0, usage=usage(10, 1))]
+    assert "tokens per pass -" in format_report(EvalReport("fixture", 1, [TaskSummary("t", 1, 5, failed)]))
+    unknown = [Trial("t", 1, 1, "passed", seconds=2.0, usage=[None])]
+    assert "tokens per pass ?" in format_report(EvalReport("fixture", 1, [TaskSummary("t", 1, 5, unknown)]))
 
 
 def test_each_finished_trial_is_recorded_before_the_next_starts(agent, tmp_path):

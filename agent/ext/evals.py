@@ -9,6 +9,7 @@ import json
 import math
 from pathlib import Path
 import re
+from statistics import median
 import time
 from typing import Callable, Iterable
 
@@ -304,7 +305,12 @@ def usage_totals(trials: Iterable[Trial]) -> dict:
 
 
 def format_report(report: EvalReport) -> str:
-    """A plain-text report: one block per task, then the mean pass rates over tasks."""
+    """A plain-text report: one block per task, then the mean pass rates over tasks.
+
+    Beside a task's outcomes and usage stand the median and the longest time of its trials, and its tokens per
+    pass: the tokens of every trial, failed ones too, divided by the passes. It is "?" when a request did not
+    report its tokens and "-" when no trial passed.
+    """
     n = report.trials
     rates = [("pass@1", "pass_at", 1)]
     if n > 1:  # pass^1 equals pass@1
@@ -332,6 +338,11 @@ def format_report(report: EvalReport) -> str:
     lines = [f"source: {report.source}", f"trials per task: {n}", ""]
     for task in report.tasks:
         totals = usage_totals(task.trials)
+        seconds = [trial.seconds for trial in task.trials] or [0.0]
+        tokens = None if None in (totals["prompt_tokens"], totals["completion_tokens"]) \
+            else totals["prompt_tokens"] + totals["completion_tokens"]
+        passes = task.count("passed")
+        per_pass = "-" if not passes else number(None if tokens is None else round(tokens / passes))
         lines += [
             f"{task.task} v{task.version}  max_turns {task.max_turns}",
             "  " + "  ".join(f"{outcome} {task.count(outcome)}" for outcome in OUTCOMES),
@@ -342,6 +353,7 @@ def format_report(report: EvalReport) -> str:
             + f"  prompt tokens {number(totals['prompt_tokens'])}"
             + (f" (cached {totals['cached_tokens']})" if totals["cached_tokens"] else "")
             + f"  completion tokens {number(totals['completion_tokens'])}  cost {number(totals['cost'], '${:.6f}')}",
+            f"  time median {median(seconds):.1f} s  longest {max(seconds):.1f} s  tokens per pass {per_pass}",
         ]
         for trial in task.trials:
             if trial.outcome != "passed":
