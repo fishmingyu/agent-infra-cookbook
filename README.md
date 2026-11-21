@@ -99,7 +99,7 @@ a 20-lesson core route (an introduction and 19 questions) and 16 optional deep d
 | --- | --- | --- |
 | [1. Talk to the model](docs/phase1-model.md) | HTTP requests, response parsing and streaming | `01_chat`, `02_stream` |
 | [2. Tools](docs/phase2-tools.md) | Function schemas and tool execution | `03_tools` |
-| [3. Agent loop](docs/phase3-agent-loop.md) | Tool feedback, stop conditions and streaming | `04_agent_loop`, `05_web_tools`, `47_system_prompt` |
+| [3. Agent loop](docs/phase3-agent-loop.md) | Tool feedback, stop conditions and streaming; [background runs](docs/reference/background-runs.md) read after the caller left | `04_agent_loop`, `05_web_tools`, `47_system_prompt`, `51_background` |
 | [4. Context](docs/phase4-context.md) | Keep sessions, fork histories, adopt source-bound handoffs and resume saved summary decisions | `06_session`, `37_branches`, `42_context_recovery` |
 | [5. Sandbox & safety](docs/phase5-safety.md) | Tool approval, address checks and sandboxed commands | `08_safety` |
 | [5. Evaluation](docs/phase5-evaluation.md) | Versioned tasks, repeated trials, pass rates and usage | `09_eval` |
@@ -148,7 +148,8 @@ agent/
   runtime.py  Agent: the loop, with a session and context control
   ext/        built on the runtime: subagents, evaluation, memory, async and durable tools,
               skills, plans, retrieval, programs, coordination, capabilities, budgets, workspace
-              checkpoints, and recovery: responses, model steps, phases, scheduling, summary jobs
+              checkpoints, background runs, and recovery: responses, model steps, phases, scheduling,
+              summary jobs
   cli.py      python -m agent
 ```
 

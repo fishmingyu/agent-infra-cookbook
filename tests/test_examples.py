@@ -336,7 +336,10 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
     ('21_approvals', 'paused: pending decision; attempts=0\nanswer: Recorded order #41.\n'),
     ('22_coordination', 'canonical: source A\ntask states: completed, running\nisolated drafts: True\nmail sender: bo\n'),
     ('23_capabilities', 'files: drafts/summary.txt\ncapability decisions: True, False, True\nprovenance labeled: True\n'),
-    ('24_trajectory', 'answer: Saved.\noutcome: failed\nenvironment: False\ntrace preparations: 1\nsource: fixture save_fixture\n'),
+    ('24_trajectory', 'answer: Saved.\noutcome: failed\nenvironment: False\ntrace preparations: 1\nsource: fixture save_fixture\n'),    ('51_background', 'state: done\nevents: tool_call read_logs, tool_result read_logs, tool_call count_errors, '
+     'tool_result count_errors, answer, ended done\nafter 2: tool_call count_errors, tool_result count_errors, answer, '
+     'ended done\ncancel asked: True cancelling\nstate: cancelled\n'
+     'events: tool_call write_summary, tool_result write_summary, ended cancelled\n'),
 ])
 def test_advanced_examples_execute_real_contracts_offline(monkeypatch, capsys, module, expected):
     monkeypatch.setattr('sys.argv', [f'examples.{module}'])

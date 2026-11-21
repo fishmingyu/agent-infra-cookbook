@@ -494,6 +494,20 @@ def sequence_chat(steps):
     return respond
 
 
+def as_stream(respond):
+    """Serve a scripted JSON reply as SSE: one delta that carries the whole message, then the end of the stream."""
+    def stream(**kwargs):
+        choice = json.loads(respond(**kwargs))["choices"][0]
+        delta = dict(choice["message"])
+        if delta.get("tool_calls"):
+            delta["tool_calls"] = [{"index": index, **call} for index, call in enumerate(delta["tool_calls"])]
+        yield "data: " + json.dumps({"choices": [{"index": 0, "delta": delta, "finish_reason": choice["finish_reason"]}]})
+        yield ""
+        yield "data: [DONE]"
+        yield ""
+    return stream
+
+
 def decision_reply(provider, probability):
     """Native decision fixture for a billing/technical choice; it illustrates protocol and policy, not model quality."""
     answer = {'type': 'choice', 'choice': 'billing' if probability >= 0.5 else 'technical',

@@ -24,6 +24,8 @@ Phases 1–17 are implemented with the boundaries in their phase guides.
 - [x] Error handling
 - [x] Startup configuration
 - [x] Streaming loop
+- [x] [Background runs](docs/reference/background-runs.md): an id at once, numbered events read after a number, cancel
+  before the next request
 
 ## [Phase 4: Context](docs/phase4-context.md)
 
