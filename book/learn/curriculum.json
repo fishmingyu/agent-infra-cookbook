@@ -2132,6 +2132,10 @@
         {
           "title": "Three controls, one call",
           "text": "Permissions and approval decide whether a command starts. The sandbox decides what it reaches once it has."
+        },
+        {
+          "title": "A limit on what it takes",
+          "text": "The sandbox also caps what a command may take, such as memory, and stops one that passes the cap."
         }
       ],
       "doc": "docs/phase5-safety.md",

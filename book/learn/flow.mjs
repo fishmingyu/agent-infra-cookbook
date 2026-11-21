@@ -355,21 +355,32 @@ const capabilities = {
 };
 
 // Sandbox. The picture now has all three. The command that passed both gates starts inside the sandbox, which
-// lets its write inside the project land and stops the one outside it.
+// lets its write inside the project land and stops the one outside it. The sandbox bounds how much a command
+// takes as well as where it reaches: a second command takes more and more memory, and at the sandbox's limit
+// the operating system stops it.
 const SANDBOX_THINGS = ["rule", "script", "say", "failed", "inside", "outside", "idle"];
+// How much of its limit the running command has taken: a track as long as the limit, filled as far as `--used`.
+const METER = [SAFE.run, 246];
+const SANDBOX_EXTRA = {
+  build: command("sh build.sh"),
+  meter: `<div class="flow-meter"><span>memory<em>limit</em></span><i><b></b></i></div>`,
+  killed: `<span class="flow-pill is-file">killed</span>`,
+};
+const extraAtRest = { build: { ...hidden(SAFE.loop, SAFE.call), is: "" }, meter: { ...hidden(...METER), is: "", set: { used: "0%" } },
+  killed: { ...hidden(SAFE.tool, SAFE.result), is: "is-stopped" } };
 const sandbox = {
   title: "A Boundary Around the Running Command",
   timeline: true,
   ...controls({ gates: BOTH, sandbox: true }),
-  metrics: CONTROL_METRICS,
-  things: pick(...SANDBOX_THINGS),
+  metrics: [...CONTROL_METRICS, { id: "use", label: "It may take" }],
+  things: { ...pick(...SANDBOX_THINGS), ...SANDBOX_EXTRA },
   stages: [
     {
       name: "Start the command",
       hide: NO_WRITES,
       changed: [["+", "Sandbox: around the command, not around Tools"]],
       frames: [
-        { caption: "The model proposes the same command.", ...atRest(BOTH, SANDBOX_THINGS),
+        { caption: "The model proposes the same command.", ...atRest(BOTH, SANDBOX_THINGS), ...extraAtRest,
           script: { at: [waitAt(BOTH), SAFE.call], show: true, is: "" } },
         { caption: "It passes Permissions.", script: { at: [DOOR.permissions, SAFE.call] }, gate: "permissions" },
         { caption: "The user says yes.", script: { at: [DOOR.approval, SAFE.call] }, say: { show: true, is: "is-yes" },
@@ -391,6 +402,22 @@ const sandbox = {
           outside: { at: [SAFE.edge, 238], is: "is-stopped" }, gate: "sandbox", metrics: { writes: ["project/ only", "ok"] } },
         { caption: "The command fails, and the model is told.", failed: { show: true } },
         ...goes("failed", BOTH, SAFE.result),
+      ],
+    },
+    {
+      name: "Limit what it takes",
+      hide: NO_WRITES,
+      changed: [["~", "Sandbox: a command that passes its memory limit is stopped"]],
+      frames: [
+        { caption: "Another command passes both gates and starts.", ...atRest(BOTH, SANDBOX_THINGS), ...extraAtRest,
+          build: { at: [SAFE.run, SAFE.at], show: true, is: "" }, idle: { show: false }, gate: "sandbox",
+          metrics: { writes: "—" } },
+        { caption: "It takes more and more memory.", meter: { show: true, set: { used: "34%" } }, gate: "sandbox" },
+        { meter: { set: { used: "68%" } }, gate: "sandbox" },
+        { caption: "At the sandbox’s limit, the operating system stops it.", meter: { is: "is-stopped", set: { used: "100%" } },
+          build: { is: "is-stopped" }, gate: "sandbox", metrics: { use: ["memory up to its limit", "ok"] } },
+        { caption: "The command is killed, and the model is told.", killed: { show: true } },
+        ...goes("killed", BOTH, SAFE.result),
       ],
     },
   ],

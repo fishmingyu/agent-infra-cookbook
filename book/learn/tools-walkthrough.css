@@ -442,6 +442,17 @@
 .flow-record b { font-weight: 400; }
 .flow-record b[data-tone="bad"] { color: var(--danger); }
 .flow[data-flow="audit"] .flow-idle { font-size: var(--text-sm); }
+/* How much of a limit a running command has taken: a track as long as the limit, filled from its start. */
+.flow-meter { display: grid; gap: 4px; width: 108px; font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
+.flow-meter span { display: flex; justify-content: space-between; }
+.flow-meter em { font-style: normal; }
+.flow-meter i { position: relative; display: block; height: 8px; border-radius: 4px; background: var(--line-strong); }
+.flow-meter b {
+  position: absolute; inset: 0 auto 0 0; width: var(--used, 0%); border-radius: 4px; background: var(--actor-tool);
+  transition: width 520ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms ease-out;
+}
+.is-stopped .flow-meter b { background: var(--danger); }
+.is-stopped .flow-meter em { color: var(--danger); }
 /* An answer that has been handed over, and the notice an answer that failed is sent back with. */
 .is-landed .flow-card { border-color: var(--ok); background: var(--ok-pale); }
 .is-landed .flow-card .flow-mark { display: block; color: var(--ok); }

@@ -1058,7 +1058,8 @@ test("the three control figures are one picture that grows by a control a lesson
   // The place a command runs in says so while nothing runs there, and stops saying it when a command starts.
   for (const id of ["safety", "capabilities", "sandbox"])
     for (const state of controlFrames(id).flat())
-      assert.notEqual(state.things.idle.show, state.things.script.show && state.things.script.at[0] > 734, `${id}: ${state.caption}`);
+      assert.notEqual(state.things.idle.show, ["script", "build"].some((key) =>
+        state.things[key]?.show && state.things[key].at[0] > 734), `${id}: ${state.caption}`);
   // A folder shows a file it already holds, so it reads as a folder before anything is written to it.
   for (const id of ["safety", "capabilities", "sandbox"])
     for (const name of ["setup.sh", "id_ed25519"]) assert.ok(flowMarkup(id).includes(`flow-pill is-there">${name}<`), `${id}: ${name}`);
@@ -1112,7 +1113,7 @@ test("the permissions figure refuses a call outside the rule before anyone is as
 });
 
 test("the sandbox figure passes a command through both gates and stops its write outside the project", () => {
-  assert.deepEqual(flowStages("sandbox").map((stage) => stage.name), ["Start the command", "Limit its writes"]);
+  assert.deepEqual(flowStages("sandbox").map((stage) => stage.name), ["Start the command", "Limit its writes", "Limit what it takes"]);
   const box = controlBoxes("sandbox"), [start, stay] = controlFrames("sandbox");
   const sandbox = box("sandbox");
   // The same command as the lesson before, through the same two gates, and then into the sandbox.

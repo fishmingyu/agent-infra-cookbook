@@ -563,7 +563,7 @@ const LEAD = {
           ["Hook", "your code", "before and after a call", "the call and its result"],
           ["Permissions", "the application's rule", "before a call starts", "the call's arguments and the user"],
           ["Approval", "the user", "before a call starts", "the call as text"],
-          ["Sandbox", "the operating system", "while the command runs", "what the process touches"]),
+          ["Sandbox", "the operating system", "while the command runs", "what the process touches and takes"]),
       },
     ],
   },
