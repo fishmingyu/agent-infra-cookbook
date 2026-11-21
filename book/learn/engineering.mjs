@@ -508,6 +508,7 @@ const ORDER = [
   "planning",
   "durable",
   "approvals",
+  "background",
   "workspace",
   "testloop",
   "commands",
@@ -523,7 +524,7 @@ const ORDER = [
 // Which part of the runtime each lesson is about. The home map hangs a lesson's numbered tab on its part, and a
 // lesson's page names that part at its top, as a link back to the map.
 export const PART_LESSONS = {
-  interface: ["eval", "trajectory", "audit", "metrics", "tracing"],
+  interface: ["background", "eval", "trajectory", "audit", "metrics", "tracing"],
   multi: ["subagents", "coordination"],
   loop: ["loop", "planning", "testloop"],
   context: ["system", "compaction", "skills"],

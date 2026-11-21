@@ -372,7 +372,7 @@ const sandbox = {
   title: "A Boundary Around the Running Command",
   timeline: true,
   ...controls({ gates: BOTH, sandbox: true }),
-  metrics: [...CONTROL_METRICS, { id: "use", label: "It may take" }],
+  metrics: [...CONTROL_METRICS, { id: "use", label: "Memory it may take" }],
   things: { ...pick(...SANDBOX_THINGS), ...SANDBOX_EXTRA },
   stages: [
     {
@@ -413,10 +413,10 @@ const sandbox = {
         { caption: "Another command passes both gates and starts.", ...atRest(BOTH, SANDBOX_THINGS), ...extraAtRest,
           build: { at: [SAFE.run, SAFE.at], show: true, is: "" }, idle: { show: false }, gate: "sandbox",
           metrics: { writes: "—" } },
-        { caption: "It takes more and more memory.", meter: { show: true, set: { used: "34%" } }, gate: "sandbox" },
+        { caption: "It takes more and more memory, which every other program needs too.", meter: { show: true, set: { used: "34%" } }, gate: "sandbox" },
         { meter: { set: { used: "68%" } }, gate: "sandbox" },
         { caption: "At the sandbox’s limit, the operating system stops it.", meter: { is: "is-stopped", set: { used: "100%" } },
-          build: { is: "is-stopped" }, gate: "sandbox", metrics: { use: ["memory up to its limit", "ok"] } },
+          build: { is: "is-stopped" }, gate: "sandbox", metrics: { use: ["up to the sandbox’s limit", "ok"] } },
         { caption: "The command is killed, and the model is told.", killed: { show: true } },
         ...goes("killed", BOTH, SAFE.result),
       ],
@@ -1893,7 +1893,7 @@ const trajectory = {
 // The run stands on the left, small; the audit and the evaluation's copy of it stand on the right, one over the
 // other, so a copy travels straight down.
 const NOTED = { x: 753, from: 620, audit: [86, 118, 150], trial: [256, 288, 320], home: 75, wait: 238, far: 375,
-  request: 92, response: 124, call: 268, result: 300 };
+  request: 95, response: 127, call: 265, result: 297 };
 const noted = (about, what, tone = "", data = false) =>
   `<div class="flow-line flow-record">${data ? `<code>${about}</code>` : `<span>${about}</span>`}<b${
     tone ? ` data-tone="${tone}"` : ""}>${what}</b></div>`;
@@ -1915,9 +1915,9 @@ const audit = {
     { id: "left", label: "Left after the run" },
   ],
   parts: [
-    { id: "loop", label: "Loop", box: [20, 76, 110, 240], as: "loop" },
-    { id: "model", label: "Model Client", box: [300, 76, 150, 64], as: "client" },
-    { id: "tools", label: "Tools", box: [300, 252, 150, 64], as: "tools" },
+    { id: "loop", label: "Loop", box: [20, 36, 110, 320], as: "loop" },
+    { id: "model", label: "Model Client", box: [300, 79, 150, 64], as: "client" },
+    { id: "tools", label: "Tools", box: [300, 249, 150, 64], as: "tools" },
     { id: "audit", label: "Audit", box: [486, 36, 534, 150], top: true },
     { id: "kept", label: "Evaluation", box: [486, 206, 534, 150], top: true, outside: true },
   ],
@@ -2015,7 +2015,7 @@ runNumbers.perPass = Math.round(runNumbers.tokens / runNumbers.passed);
 runNumbers.perRun = Math.round(runNumbers.tokens / runNumbers.runs);
 // A run is a row: its number, how it ended, a bar as long as its time on one scale for all, and its tokens.
 const TIME_SCALE = 300 / runNumbers.slowest;
-const TALLY = { x: 520, head: 32, rows: TOOK.map((_, i) => 66 + i * 34), total: 312, note: 836, share: 800 };
+const TALLY = { x: 520, head: 32, rows: TOOK.map((_, i) => 66 + i * 34), total: 312, each: 346, note: 836 };
 const runRow = ({ run, seconds, tokens, passed, why }) => `<div class="flow-line flow-run">
   <span class="run-name">Run ${run}</span>
   <span class="run-end" data-passed="${passed}">${passed ? MARK.done : MARK.stop}${passed ? "passed" : `failed${why ? ` · ${why}` : ""}`}</span>
@@ -2029,13 +2029,13 @@ const metrics = {
   title: "What Seven Runs Took",
   timeline: true,
   frameMs: 1700,
-  size: [1040, 340],
+  size: [1040, 376],
   metrics: [
     { id: "passed", label: "Passed" },
     { id: "time", label: "Time of a run" },
     { id: "cost", label: "Cost of a pass" },
   ],
-  parts: [{ id: "sheet", label: "", box: [20, 8, 1000, 324], bare: true }],
+  parts: [{ id: "sheet", label: "", box: [20, 8, 1000, 360], bare: true }],
   focus: [],
   gates: [],
   lanes: [],
@@ -2045,9 +2045,11 @@ const metrics = {
     ...Object.fromEntries(TOOK.map((run) => [`run${run.run}`, runRow(run)])),
     middle: `<span class="flow-pill is-pointer">the middle run</span>`,
     slow: `<span class="flow-pill is-there">the slowest</span>`,
-    total: `<div class="flow-line flow-run is-total"><span class="run-name">All ${TOOK.length}</span>
+    total: `<div class="flow-line flow-run is-total"><span class="run-name">All seven runs</span>
       <span class="run-end"></span><span class="run-time"></span><span class="run-tokens">${count(runNumbers.tokens)}</span></div>`,
-    share: `<span class="flow-pill is-pointer">shared among ${runNumbers.passed} passes: ${count(runNumbers.perPass)} each</span>`,
+    share: `<div class="flow-line flow-run is-share"><span class="run-name">One pass</span><span class="run-end"></span>
+      <span class="run-time">${count(runNumbers.tokens)} shared among ${runNumbers.passed} passes</span><span class="run-tokens">${
+      count(runNumbers.perPass)}</span></div>`,
   },
   stages: [
     {
@@ -2058,7 +2060,7 @@ const metrics = {
           head: { at: [TALLY.x, TALLY.head], show: true, is: "" },
           ...Object.fromEntries(TOOK.map(({ run }, row) => [`run${run}`, { at: [TALLY.x, TALLY.rows[row]], show: true, is: "" }])),
           middle: hidden(TALLY.note, TALLY.rows[3]), slow: hidden(TALLY.note, TALLY.rows[6]),
-          total: { ...hidden(TALLY.x, TALLY.total), is: "" }, share: hidden(TALLY.share, TALLY.total) },
+          total: { ...hidden(TALLY.x, TALLY.total), is: "" }, share: { ...hidden(TALLY.x, TALLY.each), is: "" } },
         { caption: `${runNumbers.passed === 5 ? "Five" : runNumbers.passed} passed their check, and two failed.`,
           ...everyRun({ is: "is-ended" }), metrics: { passed: `${runNumbers.passed} of ${runNumbers.runs}` } },
         { caption: "One failure used every request it was allowed.", active: [slowRun] },
@@ -2070,7 +2072,7 @@ const metrics = {
       frames: [
         { caption: "Each run took a different time.", ...everyRun({ is: "is-ended is-timed" }), active: [] },
         { caption: "Put the runs in order of time.", ...ordered(byTime, "is-ended is-timed") },
-        { caption: `The middle run took ${runNumbers.middle} s: half the runs were quicker.`, middle: { show: true }, active: [middleRun],
+        { caption: `The middle run, the median, took ${runNumbers.middle} s: half were quicker.`, middle: { show: true }, active: [middleRun],
           metrics: { time: `${runNumbers.middle} s in the middle` } },
         { caption: `An average would say ${runNumbers.mean} s, pulled up by one slow run.`, slow: { show: true }, active: [slowRun],
           metrics: { time: `${runNumbers.middle} s in the middle · ${runNumbers.slowest} s at most` } },
@@ -2084,8 +2086,114 @@ const metrics = {
           slow: { show: false }, active: [] },
         { caption: `Together the seven runs spent ${count(runNumbers.tokens)} tokens.`, total: { show: true, is: "is-new" } },
         { caption: `Shared among the five passes, a pass costs ${count(runNumbers.perPass)} tokens.`, total: { is: "" },
-          share: { show: true }, metrics: { cost: `${count(runNumbers.perPass)} tokens` } },
-        { caption: `Shared among all seven runs it would look cheaper: ${count(runNumbers.perRun)}.` },
+          share: { show: true, is: "is-new" }, metrics: { cost: `${count(runNumbers.perPass)} tokens` } },
+        { caption: `Shared among all seven runs it would look cheaper: ${count(runNumbers.perRun)}.`, share: { is: "" } },
+      ],
+    },
+  ],
+};
+
+// Background runs. The application starts a run through the Interface and is answered at once with the run's id;
+// the run then goes on by itself. What it does is saved as numbered events under that id, so an application that
+// left reads on from the last event it saw, and a cancel is a mark the run meets before its next step. The
+// runtime has the parts this stands on (a run's progress events and a cancel checked between steps, in
+// agent/loop.py); the id, the saved events and reading on from a number are what a service adds around them.
+const BG = { app: 95, wait: 318, gate: 475, ask: 114, reply: 186, x: 810, rows: [82, 114, 146, 178, 210, 242], state: 960,
+  seen: 930, held: 204, top: 44, mid: 162 };
+// An event is its number and what the run did. One that is given a second text reads as that while its step is
+// still going on.
+const event = (n, [text, during]) => `<div class="flow-line flow-event"><span class="event-n">${n}</span>${
+  during ? `<span class="when-going">${during}</span><span class="when-over">${text}</span>` : `<span>${text}</span>`}</div>`;
+const EVENTS = [["Asked the model"], ["Ran a tool: read the logs"], ["Asked the model"], ["Ran a tool: count the errors"],
+  ["Asked the model", "Asking the model…"], ["Stopped: cancelled"]];
+const happened = (i) => ({ [`event${i}`]: { at: [BG.x, BG.rows[i]], show: true, is: "is-new" } });
+const earlier = (i) => ({ [`event${i}`]: { is: "" } });
+const ABSENT = ["app", "link"];
+const background = {
+  title: "A Run Known by Its Id",
+  timeline: true,
+  wires: true,
+  frameMs: 1500,
+  size: [1040, 304],
+  metrics: [
+    { id: "app", label: "The application is" },
+    { id: "events", label: "Events so far" },
+    { id: "seen", label: "The application has seen" },
+  ],
+  parts: [
+    { id: "app", label: "Application", box: [20, 70, 150, 160], top: true, family: "yours" },
+    { id: "interface", label: "Interface", box: [400, 70, 150, 160], as: "interface" },
+    { id: "run", label: "Run", box: [600, 20, 420, 260], top: true },
+  ],
+  focus: [],
+  gates: [],
+  lanes: [
+    { id: "ask", label: "request", y: BG.ask, from: 170, to: 400, of: "link" },
+    { id: "reply", label: "reply", y: BG.reply, from: 400, to: 170, of: "link" },
+    { y: 150, from: 550, to: 600, plain: true },
+  ],
+  things: {
+    start: `<span class="flow-pill is-there">start a run</span>`,
+    id: `<span class="flow-pill is-pointer">run 7f3a</span>`,
+    after: `<span class="flow-pill is-there">events after 2</span>`,
+    missed: `<span class="flow-pill is-result">events 3, 4</span>`,
+    cancel: `<span class="flow-pill is-there">cancel 7f3a</span>`,
+    last: `<span class="flow-pill is-result">events 5, 6</span>`,
+    state: `<span class="flow-state"><b class="when-running">running</b><b class="when-stopping">asked to stop</b><b
+      class="when-cancelled">cancelled</b></span>`,
+    ...Object.fromEntries(EVENTS.map((texts, i) => [`event${i}`, event(i + 1, texts)])),
+    none: `<span class="flow-idle">No run yet</span>`,
+    seen: `<span class="flow-seen">seen by the application</span>`,
+  },
+  stages: [
+    {
+      name: "Start with an id",
+      changed: [["+", "Run: known by an id, with its events numbered and saved"]],
+      frames: [
+        { caption: "The application asks the Interface to start a run.",
+          ...startHidden({ id: [BG.gate, BG.reply], after: [BG.app, BG.ask], missed: [BG.gate, BG.reply], cancel: [BG.app, BG.ask],
+            last: [BG.gate, BG.reply], state: [BG.state, BG.top], seen: [BG.seen, BG.rows[1]] }),
+          ...Object.fromEntries(EVENTS.map((_, i) => [`event${i}`, { ...hidden(BG.x, BG.rows[i]), is: "" }])),
+          none: { at: [BG.x, BG.mid], show: true }, start: { at: [BG.wait, BG.ask], show: true, is: "" }, active: ["ask"] },
+        { caption: "The Interface starts the run and answers at once with its id.", start: hidden(BG.gate, BG.ask),
+          id: { at: [BG.wait, BG.reply], show: true }, state: { show: true, is: "is-running" }, none: { show: false },
+          active: ["reply"], metrics: { app: "connected", events: "0" } },
+        { caption: "The application keeps the id. It does not wait for an answer.", id: { at: [BG.app, BG.held] }, active: [] },
+        { caption: "The run does its work. Each step is saved as a numbered event.", ...happened(0), metrics: { events: "1" } },
+        { ...earlier(0), ...happened(1), metrics: { events: "2" } },
+        { caption: "While it is connected, the application reads each event.", ...earlier(1), seen: { show: true },
+          metrics: { seen: "events 1 and 2" } },
+      ],
+    },
+    {
+      name: "Leave and come back",
+      changed: [["~", "Application: gone for a while, then back with the id"]],
+      frames: [
+        { caption: "The application leaves.", off: ABSENT, id: { show: false }, metrics: { app: ["away", "warn"] } },
+        { caption: "The run goes on. Nobody has to be listening.", ...happened(2), metrics: { events: "3" } },
+        { ...earlier(2), ...happened(3), metrics: { events: "4" } },
+        { caption: "The application returns with the id and the last event it saw.", off: [], ...earlier(3),
+          id: { show: true }, after: { at: [BG.wait, BG.ask], show: true }, active: ["ask"], metrics: { app: "connected" } },
+        { caption: "The Interface answers with events 3 and 4: none missed, none twice.", after: hidden(BG.gate, BG.ask),
+          missed: { at: [BG.wait, BG.reply], show: true }, seen: { at: [BG.seen, BG.rows[3]] }, active: ["reply"],
+          metrics: { seen: "events 1 to 4" } },
+      ],
+    },
+    {
+      name: "Cancel",
+      changed: [["~", "Run: a cancel is a mark it meets before its next step"]],
+      frames: [
+        { caption: "The run is in the middle of its next step.", missed: hidden(BG.app, BG.reply),
+          event4: { at: [BG.x, BG.rows[4]], show: true, is: "is-going" } },
+        { caption: "The application asks to cancel the run.", cancel: { at: [BG.wait, BG.ask], show: true }, active: ["ask"] },
+        { caption: "The run is marked to stop, and is not interrupted.", cancel: hidden(BG.gate, BG.ask),
+          state: { is: "is-stopping" }, active: [] },
+        { caption: "The step it was in finishes.", event4: { is: "is-new" }, metrics: { events: "5" } },
+        { caption: "Before its next step the run meets the mark and stops.", event4: { is: "" },
+          event5: { at: [BG.x, BG.rows[5]], show: true, is: "is-stopped" }, state: { is: "is-cancelled" },
+          metrics: { events: "6" } },
+        { caption: "The last event says how the run ended.", last: { at: [BG.wait, BG.reply], show: true },
+          seen: { at: [BG.seen, BG.rows[5]] }, active: ["reply"], metrics: { seen: "events 1 to 6" } },
       ],
     },
   ],
@@ -2807,7 +2915,7 @@ const checkpoints = {
 };
 
 const FLOWS = { hooks, safety, mcp, capabilities, sandbox, output, sessions, branches, compaction, retrieval,
-  memory: facts, skills, discovery, durable, approvals, coordination, trajectory, audit, metrics, budget, tracing, workspace,
+  memory: facts, skills, discovery, durable, approvals, background, coordination, trajectory, audit, metrics, budget, tracing, workspace,
   testloop, commands, checkpoints };
 
 // The lanes of a scene, each with the x it starts and ends at. A lane given only `back` runs between the first two

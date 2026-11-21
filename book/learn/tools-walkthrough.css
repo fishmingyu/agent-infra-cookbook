@@ -462,7 +462,30 @@
 .is-priced .run-tokens { font-weight: 600; }
 .flow-run.is-head { height: 24px; font: 600 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
 .flow-run.is-total { box-shadow: inset 0 1px var(--line-strong); font-weight: 600; }
+.flow-run.is-share { font-weight: 600; }
+.flow-run.is-share .run-time { font-weight: 400; color: var(--muted); }
+.flow-run :is(.run-name, .run-end) { white-space: nowrap; }
+.flow-thing.is-new .flow-run { background: var(--ok-pale); }
 .flow-thing.is-active .flow-run { background: var(--accent-pale); }
+/* An event of a run: its number, then what the run did. How the run stands is said once, at the top of its block,
+   and how far a reader has read is marked beside the last event it has. */
+.flow-event {
+  --row-width: 384px; height: 28px; padding: 0 12px; gap: 14px; font: 400 var(--text-sm) / 1.3 var(--sans);
+  transition: background-color 220ms ease-out;
+}
+.flow-event .event-n { flex: 0 0 22px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.is-stopped .flow-event { background: var(--danger-pale); color: var(--danger); }
+.flow-event .when-going { display: none; color: var(--muted); }
+.is-going .flow-event .when-going { display: inline; }
+.is-going .flow-event .when-over { display: none; }
+.flow-state b {
+  display: none; padding: 3px 10px; border-radius: var(--radius-pill); font: 600 var(--text-xs) / 1.3 var(--sans);
+}
+.is-running .when-running { display: inline-flex; background: var(--ok-pale); color: var(--ok); }
+.is-stopping .when-stopping { display: inline-flex; background: var(--warn-pale, var(--sunken)); color: var(--warn); }
+.is-cancelled .when-cancelled { display: inline-flex; background: var(--danger-pale); color: var(--danger); }
+.flow-seen { white-space: nowrap; font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--accent-ink); }
+.flow-seen::before { content: "← "; }
 /* How much of a limit a running command has taken: a track as long as the limit, filled from its start. */
 .flow-meter { display: grid; gap: 4px; width: 108px; font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
 .flow-meter span { display: flex; justify-content: space-between; }

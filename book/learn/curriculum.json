@@ -2135,7 +2135,7 @@
         },
         {
           "title": "A limit on what it takes",
-          "text": "The sandbox also caps what a command may take, such as memory, and stops one that passes the cap."
+          "text": "A sandbox can also cap what a command takes, such as memory, and stop one that passes the cap. Not every kind sets one: Docker’s does."
         }
       ],
       "doc": "docs/phase5-safety.md",
@@ -3568,6 +3568,54 @@
       "referenceLabel": "Phase 13 · Durable approvals"
     },
     {
+      "id": "background",
+      "group": "long-running",
+      "title": "Background Runs",
+      "short": "Background Runs",
+      "path": "deep-dive",
+      "minutes": 6,
+      "prerequisites": [
+        "durable"
+      ],
+      "summary": "Start a run, **leave**, and come back for what it did",
+      "takeaway": "A **background run** is known by its **id**, not by a caller that waits. Its events are numbered and saved, so a caller that returns reads on from the last one it saw, and a cancel takes effect before the run’s next step.",
+      "concepts": [
+        {
+          "title": "Cancelling is a request",
+          "text": "The run stops between steps. A tool that has started is allowed to finish."
+        },
+        {
+          "title": "Asking twice is safe",
+          "text": "Asking for the events after a number gives the same events every time."
+        }
+      ],
+      "doc": "docs/phase3-agent-loop.md",
+      "example": "uv run python -m examples.04_agent_loop --offline",
+      "source": "agent/loop.py",
+      "project": "Start the report as a background run, and read its events after coming back.",
+      "reading": [
+        {
+          "source": "OpenAI API",
+          "title": "OpenAI API: a response run in the background",
+          "note": "Background mode",
+          "href": "https://platform.openai.com/docs/guides/background"
+        },
+        {
+          "source": "LangGraph",
+          "title": "LangGraph: runs started in the background",
+          "note": "Background runs",
+          "href": "https://docs.langchain.com/langsmith/background-run"
+        },
+        {
+          "source": "OpenCode",
+          "title": "OpenCode: a server for sessions and events",
+          "note": "Server",
+          "href": "https://opencode.ai/docs/server"
+        }
+      ],
+      "referenceLabel": "Phase 3 · Agent loop"
+    },
+    {
       "id": "workspace",
       "group": "coding",
       "title": "Workspace Tools",
@@ -4144,6 +4192,10 @@
         {
           "title": "None of the text",
           "text": "A line says that a call ran or failed, not what the call or its result said."
+        },
+        {
+          "title": "Not changed by a hook",
+          "text": "A hook may rewrite the result the model reads. The audit still says whether the tool ran and whether it failed."
         }
       ],
       "doc": "docs/phase16-trajectory.md",
