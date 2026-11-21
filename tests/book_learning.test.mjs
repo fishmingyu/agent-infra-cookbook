@@ -41,8 +41,8 @@ const experiments = curriculum.lessons.filter((lesson) => lesson.predict);
 test("the core route skips deep dives while the full course follows the same stable lesson links", () => {
   const lessons = curriculum.lessons;
   const lesson = (id) => lessons.find((item) => item.id === id);
-  assert.equal(pathLessons(lessons, "core").length, 18);
-  assert.equal(pathLessons(lessons, "full").length, 34);
+  assert.equal(pathLessons(lessons, "core").length, 19);
+  assert.equal(pathLessons(lessons, "full").length, 35);
   // A stage's deep dives come after its core lessons, so Branches follows Context Compaction.
   assert.equal(nextLesson(lessons, lesson("sessions"), "full").id, "compaction");
   assert.equal(nextLesson(lessons, lesson("compaction"), "full").id, "branches");
@@ -63,7 +63,9 @@ test("the core route skips deep dives while the full course follows the same sta
   assert.equal(nextLesson(lessons, lesson("checkpoints"), "full").id, "eval");
   assert.equal(nextLesson(lessons, lesson("subagents"), "full").id, "coordination");
   assert.equal(nextLesson(lessons, lesson("approvals"), "core").id, "workspace");
-  assert.equal(nextLesson(lessons, lesson("trajectory"), "core"), undefined);
+  assert.equal(nextLesson(lessons, lesson("trajectory"), "core").id, "audit");
+  assert.equal(nextLesson(lessons, lesson("audit"), "core"), undefined);
+  assert.equal(nextLesson(lessons, lesson("audit"), "full").id, "budget");
 });
 
 test("saved ids survive reordering and route changes without counting deep dives as core progress", () => {
@@ -143,7 +145,7 @@ test("the parts of a unit share its number and leave the later numbers alone", (
 test("the introduction counts once in core and full progress, including saved completions", () => {
   const pages = [curriculum.introduction, ...curriculum.lessons];
   const fresh = { path: "core", completed: [] };
-  assert.equal(pathProgress(pages, fresh).total, 19);
+  assert.equal(pathProgress(pages, fresh).total, 20);
   assert.equal(pathProgress(pages, fresh).completed, 0);
   assert.equal(resumeLesson(pages, fresh).id, "request");
   const sent = { ...fresh, introDone: true };
@@ -152,12 +154,12 @@ test("the introduction counts once in core and full progress, including saved co
   const saved = { ...sent, completed: ["messages", "messages", "memory", "request"] };
   assert.equal(pathProgress(pages, saved).completed, 2);
   const full = pathProgress(pages, { ...saved, path: "full" });
-  assert.equal(full.total, 35);
+  assert.equal(full.total, 36);
   assert.equal(full.completed, 3);
   const allDone = { ...sent, completed: curriculum.lessons.map(lesson => lesson.id) };
-  assert.equal(pathProgress(pages, allDone).completed, 19);
+  assert.equal(pathProgress(pages, allDone).completed, 20);
   assert.equal(resumeLesson(pages, allDone), undefined);
-  assert.equal(pathProgress(pages, { ...allDone, path: "full" }).completed, 35);
+  assert.equal(pathProgress(pages, { ...allDone, path: "full" }).completed, 36);
   assert.equal(resumeLesson(pages, { ...allDone, path: "full" }), undefined);
 
 });
@@ -928,11 +930,12 @@ test("the runtime map links every question and exported figures carry their own 
 test("the hooks figure sets three places side by side, and shows what the hook does at each without code", () => {
   assert.deepEqual(curriculum.lessons.map((lesson) => lesson.id).filter(hasFlow),
     ["output", "sessions", "compaction", "branches", "retrieval", "memory", "hooks", "skills", "mcp", "safety",
-     "capabilities", "sandbox", "discovery", "coordination", "durable", "approvals", "workspace", "testloop", "commands",
-     "checkpoints", "trajectory", "budget", "tracing"]);
+     "capabilities", "sandbox", "discovery", "coordination", "durable", "approvals", "workspace", "testloop",
+     "commands", "checkpoints", "trajectory", "audit", "budget", "tracing"]);
   // A lesson with no experiment behind it has a figure to open with.
   assert.deepEqual(curriculum.lessons.filter((lesson) => !lesson.predict).map((lesson) => lesson.id),
-    ["branches", "sandbox", "discovery", "workspace", "testloop", "commands", "checkpoints", "budget", "tracing"]);
+    ["branches", "sandbox", "discovery", "workspace", "testloop", "commands", "checkpoints", "audit",
+     "budget", "tracing"]);
   assert.ok(curriculum.lessons.every((lesson) => lesson.predict || hasFlow(lesson.id)));
   const figure = flowMarkup("hooks");
   // Parts are named; nothing in the figure is a function call or a sentence, and there is no setting to choose.
@@ -1056,7 +1059,8 @@ test("the three control figures are one picture that grows by a control a lesson
   // The place a command runs in says so while nothing runs there, and stops saying it when a command starts.
   for (const id of ["safety", "capabilities", "sandbox"])
     for (const state of controlFrames(id).flat())
-      assert.notEqual(state.things.idle.show, state.things.script.show && state.things.script.at[0] > 734, `${id}: ${state.caption}`);
+      assert.notEqual(state.things.idle.show, ["script", "build"].some((key) =>
+        state.things[key]?.show && state.things[key].at[0] > 734), `${id}: ${state.caption}`);
   // A folder shows a file it already holds, so it reads as a folder before anything is written to it.
   for (const id of ["safety", "capabilities", "sandbox"])
     for (const name of ["setup.sh", "id_ed25519"]) assert.ok(flowMarkup(id).includes(`flow-pill is-there">${name}<`), `${id}: ${name}`);
@@ -1110,7 +1114,7 @@ test("the permissions figure refuses a call outside the rule before anyone is as
 });
 
 test("the sandbox figure passes a command through both gates and stops its write outside the project", () => {
-  assert.deepEqual(flowStages("sandbox").map((stage) => stage.name), ["Start the command", "Limit its writes"]);
+  assert.deepEqual(flowStages("sandbox").map((stage) => stage.name), ["Start the command", "Limit its writes", "Limit what it takes"]);
   const box = controlBoxes("sandbox"), [start, stay] = controlFrames("sandbox");
   const sandbox = box("sandbox");
   // The same command as the lesson before, through the same two gates, and then into the sandbox.

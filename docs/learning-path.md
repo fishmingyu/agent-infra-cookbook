@@ -13,7 +13,7 @@ standalone Python examples do not assemble or run that complete application.
 The interactive learning page is the book's entry point. It is one course of 35 lessons, read in order, with
 two kinds of lesson:
 
-- **Core lessons:** 19 lessons (one introduction and 18 questions), about 135 minutes of estimated activity.
+- **Core lessons:** 20 lessons (one introduction and 19 questions), about 140 minutes of estimated activity.
   They are enough to understand an agent with a stored session, a managed context, extensions,
   controlled effects, delegated work, verified plans, changes tested in a workspace and outcome checks.
 - **Optional deep dives:** 16 lessons, marked with an asterisk, on
@@ -110,8 +110,9 @@ owning guide.
 | 27. Checkpoints | Deep dive | [API reference · Workspace and checkpoints](reference/workspace.md) |
 | 28. Evaluation | Core | [Phase 5 · Evaluation](phase5-evaluation.md) |
 | 29. Outcomes | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
-| 30. Shared Budget | Deep dive | [API reference · Shared model budget](reference/shared-budget.md) |
-| 31. Tracing | Deep dive | [API reference · Cross-process traces](reference/tracing.md) |
+| 30. Audit | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
+| 31. Shared Budget | Deep dive | [API reference · Shared model budget](reference/shared-budget.md) |
+| 32. Tracing | Deep dive | [API reference · Cross-process traces](reference/tracing.md) |
 
 Use the guides and `docs/reference/` to look up APIs, boundaries and the real Python
 source. Use [the local setup](../book/README.md) to build and open the interactive course.

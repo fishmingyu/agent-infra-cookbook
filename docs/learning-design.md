@@ -19,7 +19,7 @@ question links to its chapter and code on GitHub; neither is a prerequisite to t
 
 ## Nine stages, one report assistant
 
-The [learning routes](learning-path.md) organize 34 questions around nine concerns:
+The [learning routes](learning-path.md) organize 35 questions around nine concerns:
 the basic agent, context and memory, extensions, safety and permissions, tools at
 scale, multi-agent work, long-running work, coding agents, and evaluation. The recommended core
 route has 19 lessons (the introduction and 18 questions); 16 optional deep

@@ -66,6 +66,16 @@ const bars = (...rows) => {
   const scale = Math.max(...rows.map(([, segments]) => segments.reduce((sum, [, units]) => sum + units, 0)));
   return rows.map(([label, segments, options = {}]) => bar(label, segments, { ...options, scale })).join("");
 };
+// Seven runs of one task, as an evaluation keeps them: seconds, tokens and whether the run passed. The numbers the
+// Evaluation lesson gives are worked out from them, as the report works them out.
+const SEVEN = [[38, 9800, 1], [41, 10400, 1], [35, 9100, 1], [180, 31000, 0], [44, 11000, 1], [39, 9900, 1], [52, 14000, 0]];
+const sevenTimes = SEVEN.map(([seconds]) => seconds).sort((a, b) => a - b);
+const sevenTokens = SEVEN.reduce((sum, [, tokens]) => sum + tokens, 0);
+const sevenPasses = SEVEN.filter(([, , passed]) => passed).length;
+export const sevenRuns = { median: sevenTimes[3], longest: sevenTimes[6],
+  mean: Math.round(sevenTimes.reduce((sum, seconds) => sum + seconds, 0) / 7),
+  perPass: Math.round(sevenTokens / sevenPasses), perRun: Math.round(sevenTokens / 7), passes: sevenPasses };
+const grouped = (n) => n.toLocaleString("en-US");
 // Folders and the files in them, one to a row, a step in for each level. A row is [depth, kind, name, tone].
 const ICON = {
   folder: "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z",
@@ -558,7 +568,33 @@ const LEAD = {
           ["Hook", "your code", "before and after a call", "the call and its result"],
           ["Permissions", "the application's rule", "before a call starts", "the call's arguments and the user"],
           ["Approval", "the user", "before a call starts", "the call as text"],
-          ["Sandbox", "the operating system", "while the command runs", "what the process touches"]),
+          ["Sandbox", "the operating system", "while the command runs", "what the process touches and takes"]),
+      },
+    ],
+  },
+  // The audit is what a run did, noted by the runtime as it happened. The conversation holds what was said; the
+  // audit holds none of that text, and nothing sends it to the model or saves it with the session.
+  audit: {
+    before: [
+      {
+        title: "Audit",
+        sub: "What a run did, noted as it happens",
+        text: "As a run goes, the runtime notes **what it did**: each request it sent, and how each tool call ended. These notes are the run’s **audit**.",
+        figure: table(["", "Conversation", "Audit"],
+          ["Holds", "what the user, the model and the tools said", "what the runtime did, with none of that text"],
+          ["Read by", "the model, in every request", "whoever started the run, after it"],
+          ["Kept in", "the Session", "the run, until it ends"]),
+      },
+    ],
+    after: [
+      {
+        title: "What goes into the audit",
+        sub: "Loop notes every tool call; each part you add notes its own",
+        text: "A line says **that** something happened and how it ended, never what a request or a result said.",
+        figure: table(["When", "The audit notes"],
+          ["A tool call ends", "whether it ran, and whether it failed"],
+          ["A rule decides about a call", "allowed or refused, and for which user"],
+          ["A request is sent", "which model, how large, what it cost"]),
       },
     ],
   },
@@ -574,6 +610,18 @@ const LEAD = {
           [1, 1, part("session", "Fresh Session ×4")]],
         [{ from: [0, 0], to: [1, 0], there: "prompt, check" }, { from: [1, 0], to: [1, 1], there: "run", back: "outcome" },
           { from: [1, 0], to: [2, 0], there: "passes" }], { gap: 104 }),
+      },
+    ],
+    // What the report says beside the passes, worked out from seven runs of one task.
+    after: [
+      {
+        title: "Time and tokens",
+        sub: "Beside how many runs passed",
+        text: "The report also gives each task’s **time** and **tokens per pass**: the median run’s time beside the longest, and every run’s tokens shared among the passes.",
+        figure: table([`${SEVEN.length} runs, ${sevenRuns.passes} passed`, "The report gives", "Rather than"],
+          ["Time", `${sevenRuns.median} s, the median, and ${sevenRuns.longest} s, the longest`,
+            `${sevenRuns.mean} s, an average one slow run pulls up`],
+          ["Tokens", `${grouped(sevenRuns.perPass)} per pass`, `${grouped(sevenRuns.perRun)} per run, as if the failures were free`]),
       },
     ],
   },
