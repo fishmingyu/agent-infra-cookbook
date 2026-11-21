@@ -165,12 +165,13 @@ test("lessons 17 to 23, 28 and 29 show these figures in place of their diagrams,
     assert.equal(note, `${segments.reduce((sum, [, units]) => sum + units, 0).toLocaleString("en-US")} tokens`);
 });
 
-test("tool search shows what the definitions cost a request, offered all at once, one, and after a search", async () => {
+test("tool search shows what the definitions cost a request, offered all at once, a few, and after a search", async () => {
+  // After a search the tool definitions stay as they were; what the search found arrives with the messages.
   const { leadSections } = await import("../book/learn/lead-ins.mjs");
   const bars = leadSections("discovery")[0].figure;
   assert.deepEqual([...bars.matchAll(/class="sf-bar-label">([^<]+)</g)].map((m) => m[1]),
-    ["100 tools offered", "1 tool offered", "After a search, 4"]);
-  // The figure counts the definitions the request offers as it plays: none, the search tool, then the three found.
+    ["100 tools offered", "A few, and a search", "After a search, 3 found"]);
+  // The figure counts the definitions the model has read as it plays: none, the few offered, then the three found.
   const offered = [...new Set(frames("discovery").map((state) => metric(state, "offered")))];
   assert.deepEqual(offered, ["0 of 100", "1 of 100", "4 of 100"]);
   assert.ok(flowMarkup("discovery").includes('data-metric="held"'));

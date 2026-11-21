@@ -2170,16 +2170,16 @@
       "prerequisites": [
         "skills"
       ],
-      "summary": "Offer a request only the tools a search has found.",
-      "takeaway": "A request offers **one search tool** in place of every definition. What a search finds is offered **from the next request on**, and the tools it never finds are **never sent**.",
+      "summary": "Offer a few tools, and let a search find the rest.",
+      "takeaway": "Every request offers the same few tools, **one search tool** and **call_tool**, and names the **groups** of the rest. A search returns the definitions it finds, the model calls them through call_tool, and the tools it never finds are **never sent**.",
       "concepts": [
         {
           "title": "A new conversation searches again",
-          "text": "What was found is read from the conversation’s own tool results. A new conversation starts with the search tool alone."
+          "text": "What was found is read from the conversation’s own tool results. A new conversation starts again without it."
         },
         {
-          "title": "Some tools are always offered",
-          "text": "A tool that most tasks need can be offered from the first request, without a search."
+          "title": "The application names the groups",
+          "text": "It says what each group holds. For MCP tools, each server is a group."
         }
       ],
       "project": "Hold every reporting tool and offer a request only the ones its task finds.",
