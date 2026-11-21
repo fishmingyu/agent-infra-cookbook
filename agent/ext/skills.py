@@ -16,13 +16,14 @@ from dataclasses import dataclass, replace
 import json
 from pathlib import Path
 import re
-from typing import Callable, Iterable
+from typing import Callable, Iterable, Mapping
 
 from agent.loop import Extension, Hook, Request
 from agent.tools.registry import Tool, ToolRegistry, run_context
 
 NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 MAX_FILE = 100_000
+MAX_GROUP_LINE = 250  # characters of a group's line in the system prompt
 
 
 def _header(path: Path) -> dict:
@@ -133,13 +134,15 @@ class Catalog:
 
     tools is an iterable or a callable returning the current cached registrations. For a live MCP source,
     refresh its registry before this hook. always names resident candidates; it never restores a tool that
-    current policy removed. Unknown resident names, duplicate tools or reserved control names raise ValueError.
+    current policy removed. groups maps a group name to one line about the tools in it; the system prompt lists
+    them so the model knows what it can search for, and lists no tool. A line is cut to its first line and 250
+    characters. Unknown resident names, duplicate tools or reserved control names raise ValueError.
     This adapter changes the Chat Completions tools array; it does not implement native defer_loading or
     guarantee preservation of a provider's prompt cache.
     """
 
     def __init__(self, tools: Iterable[Tool] | Callable[[], Iterable[Tool]] = (), skills: Iterable[Skill] = (), *,
-                 limit: int = 3, always: Iterable[str] = ()):
+                 limit: int = 3, always: Iterable[str] = (), groups: Mapping[str, str] | None = None):
         if limit < 1:
             raise ValueError("discovery limit must be positive")
         self.source = tools if callable(tools) else list(tools)
@@ -153,6 +156,19 @@ class Catalog:
         if len(self.skills) != len(entries):
             raise ValueError("skill names must be unique")
         self.limit = limit
+        self.groups = {name: (about.strip().splitlines() or [""])[0][:MAX_GROUP_LINE]
+                       for name, about in (groups or {}).items()}
+
+    def listing(self) -> str | None:
+        """The system prompt's lines for this catalog: its skills, then the groups of tools a search can find."""
+        parts = []
+        if self.skills:
+            parts.append("Available skills (read_skill loads instructions; permissions remain unchanged):\n" +
+                         "\n".join(f"- {s.name}: {s.description}" for s in self.skills.values()))
+        if self.groups:
+            parts.append("More tools are not offered yet. find_tools searches them; these are their groups:\n" +
+                         "\n".join(f"- {name}: {about}" if about else f"- {name}" for name, about in self.groups.items()))
+        return "\n\n".join(parts) or None
 
     @property
     def candidates(self) -> list[Tool]:
@@ -209,9 +225,7 @@ class Catalog:
         class Discovery(Extension):
             name = "skills"
             def prompt(self, view):
-                rows = "\n".join(f"- {s.name}: {s.description}" for s in catalog.skills.values())
-                heading = "Available skills (read_skill loads instructions; permissions remain unchanged):\n"
-                return heading + rows if rows else None
+                return catalog.listing()
             def tools(self, view):
                 active = set(view.state.get("active", ())) | catalog.always
                 def find(query):
@@ -230,8 +244,8 @@ class Catalog:
         return Discovery()
 
     def hook(self) -> Hook:
-        """The request hook: hides candidates not yet activated and lists the skills in the system prompt. Put it
-        after policy hooks, as it only removes tools."""
+        """The request hook: hides candidates not yet activated and lists the skills and the tool groups in the
+        system prompt. Put it after policy hooks, as it only removes tools."""
         return _Discover(self)
 
 
@@ -254,8 +268,6 @@ class _Discover(Hook):
                     pass
         hidden = {t.name for t in self.catalog.candidates} - active - self.catalog.always
         tools = request.tools.only(t.name for t in request.tools if t.name not in hidden)
-        metadata = "\n".join(f"- {s.name}: {s.description}" for s in self.catalog.skills.values())
-        system = request.system
-        if metadata:
-            system += "\n\nAvailable skills (read_skill loads instructions; permissions remain unchanged):\n" + metadata
+        listing = self.catalog.listing()
+        system = request.system + ("\n\n" + listing if listing else "")
         return replace(request, tools=tools, system=system.strip())

@@ -29,7 +29,9 @@ Catalog reconstructs activation from successful discovery receipts in the curren
 
 Pass a callable such as `servers.tools` for a live cached catalog, and refresh
 its registrations before the discovery hook. `always=[qualified_name]` keeps
-common tools resident, subject to current permission. `search_tool()` exposes
+common tools resident, subject to current permission. `groups={name: line}` lists
+the groups of the other tools in the system prompt, so the model knows what to
+search for without seeing any of their definitions. `search_tool()` exposes
 only the search control for a catalog without Skills. The same function-calling
 mechanism handles local functions and MCP-adapted tools; see
 [context loading and native API differences](reference/tool-discovery.md).

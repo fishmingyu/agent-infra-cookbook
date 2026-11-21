@@ -36,6 +36,22 @@ def test_discovery_is_derived_from_successful_receipts_and_never_widens_current_
     assert effect == ['read']
 
 
+def test_the_first_request_names_the_groups_of_unoffered_tools_and_none_of_the_tools():
+    tools = [Tool('calendar_cancel', 'Cancel a calendar event', {}, lambda: 'ok'),
+             Tool('mail_send', 'Send an email', {}, lambda: 'ok')]
+    catalog = Catalog(tools, always=['mail_send'],
+                      groups={'calendar': 'Create, change and cancel events.\nNot this line.', 'travel': ''})
+    requests = []
+    Agent(model='offline', tools=catalog.tools(), hooks=[catalog.hook()], compact_at=None,
+          client=ScriptedClient(lambda **kw: requests.append(kw) or sequence_chat(['done'])(**kw))).run('Cancel it')
+    system = requests[0]['messages'][0]['content']
+    assert '- calendar: Create, change and cancel events.' in system and '- travel' in system
+    assert 'Not this line' not in system and 'calendar_cancel' not in system
+    assert [t['function']['name'] for t in requests[0]['tools']] == ['mail_send', 'find_tools', 'read_skill']
+    assert len(Catalog(tools, groups={'long': 'x' * 400}).listing().splitlines()[-1]) == len('- long: ') + 250
+    assert Catalog(tools).listing() is None
+
+
 def test_skill_metadata_loads_without_body_and_resource_reads_stay_inside_root(tmp_path):
     root = tmp_path / 'review'
     root.mkdir()

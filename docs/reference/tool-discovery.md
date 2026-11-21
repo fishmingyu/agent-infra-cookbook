@@ -29,6 +29,8 @@ uv run python -m agent --mcp .mcp.json --no-mcp-tool-search
 uv run python -m examples.25_mcp_discovery
 ```
 
+Each MCP server is a group: the first request lists the servers whose tools can
+be searched, with the server's title when it gives one, and none of their tools.
 `--mcp-always NAME` is repeatable and uses qualified registry names. It requires
 MCP tool search; a misspelled or unregistered name stops startup. Untrusted tools
 and resource reads retain their approval policy. Resources use the existing
@@ -50,7 +52,9 @@ agent = Agent(
 `Catalog` lives in [the extension layer](../../agent/ext/skills.py), with no
 MCP protocol dependency. Its callable source reads current cached registrations;
 the preceding refresh hook handles external discovery. `always` keeps chosen
-candidates resident, subject to current policy. `search_tool()` registers only
+candidates resident, subject to current policy. `groups` names the groups of the
+other candidates, one line each, in the system prompt, so the model knows what it
+can search for; the tools themselves stay out until a search finds them. `search_tool()` registers only
 `find_tools`; `tools()` additionally registers candidates and the Skill reader.
 
 A successful, correlated search receipt selects names for the next request.
