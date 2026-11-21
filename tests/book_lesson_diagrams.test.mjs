@@ -11,10 +11,10 @@ const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", 
 const lessons = [course.introduction, ...course.lessons];
 const finalFrame = id => lessonDiagramState(id, Infinity).cells;
 
-test("lessons 17–23, 28 and 29 provide static reading material and render the selected demonstrations", () => {
+test("lessons 17–23, 29 and 30 provide static reading material and render the selected demonstrations", () => {
   const readings = lessons.filter(lesson => lesson.resources);
   assert.deepEqual(readings.map(lesson => lessonNumber(lessons, lesson)),
-    ["17", "18", "19", "20", "21", "22", "23", "28", "29"]);
+    ["17", "18", "19", "20", "21", "22", "23", "29", "30"]);
   for (const lesson of readings) {
     const markup = lessonResourcesMarkup(lesson);
     assert.match(markup, /<table|<dl>|class="resource-specimen"/);

@@ -19,7 +19,7 @@ question links to its chapter and code on GitHub; neither is a prerequisite to t
 
 ## Nine stages, one report assistant
 
-The [learning routes](learning-path.md) organize 35 questions around nine concerns:
+The [learning routes](learning-path.md) organize 36 questions around nine concerns:
 the basic agent, context and memory, extensions, safety and permissions, tools at
 scale, multi-agent work, long-running work, coding agents, and evaluation. The recommended core
 route has 19 lessons (the introduction and 18 questions); 16 optional deep
@@ -531,7 +531,7 @@ identical architecture.
 ### Lessons with resources
 
 Programmatic tools, Async tools, the lessons of Multi-Agent and Long-Running Work, Evaluation and Outcomes
-(lessons 17–23, 28 and 29) carry `resources`.
+(lessons 17–23, 29 and 30) carry `resources`.
 
 Keep the **evidence the reader needs to inspect** on the page. Use playback when the order, overlap or loss of an
 event explains its consequence. Each lesson offers the detailed event film and its alternative settings under

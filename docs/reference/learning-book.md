@@ -78,7 +78,7 @@ preview between turns. The film has no setting: one rule is set once and both tu
 | `film-<id>.mjs` | One question's film: its scenario as phases of events, the code sketch they point at, its bars and its one setting |
 | [highlight.mjs](../../book/learn/highlight.mjs) | The one rule that colours code: `highlightJSON` and `highlightPython` mark keys, strings, numbers and literals, keywords, defined names and comments with `syntax-*` classes. Every lesson, film and panel calls it |
 | [player.mjs](../../book/learn/player.mjs) | Plays a film in one fixed box: rows, bars, the highlighted code line, one setting, transport controls and visible playback instructions. A film with `lean` has a one-line head with the setting at its right, no count, and bars named at their left |
-| [lesson-resources.mjs](../../book/learn/lesson-resources.mjs) | Reads the ordered `resources` of the lessons that have them (17–23, 28 and 29) from the curriculum. Renders specimens, tables and definitions. A diagram can play inline or in a disclosure; `flow` plays the lesson's flow figure from `flow.mjs`, and `context` draws `groups` of requests on one scale with `requestBars` from `lead-ins.mjs`, each row a label, its segments and a note. |
+| [lesson-resources.mjs](../../book/learn/lesson-resources.mjs) | Reads the ordered `resources` of the lessons that have them (17–23, 29 and 30) from the curriculum. Renders specimens, tables and definitions. A diagram can play inline or in a disclosure; `flow` plays the lesson's flow figure from `flow.mjs`, and `context` draws `groups` of requests on one scale with `requestBars` from `lead-ins.mjs`, each row a label, its segments and a note. |
 | [tokens.css](../../book/learn/tokens.css) | The book's fonts, colours for both themes, type scale and reading measure. `DESIGN.md` says what each is for |
 | [scenes.css](../../book/learn/scenes.css) | Figure presentation and the `--fig-*` theme colours, preserved topology, expansion and inspection controls |
 | [player.css](../../book/learn/player.css) | The film player: its fixed box, actor colours, bars and the phone layout |
@@ -225,7 +225,7 @@ A question page is one column. Its breadcrumb stands in the top bar, over the co
 question's number ("Lesson 04", "Lesson 02-b"); after it the bar says when the question is an optional deep dive,
 gives the expected minutes and says when it is completed. The title's line ends with the question's part of the
 runtime, and a line under it parts the heading from the lesson. A page does not list the question's prerequisites. The lesson's **teaching material** comes next.
-Lessons with resources (17–23, 28 and 29) place static evidence and demonstrations in their authored order. **Go deeper** opens their event film.
+Lessons with resources (17–23, 29 and 30) place static evidence and demonstrations in their authored order. **Go deeper** opens their event film.
 It also links the **chapter, source and runnable example** alongside selected readings. The footer links the
 next question in the course's order. In the sidebar and the learning path a unit
 has a row of its own with the number, linked to its first part in the sidebar;

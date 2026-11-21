@@ -3568,6 +3568,54 @@
       "referenceLabel": "Phase 13 · Durable approvals"
     },
     {
+      "id": "background",
+      "group": "long-running",
+      "title": "Background Runs",
+      "short": "Background Runs",
+      "path": "deep-dive",
+      "minutes": 6,
+      "prerequisites": [
+        "durable"
+      ],
+      "summary": "Start a run, **leave**, and come back for what it did",
+      "takeaway": "A **background run** is known by its **id**, not by a caller that waits. Its events are numbered and saved, so a caller that returns reads on from the last one it saw, and a cancel takes effect before the run’s next request to the model.",
+      "concepts": [
+        {
+          "title": "Cancelling is a request",
+          "text": "A tool already working finishes. The run stops before it asks the model again."
+        },
+        {
+          "title": "Asking twice is safe",
+          "text": "Asking for the events after a number gives the same events every time."
+        }
+      ],
+      "doc": "docs/reference/background-runs.md",
+      "example": "uv run python -m examples.51_background",
+      "source": "agent/ext/runs.py",
+      "project": "Start the report as a background run, and read its events after coming back.",
+      "reading": [
+        {
+          "source": "OpenAI API",
+          "title": "OpenAI API: a response run in the background",
+          "note": "Background mode",
+          "href": "https://platform.openai.com/docs/guides/background"
+        },
+        {
+          "source": "LangGraph",
+          "title": "LangGraph: runs started in the background",
+          "note": "Background runs",
+          "href": "https://docs.langchain.com/langsmith/background-run"
+        },
+        {
+          "source": "OpenCode",
+          "title": "OpenCode: a server for sessions and events",
+          "note": "Server",
+          "href": "https://opencode.ai/docs/server"
+        }
+      ],
+      "referenceLabel": "API reference · Background runs"
+    },
+    {
       "id": "workspace",
       "group": "coding",
       "title": "Workspace Tools",

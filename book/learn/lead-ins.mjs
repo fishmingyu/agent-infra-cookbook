@@ -598,6 +598,31 @@ const LEAD = {
       },
     ],
   },
+  // A run the caller does not wait for: started with an id, followed by its numbered events, stopped by a mark.
+  background: {
+    before: [
+      {
+        title: "A run that outlives its caller",
+        sub: "Started with an id, followed by its events",
+        text: "So far the application **waits** for a run to end. A **background run** is answered at once with an **id**, and goes on whether or not anyone is listening.",
+        figure: table(["", "Waiting for a run", "A background run"],
+          ["The application gets back", "the answer, when the run ends", "an id, at once"],
+          ["If the application leaves", "the run is lost", "the run goes on"],
+          ["To follow the run", "stay connected", "ask for the events after the last one seen"]),
+      },
+    ],
+    after: [
+      {
+        title: "What has to be kept",
+        sub: "The run’s state, outside any one connection",
+        text: "Everything a later request needs is **saved as it happens**, under the run’s id. No connection holds any of it.",
+        figure: table(["Kept", "So that"],
+          ["The run’s id and how it stands", "a later request finds the run and learns whether it still goes on"],
+          ["Every event, numbered", "a reader asks for the events after the last it saw"],
+          ["A mark to stop", "the run meets it before its next request to the model"]),
+      },
+    ],
+  },
   // An evaluation stands outside the runtime, at its interface: it gives a task to fresh runs and counts the
   // runs whose outcome passes the task's check.
   eval: {

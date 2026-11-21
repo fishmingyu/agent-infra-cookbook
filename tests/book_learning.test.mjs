@@ -42,7 +42,7 @@ test("the core route skips deep dives while the full course follows the same sta
   const lessons = curriculum.lessons;
   const lesson = (id) => lessons.find((item) => item.id === id);
   assert.equal(pathLessons(lessons, "core").length, 19);
-  assert.equal(pathLessons(lessons, "full").length, 35);
+  assert.equal(pathLessons(lessons, "full").length, 36);
   // A stage's deep dives come after its core lessons, so Branches follows Context Compaction.
   assert.equal(nextLesson(lessons, lesson("sessions"), "full").id, "compaction");
   assert.equal(nextLesson(lessons, lesson("compaction"), "full").id, "branches");
@@ -154,12 +154,12 @@ test("the introduction counts once in core and full progress, including saved co
   const saved = { ...sent, completed: ["messages", "messages", "memory", "request"] };
   assert.equal(pathProgress(pages, saved).completed, 2);
   const full = pathProgress(pages, { ...saved, path: "full" });
-  assert.equal(full.total, 36);
+  assert.equal(full.total, 37);
   assert.equal(full.completed, 3);
   const allDone = { ...sent, completed: curriculum.lessons.map(lesson => lesson.id) };
   assert.equal(pathProgress(pages, allDone).completed, 20);
   assert.equal(resumeLesson(pages, allDone), undefined);
-  assert.equal(pathProgress(pages, { ...allDone, path: "full" }).completed, 36);
+  assert.equal(pathProgress(pages, { ...allDone, path: "full" }).completed, 37);
   assert.equal(resumeLesson(pages, { ...allDone, path: "full" }), undefined);
 
 });
@@ -618,7 +618,7 @@ test("every lesson names one to three pages from other agents: whose it is, its 
   // openai.com is there for one article: the provider's own account of constrained decoding, which the lesson
   // on structured output plays and no agent's documentation explains.
   const hosts = ["code.claude.com", "learn.chatgpt.com", "docs.langchain.com", "opencode.ai", "earendil.com", "x.com",
-    "developers.openai.com", "platform.claude.com", "openai.com"];
+    "developers.openai.com", "platform.openai.com", "platform.claude.com", "openai.com"];
   // Each source has a mark, kept in the repository as logo-<name>.svg.
   const marks = { "Claude Code": "claude", "Claude Agent SDK": "claude", Codex: "openai", Pi: "pi",
     "DeepSeek Harness": "deepseek", OpenCode: "opencode", LangChain: "langchain", "LangChain Deep Agents": "langchain",
@@ -930,11 +930,11 @@ test("the runtime map links every question and exported figures carry their own 
 test("the hooks figure sets three places side by side, and shows what the hook does at each without code", () => {
   assert.deepEqual(curriculum.lessons.map((lesson) => lesson.id).filter(hasFlow),
     ["output", "sessions", "compaction", "branches", "retrieval", "memory", "hooks", "skills", "mcp", "safety",
-     "capabilities", "sandbox", "discovery", "coordination", "durable", "approvals", "workspace", "testloop",
+     "capabilities", "sandbox", "discovery", "coordination", "durable", "approvals", "background", "workspace", "testloop",
      "commands", "checkpoints", "trajectory", "audit", "budget", "tracing"]);
   // A lesson with no experiment behind it has a figure to open with.
   assert.deepEqual(curriculum.lessons.filter((lesson) => !lesson.predict).map((lesson) => lesson.id),
-    ["branches", "sandbox", "discovery", "workspace", "testloop", "commands", "checkpoints", "audit",
+    ["branches", "sandbox", "discovery", "background", "workspace", "testloop", "commands", "checkpoints", "audit",
      "budget", "tracing"]);
   assert.ok(curriculum.lessons.every((lesson) => lesson.predict || hasFlow(lesson.id)));
   const figure = flowMarkup("hooks");

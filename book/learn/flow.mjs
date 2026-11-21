@@ -1996,6 +1996,110 @@ const audit = {
   ],
 };
 
+// Background runs (agent/ext/runs.py, examples/51_background.py). The application starts a run through the Interface
+// and is answered at once with the run's id; the run then goes on by itself. What it does is saved as numbered
+// events under that id, as the runtime saves them: each tool call before it runs, each result, the answer, and how
+// the run ended. An application that left reads on from the last event it saw, and a cancel is a mark the run meets
+// before its next request to the model: a tool already working finishes first.
+const BG = { app: 95, wait: 318, gate: 475, ask: 114, reply: 186, x: 810, rows: [76, 106, 136, 166, 196, 226, 256],
+  state: 960, seen: 930, held: 204, top: 44, mid: 166 };
+// An event is its number and what the run did.
+const event = (n, text) => `<div class="flow-line flow-event"><span class="event-n">${n}</span><span>${text}</span></div>`;
+const EVENTS = ["Tool call: read the logs", "Tool result: 2,000 lines", "Tool call: count the errors",
+  "Tool result: 14 errors", "Tool call: write a summary", "Tool result: the summary", "Ended: cancelled"];
+const happened = (i) => ({ [`event${i}`]: { at: [BG.x, BG.rows[i]], show: true, is: "is-new" } });
+const earlier = (i) => ({ [`event${i}`]: { is: "" } });
+const ABSENT = ["app", "link"];
+const background = {
+  title: "A Run Known by Its Id",
+  timeline: true,
+  wires: true,
+  frameMs: 1500,
+  size: [1040, 304],
+  metrics: [
+    { id: "app", label: "The application is" },
+    { id: "events", label: "Events so far" },
+    { id: "seen", label: "The application has seen" },
+  ],
+  parts: [
+    { id: "app", label: "Application", box: [20, 70, 150, 160], top: true, family: "yours" },
+    { id: "interface", label: "Interface", box: [400, 70, 150, 160], as: "interface" },
+    { id: "run", label: "Run", box: [600, 20, 420, 270], top: true },
+  ],
+  focus: [],
+  gates: [],
+  lanes: [
+    { id: "ask", label: "request", y: BG.ask, from: 170, to: 400, of: "link" },
+    { id: "reply", label: "reply", y: BG.reply, from: 400, to: 170, of: "link" },
+    { y: 150, from: 550, to: 600, plain: true },
+  ],
+  things: {
+    start: `<span class="flow-pill is-there">start a run</span>`,
+    id: `<span class="flow-pill is-pointer">run 7f3a</span>`,
+    after: `<span class="flow-pill is-there">events after 2</span>`,
+    missed: `<span class="flow-pill is-result">events 3, 4</span>`,
+    cancel: `<span class="flow-pill is-there">cancel 7f3a</span>`,
+    last: `<span class="flow-pill is-result">events 5–7</span>`,
+    state: `<span class="flow-state"><b class="when-running">running</b><b class="when-stopping">asked to stop</b><b
+      class="when-cancelled">cancelled</b></span>`,
+    ...Object.fromEntries(EVENTS.map((text, i) => [`event${i}`, event(i + 1, text)])),
+    none: `<span class="flow-idle">No run yet</span>`,
+    seen: `<span class="flow-seen">seen by the application</span>`,
+  },
+  stages: [
+    {
+      name: "Start with an id",
+      changed: [["+", "Run: known by an id, with its events numbered and saved"]],
+      frames: [
+        { caption: "The application asks the Interface to start a run.",
+          ...startHidden({ id: [BG.gate, BG.reply], after: [BG.app, BG.ask], missed: [BG.gate, BG.reply], cancel: [BG.app, BG.ask],
+            last: [BG.gate, BG.reply], state: [BG.state, BG.top], seen: [BG.seen, BG.rows[1]] }),
+          ...Object.fromEntries(EVENTS.map((_, i) => [`event${i}`, { ...hidden(BG.x, BG.rows[i]), is: "" }])),
+          none: { at: [BG.x, BG.mid], show: true }, start: { at: [BG.wait, BG.ask], show: true, is: "" }, active: ["ask"] },
+        { caption: "The Interface starts the run and answers at once with its id.", start: hidden(BG.gate, BG.ask),
+          id: { at: [BG.wait, BG.reply], show: true }, state: { show: true, is: "is-running" }, none: { show: false },
+          active: ["reply"], metrics: { app: "connected", events: "0" } },
+        { caption: "The application keeps the id. It does not wait for an answer.", id: { at: [BG.app, BG.held] }, active: [] },
+        { caption: "The run does its work. Each step is saved as a numbered event.", ...happened(0), metrics: { events: "1" } },
+        { ...earlier(0), ...happened(1), metrics: { events: "2" } },
+        { caption: "While it is connected, the application reads each event.", ...earlier(1), seen: { show: true },
+          metrics: { seen: "events 1 and 2" } },
+      ],
+    },
+    {
+      name: "Leave and come back",
+      changed: [["~", "Application: gone for a while, then back with the id"]],
+      frames: [
+        { caption: "The application leaves.", off: ABSENT, id: { show: false }, metrics: { app: ["away", "warn"] } },
+        { caption: "The run goes on. Nobody has to be listening.", ...happened(2), metrics: { events: "3" } },
+        { ...earlier(2), ...happened(3), metrics: { events: "4" } },
+        { caption: "The application returns with the id and the last event it saw.", off: [], ...earlier(3),
+          id: { show: true }, after: { at: [BG.wait, BG.ask], show: true }, active: ["ask"], metrics: { app: "connected" } },
+        { caption: "The Interface answers with events 3 and 4: none missed, none twice.", after: hidden(BG.gate, BG.ask),
+          missed: { at: [BG.wait, BG.reply], show: true }, seen: { at: [BG.seen, BG.rows[3]] }, active: ["reply"],
+          metrics: { seen: "events 1 to 4" } },
+      ],
+    },
+    {
+      name: "Cancel",
+      changed: [["~", "Run: a cancel is a mark it meets before its next request to the model"]],
+      frames: [
+        { caption: "The run calls another tool. The call is saved before the tool starts.", missed: hidden(BG.app, BG.reply),
+          ...happened(4), metrics: { events: "5" } },
+        { caption: "While the tool works, the application asks to cancel the run.", ...earlier(4),
+          cancel: { at: [BG.wait, BG.ask], show: true }, active: ["ask"] },
+        { caption: "The run is marked to stop. The tool is not interrupted.", cancel: hidden(BG.gate, BG.ask),
+          state: { is: "is-stopping" }, active: [] },
+        { caption: "The tool finishes, and its result is saved.", ...happened(5), metrics: { events: "6" } },
+        { caption: "Before its next request to the model, the run meets the mark and stops.", ...earlier(5),
+          event6: { at: [BG.x, BG.rows[6]], show: true, is: "is-stopped" }, state: { is: "is-cancelled" },
+          metrics: { events: "7" } },
+        { caption: "The last events say how the run ended.", last: { at: [BG.wait, BG.reply], show: true },
+          seen: { at: [BG.seen, BG.rows[6]] }, active: ["reply"], metrics: { seen: "events 1 to 7" } },
+      ],
+    },
+  ],
+};
 
 // Shared budget (agent/ext/budget.py, examples/29_shared_budget.py). One allowance in a ledger that neither
 // process holds. A request is reserved there, at its estimated input plus its output cap, before it is sent; the
@@ -2713,7 +2817,7 @@ const checkpoints = {
 };
 
 const FLOWS = { hooks, safety, mcp, capabilities, sandbox, output, sessions, branches, compaction, retrieval,
-  memory: facts, skills, discovery, durable, approvals, coordination, trajectory, audit, budget, tracing, workspace,
+  memory: facts, skills, discovery, durable, approvals, background, coordination, trajectory, audit, budget, tracing, workspace,
   testloop, commands, checkpoints };
 
 // The lanes of a scene, each with the x it starts and ends at. A lane given only `back` runs between the first two
