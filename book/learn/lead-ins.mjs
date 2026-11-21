@@ -562,6 +562,33 @@ const LEAD = {
       },
     ],
   },
+  // The audit is what a run did, noted by the runtime as it happened. The conversation holds what was said; the
+  // audit holds none of that text, and nothing sends it to the model or saves it with the session.
+  audit: {
+    before: [
+      {
+        title: "Audit",
+        sub: "What a run did, noted as it happens",
+        text: "As a run goes, the runtime notes **what it did**: each request it sent, and how each tool call ended. These notes are the run’s **audit**.",
+        figure: table(["", "Conversation", "Audit"],
+          ["Holds", "what the user, the model and the tools said", "what the runtime did, with none of that text"],
+          ["Read by", "the model, in every request", "whoever started the run, after it"],
+          ["Kept in", "the Session", "the run, until it ends"]),
+      },
+    ],
+    after: [
+      {
+        title: "What goes into the audit",
+        sub: "Loop notes every tool call; each part you add notes its own",
+        text: "A line says **that** something happened and how it ended, never what a request or a result said.",
+        figure: table(["When", "The audit notes"],
+          ["A tool call ends", "whether it ran, and whether it failed"],
+          ["A rule decides about a call", "allowed or refused, and for which user"],
+          ["A request is sent", "which model, how large, what it cost"],
+          ["A run starts again after a crash", "where it picked up"]),
+      },
+    ],
+  },
   // An evaluation stands outside the runtime, at its interface: it gives a task to fresh runs and counts the
   // runs whose outcome passes the task's check.
   eval: {

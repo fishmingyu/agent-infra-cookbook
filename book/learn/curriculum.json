@@ -4121,6 +4121,54 @@
       "referenceLabel": "Phase 16 · Outcomes and resource evidence"
     },
     {
+      "id": "audit",
+      "group": "evaluation",
+      "title": "Audit",
+      "short": "Audit",
+      "path": "core",
+      "minutes": 5,
+      "prerequisites": [
+        "trajectory"
+      ],
+      "summary": "Read **what a run did** from the notes it kept",
+      "takeaway": "The **audit** is what a run did, noted as it happened and kept **apart from the conversation**. It ends with the run, so whoever needs it afterwards **copies it out**, as an evaluation does for each run it checks.",
+      "concepts": [
+        {
+          "title": "Not part of the conversation",
+          "text": "The model never reads the audit, and a saved session does not hold it."
+        },
+        {
+          "title": "None of the text",
+          "text": "A line says that a call ran or failed, not what the call or its result said."
+        }
+      ],
+      "doc": "docs/phase16-trajectory.md",
+      "example": "uv run python -m examples.24_trajectory",
+      "source": "agent/loop.py",
+      "project": "Find in the audit why the report was not written.",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: events for what a session did",
+          "note": "Monitoring",
+          "href": "https://code.claude.com/docs/en/monitoring-usage"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: a log of runs and tools",
+          "note": "Advanced configuration",
+          "href": "https://developers.openai.com/codex/config-advanced"
+        },
+        {
+          "source": "DeepSeek Harness",
+          "title": "DeepSeek Harness: records kept from the model",
+          "note": "Session telemetry",
+          "href": "https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70496aa02986ca6a820c5d497e816b69d7e/docs/subsystems/session-telemetry.md"
+        }
+      ],
+      "referenceLabel": "Phase 16 · Outcomes and resource evidence"
+    },
+    {
       "id": "budget",
       "group": "evaluation",
       "title": "Shared Budget",

@@ -1857,6 +1857,117 @@ const trajectory = {
   ],
 };
 
+// Audit (agent/loop.py, agent/ext/evals.py). The run of the Outcomes lesson again: the write fails and the model
+// still answers "Saved." This time the figure follows what the run notes about itself as it goes: a line when a
+// request is sent, a line when a tool call ends. The lines say what happened and carry none of the text. They are
+// kept with the run, so the evaluation copies them before the run is gone, and the copy is what explains the
+// failed check afterwards.
+// The run stands on the left, small; the audit and the evaluation's copy of it stand on the right, one over the
+// other, so a copy travels straight down.
+const NOTED = { x: 753, from: 620, audit: [86, 118, 150], trial: [256, 288, 320], home: 75, wait: 238, far: 375,
+  request: 92, response: 124, call: 268, result: 300 };
+const noted = (about, what, tone = "", data = false) =>
+  `<div class="flow-line flow-record">${data ? `<code>${about}</code>` : `<span>${about}</span>`}<b${
+    tone ? ` data-tone="${tone}"` : ""}>${what}</b></div>`;
+const NOTES = [["Request 1", "sent · its tokens counted"], ["write q3.md", "ran · failed", "bad", true],
+  ["Request 2", "sent · its tokens counted"]];
+const NOTE = NOTES.map((_, i) => i);
+const note = (i) => ({ [`note${i}`]: { at: [NOTED.x, NOTED.audit[i]], show: true, is: "is-new" } });
+const settle = (i) => ({ [`note${i}`]: { is: "" } });
+const RUN = ["loop", "model", "tools", "run"];
+const audit = {
+  title: "What a Run Notes About Itself",
+  timeline: true,
+  wires: true,
+  frameMs: 1400,
+  size: [1040, 392],
+  metrics: [
+    { id: "answer", label: "The answer says" },
+    { id: "audit", label: "The audit says" },
+    { id: "left", label: "Left after the run" },
+  ],
+  parts: [
+    { id: "loop", label: "Loop", box: [20, 76, 110, 240], as: "loop" },
+    { id: "model", label: "Model Client", box: [300, 76, 150, 64], as: "client" },
+    { id: "tools", label: "Tools", box: [300, 252, 150, 64], as: "tools" },
+    { id: "audit", label: "Audit", box: [486, 36, 534, 150], top: true },
+    { id: "kept", label: "Evaluation", box: [486, 206, 534, 150], top: true, outside: true },
+  ],
+  focus: [],
+  gates: [],
+  lanes: [
+    { id: "request", label: "request", y: NOTED.request, from: 130, to: 300, of: "run" },
+    { id: "response", label: "response", y: NOTED.response, from: 300, to: 130, of: "run" },
+    { id: "call", label: "tool call", y: NOTED.call, from: 130, to: 300, of: "run" },
+    { id: "result", label: "result", y: NOTED.result, from: 300, to: 130, of: "run" },
+  ],
+  things: {
+    first: `<span class="flow-pill is-there">request 1</span>`,
+    second: `<span class="flow-pill is-there">request 2</span>`,
+    write: `<span class="flow-pill">write q3.md</span>`,
+    error: `<span class="flow-pill is-file">read-only</span>`,
+    said: `<span class="flow-pill">“Saved.”</span>`,
+    ...Object.fromEntries(NOTES.flatMap(([about, what, tone, data], i) =>
+      [[`note${i}`, noted(about, what, tone, data)], [`kept${i}`, noted(about, what, tone, data)]])),
+    none: `<span class="flow-idle">Nothing noted yet</span>`,
+    unkept: `<span class="flow-idle">Nothing kept yet</span>`,
+    gone: `<span class="flow-idle">Gone with the run</span>`,
+    verdict: `<span class="flow-pill is-there">${MARK.stop}check failed</span>`,
+  },
+  stages: [
+    {
+      name: "Note each step",
+      changed: [["+", "Audit: a line for each request sent and each tool call that ends"]],
+      frames: [
+        { caption: "The user wants a Q3 report saved.",
+          ...startHidden({ first: [NOTED.home, NOTED.request], second: [NOTED.home, NOTED.request],
+            write: [NOTED.far, NOTED.response], error: [NOTED.far, NOTED.result], said: [NOTED.far, NOTED.response],
+            gone: [NOTED.x, 118], verdict: [948, 224] }),
+          ...Object.fromEntries(NOTE.flatMap((i) => [[`note${i}`, { ...hidden(NOTED.from, NOTED.audit[i]), is: "" }],
+            [`kept${i}`, { ...hidden(NOTED.x, NOTED.audit[i]), is: "" }]])),
+          none: { at: [NOTED.x, 118], show: true }, unkept: { at: [NOTED.x, 288], show: true } },
+        { caption: "Loop sends the first request.", first: { at: [NOTED.wait, NOTED.request], show: true }, active: ["request"] },
+        { caption: "The audit notes that a request was sent.", ...note(0), none: { show: false },
+          first: hidden(NOTED.far, NOTED.request), active: [] },
+        { caption: "The model asks for a write.", ...settle(0), write: { at: [NOTED.wait, NOTED.response], show: true },
+          active: ["response"] },
+        { caption: "Loop passes the call to Tools.", write: { at: [NOTED.wait, NOTED.call] }, active: ["call"] },
+        { caption: "The write fails: the folder is read-only.", write: hidden(NOTED.far, NOTED.call),
+          error: { at: [NOTED.wait, NOTED.result], show: true, is: "is-stopped" }, active: ["result"] },
+        { caption: "The audit notes that the call ran and failed.", ...note(1), error: hidden(NOTED.home, NOTED.result),
+          active: [] },
+        { caption: "Loop sends the second request.", ...settle(1), second: { at: [NOTED.wait, NOTED.request], show: true },
+          active: ["request"] },
+        { caption: "The audit notes this request too.", ...note(2), second: hidden(NOTED.far, NOTED.request), active: [] },
+        { caption: "The model still answers “Saved.”", ...settle(2), said: { at: [NOTED.wait, NOTED.response], show: true },
+          active: ["response"], metrics: { answer: "“Saved.”", audit: "the write ran and failed" } },
+      ],
+    },
+    {
+      name: "Keep the audit",
+      changed: [["+", "Evaluation: a copy of the audit"], ["−", "Audit: gone with the run"]],
+      frames: [
+        { caption: "The run ends with its answer.", said: hidden(NOTED.home, NOTED.response), active: [] },
+        { caption: "The evaluation that started the run copies its audit.", unkept: { show: false },
+          ...Object.fromEntries(NOTE.map((i) => [`kept${i}`, { at: [NOTED.x, NOTED.trial[i]], show: true, is: "is-new" }])) },
+        { caption: "The audit was kept with the run, and goes with it.", off: [...RUN, "audit"],
+          ...Object.fromEntries(NOTE.flatMap((i) => [[`note${i}`, { show: false }], [`kept${i}`, { is: "" }]])),
+          gone: { show: true }, metrics: { left: ["the evaluation’s copy", "ok"] } },
+      ],
+    },
+    {
+      name: "Explain the attempt",
+      off: [...RUN, "audit"],
+      changed: [["~", "Evaluation: its copy of the audit explains the failure"]],
+      frames: [
+        { caption: "The evaluation checks the folder and finds no report.", verdict: { show: true, is: "is-breach" } },
+        { caption: "The answer cannot say why. The copy of the audit can.", active: ["kept1"],
+          metrics: { audit: ["the write ran and failed", "bad"] } },
+      ],
+    },
+  ],
+};
+
 // Shared budget (agent/ext/budget.py, examples/29_shared_budget.py). One allowance in a ledger that neither
 // process holds. A request is reserved there, at its estimated input plus its output cap, before it is sent; the
 // reported usage settles it and frees the rest. Usage that never arrives leaves the request uncertain, and the
@@ -2573,7 +2684,7 @@ const checkpoints = {
 };
 
 const FLOWS = { hooks, safety, mcp, capabilities, sandbox, output, sessions, branches, compaction, retrieval,
-  memory: facts, skills, discovery, durable, approvals, coordination, trajectory, budget, tracing, workspace,
+  memory: facts, skills, discovery, durable, approvals, coordination, trajectory, audit, budget, tracing, workspace,
   testloop, commands, checkpoints };
 
 // The lanes of a scene, each with the x it starts and ends at. A lane given only `back` runs between the first two
