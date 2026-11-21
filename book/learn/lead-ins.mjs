@@ -66,6 +66,11 @@ const bars = (...rows) => {
   const scale = Math.max(...rows.map(([, segments]) => segments.reduce((sum, [, units]) => sum + units, 0)));
   return rows.map(([label, segments, options = {}]) => bar(label, segments, { ...options, scale })).join("");
 };
+// One pass over a set of tasks: a cell for each task, in the tasks' order, filled by whether its run passed. Passes
+// set one under another show which tasks pass every time and which change from pass to pass.
+const pass = (label, failed, tasks = 20) => [label, Array.from({ length: tasks }, (_, task) =>
+  [["", 100, failed.includes(task + 1) ? "fail" : "pass"], ["", 14, "gap"]]).flat().slice(0, -1),
+  { window: false, note: `${tasks - failed.length} of ${tasks}` }];
 // Folders and the files in them, one to a row, a step in for each level. A row is [depth, kind, name, tone].
 const ICON = {
   folder: "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z",
@@ -601,6 +606,26 @@ const LEAD = {
           [1, 1, part("session", "Fresh Session ×4")]],
         [{ from: [0, 0], to: [1, 0], there: "prompt, check" }, { from: [1, 0], to: [1, 1], there: "run", back: "outcome" },
           { from: [1, 0], to: [2, 0], there: "passes" }], { gap: 104 }),
+      },
+    ],
+    // Which tasks to give it, and how far a count over them can be trusted: a task one reply answers passes
+    // whatever the runtime does, and one pass over twenty tasks moves by two or three with nothing changed.
+    after: [
+      {
+        title: "A task worth running",
+        sub: "A worse agent should fail it",
+        text: "A task tells you something only if **an agent that got worse would fail it**. A question the model answers in one reply passes whatever the runtime does.",
+        figure: table(["", "Add two numbers", "Fix the failing test"],
+          ["Needs", "one reply", "files read, an edit, a test run, several requests"],
+          ["Checked by", "the text of the answer", "the tests, run in the workspace"],
+          ["Fails when", "the model cannot add", "a tool, the loop or the context breaks"]),
+      },
+      {
+        title: "How many runs",
+        sub: "A small difference can be chance",
+        text: "An agent does not pass the same tasks every time. Over 20 tasks, two or three more failures can be chance, so **run each task several times** before comparing versions.",
+        figure: bars(pass("One pass over 20 tasks", [4, 11, 17]), pass("The same agent again", [2, 4, 9, 13, 19]),
+          pass("And once more", [4, 15])) + legend(["pass", "passed"], ["fail", "failed"]),
       },
     ],
   },

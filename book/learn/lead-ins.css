@@ -35,6 +35,9 @@
 .sf-seg.is-needed { background: var(--actor-session-fill, var(--fig-store-line)); }
 .sf-seg.is-unrelated { background: color-mix(in srgb, var(--actor-session-fill, var(--fig-store-line)) 40%, var(--surface)); }
 .sf-seg.is-gap { box-shadow: none; }
+/* A run that passed its check, and one that failed it. */
+.sf-seg.is-pass { background: var(--ok); box-shadow: none; }
+.sf-seg.is-fail { background: var(--danger); box-shadow: none; }
 /* A picture about what a request holds, not about its limit, has no window behind it. */
 .sf-bar.is-open::before { content: none; }
 .sf-seg.is-window { border-radius: 2px; background: var(--sunken); box-shadow: none; }
