@@ -4,35 +4,35 @@ description: An engineering reference you can experiment with. Calm reading colu
 colors:
   paper: "#ffffff"
   surface: "#ffffff"
-  sunken: "#f4f5f7"
-  ink: "#14171c"
-  muted: "#4a5261"
-  faint: "#616b7a"
-  line: "#e3e6eb"
-  line-strong: "#c6ccd5"
-  wire: "#8a93a1"
-  boundary: "#3a4a66"
-  accent: "#1a4fc4"
-  accent-ink: "#123a94"
-  accent-pale: "#e8eefb"
+  sunken: "#f1f4f8"
+  ink: "#12171b"
+  muted: "#485461"
+  faint: "#5e6a78"
+  line: "#e0e5eb"
+  line-strong: "#c3ccd5"
+  wire: "#8794a1"
+  boundary: "#354d65"
+  accent: "#00669e"
+  accent-ink: "#004f7b"
+  accent-pale: "#dbeefe"
   on-accent: "#ffffff"
-  ok: "#11703c"
-  ok-pale: "#e3f3e9"
-  warn: "#8a5300"
-  warn-pale: "#fbf0da"
-  danger: "#b3261e"
-  danger-pale: "#fbe9e7"
-  series-1: "#8db4e8"
-  series-2: "#e3b26b"
-  series-3: "#9ccb8b"
-  held: "#0f766e"
-  actor-you: "#2c7a4b"
-  actor-model: "#1a4fc4"
-  actor-tool: "#9a5200"
-  actor-session: "#6a48bd"
-  actor-runtime: "#586273"
-  actor-error: "#b3261e"
-  hover: "rgb(20 23 28 / 0.06)"
+  ok: "#006a38"
+  ok-pale: "#ddf1e2"
+  warn: "#7e4a00"
+  warn-pale: "#fae8d7"
+  danger: "#91362e"
+  danger-pale: "#ffe4e0"
+  series-1: "#84beed"
+  series-2: "#d9af75"
+  series-3: "#9bc58d"
+  held: "#007068"
+  actor-you: "#00743e"
+  actor-model: "#00669e"
+  actor-tool: "#904c00"
+  actor-session: "#6450a0"
+  actor-runtime: "#546271"
+  actor-error: "#9b3f36"
+  hover: "rgb(18 23 27 / 0.06)"
   scrim: "rgb(0 0 0 / 0.5)"
   shadow: "rgb(0 0 0 / 0.2)"
 typography:
@@ -130,6 +130,25 @@ Each colour has one job, so a reader can learn the page's meaning once.
 | Code | `accent-ink`, `ok`, `warn`, `faint` | Inside code only: a key or keyword, a string, a number or literal, a comment. A keyword and a defined name are also semibold. |
 
 `hover` is a neutral wash in `tokens.css`, so a pointer over something never reads as selected.
+
+Every colour comes from one rule, so the two themes are one palette seen in two lights. A family has one hue in both
+themes: blue 243, green 154, amber 66, the tools' orange 58, red 28, violet 293, teal 186, and 250 for the neutrals
+(hue, lightness and chroma are OKLCH). A step has one lightness and one chroma for every family; where a hue cannot
+reach the chroma inside sRGB it takes the most it can.
+
+| Step | Tokens | Light | Dark |
+| --- | --- | --- | --- |
+| Strong | `accent`, `held`, an actor's colour | 0.49 / 0.125 | 0.74 / 0.118 |
+| State | `ok`, `warn`, `danger` | 0.46 / 0.125 | 0.79 / 0.118 |
+| Deep | `accent-ink` | 0.41 / 0.10 | 0.85 / 0.08 |
+| Fill | an actor's `-fill` | 0.84 / 0.072 | 0.73 / 0.092 |
+| Mark | `series-1`..`series-3` | 0.78 / 0.09 | 0.74 / 0.092 |
+| Pale | `accent-pale` and a state's `-pale` | 0.94 / 0.03 | 0.29 / 0.058 |
+
+A state is a step apart from an actor of its hue, so "passed" is not the green of a part the application provides.
+One exception: the dark theme's blue (`accent`, `actor-model`) has lightness 0.68, since it fills buttons and reads
+brighter than the other hues at theirs. The neutrals carry a little of hue 250 in both themes: the light theme's
+`sunken`, `line` and `line-strong` are faintly cool, and the dark theme's surfaces are no bluer than that.
 
 Code is coloured by one rule wherever the book shows it: a lesson's sketch, a film's code panel, and a request or
 response body. `highlight.mjs` marks it with the `syntax-*` classes; `styles.css` holds their colours once.
