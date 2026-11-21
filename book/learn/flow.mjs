@@ -364,7 +364,7 @@ const METER = [SAFE.run, 246];
 const SANDBOX_EXTRA = {
   build: command("sh build.sh"),
   meter: `<div class="flow-meter"><span>memory<em>limit</em></span><i><b></b></i></div>`,
-  killed: `<span class="flow-pill is-file">killed</span>`,
+  killed: `<span class="flow-pill is-file">out of memory</span>`,
 };
 const extraAtRest = { build: { ...hidden(SAFE.loop, SAFE.call), is: "" }, meter: { ...hidden(...METER), is: "", set: { used: "0%" } },
   killed: { ...hidden(SAFE.tool, SAFE.result), is: "is-stopped" } };
@@ -407,6 +407,7 @@ const sandbox = {
     {
       name: "Limit what it takes",
       hide: NO_WRITES,
+      off: ["project", "home"],
       changed: [["~", "Sandbox: a command that passes its memory limit is stopped"]],
       frames: [
         { caption: "Another command passes both gates and starts.", ...atRest(BOTH, SANDBOX_THINGS), ...extraAtRest,
@@ -1995,6 +1996,101 @@ const audit = {
   ],
 };
 
+// Time and cost (agent/ext/evals.py). Seven runs of one task, each with what an evaluation keeps of it: whether it
+// passed, how long it took and the tokens its responses reported. Three numbers are read from them in turn: how
+// many passed; the time of the middle run, since one slow run moves an average and not the middle; and the tokens
+// of every run, the failed ones too, shared among the passes. Every number the figure says is worked out here.
+const TOOK = [[38, 9800, true], [41, 10400, true], [35, 9100, true], [180, 31000, false, "out of requests"],
+  [44, 11000, true], [39, 9900, true], [52, 14000, false]].map(([seconds, tokens, passed, why], i) =>
+  ({ run: i + 1, seconds, tokens, passed, why }));
+const byTime = [...TOOK].sort((a, b) => a.seconds - b.seconds);
+const count = (n) => n.toLocaleString("en-US");
+export const runNumbers = {
+  runs: TOOK.length, passed: TOOK.filter((run) => run.passed).length,
+  middle: byTime[(TOOK.length - 1) / 2].seconds, slowest: byTime.at(-1).seconds,
+  mean: Math.round(TOOK.reduce((sum, run) => sum + run.seconds, 0) / TOOK.length),
+  tokens: TOOK.reduce((sum, run) => sum + run.tokens, 0),
+};
+runNumbers.perPass = Math.round(runNumbers.tokens / runNumbers.passed);
+runNumbers.perRun = Math.round(runNumbers.tokens / runNumbers.runs);
+// A run is a row: its number, how it ended, a bar as long as its time on one scale for all, and its tokens.
+const TIME_SCALE = 300 / runNumbers.slowest;
+const TALLY = { x: 520, head: 32, rows: TOOK.map((_, i) => 66 + i * 34), total: 312, note: 836, share: 800 };
+const runRow = ({ run, seconds, tokens, passed, why }) => `<div class="flow-line flow-run">
+  <span class="run-name">Run ${run}</span>
+  <span class="run-end" data-passed="${passed}">${passed ? MARK.done : MARK.stop}${passed ? "passed" : `failed${why ? ` · ${why}` : ""}`}</span>
+  <span class="run-time"><i style="width:${Math.round(seconds * TIME_SCALE)}px"></i>${seconds} s</span>
+  <span class="run-tokens">${count(tokens)}</span></div>`;
+const runKeys = TOOK.map(({ run }) => `run${run}`);
+const everyRun = (change) => Object.fromEntries(runKeys.map((key) => [key, change]));
+const ordered = (runs, is) => Object.fromEntries(runs.map(({ run }, row) => [`run${run}`, { at: [TALLY.x, TALLY.rows[row]], is }]));
+const middleRun = `run${byTime[(TOOK.length - 1) / 2].run}`, slowRun = `run${byTime.at(-1).run}`;
+const metrics = {
+  title: "What Seven Runs Took",
+  timeline: true,
+  frameMs: 1700,
+  size: [1040, 340],
+  metrics: [
+    { id: "passed", label: "Passed" },
+    { id: "time", label: "Time of a run" },
+    { id: "cost", label: "Cost of a pass" },
+  ],
+  parts: [{ id: "sheet", label: "", box: [20, 8, 1000, 324], bare: true }],
+  focus: [],
+  gates: [],
+  lanes: [],
+  things: {
+    head: `<div class="flow-line flow-run is-head"><span class="run-name">Run</span><span class="run-end">Ended</span>
+      <span class="run-time">Time</span><span class="run-tokens">Tokens</span></div>`,
+    ...Object.fromEntries(TOOK.map((run) => [`run${run.run}`, runRow(run)])),
+    middle: `<span class="flow-pill is-pointer">the middle run</span>`,
+    slow: `<span class="flow-pill is-there">the slowest</span>`,
+    total: `<div class="flow-line flow-run is-total"><span class="run-name">All ${TOOK.length}</span>
+      <span class="run-end"></span><span class="run-time"></span><span class="run-tokens">${count(runNumbers.tokens)}</span></div>`,
+    share: `<span class="flow-pill is-pointer">shared among ${runNumbers.passed} passes: ${count(runNumbers.perPass)} each</span>`,
+  },
+  stages: [
+    {
+      name: "Count the passes",
+      changed: [["+", "Passed: the runs whose check passed, out of all the runs"]],
+      frames: [
+        { caption: `${TOOK.length === 7 ? "Seven" : TOOK.length} runs of one task have ended.`,
+          head: { at: [TALLY.x, TALLY.head], show: true, is: "" },
+          ...Object.fromEntries(TOOK.map(({ run }, row) => [`run${run}`, { at: [TALLY.x, TALLY.rows[row]], show: true, is: "" }])),
+          middle: hidden(TALLY.note, TALLY.rows[3]), slow: hidden(TALLY.note, TALLY.rows[6]),
+          total: { ...hidden(TALLY.x, TALLY.total), is: "" }, share: hidden(TALLY.share, TALLY.total) },
+        { caption: `${runNumbers.passed === 5 ? "Five" : runNumbers.passed} passed their check, and two failed.`,
+          ...everyRun({ is: "is-ended" }), metrics: { passed: `${runNumbers.passed} of ${runNumbers.runs}` } },
+        { caption: "One failure used every request it was allowed.", active: [slowRun] },
+      ],
+    },
+    {
+      name: "Find the usual time",
+      changed: [["+", "Time of a run: the middle run’s, with the slowest beside it"]],
+      frames: [
+        { caption: "Each run took a different time.", ...everyRun({ is: "is-ended is-timed" }), active: [] },
+        { caption: "Put the runs in order of time.", ...ordered(byTime, "is-ended is-timed") },
+        { caption: `The middle run took ${runNumbers.middle} s: half the runs were quicker.`, middle: { show: true }, active: [middleRun],
+          metrics: { time: `${runNumbers.middle} s in the middle` } },
+        { caption: `An average would say ${runNumbers.mean} s, pulled up by one slow run.`, slow: { show: true }, active: [slowRun],
+          metrics: { time: `${runNumbers.middle} s in the middle · ${runNumbers.slowest} s at most` } },
+      ],
+    },
+    {
+      name: "Price a pass",
+      changed: [["+", "Cost of a pass: the tokens of every run, shared among the passes"]],
+      frames: [
+        { caption: "Every run spent tokens, the failed ones too.", ...everyRun({ is: "is-ended is-priced" }), middle: { show: false },
+          slow: { show: false }, active: [] },
+        { caption: `Together the seven runs spent ${count(runNumbers.tokens)} tokens.`, total: { show: true, is: "is-new" } },
+        { caption: `Shared among the five passes, a pass costs ${count(runNumbers.perPass)} tokens.`, total: { is: "" },
+          share: { show: true }, metrics: { cost: `${count(runNumbers.perPass)} tokens` } },
+        { caption: `Shared among all seven runs it would look cheaper: ${count(runNumbers.perRun)}.` },
+      ],
+    },
+  ],
+};
+
 // Shared budget (agent/ext/budget.py, examples/29_shared_budget.py). One allowance in a ledger that neither
 // process holds. A request is reserved there, at its estimated input plus its output cap, before it is sent; the
 // reported usage settles it and frees the rest. Usage that never arrives leaves the request uncertain, and the
@@ -2711,7 +2807,7 @@ const checkpoints = {
 };
 
 const FLOWS = { hooks, safety, mcp, capabilities, sandbox, output, sessions, branches, compaction, retrieval,
-  memory: facts, skills, discovery, durable, approvals, coordination, trajectory, audit, budget, tracing, workspace,
+  memory: facts, skills, discovery, durable, approvals, coordination, trajectory, audit, metrics, budget, tracing, workspace,
   testloop, commands, checkpoints };
 
 // The lanes of a scene, each with the x it starts and ends at. A lane given only `back` runs between the first two

@@ -16,7 +16,7 @@ two kinds of lesson:
 - **Core lessons:** 20 lessons (one introduction and 19 questions), about 140 minutes of estimated activity.
   They are enough to understand an agent with a stored session, a managed context, extensions,
   controlled effects, delegated work, verified plans, changes tested in a workspace and outcome checks.
-- **Optional deep dives:** 16 lessons, marked with an asterisk, on
+- **Optional deep dives:** 17 lessons, marked with an asterisk, on
   streaming, structured output, branches, memory, tool search, tool programs, async tools, coordination,
   recovery, commands, checkpoints, a shared token budget and tracing. A reader may skip any of them.
 
@@ -111,8 +111,9 @@ owning guide.
 | 28. Evaluation | Core | [Phase 5 · Evaluation](phase5-evaluation.md) |
 | 29. Outcomes | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
 | 30. Audit | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
-| 31. Shared Budget | Deep dive | [API reference · Shared model budget](reference/shared-budget.md) |
-| 32. Tracing | Deep dive | [API reference · Cross-process traces](reference/tracing.md) |
+| 31. Time & Cost | Deep dive | [Phase 5 · Evaluation](phase5-evaluation.md) |
+| 32. Shared Budget | Deep dive | [API reference · Shared model budget](reference/shared-budget.md) |
+| 33. Tracing | Deep dive | [API reference · Cross-process traces](reference/tracing.md) |
 
 Use the guides and `docs/reference/` to look up APIs, boundaries and the real Python
 source. Use [the local setup](../book/README.md) to build and open the interactive course.

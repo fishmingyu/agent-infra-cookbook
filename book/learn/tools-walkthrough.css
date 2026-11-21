@@ -442,6 +442,27 @@
 .flow-record b { font-weight: 400; }
 .flow-record b[data-tone="bad"] { color: var(--danger); }
 .flow[data-flow="audit"] .flow-idle { font-size: var(--text-sm); }
+/* A run as a row of a sheet: its number, how it ended, its time as a bar on one scale for every row, its tokens.
+   A column is quiet until the stage that reads it. */
+.flow-run {
+  --row-width: 940px; height: 30px; padding: 0 16px; gap: 0; font: 400 var(--text-sm) / 1.3 var(--sans);
+  transition: background-color 220ms ease-out;
+}
+.flow-run .run-name { flex: 0 0 96px; }
+.flow-run .run-end { flex: 0 0 250px; display: inline-flex; align-items: center; gap: 6px; }
+.flow-run .run-time { flex: 1 1 auto; display: inline-flex; align-items: center; gap: 10px; }
+.flow-run .run-time i { height: 10px; border-radius: 3px; background: var(--line-strong); transition: background-color 220ms ease-out; }
+.flow-run .run-tokens { flex: 0 0 96px; text-align: right; font-variant-numeric: tabular-nums; }
+.flow-run .run-end .flow-mark { display: none; margin-left: 0; }
+.flow[data-flow="metrics"] .flow-pill { font-family: var(--sans); }
+.is-ended .run-end .flow-mark { display: block; }
+.is-ended .run-end[data-passed="true"] { color: var(--ok); }
+.is-ended .run-end[data-passed="false"] { color: var(--danger); }
+.is-timed .run-time i { background: var(--accent); }
+.is-priced .run-tokens { font-weight: 600; }
+.flow-run.is-head { height: 24px; font: 600 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
+.flow-run.is-total { box-shadow: inset 0 1px var(--line-strong); font-weight: 600; }
+.flow-thing.is-active .flow-run { background: var(--accent-pale); }
 /* How much of a limit a running command has taken: a track as long as the limit, filled from its start. */
 .flow-meter { display: grid; gap: 4px; width: 108px; font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }
 .flow-meter span { display: flex; justify-content: space-between; }

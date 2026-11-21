@@ -594,6 +594,20 @@ const LEAD = {
       },
     ],
   },
+  // Time and cost are read from what each run already keeps, and both can get worse while the pass rate holds.
+  metrics: {
+    before: [
+      {
+        title: "What a run takes",
+        sub: "Time and tokens, beside how many passed",
+        text: "Counting passes says how often the agent is right. It does not say **how long** a run takes or **what a pass costs**, and both can get worse while the passes hold.",
+        figure: table(["", "Asks", "Read from"],
+          ["Passes", "how many runs passed their check", "how each run ended"],
+          ["Time", "how long a run usually takes, and at worst", "the clock, from a run’s start to its end"],
+          ["Cost", "what one pass costs", "the tokens each response reports"]),
+      },
+    ],
+  },
   // An evaluation stands outside the runtime, at its interface: it gives a task to fresh runs and counts the
   // runs whose outcome passes the task's check.
   eval: {

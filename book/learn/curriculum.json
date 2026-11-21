@@ -4173,6 +4173,54 @@
       "referenceLabel": "Phase 16 · Outcomes and resource evidence"
     },
     {
+      "id": "metrics",
+      "group": "evaluation",
+      "title": "Time & Cost",
+      "short": "Time & Cost",
+      "path": "deep-dive",
+      "minutes": 5,
+      "prerequisites": [
+        "eval"
+      ],
+      "summary": "Measure **how long** a run takes and **what a pass costs**",
+      "takeaway": "Beside the passes, report the **middle** run’s time with the slowest, and the tokens of **every** run shared among the passes. An average hides one slow run, and a cost per run hides the failures.",
+      "concepts": [
+        {
+          "title": "Unknown stays unknown",
+          "text": "A response that reports no usage leaves the cost unknown. It is not counted as zero."
+        },
+        {
+          "title": "Same task, same limits",
+          "text": "Times and costs compare only between runs of one task under the same limits."
+        }
+      ],
+      "doc": "docs/phase5-evaluation.md",
+      "example": "uv run python -m examples.09_eval --offline",
+      "source": "agent/ext/evals.py",
+      "project": "Report how long writing the report takes and what a pass costs, beside how often it passes.",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: counters for tokens and cost",
+          "note": "Monitoring",
+          "href": "https://code.claude.com/docs/en/monitoring-usage"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: counters and duration histograms",
+          "note": "Advanced configuration",
+          "href": "https://developers.openai.com/codex/config-advanced"
+        },
+        {
+          "source": "Claude Agent SDK",
+          "title": "Claude Agent SDK: cost and usage per run",
+          "note": "Track cost and usage",
+          "href": "https://code.claude.com/docs/en/agent-sdk/cost-tracking"
+        }
+      ],
+      "referenceLabel": "Phase 5 · Evaluation"
+    },
+    {
       "id": "budget",
       "group": "evaluation",
       "title": "Shared Budget",
