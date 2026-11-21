@@ -43,7 +43,7 @@ class Trace(Hook):
         prefix = {'model': request.model, 'system': request.system, 'tools': request.tools.definitions()}
         digest = hashlib.sha256(json.dumps(prefix, sort_keys=True, ensure_ascii=True).encode()).hexdigest()
         request.run.audit.append({'kind': 'request_preparation', 'model': request.model,
-            'prefix_sha256': digest, 'tools': [t.name for t in request.tools],
+            'prefix_sha256': digest, 'tools': [t['function']['name'] for t in prefix['tools']],
             'estimated_input': estimate_tokens(request.chat_messages()) + estimate_tokens(prefix['tools'])})
         return request
 

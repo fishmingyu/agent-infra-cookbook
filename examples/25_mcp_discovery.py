@@ -1,7 +1,8 @@
-"""Offline: keep one of 100 MCP schemas resident and discover a rare tool before calling it.
+"""Offline: keep one of 100 MCP schemas resident, find a rare tool and call it through call_tool.
 
-The local server generates demonstration tools; scripted replies test request contents, not model quality
-or provider cache hits. The same Catalog accepts ordinary Python tools.
+Every request offers the same tools, so a found schema never changes the list. The local server generates
+demonstration tools; scripted replies test request contents, not model quality or provider cache hits. The same
+Catalog accepts ordinary Python tools.
 """
 
 from dataclasses import replace
@@ -27,7 +28,7 @@ with McpServers([StdioServer('example', sys.executable, [str(server), '--many-to
     catalog = Catalog(servers.tools, always=['mcp__example__word_count'], limit=1)
     requests = []
     script = sequence_chat([[('find_tools', {'query': 'shout 97'})],
-                            [('mcp__example__shout_97', {'text': 'done'})], 'DONE'])
+                            [('call_tool', {'name': 'mcp__example__shout_97', 'arguments': {'text': 'done'}})], 'DONE'])
     def chat(**kwargs):
         requests.append([tool['function']['name'] for tool in kwargs.get('tools', [])])
         return script(**kwargs)
@@ -37,7 +38,7 @@ with McpServers([StdioServer('example', sys.executable, [str(server), '--many-to
     print('MCP catalog:', len(servers.tools()))
     print('Schemas per request:', [len(names) for names in requests])
     print('First request:', ', '.join(requests[0]))
-    print('Rare schema loaded:', 'mcp__example__shout_97' in requests[1])
+    print('Rare schema offered:', any('mcp__example__shout_97' in names for names in requests))
     print('Backend reply:', [m['content'] for m in result.messages if m['role'] == 'tool'][-1])
     print('Answer:', result.content)
-    print('Cache hits: not measured; this adapter changes the request tools array.')
+    print('Same tools in every request:', all(names == requests[0] for names in requests))

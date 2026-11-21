@@ -152,6 +152,7 @@ class Extension:
     def transform(self, messages, view): return messages
     def check(self, request, view): return None
     def allow_call(self, call, view): return None
+    def registry(self, tools, view): return tools
     def observe(self, event): return None
     def initial_state(self): return {}
 
@@ -208,6 +209,9 @@ class ExtensionPipeline:
             if permitted is not None:
                 self.allowed = set(permitted) if self.allowed is None else self.allowed & set(permitted)
         tools = request.tools.with_tools(additions) if additions else request.tools
+        # An extension may also wrap the registry, as tool search does to offer some tools and reach others.
+        for extension in self.extensions:
+            tools = extension.registry(tools, self.view(extension, request))
         system = self.system(request.system)
         return self.restrict(replace(request, system=system, tools=tools))
 
@@ -330,6 +334,15 @@ class ToolCheckpoint(Protocol):
     def record(self, call: dict, message: dict) -> None: ...
 
 
+def _offered(tools: ToolRegistry, calls: list[dict]) -> list[dict]:
+    """The definitions a batch was offered: those the request showed, and those of the tools its calls resolve to,
+    which a registry can hold without showing, as tool search does."""
+    shown = tools.definitions()
+    names = {tool["function"]["name"] for tool in shown}
+    reached = {tools.resolve(call)["function"]["name"] for call in calls} - names
+    return [*shown, *(tool.definition() for tool in tools if tool.name in reached)]
+
+
 class Loop:
     """The settings of a run: model, tools, budget, and the hooks a runtime plugs in.
 
@@ -425,7 +438,7 @@ class Loop:
                 request = self.prepare_request(run, model_messages(run.messages), recovery=True)
                 offered = {tool["function"]["name"]: tool for tool in pending["tools"]}
                 names = []
-                for tool in request.tools.definitions():
+                for tool in _offered(request.tools, pending["message"]["tool_calls"]):
                     name = tool["function"]["name"]
                     if name in offered:
                         if json.loads(json.dumps(tool)) != offered[name]:  # as stored: a tuple reads back a list
@@ -504,7 +517,7 @@ class Loop:
                 if turn == self.max_turns:
                     raise MaxTurnsExceeded(self.max_turns, pending_calls=calls)
                 if self.checkpoint is not None:
-                    self.checkpoint.begin(response.message, request.tools.definitions())
+                    self.checkpoint.begin(response.message, _offered(request.tools, calls))
                 for call in calls:
                     yield {"type": "tool_call", "call": call}
                 batch = self._execute(run, response.message, calls, request)  # no yield until it is recorded
@@ -629,7 +642,12 @@ class Loop:
         return batch
 
     def _call(self, call: dict, request: Request) -> dict:
-        """Run one call with the tools the request offered, as the hooks allow, and return its message."""
+        """Run one call with the tools the request offered, as the hooks allow, and return its message.
+
+        The registry may resolve the call to another with the same id, as call_tool resolves to the tool it names:
+        checks, approval, after_tool hooks and the audit then see that call. The conversation and a checkpoint
+        keep the call the model made."""
+        target = request.tools.resolve(call)
         def guard(name: str, arguments: dict) -> str | None:
             try:
                 extension_reason = self.pipeline.allow_call(name, arguments, request)
@@ -645,22 +663,25 @@ class Loop:
             self._stage = None
             return reason
         previous_state = deepcopy(self.pipeline.pending)
+        ask = self._ask if self.approve is not None else None
         token = _guard.set((threading.current_thread(), guard) if self.hooks or self.pipeline.extensions else None)
         try:
-            execution = request.tools.perform(call, self._ask if self.approve is not None else None, self.cancel,
+            execution = request.tools.perform(target, ask, self.cancel,
                                               check=check if self.hooks or self.pipeline.extensions else None,
                                               context=self.context)
         finally:
             _guard.reset(token)
         if execution.failed is not False:
             self.pipeline.pending = previous_state
-        recorded = {"kind": "tool_execution", "call_id": call["id"], "tool": call["function"]["name"],
+        recorded = {"kind": "tool_execution", "call_id": call["id"], "tool": target["function"]["name"],
                     "failed": execution.failed, "ran": execution.ran}
+        if target is not call:
+            recorded["through"] = call["function"]["name"]
         request.run.audit.append(recorded)
         message = execution.message
         for hook in [*self.hooks, *(e for e in self.pipeline.extensions if hasattr(e, "after_tool"))]:
             try:
-                message = hook.after_tool(call, message, request)
+                message = hook.after_tool(target, message, request)
             except Exception as error:  # nor does a rewrite that fails, such as a mask for secrets
                 recorded["filter_failed"] = True
                 message = {"role": "tool", "tool_call_id": call["id"], "content": json.dumps({"error": {

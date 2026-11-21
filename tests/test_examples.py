@@ -329,7 +329,8 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
 
 
 @pytest.mark.parametrize('module, expected', [
-    ('17_skills', 'initial: find_tools, read_skill\ndiscovered: search_events\ndelete offered: False\nanswer: Found the review.\n'),
+    ('17_skills', 'offered: find_tools, read_skill, call_tool\nsame list in every request: True\n'
+                  'found and called: ["review at 10:00"]\ndelete offered: False\nanswer: Found the review.\n'),
     ('18_planning', 'verification history: failed, verified, verified\nrevisions: 1\nanswer: Both steps verified.\n'),
     ('19_retrieval', 'retrieved keys: project\nsource: README\nafter deletion: 0\n'),
     ('20_programmatic', 'model requests: 2\nintermediate leaked: False\nanswer: Approved total: 12.\n'),
@@ -347,10 +348,9 @@ def test_advanced_examples_execute_real_contracts_offline(monkeypatch, capsys, m
 def test_mcp_discovery_example_defers_a_large_catalog_and_executes_the_selected_handler(capsys):
     runpy.run_module('examples.25_mcp_discovery', run_name='__main__')
     assert capsys.readouterr().out == (
-        'MCP catalog: 100\nSchemas per request: [2, 3, 3]\n'
-        'First request: find_tools, mcp__example__word_count\nRare schema loaded: True\n'
-        'Backend reply: DONE\nAnswer: DONE\n'
-        'Cache hits: not measured; this adapter changes the request tools array.\n')
+        'MCP catalog: 100\nSchemas per request: [3, 3, 3]\n'
+        'First request: find_tools, mcp__example__word_count, call_tool\nRare schema offered: False\n'
+        'Backend reply: DONE\nAnswer: DONE\nSame tools in every request: True\n')
 
 
 def test_decision_example_normalizes_native_responses_and_abstains_before_the_specialist(capsys):
@@ -489,8 +489,8 @@ def test_request_pipeline_routes_discovers_and_restores_the_owned_state(capsys):
     from importlib import import_module
     import_module('examples.48_request_pipeline').main()
     assert capsys.readouterr().out == (
-        'models: small, large\noffered first: find_tools, read_skill\n'
-        'offered next: read_calendar, find_tools, read_skill\ndispatched trace records: 2\n'
+        'models: small, large\noffered: find_tools, call_tool, read_skill\n'
+        'same list after the search: True\ndispatched trace records: 2\n'
         'restored tools: read_calendar\nconfiguration reaches provider: False\nanswer: Monday at ten\n')
 
 

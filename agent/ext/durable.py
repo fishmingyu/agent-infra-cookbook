@@ -38,6 +38,30 @@ def _read(text: str):
     return json.loads(text, parse_constant=invalid)
 
 
+
+def _tool(call: dict) -> str:
+    """The tool a call runs: the one it names, or, for tool search's call_tool, the one call_tool names."""
+    name = call["function"]["name"]
+    try:
+        named = json.loads(call["function"]["arguments"])["name"] if name == "call_tool" else name
+    except (KeyError, TypeError, ValueError):
+        return name
+    return named if isinstance(named, str) else name
+
+
+def _same_call(recorded: dict, call: dict) -> bool:
+    """Whether `call` is the recorded call. A call the model made through tool search's call_tool is run and
+    approved as the call to the tool it names, with the same id and that tool's arguments; that call is it too."""
+    if recorded == call:
+        return True
+    try:
+        named = json.loads(recorded["function"]["arguments"])
+        return (recorded["function"]["name"] == "call_tool" and recorded["id"] == call["id"]
+                and named["name"] == call["function"]["name"]
+                and named.get("arguments", {}) == json.loads(call["function"]["arguments"]))
+    except (KeyError, TypeError, ValueError):
+        return False
+
 class DurableSession(Session, ToolCheckpoint):
     """One SQLite conversation and its tool journal; use a dedicated database with one process owner.
 
@@ -228,8 +252,8 @@ class DurableSession(Session, ToolCheckpoint):
                              (id, _json(message), _json(tools)))
             self._db.executemany("INSERT INTO durable_calls (batch_id, call_id, name, call, replay_safe) "
                                  "VALUES (?, ?, ?, ?, ?)",
-                                 [(id, c["id"], c["function"]["name"], _json(c),
-                                   int(c["function"]["name"] in self.replay_safe)) for c in message["tool_calls"]])
+                                 [(id, c["id"], _tool(c), _json(c), int(_tool(c) in self.replay_safe))
+                                  for c in message["tool_calls"]])
 
     def _call(self, call: dict):
         pending = self.pending()
@@ -237,7 +261,7 @@ class DurableSession(Session, ToolCheckpoint):
             raise ValueError("no tool batch is pending")
         row = self._db.execute("SELECT call, replay_safe, attempts, result FROM durable_calls "
                                "WHERE batch_id = ? AND call_id = ?", (pending["id"], call["id"])).fetchone()
-        if row is None or _read(row[0]) != call:
+        if row is None or not _same_call(_read(row[0]), call):
             raise ValueError("tool call does not match its durable intent")
         if row[1] not in (0, 1) or type(row[2]) is not int or row[2] < 0:
             raise ValueError("invalid durable replay policy or attempt count")
@@ -266,7 +290,7 @@ class DurableSession(Session, ToolCheckpoint):
         reason = None
         if attempts >= self.max_attempts:
             reason = "RestartLimit", "the attempt budget is exhausted; the external effect may have happened"
-        elif attempts and not (safe and call["function"]["name"] in self.replay_safe):
+        elif attempts and not (safe and _tool(call) in self.replay_safe):
             reason = "Interrupted", "an earlier attempt has no saved result; the external effect is unknown; inspect it"
         if reason is not None:
             result = {"role": "tool", "tool_call_id": call["id"], "content": _json({

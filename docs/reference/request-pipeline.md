@@ -60,6 +60,7 @@ Equal orders retain registration order. Override only the roles it needs:
 | --- | --- |
 | `prompt(view)` | Text to append as a named system section, or `None` |
 | `tools(view)` | Tools this extension owns |
+| `registry(tools, view)` | The registry the request runs with, given the one with every extension's tools added; return it, or one built on it that offers or resolves differently, never one that holds more |
 | `allowed_tools(view)` | Permitted names, or `None` for no additional restriction |
 | `transform(messages, view)` | A new list of conversation messages |
 | `check(request, view)` | `None` to send, a reason to stop, or an exception |

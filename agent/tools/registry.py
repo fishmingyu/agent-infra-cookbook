@@ -125,6 +125,13 @@ class ToolRegistry:
     def definitions(self) -> list[dict]:
         return [tool.definition() for tool in self._tools.values()]
 
+    def resolve(self, call: dict) -> dict:
+        """The call this registry runs for `call`, with the same id: the call itself here. A registry through which
+        the model reaches one tool by calling another, as tool search's call_tool, returns the call to that tool;
+        the loop then checks, approves, runs and records that call. Never raises: a call it cannot resolve is
+        returned as it is."""
+        return call
+
     def __iter__(self) -> Iterator[Tool]:
         return iter(self._tools.values())
 
@@ -242,6 +249,9 @@ class _RestrictedRegistry(ToolRegistry):
     def with_tools(self, tools):
         additions = list(tools)
         return self._source.with_tools(additions).only([*self._tools, *(tool.name for tool in additions)])
+
+    def resolve(self, call):
+        return self._source.resolve(call)
 
     def execute(self, call, approve=None, cancel=None, *, check=None, context=None, observe=None):
         try:

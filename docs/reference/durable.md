@@ -92,3 +92,6 @@ and figure geometry are checked with the other
 attempt commit atomically. Resolution is trusted host input; it is not a tool.
 Cancellation/publication retires requests, stale or changed calls cannot reuse
 approval, and rejection is enforced even if the current predicate is removed.
+A call made through tool search's `call_tool` is journaled as the model made it and
+approved as the call of the tool it names, with the same id; `replay_safe` and
+`tasks` use the name of that tool.

@@ -6,10 +6,15 @@ indented lines, and other fields are ignored. Relative indentation inside a lite
 not a general YAML parser. Skill reads stay under their configured directory and are bounded UTF-8 text.
 No script is executed and allowed-tools metadata never grants permission.
 
-Catalog.tools() includes all candidates and discovery tools; hook() narrows the current request's registry.
-Only successful find_tools receipts in this run's history activate candidates. State is derived per request,
-not shared across agents or scopes. An earlier policy hook can narrow tools further; discovery never adds
-one back. New conversations rediscover; a resumed conversation derives selection from its stored receipts.
+Catalog.tools() includes all candidates and discovery tools. hook(), or the catalog as an extension, keeps every
+request's offered definitions the same: the resident candidates, find_tools, call_tool and read_skill. Every
+candidate stays in the request's registry, so policy can still remove it, but a call reaches one only after a
+search found it. A search returns the definitions it finds; the model calls one through call_tool, which the
+registry resolves to the call to that tool with the same id, so the run's checks, hooks and audit see that tool.
+Only successful find_tools receipts in this run's history make a candidate callable.
+State is derived per request, not shared across agents or scopes. An earlier policy hook can narrow tools
+further; discovery never adds one back. New conversations rediscover; a resumed conversation derives what was
+found from its stored receipts.
 """
 
 from dataclasses import dataclass, replace
@@ -24,6 +29,7 @@ from agent.tools.registry import Tool, ToolRegistry, run_context
 NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 MAX_FILE = 100_000
 MAX_GROUP_LINE = 250  # characters of a group's line in the system prompt
+CONTROLS = frozenset({"find_tools", "call_tool", "read_skill"})
 
 
 def _header(path: Path) -> dict:
@@ -137,8 +143,10 @@ class Catalog:
     current policy removed. groups maps a group name to one line about the tools in it; the system prompt lists
     them so the model knows what it can search for, and lists no tool. A line is cut to its first line and 250
     characters. Unknown resident names, duplicate tools or reserved control names raise ValueError.
-    This adapter changes the Chat Completions tools array; it does not implement native defer_loading or
-    guarantee preservation of a provider's prompt cache.
+    The definitions a request offers stay the same from request to request, so a search does not change the start
+    of what a provider may cache; a found tool's definition arrives in the search result, and it is called through
+    call_tool. A found tool whose definition has changed since is not reached: the model must search again. This
+    needs no native defer_loading from the provider.
     """
 
     def __init__(self, tools: Iterable[Tool] | Callable[[], Iterable[Tool]] = (), skills: Iterable[Skill] = (), *,
@@ -166,8 +174,9 @@ class Catalog:
             parts.append("Available skills (read_skill loads instructions; permissions remain unchanged):\n" +
                          "\n".join(f"- {s.name}: {s.description}" for s in self.skills.values()))
         if self.groups:
+            lines = (f"- {name}: {about}" if about else f"- {name}" for name, about in self.groups.items())
             parts.append("More tools are not offered yet. find_tools searches them; these are their groups:\n" +
-                         "\n".join(f"- {name}: {about}" if about else f"- {name}" for name, about in self.groups.items()))
+                         "\n".join(lines))
         return "\n\n".join(parts) or None
 
     @property
@@ -178,13 +187,13 @@ class Catalog:
         """
         tools = list(self.source() if callable(self.source) else self.source)
         ToolRegistry(tools)
-        if {t.name for t in tools} & {"find_tools", "read_skill"}:
+        if {t.name for t in tools} & CONTROLS:
             raise ValueError("candidate names conflict with catalog controls")
         return tools
 
     def find(self, query: str) -> dict:
         """Rank candidate tools by the query's words in their names and descriptions. Returns {activated,
-        matches} for at most `limit` tools; the hook offers the activated ones from the next request on."""
+        matches} for at most `limit` tools, each match with its definition; call_tool runs the activated ones."""
         if not isinstance(query, str) or not query.strip() or len(query) > 1000:
             raise ValueError("query must contain 1–1000 characters")
         terms = set(re.findall(r"[\w]+", query.casefold().replace("_", " ")))
@@ -196,7 +205,8 @@ class Catalog:
                 ranked.append((-score, tool.name, tool))
         found = [tool for _, _, tool in sorted(ranked)[:self.limit]]
         return {"activated": [tool.name for tool in found],
-                "matches": [{"name": tool.name, "description": tool.description} for tool in found]}
+                "matches": [{"name": tool.name, "description": tool.description, "parameters": tool.parameters}
+                            for tool in found]}
 
     def read(self, name: str, path: str = "SKILL.md") -> dict:
         """Return {skill, path, text}: a file of the named skill, at most 100,000 bytes of UTF-8. Reading grants
@@ -206,8 +216,9 @@ class Catalog:
         return {"skill": name, "path": path, "text": self.skills[name].read(path)}
 
     def tools(self) -> list[Tool]:
-        """Every candidate tool, then find_tools and read_skill. Register them all; hook() offers a candidate only
-        once a successful find_tools result in this conversation activated it."""
+        """Every candidate tool, then find_tools and read_skill. Register them all; hook() adds call_tool, offers
+        only the resident candidates and lets a call reach another once a find_tools result in this conversation
+        found it."""
         return [*self.candidates, self.search_tool(),
                 Tool("read_skill", "Read a trusted skill's instructions or a resource; this grants no tool permission.",
                      {"type": "object", "properties": {"name": {"type": "string"}, "path": {"type": "string"}},
@@ -215,8 +226,8 @@ class Catalog:
 
     def search_tool(self) -> Tool:
         """The find_tools control alone, for catalogs without skills, such as an MCP tool catalog."""
-        return Tool("find_tools", "Search deferred tool names and descriptions before using them; "
-                    "matches become available on the next request. Search again if a needed tool is absent.",
+        return Tool("find_tools", "Search the names and descriptions of tools that are not offered. The result "
+                    "gives each match's definition; call one with call_tool. Search again if a needed tool is absent.",
                     {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}, self.find)
 
     def extension(self):
@@ -227,26 +238,111 @@ class Catalog:
             def prompt(self, view):
                 return catalog.listing()
             def tools(self, view):
-                active = set(view.state.get("active", ())) | catalog.always
                 def find(query):
                     receipt = catalog.find(query)
-                    run_context().request("skills.activate", receipt["activated"])
+                    run_context().request("skills.activate", receipt["matches"])
                     return receipt
                 controls = catalog.tools()[-2:]
-                return [*(t for t in catalog.candidates if t.name in active),
-                        replace(controls[0], function=find), controls[1]]
+                return [*catalog.candidates, replace(controls[0], function=find), _call_control(), controls[1]]
+            def registry(self, tools, view):
+                definitions = view.state.get("found", {})
+                found = {name: definitions.get(name) for name in view.state.get("active", ())}
+                hidden = {t.name for t in catalog.candidates} - catalog.always
+                return _Offered(tools, {t.name for t in tools} - hidden, found)
             def request(self, action, value, state):
+                names = {t.name for t in catalog.candidates}
                 if action != "skills.activate" or not isinstance(value, list) or any(
-                        not isinstance(name, str) or name not in {t.name for t in catalog.candidates}
-                        for name in value):
+                        not isinstance(match, dict) or match.get("name") not in names for match in value):
                     raise ValueError("invalid skill activation")
-                return {"active": sorted(set(state.get("active", [])) | set(value))}
+                return {"active": sorted(set(state.get("active", [])) | {match["name"] for match in value}),
+                        "found": {**state.get("found", {}), **{match["name"]: match for match in value}}}
         return Discovery()
 
     def hook(self) -> Hook:
-        """The request hook: hides candidates not yet activated and lists the skills and the tool groups in the
-        system prompt. Put it after policy hooks, as it only removes tools."""
+        """The request hook: adds call_tool when find_tools is offered, offers the definitions of the resident
+        candidates and the controls only, and lists the skills and the tool groups in the system prompt. Put it
+        after refresh and policy hooks: what they removed stays out of reach."""
         return _Discover(self)
+
+
+def _call_control() -> Tool:
+    """call_tool. The request's registry resolves a call to it into the call to the tool it names; the control
+    itself runs only when that tool cannot be reached, and says why."""
+    def call_tool(name: str, arguments: dict):
+        raise ValueError(f"{name} cannot be called: find it with find_tools first, and search again if it was "
+                         "found before, since its definition may have changed")
+    return Tool("call_tool", "Call a tool that find_tools returned, by its name, with arguments that follow "
+                "the definition in the search result.",
+                {"type": "object", "properties": {"name": {"type": "string"}, "arguments": {"type": "object"}},
+                 "required": ["name", "arguments"]}, call_tool)
+
+
+def _as_found(tool: Tool) -> dict:
+    """A tool as a search result describes it, to compare with what a search returned earlier."""
+    return _plain({"name": tool.name, "description": tool.description, "parameters": tool.parameters})
+
+
+def _plain(value):
+    """JSON-like data as plain dicts and lists, as an extension's read-only state or a stored receipt reads back."""
+    if isinstance(value, Mapping):
+        return {key: _plain(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_plain(item) for item in value]
+    return value
+
+
+class _Offered(ToolRegistry):
+    """A request's registry under tool search. It holds every tool, so policy can still remove any, but offers only
+    the `shown` definitions. A call reaches a held tool that is shown, or that a search in this conversation found
+    and whose definition is still what the search returned (`found` maps a name to that, or to None when unknown,
+    which a search must then return again). While call_tool is offered, a call to it resolves to the call to the
+    tool it names, with the same id. Execution goes through the source
+    registry, so its execute() override and result limit hold."""
+
+    def __init__(self, source: ToolRegistry, shown: Iterable[str], found: Mapping[str, dict | None]):
+        super().__init__(list(source), max_result_bytes=source.max_result_bytes)
+        self._source, self._shown = source, frozenset(shown)
+        self._found = {name: None if found[name] is None else _plain(found[name]) for name in found}
+
+    def definitions(self) -> list[dict]:
+        return [tool.definition() for tool in self if tool.name in self._shown]
+
+    def only(self, names):
+        return _Offered(self._source.only(names), self._shown, self._found)
+
+    def with_tools(self, tools):
+        tools = list(tools)
+        return _Offered(self._source.with_tools(tools), self._shown | {t.name for t in tools}, self._found)
+
+    def _reaches(self, name: str) -> bool:
+        if name not in self._tools:
+            return False
+        if name in self._shown:
+            return True
+        return self._found.get(name) == _as_found(self._tools[name])
+
+    def resolve(self, call: dict) -> dict:
+        try:
+            if call["function"]["name"] != "call_tool" or not self._reaches("call_tool"):
+                return call  # a policy that removed call_tool leaves the control's refusal, or unknown tool
+            arguments = json.loads(call["function"]["arguments"])
+            name, inner = arguments["name"], arguments.get("arguments", {})
+            if isinstance(inner, str):  # some models send the arguments as JSON text
+                inner = json.loads(inner)
+        except (KeyError, TypeError, ValueError):
+            return call
+        if not isinstance(name, str) or name in CONTROLS or not isinstance(inner, dict) or not self._reaches(name):
+            return call
+        return {"id": call["id"], "type": "function", "function": {"name": name, "arguments": json.dumps(inner)}}
+
+    def execute(self, call, approve=None, cancel=None, *, check=None, context=None, observe=None):
+        try:
+            name = call["function"]["name"]
+        except (KeyError, TypeError):
+            name = None
+        if isinstance(name, str) and name in self._tools and not self._reaches(name):
+            return ToolRegistry().execute(call, observe=observe)  # held but neither offered nor found: unknown
+        return self._source.execute(call, approve, cancel, check=check, context=context, observe=observe)
 
 
 class _Discover(Hook):
@@ -254,20 +350,26 @@ class _Discover(Hook):
         self.catalog = catalog
 
     def before_request(self, request: Request) -> Request:
-        calls, active = {}, set()
+        calls, found = {}, {}
         for message in request.messages:
             for call in message.get("tool_calls") or []:  # some providers send null with a final answer
                 calls[call["id"]] = call["function"]["name"]
             if message["role"] == "tool" and calls.get(message.get("tool_call_id")) == "find_tools":
                 try:
                     receipt = json.loads(message["content"])
-                    names = receipt.get("activated", [])
+                    names, matches = receipt.get("activated", []), receipt.get("matches", [])
                     if isinstance(names, list) and all(isinstance(n, str) for n in names):
-                        active.update(names)
+                        definitions = {m.get("name"): m for m in matches if isinstance(m, dict)}
+                        found.update({name: definitions.get(name) for name in names})
                 except (ValueError, TypeError, AttributeError):
                     pass
-        hidden = {t.name for t in self.catalog.candidates} - active - self.catalog.always
-        tools = request.tools.only(t.name for t in request.tools if t.name not in hidden)
+        if "call_tool" in {t.name for t in request.tools}:
+            raise ValueError("call_tool is reserved for tool search")
+        hidden = {t.name for t in self.catalog.candidates} - self.catalog.always
+        tools = request.tools
+        if "find_tools" in {t.name for t in tools}:  # a policy that removed the search removes calling its results
+            tools = tools.with_tools([_call_control()])
+        tools = _Offered(tools, {t.name for t in tools} - hidden, found)
         listing = self.catalog.listing()
         system = request.system + ("\n\n" + listing if listing else "")
         return replace(request, tools=tools, system=system.strip())

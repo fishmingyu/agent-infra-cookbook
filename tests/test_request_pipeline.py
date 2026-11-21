@@ -96,8 +96,10 @@ def test_catalog_activation_is_persisted_after_the_batch_and_outlives_compaction
         return response(calls=[call('find_tools', query='calendar')]) if len(sent) == 1 else response()
     agent = Agent(model='m', extensions=[catalog], client=ScriptedClient(chat), compact_at=None)
     result = agent.run('plan', session=session)
-    assert 'read_calendar' not in sent[0] and 'read_calendar' in sent[1]
-    assert result.extension_state['skills'] == {'active': ['read_calendar']}
+    # The list never changes; the search's result is what makes read_calendar callable through call_tool.
+    assert sent == [['find_tools', 'call_tool', 'read_skill']] * 2
+    assert result.extension_state['skills'] == {'active': ['read_calendar'], 'found': {'read_calendar': {
+        'name': 'read_calendar', 'description': 'Read calendar', 'parameters': {}}}}
     log = session.get_log()
     state_index = next(i for i, item in enumerate(log) if item['role'] == 'state' and item['value'].get('active'))
     assert log[state_index-1]['role'] == 'tool'
@@ -106,10 +108,16 @@ def test_catalog_activation_is_persisted_after_the_batch_and_outlives_compaction
     session.save(path)
     restored = JSONSession.load(path)
     models = []
-    Agent(model='unused', extensions=[catalog], client=ScriptedClient(
-        lambda model, tools, **kw: models.append((model, [t['function']['name'] for t in tools])) or response()),
-        compact_at=None).resume(restored)
-    assert models == [('m', ['read_calendar', 'find_tools', 'read_skill'])]
+    def resumed(model, tools, **kw):
+        models.append((model, [t['function']['name'] for t in tools]))
+        found = {'id': 'two', 'type': 'function', 'function': {'name': 'call_tool', 'arguments': json.dumps(
+            {'name': 'read_calendar', 'arguments': {}})}}
+        return response(calls=[found]) if len(models) == 1 else response()
+    after = Agent(model='unused', extensions=[catalog], client=ScriptedClient(resumed),
+                  compact_at=None).resume(restored)
+    # The receipt was compacted away, yet the owned state still lets call_tool run the tool found before.
+    assert models[0] == ('m', ['find_tools', 'call_tool', 'read_skill'])
+    assert [m['content'] for m in after.messages if m['role'] == 'tool'][-1] == 'Monday'
 
 
 def test_owned_changes_do_not_grant_ownership_to_a_nested_registry_tool():

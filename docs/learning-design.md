@@ -610,7 +610,7 @@ their limits where a result could otherwise be mistaken for evidence:
 - Schema context depends on loading policy for both ordinary functions and MCP
   tools. The MCP lab contrasts eager and deferred loading with synthetic schema
   counts/units. Native Anthropic inline references preserve their prefix; this
-  cookbook changes its Chat Completions tools array and measures no cache hits.
+  cookbook keeps its Chat Completions tools array fixed and measures no cache hits.
 - Memory facts in the lab stay in the tab and are separate from the runtime's
   JSON memory store. Progress and explanation notes use browser storage.
 

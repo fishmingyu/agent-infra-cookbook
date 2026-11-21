@@ -220,9 +220,9 @@ def test_live_mcp_discovery_keeps_new_tools_deferred_and_removes_disabled_matche
         def before_request(self, request):
             return replace(request, tools=servers.update(request.tools))
     seen, asked = [], []
+    added = ('call_tool', {'name': 'mcp__fake__added', 'arguments': {}})
     script = sequence_chat([[('mcp__fake__echo', {'text': 'start'})], [('find_tools', {'query': 'added'})],
-                            [('mcp__fake__added', {})], [('find_tools', {'query': 'echo'})],
-                            [('mcp__fake__added', {})], 'done'])
+                            [added], [('find_tools', {'query': 'echo'})], [added], 'done'])
     def chat(**kwargs):
         seen.append([t['function']['name'] for t in kwargs.get('tools', [])])
         if len(seen) == 1:
@@ -233,11 +233,12 @@ def test_live_mcp_discovery_keeps_new_tools_deferred_and_removes_disabled_matche
     run = Agent(model='offline', tools=[*servers.tools(), catalog.search_tool()], compact_at=None,
                 hooks=[Refresh(), catalog.hook()], client=ScriptedClient(chat)).run(
                     'Go', approve=lambda call: asked.append(call['function']['name']) or True)
-    assert all('mcp__fake__added' not in names for names in seen[:2])
-    assert 'mcp__fake__added' in seen[2] and 'mcp__fake__added' not in seen[4]
+    # The new tool is never offered: it is found, then called through call_tool, and asked for by its own name.
+    assert all('mcp__fake__added' not in names for names in seen) and all('call_tool' in names for names in seen)
     assert asked == ['mcp__fake__added']
     results = [m['content'] for m in run.messages if m['role'] == 'tool']
-    assert results[2] == 'called added' and 'unknown tool' in results[4]
+    # Once the server disables it, the registry no longer holds it, so call_tool cannot reach it.
+    assert results[2] == 'called added' and '"error"' in results[4] and 'mcp__fake__added' in results[4]
 
 
 def test_resources_are_listed_and_read(started):

@@ -49,11 +49,11 @@ A request hook only narrows the registry it receives. Removing a capability in a
 ```python
 catalog = Catalog(candidates, [Skill.load("skills/calendar")])
 agent = Agent(tools=catalog.tools(), hooks=[catalog.hook()])
-# find_tools selects a candidate for a later request.
+# find_tools returns a candidate's definition; call_tool runs it by name.
 # read_skill loads text separately; policy still applies.
 ```
 
-Catalog.tools() supplies discovery controls and configured candidates. Catalog.hook() derives activated names from successful, correlated tool results, then narrows the request registry. Skill.load(directory) reads metadata; read_skill(name, path) reads bounded UTF-8 text inside that skill root.
+Catalog.tools() supplies discovery controls and configured candidates. Catalog.hook() keeps the same tool list in every request and derives the found names from successful, correlated tool results; the model calls a found tool through `call_tool`, which runs it under its own name. Skill.load(directory) reads metadata; read_skill(name, path) reads bounded UTF-8 text inside that skill root.
 
 Read the [implementation](../agent/ext/skills.py) and
 [contract reference](reference/skills.md). The owning layer is `agent/ext/`;
