@@ -80,7 +80,7 @@
 .sf-part.c-data .part-mark { color: var(--fig-store); }
 .sf-part.c-reach .part-mark { color: var(--fig-tool); }
 .sf-part.c-yours .part-mark { color: var(--fig-you); }
-.sf-part.is-outside { background: var(--sunken); }
+.sf-part.is-outside { border-color: var(--fig-group-line); background: var(--sunken); }
 .sf-caption { margin: 0; font: 400 var(--text-sm) / 1.4 var(--sans); color: var(--muted); }
 .sf-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 .sf-columns.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; }
@@ -217,10 +217,10 @@
 /* The part a picture is about has its class's full colour and a deeper ground, as a part in use has in a flow
    figure, and a few words under it for what it does there. A part the picture does without is faded. */
 .sf-map > .sf-spot.is-idle { opacity: 0.4; }
-.sf-spot.is-on > .sf-part.c-runs { border-color: var(--fig-model); background: color-mix(in srgb, var(--fig-model) 18%, var(--surface)); }
-.sf-spot.is-on > .sf-part.c-data { border-color: var(--fig-store); background: color-mix(in srgb, var(--fig-store) 18%, var(--surface)); }
-.sf-spot.is-on > .sf-part.c-reach { border-color: var(--fig-tool); background: color-mix(in srgb, var(--fig-tool) 18%, var(--surface)); }
-.sf-spot.is-on > .sf-part.c-yours { border-color: var(--fig-you); background: color-mix(in srgb, var(--fig-you) 18%, var(--surface)); }
+.sf-spot.is-on > .sf-part.c-runs { border-color: var(--fig-model); background: var(--fig-model-active); }
+.sf-spot.is-on > .sf-part.c-data { border-color: var(--fig-store); background: var(--fig-store-active); }
+.sf-spot.is-on > .sf-part.c-reach { border-color: var(--fig-tool); background: var(--fig-tool-active); }
+.sf-spot.is-on > .sf-part.c-yours { border-color: var(--fig-you); background: var(--fig-you-active); }
 .sf-spot.is-on > .sf-part.is-outside { border-color: var(--ink); }
 .sf-spot > small { margin-top: 6px; text-align: center; white-space: nowrap; font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--ink); }
 .sf-map > small { position: absolute; white-space: nowrap; font: 400 var(--text-xs) / 1.2 var(--sans); color: var(--muted); }

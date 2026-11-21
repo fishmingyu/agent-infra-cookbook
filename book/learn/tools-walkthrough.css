@@ -123,7 +123,7 @@
 /* A part that holds others, such as a process: an outline with its name in the corner. A stage that draws it
    elsewhere leaves this one out. */
 .flow-part.is-frame {
-  place-items: start; padding: 8px 12px; border-style: dashed; background: transparent;
+  place-items: start; padding: 8px 12px; border-style: dashed; border-color: var(--fig-group-line); background: transparent;
   font: 600 var(--text-sm) / 1.2 var(--sans); color: var(--muted);
 }
 /* A process that has exited: its outline and name turn to the failure colour. What ran in it is faded by the
@@ -513,13 +513,13 @@
 .flow-part.is-store.c-data .flow-store-shape path { fill: var(--fig-store-pale); stroke: var(--fig-store-line); }
 .flow-part.is-record[class*="c-"] { border-color: var(--line-strong); background: var(--surface); }
 /* While a step uses a part, the part has its class's full colour for its outline and a deeper ground. */
-.flow-part.c-runs.is-active { border-color: var(--fig-model); background: color-mix(in srgb, var(--fig-model) 18%, var(--surface)); }
-.flow-part.c-data.is-active { border-color: var(--fig-store); background: color-mix(in srgb, var(--fig-store) 18%, var(--surface)); }
-.flow-part.c-reach.is-active { border-color: var(--fig-tool); background: color-mix(in srgb, var(--fig-tool) 18%, var(--surface)); }
-.flow-part.c-yours.is-active { border-color: var(--fig-you); background: color-mix(in srgb, var(--fig-you) 18%, var(--surface)); }
+.flow-part.c-runs.is-active { border-color: var(--fig-model); background: var(--fig-model-active); }
+.flow-part.c-data.is-active { border-color: var(--fig-store); background: var(--fig-store-active); }
+.flow-part.c-reach.is-active { border-color: var(--fig-tool); background: var(--fig-tool-active); }
+.flow-part.c-yours.is-active { border-color: var(--fig-you); background: var(--fig-you-active); }
 .flow-part.is-store.c-data.is-active { background: transparent; }
 .flow-part.is-store.c-data.is-active .flow-store-shape path {
-  stroke: var(--fig-store); fill: color-mix(in srgb, var(--fig-store) 18%, var(--surface));
+  stroke: var(--fig-store); fill: var(--fig-store-active);
 }
 .flow-part.is-record[class*="c-"].is-active { border-color: var(--line-strong); background: var(--surface); }
 .flow-part.is-node.is-outside.is-active { border-color: var(--ink); background: var(--sunken); color: var(--ink); }

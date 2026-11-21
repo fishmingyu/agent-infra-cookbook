@@ -27,15 +27,41 @@
   --fig-you: var(--actor-you);
   --fig-you-pale: color-mix(in srgb, var(--actor-you) 9%, var(--surface));
   --fig-you-line: color-mix(in srgb, var(--actor-you) 45%, var(--surface));
+  --fig-you-active: color-mix(in srgb, var(--actor-you) 18%, var(--surface));
   --fig-model: var(--actor-model);
   --fig-model-pale: color-mix(in srgb, var(--actor-model) 9%, var(--surface));
   --fig-model-line: color-mix(in srgb, var(--actor-model) 45%, var(--surface));
+  --fig-model-active: color-mix(in srgb, var(--actor-model) 18%, var(--surface));
   --fig-tool: var(--actor-tool);
   --fig-tool-pale: color-mix(in srgb, var(--actor-tool) 9%, var(--surface));
   --fig-tool-line: color-mix(in srgb, var(--actor-tool) 45%, var(--surface));
+  --fig-tool-active: color-mix(in srgb, var(--actor-tool) 18%, var(--surface));
   --fig-store: var(--actor-session);
   --fig-store-pale: color-mix(in srgb, var(--actor-session) 9%, var(--surface));
   --fig-store-line: color-mix(in srgb, var(--actor-session) 45%, var(--surface));
+  --fig-store-active: color-mix(in srgb, var(--actor-session) 18%, var(--surface));
+  /* The Loop on the home map, and the line round a group of parts: a process, the runtime, a part outside it. */
+  --fig-loop-pale: var(--accent-pale);
+  --fig-group-line: var(--line-strong);
+}
+/* On the dark surface a 9% tint is still near black, so a part's hue would show in its outline alone. The dark theme
+   mixes more of the colour into the fill and the outline. Blue takes less in its fill than violet, so the two stand
+   apart; its outline takes more, since the dark theme's blue is a step darker than the other hues. */
+:root[data-theme="dark"] {
+  --fig-you-pale: color-mix(in srgb, var(--actor-you) 20%, var(--surface));
+  --fig-you-line: color-mix(in srgb, var(--actor-you) 56%, var(--surface));
+  --fig-you-active: color-mix(in srgb, var(--actor-you) 28%, var(--surface));
+  --fig-model-pale: color-mix(in srgb, var(--actor-model) 16%, var(--surface));
+  --fig-model-line: color-mix(in srgb, var(--actor-model) 64%, var(--surface));
+  --fig-model-active: color-mix(in srgb, var(--actor-model) 28%, var(--surface));
+  --fig-tool-pale: color-mix(in srgb, var(--actor-tool) 20%, var(--surface));
+  --fig-tool-line: color-mix(in srgb, var(--actor-tool) 56%, var(--surface));
+  --fig-tool-active: color-mix(in srgb, var(--actor-tool) 28%, var(--surface));
+  --fig-store-pale: color-mix(in srgb, var(--actor-session) 22%, var(--surface));
+  --fig-store-line: color-mix(in srgb, var(--actor-session) 56%, var(--surface));
+  --fig-store-active: color-mix(in srgb, var(--actor-session) 28%, var(--surface));
+  --fig-loop-pale: color-mix(in srgb, var(--accent) 28%, var(--surface));
+  --fig-group-line: color-mix(in srgb, var(--wire) 75%, var(--surface));
 }
 .visual-scene {
   margin: 0 0 28px;

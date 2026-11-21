@@ -150,6 +150,12 @@ One exception: the dark theme's blue (`accent`, `actor-model`) has lightness 0.6
 brighter than the other hues at theirs. The neutrals carry a little of hue 250 in both themes: the light theme's
 `sunken`, `line` and `line-strong` are faintly cool, and the dark theme's surfaces are no bluer than that.
 
+A part in a figure takes its fill and outline by mixing its actor's colour into `surface` (`scenes.css`). The light
+theme mixes 9% for the fill and 45% for the outline. On the dark surface 9% is still near black, so the dark theme
+mixes 16% to 22% for the fill and 56% to 64% for the outline, each hue its own share so that blue and violet stand
+apart, and 28% where a part is in use (18% in light). The line round a group of parts, such as a process or the
+runtime, is `line-strong` in light and three parts `wire` to one part `surface` in dark, where `line-strong` is lost.
+
 Code is coloured by one rule wherever the book shows it: a lesson's sketch, a film's code panel, and a request or
 response body. `highlight.mjs` marks it with the `syntax-*` classes; `styles.css` holds their colours once.
 

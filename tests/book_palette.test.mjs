@@ -67,3 +67,19 @@ test("every colour used for text passes 4.5:1 where it stands", () => {
     }
   }
 });
+
+test("the dark theme mixes more of a part's colour into its fill and outline than the light theme", () => {
+  const scenes = read("scenes.css");
+  const at = scenes.indexOf(':root[data-theme="dark"]');
+  assert.ok(at > 0, "scenes.css has the dark theme's own mixes");
+  const mixes = (text, kind) => Object.fromEntries([...text.matchAll(new RegExp(`--fig-(you|model|tool|store)-${kind}: color-mix\\(in srgb, var\\(--[a-z-]+\\) (\\d+)%`, "g"))].map((m) => [m[1], Number(m[2])]));
+  for (const kind of ["pale", "line", "active"]) {
+    const [day, night] = [mixes(scenes.slice(0, at), kind), mixes(scenes.slice(at), kind)];
+    assert.deepEqual(Object.keys(night).sort(), ["model", "store", "tool", "you"], kind);
+    for (const part of Object.keys(night)) assert.ok(night[part] > day[part], `${part} ${kind}: ${day[part]}% in light, ${night[part]}% in dark`);
+  }
+  // A part in use reads its fill from the theme; a rule that mixed its own would be the light theme's in both.
+  for (const name of ["tools-walkthrough.css", "lead-ins.css"]) {
+    assert.ok(!/is-(active|on)[^{]*\{[^}]*color-mix\(in srgb, var\(--fig-(model|store|tool|you)\)/.test(read(name)), name);
+  }
+});
