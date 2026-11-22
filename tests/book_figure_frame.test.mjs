@@ -23,6 +23,19 @@ test("a step is one sentence: no figure lists what the step changed under it", (
   }
 });
 
+test("the step's sentence keeps its marked word semibold, and crowded stage names stand under their numbers", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../book/learn/tools-walkthrough.css", import.meta.url), "utf8");
+  // A wrapped explanation carries one focus (DESIGN.md); the sentence's marked word must not be set back to 400.
+  assert.match(css, /\.flow-step-said strong \{ font-weight: 600; \}/);
+  assert.ok(!/flow-step-said strong \{[^}]*font-weight: 400/.test(css));
+  assert.match(lessonDiagramMarkup("planning"), /class="flow-foot[\s\S]*?<strong>[^<]+<\/strong>/);
+  // Stacking is decided where the track is measured, and styled once.
+  const timeline = readFileSync(new URL("../book/learn/timeline.mjs", import.meta.url), "utf8");
+  assert.match(timeline, /classList\.toggle\("is-stacked", crowded\)/);
+  assert.match(css, /\.flow-checkpoints\.is-stacked button \{[^}]*flex-direction: column/);
+});
+
 test("a figure with a subtitle takes its title out of its card, as a heading with the subtitle beside it", () => {
   const flow = flowMarkup("approvals");
   assert.ok(flow.startsWith('<div class="figure-block"><div class="lead-heading figure-heading"><h2>'));

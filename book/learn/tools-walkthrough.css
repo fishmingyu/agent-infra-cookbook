@@ -164,8 +164,8 @@
 .flow-foot.is-ruled::before { content: ""; position: absolute; top: 0; left: 20px; right: 20px; border-top: 1px solid var(--line); }
 .flow-step-said { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .flow-step-said .flow-said-now { flex: 1; }
-/* The sentence is the size and weight of the figure's other words, a marked word included. */
-.walkthrough .flow-step-said strong { font-weight: 400; }
+/* The sentence is the size of the figure's other words; the one word it marks is semibold, its focus. */
+.walkthrough .flow-step-said strong { font-weight: 600; }
 /* A stage that shows a problem, and the stage that fixes it, say so after the sentence, which always starts on the
    row's left edge. */
 .flow-step-tag {
@@ -272,6 +272,13 @@
 .flow-checkpoints [aria-current="step"] { color: var(--accent-ink); }
 .flow-checkpoints button strong { color: inherit; }
 .flow-checkpoints [aria-current="step"] b { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+/* Where a name would reach the next stage's number, every name stands under its number instead, centred under its
+   mark and wrapping to a second line (timeline.mjs decides). */
+.flow-checkpoints.is-stacked { height: 64px; margin-top: 8px; }
+.flow-checkpoints.is-stacked button {
+  flex-direction: column; align-items: center; width: 84px; height: 60px; padding: 4px 2px; transform: translateX(-50%);
+}
+.flow-checkpoints.is-stacked strong { white-space: normal; text-align: center; }
 .flow-part.is-effect {
   place-items: start; padding: 9px 10px; border-color: var(--actor-tool); background: var(--surface);
   font: 600 var(--text-xs) / 1.2 var(--mono);

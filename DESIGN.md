@@ -177,7 +177,8 @@ panel says are labels, set in the sans; monospace is kept for code, message cont
 
 The same role has the same type in every figure. A part's name is `--text-sm` at 600, in a still picture as in a flow
 figure; the home map alone sets it larger. A played figure's title is `--text-body` at 600. The sentence that says
-what a step did is `--text-sm` in `ink` at 400, the size of the figure's other words. A line's name is `--text-xs`,
+what a step did is `--text-sm` in `ink` at 400, the size of the figure's other words, with the one word it marks at
+600, its focus. A line's name is `--text-xs`,
 and an active line is told by its colour, not its weight. A button is 600.
 A stepped figure's head holds its title alone, and the figure stands under it. A title says the example the figure
 plays ("Order 41 Waits for Kim’s Review Through a Restart"), not the mechanism's name. A line, stopping 20 short of
@@ -188,7 +189,8 @@ or stands still, the sentence says what changed, and no row repeats what the pic
 sentence only where the figure ends in bare text; elsewhere the stage ends at its lowest box and the sentence stands
 24 under it. A figure may take its title out
 of its card, as a section heading (`lg`) with one line beside it that says what it compares, 12 over the card. The
-stage a figure is in is named in the accent colour under its timeline, its number and name on one line under its mark. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
+stage a figure is in is named in the accent colour under its timeline, its number and name on one line under its mark;
+where a name would reach the next number, every name stands under its number. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
 back, play, next. A plain button is filled with `--sunken` and has no outline. No size is off the
 scale: the workbenches' smallest text is `--text-xs`, and an answer is set in the sans like the rest of the page.
 

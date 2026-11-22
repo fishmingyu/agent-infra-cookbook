@@ -67,7 +67,18 @@ export function mountTimelineGuides(root) {
   const svg = panel.querySelector(".flow-timeline-guides");
   const marks = [...panel.querySelectorAll("[data-time-mark]")];
   const numbers = [...panel.querySelectorAll("[data-tw-stage] > b")];
+  const track = panel.querySelector(".flow-checkpoints");
+  const stages = [...track.querySelectorAll("[data-tw-stage]")];
+  // A stage's number and name stand on one line while every name ends before the next number; where one would not,
+  // every name stands under its number.
+  function fit() {
+    track.classList.remove("is-stacked");
+    const crowded = stages.some((stage, index) => index > 0 &&
+      stages[index - 1].getBoundingClientRect().right + 4 > stage.getBoundingClientRect().left);
+    track.classList.toggle("is-stacked", crowded);
+  }
   function draw() {
+    fit();
     const bounds = panel.getBoundingClientRect();
     svg.setAttribute("viewBox", `0 0 ${bounds.width} ${bounds.height}`);
     marks.forEach((mark, index) => {
