@@ -185,4 +185,6 @@ test("the tool search figure offers the same tools throughout and calls what a s
     assert.deepEqual(run.at(-1).things[key].at, run[0].things[key].at, key);
   }
   assert.equal(run.at(-1).caption, "The other 96 tools were never sent.");
+  // The figure ends in the rows of its lists, so a line stands over the step's sentence.
+  assert.ok(flowMarkup("discovery").includes('class="flow-foot is-ruled"'));
 });

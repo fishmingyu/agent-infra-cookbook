@@ -1323,6 +1323,8 @@ const others = Object.fromEntries(HELD.filter((tool) => !FOUND.includes(tool))
   .map(([name]) => [name, { is: "is-faint" }]));
 const discovery = {
   title: "Cancel Thursday’s Review With One of a Hundred Tools",
+  // The figure ends in bare text, the rows of its lists, so a line stands over the step's sentence.
+  footRule: true,
   timeline: true,
   detail: true,
   frameMs: 1800,
@@ -2737,7 +2739,7 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
       ${Object.entries(scene.things).map(([key, body]) =>
         `<div class="flow-thing" aria-hidden="true" data-thing="${key}">${body}</div>`).join("")}
     </div></div>
-    <div class="flow-foot"><div class="flow-step-said">${current}${tag}</div></div>
+    <div class="flow-foot${scene.footRule ? " is-ruled" : ""}"><div class="flow-step-said">${current}${tag}</div></div>
     ${scene.timeline ? timelineMarkup(plan, at) : `<footer class="tw-controls flow-place-controls">${placeControls()}</footer>`}
   </section>`;
   return scene.subtitle ? `<div class="figure-block"><div class="lead-heading figure-heading"><h2>${escape(scene.title)}</h2><p>${
