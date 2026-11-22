@@ -1004,6 +1004,8 @@ const best = (change) => Object.fromEntries(BEST.map((index, rank) => [`c${rank 
 const emptyNote = (text) => `<div class="flow-piece is-note">${text}</div>`;
 const retrieval = {
   title: "Search First, Then Send",
+  // The first thing under the title is bare text, so a line stands under it.
+  headRule: true,
   timeline: true,
   detail: true,
   frameMs: 1800,
@@ -2695,7 +2697,9 @@ const placeControls = () => `<div class="flow-transport">
 export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undefined } = {}) {
   const scene = layout ? sessionLayout(FLOWS[id], layout) : FLOWS[id];
   const viewId = layout ? `${id}-${layout}` : id;
-  const [width, height] = scene.size;
+  // The stage ends at its lowest box, so the sentence under the figure stands as far under it in every figure.
+  const [width, size] = scene.size;
+  const height = Math.min(size, Math.max(...scene.parts.concat(scene.focus ?? []).map(({ box: [, y, , h] }) => y + h)));
   const at = saved[id] || 0;
   const lanes = lanesOf(scene);
   const plan = flowTimeline(id);
@@ -2723,17 +2727,17 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
     ? `<span class="flow-step-tag" data-flow-tag data-tag="${opening.tag}"><span data-flow-tag-word>${
       TAGS[opening.tag || "problem"]}</span>${Object.values(TAGS).map((word) => `<span aria-hidden="true">${word}</span>`).join("")}</span>` : "";
   // The line that says what is happening, read out as it changes, over every line the figure says, laid unseen in
-  // one cell so the heading is as tall as the longest and keeps its height from step to step.
+  // one cell so the foot is as tall as the longest and keeps its height from step to step.
   const captions = [...new Set(everyState(scene).map((state) => state.caption))];
   const current = `<div class="flow-said-now"><p data-flow-caption aria-live="polite"></p>${
     captions.map((caption) => `<p aria-hidden="true">${escape(caption)}</p>`).join("")}</div>`;
-  return `<section class="walkthrough flow${scene.timeline ? " has-data-flow" : ""}${scene.detail ? " has-detail" : ""}" data-flow="${id}"
+  // A figure with a `subtitle` stands under a heading of its own, outside the card; the card holds the figure alone.
+  const figure = `<section class="walkthrough flow${scene.timeline ? " has-data-flow" : ""}${scene.detail ? " has-detail" : ""}${
+    scene.subtitle ? " has-outside-title" : ""}" data-flow="${id}"
     ${layout ? `data-layout="${escape(layout)}"` : ""}
     aria-label="${escape(scene.title)}" tabindex="-1"
     style="--flow-frame-ms:${plan.frameMs}ms">
-    <header class="tw-head"><h2>${escape(scene.title)}</h2>${scene.timeline
-      ? `<div class="flow-current">${tag}<b data-flow-number>${at + 1}</b>${current}</div>`
-      : `<div class="flow-current">${tag}${current}</div>`}</header>
+    ${scene.subtitle ? "" : `<header class="tw-head${scene.headRule ? " is-ruled" : ""}"><h2>${escape(scene.title)}</h2></header>`}
     ${metricsMarkup(scene, opening)}
     ${scene.timeline ? "" : `<nav class="tw-stages flow-places" style="--tw-count:${scene.stages.length}" aria-label="Places">${
       // A tab is a place: its name, and what is done there. The places stand side by side; none comes first.
@@ -2780,11 +2784,14 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
       ${Object.entries(scene.things).map(([key, body]) =>
         `<div class="flow-thing" aria-hidden="true" data-thing="${key}">${body}</div>`).join("")}
     </div></div>
-    ${hasChanges(scene) ? `<div class="flow-changed"><h3>What changed</h3><div class="flow-changed-lists"><ul data-flow-changed>${
+    <div class="flow-foot"><div class="flow-step-said">${current}${tag}</div>${hasChanges(scene)
+      ? `<div class="flow-changed"><h3>What changed</h3><div class="flow-changed-lists"><ul data-flow-changed>${
       changedItems(opening.changed)}</ul>${scene.stages.map((stage) =>
-      `<ul aria-hidden="true">${changedItems(stage.changed || [])}</ul>`).join("")}</div></div>` : ""}
+      `<ul aria-hidden="true">${changedItems(stage.changed || [])}</ul>`).join("")}</div></div>` : ""}</div>
     ${scene.timeline ? timelineMarkup(plan, at) : `<footer class="tw-controls flow-place-controls">${placeControls()}</footer>`}
   </section>`;
+  return scene.subtitle ? `<div class="figure-block"><div class="lead-heading figure-heading"><h2>${escape(scene.title)}</h2><p>${
+    escape(scene.subtitle)}</p></div>${figure}</div>` : figure;
 }
 
 export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : undefined } = {}) {
@@ -2891,7 +2898,6 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
     });
     el.querySelector("[data-flow-caption]").textContent = state.caption;
     if (timeline) {
-      el.querySelector("[data-flow-number]").textContent = stage + 1;
       el.querySelectorAll("[data-time-mark], [data-time-guide]").forEach(mark =>
         mark.classList.toggle("is-current", Number(mark.dataset.timeMark ?? mark.dataset.timeGuide) === stage));
       el.querySelector('[data-tw="frame-back"]').disabled = position() === 0;

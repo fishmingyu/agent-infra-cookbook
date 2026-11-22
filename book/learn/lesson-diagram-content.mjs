@@ -20,6 +20,8 @@ const readExpenses = records => Object.fromEntries(records.map(({ id, amount }) 
 export const lessonDiagrams = {
   subagents: {
     title: "Compare Two Licenses, With One Child or Two",
+    // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
+    footRule: true,
     frameMs: 1750,
     columns: 7,
     ticks: ["0", "1", "2", "3", "4", "5", "6", "7"],
@@ -146,6 +148,8 @@ export const lessonDiagrams = {
   },
   async: {
     title: "When a Finished Read Reaches the Model",
+    // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
+    footRule: true,
     frameMs: 1900,
     columns: 10,
     ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],

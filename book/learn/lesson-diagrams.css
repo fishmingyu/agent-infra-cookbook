@@ -2,15 +2,12 @@
   --scene-padding: 28px;
   scroll-margin-top: calc(var(--header-height) + 10px);
 }
-/* A step's sentence may take two lines beside the title; the head is 64px either way, so the scene never moves. */
-.lesson-diagram .tw-head { padding-block: 6px; }
-.lesson-diagram .flow-current p { text-wrap: balance; }
-.lesson-diagram .flow-current strong { font-weight: 600; }
 .lesson-diagram-scroll { overflow-x: auto; }
 .diagram-scene {
   position: relative;
   min-width: 600px;
-  padding: 24px var(--scene-padding) 28px;
+  /* The sentence under the scene stands about 24 under its last row. */
+  padding: 24px var(--scene-padding) 20px;
   isolation: isolate;
 }
 .diagram-name {
@@ -363,7 +360,6 @@
 }
 
 .lesson-diagram .flow-timeline { border-top: 1px solid var(--line); }
-.lesson-diagram .flow-checkpoints button { width: max-content; min-width: 84px; }
 .lesson-diagram .flow-checkpoints strong { white-space: normal; }
 .lesson-run-trace { margin-top: 20px; }
 .lesson-run-trace summary { width: fit-content; padding: 6px 0; color: var(--accent-ink); cursor: pointer; }
@@ -371,16 +367,6 @@
 .lesson-run-trace [data-player="eval"] .player-panel { gap: 9px; }
 .lesson-run-trace [data-player="eval"] .player-code pre { padding-block: 3px; }
 
-/* Where the title and the sentence no longer fit side by side, the sentence takes its own rows under the title,
-   at a height that holds the longest one. */
-@container (max-width: 940px) {
-  .lesson-diagram .tw-head { flex-direction: column; align-items: flex-start; gap: 6px; padding-block: 12px; }
-  .lesson-diagram .flow-current { justify-content: flex-start; align-items: flex-start; min-height: 48px; }
-  .lesson-diagram .flow-current p { text-wrap: wrap; }
-}
-@container (max-width: 560px) {
-  .lesson-diagram .flow-current { min-height: 96px; }
-}
 @media (max-width: 760px) {
   .lesson-diagram { --scene-padding: 16px; }
   [data-lesson-diagram="async"] .diagram-schedule { --name-width: 104px; }

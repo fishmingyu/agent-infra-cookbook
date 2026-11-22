@@ -176,11 +176,17 @@ data, `--text-sm` for sentences and controls. A setting's name and its choices, 
 panel says are labels, set in the sans; monospace is kept for code, message content, field names, paths and sizes.
 
 The same role has the same type in every figure. A part's name is `--text-sm` at 600, in a still picture as in a flow
-figure; the home map alone sets it larger. A figure's title is `--text-lg`. The sentence that says what a step did is
-`--text-body`. A line's name is `--text-xs`, and an active line is told by its colour, not its weight. A button is 600.
-Every stepped figure has one head, 64px high with a line under it: the title at the left and, at the right, the
-stage's number on the accent colour and the step's sentence. The sentence may take two lines there, and the head keeps
-its height. The stage a figure is in is named in the accent colour under its timeline. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
+figure; the home map alone sets it larger. A played figure's title is `--text-body` at 600. The sentence that says
+what a step did is `--text-sm` in `ink` at 400, the size of the figure's other words. A line's name is `--text-xs`,
+and an active line is told by its colour, not its weight. A button is 600.
+A stepped figure's head holds its title alone, and the figure stands under it. A title says the example the figure
+plays ("Order 41 Waits for Kim’s Review Through a Restart"), not the mechanism's name. A line, stopping 20 short of
+the card's sides, stands under the title only where the first thing under it is bare text, such as a time axis. The
+step's sentence stands at the figure's foot, from the left edge, with room for its longest line, so nothing under it
+moves; what the step changed stands under it. A line stands over the sentence only where the figure ends in bare
+text; elsewhere the stage ends at its lowest box and the sentence stands 24 under it. A figure may take its title out
+of its card, as a section heading (`lg`) with one line beside it that says what it compares, 12 over the card. The
+stage a figure is in is named in the accent colour under its timeline, its number and name on one line under its mark. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
 back, play, next. A plain button is filled with `--sunken` and has no outline. No size is off the
 scale: the workbenches' smallest text is `--text-xs`, and an answer is set in the sans like the rest of the page.
 
@@ -296,10 +302,10 @@ in the configuration column. Status uses text as well as semantic colour.
   A line that leaves a process names itself just past the outline. Over the stage, at most four metrics give the
   numbers a reader compares from step to step, each a `line` outline of one width with a `muted` label and a
   semibold value in `ok`, `warn` or `danger` when it is good or bad, so a changed value moves nothing. Under the
-  stage, one row says what the stage changed: `+` in `ok` for a part or record it adds, `~` in `warn` for one it
+  step's sentence, one row says what the stage changed: `+` in `ok` for a part or record it adds, `~` in `warn` for one it
   changes, `−` in `danger` for one it removes, an item to a part, three at most, on a row that keeps its height.
   Where a lesson is about a failure and what prevents it, the stage that shows the failure carries a `Problem` tag
-  (`danger` on `danger-pale`) before its number and the stage that prevents it a `Fix` tag (`ok` on `ok-pale`);
+  (`danger` on `danger-pale`) after the step's sentence and the stage that prevents it a `Fix` tag (`ok` on `ok-pale`);
   every other figure plays the mechanism working as designed and has neither.
   Play is the figure's primary action. Figures refit when their available width changes, and reduced motion
   removes their transitions. Messages hidden in a frame are also hidden from assistive technology.
