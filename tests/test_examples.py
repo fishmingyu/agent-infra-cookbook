@@ -333,7 +333,8 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
                   'found and called: ["review at 10:00"]\ndelete offered: False\nanswer: Found the review.\n'),
     ('18_planning', 'verification history: failed, verified, verified\nrevisions: 1\nanswer: Both steps verified.\n'),
     ('19_retrieval', 'retrieved keys: project\nsource: README\nafter deletion: 0\n'),
-    ('20_programmatic', 'model requests: 2\nintermediate leaked: False\nanswer: Approved total: 12.\n'),
+    ('20_programmatic', 'model requests: 2\nprogram result: {"result": 1005, "calls": 4}\nintermediate leaked: False\n'
+                        'answer: Approved total: $1,005.\n'),
     ('21_approvals', 'paused: pending decision; attempts=0\nanswer: Recorded order #41.\n'),
     ('22_coordination', 'canonical: source A\ntask states: completed, running\nisolated drafts: True\nmail sender: bo\n'),
     ('23_capabilities', 'files: drafts/summary.txt\ncapability decisions: True, False, True\nprovenance labeled: True\n'),

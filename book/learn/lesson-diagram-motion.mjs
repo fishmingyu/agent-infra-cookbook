@@ -1,5 +1,3 @@
-import { enterWorkMotion } from "./lesson-work-motion.mjs";
-
 const ARRIVE = "cubic-bezier(0.16, 1, 0.3, 1)";
 const TRAVEL = "cubic-bezier(0.32, 0, 0.22, 1)";
 const MS_PER_CLOCK_UNIT = 300;
@@ -105,18 +103,26 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
       }
     }
 
+    // In a sequence each transfer leaves once the one before has landed and its cell has appeared.
     const arrivals = new Map();
+    let leave = clockDelay;
     for (const move of after.transfers) {
-      const landed = transfer(move, clockDelay, after);
-      for (const key of [move.from, move.to]) arrivals.set(key, landed);
+      const landed = transfer(move, after.sequence ? leave : clockDelay, after);
+      if (after.sequence) {
+        if (!arrivals.has(move.to)) arrivals.set(move.to, landed);
+        leave = landed + 360;
+      } else for (const key of [move.from, move.to]) arrivals.set(key, landed);
       evidenceAt = Math.max(evidenceAt, landed + 280);
     }
+    // A frame that moves the scene itself holds its changes until the move is done.
+    const settleAt = after.hold ?? 0;
+    evidenceAt = Math.max(evidenceAt, settleAt);
     const coverageMoves = after.changed.some(key =>
       after.cells[key].coverage !== undefined && after.cells[key].coverage !== before.cells[key].coverage);
     for (const key of after.changed) {
       const node = cells.get(key);
       const former = before.cells[key], next = after.cells[key];
-      const delay = arrivals.get(key) ?? (coverageMoves ? 480 : clockDelay);
+      const delay = arrivals.get(key) ?? (coverageMoves ? 480 : Math.max(clockDelay, settleAt));
       if (next.coverage !== undefined && former.coverage !== next.coverage) {
         animate(node.querySelector(".plan-coverage-fill"), [
           { transform: `scaleX(${former.coverage ?? 0})` }, { transform: `scaleX(${next.coverage})` },
@@ -124,7 +130,7 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
         evidenceAt = Math.max(evidenceAt, 760);
       }
       if (node.hasAttribute("data-reveal") && former.tone === "idle") {
-        const origin = after.transfers.some(move => move.from === key);
+        const origin = !after.sequence && after.transfers.some(move => move.from === key);
         animate(node, [{ opacity: 0 }, { opacity: 1 }], 160, { delay: origin ? clockDelay : delay });
       }
       if (former.status !== next.status) showStatus(node, former, delay);
@@ -133,7 +139,7 @@ export function mountDiagramMotion(scene, cells, settleReducedMotion) {
       }
     }
 
-    return Math.max(evidenceAt, enterWorkMotion(scene, before, after, animate) || 0);
+    return evidenceAt;
   }
 
   function reduceMotion() {

@@ -4,18 +4,44 @@ const row = (name, part) => ({ name, part });
 const cell = (id, title, detail = "") => ({ id, title, detail });
 const bar = (id, row, column, span, title) => ({ ...cell(id, title), row, column, span });
 const stage = (name, ...frames) => ({ name, frames });
-const frame = (caption, changes = {}, { during, links = [], time, transfers = [] } = {}) =>
-  ({ caption, during, changes, links, time, transfers });
+// `sequence` sends a frame's transfers one after another; `hold` keeps the sentence back while the scene moves.
+const frame = (caption, changes = {}, { during, links = [], time, transfers = [], sequence = false, hold } = {}) =>
+  ({ caption, during, changes, links, time, transfers, sequence, hold });
 const state = (status, tone = "active", detail) => ({ status, tone, detail });
 const move = (from, to, text) => ({ from, to, text });
 
-export const programExpenses = [
-  { id: "local-ada", name: "Ada", amount: 310 },
-  { id: "local-bo", name: "Bo", amount: 275 },
-  { id: "local-cy", name: "Cy", amount: 420 },
-  { id: "local-dee", name: "Dee", amount: 235 },
+// The team in Programmatic Tools, as members() and expense() return it in examples/20_programmatic.py.
+export const programMembers = [["ada", 310], ["bo", 275], ["cy", 420]];
+export const programCode = 'total = 0\nfor person in members():\n    row = expense(member=person)\n    total = total + row["amount"]\nresult = total';
+const dollars = amount => "$" + amount.toLocaleString("en-US");
+const capital = name => name[0].toUpperCase() + name.slice(1);
+const word = n => ["zero", "one", "two", "three", "four", "five", "six", "seven"][n] ?? String(n);
+const programTotal = programMembers.reduce((sum, [, amount]) => sum + amount, 0);
+const programAsk = `One total for ${word(programMembers.length)} members’ approved expenses.`;
+const shown = detail => state("", "quiet", detail);
+const requests = n => `${n} model request${n === 1 ? "" : "s"}`;
+// A Context row says who wrote it; a Tools item is a call and what it returned.
+const message = (id, role, text, prose = role === "user") => ({ ...cell(id, text), role, prose });
+const called = (id, text) => ({ ...cell(id, text), kind: "call" });
+const expenseCall = name => `expense(member="${name}")`;
+const programCalls = [
+  ["members", "members()", programMembers.map(([name]) => name).join(" · ")],
+  ...programMembers.map(([name, amount]) => [name, expenseCall(name), dollars(amount)]),
 ];
-const readExpenses = records => Object.fromEntries(records.map(({ id, amount }) => [id, state(`$${amount}`)]));
+// One call: the model's request adds its call to Context; then the call goes up to Tools and its result comes down.
+const oneCall = (n, name, call, result) => {
+  const said = name === "members" ? "Tools reads the members, and **the list enters Context**."
+    : `Tools reads them, and **${result} enters Context**.`;
+  return [
+    frame(n === 1 ? "Request 1: the model asks for **the member list**." : `Request ${n}: the model asks for **${capital(name)}’s expenses**.`, {
+      [`l-ask-${n}`]: shown(), "l-requests": shown(requests(n)),
+    }),
+    frame(said, { [`l-run-${n}`]: shown(`→ ${result}`), [`l-got-${n}`]: shown() }, {
+      during: said, sequence: true,
+      transfers: [move(`l-ask-${n}`, `l-run-${n}`, call), move(`l-run-${n}`, `l-got-${n}`, result)],
+    }),
+  ];
+};
 
 export const lessonDiagrams = {
   subagents: {
@@ -109,41 +135,49 @@ export const lessonDiagrams = {
     ],
   },
   program: {
-    title: "What Reaches Context?",
+    title: "One Total for Three Team Members’ Expenses",
+    // For a title set outside the figure: what the figure compares.
+    code: programCode,
     cells: [
-      cell("first", "Read Members"),
-      cell("rows", "Read Expenses"),
-      cell("members", "Member List"),
-      cell("expenses", "Expense Records"),
-      cell("sum", "Total"),
-      ...programExpenses.map(({ id, name }) => cell(id, name)),
-      cell("program", "Local Total"),
-      cell("result", "Total"),
+      message("l-user", "user", programAsk),
+      ...programCalls.flatMap(([, call, result], index) => [
+        message(`l-ask-${index + 1}`, "assistant", `tool_calls: ${call}`),
+        called(`l-run-${index + 1}`, call),
+        message(`l-got-${index + 1}`, "tool", result),
+      ]),
+      message("l-sum", "assistant", `${programMembers.map(([, amount]) => dollars(amount)).join(" + ")} = ${dollars(programTotal)}`),
+      { ...cell("l-requests", "", requests(0)), kind: "count" },
+      message("r-user", "user", programAsk),
+      message("r-ask", "assistant", "tool_calls: run_program(code)"),
+      { ...cell("r-run", "run_program(code)"), kind: "program" },
+      message("r-got", "tool", `${dollars(programTotal)} · ${programCalls.length} calls`),
+      message("r-answer", "assistant", `The total is ${dollars(programTotal)}.`, true),
+      { ...cell("r-requests", "", requests(0)), kind: "count" },
     ],
     stages: [
-      stage("Individual Calls",
-        frame("The user wants **one total** for four team members’ approved expenses."),
-        frame("The **member list** enters Context. The model can now ask for each person’s expenses.", {
-          first: state("Returned", "ok"), members: state("Ada · Bo · Cy · Dee", "ok"),
-        }, { during: "Follow **the names**.", transfers: [move("first", "members", "Member list")] }),
-        frame("Each expense comes back in its own turn. **All four amounts** are now in Context.", {
-          rows: state("4 calls", "ok"), expenses: state("$310 · $275 · $420 · $235", "ok"),
-        }, { during: "Follow **the records**.", transfers: [move("rows", "expenses", "Four records")] }),
-        frame("In **request 6**, the model adds the four amounts and answers $1,240.", {
-          sum: state("6 model requests", "quiet", "$1,240"),
+      stage("One Call at a Time",
+        frame(`The user asks for **one total** for ${word(programMembers.length)} team members’ approved expenses.`, { "l-user": shown() }),
+        ...programCalls.flatMap(([name, call, result], index) => oneCall(index + 1, name, call, result)),
+        frame(`Request ${programCalls.length + 1}: the model adds the ${word(programMembers.length)} amounts **itself**.`, {
+          "l-sum": shown(), "l-requests": shown(requests(programCalls.length + 1)),
         })),
-      stage("Program",
-        frame("The program reads the list, then Ada’s expense. Its **local total** starts at $310.", {
-          ...readExpenses(programExpenses.slice(0, 1)), program: state("2 tool calls", "active", "$310"),
+      stage("One Program",
+        frame("The same task again. This time the model writes **one program**.", { "r-user": shown() },
+          { during: "The same task again. This time the model writes **one program**.", hold: 900 }),
+        frame("Request 1: the model asks Tools to **run the program**.", { "r-ask": shown(), "r-requests": shown(requests(1)) }),
+        frame("Tools runs the program. The program calls members() and expense() **itself**.", { "r-run": shown() }, {
+          during: "Tools runs the program. The program calls members() and expense() **itself**.",
+          transfers: [move("r-ask", "r-run", "run_program(code)")],
         }),
-        frame("All four expenses have been added **inside the program**. Nothing has crossed into Context yet.", {
-          ...readExpenses(programExpenses.slice(1)),
-          program: state("5 tool calls", "active", "$1,240"),
-        }, { during: "Watch the **local total**." })),
-      stage("Result",
-        frame("Only **$1,240 and the call count** enter Context for request 2. Compare the two results on the right.", {
-          result: state("2 model requests", "quiet", "$1,240 · 5 calls"),
-        }, { during: "**One result** crosses.", transfers: [move("program", "result", "$1,240 · 5 calls")] })),
+        frame(`**Only its result** enters Context: the total and ${word(programCalls.length)} calls.`, { "r-got": shown() }, {
+          during: `**Only its result** enters Context: the total and ${word(programCalls.length)} calls.`,
+          transfers: [move("r-run", "r-got", `${dollars(programTotal)} · ${programCalls.length} calls`)],
+        }),
+        frame("Request 2: the model **answers**.", { "r-answer": shown(), "r-requests": shown(requests(2)) })),
+      stage("Compare",
+        frame(`The same ${dollars(programTotal)}: **${word(programCalls.length + 1)} requests** with every row in Context, or **two** with only the result.`, {
+          "l-requests": state("", "active", requests(programCalls.length + 1)), "r-requests": state("", "active", requests(2)),
+        })),
     ],
   },
   async: {

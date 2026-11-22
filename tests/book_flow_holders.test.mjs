@@ -152,7 +152,8 @@ test("lessons 17 to 23, 28 and 29 show these figures in place of their diagrams,
   // What reaches Context is the Programmatic Tools lesson's figure, not a disclosure under it.
   const program = lessonResourcesMarkup(lesson("program"));
   assert.ok(program.includes('data-lesson-diagram="program"') && !program.includes("resource-replay"));
-  assert.ok(program.indexOf("data-lesson-diagram") < program.indexOf("resource-table"));
+  // The figure says what a table beside it would: one call at a time against one program.
+  assert.ok(!program.includes("resource-table"));
   // Subagents: the parent's request, alone or with two children, on one scale and with no window.
   const subagents = lessonResourcesMarkup(lesson("subagents"));
   const context = subagents.slice(subagents.indexOf('class="resource-context"'), subagents.indexOf("data-lesson-diagram"));

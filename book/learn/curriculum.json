@@ -2210,67 +2210,15 @@
       "summary": "A **tool program** is code the model writes to call tools for it",
       "resources": [
         {
-          "kind": "specimen",
-          "title": "Adding four expense records",
-          "parts": [
-            {
-              "label": "Expense amounts",
-              "lines": [
-                "Ada **$310** · Bo **$275** · Cy **$420** · Dee **$235**"
-              ]
-            },
-            {
-              "label": "Program sent by the model",
-              "language": "python",
-              "code": "total = 0\nfor person in members():\n    row = expense(member=person)\n    total = total + row[\"amount\"]\nresult = total"
-            },
-            {
-              "label": "Result sent back to the model",
-              "language": "json",
-              "code": "{\"result\": 1240, \"calls\": 5}",
-              "lines": [
-                "**Five tool calls** read one member list and four records."
-              ]
-            }
-          ],
-          "layout": "program"
-        },
-        {
           "kind": "diagram"
-        },
-        {
-          "kind": "comparison",
-          "title": "Choosing the next call",
-          "columns": [
-            "",
-            "One call per request",
-            "Tool program"
-          ],
-          "rows": [
-            [
-              "Next expense",
-              "The **model** reads a name and asks for its record.",
-              "The **program** reads the next name."
-            ],
-            [
-              "What the model sees",
-              "The member list and **each expense record**.",
-              "Rows stay local. **Total and call count** return."
-            ],
-            [
-              "Model requests",
-              "**6** to ask for the list, four records and the answer.",
-              "**2** to write the program and give the answer."
-            ]
-          ]
         }
       ],
       "minutes": 10,
-      "scenario": "Read four members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables.",
+      "scenario": "Read three members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables.",
       "predict": {
         "type": "marks",
         "prompt": "Which intermediate results need another model turn?",
-        "instructions": "Read four members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables. Predict each condition before running it.",
+        "instructions": "Read three members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables. Predict each condition before running it.",
         "figure": "Programmatic Tools · compare the boundary",
         "columns": [
           {
@@ -2278,7 +2226,7 @@
             "label": "Individual calls",
             "condition": {
               "mode": "calls",
-              "members": 4,
+              "members": 3,
               "allowed": true,
               "callBudget": 10
             }
@@ -2288,7 +2236,7 @@
             "label": "Bounded program",
             "condition": {
               "mode": "program",
-              "members": 4,
+              "members": 3,
               "allowed": true,
               "callBudget": 10
             }
@@ -2300,7 +2248,7 @@
             "label": "Model requests",
             "options": [
               "2",
-              "6"
+              "5"
             ]
           },
           {
@@ -2322,7 +2270,7 @@
         ],
         "answer": {
           "calls": {
-            "requests": "6",
+            "requests": "5",
             "raw": "visible",
             "answer": "published"
           },
@@ -2334,8 +2282,8 @@
         },
         "feedback": {
           "right": "Move explicit orchestration and data reduction into bounded code while retaining tool policy.",
-          "requests=2@calls": "Four individual expense requests plus the member-list request and final response need six modeled turns. A program and final response need two.",
-          "requests=6@program": "Four individual expense requests plus the member-list request and final response need six modeled turns. A program and final response need two.",
+          "requests=2@calls": "Three individual expense requests plus the member-list request and final response need five modeled turns. A program and final response need two.",
+          "requests=5@program": "Three individual expense requests plus the member-list request and final response need five modeled turns. A program and final response need two.",
           "raw=local@calls": "Individual tool results join model context. The interpreter can reduce intermediate rows locally and return only the final value.",
           "raw=visible@program": "Individual tool results join model context. The interpreter can reduce intermediate rows locally and return only the final value.",
           "answer=withheld@calls": "Both valid, permitted schedules can produce the total. A guard refusal or exhausted call budget withholds the complete result.",
@@ -2344,18 +2292,18 @@
       },
       "lab": {
         "title": "Change a condition and follow the mechanism",
-        "intro": "Read four members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables. The diagram shows which boundary changes the result.",
+        "intro": "Read three members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables. The diagram shows which boundary changes the result.",
         "action": "Run the experiment"
       },
-      "takeaway": "Use a **tool program** when the rule for choosing the next call can be written down in advance.",
+      "takeaway": "Use a **tool program** when the rule for choosing the next call can be written down in advance. When the model must **judge each result**, let it call one tool at a time.",
       "concepts": [
         {
           "title": "Permissions",
-          "text": "The runtime checks the **whole program** before starting. Each tool call still needs permission."
+          "text": "Before it runs, the runtime **rejects** a program that uses anything but tool calls, loops, conditions and arithmetic. Each call inside still needs permission."
         },
         {
           "title": "Call limit",
-          "text": "At the limit, the program returns **an error**. Any writes from earlier calls still stand."
+          "text": "If a call fails or would pass the **call limit**, the program stops with an error. Writes from earlier calls still stand."
         }
       ],
       "code": "program = ProgramTools(read_tools, check=policy.check, max_calls=20)\nagent = Agent(tools=program.tools())\n# Model supplies a supported program that assigns result.\n# Only result and the call count return to model context.",
@@ -2383,7 +2331,7 @@
         }
       ],
       "hints": [
-        "Four individual expense requests plus the member-list request and final response need six modeled turns. A program and final response need two.",
+        "Three individual expense requests plus the member-list request and final response need five modeled turns. A program and final response need two.",
         "Individual tool results join model context. The interpreter can reduce intermediate rows locally and return only the final value.",
         "No imports, attributes, arbitrary functions, while, eval, exec or general Python runtime. This is not OS sandboxing. Supported syntax does not prove runtime success, and earlier effects are not rolled back on a later error."
       ],
