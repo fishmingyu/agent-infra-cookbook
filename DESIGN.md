@@ -236,6 +236,11 @@ remain distinct. On wide screens, both columns share a bounded scroll area with
 pinned headers and metrics; input edits do not clear the last response. Optional fields expand
 in the configuration column. Status uses text as well as semantic colour.
 
+- **The mark:** an open ring with a dot in its opening, and in it one stroke that goes round once, crosses itself at
+  a right angle and ends on two nodes. One colour, `ink`, and no tile behind it. `mark-large.svg` is the drawing for
+  48 and over; `mark.svg`, for 32 and under, is the same drawing with heavier lines. On a page the mark is an element
+  painted in `ink` through the drawing, so it changes with the theme as the name beside it does. The colours inside
+  the two files are for the browser tab, which follows the system's light or dark setting and not the book's theme.
 - **Buttons:** one primary per view, `button-primary`. Hover changes the background and never moves the button.
 - **Step tabs:** four equal columns, sticky under the header. On a phone each number stacks over its name.
 - **Sidebar:** a contents list. The current link is `accent-pale`; a plain number marks position and an asterisk after

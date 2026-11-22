@@ -234,7 +234,7 @@ function facts(lesson) {
 function header(lesson) {
   return html`<header class="topbar">
     <a class="brand" href="#/" aria-label="The Agent Lab home"
-      ><img class="brand-mark" src="learn/mark.svg" alt="" width="30" height="30" />
+      ><span class="brand-mark" aria-hidden="true"></span>
       <span>The Agent Lab<span class="brand-sub">Agent Infra Cookbook</span></span></a
     >${lesson ? crumbs(lesson) + facts(lesson) : ""}
     <div class="top-actions">
