@@ -166,7 +166,9 @@ response body. `highlight.mjs` marks it with the `syntax-*` classes; `styles.css
 ## Typography
 
 One family and its monospace partner. Lab Sans is a subset of Source Sans 3 and Lab Mono a subset of Source Code Pro,
-self-hosted so a line has the same width on every machine. Monospace is for code, data and traces, never for labels or
+self-hosted so a line has the same width on every machine. A page that misses Lab Sans at its first paint keeps Lab Sans
+Fallback, Arial scaled to its width and line box, with a bold face of its own: weight synthesis is off, so without it
+every 600 would be drawn at 400. Monospace is for code, data and traces, never for labels or
 decoration. Sizes are the seven steps above, fixed per role rather than scaled with the viewport. Headings are 600;
 weight never signals state.
 
