@@ -36,7 +36,7 @@ export function sessionLayout(scene, layout) {
   // the app takes only what is inside.
   const process = expanded ? [90, 4, 936, 268] : [8, 13, 496, 216];
   const parts = [
-    { id: "app", label: "App · process", box: process, frame: true },
+    { id: "app", label: "App", box: process, frame: true },
     { id: "model", label: "Model Client", box: model, kind: "node", as: "client" },
     { id: "loop", label: "Loop", box: loop, kind: "node", as: "loop" },
     { id: "tools", label: "Tools", box: tools, kind: "node", as: "tools" },

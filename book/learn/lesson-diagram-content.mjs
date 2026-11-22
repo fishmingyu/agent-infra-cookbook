@@ -19,7 +19,7 @@ const readExpenses = records => Object.fromEntries(records.map(({ id, amount }) 
 
 export const lessonDiagrams = {
   subagents: {
-    title: "Subagent Scheduling",
+    title: "Compare Two Licenses, With One Child or Two",
     frameMs: 1750,
     columns: 7,
     ticks: ["0", "1", "2", "3", "4", "5", "6", "7"],
@@ -73,7 +73,7 @@ export const lessonDiagrams = {
     ],
   },
   planning: {
-    title: "Checking Expense Records",
+    title: "Two Expense Sources, Checked for July to September",
     cells: [
       cell("source-a", "Read Source A", "Expense records"),
       cell("source-b", "Read Source B", "Expense records"),

@@ -1157,7 +1157,7 @@ test("the sessions film shows message origins, Context updates and later Session
   assert.ok(!figure.includes("Agent Loop") && !figure.includes("Harness"));
   assert.ok(!/SQLite|Run\.messages|add_items|get_items|sessions\.db|orders\.txt|#41|1 write/.test(figure));
   assert.ok(figure.includes('data-layout="overview"') && figure.includes('aria-label="Playback position"'));
-  assert.ok(figure.includes("data-flow-caption") && figure.includes("Save and Resume a Session"));
+  assert.ok(figure.includes("data-flow-caption") && figure.includes("Save a Report, Close the App, Open It Again"));
   assert.ok(!figure.includes("Scripted run") && !figure.includes('data-tw="next"'));
   const stages = flowStages("sessions");
   assert.deepEqual(stages.map(stage => stage.name), ["Save results", "App closes", "Resume"]);

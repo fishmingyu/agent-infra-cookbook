@@ -289,7 +289,8 @@ in the configuration column. Status uses text as well as semantic colour.
   does without is dashed and faded. Where size is the subject, messages are a bar drawn to scale in the role
   colours, with a name on a segment that has room for one and under it otherwise.
   A figure about who holds state draws each holder where it stands: a process is a dashed outline with its name
-  in the corner ("Worker A · process"), and what runs in it stands inside it; a store and a system outside the
+  in the corner, the name of what it is ("Worker A", "App") and never the word process, which the book does not
+  teach; what runs in it stands inside it; a store and a system outside the
   runtime stand outside it. A process that exits turns its outline and name `danger` on `danger-pale` while what
   ran in it fades, and the process that replaces it takes the same outline under its own name, so nothing moves.
   A line that leaves a process names itself just past the outline. Over the stage, at most four metrics give the

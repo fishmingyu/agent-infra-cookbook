@@ -78,7 +78,7 @@ test("a crash takes the worker process and its memory, and the journal and the o
   assert.deepEqual(box(figure, "worker-a"), box(figure, "worker-b"));
   const [x, , w] = box(figure, "worker-a");
   for (const part of ["store", "outside"]) assert.ok(box(figure, part)[0] > x + w, part);
-  assert.ok(figure.includes(">Worker A · process<") && figure.includes(">Worker B · process<"));
+  assert.ok(figure.includes(">Worker A<") && figure.includes(">Worker B<"));
   assert.ok(/class="flow-part is-top is-outside" data-part="outside"/.test(figure));
   // A trial runs in the caller's process, beside the grader, so Outcomes draws no process.
   assert.ok(!flowMarkup("trajectory").includes("process") && !flowMarkup("trajectory").includes("is-frame"));

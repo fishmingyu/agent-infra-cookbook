@@ -261,7 +261,7 @@ const unbounded = (caption) => [
 const APPROVAL = ["approval"];
 const APPROVAL_THINGS = ["plain", "script", "say", "rejected", "inside", "outside", "idle"];
 const safety = {
-  title: "Ask Before a Command Starts",
+  title: "Two Commands That Write Outside the Project",
   timeline: true,
   ...controls({ gates: APPROVAL }),
   metrics: CONTROL_METRICS,
@@ -413,8 +413,8 @@ const mcp = {
   // The server is a program of its own: the agent's process and the server's each have an outline, and the
   // line between them is the transport, stdio for a server the agent starts or HTTP for one it reaches.
   parts: [
-    { id: "agent", label: "Agent · process", box: [10, 8, 696, 300], frame: true },
-    { id: "elsewhere", label: "Server · process", box: [794, 8, 194, 300], frame: true },
+    { id: "agent", label: "Agent", box: [10, 8, 696, 300], frame: true },
+    { id: "elsewhere", label: "Server", box: [794, 8, 194, 300], frame: true },
     { id: "loop", label: "Loop", box: [24, 74, 110, 216], as: "loop" },
     { id: "tools", label: "Tools", box: [256, 40, 160, 250], top: true, chips: ["read_file"], as: "tools" },
     { id: "server", label: "MCP Server", box: [806, 40, 170, 250], top: true, outside: true, chips: ["echo", "write_file"] },
@@ -582,7 +582,7 @@ const contextRow = (row, show = true) => ({ at: [790, 162 + row * 36], show });
 const sessionRow = (row, show = true) => ({ at: [790, 370 + row * 36], show });
 const appParts = ["app", "model", "loop", "history", "tools", "detailMemory"];
 const sessions = {
-  title: "Save and Resume a Session",
+  title: "Save a Report, Close the App, Open It Again",
   timeline: true,
   frameMs: 1800,
   size: [1040, 508],
@@ -596,7 +596,7 @@ const sessions = {
     { id: "overview", label: "Harness", box: [20, 0, 468, 26], kind: "pane" },
     { id: "detail", label: "Context & Session", box: [552, 0, 468, 26], kind: "pane" },
     { id: "divider", label: "", box: [520, 0, 1, 502], kind: "divider" },
-    { id: "app", label: "App · process", box: [20, 170, 468, 132], frame: true },
+    { id: "app", label: "App", box: [20, 170, 468, 132], frame: true },
     { id: "model", label: "Model Client", box: [198, 44, 112, 64], kind: "node" },
     { id: "loop", label: "Loop", box: [198, 206, 112, 64], kind: "node" },
     { id: "history", label: "Context", box: [36, 206, 112, 64], kind: "node" },
@@ -1426,8 +1426,8 @@ const holdLanes = (names) => [
   { x: 190, from: 196, to: 116 },
 ];
 const holdParts = (worker, store, outside) => [
-  { id: "worker-a", label: `${worker} A · process`, box: HOLD.worker, frame: true },
-  { id: "worker-b", label: `${worker} B · process`, box: HOLD.worker, frame: true },
+  { id: "worker-a", label: `${worker} A`, box: HOLD.worker, frame: true },
+  { id: "worker-b", label: `${worker} B`, box: HOLD.worker, frame: true },
   { id: "loop", label: "Loop", box: HOLD.loop, as: "loop" },
   { id: "tools", label: "Tools", box: HOLD.tools, as: "tools" },
   { id: "store", label: store, box: HOLD.store, top: true, family: "data" },
@@ -1570,7 +1570,8 @@ const durable = {
 // next worker waits for the same decision and asks nobody again. The decision is saved with the call it is for,
 // so the tool runs once it is approved, and a second call gets a decision of its own.
 const approvals = {
-  title: "Approval Across a Restart",
+  title: "Order 41 Waits for Kim’s Review Through a Restart",
+  subtitle: "Worker A stops while Kim reviews it, and Worker B picks up the same call",
   timeline: true,
   wires: true,
   frameMs: 1500,
@@ -2027,8 +2028,8 @@ const tracing = {
   parts: [
     { id: "journal", label: "Trace Journal", box: TRACE.journal, top: true, family: "data" },
     { id: "parent", label: "Parent run", box: TRACE.parent, top: true, as: "loop" },
-    { id: "worker-a", label: "Worker A · process", box: TRACE.worker, frame: true },
-    { id: "worker-b", label: "Worker B · process", box: TRACE.worker, frame: true },
+    { id: "worker-a", label: "Worker A", box: TRACE.worker, frame: true },
+    { id: "worker-b", label: "Worker B", box: TRACE.worker, frame: true },
     { id: "reader", label: "Reader", box: TRACE.reader, as: "multi" },
     { id: "model", label: "Model API", box: TRACE.model, top: true, outside: true },
   ],
@@ -2381,7 +2382,7 @@ const commands = {
   parts: [
     { id: "tools", label: "Tools · run_command", box: CMD.tools, top: true, as: "tools" },
     { id: "sandbox", label: "Sandbox", box: CMD.sandbox, top: true, as: "sandbox" },
-    { id: "proc", label: "/bin/sh · process", box: CMD.proc, frame: true },
+    { id: "proc", label: "/bin/sh", box: CMD.proc, frame: true },
     { id: "files", label: "Workspace", box: CMD.files, top: true, outside: true },
   ],
   focus: [],
