@@ -277,11 +277,11 @@ const LEAD = {
       {
         title: "Model Client",
         sub: "The part that talks to the model",
-        // The sentence hands the reader the workbench under the picture.
-        text: "Try it below: compose a **request**, send it, and read the **response**.",
         figureFirst: true,
         figure: roundTrip(part("client", "Model Client"), outside("Model"), "request", "response"),
       },
+      // A heading of its own hands the reader the workbench under it, as heavy as the workbench is.
+      { title: "Try It", sub: "Compose a request, send it, and read the response", hands: true },
     ],
   },
   // Streaming changes what passes between the parts of lesson 04, so it is drawn on the same row of parts.
@@ -290,7 +290,6 @@ const LEAD = {
       {
         // The lesson's own title and line say what this is; the section is its picture alone.
         bare: "Streaming: the parts the pieces pass",
-        text: "Try it below: send the same request with **stream** on and off.",
         figureFirst: true,
         figure: streaming(),
       },
@@ -748,7 +747,10 @@ const LEAD = {
   },
 };
 
-const section = ({ title, sub, text, figure, note, figureFirst, bare, wordsFirst }) => {
+const section = ({ title, sub, text, figure, note, figureFirst, bare, wordsFirst, hands }) => {
+  // A section that `hands` the reader the panel under it is its heading and the line beside it, and no more.
+  if (hands) return `<section class="lead-section is-handover"><div class="lead-heading"><h2>${escape(title)}</h2><p>${
+    escape(sub)}</p></div></section>`;
   // A section with no heading, where the lesson's title already says what it is about: `bare` is what the picture
   // shows, for a reader who cannot see it. Its sentence follows the picture, or leads to it when `wordsFirst`.
   if (bare) {

@@ -96,8 +96,8 @@ each a grey box; under the Model Client they are one box, which rises behind
 the Model Client and rides the arrow to the Loop while the next pieces are
 already on their way. In both pictures a box comes out from under the part it
 leaves and goes in under the part it reaches. A picture that stands right over a
-workbench is followed by one sentence that hands the workbench to the reader:
-try it below. Structured
+workbench is followed by a heading of its own, Try It, with one line beside it
+that hands the workbench to the reader. Structured
 output draws no small picture: the lesson is about the Model Client, whose mark
 stands small at the end of the title's line, and its last
 section plays on the parts themselves. That mark is a link: it opens the home

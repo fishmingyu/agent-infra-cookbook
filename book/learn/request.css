@@ -73,6 +73,8 @@
 .rq-headers pre { font-size: var(--text-xs); margin: 12px 0 0; white-space: pre-wrap; }
 .request-page pre { font-family: var(--mono); line-height: 1.6; tab-size: 2; }
 .rq-json { height: 325px; margin: 0; padding: 16px 24px 24px; overflow: auto; background: var(--sunken); font-size: var(--text-xs); border-top: 1px solid var(--line); }
+/* What the workbench is not, said once under the card. */
+.rq-page-note { margin: 10px 0 0; color: var(--faint); font-size: var(--text-xs); }
 .rq-wire-note { display: flex; justify-content: space-between; gap: 12px; padding: 10px 24px; color: var(--faint); font-size: var(--text-xs); }
 .rq-response { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .rq-status { color: var(--faint); font-size: var(--text-xs); }
@@ -84,6 +86,17 @@
 .rq-metrics span { color: var(--faint); font-size: var(--text-xs); }
 .rq-metrics output { font: var(--text-sm) var(--mono); white-space: nowrap; }
 .rq-tabs { display: flex; gap: 24px; padding: 0 24px; border-bottom: 1px solid var(--line); }
+/* Each column's top row holds only its tabs, and the column's one action at its right: what can be chosen is all
+   that stands there. The left column sets the request with the form, or shows it as the JSON that is sent. */
+.rq-section-heading { height: 52px; }
+.rq-section-heading .rq-tabs { flex: 1; align-self: stretch; min-width: 0; gap: 24px; padding: 0; border-bottom: 0; overflow: visible; }
+.rq-section-heading .rq-tabs button[role=tab] { display: flex; align-items: center; gap: 4px; padding: 0; margin-bottom: -1px; }
+/* A column's name is for a screen reader; the tabs say what the column holds. */
+.rq-unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Reset is a plain button: the sunken fill and no outline. */
+.rq-plain-button { flex: none; min-height: 30px; padding: 4px 10px; border: 0; border-radius: var(--radius-sm);
+  background: var(--sunken); color: var(--ink); font-size: var(--text-xs); cursor: pointer; }
+.rq-plain-button:hover { background: color-mix(in srgb, var(--ink) 8%, var(--sunken)); }
 .rq-tabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--faint); padding: 13px 0; cursor: pointer; white-space: nowrap; }
 .rq-tabs button[aria-selected=true] { color: var(--ink); border-color: var(--accent); }
 #event-count { font-family: var(--mono); font-size: var(--text-xs); color: var(--faint); }

@@ -1,5 +1,5 @@
 import { highlightJSON } from "./highlight.mjs";
-import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE } from "./request-model.mjs";
+import { initial, requestDraft, requestBody, emptyResult, acceptResponse, readSSE, tokens } from "./request-model.mjs";
 import { HEADERS, MESSAGES, scriptedEvents } from "./scripted-model.mjs";
 
 export function mountRequest(root, { onSend = () => {} } = {}) {
@@ -7,11 +7,11 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
   let active = true;
   const lifetime = new AbortController();
   const workbench = root.querySelector(".rq-workbench");
-  // The workbench is as tall as the window under the top bar, whatever stands above it on the page: the page
-  // scrolls to bring it whole into view, and what is above never squeezes it.
+  // The workbench is as tall as its form needs, 600, or the window under the top bar where that is less, whatever
+  // stands above it on the page: the page scrolls to bring it whole into view, and what is above never squeezes it.
   function fitWorkbench() {
     const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-height")) || 64;
-    workbench.style.setProperty("--workbench-height", `${Math.max(520, innerHeight - bar - 40)}px`);
+    workbench.style.setProperty("--workbench-height", `${Math.max(520, Math.min(600, innerHeight - bar - 40))}px`);
   }
   const layoutObserver = new ResizeObserver(fitWorkbench);
   layoutObserver.observe(root.querySelector(".rq-heading"));
@@ -48,7 +48,7 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     topPOn: "top-p-on", topP: "top-p", json: "json", toolsOn: "tools-on", tools: "tools", stopOn: "stop-on", stop: "stop" };
   const numeric = new Set(["limit", "temperature", "topP"]);
   let state = { ...initial }, lastSent = null, showingSent = false, busy = false;
-  let result = emptyResult(), raw = "", eventRows = [], started = 0, first = null, sse = "", providerError = "", timer;
+  let result = emptyResult(), raw = "", eventRows = [], started = 0, sse = "", providerError = "", timer;
   const escape = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   $("message").innerHTML = MESSAGES.map(m => `<option>${escape(m.text)}</option>`).join("");
 
@@ -81,8 +81,7 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     $("show-sent").textContent = showingSent ? "Show preview" : "Show last sent";
   }
   function metrics() {
-    $("usage").textContent = `${result.usage?.prompt_tokens ?? "—"} / ${result.usage?.completion_tokens ?? "—"}`;
-    $("first-event").textContent = first === null ? "—" : `${first.toFixed(2)} s`;
+    $("usage").textContent = tokens(result.usage);
   }
   function renderResult() {
     $("empty").hidden = true;
@@ -105,7 +104,6 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
       lastSent = event; showingSent = true; preview();
       addEvent("request", `${event.method} ${event.url}`);
     } else if (event.type === "sse") {
-      if (first === null && event.text.startsWith("data:")) first = (performance.now() - started) / 1000;
       raw += event.text + "\n";
       if (event.text === "") {
         const data = readSSE(sse);
@@ -117,7 +115,6 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
       if (raw === event.text + "\n") $("raw").textContent = "";
       $("raw").insertAdjacentHTML("beforeend", highlightJSON(event.text) + "\n");
     } else if (event.type === "raw") {
-      if (first === null) first = (performance.now() - started) / 1000;
       raw = event.text;
       try { const data = JSON.parse(raw); $("raw").innerHTML = highlightJSON(JSON.stringify(data, null, 2)); project(data); renderResult(); }
       catch (error) { $("raw").textContent = raw; if (error instanceof SyntaxError) return; throw error; }
@@ -132,9 +129,11 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     if (data.error) { providerError = data.error.message || JSON.stringify(data.error); return; }
     acceptResponse(result, data);
   }
-  const views = ["request", "answer", "raw", "events"];
+  // Two sets of views: the request, set with the form or read as JSON, and the response.
+  const groups = [["settings", "request"], ["answer", "raw", "events"]];
+  const groupOf = view => groups.find(group => group.includes(view));
   function chooseTab(view, focus = false) {
-    for (const name of views) {
+    for (const name of groupOf(view)) {
       $(`tab-${name}`).setAttribute("aria-selected", String(name === view));
       $(`tab-${name}`).tabIndex = name === view ? 0 : -1;
       $(`panel-${name}`).hidden = name !== view;
@@ -156,7 +155,7 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
   for (const tab of root.querySelectorAll("[data-view]")) {
     tab.addEventListener("click", () => chooseTab(tab.dataset.view));
     tab.addEventListener("keydown", event => {
-      const index = views.indexOf(tab.dataset.view);
+      const views = groupOf(tab.dataset.view), index = views.indexOf(tab.dataset.view);
       if (["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) {
         event.preventDefault();
         const next = event.key === "Home" ? 0 : event.key === "End" ? views.length - 1 :
@@ -176,7 +175,7 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     event.preventDefault(); if (busy) return;
     closeHints();
     let body; try { body = requestBody(state); } catch (error) { $("form-error").textContent = error.message; return; }
-    busy = true; result = emptyResult(); raw = ""; sse = ""; providerError = ""; eventRows = []; first = null; started = performance.now();
+    busy = true; result = emptyResult(); raw = ""; sse = ""; providerError = ""; eventRows = []; started = performance.now();
     $("response-error").hidden = true; $("empty").hidden = true; $("answer-result").hidden = false;
     $("answer").textContent = "Waiting for the model…"; $("raw").textContent = "Waiting for response data…";
     $("calls-section").hidden = true; $("finish").textContent = "";

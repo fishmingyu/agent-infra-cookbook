@@ -36,7 +36,8 @@
   </div>
   <div class="rq-workbench" role="region" aria-label="Request workbench" tabindex="0">
     <form id="request-form" class="rq-config">
-      <div class="rq-section-heading"><h2>Compose request</h2><button type="button" id="reset" title="Restore the example input and request settings." class="rq-text-button">Reset</button></div>
+      <div class="rq-section-heading"><h2 class="rq-unseen">Compose request</h2><div class="rq-tabs rq-mode" role="tablist" aria-label="Request views"><button type="button" id="tab-settings" title="Set the request with the form." role="tab" aria-selected="true" aria-controls="panel-settings" data-view="settings">Compose request</button><button type="button" id="tab-request" title="The request draft as JSON, or the body captured from the last send." role="tab" aria-selected="false" aria-controls="panel-request" data-view="request" tabindex="-1">Raw request</button></div><button type="button" id="reset" title="Restore the example input and request settings." class="rq-plain-button">Reset</button></div>
+      <div id="panel-settings" role="tabpanel" aria-labelledby="tab-settings">
       <fieldset class="rq-input"><legend class="rq-input-heading"><span>Input</span>
           <span class="rq-label-with-help"><label for="message">User message</label><span class="rq-hint">
           <button type="button" class="rq-help-trigger" aria-label="Explain user message" aria-describedby="message-help">
@@ -92,40 +93,34 @@
             <div id="stop-fields" hidden><label for="stop" class="sr-only">Stop sequences, one per line</label><textarea id="stop" rows="2" aria-describedby="stop-help"></textarea><p class="rq-help">One sequence per line, up to four.</p></div></div>
         </details>
       </fieldset>
+      </div>
+            <div id="panel-request" class="rq-output-panel" role="tabpanel" aria-labelledby="tab-request" hidden>
+        <div class="rq-request-toolbar"><span id="request-kind" class="rq-badge" title="Preview follows your current inputs. Invalid draft cannot be sent. Sent is the captured body from the last dispatch.">Preview</span><div class="rq-endpoint"><code>POST</code><span id="request-url"></span></div><div class="rq-section-actions"><button id="show-sent" class="rq-text-button" hidden>Show last sent</button><button id="copy" title="Copy the JSON body currently shown, without credentials." class="rq-text-button">Copy JSON</button></div></div>
+      <pre id="request-body" class="rq-json" tabindex="0" aria-label="Request body JSON"></pre>
+      <details class="rq-headers"><summary title="HTTP metadata sent with the body. This page holds no key.">Headers <span>The key is a placeholder</span></summary><pre id="request-headers"></pre></details>
+      <div class="rq-wire-note"><span id="field-count"></span><span>Disabled optional fields are omitted.</span></div>
+      </div>
       <div class="rq-send"><p id="form-error" role="alert"></p></div>
     </form>
     <div class="rq-inspect">
       <section class="rq-response" aria-labelledby="response-title">
-        <div class="rq-section-heading"><div class="rq-title-with-status"><h2 id="response-title">Response</h2><span id="status" class="rq-status" role="status">Not sent</span></div><button type="submit" form="request-form" id="send" class="rq-primary">Send request <span aria-hidden="true">↗</span></button></div>
+        <div class="rq-section-heading"><h2 id="response-title" class="rq-unseen">Response</h2><div class="rq-tabs" role="tablist" aria-label="Response views"><button id="tab-answer" title="Text and proposed tool calls assembled from the response." role="tab" aria-selected="true" aria-controls="panel-answer" data-view="answer">Response</button><button id="tab-raw" title="The JSON body or raw stream lines, before assembly into the Answer view." role="tab" aria-selected="false" aria-controls="panel-raw" data-view="raw" tabindex="-1">Raw response</button><button id="tab-events" title="Request, response and error events, timed by when this page receives them." role="tab" aria-selected="false" aria-controls="panel-events" data-view="events" tabindex="-1">Events <span id="event-count">0</span></button></div><button type="submit" form="request-form" id="send" class="rq-primary">Send request <span aria-hidden="true">↗</span></button></div>
         <div id="response-error" class="rq-error" role="alert" hidden></div>
-        <div class="rq-tabs" role="tablist" aria-label="Request and response views">
-          <button id="tab-request" title="Inspect the current request draft or the captured body from the last send." role="tab" aria-selected="false" aria-controls="panel-request" data-view="request" tabindex="-1">Request</button>
-          <button id="tab-answer" title="Text and proposed tool calls assembled from the response." role="tab" aria-selected="true" aria-controls="panel-answer" data-view="answer">Answer</button>
-          <button id="tab-raw" title="The JSON body or raw stream lines, before assembly into the Answer view." role="tab" aria-selected="false" aria-controls="panel-raw" data-view="raw" tabindex="-1">Raw response</button>
-          <button id="tab-events" title="Request, response and error events, timed by when this page receives them." role="tab" aria-selected="false" aria-controls="panel-events" data-view="events" tabindex="-1">Events <span id="event-count">0</span></button>
-        </div>
         <div class="rq-output-panel" id="panel-answer" role="tabpanel" aria-labelledby="tab-answer">
           <div id="empty" class="rq-empty"><svg width="42" height="42" viewBox="0 0 42 42" fill="none" aria-hidden="true"><path d="M8 10h26v22H8zM8 17h26M14 24l4 3-4 3m9 0h5" stroke="currentColor" stroke-width="1.5"/></svg>
-            <h3>The reply will appear here.</h3><p>Try the same message with streaming on and off.<br>The request body updates before you send.</p></div>
+            <h3>The reply will appear here.</h3><p>Try the same message with streaming on and off.<br>Raw request, on the left, updates before you send.</p></div>
           <div id="answer-result" hidden><pre id="answer" class="rq-prose"></pre>
             <section id="calls-section" hidden><h3>Proposed tool calls</h3><pre id="calls"></pre><p class="rq-help">No tool has been executed.</p></section>
             <p id="finish" class="rq-help"></p></div>
         </div>
         <div class="rq-output-panel" id="panel-raw" role="tabpanel" aria-labelledby="tab-raw" hidden><pre id="raw" tabindex="0">No response received.</pre></div>
         <div class="rq-output-panel" id="panel-events" role="tabpanel" aria-labelledby="tab-events" hidden><ol id="events" class="rq-events"><li>No events received.</li></ol></div>
-        <div id="panel-request" class="rq-output-panel" role="tabpanel" aria-labelledby="tab-request" hidden>
-          <div class="rq-request-toolbar"><span id="request-kind" class="rq-badge" title="Preview follows your current inputs. Invalid draft cannot be sent. Sent is the captured body from the last dispatch.">Preview</span><div class="rq-endpoint"><code>POST</code><span id="request-url"></span></div><div class="rq-section-actions"><button id="show-sent" class="rq-text-button" hidden>Show last sent</button><button id="copy" title="Copy the JSON body currently shown, without credentials." class="rq-text-button">Copy JSON</button></div></div>
-        <pre id="request-body" class="rq-json" tabindex="0" aria-label="Request body JSON"></pre>
-        <details class="rq-headers"><summary title="HTTP metadata sent with the body. This page holds no key.">Headers <span>The key is a placeholder</span></summary><pre id="request-headers"></pre></details>
-        <div class="rq-wire-note"><span id="field-count"></span><span>Disabled optional fields are omitted.</span></div>
-        </div>
-        <div class="rq-metrics"><div title="The HTTP result. 200 means the HTTP request succeeded; inspect the reply for its contents."><span>HTTP</span><output id="http-status">—</output></div><div title="Seconds from clicking Send until the reply is complete."><span>Elapsed</span><output id="elapsed">—</output></div>
-          <div title="Seconds until the first returned data event reaches this page. It may contain metadata rather than reply text."><span>First event</span><output id="first-event">—</output></div><div title="Input and generated token counts. The scripted model counts a word as a token; a provider’s tokens are not words."><span>Tokens</span><output id="usage">— / —</output></div></div>
-        <div class="rq-wire-note"><span>A scripted model answers here. Its replies are written in advance, and no request leaves this page.</span></div>
+        <div class="rq-metrics"><div title="Where the send stands: not sent, sending, complete or failed."><span>Status</span><output id="status" class="rq-status" role="status">Not sent</output></div><div title="The HTTP status code of the reply. 200 means the HTTP request succeeded; inspect the reply for its contents."><span>HTTP status</span><output id="http-status">—</output></div><div title="Seconds from clicking Send until the reply is complete."><span>Elapsed</span><output id="elapsed">—</output></div><div title="Tokens sent in the request, and tokens the model generated. The scripted model counts a word as a token; a provider’s tokens are not words."><span>Tokens</span><output id="usage">—</output></div></div>
       </section>
 
     </div>
   </div>
+  <p class="rq-page-note">A scripted model answers here. Its replies are written in advance, and no request leaves this page.</p>
   <footer class="rq-footer"><a href="../index.html#/lesson/messages/0">Next: message history →</a><a href="https://github.com/fishmingyu/agent-infra-cookbook/blob/main/docs/phase1-model.md" rel="noopener">Read the model transport chapter ↗</a></footer>
 </main>
 </body>

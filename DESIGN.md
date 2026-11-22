@@ -207,12 +207,17 @@ options; Input and its User message label share one line above the list of prese
 messages. Each configuration entry has a help control showing its short explanation on
 hover, keyboard focus or tap, connected with `aria-describedby`. Response metrics
 and view tabs have hover descriptions. The response leads the inspector, with
-Send in its header. Request, Answer, Raw response and Events share one tabbed
-inspector and the same output area. The reply uses a scoped 16px Georgia/serif
+Send in its header; Response, Raw response and Events share its tabs and one output area. The form's own column
+switches between Compose request, the form, and Raw request, the JSON the form makes, so what is set and what is
+sent stand on one side and what comes back on the other. Each pair is the readable view and its Raw one. The reply uses a scoped 16px Georgia/serif
 font for model output, while the surrounding interface keeps Lab Sans. A single
-compact measurement row sits below the output, and the wider inspector gives
+compact status row sits below the output: Status (not sent, sending, complete or failed), HTTP status, Elapsed,
+and Tokens as "9 in · 44 out". What the workbench is not (a scripted model; nothing leaves the page) is one line
+under the card. The wider inspector gives
 reply text more room. The two columns stretch to the same height inside one shared scroll area.
-On wide screens its height fits the space below the page heading; the measurement
+On wide screens it is as tall as its form needs, 600, or the window under the top bar where that is less; each
+column's top row holds only its tabs and its one action, with no column name beside them, so nothing there reads
+as a tab that is not one; Reset is a plain button. The measurement
 row stays pinned to its bottom edge. The active output fills the right column,
 and longer content scrolls both columns together.
 Both column headers and the view tabs stay visible while scrolling. Reasoning
@@ -314,6 +319,8 @@ in the configuration column. Status uses text as well as semantic colour.
   removes their transitions. Messages hidden in a frame are also hidden from assistive technology.
   A stage's name is a short action or topic. The line that says what is happening is one sentence with its own
   subject, named as the figure names its parts.
+- **Try It:** where a still section's picture stands over a workbench, a section of its own hands the workbench to
+  the reader: the heading "Try It" (`lg`) and one line beside it, 12 over the workbench, as heavy as the panel under it.
 - **Still sections:** a lesson says what its figure needs before the figure moves. A section is a heading (`lg`)
   with one line beside it (`sm`, `muted`), a sentence or two of reading text that marks the new word, and a still
   figure with no frame, as wide as the lesson's figure. In it only a part of the runtime keeps an outline: a bar's window, a card, a chip and a row are fills. A still figure uses the flow figures' marks, class
@@ -432,9 +439,11 @@ Tools uses a four-stage walkthrough: define the tool, send the request, receive 
 Its paired panes separate Python handlers from descriptions and messages. It keeps Lab Sans and Lab Mono;
 matching tool names, paths and call ids share a highlight. The walkthrough uses scripted data.
 
-Streaming plays the scripted model's reply in the first lesson's response panel instead of a film: the answer
-assembled so far on the left, the raw lines and the stream events on the right. A switch turns the stream off,
-and the same response then arrives whole. It sends nothing, and says so under the panel.
+Streaming plays the scripted model's reply in the first lesson's response panel instead of a film: the assembled
+response on the left, the raw response, the raw request and the stream events on the right. Its Try It heading
+carries the switch and Send on its row, outside the card, so the card holds only what comes back; the state of a
+send stands in the status row, as in the first lesson. The switch turns the stream off, and the same response then arrives
+whole. It sends nothing, and says so in one line under the card.
 
 A film's code is coloured by the book's one rule for code, described under
 "Colors". Source links use secondary colour, and the

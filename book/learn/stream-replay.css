@@ -1,7 +1,10 @@
 /* The first lesson's response panel, alone in a lesson page: what the app has assembled on the left, the lines it
    arrived as on the right. Both sides keep one height while lines arrive, so the page never moves. */
-.stream-replay {
-  margin: 0 0 32px;
+.stream-replay { margin: 0 0 32px; }
+/* The Try It row: the heading and its line, then the switch and Send at its right, 12 over the card. */
+.stream-replay-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 12px; }
+.stream-replay-head > .stream-replay-actions { margin-left: auto; }
+.stream-replay-card {
   border-radius: var(--radius-card);
   overflow: clip;
   background: var(--surface);
@@ -56,10 +59,9 @@
 .stream-replay .rq-metrics div { display: flex; align-items: baseline; gap: 8px; }
 /* A value that updates keeps its width, so the values after it never move while a replay runs. */
 .stream-replay .rq-metrics output { display: inline-block; min-width: 7ch; }
+/* What the panel is not, said once under the card, out of the way of what it shows. */
 .stream-replay-note {
-  margin: 0;
-  padding: 10px 24px;
-  border-top: 1px solid var(--line);
+  margin: 10px 0 0;
   color: var(--faint);
   font-size: var(--text-xs);
 }

@@ -2,6 +2,10 @@
    two, and a still figure. The figures share the flow figures' marks, class colours and message rows. */
 .lead-in { max-width: 1049px; }
 .lead-section { padding-bottom: 28px; }
+/* A section that is a heading alone hands the reader the panel under it, and stands 12 over it. */
+.lead-section.is-handover { padding-bottom: 0; }
+.lead-section.is-handover > .lead-heading { margin-bottom: 0; }
+.lead-in:has(> .lead-section.is-handover:last-child) { margin-bottom: 12px; }
 .lead-section + .lead-section, .lead-in.is-after .lead-section:first-child { padding-top: 28px; border-top: 1px solid var(--line); }
 .lead-in.is-after { margin-top: 28px; }
 .lead-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 10px; }

@@ -8,10 +8,10 @@ keeps its directory and, in the top bar, its breadcrumb (Stage 1, then Lesson 01
 redirect here. The home learning path, runtime map and course search link to the
 introduction; Message history links back to it.
 Input and request options make up the form; the user message is one of three presets. Configuration explanations appear on hover, focus or tap. Response
-and Send share the inspector header. Request, Answer, Raw response and Events
-share one tabbed output area; Request retains draft/sent snapshots and Copy JSON.
+and Send share the inspector header. Response, Raw response and Events share one tabbed output area. The form's
+column switches between Compose request and Raw request, which retains draft/sent snapshots and Copy JSON.
 The columns stretch to equal height inside one shared scroll area. On wide
-screens it fits the viewport below the page heading, with metrics pinned to the
+screens it is at most 600 high, and fits the viewport below the top bar where that is less, with metrics pinned to the
 bottom edge. Output fills the right column; headers and tabs remain available
 while both columns scroll together. Narrow screens keep the stacked page flow.
 Sending preserves the selected view so streaming

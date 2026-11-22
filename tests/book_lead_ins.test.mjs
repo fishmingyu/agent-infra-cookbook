@@ -4,6 +4,7 @@ import test from "node:test";
 
 import { hasLeadIn, leadIn, leadSections, partLink } from "../book/learn/lead-ins.mjs";
 import { PART_LESSONS, lessonPart, renderRuntimeMap } from "../book/learn/engineering.mjs";
+import { streamReplayMarkup } from "../book/learn/stream-replay.mjs";
 
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 const lesson = (id) => curriculum.lessons.find((item) => item.id === id);
@@ -16,6 +17,8 @@ test("lessons open with still sections: a heading, a line beside it, and at most
   for (const id of ["request", "loop", "stream", ...ids]) {
     assert.ok(hasLeadIn(id) && leadIn(id, "before").includes('class="lead-section'), id);
     for (const section of leadSections(id)) {
+      // A section that hands the reader the panel under it is a heading and its line, and no more.
+      if (section.hands) { assert.ok(section.title && section.sub && !section.text && !section.figure, id); continue; }
       // A section that is its picture alone has no heading: the lesson's title already says what it is.
       if (section.bare) assert.ok(section.figure && !section.title, id);
       else assert.ok(section.title.length <= 34 && section.sub && section.sub.length <= 70, `${id}: ${section.title}`);
@@ -28,9 +31,13 @@ test("lessons open with still sections: a heading, a line beside it, and at most
       assert.ok(section.text.includes("**"), `${id}: ${section.title} marks what matters`);
     }
   }
-  // A picture that stands right over a workbench has one sentence that leads from the one to the other.
-  // It hands the workbench to the reader: try it.
-  for (const id of ["request", "stream"]) assert.ok(leadSections(id)[0].text.startsWith("Try it below"), id);
+  // A workbench under a picture is handed to the reader by a heading of its own, as heavy as the workbench: try it.
+  // Streaming's panel draws that heading itself, with its switch and Send on the heading's row.
+  const last = leadSections("request").at(-1);
+  assert.ok(last.hands && last.title === "Try It" && leadIn("request", "before").includes('class="lead-section is-handover"'));
+  assert.ok(!leadSections("stream").some((section) => section.hands));
+  const panel = streamReplayMarkup();
+  assert.ok(panel.indexOf(">Try It</h2>") < panel.indexOf('id="send"') && panel.indexOf('id="send"') < panel.indexOf('class="stream-replay-card"'));
   // Hooks opens on its figure, whose tabs name the three places.
   assert.equal(leadIn("hooks", "before") + leadIn("hooks", "after"), "");
   // Sessions says its two words and stands its parts still before the figure plays: the figure's own parts, and
