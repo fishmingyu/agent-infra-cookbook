@@ -206,7 +206,7 @@ export const lessonDiagrams = {
         frame("For the event announcement, the model prepares **three file reads**.", {
           "request-1": state("Choosing reads"),
         }, { time: 0 }),
-        frame("Request 2 receives **three task IDs** while the files are still being read.", {
+        frame("Request 2 gets **three task IDs** and waits for **any one** to finish.", {
           "request-1": state("Sent", "ok"), "request-2": state("3 IDs"),
           page: state("Running"), sheet: state("Running"), style: state("Running"),
         }, { time: 3 })),

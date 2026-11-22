@@ -2381,11 +2381,11 @@
               "items": [
                 [
                   "Receipt",
-                  "At launch, the tool returns a **task ID and status**."
+                  "At launch, the tool returns a **task ID**. The model can pass it to cancel_task, which asks the task to stop."
                 ],
                 [
                   "Result",
-                  "When ready, the runtime puts the **finished data** in the next model request."
+                  "When ready, the **finished data** joins the next model request, under the same task ID."
                 ]
               ]
             }
@@ -2413,10 +2413,6 @@
             [
               "In the background",
               "After the sheet finishes, the **next request** can use it while the other reads continue."
-            ],
-            [
-              "During generation",
-              "A model server with this feature can accept a result **inside a response**, at a safe stopping point."
             ]
           ]
         }
@@ -2491,8 +2487,8 @@
       "takeaway": "A tool may finish during a request. The model can use its result **when the next request starts**.",
       "concepts": [
         {
-          "title": "Finishing the announcement",
-          "text": "The sheet starts the contact lookup and the page supplies the PDF. Sending waits for **contacts, PDF and style**."
+          "title": "A run may end first",
+        "text": "A final answer does not wait for running tasks. A result that finishes later joins the **next run**'s first request."
         }
       ],
       "code": "with AsyncTools([read_html, read_xls, fetch_contacts]) as background:\n    agent = Agent(\n        tools=background.tools(),\n        inbox=background.finished,\n    )\n    result = agent.run(task)\n# Wrapped calls return receipts. Completions enter a later request.\n# wait_tasks waits for any result, never the entire active batch.",
