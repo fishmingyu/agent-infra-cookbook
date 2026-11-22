@@ -148,11 +148,14 @@ class Catalog:
     The definitions a request offers stay the same from request to request, so a search does not change the start
     of what a provider may cache; a found tool's definition arrives in the search result, and it is called through
     call_tool. A found tool whose definition has changed since is not reached: the model must search again. This
-    needs no native defer_loading from the provider.
+    needs no native defer_loading from the provider. search(context) decides, from a run's context, whether that run
+    searches; one that does not gets every candidate policy left in its tool list and no find_tools or call_tool.
+    Decide it from what stays the same through a conversation, such as the user, or the tool list changes with it.
     """
 
     def __init__(self, tools: Iterable[Tool] | Callable[[], Iterable[Tool]] = (), skills: Iterable[Skill] = (), *,
-                 limit: int = 3, always: Iterable[str] = (), groups: Mapping[str, str] | None = None):
+                 limit: int = 3, always: Iterable[str] = (), groups: Mapping[str, str] | None = None,
+                 search: Callable[[object], bool] | None = None):
         if limit < 1:
             raise ValueError("discovery limit must be positive")
         self.source = tools if callable(tools) else list(tools)
@@ -168,14 +171,20 @@ class Catalog:
         self.limit = limit
         self.groups = {name: (about.strip().splitlines() or [""])[0][:MAX_GROUP_LINE]
                        for name, about in (groups or {}).items()}
+        self.search = search
 
-    def listing(self) -> str | None:
-        """The system prompt's lines for this catalog: its skills, then the groups of tools a search can find."""
+    def searching(self, context) -> bool:
+        """Whether a run with this context searches for its tools; without `search`, every run does."""
+        return self.search is None or bool(self.search(context))
+
+    def listing(self, searching: bool = True) -> str | None:
+        """The system prompt's lines for this catalog: its skills, then, for a run that searches, the groups of tools
+        a search can find."""
         parts = []
         if self.skills:
             parts.append("Available skills (read_skill loads instructions; permissions remain unchanged):\n" +
                          "\n".join(f"- {s.name}: {s.description}" for s in self.skills.values()))
-        if self.groups:
+        if self.groups and searching:
             lines = (f"- {name}: {about}" if about else f"- {name}" for name, about in self.groups.items())
             parts.append("More tools are not offered yet. find_tools searches them; these are their groups:\n" +
                          "\n".join(lines))
@@ -246,7 +255,7 @@ class Catalog:
         class Discovery(Extension):
             name = "skills"
             def prompt(self, view):
-                return catalog.listing()
+                return catalog.listing(catalog.searching(view.context))
             def tools(self, view):
                 def find(query):
                     receipt = catalog.find(query)
@@ -255,6 +264,8 @@ class Catalog:
                 controls = catalog.tools()[-2:]
                 return [*catalog.candidates, replace(controls[0], function=find), _call_control(), controls[1]]
             def registry(self, tools, view):
+                if not catalog.searching(view.context):  # every tool policy leaves is offered, as without a search
+                    return tools.only(t.name for t in tools if t.name not in SEARCH)
                 definitions = view.state.get("found", {})
                 found = {name: definitions.get(name) for name in view.state.get("active", ())}
                 hidden = {t.name for t in catalog.candidates} - catalog.always
@@ -396,6 +407,11 @@ class _Discover(Hook):
                     pass
         if "call_tool" in {t.name for t in request.tools}:
             raise ValueError("call_tool is reserved for tool search")
+        if not self.catalog.searching(request.context):  # every tool policy leaves is offered, as without a search
+            listing = self.catalog.listing(False)
+            system = request.system + ("\n\n" + listing if listing else "")
+            return replace(request, tools=request.tools.only(t.name for t in request.tools if t.name not in SEARCH),
+                           system=system.strip())
         hidden = {t.name for t in self.catalog.candidates} - self.catalog.always
         # Both controls are in every request, also when a policy hook before this one removed find_tools.
         tools = request.tools.with_tools([_call_control()])

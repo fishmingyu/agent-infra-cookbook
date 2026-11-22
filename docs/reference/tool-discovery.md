@@ -66,6 +66,8 @@ same id, so the run's `before_tool` hooks, approval, `after_tool` hooks and audi
 see that tool, as for a direct call; the conversation keeps the model's call. A
 found tool whose definition has changed since the search must be found again. A search finds only the
 candidates the request's registry still holds: a tool a policy removed is neither found nor called.
+`Catalog(..., search=lambda context: ...)` turns searching off for some runs, such as one user's: those
+runs get every tool policy left in the list itself, as a small set is best offered, and nothing to search.
 
 Activation comes from this conversation's receipts, including a resumed session;
 no activated set is shared across users or agents. Compaction that removes the

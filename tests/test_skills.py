@@ -435,3 +435,31 @@ def test_a_search_that_finds_nothing_says_so():
     assert 'note' not in catalog.find('mail')
     empty = catalog.find('weather')
     assert empty['activated'] == [] and empty['matches'] == [] and empty['note'].startswith('No tool matches')
+
+
+def test_a_run_that_does_not_search_gets_every_tool_policy_left_upfront():
+    from agent.ext.capabilities import Capabilities
+    allow = lambda arguments, context: True
+    catalog = Catalog([Tool('fetch', 'Fetch a web page', {}, lambda: 'page'),
+                       Tool('erase', 'Erase pages', {}, lambda: 1),
+                       Tool('mail', 'Send mail', {}, lambda: 'sent')], groups={'web': 'Pages'},
+                      search=lambda context: context['user'] != 'ada')
+    policy = Capabilities({'ada': {'fetch': allow, 'mail': allow}, 'bo': {'fetch': allow}})
+    for tools in ({'tools': catalog.tools(), 'hooks': [policy, catalog.hook()]},
+                  {'extensions': [catalog, policy]}):
+        for user, offered in (('ada', ['fetch', 'mail']), ('bo', ['find_tools', 'call_tool'])):
+            sent, systems = [], []
+            script = sequence_chat([[('fetch', {})], 'done'] if user == 'ada' else ['done'])
+            def chat(**kwargs):
+                sent.append([t['function']['name'] for t in kwargs.get('tools', [])])
+                systems.append(kwargs['messages'][0]['content'] if kwargs['messages'][0]['role'] == 'system' else '')
+                return script(**kwargs)
+            run = Agent(model='offline', compact_at=None, client=ScriptedClient(chat), **tools).run(
+                'Go', context={'user': user})
+            assert all(names == sent[0] for names in sent)
+            assert set(offered) <= set(sent[0]) and 'erase' not in sent[0]
+            if user == 'ada':
+                assert 'find_tools' not in sent[0] and 'call_tool' not in sent[0]
+                assert run.messages[2]['content'] == 'page' and 'find_tools' not in systems[0]
+            else:
+                assert 'find_tools searches them' in systems[0]
