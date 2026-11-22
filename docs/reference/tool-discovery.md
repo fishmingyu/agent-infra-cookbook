@@ -64,7 +64,8 @@ list itself never changes, so a search leaves the start of every later request a
 it was. The loop resolves a `call_tool` call to a call of the found tool with the
 same id, so the run's `before_tool` hooks, approval, `after_tool` hooks and audit
 see that tool, as for a direct call; the conversation keeps the model's call. A
-found tool whose definition has changed since the search must be found again.
+found tool whose definition has changed since the search must be found again. A search finds only the
+candidates the request's registry still holds: a tool a policy removed is neither found nor called.
 
 Activation comes from this conversation's receipts, including a resumed session;
 no activated set is shared across users or agents. Compaction that removes the

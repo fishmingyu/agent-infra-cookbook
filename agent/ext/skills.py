@@ -17,6 +17,7 @@ further; discovery never adds one back. New conversations rediscover; a resumed 
 found from its stored receipts.
 """
 
+import contextvars
 from dataclasses import dataclass, replace
 import json
 from pathlib import Path
@@ -193,12 +194,16 @@ class Catalog:
 
     def find(self, query: str) -> dict:
         """Rank candidate tools by the query's words in their names and descriptions. Returns {activated,
-        matches} for at most `limit` tools, each match with its definition; call_tool runs the activated ones."""
+        matches} for at most `limit` tools, each match with its definition; call_tool runs the activated ones.
+        In a request, only candidates its registry still holds are searched: a tool policy removed is not found."""
         if not isinstance(query, str) or not query.strip() or len(query) > 1000:
             raise ValueError("query must contain 1–1000 characters")
         terms = set(re.findall(r"[\w]+", query.casefold().replace("_", " ")))
+        held = _held.get()
         ranked = []
         for tool in self.candidates:
+            if held is not None and tool.name not in held:
+                continue
             words = set(re.findall(r"[\w]+", (tool.name + " " + tool.description).casefold().replace("_", " ")))
             score = len(terms & words)
             if score:
@@ -263,6 +268,10 @@ class Catalog:
         candidates and the controls only, and lists the skills and the tool groups in the system prompt. Put it
         after refresh and policy hooks: what they removed stays out of reach."""
         return _Discover(self)
+
+
+# The tool names the executing request's registry holds, so a search finds only what policy left.
+_held: contextvars.ContextVar = contextvars.ContextVar("held_tools", default=None)
 
 
 def _call_control() -> Tool:
@@ -342,7 +351,11 @@ class _Offered(ToolRegistry):
             name = None
         if isinstance(name, str) and name in self._tools and not self._reaches(name):
             return ToolRegistry().execute(call, observe=observe)  # held but neither offered nor found: unknown
-        return self._source.execute(call, approve, cancel, check=check, context=context, observe=observe)
+        token = _held.set(frozenset(self._tools))
+        try:
+            return self._source.execute(call, approve, cancel, check=check, context=context, observe=observe)
+        finally:
+            _held.reset(token)
 
 
 class _Discover(Hook):

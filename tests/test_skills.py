@@ -397,3 +397,19 @@ def test_the_trace_lists_the_tools_a_request_offers_not_every_tool_it_holds():
                 client=ScriptedClient(sequence_chat(['done']))).run('Go')
     rows = [row for row in run.audit if row.get('kind') == 'request_preparation']
     assert rows[0]['tools'] == ['find_tools', 'read_skill', 'call_tool']
+
+
+def test_a_search_finds_only_the_tools_policy_left_in_the_request():
+    catalog = Catalog([Tool('mail_send', 'Send mail', {}, lambda: 'sent'),
+                       Tool('mail_read', 'Read mail', {}, lambda: 'read')])
+    class NoSending(Hook):
+        def before_request(self, request):
+            return replace(request, tools=request.tools.only(t.name for t in request.tools if t.name != 'mail_send'))
+    for tools in ({'tools': catalog.tools(), 'hooks': [NoSending(), catalog.hook()]},
+                  {'tools': catalog.tools(), 'hooks': [catalog.hook(), NoSending()]},
+                  {'extensions': [catalog], 'hooks': [NoSending()]}):
+        script = sequence_chat([[('find_tools', {'query': 'mail'})], 'done'])
+        run = Agent(model='offline', compact_at=None, client=ScriptedClient(script), **tools).run('Mail')
+        assert json.loads(run.messages[2]['content'])['activated'] == ['mail_read']
+    # Outside a run the catalog searches every candidate.
+    assert catalog.find('mail')['activated'] == ['mail_read', 'mail_send']
