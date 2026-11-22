@@ -195,6 +195,7 @@ class Catalog:
     def find(self, query: str) -> dict:
         """Rank candidate tools by the query's words in their names and descriptions. Returns {activated,
         matches} for at most `limit` tools, each match with its definition; call_tool runs the activated ones.
+        With no match the receipt also carries a `note` saying so.
         In a request, only candidates its registry still holds are searched: a tool policy removed is not found."""
         if not isinstance(query, str) or not query.strip() or len(query) > 1000:
             raise ValueError("query must contain 1–1000 characters")
@@ -209,9 +210,12 @@ class Catalog:
             if score:
                 ranked.append((-score, tool.name, tool))
         found = [tool for _, _, tool in sorted(ranked)[:self.limit]]
-        return {"activated": [tool.name for tool in found],
-                "matches": [{"name": tool.name, "description": tool.description, "parameters": tool.parameters}
-                            for tool in found]}
+        receipt = {"activated": [tool.name for tool in found],
+                   "matches": [{"name": tool.name, "description": tool.description, "parameters": tool.parameters}
+                               for tool in found]}
+        if not found:  # two empty lists alone read like a failure
+            receipt["note"] = "No tool matches this query. Search again with other words, or answer without one."
+        return receipt
 
     def read(self, name: str, path: str = "SKILL.md") -> dict:
         """Return {skill, path, text}: a file of the named skill, at most 100,000 bytes of UTF-8. Reading grants

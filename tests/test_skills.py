@@ -413,3 +413,10 @@ def test_a_search_finds_only_the_tools_policy_left_in_the_request():
         assert json.loads(run.messages[2]['content'])['activated'] == ['mail_read']
     # Outside a run the catalog searches every candidate.
     assert catalog.find('mail')['activated'] == ['mail_read', 'mail_send']
+
+
+def test_a_search_that_finds_nothing_says_so():
+    catalog = Catalog([Tool('mail_send', 'Send mail', {}, lambda: 'sent')])
+    assert 'note' not in catalog.find('mail')
+    empty = catalog.find('weather')
+    assert empty['activated'] == [] and empty['matches'] == [] and empty['note'].startswith('No tool matches')
