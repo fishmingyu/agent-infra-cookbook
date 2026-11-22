@@ -29,7 +29,8 @@ test("the step's sentence keeps its marked word semibold, and crowded stage name
   // A wrapped explanation carries one focus (DESIGN.md); the sentence's marked word must not be set back to 400.
   assert.match(css, /\.flow-step-said strong \{ font-weight: 600; \}/);
   assert.ok(!/flow-step-said strong \{[^}]*font-weight: 400/.test(css));
-  assert.match(lessonDiagramMarkup("planning"), /class="flow-foot[\s\S]*?<strong>[^<]+<\/strong>/);
+  const foot = lessonDiagramMarkup("planning").match(/<div class="flow-foot[^"]*">([\s\S]*?)<\/div><\/div><\/div>/)[1];
+  assert.match(foot, /<strong>[^<]+<\/strong>/);
   // Stacking is decided where the track is measured, and styled once.
   const timeline = readFileSync(new URL("../book/learn/timeline.mjs", import.meta.url), "utf8");
   assert.match(timeline, /classList\.toggle\("is-stacked", crowded\)/);
