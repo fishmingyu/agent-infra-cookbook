@@ -23,8 +23,8 @@ Provenance is not injection detection. Handlers and backend/OS policy still cons
 | Call | Contract |
 | --- | --- |
 | `Capabilities(rules, principal=lambda c: c["user"], untrusted=())` | `rules`: `{identity: {tool: rule(arguments, context)}}`. A rule must return exactly `True`; anything else or an exception denies. An unknown identity has no tools. |
-| `before_request` | Offers only the identity's tools. |
-| `before_tool` | Refuses a call its rule does not allow, before approval, and appends `{"kind": "capability", "tool", "principal", "allowed"}` to `Run.audit`. Programs and plans get this check through `run_guard()`. |
+| `before_request` | Offers only the identity's tools, and the entry points the registry keeps (`kept()`), such as tool search's `find_tools` and `call_tool`. |
+| `before_tool` | Allows a kept entry point, whose rules are those of what it reaches. Refuses a call its rule does not allow, before approval, and appends `{"kind": "capability", "tool", "principal", "allowed"}` to `Run.audit`. Programs and plans get this check through `run_guard()`. |
 | `after_tool` | The result of an `untrusted` tool whose handler ran becomes `{"provenance": {"source_tool", "trust": "untrusted-data"}, "data": text}`. |
 | `check(name, arguments)` | The same rules for a registry used outside a run, with `run_context()` as the context. |
 

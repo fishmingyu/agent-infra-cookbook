@@ -367,17 +367,32 @@ def test_a_durable_replay_is_decided_by_the_tool_call_tool_names(tmp_path):
         assert (effects, result == 'ok') == (([1, 1], True) if replayed else ([1], False))
 
 
-def test_a_policy_that_removes_call_tool_leaves_found_tools_out_of_reach():
+def test_find_tools_and_call_tool_stay_in_every_request_and_policy_rules_need_not_name_them():
+    from agent.ext.capabilities import Capabilities
     effects = []
-    catalog = Catalog([Tool('fetch', 'Fetch a web page', {}, lambda: effects.append('fetch') or 'page')])
-    class NoCalls(Hook):
+    allow = lambda arguments, context: True
+    catalog = Catalog([Tool('fetch', 'Fetch a web page', {}, lambda: effects.append('fetch') or 'page'),
+                       Tool('erase', 'Erase every page', {}, lambda: effects.append('erase'))])
+    class NoControls(Hook):  # tries to take the search away
         def before_request(self, request):
-            return replace(request, tools=request.tools.only(t.name for t in request.tools if t.name != 'call_tool'))
-    for tools in ({'tools': catalog.tools(), 'hooks': [catalog.hook(), NoCalls()]},
-                  {'extensions': [catalog], 'hooks': [NoCalls()]}):
-        script = sequence_chat([[('find_tools', {'query': 'fetch'})], [call('fetch')], 'done'])
-        run = Agent(model='offline', compact_at=None, client=ScriptedClient(script), **tools).run('Read it')
-        assert effects == [] and 'unknown tool: call_tool' in run.messages[4]['content']
+            return replace(request, tools=request.tools.only(t.name for t in request.tools if t.name not in
+                                                             {'find_tools', 'call_tool'}))
+    policy = Capabilities({'ada': {'fetch': allow}})  # names neither control
+    for tools in ({'tools': catalog.tools(), 'hooks': [policy, NoControls(), catalog.hook()]},
+                  {'tools': catalog.tools(), 'hooks': [catalog.hook(), NoControls(), policy]},
+                  {'extensions': [catalog, policy], 'hooks': [NoControls()]}):
+        effects.clear()
+        sent = []
+        script = sequence_chat([[('find_tools', {'query': 'page'})], [call('fetch')], [call('erase')], 'done'])
+        def chat(**kwargs):
+            sent.append([t['function']['name'] for t in kwargs.get('tools', [])])
+            return script(**kwargs)
+        run = Agent(model='offline', compact_at=None, client=ScriptedClient(chat), **tools).run(
+            'Read it', context={'user': 'ada'})
+        # The same list in every request; the search finds only what ada may use, and that is all she can call.
+        assert all(names == sent[0] for names in sent) and {'find_tools', 'call_tool'} <= set(sent[0])
+        assert json.loads(run.messages[2]['content'])['activated'] == ['fetch']
+        assert effects == ['fetch'] and FIRST in run.messages[6]['content']
 
 
 def test_call_tool_takes_its_arguments_as_an_object_or_as_json_text():

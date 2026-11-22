@@ -650,7 +650,9 @@ class Loop:
         target = request.tools.resolve(call)
         def guard(name: str, arguments: dict) -> str | None:
             try:
-                extension_reason = self.pipeline.allow_call(name, arguments, request)
+                # A kept entry point grants nothing; extension policy checks the call it resolves to instead.
+                kept = name in request.tools.kept()
+                extension_reason = None if kept else self.pipeline.allow_call(name, arguments, request)
                 if extension_reason is not None:
                     return extension_reason
                 return next((reason for hook in self.hooks

@@ -16,7 +16,7 @@ The standard-library reader supports a documented subset of frontmatter and boun
 
 ### Discovery cannot grant permission
 
-A request hook only narrows the registry it receives. Removing a capability in another policy hook keeps it removed after discovery: a search does not find it, and `call_tool` reaches only tools that registry still holds. Skill allowed-tools metadata grants no authority here.
+A request hook only narrows the registry it receives. Removing a capability in another policy hook keeps it removed after discovery: a search does not find it, and `call_tool` reaches only tools that registry still holds. The two entry points are the exception: `find_tools` and `call_tool` are in every request, whatever a policy removes, and a policy's rules need not name them. They grant nothing; what they find and reach is decided by the rules for those tools, so a policy limits search by what it allows, not by taking the search away. A fixed list also keeps every request's start the same. Skill allowed-tools metadata grants no authority here.
 
 ## API
 
@@ -29,7 +29,7 @@ A request hook only narrows the registry it receives. Removing a capability in a
 | `find_tools(query)` | `{"activated": [name], "matches": [{"name", "description", "parameters"}]}`: at most `limit` candidates sharing words with the query (1–1000 characters), each with its definition; with none, also a `note` that says no tool matches. In a run it searches only the candidates the request's registry still holds, so a tool a policy removed is never found; `catalog.find()` outside a run searches them all. |
 | `call_tool(name, arguments)` | Runs a tool found in this conversation, or one the request offers, by name; `arguments` may be an object or its JSON text. While `call_tool` is offered, the loop resolves it to a call of that tool with the same id: `before_tool` hooks, approval, `after_tool` hooks and the audit see that tool, and the audit adds `"through": "call_tool"`; the conversation keeps the call the model made. A name that was not found, a found tool whose definition has changed, or a control is refused with an error telling the model to search again. A failed or refused inner call answers with that tool's error. |
 | `read_skill(name, path)` | `{"skill", "path", "text"}`. Grants no tool. |
-| `catalog.hook()` | Offers the resident candidates and the controls, adds `call_tool` when `find_tools` is offered, and lists Skill metadata and the tool groups. It reaches only tools the registry it receives still holds: put it after refresh and policy hooks. |
+| `catalog.hook()` | Offers the resident candidates and the controls, keeps `find_tools` and `call_tool` in every request (the registry's `kept()`), and lists Skill metadata and the tool groups. It reaches only tools the registry it receives still holds: put it after refresh and policy hooks. |
 | `Agent(extensions=[catalog])` | The same, as an extension: it owns the candidates and controls and keeps what was found in its own state, so compaction that removes a receipt keeps the found tool callable. |
 
 ## Failure and lifetime

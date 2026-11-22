@@ -132,6 +132,11 @@ class ToolRegistry:
         returned as it is."""
         return call
 
+    def kept(self) -> frozenset:
+        """Names this registry keeps however a policy narrows it: entry points such as tool search's find_tools
+        and call_tool, which grant nothing themselves. Policy applies to the tools their calls reach. None here."""
+        return frozenset()
+
     def __iter__(self) -> Iterator[Tool]:
         return iter(self._tools.values())
 
@@ -252,6 +257,9 @@ class _RestrictedRegistry(ToolRegistry):
 
     def resolve(self, call):
         return self._source.resolve(call)
+
+    def kept(self):
+        return self._source.kept() & self._tools.keys()
 
     def execute(self, call, approve=None, cancel=None, *, check=None, context=None, observe=None):
         try:

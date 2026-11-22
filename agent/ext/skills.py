@@ -31,6 +31,7 @@ NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 MAX_FILE = 100_000
 MAX_GROUP_LINE = 250  # characters of a group's line in the system prompt
 CONTROLS = frozenset({"find_tools", "call_tool", "read_skill"})
+SEARCH = frozenset({"find_tools", "call_tool"})  # in every request however policy narrows it
 
 
 def _header(path: Path) -> dict:
@@ -268,9 +269,10 @@ class Catalog:
         return Discovery()
 
     def hook(self) -> Hook:
-        """The request hook: adds call_tool when find_tools is offered, offers the definitions of the resident
-        candidates and the controls only, and lists the skills and the tool groups in the system prompt. Put it
-        after refresh and policy hooks: what they removed stays out of reach."""
+        """The request hook: offers the definitions of the resident candidates and the controls only, and lists the
+        skills and the tool groups in the system prompt. find_tools and call_tool are in every request: no policy
+        removes them, and they grant nothing, since a search finds and call_tool reaches only what policy left. Put
+        it after refresh and policy hooks: what they removed stays out of reach."""
         return _Discover(self)
 
 
@@ -309,23 +311,32 @@ class _Offered(ToolRegistry):
     the `shown` definitions. A call reaches a held tool that is shown, or that a search in this conversation found
     and whose definition is still what the search returned (`found` maps a name to that, or to None when unknown,
     which a search must then return again). While call_tool is offered, a call to it resolves to the call to the
-    tool it names, with the same id. Execution goes through the source
-    registry, so its execute() override and result limit hold."""
+    tool it names, with the same id. Execution goes through the source registry, so its execute() override and
+    result limit hold. `extra` holds controls the source no longer has, as find_tools after a policy removed it;
+    they run on their own, with the same checks."""
 
-    def __init__(self, source: ToolRegistry, shown: Iterable[str], found: Mapping[str, dict | None]):
-        super().__init__(list(source), max_result_bytes=source.max_result_bytes)
-        self._source, self._shown = source, frozenset(shown)
+    def __init__(self, source: ToolRegistry, shown: Iterable[str], found: Mapping[str, dict | None],
+                 extra: Iterable[Tool] = ()):
+        extra = [tool for tool in extra if tool.name not in {t.name for t in source}]
+        super().__init__([*source, *extra], max_result_bytes=source.max_result_bytes)
+        self._source, self._shown, self._extra = source, frozenset(shown), extra
         self._found = {name: None if found[name] is None else _plain(found[name]) for name in found}
 
     def definitions(self) -> list[dict]:
         return [tool.definition() for tool in self if tool.name in self._shown]
 
     def only(self, names):
-        return _Offered(self._source.only(names), self._shown, self._found)
+        names, kept = set(names), self.kept()  # in the source's order, so every request lists the tools alike
+        return _Offered(self._source.only([t.name for t in self._source if t.name in names or t.name in kept]),
+                        self._shown, self._found, self._extra)
+
+    def kept(self):
+        return SEARCH & self._tools.keys()
 
     def with_tools(self, tools):
         tools = list(tools)
-        return _Offered(self._source.with_tools(tools), self._shown | {t.name for t in tools}, self._found)
+        return _Offered(self._source.with_tools(tools), self._shown | {t.name for t in tools}, self._found,
+                        self._extra)
 
     def _reaches(self, name: str) -> bool:
         if name not in self._tools:
@@ -355,9 +366,12 @@ class _Offered(ToolRegistry):
             name = None
         if isinstance(name, str) and name in self._tools and not self._reaches(name):
             return ToolRegistry().execute(call, observe=observe)  # held but neither offered nor found: unknown
+        runs = self._source
+        if any(name == tool.name for tool in self._extra):
+            runs = ToolRegistry(self._extra, max_result_bytes=self.max_result_bytes)
         token = _held.set(frozenset(self._tools))
         try:
-            return self._source.execute(call, approve, cancel, check=check, context=context, observe=observe)
+            return runs.execute(call, approve, cancel, check=check, context=context, observe=observe)
         finally:
             _held.reset(token)
 
@@ -383,10 +397,10 @@ class _Discover(Hook):
         if "call_tool" in {t.name for t in request.tools}:
             raise ValueError("call_tool is reserved for tool search")
         hidden = {t.name for t in self.catalog.candidates} - self.catalog.always
-        tools = request.tools
-        if "find_tools" in {t.name for t in tools}:  # a policy that removed the search removes calling its results
-            tools = tools.with_tools([_call_control()])
-        tools = _Offered(tools, {t.name for t in tools} - hidden, found)
+        # Both controls are in every request, also when a policy hook before this one removed find_tools.
+        tools = request.tools.with_tools([_call_control()])
+        extra = [self.catalog.search_tool()]  # used only where the request no longer holds find_tools
+        tools = _Offered(tools, {*(t.name for t in tools), "find_tools"} - hidden, found, extra)
         listing = self.catalog.listing()
         system = request.system + ("\n\n" + listing if listing else "")
         return replace(request, tools=tools, system=system.strip())

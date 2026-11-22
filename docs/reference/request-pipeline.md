@@ -64,7 +64,7 @@ Equal orders retain registration order. Override only the roles it needs:
 | `allowed_tools(view)` | Permitted names, or `None` for no additional restriction |
 | `transform(messages, view)` | A new list of conversation messages |
 | `check(request, view)` | `None` to send, a reason to stop, or an exception |
-| `allow_call(call, view)` | `None` to run a tool, or a refusal reason |
+| `allow_call(call, view)` | `None` to run a tool, or a refusal reason. Not asked for an entry point the registry keeps (`kept()`); asked for the call it resolves to |
 | `observe(event)` | Observe dispatch/check, committed tool and compaction events; optionally return an audit entry |
 | `initial_state()` | The initial whole JSON state (default `{}`) |
 | `request(action, value, state)` | Return the replacement whole JSON state for an owned action |

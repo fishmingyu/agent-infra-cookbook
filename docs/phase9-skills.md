@@ -42,7 +42,7 @@ The standard-library reader supports a documented subset of frontmatter and boun
 
 ### Discovery cannot grant permission
 
-A request hook only narrows the registry it receives. Removing a capability in another policy hook keeps it removed after discovery. Skill allowed-tools metadata grants no authority here.
+A request hook only narrows the registry it receives. Removing a capability in another policy hook keeps it removed after discovery. `find_tools` and `call_tool` stay in every request: they grant nothing, and what they find and reach follows the rules for those tools. Skill allowed-tools metadata grants no authority here.
 
 ## Connect it
 
