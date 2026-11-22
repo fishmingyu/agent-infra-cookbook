@@ -35,6 +35,9 @@ test("the step's sentence keeps its marked word semibold, and crowded stage name
   const timeline = readFileSync(new URL("../book/learn/timeline.mjs", import.meta.url), "utf8");
   assert.match(timeline, /classList\.toggle\("is-stacked", crowded\)/);
   assert.match(css, /\.flow-checkpoints\.is-stacked button \{[^}]*flex-direction: column/);
+  // A stacked name keeps to two lines; one cut short carries its whole name as the button's title.
+  assert.match(css, /\.flow-checkpoints\.is-stacked strong \{[^}]*-webkit-line-clamp: 2/);
+  assert.match(timeline, /stage\.title = name\.textContent/);
 });
 
 test("a figure with a subtitle takes its title out of its card, as a heading with the subtitle beside it", () => {

@@ -70,12 +70,17 @@ export function mountTimelineGuides(root) {
   const track = panel.querySelector(".flow-checkpoints");
   const stages = [...track.querySelectorAll("[data-tw-stage]")];
   // A stage's number and name stand on one line while every name ends before the next number; where one would not,
-  // every name stands under its number.
+  // every name stands under its number, in two lines at most. A name cut short shows whole on hover.
   function fit() {
     track.classList.remove("is-stacked");
     const crowded = stages.some((stage, index) => index > 0 &&
       stages[index - 1].getBoundingClientRect().right + 4 > stage.getBoundingClientRect().left);
     track.classList.toggle("is-stacked", crowded);
+    for (const stage of stages) {
+      const name = stage.querySelector("strong");
+      if (crowded && name.scrollHeight > name.clientHeight + 1) stage.title = name.textContent;
+      else stage.removeAttribute("title");
+    }
   }
   function draw() {
     fit();

@@ -273,14 +273,18 @@
 .flow-checkpoints button strong { color: inherit; }
 .flow-checkpoints [aria-current="step"] b { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 /* Where a name would reach the next stage's number, every name stands under its number instead, centred under its
-   mark and wrapping (timeline.mjs decides). A button is no wider than the space between two marks, so one never
-   covers its neighbour's number. */
-.flow-checkpoints.is-stacked { height: 64px; margin-top: 8px; }
+   mark (timeline.mjs decides). A button is no wider than the space between two marks, so one never covers its
+   neighbour's number; a name takes two lines at most and a longer one ends in an ellipsis, whole on hover. */
+/* Room for the number and two lines of name: 4 + 23 + 6 + 2 × 15.6 + 2 for a descender, and the border. */
+.flow-checkpoints.is-stacked { height: 72px; margin-top: 8px; }
 .flow-checkpoints.is-stacked button {
   flex-direction: column; align-items: center; width: min(84px, calc((100% - 32px) / var(--tw-count) - 4px));
-  height: 60px; padding: 4px 2px; transform: translateX(-50%);
+  height: auto; padding: 4px 2px; transform: translateX(-50%);
 }
-.flow-checkpoints.is-stacked strong { white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.flow-checkpoints.is-stacked strong {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  flex: none; padding-bottom: 2px; white-space: normal; overflow-wrap: anywhere; text-align: center;
+}
 .flow-part.is-effect {
   place-items: start; padding: 9px 10px; border-color: var(--actor-tool); background: var(--surface);
   font: 600 var(--text-xs) / 1.2 var(--mono);

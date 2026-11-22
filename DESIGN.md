@@ -190,7 +190,8 @@ sentence only where the figure ends in bare text; elsewhere the stage ends at it
 24 under it. A figure may take its title out
 of its card, as a section heading (`lg`) with one line beside it that says what it compares, 12 over the card. The
 stage a figure is in is named in the accent colour under its timeline, its number and name on one line under its mark;
-where a name would reach the next number, every name stands under its number. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
+where a name would reach the next number, every name stands under its number, in two lines at most; a longer one
+ends in an ellipsis and shows whole on hover. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
 back, play, next. A plain button is filled with `--sunken` and has no outline. No size is off the
 scale: the workbenches' smallest text is `--text-xs`, and an answer is set in the sans like the rest of the page.
 
