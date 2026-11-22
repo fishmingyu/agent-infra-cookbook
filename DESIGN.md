@@ -183,8 +183,10 @@ A stepped figure's head holds its title alone, and the figure stands under it. A
 plays ("Order 41 Waits for Kim’s Review Through a Restart"), not the mechanism's name. A line, stopping 20 short of
 the card's sides, stands under the title only where the first thing under it is bare text, such as a time axis. The
 step's sentence stands at the figure's foot, from the left edge, with room for its longest line, so nothing under it
-moves; what the step changed stands under it. A line stands over the sentence only where the figure ends in bare
-text; elsewhere the stage ends at its lowest box and the sentence stands 24 under it. A figure may take its title out
+moves. A step has that one sentence and nothing under it: where the picture changes in a way that is easy to miss,
+or stands still, the sentence says what changed, and no row repeats what the picture shows. A line stands over the
+sentence only where the figure ends in bare text; elsewhere the stage ends at its lowest box and the sentence stands
+24 under it. A figure may take its title out
 of its card, as a section heading (`lg`) with one line beside it that says what it compares, 12 over the card. The
 stage a figure is in is named in the accent colour under its timeline, its number and name on one line under its mark. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
 back, play, next. A plain button is filled with `--sunken` and has no outline. No size is off the
@@ -301,9 +303,7 @@ in the configuration column. Status uses text as well as semantic colour.
   ran in it fades, and the process that replaces it takes the same outline under its own name, so nothing moves.
   A line that leaves a process names itself just past the outline. Over the stage, at most four metrics give the
   numbers a reader compares from step to step, each a `line` outline of one width with a `muted` label and a
-  semibold value in `ok`, `warn` or `danger` when it is good or bad, so a changed value moves nothing. Under the
-  step's sentence, one row says what the stage changed: `+` in `ok` for a part or record it adds, `~` in `warn` for one it
-  changes, `−` in `danger` for one it removes, an item to a part, three at most, on a row that keeps its height.
+  semibold value in `ok`, `warn` or `danger` when it is good or bad, so a changed value moves nothing.
   Where a lesson is about a failure and what prevents it, the stage that shows the failure carries a `Problem` tag
   (`danger` on `danger-pale`) after the step's sentence and the stage that prevents it a `Fix` tag (`ok` on `ok-pale`);
   every other figure plays the mechanism working as designed and has neither.

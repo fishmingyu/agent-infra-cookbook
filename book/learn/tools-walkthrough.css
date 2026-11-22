@@ -157,8 +157,8 @@
 .flow-metric[data-tone="ok"] b { color: var(--ok); }
 .flow-metric[data-tone="warn"] b { color: var(--warn); }
 .flow-metric[data-tone="bad"] b { color: var(--danger); }
-/* The foot of a stepped figure: the sentence for the current step, then what the step changed. No line parts it
-   from the figure above, except where the figure ends in bare text. */
+/* The foot of a stepped figure: the sentence for the current step. No line parts it from the figure above, except
+   where the figure ends in bare text. */
 .flow-foot { position: relative; display: grid; gap: 6px; padding: 0 20px 14px; }
 .flow-foot.is-ruled { padding-top: 14px; }
 .flow-foot.is-ruled::before { content: ""; position: absolute; top: 0; left: 20px; right: 20px; border-top: 1px solid var(--line); }
@@ -166,23 +166,6 @@
 .flow-step-said .flow-said-now { flex: 1; }
 /* The sentence is the size and weight of the figure's other words, a marked word included. */
 .walkthrough .flow-step-said strong { font-weight: 400; }
-/* What a stage adds, changes or removes, a part to an item, on rows that wrap. Every stage's list is laid unseen in
-   one cell under the one shown, so the row is as tall as the longest and keeps its height from stage to stage. */
-.flow-changed { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 4px 20px; }
-.flow-changed h3 { margin: 0; font: 600 var(--text-xs) / 1.5 var(--sans); color: var(--faint); }
-.flow-changed-lists { display: grid; }
-.flow-changed-lists > ul {
-  grid-area: 1 / 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin: 0; padding: 0; list-style: none;
-}
-.flow-changed-lists > ul[aria-hidden="true"] { visibility: hidden; }
-/* The word a screen reader says for a sign; the sign alone is seen. */
-.flow-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (max-width: 560px) { .flow-changed { grid-template-columns: minmax(0, 1fr); } }
-.flow-changed li { display: inline-flex; align-items: baseline; gap: 6px; font: 400 var(--text-sm) / 1.5 var(--sans); color: var(--muted); }
-.flow-changed li > b { font: 600 var(--text-sm) / 1.5 var(--mono); }
-.flow-changed [data-sign="add"] > b { color: var(--ok); }
-.flow-changed [data-sign="change"] > b { color: var(--warn); }
-.flow-changed [data-sign="remove"] > b { color: var(--danger); }
 /* A stage that shows a problem, and the stage that fixes it, say so after the sentence, which always starts on the
    row's left edge. */
 .flow-step-tag {

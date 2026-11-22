@@ -173,8 +173,7 @@ The form comes from the reference course *Designed to Scale*, which builds one
 architecture step by step, and the book takes three things from it. Over a
 figure, at most four metrics give the numbers a reader compares between steps:
 orders recorded, a report's revision, the definitions a request offers, the
-messages in Context and in Session. Under it, a row says what the stage
-changed: a part or record added, changed or removed. And where a lesson is
+messages in Context and in Session. And where a lesson is
 about a failure and what prevents it, the failure is played first, tagged
 *Problem*, and the stage that prevents it is tagged *Fix*: Durable execution
 repeats a write without a key and then with one, Durable approvals stops a
