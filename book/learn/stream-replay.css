@@ -2,10 +2,10 @@
    arrived as on the right. Both sides keep one height while lines arrive, so the page never moves. */
 .stream-replay {
   margin: 0 0 32px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   overflow: clip;
   background: var(--surface);
+  box-shadow: var(--raise);
 }
 .stream-replay-actions { display: flex; align-items: center; gap: 20px; }
 .stream-replay-actions .rq-toggle-row { gap: 12px; }

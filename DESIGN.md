@@ -81,8 +81,12 @@ typography:
 rounded:
   sm: "4px"
   md: "6px"
+  card: "12px"
   pill: "999px"
 components:
+  card:
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.card}"
   button-primary:
     backgroundColor: "{colors.accent}"
     textColor: "{colors.on-accent}"
@@ -221,11 +225,18 @@ follows it on narrow screens.
 
 ## Elevation & Depth
 
-Flat. Panels are a 1px outline on `surface`, inset areas are `sunken`. Only dialogs cast a shadow.
+Two levels. A still figure stands on the page with no frame. A card is raised: a figure that is played or operated
+(a control in it, or a round trip, a stream or a flow line that keeps playing), a film, a workbench, a table, a list of
+terms, a block of words, and a specimen that depicts a thing (a slip, a handoff, a program). Every card is raised the
+same way: `surface`, `--radius-card`, and `--raise`, a `line` hairline all round, so its left edge lines up with the
+text's, and a soft shadow that falls to the right and below only, deeper in dark. Nothing in a card is a second card:
+its items are parted by `line` hairlines, and a small readout in it is a `--chip` fill (`sunken` in light, `paper` in
+dark, since `sunken` would read as a hole in a dark card). Dialogs cast their own shadow.
 
 ## Shapes
 
-`--radius-sm` (4px) for small controls and chips, `--radius` (6px) for buttons and panels, `--radius-pill` for the toggle
+`--radius-sm` (4px) for small controls and chips, `--radius` (6px) for buttons and panels, `--radius-card` (12px) for
+cards and the home map's ground, `--radius-pill` for the toggle
 track and the learning path's numbers. Circles only for step numbers and the completion mark.
 
 ## Components
@@ -248,9 +259,9 @@ in the configuration column. Status uses text as well as semantic colour.
 - **Learning path:** on the home page a lesson's number, or a part's letter, stands in a pill: `accent-pale` with
   `accent-ink` on the core route, an outline in `line-strong` with `muted` for a deep dive, `ok-pale` with a check when
   done. An asterisk after the name marks a deep dive, as in the sidebar.
-- **Panels:** an experiment is one outlined panel, with its sections divided by rules. Never an outlined card inside it.
+- **Panels:** an experiment is one card, with its sections divided by rules. Never a card inside it.
 - **Films:** a lesson's run, played event by event in one box. See "Films" below.
-- **Walkthroughs and flow figures:** a few numbered stages in one outlined panel, and no setting to choose. The
+- **Walkthroughs and flow figures:** a few numbered stages in one card, and no setting to choose. The
   Tools walkthrough shows two panes per stage, with Previous, Play and Next under them. Its first stage shows no
   code: Tools with a card for each tool (its name, what it is for, its parameters, each in a box of its own colour,
   the same box that surrounds the lines of the definition beside it that say it) over the actual functions, each
@@ -295,16 +306,17 @@ in the configuration column. Status uses text as well as semantic colour.
   subject, named as the figure names its parts.
 - **Still sections:** a lesson says what its figure needs before the figure moves. A section is a heading (`lg`)
   with one line beside it (`sm`, `muted`), a sentence or two of reading text that marks the new word, and a still
-  figure in an outlined panel as wide as the lesson's figure. Inside that panel only a part of the runtime keeps
-  an outline: a bar's window, a card, a chip and a row are fills. A still figure uses the flow figures' marks, class
+  figure with no frame, as wide as the lesson's figure. In it only a part of the runtime keeps an outline: a bar's window, a card, a chip and a row are fills. A still figure uses the flow figures' marks, class
   colours and message rows: a request to scale against its window, a few parts and the arrows between them, a file
-  as text, a table that sets things side by side. A table stands in that panel under its heading, with its column
-  names at 600 and no band behind them, in every lesson; so does a list of terms. A picture of a few parts is a small figure, in a frame as wide
-  as the parts and no wider. Three or more parts stand as a block, in rows and columns, and not strung along one
+  as text, a table that sets things side by side. A table is a card under its heading, with its column names at 600
+  and no band behind them, in every lesson; so is a list of terms. A picture of a few parts is a small figure, as wide
+  as the parts and no wider. Where a played figure comes first and a sentence hands over to what follows, a hairline
+  parts the two. Three or more parts stand as a block, in rows and columns, and not strung along one
   line; they are one width, and the block is laid out to look well, not to copy where the home map puts them.
   Between two parts, the arrow there carries its name on its outer side and the arrow back on the other. Two
-  pictures to set against each other stand side by side, each in a frame of its own under a short name. Requests set one under another share one scale, so the window stands at the
-  same place in every row and a request too large for it runs past its end. A section has a still figure only when
+  pictures to set against each other stand side by side, each under a short name with no frame, one line between
+  them. Requests set one under another share one scale, so the window stands at the same place in every row and a
+  request too large for it runs past its end. A section has a still figure only when
   the figure shows something its sentence and the lesson's figure do not, and a sentence only when it says
   something the heading, the line beside it and the picture do not: two sentences at most, and often none. An
   arrow in a picture of parts carries a word or two; what travels and why is the lesson's figure's to show. A section after the figure says what the

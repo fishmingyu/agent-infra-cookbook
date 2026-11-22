@@ -15,19 +15,22 @@
   gap: 20px;
   margin: 20px 0;
 }
-.so-request-source { min-width: 0; }
-.so-request-code { padding: 10px 0; background: var(--sunken); border-radius: var(--radius); }
-.so-lesson .so-request-context { padding: 0 12px; color: var(--muted); line-height: 1.3; }
+/* The request is a card as the response beside it is: its name inside, the code on the card. */
+.so-request-source { min-width: 0; padding: 16px 20px; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise); }
+.so-lesson .so-request-source > h3 { margin: 0 0 10px; }
+.so-lesson .so-request-context { padding: 0; color: var(--muted); line-height: 1.3; }
 .so-request-context .syntax-key, .so-request-context .syntax-string,
 .so-request-context .syntax-number, .so-request-context .syntax-literal { color: inherit; }
+/* The schema lines are lit by a rounded band inside the card's padding. */
 .so-lesson .so-request-focus {
-  margin: 8px 0;
-  padding: 10px 12px;
+  margin: 8px -10px;
+  padding: 10px;
+  border-radius: 8px;
   background: var(--accent-pale);
   font-size: var(--text-sm);
   line-height: 1.4;
 }
-.so-example { min-width: 0; padding: 16px 20px; background: var(--sunken); border-radius: var(--radius); }
+.so-example { min-width: 0; padding: 16px 20px; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise); }
 .so-example > span { display: block; color: var(--muted); font-size: var(--text-xs); }
 .so-example pre { margin-top: 16px; }
 .so-note {
@@ -39,11 +42,11 @@
 }
 .so-note p { max-width: none; margin: 0; }
 .so-note code { color: inherit; }
-/* The same request under three settings: an answer each, and what holds of it. Equal cards, told by their fill. */
+/* The same request under three settings: an answer each, and what holds of it. Three equal cards. */
 .so-formats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 20px 0 14px; }
 .so-format {
   display: grid; grid-template-rows: auto auto 1fr auto; min-width: 0; padding: 16px 20px;
-  border-radius: var(--radius); background: var(--sunken);
+  border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise);
 }
 .so-lesson .so-format h3 { margin: 0 0 2px; font-size: var(--text-sm); }
 .so-format-setting { color: var(--muted); font-size: var(--text-xs); overflow-wrap: anywhere; }
@@ -56,12 +59,10 @@
 .so-format li.is-unmet svg { color: var(--danger); }
 @media (max-width: 760px) { .so-formats { grid-template-columns: minmax(0, 1fr); } }
 /* The two ways side by side. The words under the model's part hang below the picture, so both leave room for them. */
-.so-ways .sf-map { margin-bottom: 28px; justify-self: center; }
-/* The two frames share the width of the figures under them. */
-.so-ways .sf-side { flex: 1 1 0; }
+.so-ways .sf-map { margin-bottom: 28px; }
 .so-section { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--line); }
 .so-lesson .so-footnote { color: var(--muted); font-size: var(--text-sm); }
-.so-figure { margin: 24px 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius); }
+.so-figure { margin: 24px 0 14px; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise); }
 .so-animation { position: relative; padding: 20px; }
 .so-provider-head {
   display: flex;

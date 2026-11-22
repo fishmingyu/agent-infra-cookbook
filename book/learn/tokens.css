@@ -97,6 +97,12 @@
   --radius-sm: 4px;
   --radius: 6px;
   --radius-pill: 999px;
+  /* A card: a figure that is played or operated, or a block of words. Its edge is a hairline all round, so its left edge
+     lines up with the text's; its shadow falls to the right and below only. */
+  --radius-card: 12px;
+  --raise: 0 0 0 1px var(--line), 6px 8px 16px -6px rgb(18 23 27 / 0.2);
+  /* A small readout inside a card: a shade under the card. */
+  --chip: var(--sunken);
 
   --header-height: 64px;
   --sidebar-width: 264px;
@@ -147,4 +153,7 @@
   --actor-runtime-fill: #96a3b1;
   --actor-error: #ec8d81;
   --actor-error-fill: #dc9187;
+  --raise: 0 0 0 1px var(--line), 6px 8px 16px -6px rgb(0 0 0 / 0.55);
+  /* The sunken fill would read as a hole in a dark card; the paper is the shade under it. */
+  --chip: var(--paper);
 }
