@@ -889,9 +889,10 @@ const contains = (outer, a) =>
 
 test("figures keep text inside components and labels clear of them", () => {
   for (const [name, model, options] of figureStates()) {
-    const { layout, height, top, width = 1200 } = engineeringSpec(model, options);
+    const { layout, height, top, width = 1200, pad = 0 } = engineeringSpec(model, options);
     const bottom = Math.max(height, ...layout.notes.map((n) => n.y + n.h));
-    const canvas = { x: 0, y: top, w: width, h: bottom - top };
+    // A figure with `pad` is drawn that much wider on each side.
+    const canvas = { x: -pad, y: top, w: width + 2 * pad, h: bottom - top };
     for (const box of layout.boxes) {
       assert.ok(box.need <= box.h, `${name}: ${box.id} needs ${box.need}px of height, has ${box.h}`);
       assert.ok(box.width <= box.w, `${name}: ${box.id} needs ${Math.ceil(box.width)}px of width, has ${box.w}`);
@@ -1467,4 +1468,21 @@ test("the compaction film shrinks the request and never the stored session", () 
   assert.ok(sum(off.events.at(-1).bars.request) > 20000);
   assert.equal(off.events.at(-1).counter.over, true);
   assert.ok(!off.events.some((e) => e.label.startsWith("add_items([{\"role\": \"compaction\"")));
+});
+
+test("a lesson's facts keep the room their completion needs, and the bar gives way at the stage's name", () => {
+  const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../book/learn/styles.css", import.meta.url), "utf8");
+  // Completion is drawn unseen from the start, never left out, so finishing a lesson moves nothing beside it.
+  assert.match(app, /class="lesson-done \$\{done \? "" : "is-later"\}"/);
+  assert.doesNotMatch(app, /lesson-done"\)\.hidden/);
+  assert.match(app, /for \(const done of document\.querySelectorAll\("\.lesson-done"\)\) done\.classList\.remove\("is-later"\)/);
+  // The bar and the heading both draw the facts; where the bar is too narrow, the heading shows them.
+  assert.match(app, /crumbs\(lesson\) \+ facts\(lesson\)/);
+  assert.match(app, /<\/p>\$\{facts\(lesson\)\}<\/div/);
+  assert.match(css, /@media \(max-width: 1340px\) \{\s*\.topbar \.lesson-meta \{ display: none; \}\s*\.lesson-title > \.lesson-meta \{ display: flex; \}/);
+  // Only the stage's crumb shrinks, so the lesson's number is never cut; the search and theme switch never shrink.
+  assert.match(css, /\.lesson-crumbs > \* \{ flex: none; \}\n\.lesson-crumbs > \.lesson-stage \{ flex: 0 1 auto; min-width: 0;/);
+  assert.match(css, /\.lesson-stage > span \{[^}]*text-overflow: ellipsis/);
+  assert.match(css, /\.top-actions \{\n  flex: none;/);
 });

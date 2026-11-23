@@ -39,10 +39,30 @@
 }
 .so-note p { max-width: none; margin: 0; }
 .so-note code { color: inherit; }
+/* The same request under three settings: an answer each, and what holds of it. Equal cards, told by their fill. */
+.so-formats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 20px 0 14px; }
+.so-format {
+  display: grid; grid-template-rows: auto auto 1fr auto; min-width: 0; padding: 16px 20px;
+  border-radius: var(--radius); background: var(--sunken);
+}
+.so-lesson .so-format h3 { margin: 0 0 2px; font-size: var(--text-sm); }
+.so-format-setting { color: var(--muted); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.so-lesson .so-format pre { margin: 14px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.so-format ul { display: grid; gap: 6px; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--line); list-style: none; }
+.so-format li { display: flex; align-items: center; gap: 8px; font: 400 var(--text-sm) / 1.3 var(--sans); }
+.so-format li svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.so-format li.is-met svg { color: var(--ok); }
+.so-format li.is-unmet { color: var(--muted); }
+.so-format li.is-unmet svg { color: var(--danger); }
+@media (max-width: 760px) { .so-formats { grid-template-columns: minmax(0, 1fr); } }
+/* The two ways side by side. The words under the model's part hang below the picture, so both leave room for them. */
+.so-ways .sf-map { margin-bottom: 28px; justify-self: center; }
+/* The two frames share the width of the figures under them. */
+.so-ways .sf-side { flex: 1 1 0; }
 .so-section { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--line); }
 .so-lesson .so-footnote { color: var(--muted); font-size: var(--text-sm); }
 .so-figure { margin: 24px 0 14px; border: 1px solid var(--line-strong); border-radius: var(--radius); }
-.so-animation { position: relative; padding: 24px; }
+.so-animation { position: relative; padding: 20px; }
 .so-provider-head {
   display: flex;
   align-items: center;
@@ -154,7 +174,6 @@
   border-radius: var(--radius);
   --choice-fill: var(--surface);
   --choice-ink: var(--muted);
-  --choice-line: var(--line-strong);
   background: var(--sunken);
 }
 .so-token-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -164,24 +183,22 @@
   min-width: 8ch;
   min-height: 28px;
   padding: 4px 8px;
-  border: 1px solid var(--choice-line);
   border-radius: var(--radius-sm);
   background: var(--choice-fill);
   color: var(--choice-ink);
   text-align: center;
-  transition: background-color 240ms ease-out, border-color 240ms ease-out, color 240ms ease-out;
+  transition: background-color 240ms ease-out, color 240ms ease-out;
 }
 .so-token-box {
   display: grid;
   place-items: center;
   width: 38px;
   height: 38px;
-  border: 1px solid var(--choice-line);
   border-radius: var(--radius-sm);
   background: var(--choice-fill);
   color: var(--choice-ink);
   flex: none;
-  transition: background-color 240ms ease-out, border-color 240ms ease-out, color 240ms ease-out;
+  transition: background-color 240ms ease-out, color 240ms ease-out;
 }
 .so-token-box svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .so-token-box code { font-size: var(--text-body); line-height: 1; color: inherit; }
@@ -223,24 +240,24 @@
 }
 .so-token-reason { min-height: 2.7em; color: var(--muted); font-size: var(--text-xs); line-height: 1.35; }
 .so-candidate.is-valid {
-  --choice-fill: var(--ok-pale); --choice-ink: var(--ok); --choice-line: var(--ok);
+  --choice-fill: var(--ok-pale); --choice-ink: var(--ok);
 }
 .so-candidate.is-blocked {
-  --choice-fill: var(--danger-pale); --choice-ink: var(--danger); --choice-line: var(--danger);
+  --choice-fill: var(--danger-pale); --choice-ink: var(--danger);
 }
 .so-candidate.is-selected {
-  --choice-fill: var(--accent-pale); --choice-ink: var(--accent-ink); --choice-line: var(--accent);
+  --choice-fill: var(--accent-pale); --choice-ink: var(--accent-ink);
 }
 .so-check { min-height: 180px; gap: 10px; }
 .so-check > span:last-child { font-size: var(--text-xs); color: var(--ok); }
 .so-figure .is-unrevealed { visibility: hidden; }
 .so-figure figcaption {
-  min-height: 51px;
-  padding: 16px 24px;
+  min-height: 56px;
+  padding: 16px 20px;
   border-top: 1px solid var(--line);
   color: var(--ink);
-  font-size: var(--text-sm);
-  line-height: 1.5;
+  font-size: var(--text-body);
+  line-height: 1.4;
 }
 .so-caption-stack { display: grid; }
 .so-figure .so-caption-stack p { grid-area: 1 / 1; max-width: none; margin: 0; visibility: hidden; }
@@ -252,7 +269,7 @@
   font: var(--text-xs) / 1.4 var(--mono);
 }
 .so-figure figcaption strong { font-weight: 600; }
-.so-controls { display: flex; align-items: center; gap: 20px; padding: 12px 24px; border-top: 1px solid var(--line); }
+.so-controls { display: flex; align-items: center; gap: 20px; padding: 12px 20px; border-top: 1px solid var(--line); }
 .so-transport { display: flex; flex: none; align-items: center; gap: 6px; }
 .so-controls .button { min-height: 40px; }
 .so-controls [data-output-play] { min-width: 82px; }

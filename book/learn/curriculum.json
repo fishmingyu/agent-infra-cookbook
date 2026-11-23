@@ -156,18 +156,18 @@
             {
               "actor": "session",
               "tag": "system",
-              "text": "The top-level rules for the whole conversation. [Part b](#/lesson/system/0) of this lesson is about them."
+              "text": "The top-level rules for the whole conversation. See [System Prompt](#/lesson/system/0)."
             },
             {
               "actor": "tool",
               "tag": "tool",
-              "text": "A tool's result. [Lesson 3](#/lesson/tools/0) introduces tools."
+              "text": "A tool's result. See [Tools & Execution](#/lesson/tools/0)."
             },
             {
               "actor": "runtime",
               "tag": "app",
               "aside": true,
-              "text": "Not a role. The grey rows in the film show what the app does between messages."
+              "text": "Not a role. The grey rows show what the app does between messages."
             }
           ]
         }
@@ -508,11 +508,11 @@
       "concepts": [
         {
           "title": "The loop has a name",
-          "text": "The runtime packages this loop as an **Agent**. agent = Agent(tools=tools) holds the tools, and agent.run(\"Copy notes.txt to copy.txt.\") runs the loop and returns a result whose content is the answer. Later lessons write agent.run() instead of the loop."
+          "text": "The runtime packages this loop as an **Agent**. agent = Agent(tools=tools) holds the tools, and agent.run(\"Copy notes.txt to copy.txt.\") runs the loop and returns a result whose content is the answer."
         },
         {
           "title": "A cap on requests",
-          "text": "**max_turns** caps the model requests of one run, 10 by default. At the cap the run ends with MaxTurnsExceeded. Example 04 calls agent.run(prompt, max_turns=5): lower it and run the example again."
+          "text": "**max_turns** caps the model requests of one run, 10 by default. At the cap the run ends with MaxTurnsExceeded."
         }
       ],
       "code": "for turn in range(1, max_turns + 1):\n    response = ask_model(messages)\n    if not response.tool_calls:\n        return response.content\n    if turn == max_turns:\n        raise MaxTurnsExceeded(max_turns)\n    messages.extend(execute_whole_batch(response))",

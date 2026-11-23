@@ -31,8 +31,17 @@ test("lessons open with still sections: a heading, a line beside it, and at most
   // A picture that stands right over a workbench has one sentence that leads from the one to the other.
   // It hands the workbench to the reader: try it.
   for (const id of ["request", "stream"]) assert.ok(leadSections(id)[0].text.startsWith("Try it below"), id);
-  // Sessions is the model lesson and has none; Hooks opens on its figure, whose tabs name the three places.
-  for (const id of ["sessions", "hooks"]) assert.equal(leadIn(id, "before") + leadIn(id, "after"), "", id);
+  // Hooks opens on its figure, whose tabs name the three places.
+  assert.equal(leadIn("hooks", "before") + leadIn("hooks", "after"), "");
+  // Sessions says its two words and stands its parts still before the figure plays: the figure's own parts, and
+  // every line between them under the name the figure gives it when something is on it.
+  const [stores] = leadSections("sessions");
+  assert.equal(leadSections("sessions").length, 1);
+  assert.ok(stores.text.includes("**Context**") && stores.text.includes("**Session**"));
+  for (const name of ["Tools", "Loop", "Context", "Session", "File System"]) assert.ok(stores.figure.includes(`${name}</span>`), name);
+  assert.ok(!stores.figure.includes("Model Client"));
+  assert.deepEqual([...stores.figure.matchAll(/<small[^>]*>([^<]+)<\/small>/g)].map((match) => match[1]).sort(),
+    ["call", "load", "result", "save", "update", "use", "write"]);
 });
 
 test("a lesson defines the words its figure uses before the figure", () => {

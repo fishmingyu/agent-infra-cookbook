@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { mock } from "node:test";
 
 import { acceptResponse, emptyResult, readSSE } from "../book/learn/request-model.mjs";
-import { answer, replay, replayRequest, streamReplayMarkup } from "../book/learn/stream-replay.mjs";
+import { highlightJSON } from "../book/learn/highlight.mjs";
+import { answer, arrived, marked, mountStreamReplay, replay, replayRequest, streamReplayMarkup } from "../book/learn/stream-replay.mjs";
 
 // The answer after each piece of the response, as the panel assembles it.
 function answers(stream) {
@@ -22,6 +23,33 @@ function answers(stream) {
   return seen;
 }
 const parses = (text) => { try { JSON.parse(text); return true; } catch { return false; } };
+
+// A stand-in for the panel's elements: enough of a page for the replay to write into, and a way to press Send.
+function panel() {
+  const nodes = new Map();
+  const node = () => ({ innerHTML: "", textContent: "", dataset: {}, checked: true, disabled: false, hidden: false,
+    scrollTop: 0, scrollHeight: 0, addEventListener() {}, setAttribute() {}, replaceChildren() { this.innerHTML = ""; } });
+  const listeners = {};
+  const box = {
+    querySelector: (selector) => nodes.get(selector) ?? nodes.set(selector, node()).get(selector),
+    querySelectorAll: () => [],
+    addEventListener: (type, listener) => { listeners[type] = listener; },
+    removeEventListener() {},
+  };
+  const $ = (id) => box.querySelector(`#${id}`);
+  const send = () => listeners.click({ target: { closest: (selector) => (selector === "#send" ? $("send") : null) } });
+  return { root: { querySelector: () => box }, $, send };
+}
+// Presses Send and lets the whole replay arrive, on a clock the test moves.
+async function sendAndWait({ $, send }) {
+  send();
+  for (let step = 0; step < 400 && $("send").disabled; step += 1) {
+    mock.timers.tick(800);
+    await new Promise(setImmediate);
+  }
+  assert.equal($("send").disabled, false, "the replay finished");
+}
+const text = (html) => html.replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 
 test("a replayed stream assembles the answer a response without a stream carries whole", () => {
   const streamed = answers(true);
@@ -73,4 +101,87 @@ test("the request and the panel are the first lesson's, with the stream switch",
   assert.ok(markup.includes('id="answer"') && markup.includes('role="switch"'));
   assert.ok(!markup.includes("player-chip"), "the panel has no actor chips");
   assert.ok(markup.includes("no request leaves this page."));
+});
+
+test("a second Send starts from an empty panel: nothing of the replay before it is left", async () => {
+  mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  try {
+    for (const stream of [true, false]) {
+      const page = panel();
+      const release = mountStreamReplay(page.root);
+      page.$("stream").checked = stream;  // after mounting, which restores the switch as the reader left it
+      await sendAndWait(page);
+      const first = { answer: page.$("answer").innerHTML, raw: page.$("raw").innerHTML, events: page.$("events").innerHTML };
+      await sendAndWait(page);
+      assert.equal(page.$("answer").innerHTML, first.answer);
+      assert.equal(page.$("raw").innerHTML, first.raw);
+      assert.equal(page.$("events").innerHTML.replace(/<time>[^<]*<\/time>/g, ""), first.events.replace(/<time>[^<]*<\/time>/g, ""));
+      assert.equal(JSON.parse(text(page.$("answer").innerHTML)).message.content, "Let me add those.");
+      assert.equal(page.$("raw").innerHTML.startsWith("<pre"), !stream, "the mode the switch asked for");
+      assert.equal(page.$("event-count").textContent, String(first.events.split("<li>").length - 1));
+      release();
+    }
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("what arrived is the part of the new text the old one did not have", () => {
+  assert.deepEqual(arrived('{"content": "Let me"}', '{"content": "Let me add"}'), [19, 23]);
+  const [from, to] = arrived('{"a": ""}', '{"a": ""}');
+  assert.equal(from, to, "nothing arrived");
+  assert.deepEqual(arrived("", "whole"), [0, 5]);
+  const [start, end] = arrived('"aa"', '"aaa"');
+  assert.equal(end - start, 1, "a repeated character still counts once");
+});
+
+test("the new part is filled without breaking the highlighting, and the caret stands where it ends", () => {
+  const before = JSON.stringify({ message: { content: "Let me" }, finish_reason: null }, null, 2);
+  const after = JSON.stringify({ message: { content: "Let me add", tool_calls: [{ id: "call_1" }] }, finish_reason: null }, null, 2);
+  const [start, end] = arrived(before, after);
+  const html = marked(highlightJSON(after), start, end, end);
+  const filled = [...html.matchAll(/<mark class="stream-new">(.*?)<\/mark>/gs)].map((match) => text(match[1]));
+  assert.equal(text(html), after, "the text is unchanged");
+  assert.equal(filled.join(""), after.slice(start, end).replace(/\n */g, ""), "everything new but the indentation");
+  assert.ok(filled.every((piece) => !piece.includes("\n")), "a fill stays on its line");
+  assert.ok(!/<mark[^>]*>[^<]*<span|<span[^>]*>[^<]*<mark[^>]*>[^<]*<\/span>/.test(html), "a fill never straddles a token");
+  assert.equal(text(html.slice(0, html.indexOf("<i "))), after.slice(0, end));
+  assert.equal(marked(highlightJSON(after), 0, 0), highlightJSON(after), "nothing new, nothing added");
+});
+
+test("a stream fills one small piece at a time beside a caret; without a stream the whole answer is one piece", async () => {
+  mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const filled = (html) => [...html.matchAll(/<mark class="stream-new">(.*?)<\/mark>/gs)].map((match) => text(match[1])).join("");
+  try {
+    for (const stream of [true, false]) {
+      const page = panel();
+      const release = mountStreamReplay(page.root);
+      page.$("stream").checked = stream;  // after mounting, which restores the switch as the reader left it
+      const seen = [];
+      page.send();
+      for (let step = 0; step < 400 && page.$("send").disabled; step += 1) {
+        mock.timers.tick(800);
+        await new Promise(setImmediate);
+        if (page.$("answer").innerHTML.includes("<mark")) seen.push(page.$("answer").innerHTML);
+      }
+      const last = page.$("answer").innerHTML;
+      assert.ok(!last.includes("stream-caret"), "no caret once the response is complete");
+      if (stream) {
+        const pieces = [...new Set(seen.map(filled))];
+        assert.ok(pieces.length > 5, "each event fills its own piece");
+        assert.ok(pieces.every((piece) => piece.length < text(last).length / 2), "no piece is most of the answer");
+        assert.ok(pieces.some((piece) => "Let me add those.".includes(piece) && piece !== "Let me add those."));
+        assert.ok(seen.slice(0, -1).every((html) => html.includes("stream-caret")), "the caret is there while the stream is open");
+        assert.equal((page.$("raw").innerHTML.match(/class="is-new"/g) || []).length, 1, "one raw line carried the latest piece");
+      } else {
+        assert.equal(new Set(seen.map(filled)).size, 1, "one piece");
+        assert.ok(filled(last).includes("Let me add those.") && filled(last).includes('"tool_calls"'));
+        assert.ok(seen.every((html) => !html.includes("stream-caret")), "never a caret");
+        assert.match(page.$("raw").innerHTML, /^<pre class="is-new">/);
+      }
+      release();
+    }
+  } finally {
+    mock.timers.reset();
+  }
 });

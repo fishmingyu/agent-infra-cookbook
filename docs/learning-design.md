@@ -25,8 +25,8 @@ scale, multi-agent work, long-running work, coding agents, and evaluation. The r
 route has 19 lessons (the introduction and 18 questions); 16 optional deep
 dives complete the 35-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
 Tools at Scale is the one stage with no core question: Tool search, Programmatic tools and Async tools cut what
-a request carries and how long the model waits, and a reader on the core route goes from the sandbox to subagents.
-Prerequisites are suggestions rather than access gates.
+a request carries and how long the model waits, and a reader who skips the deep dives goes from the sandbox to subagents.
+Prerequisites set the order of the course; a lesson's page does not list them, and none is an access gate.
 
 Use the same expense-report assistant to connect the stages. Each group names
 the design capability its reader is working toward; each question explains its
@@ -99,7 +99,7 @@ leaves and goes in under the part it reaches. A picture that stands right over a
 workbench is followed by one sentence that hands the workbench to the reader:
 try it below. Structured
 output draws no small picture: the lesson is about the Model Client, whose mark
-stands small at the end of the row over the lesson's title, and its last
+stands small at the end of the title's line, and its last
 section plays on the parts themselves. That mark is a link: it opens the home
 page, where rings spread from the Model Client on the map and it glows, three
 times, so the reader sees where the part of this lesson is. Every lesson's page
@@ -427,12 +427,12 @@ lesson about it, so every lesson has a place on the map; the parts of a unit
 share its number.
 
 The map also grows the way the course does, from one request to the whole
-runtime. A row of buttons under it, All and then the nine stages, draws it as
-it stands after a stage: the parts added by then, in the places they have on
+runtime. An axis on its right, the nine stages as numbered nodes on one line and All at its end, draws it as
+it stands after a stage, and fills the node of every stage reached: the parts added by then, in the places they have on
 the whole map so nothing moves, the lines between them and the tabs of the
 lessons taught by then. A part the stage adds has an accent outline, one it
-changes a small mark at its corner, and one line under the buttons says the
-stage's sentence, then each part it adds and each change. The key under the
+changes a small mark at its corner, and one sentence under the map says what the
+stage is about; the whole runtime has none. The key under the
 map is the same at every stage. Tools reaches the systems below directly until
 Safety and Permissions puts the sandbox on that line; Tools at Scale, Long-Running Work and Coding Agents add
 no part, only changes. `STAGE_CHANGES` in

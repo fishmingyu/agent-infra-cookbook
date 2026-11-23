@@ -7,7 +7,6 @@ import {
   migrateProgress,
   nextLesson,
   onGitHub,
-  pathLessons,
   pathProgress,
   resumeLesson,
   unitPages,
@@ -118,7 +117,8 @@ let lessons;
 let progress = stored(STORAGE, {});
 if (!progress || Array.isArray(progress) || typeof progress !== "object") progress = {};
 if (!Array.isArray(progress.completed)) progress.completed = [];
-if (progress.path !== "full") progress.path = "core";
+// The course is one line: every lesson in order, the optional ones marked. A choice saved by an earlier visit is dropped.
+progress.path = "full";
 if (!progress.notes || Array.isArray(progress.notes) || typeof progress.notes !== "object") progress.notes = {};
 if (!progress.firstTry || Array.isArray(progress.firstTry) || typeof progress.firstTry !== "object")
   progress.firstTry = {};
@@ -208,12 +208,41 @@ function navigate(id, step = 0) {
   location.hash = id ? `/lesson/${id}/${step}` : "/";
 }
 
-function header() {
+// Where a lesson is in the course: the path, its stage and its number. It stands in the top bar, over the page's
+// column, so it stays in view as the page scrolls. Where the bar is short, the stage's name gives way.
+function crumbs(lesson) {
+  const group = curriculum.groups.find((item) => item.id === lesson.group);
+  const stage = `Stage ${curriculum.groups.indexOf(group) + 1} · ${escape(group.label)}`;
+  return html`<nav class="lesson-crumbs" aria-label="Breadcrumb">
+    <a href="#/">Learning path</a><span class="lesson-stage" title="${stage}"
+      >${icon("chevron")}<span>${stage}</span></span
+    ><span aria-current="page">${icon("chevron")}Lesson ${lessonNumber(coursePages(), lesson)}</span>
+  </nav>`;
+}
+
+// What a reader may want to know before reading on, after the breadcrumb: that the lesson is optional, how long it
+// takes, and that it is done. The bar holds them where it has room and the heading, under the title, where it has
+// not, so a page draws both. Completion is drawn from the start, unseen until the lesson is done, so being done moves
+// nothing beside it; a lesson with a check keeps room for being done on the first try.
+function facts(lesson) {
+  const done = lesson.path === "introduction" ? progress.introDone : progress.completed.includes(lesson.id);
+  const firstTry = progress.firstTry[lesson.id];
+  return html`<p class="lesson-meta">
+    ${lesson.path === "deep-dive" ? "<span>Optional deep dive</span>" : ""}<span>${icon("clock")} ~${lesson.minutes} min</span
+    ><span class="lesson-done ${done ? "" : "is-later"}"
+      >${icon("check")}<span
+        >Completed${firstTry || lesson.debug ? `<span class="${firstTry ? "" : "is-later"}"> on the first try</span>` : ""}</span
+      ></span
+    >
+  </p>`;
+}
+
+function header(lesson) {
   return html`<header class="topbar">
     <a class="brand" href="#/" aria-label="The Agent Lab home"
       ><img class="brand-mark" src="learn/mark.svg" alt="" width="30" height="30" />
       <span>The Agent Lab<span class="brand-sub">Agent Infra Cookbook</span></span></a
-    >
+    >${lesson ? crumbs(lesson) + facts(lesson) : ""}
     <div class="top-actions">
       <button class="search-button" data-action="search" aria-label="Search the course">
         ${icon("search")}<span>Find a question</span><kbd>/</kbd>
@@ -298,13 +327,13 @@ function sidebar() {
     </nav>
     <div class="sidebar-bottom">
       <div class="progress-label">
-        <span>${progress.path === "core" ? "Core route" : "Full course"}</span
+        <span>Completed</span
         ><strong>${count}<span> / ${total}</span></strong>
       </div>
       <div
         class="progress-track"
         role="progressbar"
-        aria-label="${progress.path === "core" ? "Core route" : "Full course"} lessons completed"
+        aria-label="Lessons completed"
         aria-valuenow="${count}"
         aria-valuemin="0"
         aria-valuemax="${total}"
@@ -325,64 +354,31 @@ function sidebar() {
 function home() {
   const { completed, total } = pathProgress(coursePages(), progress);
   const resume = resumeLesson(coursePages(), progress);
-  const start = !progress.introDone ? curriculum.introduction : resume || pathLessons(coursePages(), progress.path)[0];
-  const core = pathLessons(coursePages(), "core");
+  const start = !progress.introDone ? curriculum.introduction : resume || coursePages()[0];
   return html`<main id="main" class="main home-main" tabindex="-1">
     <section class="hero" aria-labelledby="hero-title">
       <div>
         <h1 id="hero-title">What makes a model an agent?</h1>
-        <p class="hero-description">
-          Watch each mechanism run one event at a time, with the line of Python that does it. Then change the condition it
-          depends on and see what breaks.
-        </p>
-        <div class="path-choice" role="group" aria-label="Choose a learning route">
-          ${[
-            ["core", "Core route", `${core.length} lessons · recommended first`],
-            ["full", "Full course", `${coursePages().length} lessons · includes deep dives`],
-          ]
-            .map(
-              ([path, title, detail]) =>
-                html`<button data-action="set-path" data-path="${path}" aria-pressed="${progress.path === path}">
-                  <strong>${title}</strong><span>${detail}</span>
-                </button>`,
-            )
-            .join("")}
-        </div>
+        <p class="hero-description">The runtime around a model, built up from one request</p>
         <a class="button primary hero-cta" href="#/lesson/${start.id}/0"
           >${!progress.introDone
             ? "Start with Talk to an LLM"
             : !resume
-            ? "Review this route"
+            ? "Review the course"
             : completed || resume.id === progress.last
-              ? "Continue your route"
+              ? "Continue the course"
               : "Start with the first lesson"}
           ${icon("arrow")}</a
         >
-        <p class="hero-note">Begin with a live model request, then explore the simulated lessons. Live sending is optional.</p>
       </div>
       ${renderRuntimeMap(coursePages(), { groups: curriculum.groups })}
     </section>
-    <section class="how-it-works" aria-labelledby="how-title">
-      <h2 id="how-title">How each lesson works</h2>
-      <ol class="method-steps">
-        ${[
-          ["Watch", "Step through a figure or a film of one run."],
-          ["Keep the idea", "Each lesson leaves one idea, stated in a sentence or two."],
-          ["Go deeper", "Run the example, or read how other agents handle the same thing."],
-        ]
-          .map(([name, detail], i) => html`<li><b>${i + 1}</b><strong>${name}</strong><span>${detail}</span></li>`)
-          .join("")}
-      </ol>
-      <p class="project-line">
-        <a href="${onGitHub("docs/learning-path.md")}" rel="noopener">Routes and reference map ${icon("external")}</a>
-      </p>
-    </section>
     <section class="path-section" aria-labelledby="path-title">
       <div class="section-heading">
-        <h2 id="path-title">The learning path: nine stages</h2>
+        <h2 id="path-title">The learning path: ${curriculum.groups.length} stages</h2>
         <span class="path-count"
-          >${completed} / ${total} on your ${progress.path === "core" ? "core route" : "full course"} · * optional deep
-          dive</span
+          >${completed} / ${total} completed · * optional deep dive ·
+          <a href="${onGitHub("docs/learning-path.md")}" rel="noopener">Reference map ${icon("external")}</a></span
         >
       </div>
       ${curriculum.groups
@@ -511,32 +507,12 @@ function goDeeper(lesson) {
 
 function lessonPage(lesson) {
   const s = state(lesson.id);
-  const number = lessonNumber(coursePages(), lesson);
-  const group = curriculum.groups.find((item) => item.id === lesson.group);
-  const complete = progress.completed.includes(lesson.id);
   const next = nextLesson(lessons, lesson, progress.path);
-  const before = (lesson.id === "messages" ? [curriculum.introduction.id, ...lesson.prerequisites] : lesson.prerequisites)
-    .map((id) => coursePages().find((item) => item.id === id))
-    .map((item) => html`<a href="#/lesson/${item.id}/0">${lessonNumber(coursePages(), item)} · ${escape(item.short)}</a>`)
-    .join('<span aria-hidden="true">, </span>');
   return html`<main id="main" class="main lesson-main" tabindex="-1">
     <header class="lesson-heading">
-      <div class="lesson-top"><nav class="lesson-crumbs" aria-label="Breadcrumb">
-        <a href="#/">Learning path</a><span
-          >${icon("chevron")}Stage ${curriculum.groups.indexOf(group) + 1} · ${escape(group.label)}</span
-        ><span aria-current="page">${icon("chevron")}Lesson ${number}</span>
-      </nav>${partLink(lessonPart(lesson))}</div>
       <div class="lesson-title"><h1>${escape(lesson.title)}</h1>
-        <p class="lesson-summary">${emphasis(lesson.summary.replace(/\.$/, ""))}</p></div>
-      <p class="lesson-meta">
-        <span>${lesson.path === "core" ? "Core route" : "Optional deep dive"}</span
-        ><span>${icon("clock")} ~${lesson.minutes} min</span
-        ><span>${before ? html`After <span>${before}</span>` : "No earlier question needed"}</span>${complete
-          ? html`<span class="lesson-done"
-              >${icon("check")} Completed${progress.firstTry[lesson.id] ? " on the first try" : ""}</span
-            >`
-          : ""}
-      </p>
+        <p class="lesson-summary">${emphasis(lesson.summary.replace(/\.$/, ""))}</p>${facts(lesson)}</div
+      >${partLink(lessonPart(lesson))}
     </header>
     ${hasFilm(lesson.id) || hasFlow(lesson.id)
       ? filmBody(lesson, s)
@@ -613,11 +589,11 @@ function lessonPage(lesson) {
     <footer class="page-footer">
       <a href="#/">All questions</a>${next
         ? html`<a class="footer-next" href="#/lesson/${next.id}/0"
-            ><span>Next on your ${progress.path === "core" ? "core route" : "full course"}</span
+            ><span>Next lesson</span
             ><strong>${escape(next.title)} ${icon("arrow")}</strong></a
           >`
         : html`<a class="footer-next" href="#/"
-            ><span>Route complete</span><strong>Review your route ${icon("arrow")}</strong></a
+            ><span>Course complete</span><strong>Review the course ${icon("arrow")}</strong></a
           >`}
     </footer>
   </main>`;
@@ -741,7 +717,7 @@ function completion(lesson) {
           ? html`<div class="stage-checkpoint">
               <span class="label">Stage design checkpoint</span>
               <p>${escape(group.checkpoint)}</p>
-              <small>Apply the idea to the report assistant. This reflection does not run or grade a project.</small>
+              <small>Apply the idea to the report assistant.</small>
             </div>`
           : ""}
         ${next
@@ -750,11 +726,9 @@ function completion(lesson) {
         <div class="completion-actions">
           ${next
             ? html`<a class="button primary" href="#/lesson/${next.id}/0"
-                >${progress.path === "core" ? "Next core question" : "Next question"} ${icon("arrow")}</a
+                >Next question ${icon("arrow")}</a
               >`
-            : progress.path === "core"
-              ? '<button class="button primary" data-action="set-path" data-path="full" data-start="true">Explore the full course</button>'
-              : '<a class="button primary" href="#/">Back to your learning path</a>'}${lesson.debug
+            : '<a class="button primary" href="#/">Back to your learning path</a>'}${lesson.debug
             ? '<button class="text-button" data-action="retry">Try this question again</button>'
             : ""}
         </div>
@@ -1267,14 +1241,17 @@ function render(focus = true) {
     ? `${coursePages().find((lesson) => lesson.id === route.id).title} — The Agent Lab`
     : "The Agent Lab — Learn by asking";
   app.innerHTML =
-    header() + sidebar() + (route.id === "request" ? requestMarkup : route.id ? lessonPage(lessons.find((lesson) => lesson.id === route.id)) : home());
+    header(route.id && coursePages().find((lesson) => lesson.id === route.id)) + sidebar() + (route.id === "request" ? requestMarkup : route.id ? lessonPage(lessons.find((lesson) => lesson.id === route.id)) : home());
   document.body.classList.remove("menu-open");
+  // The first lesson's page comes from its own template; its facts go under its title, as on every lesson's page.
+  if (route.id === "request")
+    document.querySelector(".rq-heading .lesson-title").insertAdjacentHTML("beforeend", facts(curriculum.introduction));
   if (route.id === "request") releaseRequest = mountRequest(document.querySelector("#main"), {
     onSend() {
       if (progress.introDone) return;
       progress.introDone = true;
       persist();
-      document.querySelector("#request-completed").hidden = false;
+      for (const done of document.querySelectorAll(".lesson-done")) done.classList.remove("is-later");
       document.querySelector(".progress-note").hidden = storageAvailable;
       const link = document.querySelector('.lesson-link[href="#/lesson/request/0"]');
       link?.classList.add("completed");
@@ -1296,7 +1273,6 @@ function render(focus = true) {
   else if (hasTimeAxis(route.id)) releaseWalk = mountTimeAxis(app);
   else if (hasFlow(route.id)) releaseWalk = mountFlow(app, route.id);
   else mountPlayer(app);
-  if (route.id === "request") document.querySelector("#request-completed").hidden = !progress.introDone;
   keepNavPlace(navTop);
   if (focus) {
     // Within a question the tabs stay where the reader left them. A new question starts at the top.
@@ -1324,6 +1300,55 @@ function tabsPinAt() {
   if (!tabs) return Infinity;
   const heading = document.querySelector(".lesson-heading").getBoundingClientRect();
   return Math.max(0, heading.bottom + window.scrollY + parseFloat(getComputedStyle(tabs).marginTop) - parseFloat(getComputedStyle(tabs).top));
+}
+
+// The home map as it stands after a stage. The axis keeps its buttons, so its filled line slides to the chosen
+// stage and focus stays where it is; on the map, what the stage does without fades out, then the map is drawn as it
+// stands and what the stage brings fades in. What stays is told from what is new by where it stands and what it
+// says, not by its classes, which a stage changes.
+let mapTimer;
+const mapPart = (node) => (node.matches("[data-component]") ? node : node.querySelector("[data-component]"))?.dataset.component;
+const mapMark = (node) => mapPart(node) ? `part ${mapPart(node)}`
+  : `${node.tagName} ${["d", "x", "y", "cx", "cy", "href", "transform"].map((name) => node.getAttribute(name) ?? "").join(" ")} ${node.textContent}`;
+const mapMarks = (svg) => new Set([...svg.children].map(mapMark));
+function showMapStage(figure, stage) {
+  clearTimeout(mapTimer);
+  const next = document.createElement("template");
+  next.innerHTML = renderRuntimeMap(coursePages(), { groups: curriculum.groups, stage });
+  const fresh = next.content.firstElementChild;
+  const axis = figure.querySelector(".map-stages"), freshAxis = fresh.querySelector(".map-stages");
+  // The block behind the item shown leaves by the edge on the side it is going to.
+  axis.dataset.dir = Number(freshAxis.style.getPropertyValue("--at")) < Number(axis.style.getPropertyValue("--at")) ? "up" : "down";
+  axis.style.cssText = freshAxis.style.cssText;
+  const items = freshAxis.querySelectorAll("button");
+  axis.querySelectorAll("button").forEach((item, i) => {
+    item.className = items[i].className;
+    item.setAttribute("aria-pressed", items[i].getAttribute("aria-pressed"));
+  });
+  // A live region that arrives with its words is not read out: it is emptied, and its line is set a moment later.
+  const line = figure.querySelector("[data-stage-line]");
+  line.innerHTML = "";
+  setTimeout(() => { line.innerHTML = fresh.querySelector("[data-stage-line]").innerHTML; }, 60);
+  if (stage) figure.dataset.stage = stage;
+  else delete figure.dataset.stage;
+  const viewport = figure.querySelector(".engineering-viewport");
+  const old = viewport.querySelector("svg"), drawn = fresh.querySelector(".engineering-viewport svg");
+  const before = mapMarks(old), after = mapMarks(drawn);
+  const leaving = [...old.children].filter((node) => !after.has(mapMark(node)));
+  // A part that stays may gain the mark that says this stage changes it; the mark fades in with what is new.
+  const changed = new Set([...old.children].filter((node) => node.querySelector(".e-change")).map(mapMark));
+  const draw = () => {
+    [...drawn.children].map((node) => !before.has(mapMark(node)) ? node
+      : !changed.has(mapMark(node)) && node.querySelector(".e-change")).filter(Boolean).forEach((node, n) => {
+      node.classList.add("e-enter");
+      node.style.setProperty("--n", Math.min(n, 10));
+    });
+    old.replaceWith(drawn);
+  };
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!leaving.length || still) return draw();
+  for (const node of leaving) node.classList.add("e-leave");
+  mapTimer = setTimeout(draw, 170);
 }
 
 // Replace a region's content without letting its parts shrink, so what sits below them stays put.
@@ -1447,17 +1472,7 @@ document.addEventListener("click", async (event) => {
     document.querySelector("#main")?.focus();
   } else if (action === "search") openSearch();
   else if (action === "close-search" || action === "search-result") searchDialog.close();
-  else if (action === "map-stage") {
-    // The home map, drawn again as it stands after the chosen stage; focus stays on the chosen button.
-    const stage = button.dataset.stage || null;
-    button.closest(".runtime-map").outerHTML = renderRuntimeMap(coursePages(), { groups: curriculum.groups, stage });
-    document.querySelector(`.runtime-map [data-action="map-stage"][data-stage="${stage || ""}"]`)?.focus({ preventScroll: true });
-    // A live region that arrives with its words is not read out: it comes empty, and its line is set a moment later.
-    const line = document.querySelector(".runtime-map [data-stage-line]");
-    const said = line.innerHTML;
-    line.innerHTML = "";
-    setTimeout(() => { line.innerHTML = said; }, 60);
-  } else if (action === "diagram-expand" || action === "diagram-download") {
+  else if (action === "map-stage") showMapStage(button.closest(".runtime-map"), button.dataset.stage || null); else if (action === "diagram-expand" || action === "diagram-download") {
     const figure = button.closest(".visual-scene");
     const svg = figure.querySelector(".engineering-art").cloneNode(true);
     if (action === "diagram-download") {
@@ -1509,18 +1524,6 @@ document.addEventListener("click", async (event) => {
     const themeButton = document.querySelector(".theme-button");
     themeButton.innerHTML = icon(theme === "light" ? "moon" : "sun");
     themeButton.setAttribute("aria-label", `Switch to ${theme === "light" ? "dark" : "light"} theme`);
-  } else if (action === "set-path") {
-    progress.path = button.dataset.path === "full" ? "full" : "core";
-    persist();
-    if (button.dataset.start) {
-      const next = !progress.introDone ? curriculum.introduction : resumeLesson(coursePages(), progress) || pathLessons(coursePages(), progress.path)[0];
-      navigate(next.id);
-    } else {
-      const scroll = window.scrollY;
-      render(false);
-      window.scrollTo(0, scroll);
-      document.querySelector(`[data-action="set-path"][data-path="${progress.path}"]`)?.focus({ preventScroll: true });
-    }
   } else if (action === "menu") {
     const opened = document.body.classList.toggle("menu-open");
     button.setAttribute("aria-expanded", String(opened));
@@ -1857,9 +1860,11 @@ try {
   nextLink.nextElementSibling?.remove();
   nextLink.parentElement.insertAdjacentHTML("beforebegin", goDeeper(curriculum.introduction));
   requestMain.querySelector(".rq-heading").insertAdjacentHTML("afterend", leadIn("request", "before"));
-  // The row over the title ends on the lesson's part, as on every lesson's page.
-  const crumbs = requestMain.querySelector(".lesson-crumbs");
-  crumbs.outerHTML = `<div class="lesson-top">${crumbs.outerHTML}${partLink(lessonPart(curriculum.introduction))}</div>`;
+  // As on every lesson's page, the top bar says where the lesson is and how long it takes, and the title's line ends
+  // on the lesson's part.
+  requestMain.querySelector(".lesson-crumbs").remove();
+  requestMain.querySelector(".lesson-meta").remove();
+  requestMain.querySelector(".rq-heading").insertAdjacentHTML("beforeend", partLink(lessonPart(curriculum.introduction)));
   requestMarkup = requestMain.outerHTML;
   progress.completed = progress.completed.filter((id) => lessons.some((lesson) => lesson.id === id));
   persist();

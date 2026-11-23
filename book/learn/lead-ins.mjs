@@ -85,11 +85,12 @@ const tree = (title, ...items) => `<div class="sf-tree">${title ? `<h4>${escape(
       : `<span${tone ? ` class="is-${tone}"` : ""} style="--depth:${depth}">
     ${treeIcon(kind)}${escape(name)}</span>`).join("")}</div>`;
 // Parts stood in rows and columns, so a picture of a few parts is a block and not a line. A part is
-// [column, row, markup]; a link joins two parts that are neighbours in a row or a column, with a name for what
+// [column, row, markup], with "on" after it for the part a picture is about and "idle" for one it does without;
+// a link joins two parts that are neighbours in a row or a column, with a name for what
 // goes `there` and, if something comes `back`, a name for that. `gap` is the room between columns, as wide as the
 // longest name over it needs; a lone upright arrow carries its name on the `side` given, right unless said.
 const CELL = { w: 148, h: 44, dy: 100 };
-function map(parts, links, { gap = 88 } = {}) {
+export function map(parts, links, { gap = 88 } = {}) {
   const dx = CELL.w + gap;
   const [cols, rows] = [Math.max(...parts.map(([c]) => c)), Math.max(...parts.map(([, r]) => r))];
   const lines = [], names = [];
@@ -123,7 +124,8 @@ function map(parts, links, { gap = 88 } = {}) {
   const [width, height] = [cols * dx + CELL.w, rows * CELL.dy + CELL.h];
   return `<div class="sf-map" style="width:${width}px;height:${height}px">
     <svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true"><path d="${lines.join("")}"/></svg>
-    ${parts.map(([c, r, body]) => `<span class="sf-spot" style="left:${c * dx}px;top:${r * CELL.dy}px">${body}</span>`).join("")}
+    ${parts.map(([c, r, body, state]) => `<span class="sf-spot${state ? ` is-${state}` : ""}" style="left:${c * dx}px;top:${
+      r * CELL.dy}px">${body}</span>`).join("")}
     ${names.join("")}</div>`;
 }
 // Streaming, as a picture that keeps moving: the model sends one small piece after another, the Model Client
@@ -151,7 +153,7 @@ const streaming = () => `<div class="sf-stream">
 const FOUR = [[0, 0, part("loop", "Loop")], [1, 0, part("tools", "Tools")], [0, 1, part("client", "Model Client")],
   [1, 1, outside("Model")]];
 // Two or more small pictures side by side, each under a short name, for things to set against each other.
-const sides = (...items) => `<div class="sf-sides">${items.map(([title, body]) =>
+export const sides = (...items) => `<div class="sf-sides">${items.map(([title, body]) =>
   `<div class="sf-side"><h4>${escape(title)}</h4>${body}</div>`).join("")}</div>`;
 // A file as text: its name, then its lines. A line is a string, or [text, tone] to mark it.
 const doc = (name, ...lines) => `<div class="sf-doc"><h4>${escape(name)}</h4>${lines.map((line) =>
@@ -305,6 +307,23 @@ const LEAD = {
         figure: map(FOUR, [{ from: [0, 0], to: [1, 0], there: "tool call", back: "result" },
           { from: [0, 0], to: [0, 1], there: "request", back: "response" },
           { from: [0, 1], to: [1, 1], back: "" }]),
+      },
+    ],
+  },
+  // The figure of Sessions shows a line's name only while something is on it. Before it plays, the same parts
+  // stand still with every line named, under the two words the lesson is about.
+  sessions: {
+    before: [
+      {
+        title: "Context and Session",
+        sub: "Where a conversation is while the app is open, and after it closes",
+        text: "**Context** holds the messages of a run while the app is open. **Session** stores them, so they are still there after it closes.",
+        figure: map([[0, 0, part("tools", "Tools")], [1, 0, part("loop", "Loop")], [2, 0, part("context", "Context")],
+          [0, 1, outside("File System")], [2, 1, part("session", "Session")]],
+        [{ from: [1, 0], to: [0, 0], there: "call", back: "result" },
+          { from: [1, 0], to: [2, 0], there: "update", back: "use" },
+          { from: [0, 0], to: [0, 1], there: "write" },
+          { from: [2, 0], to: [2, 1], there: "save", back: "load" }]),
       },
     ],
   },
@@ -533,7 +552,7 @@ const LEAD = {
     after: [
       {
         title: "Four things that can stop a call",
-        sub: "Lesson 12, and the three of this unit",
+        sub: "A hook, approval, permissions and the sandbox",
         text: "They differ in **who decides** and **what they look at**, so one does not replace another.",
         figure: table(["", "Decided by", "When", "Looks at"],
           ["Hook", "your code", "before and after a call", "the call and its result"],
@@ -715,7 +734,7 @@ const LEAD = {
       {
         title: "What a summary keeps",
         sub: "And what it drops from the request",
-        figure: `<div class="sf-compare">
+        figure: `<div class="sf-compare is-right-wide">
           ${rows("The first turn, as the session stores it", row("user", "What was Q3 revenue?"),
             row("assistant", "Tool call: read q3.csv"), row("tool", "q3.csv: 400 rows", "9,000 tokens"),
             row("assistant", "Q3 revenue was 1.2M."))}

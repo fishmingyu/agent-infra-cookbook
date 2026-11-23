@@ -144,6 +144,7 @@ h4 {
   font-weight: 400;
 }
 .top-actions {
+  flex: none;
   margin-left: auto;
   display: flex;
   align-items: center;
@@ -326,20 +327,25 @@ kbd {
   margin-top: var(--header-height);
   min-height: calc(100vh - var(--header-height));
 }
+/* The home page's opening: the title, the line under it, the button and the map. What follows keeps its own
+   distance from it. */
 .hero {
-  padding: 24px 0 40px;
+  padding: 24px 0 0;
 }
 .hero h1 {
   margin: 0 0 14px;
   font: 600 var(--text-display) / 1.1 var(--sans);
   letter-spacing: -0.02em;
 }
+/* One line under the title; the button under it stands 28 over the map. */
 .hero-description {
-  max-width: var(--measure);
   margin: 0 0 24px;
   color: var(--muted);
   font-size: var(--text-body);
   line-height: 1.55;
+}
+.hero > div:first-child {
+  margin-bottom: 28px;
 }
 .button {
   display: inline-flex;
@@ -350,10 +356,17 @@ kbd {
   padding: 8px 16px;
   border-radius: var(--radius);
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.3;
   text-align: center;
+  /* A plain button is filled from the tokens, never with the browser's own grey. */
+  border: 1px solid transparent;
+  background: var(--sunken);
+  color: var(--ink);
   transition: background 0.15s;
+}
+.button:not(.primary, .secondary):hover:not(:disabled) {
+  background: var(--line);
 }
 .primary {
   background: var(--accent);
@@ -376,7 +389,7 @@ kbd {
   font-size: var(--text-sm);
 }
 .path-section {
-  margin-top: 48px;
+  margin-top: 32px;
 }
 .section-heading {
   display: flex;
@@ -395,38 +408,9 @@ kbd {
   font-size: var(--text-xs);
   white-space: nowrap;
 }
-.path-choice {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0 0 16px;
-}
-.path-choice button {
-  min-width: 250px;
-  text-align: left;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  padding: 10px 14px;
-  color: var(--ink);
-  background: var(--surface);
-}
-.path-choice button[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent-pale);
-}
-.path-choice strong,
-.path-choice span {
-  display: block;
-}
-.path-choice strong {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  margin-bottom: 2px;
-}
-.path-choice span {
-  font-size: var(--text-xs);
-  color: var(--muted);
-}
+/* The count ends on a link to the guide that maps each lesson to its chapter. */
+.path-count a { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-ink); }
+.path-count a .icon { width: 12px; height: 12px; }
 /* An asterisk after a lesson's name marks it optional; the line under the progress bar says so. */
 .lesson-optional {
   margin-left: 3px;
@@ -454,11 +438,6 @@ kbd {
 .completion-card .next-question {
   font-size: var(--text-sm);
   margin-top: 16px;
-}
-@media (max-width: 480px) {
-  .path-choice button {
-    flex: 1 1 100%;
-  }
 }
 .path-group {
   display: grid;
@@ -737,7 +716,7 @@ summary {
 .toggle-control strong {
   display: block;
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: 600;
 }
 .toggle-control small {
   display: block;
@@ -1032,7 +1011,7 @@ summary {
 }
 .budget-caption strong {
   font: var(--text-sm)  var(--mono);
-  font-weight: 500;
+  font-weight: 600;
 }
 .budget-caption small {
   font-size: var(--text-xs);
@@ -1534,6 +1513,9 @@ dialog::backdrop {
     padding-left: max(60px, calc((100vw - var(--sidebar-width) - 1150px) / 2));
     padding-right: max(60px, calc((100vw - var(--sidebar-width) - 1150px) / 2));
   }
+  .topbar .lesson-crumbs {
+    margin-left: calc(max(60px, calc((100vw - var(--sidebar-width) - 1150px) / 2)) - 56px);
+  }
 }
 @media (max-width: 1200px) {
   :root {
@@ -1549,6 +1531,9 @@ dialog::backdrop {
   }
   .brand {
     min-width: calc(var(--sidebar-width) + 12px);
+  }
+  .topbar .lesson-crumbs {
+    margin-left: -16px;
   }
   .top-actions {
     gap: 12px;
@@ -1633,7 +1618,7 @@ dialog::backdrop {
     margin-bottom: 23px;
   }
   .path-section {
-    margin-top: 34px;
+    margin-top: 28px;
   }
   .path-row {
     gap: 11px;
@@ -1820,7 +1805,7 @@ dialog::backdrop {
   padding: 7px 12px;
   font: inherit;
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: 400;
   color: var(--muted);
   cursor: pointer;
 }
@@ -2455,22 +2440,50 @@ dialog::backdrop {
 .lesson-main {
   padding-top: 28px;
 }
+/* A lesson's heading is one line: its title, what it is about, and at the end the part of the runtime the lesson
+   is about, as a link to that part on the home map. A line under the heading parts it from the lesson, as a line
+   parts one section from the next. */
 .lesson-heading {
-  padding: 0 0 4px;
-  max-width: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 1049px;
+  margin: 0 0 24px;
+  padding: 0 0 18px;
+  border-bottom: 1px solid var(--line);
 }
+/* Where a lesson is in the course stands in the top bar, starting at the left edge of the page's column, and the
+   bar's line parts it from the lesson. The crumb of the page itself is in ink. */
 .lesson-crumbs {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
-  font-size: var(--text-xs);
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
   color: var(--muted);
 }
-/* The row over a lesson's title: where the lesson is in the course, and at its end the part of the runtime the
-   lesson is about, small, as a link to that part on the home map. */
-.lesson-top { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.lesson-crumbs > [aria-current] { color: var(--ink); }
+/* The path and the page's own crumb keep their width. Where the bar is short the stage's name gives way, ending in
+   an ellipsis, with the whole name on hover. Were even that not enough, the path would be cut and not the lesson's
+   number, since the crumbs stand at the end of their box. */
+.lesson-crumbs > * { flex: none; }
+.lesson-crumbs > .lesson-stage { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.lesson-stage > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* After the breadcrumb, a short line and then the facts about the lesson, as quiet as the crumbs: that it is
+   optional, how long it takes, and that it is done. Where the bar is too narrow to hold them beside the
+   breadcrumb, they stand under the title instead. */
+.topbar .lesson-meta { flex: none; flex-wrap: nowrap; white-space: nowrap; font-size: var(--text-sm); }
+.topbar .lesson-meta::before { content: ""; width: 1px; height: 16px; margin: 0 20px 0 -12px; background: var(--line-strong); }
+.lesson-title > .lesson-meta { display: none; flex-basis: 100%; margin-top: 6px; }
+@media (max-width: 1340px) {
+  .topbar .lesson-meta { display: none; }
+  .lesson-title > .lesson-meta { display: flex; }
+}
 .lesson-part { flex: none; border-radius: var(--radius); text-decoration: none; }
-.lesson-part > .sf-part { min-height: 36px; padding: 6px 14px; gap: 6px; font: 600 var(--text-sm) / 1.2 var(--sans); }
+.lesson-part > .sf-part { min-height: 32px; padding: 4px 12px; gap: 6px; font: 600 var(--text-sm) / 1.2 var(--sans); }
 .lesson-part:hover > .sf-part { border-color: var(--muted); }
 /* On the home map, thin grey rings spread from the part a lesson sent the reader to, and the part glows faintly. */
 .e-ripple {
@@ -2491,18 +2504,14 @@ dialog::backdrop {
   .e-ripple { animation: none; opacity: 1; }
   .e-block.is-found { animation: none; }
 }
-/* Each chevron travels with the crumb after it, so a wrapped line never ends on one. */
-.lesson-heading .lesson-crumbs {
-  flex-wrap: wrap;
-  row-gap: 2px;
-}
-.lesson-heading .lesson-crumbs > span {
+/* Each chevron travels with the crumb after it. */
+.lesson-crumbs > span {
   display: inline-flex;
   align-items: center;
   gap: 8px;
 }
-.lesson-heading .lesson-crumbs > a,
-.lesson-heading .lesson-crumbs > span {
+.lesson-crumbs > a,
+.lesson-crumbs > span {
   white-space: nowrap;
 }
 .lesson-crumbs a:hover {
@@ -2520,7 +2529,7 @@ dialog::backdrop {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 20px;
-  margin: 14px 0 0;
+  margin: 0;
 }
 .lesson-heading h1 {
   font: 600 var(--text-2xl) / 1.2 var(--sans);
@@ -2538,7 +2547,7 @@ dialog::backdrop {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 0;
-  margin: 12px 0 0;
+  margin: 0;
   font-size: var(--text-xs);
   color: var(--muted);
 }
@@ -2547,19 +2556,16 @@ dialog::backdrop {
   align-items: center;
   gap: 6px;
 }
-.lesson-meta > span + span::before {
-  content: "·";
-  margin: 0 10px;
-  color: var(--faint);
+.lesson-meta > span:not([hidden]) + span::before {
+  content: "";
+  width: 1px;
+  height: 12px;
+  margin: 0 12px;
+  background: var(--line-strong);
 }
 .lesson-meta .icon {
   width: 14px;
   height: 14px;
-}
-.lesson-meta a {
-  color: var(--accent-ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .lesson-meta .lesson-done {
   color: var(--ok);
@@ -2580,7 +2586,7 @@ dialog::backdrop {
   gap: 8px;
   padding: 12px 2px;
   font-size: var(--text-sm);
-  font-weight: 500;
+  font-weight: 400;
   color: var(--muted);
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
@@ -2809,9 +2815,15 @@ details.nav-group:not([open]) {
   .lesson-meta {
     gap: 6px 16px;
   }
-  .lesson-meta > span + span::before {
+  .lesson-meta > span:not([hidden]) + span::before {
     content: none;
   }
+  /* A phone's top bar has room for the lesson's number alone, and a small phone's for the mark without the name. */
+  .topbar .lesson-crumbs { flex: none; margin-left: 0; }
+  .topbar .lesson-crumbs > :not([aria-current]), .topbar .lesson-crumbs > [aria-current] > .icon { display: none; }
+}
+@media (max-width: 420px) {
+  .topbar:has(.lesson-crumbs) .brand > span { display: none; }
 }
 @media (max-width: 480px) {
   /* Four step names fit a phone only with each number stacked over its name. */
@@ -2823,68 +2835,8 @@ details.nav-group:not([open]) {
   }
 }
 
-/* Home: how a lesson works, in one row of three steps. */
-.how-it-works {
-  padding: 8px 0 8px;
-}
-.how-it-works h2 {
-  font: 600 var(--text-xl) / 1.25 var(--sans);
-  letter-spacing: -0.01em;
-  margin: 0 0 18px;
-}
-.method-steps {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-}
-.method-steps li {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
-  gap: 2px 8px;
-  align-content: start;
-}
-.method-steps b {
-  grid-row: span 2;
-  color: var(--faint);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  line-height: 22px;
-}
-.method-steps strong {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  line-height: 22px;
-}
-.method-steps span {
-  color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: 1.45;
-}
-.project-line {
-  max-width: var(--measure);
-  margin: 24px 0 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: 1.5;
-}
-.project-line a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--accent-ink);
-  white-space: nowrap;
-}
 .path-tier {
   margin-top: 6px;
-}
-@media (max-width: 720px) {
-  .method-steps {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
 }
 /* A small label: names what follows, in the sentence case of the rest of the page. */
 .label {
@@ -2934,11 +2886,6 @@ details.nav-group:not([open]) {
   color: var(--accent-ink);
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-.hero-note {
-  margin: 14px 0 0;
-  color: var(--muted);
-  font-size: var(--text-xs);
 }
 
 /* Swapped text: every variant sits in one cell, so the box is as tall as the longest and never changes size. */

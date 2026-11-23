@@ -1,6 +1,7 @@
 // The streaming lesson: the first lesson's response panel, answered by the book's scripted model.
 // Nothing leaves the page. Send plays the reply at a pace slow enough to read, so the reader sees the
-// message the app has assembled grow beside the lines it arrived as.
+// message the app has assembled grow beside the lines it arrived as: what the latest line added is filled in
+// both, and a caret stands where the answer last grew. Without a stream the whole answer is one such piece.
 import { highlightJSON } from "./highlight.mjs";
 import { acceptResponse, emptyResult, initial, readSSE, requestDraft } from "./request-model.mjs";
 import { scriptedEvents } from "./scripted-model.mjs";
@@ -24,6 +25,39 @@ export function answer(result) {
   return { message, finish_reason: result.finish };
 }
 
+/** Where `after` differs from `before`, as [start, end) in `after`: what arrived when one became the other. */
+export function arrived(before, after) {
+  let start = 0;
+  while (start < before.length && start < after.length && before[start] === after[start]) start += 1;
+  let kept = 0;
+  while (kept < before.length - start && kept < after.length - start && before.at(-1 - kept) === after.at(-1 - kept)) kept += 1;
+  return [start, after.length - kept];
+}
+
+const CARET = '<i class="stream-caret" aria-hidden="true"></i>';
+/**
+ * Highlighted markup with the text characters in [start, end) filled as new, and a caret before character `caret`
+ * (none when it is -1). Positions count characters of the text the markup shows. A line's indentation is never
+ * filled, so a piece that spans lines is filled line by line.
+ */
+export function marked(html, start, end, caret = -1) {
+  let out = "";
+  let at = 0;
+  let open = false;
+  let indent = true;
+  const close = () => { if (open) { out += "</mark>"; open = false; } };
+  for (const [piece] of html.matchAll(/<[^>]*>|&[#\w]+;|[\s\S]/g)) {
+    if (piece.startsWith("<")) { close(); out += piece; continue; }
+    if (at === caret) { close(); out += CARET; }
+    indent = piece === "\n" || (indent && piece === " ");
+    if (at >= start && at < end && !indent) { if (!open) { out += '<mark class="stream-new">'; open = true; } } else close();
+    out += piece;
+    at += 1;
+  }
+  close();
+  return at === caret ? out + CARET : out;
+}
+
 const escape = (value) =>
   String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 /** What a panel says while it holds nothing. */
@@ -36,7 +70,7 @@ export function streamReplayMarkup() {
       <button type="button" id="send" class="rq-primary">Send request <span aria-hidden="true">↗</span></button></div></div>
     <div class="stream-replay-split">
       <div class="stream-replay-side">
-        <div class="rq-tabs"><h3 id="answer-title">Answer</h3></div>
+        <div class="rq-tabs"><h3 id="answer-title">Answer</h3><p class="stream-replay-key"><mark class="stream-new">Added by the latest event</mark></p></div>
         <div class="rq-output-panel" id="panel-answer" aria-labelledby="answer-title"><pre id="answer">${note("The reply will appear here.")}</pre></div>
       </div>
       <div class="stream-replay-side">
@@ -71,6 +105,12 @@ export function mountStreamReplay(root) {
   let sse = "";
   let rows = [];
   let first = null;
+  // The answer as text, the piece of it the latest event added, where it last grew, and the raw lines that event was.
+  let shown = "";
+  let fresh = [0, 0];
+  let grewAt = -1;
+  let lines = [0, 0];
+  let open = false;
   let clock = 0;
   let timer;
   const seconds = () => (performance.now() - saved.started) / 1000;
@@ -82,9 +122,16 @@ export function mountStreamReplay(root) {
     $("events").innerHTML = rows.map((row) => `<li><time>${row.elapsed} s</time><code>${escape(row.kind)}</code><span>${
       row.kind === "SSE" ? highlightJSON(row.detail) : escape(row.detail)}</span></li>`).join("");
   }
+  const paintAnswer = () => {
+    $("answer").innerHTML = marked(highlightJSON(shown), ...fresh, open ? grewAt : -1);
+  };
   function accept(data) {
     acceptResponse(result, data);
-    $("answer").innerHTML = highlightJSON(JSON.stringify(answer(result), null, 2));
+    const before = shown;
+    shown = JSON.stringify(answer(result), null, 2);
+    fresh = arrived(before, shown);
+    if (fresh[1] > fresh[0]) grewAt = fresh[1];
+    paintAnswer();
     $("usage").textContent = `${result.usage?.prompt_tokens ?? "—"} / ${result.usage?.completion_tokens ?? "—"}`;
     $("first-event").textContent = first === null ? "—" : `${first.toFixed(2)} s`;
   }
@@ -94,21 +141,27 @@ export function mountStreamReplay(root) {
     else if (event.type === "http") { $("http-status").textContent = event.status; addEvent("HTTP", String(event.status)); }
     else if (event.type === "sse") {
       if (first === null && event.text.startsWith("data:")) first = clock;
+      const received = raw.split("\n").filter(Boolean);
       raw += event.text + "\n";
       if (event.text === "") {
         const data = readSSE(sse);
-        if (data) { accept(data); addEvent("SSE", JSON.stringify(data).slice(0, 160)); }
+        if (data) { lines = [received.length - sse.split("\n").filter(Boolean).length, received.length]; accept(data); addEvent("SSE", JSON.stringify(data).slice(0, 160)); }
         else if (sse.includes("[DONE]")) addEvent("SSE", "[DONE]");
         sse = "";
-      } else sse += event.text + "\n";
-      $("raw").innerHTML = raw.split("\n").filter(Boolean).map((line) => `<p>${highlightJSON(line)}</p>`).join("");
+      } else { sse += event.text + "\n"; received.push(event.text); }
+      $("raw").innerHTML = received.map((line, index) =>
+        `<p${index >= lines[0] && index < lines[1] ? ' class="is-new"' : ""}>${highlightJSON(line)}</p>`).join("");
     } else if (event.type === "raw") {
       first = clock;
       const data = JSON.parse(event.text);
-      $("raw").innerHTML = `<pre>${highlightJSON(JSON.stringify(data, null, 2))}</pre>`;
+      $("raw").innerHTML = `<pre class="is-new">${highlightJSON(JSON.stringify(data, null, 2))}</pre>`;
       accept(data);
       addEvent("body", `${event.text.length} characters received`);
-    } else if (event.type === "done") { status("Complete", "success"); addEvent("done", "Request finished. No history saved."); }
+    } else if (event.type === "done") {
+      open = false;
+      paintAnswer();
+      status("Complete", "success"); addEvent("done", "Request finished. No history saved.");
+    }
     for (const id of ["panel-raw", "panel-events"]) $(id).scrollTop = $(id).scrollHeight;
   }
   function chooseTab(view) {
@@ -120,11 +173,13 @@ export function mountStreamReplay(root) {
       $(`panel-${tab.dataset.view}`).hidden = !on;
     }
   }
-  // Plays the replay from its first event. Events already seen before a re-render are shown at once, at the time
-  // they arrived; the rest keep their pace.
+  // Plays the replay from its first event, with nothing kept from the replay before it. Events already seen before
+  // a re-render are shown at once, at the time they arrived; the rest keep their pace.
   async function play() {
     const events = replay(saved.sent);
     const done = saved.times.length;
+    result = emptyResult(); raw = ""; sse = ""; rows = []; first = null;
+    shown = JSON.stringify(answer(result), null, 2); fresh = [0, 0]; grewAt = -1; lines = [0, 0]; open = saved.sent;
     $("answer").innerHTML = note("Waiting for the provider…"); $("raw").innerHTML = note("Waiting for response data…");
     $("events").replaceChildren();
     $("send").disabled = true; $("stream").disabled = true; status("Sending…", "loading");

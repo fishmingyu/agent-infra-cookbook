@@ -97,7 +97,7 @@ function coordinationFilm({ publish = "merge" } = {}) {
     line: 1,
   });
   if (publish === "unchecked") {
-    f.event("session", "report at 1 ≠ base 0 · not compared", "This variant writes without comparing, like the faulty UPDATE in this lesson's debugging exercise.", {
+    f.event("session", "report at 1 ≠ base 0 · not compared", "This variant writes without comparing.", {
       tag: "board",
       line: 3,
       skipped: true,

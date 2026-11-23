@@ -146,10 +146,20 @@ part, a panel's label, the event being explained. Everything that is read is 400
 data, `--text-sm` for sentences and controls. A setting's name and its choices, a bar's name, a count and what an empty
 panel says are labels, set in the sans; monospace is kept for code, message content, field names, paths and sizes.
 
+The same role has the same type in every figure. A part's name is `--text-sm` at 600, in a still picture as in a flow
+figure; the home map alone sets it larger. A figure's title is `--text-lg`. The sentence that says what a step did is
+`--text-body`. A line's name is `--text-xs`, and an active line is told by its colour, not its weight. A button is 600.
+Every stepped figure has one head, 64px high with a line under it: the title at the left and, at the right, the
+stage's number on the accent colour and the step's sentence. The sentence may take two lines there, and the head keeps
+its height. The stage a figure is in is named in the accent colour under its timeline. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
+back, play, next. A plain button is filled with `--sunken` and has no outline. No size is off the
+scale: the workbenches' smallest text is `--text-xs`, and an answer is set in the sans like the rest of the page.
+
 ## Layout
 
-A fixed header and sidebar, then one column. The header holds the name, search and the theme switch, and no tabs:
-the book is the course. Running text stops at `--measure` (66ch, about 75 characters). On a lesson page a sentence stands over a figure and runs the figure's width: cut short at the measure,
+A fixed header and sidebar, then one column. The header holds the name, search and the theme switch, and on a
+lesson's page where the lesson is and, where it has room, the facts about it (see "A lesson's heading"). It holds no
+tabs: the book is the course. Running text stops at `--measure` (66ch, about 75 characters). On a lesson page a sentence stands over a figure and runs the figure's width: cut short at the measure,
 its second line reads as an indent. Figures and code may use the full width. Nothing that a reader moves between should change the box it sits in.
 
 The **Talk to an LLM** introduction is the first item in the course directory,
@@ -233,7 +243,9 @@ in the configuration column. Status uses text as well as semantic colour.
   came by. A part that hangs on another stands close beside it, with a gap between them, and parts of one rank are one width. Lanes to
   one part are 64 apart, a thing waiting between two parts clears both, and what a part adds to a thing is `ok`. Where a lesson is about which of several places a piece of text is in, the figure is
   those places side by side with no lines at all: the same piece moves, or a copy of it does while the original
-  stays, as in Retrieval and Tool search. A flow figure names parts and shows payloads, with no code and no sentences in it. A part a stage
+  stays, as in Retrieval and Tool search. A figure of places has no box around a place: a row or a column holds
+  its content on the figure's ground, a hairline parts it from the next, and a row that is a part of the runtime
+  keeps its class's fill, as the Session does in Compaction. A flow figure names parts and shows payloads, with no code and no sentences in it. A part a stage
   does without is dashed and faded. Where size is the subject, messages are a bar drawn to scale in the role
   colours, with a name on a segment that has room for one and under it otherwise.
   A figure about who holds state draws each holder where it stands: a process is a dashed outline with its name
@@ -257,7 +269,8 @@ in the configuration column. Status uses text as well as semantic colour.
   figure in an outlined panel as wide as the lesson's figure. Inside that panel only a part of the runtime keeps
   an outline: a bar's window, a card, a chip and a row are fills. A still figure uses the flow figures' marks, class
   colours and message rows: a request to scale against its window, a few parts and the arrows between them, a file
-  as text, a table that sets things side by side. A picture of a few parts is a small figure, in a frame as wide
+  as text, a table that sets things side by side. A table stands in that panel under its heading, with its column
+  names at 600 and no band behind them, in every lesson; so does a list of terms. A picture of a few parts is a small figure, in a frame as wide
   as the parts and no wider. Three or more parts stand as a block, in rows and columns, and not strung along one
   line; they are one width, and the block is laid out to look well, not to copy where the home map puts them.
   Between two parts, the arrow there carries its name on its outer side and the arrow back on the other. Two
@@ -271,6 +284,19 @@ in the configuration column. Status uses text as well as semantic colour.
   about stands beside it on the title's line, `body` and `muted`, without a full stop, and goes under the title
   only where the column is too narrow. A section heading is `lg`, reading text `body`. Whatever a lesson opens with stands 24 under its
   heading.
+- **A lesson's heading:** one line. Where the lesson is in the course (the path, the stage, the lesson's number)
+  stands in the top bar, `sm`, starting at the left edge of the page's column, and stays in view as the page
+  scrolls. After it, past a short `line-strong` line, stand the facts about the lesson, as quiet as the crumbs:
+  that it is optional, when it is, its minutes, and that it is done. Its completion has its room from the start,
+  unseen until the lesson is done, so finishing a lesson moves nothing. Where the bar is short, the stage's name
+  gives way, ending in an ellipsis with the whole name on hover; the path and the lesson's number keep their width.
+  Where the bar cannot hold the facts beside the breadcrumb (1340px and narrower), they stand on a line of their own
+  under the title, `xs`. A phone's bar holds the lesson's number alone, and a small phone's (420px and narrower)
+  shows the mark without the name. The lessons before it are not listed: the course is read in order. Under the bar
+  the title and its line stand alone, or over the facts, with the lesson's part at the line's end as a link to the
+  home map. A `line` hairline under the heading, as wide as the section under it, parts the
+  heading from the lesson, as a line parts one section from the next; what the lesson opens with stands 24 under
+  it. No fill and no frame holds the facts: either adds weight, and they are the least of what the page says.
 - **The time axis:** where time is the subject, as in Updates & expiry, the axis is real time and the reader moves
   "now": a column for each day, a row for each key, a save as a bar from the day it is made to the day something
   ends it, and under it what a search finds on that day and why. It has no Play.
@@ -283,6 +309,22 @@ in the configuration column. Status uses text as well as semantic colour.
 - **Go deeper:** two lists, "In this book" and "In other agents". An entry is a linked title (`body`, 600) and one
   line under it (`sm`, `muted`). A page from another agent starts with that agent's mark, drawn in the text colour.
   The first lesson has the same section under its workbench; its second list is "From model providers".
+- **The home map's stages:** the map stands on the page with no frame, heading or buttons of its own, at most 720
+  wide, its ground starting at the column's left edge under the title. On its right, 40 away, is an axis of the
+  course's stages. The axis is as tall as the map's ground: a node for each on one `line-strong` line, a circle of
+  26 that holds the stage's number as the stage marks of a figure's timeline do, with the stage's name beside it in
+  the weight of the map's own labels (`sm`, 400), so the axis does not outweigh the map. The axis ends on a node for
+  the whole runtime, "All", which holds a ring in place of a number and is reached only when the whole runtime is
+  shown, as it is until a stage is chosen. A stage the map has reached has an `accent` node with its number in
+  `on-accent`, an `accent` line and its name in `ink`; one it has not is outlined, with `muted` number and name. The
+  item shown is named in `accent-ink` and stands on an `accent-pale` block with no outline, 40 tall. No state
+  changes a weight or a size, so choosing a stage moves no text. Choosing one is shown, not swapped: the block
+  travels to the item, its edge on that side leaving first and the other 90ms after, 300ms each, so it stretches and
+  then settles; the axis's filled line slides to the stage's dot in 360ms; and on the map what the stage does
+  without fades out in 160ms, then what it brings fades in over 400ms, 35ms apart; what stays is not drawn again.
+  With reduced motion both change at once. Under the map, starting where its key starts, one sentence in `ink` says
+  what the stage shown is about, after the stage's number in an `accent` circle of 22, as the axis shows it; the
+  whole runtime has no sentence. Where the column has no room beside the map, the stages stand in rows under it.
 - **The home map:** the one figure that colours its parts. A colour says what a part does in a run, and the key
   under the map names the four: the loop and more loops (Loop in `accent-pale` with an `accent` outline,
   Multi-Agent in a paler `actor-model`), the conversation's data (`actor-session`: Context, Session, Memory), the

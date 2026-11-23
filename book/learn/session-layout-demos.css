@@ -8,7 +8,7 @@
 .session-demo-toolbar a { margin-left: auto; color: var(--muted); font-size: var(--text-xs); white-space: nowrap; }
 .session-demo-tabs { display: flex; gap: 4px; }
 .session-demo-tabs button {
-  padding: 8px 12px; border-radius: var(--radius); background: transparent; font: 500 var(--text-sm) / 1.2 var(--sans);
+  padding: 8px 12px; border-radius: var(--radius); background: transparent; font: 400 var(--text-sm) / 1.2 var(--sans);
 }
 .session-demo-tabs button:hover { background: var(--hover); }
 .session-demo-tabs [aria-selected="true"] { color: var(--accent-ink); background: var(--accent-pale); }

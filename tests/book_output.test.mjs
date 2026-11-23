@@ -4,7 +4,8 @@ import {
   ANSWER_TOOL, DECODING_FRAMES, DECODING_MOTION, REPORT, REPORT_REQUEST, REPORT_SCHEMA, TOOL_DEFINITION, TOOL_FRAMES,
   TOOL_ERROR, TOOL_MOTION, TOOL_RETRY_REQUEST, answerTool, assistantToolMessage,
   toolCallMarkup, toolDefinitionText, toolResponseText,
-  candidateTransition, carryWay, frameDuration, reportProblem, requestParts, structuredOutputMarkup, visibleTokenChoices,
+  FORMAT_ANSWERS, answerChecks, candidateTransition, carryWay, frameDuration, reportProblem, requestParts, structuredOutputMarkup,
+  visibleTokenChoices,
 } from "../book/learn/structured-output.mjs";
 
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-12, `${actual} != ${expected}`);
@@ -202,6 +203,45 @@ test("the tool figure plays on the runtime's parts: one box rides from part to p
   assert.deepEqual(TOOL_FRAMES.filter(frame => toolCallMarkup(frame).includes("so-carry is-error")).map(frame => frame.phase), ["reject"]);
 });
 
+test("the same request under three response formats: what is JSON, and what is the report", () => {
+  // The marks are worked out from the answers: prose is not JSON, JSON object mode's answer parses with a string
+  // where the number belongs, and only the schema's answer is the report.
+  assert.deepEqual(FORMAT_ANSWERS.map(({ name }) => name), ["No format", "JSON object mode", "JSON Schema"]);
+  assert.deepEqual(FORMAT_ANSWERS.map(({ answer }) => answerChecks(answer)),
+    [{ json: false, schema: false }, { json: true, schema: false }, { json: true, schema: true }]);
+  assert.equal(reportProblem(JSON.parse(FORMAT_ANSWERS[1].answer)), "total must be a number.");
+  const markup = structuredOutputMarkup().replace(/\s+/g, " ");
+  const formats = markup.slice(markup.indexOf('class="so-formats"'), markup.indexOf('id="so-decoding-title"'));
+  assert.equal(formats.split('class="so-format"').length - 1, 3);
+  assert.deepEqual([...formats.matchAll(/<li class="is-(met|unmet)">/g)].map((match) => match[1]),
+    ["unmet", "unmet", "met", "unmet", "met", "met"]);
+  // It stands after the request that shows the schema and before the two ways to hold an answer to it.
+  assert.ok(markup.indexOf('class="so-formats"') > markup.indexOf('class="so-example"'));
+  assert.ok(formats.includes("json_object") && formats.includes("is a string where the schema asks for a number"));
+});
+
+test("the two ways stand side by side on the Loop's four parts, each marked where the schema is enforced", () => {
+  const markup = structuredOutputMarkup().replace(/\s+/g, " ");
+  const ways = markup.slice(markup.indexOf('id="so-ways-title"'), markup.indexOf('id="so-decoding-title"'));
+  // It comes after the formats and before the two sections it is a map of, under their titles.
+  assert.ok(markup.indexOf('id="so-ways-title"') > markup.indexOf('class="so-formats"'));
+  const [decoding, tool] = ways.split('class="sf-side"').slice(1);
+  assert.ok(decoding.startsWith("><h4>Constrained decoding</h4>") && tool.startsWith("><h4>Answer via a tool call</h4>"));
+  for (const title of ["Constrained decoding", "Answer via a tool call"])
+    assert.ok(markup.includes(`-title">${title}</h2>`), `${title} is a section below`);
+  const spots = (side) => [...side.matchAll(/class="sf-spot( is-\w+)?"[^>]*>(?:<span class="sf-part[^"]*">(?:<svg[^]*?<\/svg>)?([^<]+)<\/span>)(?:<small>([^<]+)<\/small>)?/g)]
+    .map(([, state = "", name, does = ""]) => [name, state.trim(), does]);
+  // The same four parts in the same places. The model enforces the schema in one, Tools in the other; the first
+  // does without Tools.
+  assert.deepEqual(spots(decoding), [["Loop", "", ""], ["Tools", "is-idle", ""], ["Model Client", "", ""], ["Model", "is-on", "filters tokens"]]);
+  assert.deepEqual(spots(tool), [["Loop", "", ""], ["Tools", "is-on", "validates the call"], ["Model Client", "", ""], ["Model", "", ""]]);
+  const lines = (side) => [...side.matchAll(/<small style[^>]*>([^<]+)<\/small>/g)].map((match) => match[1]);
+  assert.deepEqual(lines(decoding), ["request", "response"]);
+  // Only the way through Tools has a line back for an answer that failed.
+  assert.deepEqual(lines(tool), ["tool call", "error", "request", "response"]);
+  assert.ok(!/<p(?:>| (?!class="so-subtitle"))/.test(ways), "no sentence: the pictures and the line beside the heading say it");
+});
+
 test("the page locates the schema in a request and keeps both mechanisms independently playable", () => {
   const markup = structuredOutputMarkup().replace(/\s+/g, " ");
   assert.equal((markup.match(/data-output-figure=/g) || []).length, 2);
@@ -218,8 +258,9 @@ test("the page locates the schema in a request and keeps both mechanisms indepen
   assert.ok(markup.includes('class="so-generated-text"'));
   assert.ok(markup.includes("<del"), "filtering preserves the old probability beside the replacement");
   // No picture in the first section repeats the part the lesson is about: the page's top row names it.
-  assert.ok(!markup.includes("sf-exchange") && !markup.includes("lead-figure"));
-  assert.ok(!/so-intro-heading[^]*?<\/h2>[^]*?sf-part c-reach/.test(markup.split('data-output-figure="tool"')[0]));
+  const first = markup.slice(0, markup.indexOf('id="so-formats-title"'));
+  assert.ok(!markup.includes("sf-exchange") && !first.includes("lead-figure"));
+  assert.ok(!/so-intro-heading[^]*?<\/h2>[^]*?sf-part c-reach/.test(first));
   // The first section is its heading and the line beside it, which says what a schema is and names JSON Schema
   // as the way one is written; then the request. No paragraph repeats the line, and nothing stops to define JSON,
   // which the reader has used since lesson 01.

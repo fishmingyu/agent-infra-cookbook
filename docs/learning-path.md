@@ -10,22 +10,22 @@ draft, requests approval and checks the saved result. Each lesson isolates
 one mechanism. The report assistant is a shared design exercise; the lessons and
 standalone Python examples do not assemble or run that complete application.
 
-The interactive learning page is the book's entry point. It offers two routes:
+The interactive learning page is the book's entry point. It is one course of 35 lessons, read in order, with
+two kinds of lesson:
 
-- **Core route:** 19 lessons (one introduction and 18 questions), about 135 minutes of estimated activity. Start
-  here to understand an agent with a stored session, a managed context, extensions,
+- **Core lessons:** 19 lessons (one introduction and 18 questions), about 135 minutes of estimated activity.
+  They are enough to understand an agent with a stored session, a managed context, extensions,
   controlled effects, delegated work, verified plans, changes tested in a workspace and outcome checks.
-- **Full course:** all 35 lessons, including 16 optional deep dives into
+- **Optional deep dives:** 16 lessons, marked with an asterisk, on
   streaming, structured output, branches, memory, tool search, tool programs, async tools, coordination,
-  recovery, commands, checkpoints, a shared token budget and tracing.
+  recovery, commands, checkpoints, a shared token budget and tracing. A reader may skip any of them.
 
-Both start with **Talk to an LLM**, an introduction for composing a request to a scripted model and inspecting it.
+The course starts with **Talk to an LLM**, an introduction for composing a request to a scripted model and inspecting it.
 Clicking Send with valid input completes the introduction as soon as the request
-starts. It counts once toward both route progress totals; learners may still skip
+starts. It counts once toward the progress total; learners may still skip
 ahead without completing it. The first
 simulated lesson is Message history. Every question stays
-accessible. “Before this” links identify concepts to know before jumping in;
-“Next on your route” follows the route selected on the home page. Most simulated
+accessible. “Next lesson” follows the order of the course. Most simulated
 lessons end with a check: a debugging trace, a question with a few answers or, for System prompt,
 two assembled requests. A lesson without one is marked complete by the reader. None of these
 proves an implemented project or live model.
@@ -116,8 +116,7 @@ owning guide.
 Use the guides and `docs/reference/` to look up APIs, boundaries and the real Python
 source. Use [the local setup](../book/README.md) to build and open the interactive course.
 Browser progress and notes are keyed by stable question ids, so reorganizing the
-learning order preserves saved completions and direct links. The selected route
-is also saved on the current device.
+learning order preserves saved completions and direct links.
 
 ## Runtime the course does not teach
 

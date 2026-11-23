@@ -12,6 +12,8 @@
 .rq-heading > div { flex: 1; min-width: 0; }
 .rq-heading h1 { font-size: var(--text-2xl); font-weight: 600; line-height: 1.2; letter-spacing: -.015em; margin: 0; }
 .rq-heading .lesson-title { margin: 0; }
+.rq-heading > div > .lesson-meta { margin-top: 12px; }
+.request-embedded .rq-heading { max-width: 1049px; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
 .rq-heading p:not(.lesson-meta) { margin: 0; color: var(--muted); max-width: var(--measure); font-size: var(--text-body); line-height: 1.5; }
 .rq-next, .rq-footer a { color: var(--accent-ink); text-decoration: none; white-space: nowrap; }
 .rq-next:hover, .rq-footer a:hover { text-decoration: underline; }
@@ -91,9 +93,9 @@
 .rq-empty h3 { color: var(--muted); margin: 8px 0; font-size: var(--text-sm); font-weight: 600; }
 .rq-empty p { margin: 0; font-size: var(--text-xs); line-height: 1.6; }
 .rq-output-panel pre { margin: 0; font-size: var(--text-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
-.rq-output-panel .rq-prose { font-family: Georgia, "Noto Serif", "Songti SC", serif; font-size: 16px; line-height: 1.65; }
+.rq-output-panel .rq-prose { font-size: var(--text-body); line-height: 1.6; }
 .rq-output-panel details { margin-top: 18px; color: var(--muted); }
-.rq-output-panel h3 { font-size: var(--text-sm); margin: 18px 0 10px; }
+.rq-output-panel h3 { font-size: var(--text-sm); font-weight: 600; margin: 18px 0 10px; }
 .rq-error { color: var(--danger); background: var(--danger-pale); padding: 12px; border-radius: var(--radius-sm); font-size: var(--text-sm); }
 .rq-events { margin: 0; padding: 0; list-style: none; font-family: var(--mono); font-size: var(--text-xs); }
 .rq-events li { display: grid; grid-template-columns: 64px 70px 1fr; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); }
@@ -138,8 +140,6 @@
 @media (max-width: 720px) {
   .rq-heading .rq-primary { margin-top: 18px; }
 }
-
-.request-embedded .lesson-top { margin-bottom: 14px; }
 
 .rq-config .rq-input-heading { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; }
 .rq-config .rq-input-heading label { margin: 0; font-weight: 400; }
@@ -191,8 +191,8 @@
 .rq-metrics { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
   gap: 6px 16px; padding: 9px 18px; border-top: 1px solid var(--line); border-bottom: 0; }
 .rq-metrics div { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
-.rq-metrics span, .rq-metrics output { font-size: 12px; }
-#finish { font-size: 12px; }
+.rq-metrics span, .rq-metrics output { font-size: var(--text-xs); }
+#finish { font-size: var(--text-xs); }
 @media (max-width: 1400px) { .rq-limit-row > .rq-label-with-help code { display: none; } }
 @media (max-width: 720px) {
   .rq-metrics { justify-content: flex-start; gap: 6px 14px; padding: 9px 18px; }
@@ -200,13 +200,13 @@
 
 /* Request metadata shares one quiet row; JSON gets the main panel space. */
 .rq-request-toolbar { gap: 10px; padding: 4px 12px; }
-.rq-request-toolbar .rq-badge { border: 0; padding: 0; font-size: 12px; flex: 0 0 auto; }
+.rq-request-toolbar .rq-badge { border: 0; padding: 0; font-size: var(--text-xs); flex: 0 0 auto; }
 .rq-request-toolbar .rq-endpoint { flex: 1; min-width: 0; padding: 0; gap: 6px; }
-.rq-request-toolbar .rq-endpoint code { background: transparent; padding: 0; font-size: 11px; }
+.rq-request-toolbar .rq-endpoint code { background: transparent; padding: 0; font-size: var(--text-xs); font-weight: 400; }
 .rq-request-toolbar .rq-endpoint span { min-width: 0; overflow: hidden; text-overflow: ellipsis;
-  white-space: nowrap; font-size: 11px; }
+  white-space: nowrap; font-size: var(--text-xs); }
 .rq-request-toolbar .rq-section-actions { flex: 0 0 auto; gap: 4px; }
-.rq-request-toolbar .rq-text-button { padding: 4px 6px; min-height: 28px; font-size: 12px !important; }
+.rq-request-toolbar .rq-text-button { padding: 4px 6px; min-height: 28px; font-size: var(--text-xs) !important; }
 #panel-request .rq-headers { padding: 8px 18px; border-top: 1px solid var(--line); }
 
 /* One page scrolls both columns; the reply fills the grid down to its metrics. */
