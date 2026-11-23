@@ -109,10 +109,13 @@ route, policy or history changes require reconciliation instead of silent reuse.
   instead of reusing old policy; a hook may read state that the tool batch after
   that request changed, so the difference does not stop the run. Incompatible
   configuration still holds.
-- Continue a frozen summary's prefix as recorded. Its model step fixes the
-  request body at that occurrence, so restart reuses a known reply or resends the
-  same body; route, policy version, window and history are checked as for any
-  other step.
+- Continue a frozen summary's prefix as recorded once its model step is
+  admitted. That step fixes the request body at its occurrence, so restart
+  reuses a known reply or sends the same body, also under a run context that
+  changed since; route, policy version, window and history are checked as for
+  any other step. A prefix saved before its step was admitted has not been sent:
+  restart rebuilds its last request with the current hooks and run context, as
+  for a new summary, and uses the transcript form when it builds differently.
 - Save received model metadata before tool dispatch, and save the history
   boundary after a complete batch commits. A gap between the two journals
   recovers from the actual conversation plus the model receipt.
@@ -124,7 +127,7 @@ The runtime checks a prepared request's complete current body **before** recheck
 can compact history or start a new model point. A changed system prompt, selected
 tool, model, parameter or streaming mode cannot abandon the frozen response by
 first moving to a different history point. A restored last request is separately
-rebuilt with current hooks before a new summary prefix is built from it.
+rebuilt with current hooks before a summary prefix built from it is first sent.
 
 Later notices and complete batches can extend a frozen summary; its marker
 retains them through `keep` and `added`. A newer compaction marker supersedes the

@@ -129,6 +129,92 @@ def test_frozen_prefix_continues_as_recorded_after_its_batch_changed_what_hooks_
     assert effects == ['a', 'b', 'c'] and len(models.steps(children, child)) == len(responses.attempts()) == 6
 
 
+class Actor(Hook):
+    """Name the current run context's actor in the system prompt."""
+
+    def before_request(self, request):
+        request.system = 'Actor: ' + request.context['actor']
+        return request
+
+
+def stop_before(models, table, condition, message):
+    with sqlite3.connect(models.path) as db:
+        db.execute(f"CREATE TRIGGER stop BEFORE INSERT ON {table} WHEN {condition} "
+                   f"BEGIN SELECT RAISE(ABORT,'{message}'); END")
+
+
+def test_a_prefix_stopped_before_its_model_step_is_rebuilt_for_the_current_actor(tmp_path):
+    calls, effects = [], []
+    children, _, models, _ = install(tmp_path, calls, effects, hooks=[Actor()])
+    child = children.admit('one', 'reader', 'Read pages a, b and c')['id']
+    stop_before(models, 'model_steps', "NEW.purpose='summary'", 'summary admission failed')
+    with pytest.raises(sqlite3.IntegrityError, match='summary admission failed'):
+        activate(models, children, child, context={'actor': 'Alice'})
+    assert calls == ['generation'] * 3
+    frozen = models.controls(children, child)[-1]  # the prefix is saved, but no model step fixed its body
+    assert frozen['state']['summary']['stage'] == 'prefix' and frozen['step'] is None
+    restart(models, children, child)
+    result = activate(models, children, child, context={'actor': 'Bob'})
+    assert result['status'] == 'completed' and result['answer'] == 'All three pages checked.'
+    assert calls == ['generation'] * 3 + ['transcript', 'generation']  # Alice's request is never sent
+    assert not any('Actor: Alice' in json.dumps(step['request']) for step in models.steps(children, child)[3:])
+
+
+def test_a_frozen_prefix_continues_as_recorded_for_another_actor(tmp_path):
+    calls, effects = [], []
+    children, _, models, _ = install(tmp_path, calls, effects, hooks=[Actor()])
+    child = children.admit('one', 'reader', 'Read pages a, b and c')['id']
+    stop_summary(models, 1)
+    with pytest.raises(sqlite3.IntegrityError, match='summary write failed'):
+        activate(models, children, child, context={'actor': 'Alice'})
+    assert calls == ['generation'] * 3 + ['prefix']
+    restart(models, children, child)
+    result = activate(models, children, child, context={'actor': 'Bob'})
+    assert result['status'] == 'completed' and result['answer'] == 'All three pages checked.'
+    assert calls == ['generation'] * 3 + ['prefix', 'transcript', 'generation']  # the known prefix reply is reused
+    steps = models.steps(children, child)
+    assert [step['purpose'] for step in steps] == ['generation'] * 3 + ['summary'] * 2 + ['generation']
+    assert 'Actor: Alice' in json.dumps(steps[3]['request']) and 'Actor: Bob' in json.dumps(steps[-1]['request'])
+
+
+def test_a_frozen_prefix_keeps_its_step_when_a_resumed_run_stops_before_reusing_it(tmp_path):
+    calls, effects = [], []
+    children, _, models, _ = install(tmp_path, calls, effects, hooks=[Actor()])
+    child = children.admit('one', 'reader', 'Read pages a, b and c')['id']
+    stop_summary(models, 1)
+    with pytest.raises(sqlite3.IntegrityError):
+        activate(models, children, child, context={'actor': 'Alice'})
+    restart(models, children, child)
+    # The resumed run saves the prefix stage again, then stops before its step's own control record.
+    stop_before(models, 'model_controls', 'NEW.step IS NOT NULL AND '
+                '(SELECT COUNT(*) FROM model_controls WHERE step=NEW.step) > 0', 'control write failed')
+    with pytest.raises(sqlite3.IntegrityError, match='control write failed'):
+        activate(models, children, child, context={'actor': 'Alice'})
+    assert models.controls(children, child)[-1]['step'] is None
+    restart(models, children, child)
+    result = activate(models, children, child, context={'actor': 'Bob'})
+    assert result['status'] == 'completed' and result['answer'] == 'All three pages checked.'
+    assert calls == ['generation'] * 3 + ['prefix', 'transcript', 'generation']  # the known prefix reply is reused
+
+
+def test_a_frozen_prefix_whose_reply_is_unknown_is_sent_with_its_recorded_body(tmp_path):
+    calls, effects = [], []
+    children, _, models, _ = install(tmp_path, calls, effects, hooks=[Actor()])
+    child = children.admit('one', 'reader', 'Read pages a, b and c')['id']
+    # The prefix step is admitted and fixes its body, but its first attempt never starts.
+    stop_before(models, 'model_attempts', "(SELECT purpose FROM model_steps WHERE id=NEW.step)='summary'",
+                'summary attempt failed')
+    with pytest.raises(sqlite3.IntegrityError, match='summary attempt failed'):
+        activate(models, children, child, context={'actor': 'Alice'})
+    assert calls == ['generation'] * 3
+    restart(models, children, child)
+    result = activate(models, children, child, context={'actor': 'Bob'})
+    assert result['status'] == 'completed' and result['answer'] == 'All three pages checked.'
+    assert calls == ['generation'] * 3 + ['prefix', 'transcript', 'generation']
+    prefix = models.steps(children, child)[3]
+    assert prefix['purpose'] == 'summary' and 'Actor: Alice' in json.dumps(prefix['request'])
+
+
 def test_runtime_capture_cannot_be_disabled_or_added_after_the_request_started(tmp_path):
     for original in (False, True):
         path = tmp_path / str(original)

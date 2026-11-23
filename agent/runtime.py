@@ -558,7 +558,7 @@ class _ContextControl:
         self.unmeasured = False  # a restored response, not yet taken into the session's context report
         self.summary, self.pending_generation, self.phase = None, None, 'idle'
         self.seen_usage, self.seen_models = 0, 0
-        self.prepare_saved, self.prefix_checked = None, True
+        self.prepare_saved, self.prefix_checked, self.summary_step = None, True, False
         self.ready_request, self.expected_request, self.streaming = None, None, False
         self.logical_turn, self.turn_open, self.published_length = 0, False, 0
         self.overflow_used = False
@@ -612,6 +612,7 @@ class _ContextControl:
                 self.agent.summary_driver.status(self.session, self.background_job['handle'])
                 self.agent._summary_jobs[self.agent._summary_key(self.session)] = self.background_job
             self.pending_generation = deepcopy(loaded['pending_generation'])
+            self.summary_step = loaded.get('summary_step', False)  # a checkpoint without model steps has none
             self.prefix_checked = self.last is None
             for name, stored in state.get('sizing', {}).items():  # a record saved before these has none
                 setattr(self, name, deepcopy(stored))
@@ -705,8 +706,9 @@ class _ContextControl:
 
     def revalidate_prefix(self) -> bool:
         """Rebuild a restored last request once with the current hooks and run context; False, dropping it, when
-        it builds differently, so a new summary uses its transcript form instead of resending old policy. A hook
-        may read state that the tool batch after that request changed, so a difference is not an error."""
+        it builds differently, so a new summary, or a frozen one whose prefix no model step fixed, uses its
+        transcript form instead of sending old policy. A hook may read state that the tool batch after that
+        request changed, so a difference is not an error."""
         if self.prefix_checked or self.last is None or self.prepare_saved is None:
             return True
         saved, sent = self.last
@@ -1061,6 +1063,8 @@ class _ContextControl:
         """Continue one frozen summary stage; current invocation usage stays separate from historical prefix data."""
         pending = self.summary
         items, window = pending['items'], pending['window']
+        if pending['stage'] == 'prefix' and not self.summary_step and not self.revalidate_prefix():
+            pending['prefix'], pending['stage'] = None, 'transcript'  # not sent yet, and now built differently
         start, previous = len(run.compaction_usage), deepcopy(pending['past_usage'])
         storage_failed = False
         def progress(stage, usage):
@@ -1146,6 +1150,7 @@ class _ContextControl:
 
         It falls back when the view no longer extends what that request was built from,
         when request hooks omitted or rewrote any of that history,
+        when a restored last request builds differently with the current hooks and run context,
         or when the request and a summary would not fit the window, or no window is known to say so.
         No session access or hooks are needed by the thread that sends the returned request.
         """
