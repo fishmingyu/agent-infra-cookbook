@@ -150,12 +150,14 @@
   --bar-active: var(--fig-tool-active);
   --bar-ink: var(--fig-tool);
 }
-[data-lesson-diagram="async"] .schedule-group .schedule-bar[data-tone="active"] { --status-ink: var(--fig-tool); }
+[data-lesson-diagram="async"] .schedule-group .schedule-bar[data-tone="active"] {
+  --status-ink: var(--fig-tool-on-active);
+}
 [data-lesson-diagram="subagents"] .schedule-bar:is([data-cell$="-a"], [data-cell$="-b"])[data-tone="active"] {
-  --status-ink: var(--fig-tool);
+  --status-ink: var(--fig-tool-on-active);
 }
 [data-lesson-diagram="subagents"] .schedule-bar:is([data-cell$="-a"], [data-cell$="-b"])
-  .diagram-previous-status[data-tone="active"] { color: var(--fig-tool); }
+  .diagram-previous-status[data-tone="active"] { color: var(--fig-tool-on-active); }
 [data-lesson-diagram="async"] .diagram-lane { min-height: 45px; }
 [data-lesson-diagram="async"] .diagram-lane-bars { min-height: 44px; }
 [data-lesson-diagram="async"] .schedule-queue {
