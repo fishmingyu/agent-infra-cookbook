@@ -205,6 +205,11 @@
   gap: 6px 16px; padding: 9px 18px; border-top: 1px solid var(--line); border-bottom: 0; }
 .rq-metrics div { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .rq-metrics span, .rq-metrics output { font-size: var(--text-xs); }
+/* A value that updates is as wide as the longest it shows: "Request failed", a scripted reply's "3.78 s" and
+   "13 in · 22 out". A reply then moves none of the values across the row. */
+.rq-response > .rq-metrics output { min-width: 3ch; }
+.rq-response > .rq-metrics #status, .rq-response > .rq-metrics #usage { min-width: 14ch; }
+.rq-response > .rq-metrics #elapsed { min-width: 6ch; }
 #finish { font-size: var(--text-xs); }
 @media (max-width: 1400px) { .rq-limit-row > .rq-label-with-help code { display: none; } }
 @media (max-width: 720px) {

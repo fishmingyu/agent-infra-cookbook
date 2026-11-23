@@ -216,7 +216,13 @@ export function mountToolsWalkthrough(root) {
     if (!button || !el.contains(button)) return;
     if (button.dataset.tw === "play") return play();
     pause();
-    if (button.dataset.twTool) { tool = button.dataset.twTool; return paint(true); }
+    if (button.dataset.twTool) {
+      // The redraw replaces the cards, so the focus moves to the new card for the tool just picked.
+      const focused = document.activeElement === button;
+      tool = button.dataset.twTool; paint(true);
+      if (focused) el.querySelector(`[data-tw-tool="${tool}"]`)?.focus({ preventScroll: true });
+      return;
+    }
     if (button.hasAttribute("data-tw-stage")) go(Number(button.dataset.twStage));
     else if (button.dataset.tw === "next") go((stage + 1) % stages.length);
     else if (button.dataset.tw === "back") go(Math.max(0, stage - 1));
