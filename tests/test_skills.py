@@ -478,8 +478,7 @@ def test_a_tool_of_ones_own_named_call_tool_is_journaled_and_replayed_as_itself(
             db.execute("UPDATE durable_calls SET name = 'rare', replay_safe = 1")
     with DurableSession(path, replay_safe=['rare']) as session:
         run = session.resume(agent)
-        if not old_row:
-            assert [(task['tool'], task['replay_safe']) for task in session.tasks][-1] == ('call_tool', False)
+        assert [(task['tool'], task['replay_safe']) for task in session.tasks][-1] == ('call_tool', False)
     assert effects == ['rare'] and 'Interrupted' in [m['content'] for m in run.messages if m['role'] == 'tool'][-1]
 
 

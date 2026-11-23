@@ -414,11 +414,22 @@ class DurableSession(Session, ToolCheckpoint):
 
     @property
     def tasks(self) -> list[dict]:
-        """Return durable attempt/result records, including already published batches, in admission order."""
-        rows = self._db.execute("SELECT batch_id, call_id, name, replay_safe, attempts, result FROM durable_calls "
-                                "ORDER BY rowid")
-        return [{"batch_id": b, "call_id": c, "tool": n, "replay_safe": bool(s), "attempts": a,
-                 "result": _read(r) if r is not None else None} for b, c, n, s, a, r in rows]
+        """Return durable attempt/result records, including already published batches, in admission order.
+
+        The tool is worked out as a claim works it out, so a row journaled before tool search's definition was
+        checked, naming a user's own call_tool's target, reports call_tool and no replay consent."""
+        rows = self._db.execute("SELECT c.batch_id, c.call_id, c.name, c.call, c.replay_safe, c.attempts, c.result, "
+                                "b.tools FROM durable_calls c JOIN durable_batches b ON b.id = c.batch_id "
+                                "ORDER BY c.rowid")
+        records = []
+        for b, c, n, call, s, a, r, tools in rows:
+            try:
+                tool = _tool(_read(call), CALL_TOOL in _read(tools))
+            except (KeyError, TypeError):
+                tool = n
+            records.append({"batch_id": b, "call_id": c, "tool": tool, "replay_safe": bool(s) and tool == n,
+                            "attempts": a, "result": _read(r) if r is not None else None})
+        return records
 
     def pop_item(self) -> dict | None:
         raise ValueError("durable history cannot be popped; use a new database for a new conversation")
