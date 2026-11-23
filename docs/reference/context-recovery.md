@@ -103,9 +103,16 @@ route, policy or history changes require reconciliation instead of silent reuse.
 - Finish an already prepared generation before selecting new steering or
   draining the inbox. Those inputs remain queued for the next eligible boundary.
   Existing pending tool checkpoints still recover first.
-- Revalidate a saved prefix with the current request hooks and current run
-  context. The run context itself is never serialized. A changed effective
-  prefix or incompatible configuration holds instead of reusing old policy.
+- Rebuild a restored last request with the current request hooks and current
+  run context before a new summary resends it. The run context itself is never
+  serialized. When it builds differently, the summary uses its transcript form
+  instead of reusing old policy; a hook may read state that the tool batch after
+  that request changed, so the difference does not stop the run. Incompatible
+  configuration still holds.
+- Continue a frozen summary's prefix as recorded. Its model step fixes the
+  request body at that occurrence, so restart reuses a known reply or resends the
+  same body; route, policy version, window and history are checked as for any
+  other step.
 - Save received model metadata before tool dispatch, and save the history
   boundary after a complete batch commits. A gap between the two journals
   recovers from the actual conversation plus the model receipt.
@@ -116,8 +123,8 @@ route, policy or history changes require reconciliation instead of silent reuse.
 The runtime checks a prepared request's complete current body **before** recheck
 can compact history or start a new model point. A changed system prompt, selected
 tool, model, parameter or streaming mode cannot abandon the frozen response by
-first moving to a different history point. A restored summary prefix is separately
-rebuilt with current hooks before it is sent.
+first moving to a different history point. A restored last request is separately
+rebuilt with current hooks before a new summary prefix is built from it.
 
 Later notices and complete batches can extend a frozen summary; its marker
 retains them through `keep` and `added`. A newer compaction marker supersedes the

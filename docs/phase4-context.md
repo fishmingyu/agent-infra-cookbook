@@ -338,12 +338,14 @@ The [context recovery reference](reference/context-recovery.md) adds opt-in
 foreground checkpoints to durable child inputs. Example 42 kills an actual
 SQLite write after the transcript arrives, reopens its exact fallback stage and
 finishes with one prefix dispatch, one transcript dispatch and three page reads.
-The accepted input retains its remaining generation turns. Current request
-policy and provider windows are revalidated; unknown usage remains independent.
+The accepted input retains its remaining generation turns. A frozen summary
+continues as recorded; a restored last request is rebuilt with current request
+policy before a new prefix uses it, and provider windows are revalidated; unknown
+usage remains independent.
 
 Open the [recovery experiment](../book/learn/context-recovery.html) to predict
 which summary stage resumes and inspect the separate durable stores. Then change
-the current request policy or provider window and explain why restore holds.
+the current request policy or provider window and explain which change holds.
 
 See the [session reference](reference/sessions.md) for validation, storage
 formats, recovery and compaction rules. Read [session.py](../agent/context/session.py),

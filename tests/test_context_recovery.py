@@ -82,6 +82,13 @@ def test_cold_transcript_fallback_reuses_known_output_without_resending_the_pref
         {'prompt_tokens': 20_005, 'completion_tokens': 5, 'total_tokens': 20_010}]
 
 
+def stop_history(models):
+    """Fail the control write after the third batch commits, before a summary is decided."""
+    with sqlite3.connect(models.path) as db:
+        db.execute("CREATE TRIGGER stop BEFORE INSERT ON model_controls WHEN json_extract(NEW.state,'$.phase')='idle' "
+                   "AND json_array_length(NEW.history)=7 BEGIN SELECT RAISE(ABORT,'control write failed'); END")
+
+
 def test_restored_prefix_rechecks_current_context_without_serializing_its_secret(tmp_path):
     class Identity(Hook):
         def before_request(self, request):
@@ -90,15 +97,36 @@ def test_restored_prefix_rechecks_current_context_without_serializing_its_secret
     calls, effects = [], []
     children, _, models, _ = install(tmp_path, calls, effects, hooks=[Identity()])
     child = children.admit('one', 'reader', 'Read pages a, b and c')['id']
-    stop_summary(models, 1)
+    stop_history(models)
     with pytest.raises(sqlite3.IntegrityError):
         activate(models, children, child, context={'actor': 'Alice', 'secret': 'never-store-this-context-secret'})
-    assert calls == ['generation'] * 3 + ['prefix']
+    assert calls == ['generation'] * 3
     assert 'never-store-this-context-secret' not in json.dumps(models.controls(children, child))
     restart(models, children, child)
     result = activate(models, children, child, context={'actor': 'Bob', 'secret': 'fresh-secret'})
-    assert result['status'] == 'failed' and 'current request policy' in result['error']
+    assert result['status'] == 'completed' and result['answer'] == 'All three pages checked.'
+    assert calls == ['generation'] * 3 + ['transcript', 'generation']  # Alice's request is not resent
+
+
+def test_frozen_prefix_continues_as_recorded_after_its_batch_changed_what_hooks_read(tmp_path):
+    class Progress(Hook):
+        def before_request(self, request):
+            request.system += f'\nPages read: {len(effects)}'
+            return request
+    calls, effects = [], []
+    children, responses, models, _ = install(tmp_path, calls, effects, hooks=[Progress()])
+    child = children.admit('one', 'reader', 'Read pages a, b and c')['id']
+    stop_summary(models, 1)
+    with pytest.raises(sqlite3.IntegrityError):
+        activate(models, children, child)
     assert calls == ['generation'] * 3 + ['prefix']
+    assert 'Pages read: 2' in json.dumps(models.controls(children, child)[-1]['state']['summary']['prefix'])
+    restart(models, children, child)
+    children, responses, models, _ = install(tmp_path, calls, effects, hooks=[Progress()])
+    result = activate(models, children, child)
+    assert result['status'] == 'completed' and result['answer'] == 'All three pages checked.'
+    assert calls == ['generation'] * 3 + ['prefix', 'transcript', 'generation']  # the known prefix reply is reused
+    assert effects == ['a', 'b', 'c'] and len(models.steps(children, child)) == len(responses.attempts()) == 6
 
 
 def test_runtime_capture_cannot_be_disabled_or_added_after_the_request_started(tmp_path):

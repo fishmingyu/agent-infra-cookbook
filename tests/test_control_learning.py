@@ -32,7 +32,10 @@ def test_control_fixture_matches_public_journals_and_the_claimed_restart_decisio
     assert completed['outcome']['compaction_usage'] == [
         {'prompt_tokens': 10, 'completion_tokens': 5, 'total_tokens': 15}]
     assert completed['control']['logical_turn'] == 4 and completed['outcome']['turns'] == 1
-    for key, dispatch_count in [('prefix', 4), ('window', 4), ('prepared', 1), ('late', 1)]:
+    frozen = cases['prefix']['frames'][-1]
+    assert frozen['child_state'] == 'completed' and frozen['error'] is None
+    assert frozen['calls'] == ['generation'] * 3 + ['prefix', 'transcript', 'generation']
+    for key, dispatch_count in [('window', 4), ('prepared', 1), ('late', 1)]:
         before, after = cases[key]['frames']
         assert len(before['calls']) == len(after['calls']) == dispatch_count
         assert after['error'].startswith('ConfigError:')

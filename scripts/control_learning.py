@@ -201,7 +201,7 @@ def record():
                 children.definitions['reader'].agent.inbox = lambda: selections.append('inbox drained') or []
             result = activate()
             capture('Current runtime decides', {
-                'prefix': 'The current actor changed the saved prefix. No new summary dispatch is allowed.',
+                'prefix': 'The frozen prefix keeps its recorded body. Its known refusal is reused; nothing old is resent.',
                 'window': 'Provider window metadata changed. Restore holds before another dispatch.',
                 'notice': 'The frozen transcript is reused; its marker retains the later notice through added.',
                 'prepared': 'The complete prepared request changed. Refuse before compaction or inbox selection.',
@@ -214,8 +214,9 @@ def record():
                 capture('Host retry keeps the original turn budget',
                         'No extra model dispatch or page read after the two-turn allowance is spent.', result)
             title, question, answer, explanation = {
-                'prefix': ('Current hooks changed the summary prefix', 'May the old prefix be sent for the new actor?',
-                           'hold', 'A saved prefix must be rebuilt with current policy before it can be reused.'),
+                'prefix': ('Current hooks changed after the prefix was frozen',
+                           'Must the frozen prefix be rebuilt for the new actor?',
+                           'continue', 'A frozen summary step keeps its recorded body; its known reply is reused.'),
                 'window': ('The provider now advertises a smaller window', 'May restore trust the old window estimate?',
                            'hold', 'The saved provider window must match current metadata.'),
                 'notice': ('A notice arrives during transcript fallback',

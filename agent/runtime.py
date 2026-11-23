@@ -703,9 +703,12 @@ class _ContextControl:
             self.phase = 'idle'
         self.save()
 
-    def revalidate_prefix(self) -> None:
+    def revalidate_prefix(self) -> bool:
+        """Rebuild a restored last request once with the current hooks and run context; False, dropping it, when
+        it builds differently, so a new summary uses its transcript form instead of resending old policy. A hook
+        may read state that the tool batch after that request changed, so a difference is not an error."""
         if self.prefix_checked or self.last is None or self.prepare_saved is None:
-            return
+            return True
         saved, sent = self.last
         request = self.prepare_saved(sent)
         definitions = request.tools.definitions()
@@ -713,8 +716,10 @@ class _ContextControl:
                    **({'tools': definitions} if definitions else {})}
         canonical = lambda value: json.dumps(value, sort_keys=True, ensure_ascii=True, allow_nan=False)
         if canonical(current) != canonical(saved):
-            raise ConfigError('the saved summary prefix changed under current request policy')
+            self.last = None
+            return False
         self.prefix_checked = True
+        return True
 
     def limits(self, model: str | None = None) -> ModelLimits:
         """What `model` allows in this run: the client's limits, looked up once, with no more window than a
@@ -1056,8 +1061,6 @@ class _ContextControl:
         """Continue one frozen summary stage; current invocation usage stays separate from historical prefix data."""
         pending = self.summary
         items, window = pending['items'], pending['window']
-        if pending['stage'] == 'prefix':
-            self.revalidate_prefix()
         start, previous = len(run.compaction_usage), deepcopy(pending['past_usage'])
         storage_failed = False
         def progress(stage, usage):
@@ -1161,8 +1164,8 @@ class _ContextControl:
                 return None  # a filtering or rewriting hook omitted history this marker would replace
             found.append(at)
             at += 1
-        if self.checkpoint is not None:
-            self.revalidate_prefix()
+        if self.checkpoint is not None and not self.revalidate_prefix():
+            return None
         cut = len(view) - (len(plan.view) - plan.split)  # where the kept messages start
         # Inside the last request, it stops where that message went out, with what hooks added before it.
         repeated = request["messages"][:found[cut - system]] if cut < len(sent) else request["messages"]
