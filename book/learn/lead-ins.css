@@ -409,3 +409,8 @@
   .sf-joined { transform: translate(-169px, calc(-50% - 34px)); }
   .sf-there, .sf-back { left: 50%; right: auto; transform: translate(-50%, -50%); }
 }
+/* Requests set in groups on one scale, a group under its name, as a lesson compares two ways of doing one task. */
+.sf-groups { display: grid; gap: 18px; }
+.sf-group { display: grid; gap: 10px; }
+.sf-group > h4 { margin: 0; font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink); }
+.sf-bar-row:has(.sf-bar.is-open) { grid-template-columns: 150px minmax(0, 1fr) 96px; }

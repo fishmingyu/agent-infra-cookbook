@@ -53,13 +53,6 @@ Checking each request against its own run permits both to dispatch. A shared
 reservation must decide which request owns those tokens before either can
 consume the same balance.
 
-Open the [shared-budget experiment](../book/learn/shared-budget.html). Predict
-the admission result, then step through the ledger. Change A's result from a
-complete 80-token response to an interrupted stream, an unstarted cancellation
-or a 900-token overrun. The figure separates allowance occupancy, SQLite state
-and actual provider dispatch. Its 48 combinations are checked against the
-Python ledger rather than treated as a model benchmark.
-
 `TokenLedger` supplies the shared scope. Bind `ledger.observer(label)` to
 `Client(on_attempt=...)` or `ScriptedClient(on_attempt=...)`. The model layer
 calls it before each physical attempt, including retries and background summary
@@ -153,6 +146,4 @@ for the layer, run-record and whole-batch contracts that remain in effect.
 The [response journal](reference/response-records.md) complements request facts
 with complete raw JSON, HTTP errors and timed SSE lines. Captures bind physical
 attempts and frozen requests. Known output, application success, conversation
-publication and token settlement are separate evidence. The interactive
-[response lab](../book/learn/response-records.html) lets readers inspect these
-boundaries after actual offline failures and explicit recovery.
+publication and token settlement are separate evidence.

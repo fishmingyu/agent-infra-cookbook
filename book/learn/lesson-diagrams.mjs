@@ -16,12 +16,10 @@ export function lessonDiagramState(id, position) {
   const frames = diagram.stages.flatMap(stage => stage.frames);
   const index = Math.max(0, Math.min(frames.length - 1, position));
   const cells = Object.fromEntries(diagram.cells.map(cell => [cell.id, { status: "", tone: "idle", detail: cell.detail }]));
-  const seenLinks = new Set();
   for (const frame of frames.slice(0, index + 1)) {
     for (const [key, update] of Object.entries(frame.changes)) {
       Object.assign(cells[key], update, { detail: update.detail ?? cells[key].detail });
     }
-    for (const link of frame.links) seenLinks.add(link);
     if (frame.time !== undefined) {
       for (const { id: key, column, span } of diagram.cells) {
         const cell = cells[key];
@@ -32,11 +30,7 @@ export function lessonDiagramState(id, position) {
     }
   }
   const { caption, during, links, changes, time, transfers } = frames[index];
-  let retained = 0;
-  if (id === "durable" && cells.order.tone !== "idle") {
-    retained = cells.resume.tone !== "idle" ? 1 : cells.crash.tone !== "idle" ? 2 / 3 : 1 / 3;
-  }
-  return { position: index, caption, during, links, seenLinks, time, transfers, cells, retained, changed: Object.keys(changes) };
+  return { position: index, caption, during, links, time, transfers, cells, changed: Object.keys(changes) };
 }
 
 export function lessonDiagramMarkup(id) {
@@ -68,7 +62,6 @@ export function mountLessonDiagram(root, id) {
   const next = el.querySelector('[data-tw="frame-next"]');
   const linkNodes = [...el.querySelectorAll("[data-link]")];
   const playhead = el.querySelector(".diagram-time-cursor");
-  const retainedOrder = el.querySelector(".recovery-effect-line > i");
   const ticks = [...el.querySelectorAll("[data-diagram-tick]")];
   const motion = mountDiagramMotion(canvas, cellNodes, settleReducedMotion);
   // The frame stays readable after the movement and while the caption is read.
@@ -114,13 +107,11 @@ export function mountLessonDiagram(root, id) {
       const active = links.includes(index);
       node.classList.toggle("is-current", active);
       node.setAttribute("marker-end", `url(#lesson-diagram-${id}-${active ? "active" : "rest"})`);
-      if (id === "approvals") node.setAttribute("aria-hidden", String(!current.seenLinks.has(index)));
     });
     if (playhead) {
       playhead.style.setProperty("--time", (time / diagram.columns * 100) + "%");
       markTime(time);
     }
-    if (retainedOrder) retainedOrder.style.setProperty("--retained", current.retained);
     stageNodes.forEach((node, index) => node.setAttribute("aria-current", index === stage ? "step" : "false"));
     for (const node of marks) node.classList.toggle("is-current", Number(node.dataset.timeMark ?? node.dataset.timeGuide) === stage);
     input.value = timelinePosition(plan, position);

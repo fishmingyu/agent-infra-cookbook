@@ -6,9 +6,8 @@ running. A durable wait must commit the checkpoint and return. A later host
 reconciliation can make the parent runnable from checked dependency receipts.
 Opening or inspecting a journal does neither job.
 
-Start with the [dependency experiment](../../book/learn/dependency-waits.html):
-six conditions and 47 actual-runtime records show owner edges, parked waits,
-invocation ends, the only worker and independent child/model spend.
+The figure shows owner edges, parked waits, invocation ends, the only worker and
+independent child/model spend.
 
 ![Immutable task ownership, committed waits and the only worker](../assets/dependency-waits.svg)
 
@@ -162,9 +161,5 @@ without reinstalling the parent definition.
 fail-fast authority, cancellation while a real thread remains live, immutable
 outcomes, partial archives, exact join identities and attempt limits.
 [Bridge tests](../../tests/test_task_children.py) separate phase recovery from
-child/model recovery and prove that a later follow-up stays queued. The
-[canonical lesson generator](../../scripts/dependency_learning.py) runs public
-Python APIs, actual SQLite failures and controlled local workers. Browser
-controls only select those saved records; aliases and selected fields cannot
-restore a runnable journal. These checks make no live performance or model
+child/model recovery and prove that a later follow-up stays queued. These checks make no live performance or model
 quality claim, and do not prove cross-host or full ownership-graph restoration.

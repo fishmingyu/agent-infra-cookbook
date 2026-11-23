@@ -10,10 +10,6 @@ This extension belongs above the runtime. It composes the existing phase,
 model, child and accounting contracts; it does not turn an unknown external
 effect into a safe retry or serialize a thread, Future or Python stack.
 
-Start with the [phase scheduler experiment](../../book/learn/phase-scheduler.html).
-Predict a recovery decision and inspect eight conditions with 23 checkpoints
-from real offline task and scheduler journals.
-
 ![Task claims, invocation tokens and independent scheduler capacity](../assets/phase-scheduler.svg)
 
 [Open or save the full-size mechanism figure](../assets/phase-scheduler.svg).

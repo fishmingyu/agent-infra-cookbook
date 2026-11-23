@@ -39,10 +39,10 @@ const stepIcon = next => `<svg width="16" height="16" viewBox="0 0 16 16" fill="
 export function timelineMarkup(plan, currentStage = 0) {
   return `<footer class="tw-controls flow-timeline">
     <div class="flow-transport">
-      <button type="button" class="button" data-tw="frame-back" aria-label="Previous frame"
+      <button type="button" class="button secondary" data-tw="frame-back" aria-label="Previous frame"
         title="Previous frame">${stepIcon(false)}</button>
       <button type="button" class="button primary" data-tw="play">Play</button>
-      <button type="button" class="button" data-tw="frame-next" aria-label="Next frame"
+      <button type="button" class="button secondary" data-tw="frame-next" aria-label="Next frame"
         title="Next frame">${stepIcon(true)}</button>
     </div>
     <div class="flow-scrubber">

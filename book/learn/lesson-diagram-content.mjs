@@ -7,7 +7,7 @@ const stage = (name, ...frames) => ({ name, frames });
 const frame = (caption, changes = {}, { during, links = [], time, transfers = [] } = {}) =>
   ({ caption, during, changes, links, time, transfers });
 const state = (status, tone = "active", detail) => ({ status, tone, detail });
-const move = (from, to, text, tone = "active") => ({ from, to, text, tone });
+const move = (from, to, text) => ({ from, to, text });
 
 export const programExpenses = [
   { id: "local-ada", name: "Ada", amount: 310 },
@@ -70,52 +70,6 @@ export const lessonDiagrams = {
         frame("The same comparison ends at **5 instead of 7**. Overlapping the reads saved two units.", {
           "parallel-compare": state("Ends at 5", "ok"),
         }, { time: 5, during: "**Comparing the licenses**" })),
-    ],
-  },
-  coordination: {
-    title: "Shared Publication",
-    frameMs: 2050,
-    cells: [
-      cell("ada", "Introduction"),
-      cell("bo", "Appendix"),
-      cell("report", "Shared Report"),
-      cell("check", "Publication Check"),
-      cell("section-intro", "Introduction"),
-      cell("section-appendix", "Appendix"),
-    ],
-    stages: [
-      stage("Separate Drafts",
-        frame("Ada and Bo claim **separate sections** of the same empty report.", {
-          report: state("Revision 0", "quiet", "No sections"),
-          ada: state("Task claimed", "active", "Draft based on revision 0"),
-          bo: state("Task claimed", "active", "Draft based on revision 0"),
-        }),
-        frame("The introduction is now in **revision 1**. Ada’s task is complete.", {
-          ada: state("Task complete", "ok"), report: state("Revision 1", "ok", "Introduction"),
-          "section-intro": state("", "ok"),
-        }, { during: "**Publishing Ada’s introduction**",
-          transfers: [{ ...move("ada", "section-intro", "Introduction"), also: ["report"] }] })),
-      stage("Bo’s Draft",
-        frame("Bo submits an appendix based on **revision 0**. The shared report is already at 1.", {
-          bo: state("Draft submitted"), check: state("Draft 0 · Report 1"),
-        }),
-        frame("**Bo keeps the draft and the task.** Revision 1 still contains only the introduction.", {
-          bo: state("Task open · draft kept", "quiet"), check: state("Revisions do not match", "bad"),
-        }, { during: "**Checking Bo’s revision**",
-          transfers: [move("bo", "check", "Appendix", "refused")] })),
-      stage("Current Report",
-        frame("The app gives Bo **revision 1**. Bo adds the appendix to its introduction.", {
-          bo: state("Draft updated", "active", "Draft based on revision 1"),
-          check: state("Draft 1 · Report 1"),
-        }, { during: "**Sending Bo revision 1**",
-          transfers: [move("report", "bo", "Revision 1")] }),
-        frame("**Revision 2 keeps the introduction and adds the appendix.** Bo’s task closes with the write.", {
-          bo: state("Task complete", "ok"),
-          report: state("Revision 2", "ok", "Introduction + appendix"),
-          check: state("Accepted", "ok"),
-          "section-appendix": state("", "ok"),
-        }, { during: "**Publishing Bo’s appendix**",
-          transfers: [{ ...move("bo", "section-appendix", "Appendix"), also: ["report", "check"] }] })),
     ],
   },
   planning: {
@@ -243,125 +197,6 @@ export const lessonDiagrams = {
         frame("With the page in its input, the model **asks for the PDF** while the contact lookup runs.", {
           "request-4": state("Proposes PDF", "ok"),
         }, { time: 10 })),
-    ],
-  },
-  durable: {
-    title: "An Order Across a Crash",
-    cells: [
-      cell("call", "Record Order 41"),
-      cell("receipt", "Worker Memory"),
-      cell("crash", "Worker Stops"),
-      cell("resume", "Resume"),
-      cell("intent", "Order 41"),
-      cell("result", "Saved Result"),
-      cell("decision", "Replay Decision"),
-      cell("order", "Order 41"),
-    ],
-    stages: [
-      stage("Tool Call",
-        frame("The model asks the tool to **record order 41**.", { call: state("Tool requested") }),
-        frame("The journal now holds **the proposed call**, before any order has been placed.", {
-          intent: state("Call saved", "ok"),
-        }, { during: "Save **the call**.", transfers: [move("call", "intent", "Order 41 call")] }),
-        frame("The runtime records **the start of attempt 1** in the journal.", {
-          intent: state("Attempt started", "active", "Call saved"),
-        })),
-      stage("Order System",
-        frame("The order exists. Its **confirmation is in worker memory**. The journal still holds only the attempt.", {
-          order: state("Recorded", "ok"), receipt: state("In memory only", "active", "Order 41 recorded"),
-        }, { during: "Follow **the confirmation**.", transfers: [move("order", "receipt", "Order 41 recorded")] }),
-        frame("The worker stops. **No confirmation was saved** in the journal. Order 41 still exists.", {
-          receipt: state("", "idle", ""),
-          crash: state("Crashed", "bad"), result: state("No saved result", "quiet"),
-        }, { during: "Watch **worker memory**." })),
-      stage("Recovery",
-        frame("The new worker finds a **started attempt with no saved result**.", {
-          resume: state("Reads the journal"), intent: state("Attempt found"),
-        }, { during: "Read **the journal**.", transfers: [{ ...move("intent", "resume", "Recorded call"), via: "row-gap" }] }),
-        frame("Repeating this call could duplicate the order. The worker reports **outcome unknown**.", {
-          decision: state("Outcome unknown", "quiet", "No retry"),
-        })),
-    ],
-  },
-  approvals: {
-    title: "Approval Across Restart",
-    cells: [
-      { ...cell("worker", "Loop"), part: "loop" },
-      cell("review-a", "Order 41"),
-      cell("review-b", "Order 99"),
-      cell("journal-a", "Order 41 Request"),
-      cell("journal-b", "Order 99 Request"),
-      cell("tool-a", "Record Order 41"),
-      cell("tool-b", "Record Order 99"),
-    ],
-    links: [["review-a", "journal-a"], ["journal-a", "tool-a"], ["journal-b", "review-b"]],
-    stages: [
-      stage("Review Request",
-        frame("Kim receives a request to **record order 41**. The tool waits.", {
-          worker: state("Waiting for review", "quiet"),
-          "review-a": state("Decision pending", "quiet"),
-          "journal-a": state("Waiting for approval"), "tool-a": state("Paused", "quiet"),
-        }),
-        frame("The **first worker stops**. Order 41 stays in the journal.", {
-          worker: state("Worker stopped", "quiet"),
-        })),
-      stage("Restart",
-        frame("The new worker finds **the same pending call**. Its tool is still paused.", {
-          worker: state("New worker reads the journal"),
-        }, { during: "The new worker **reads the journal**.", transfers: [move("journal-a", "worker", "Order 41 request")] })),
-      stage("Reviewer Decision",
-        frame("Kim’s approval is **saved with order 41**. The tool still waits.", {
-          "review-a": state("Approved", "ok"), "journal-a": state("Decision saved", "ok"),
-          worker: state("Checking this call"),
-        }, { during: "Kim approves **order 41**.", links: [0], transfers: [move("review-a", "journal-a", "Approval · 41")] }),
-        frame("The approved call **passes the current permission checks**. The tool may run.", {
-          "tool-a": state("Checks passed", "active"),
-        }, { during: "The worker **checks permission** for order 41.", links: [1],
-          transfers: [{ ...move("journal-a", "tool-a", "Order 41"), toAnchor: "gate" }] }),
-        frame("The tool **records order 41**. Its approval stays attached to this call.", {
-          "tool-a": state("Order recorded", "ok"),
-          worker: state("Call completed", "ok"),
-        })),
-      stage("Second Call",
-        frame("The tool is the same. Order 99 **still needs its own approval**.", {
-          "review-b": state("Decision needed", "quiet"), "journal-b": state("Waiting for approval"),
-          "tool-b": state("Paused", "quiet"), worker: state("Waiting for review", "quiet"),
-        }, { during: "A new call asks to **record order 99**.", links: [2], transfers: [move("journal-b", "review-b", "Order 99 request")] })),
-    ],
-  },
-  trajectory: {
-    title: "Outcome Evidence",
-    cells: [
-      cell("answer", "Model Answer"),
-      { ...cell("tool", "Tool Record"), part: "tools" },
-      cell("world", "Report folder"),
-      cell("text-grade", "Answer Check"),
-      cell("world-grade", "Outcome Check"),
-      cell("verdict", "Trial Result"),
-    ],
-    stages: [
-      stage("Save Request",
-        frame("The user wants **a Q3 report in the folder**. The grader will inspect it after the run.", {
-          world: state("Not inspected", "quiet"),
-        }),
-        frame("The **write fails** because the file system is read-only.", {
-          tool: state("Save failed", "bad", "Read-only file system"),
-        })),
-      stage("Answer",
-        frame("The next model response says **“Saved.”**", { answer: state("“Saved.”") }),
-        frame("The words match the expected answer. **The text check passes**.", {
-          "text-grade": state("Passed", "ok"),
-        })),
-      stage("File Check",
-        frame("The grader opens the folder and finds **zero files**.", {
-          world: state("Report missing", "bad", "0 files"),
-        }, { during: "The grader **inspects the folder**." }),
-        frame("The **file check fails**. The matching reply is still visible alongside it.", {
-          "world-grade": state("Failed", "bad"),
-        }),
-        frame("Both checks must pass. The **missing report** makes the trial fail.", {
-          verdict: state("Failed", "bad"),
-        }, { during: "Read **both checks** together." })),
     ],
   },
 };

@@ -275,12 +275,6 @@ The cache branch and barrier branch share a baseline, then append different
 observations. Which history should change when the cache branch's handoff is
 ready? What if a new constraint arrived on the target in the meantime?
 
-Open the [branch-context experiment](../book/learn/branch-context.html). Predict
-publication, retention or refusal, then step through public Python snapshots.
-Its ten conditions cover an unchanged target, explicit descendant adoption,
-rewinding, cancellation, captured-response recovery, missing evidence, source
-advancement, reuse and an invalid fork inside a tool batch.
-
 ![Independent branches, frozen handoff and explicit adoption](assets/branch-context.svg)
 
 `BranchJournal` stores immutable ancestry and named cursors. A fork references a
@@ -338,12 +332,10 @@ The [context recovery reference](reference/context-recovery.md) adds opt-in
 foreground checkpoints to durable child inputs. Example 42 kills an actual
 SQLite write after the transcript arrives, reopens its exact fallback stage and
 finishes with one prefix dispatch, one transcript dispatch and three page reads.
-The accepted input retains its remaining generation turns. Current request
-policy and provider windows are revalidated; unknown usage remains independent.
-
-Open the [recovery experiment](../book/learn/context-recovery.html) to predict
-which summary stage resumes and inspect the separate durable stores. Then change
-the current request policy or provider window and explain why restore holds.
+The accepted input retains its remaining generation turns. A summary prefix
+whose model step was admitted continues as recorded; a restored last request is
+rebuilt with current request policy before a prefix not yet admitted uses it, and
+provider windows are revalidated; unknown usage remains independent.
 
 See the [session reference](reference/sessions.md) for validation, storage
 formats, recovery and compaction rules. Read [session.py](../agent/context/session.py),

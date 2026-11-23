@@ -109,9 +109,9 @@
   .rq-next { display: inline-block; margin-top: 14px; max-width: none; } .rq-workbench { grid-template-columns: 1fr; }
   .rq-config { border-right: 0; border-bottom: 1px solid var(--line-strong); } .rq-heading p:not(.lesson-meta) { font-size: var(--text-sm); }
   .request-page .brand-sub { display: none; } .request-page .brand > span { font-size: var(--text-sm); }
-  .request-page .brand-mark { width: 24px; height: 24px; } .request-page .top-nav { display: flex; gap: 12px; }
+  .request-page .brand-mark { width: 24px; height: 24px; }
   .request-page .topbar { padding: 0 16px; gap: 12px; flex-wrap: wrap; height: auto; min-height: 64px; }
-  .request-page .top-actions { margin-left: auto; } .request-page .top-nav .top-link { font-size: var(--text-xs); }
+  .request-page .top-actions { margin-left: auto; }
   .rq-json { height: 300px; padding: 14px 18px; } .rq-output-panel { padding: 18px; }
   .rq-wire-note { display: block; padding: 10px 18px; } .rq-wire-note span { display: block; }
   .rq-metrics { grid-template-columns: 1fr 1fr; padding: 16px 18px; } .rq-tabs { padding: 0 18px; gap: 20px; }

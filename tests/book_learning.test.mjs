@@ -41,17 +41,28 @@ const experiments = curriculum.lessons.filter((lesson) => lesson.predict);
 test("the core route skips deep dives while the full course follows the same stable lesson links", () => {
   const lessons = curriculum.lessons;
   const lesson = (id) => lessons.find((item) => item.id === id);
-  assert.equal(pathLessons(lessons, "core").length, 16);
-  assert.equal(pathLessons(lessons, "full").length, 28);
-  assert.equal(nextLesson(lessons, lesson("sessions"), "full").id, "branches");
+  assert.equal(pathLessons(lessons, "core").length, 18);
+  assert.equal(pathLessons(lessons, "full").length, 34);
+  // A stage's deep dives come after its core lessons, so Branches follows Context Compaction.
+  assert.equal(nextLesson(lessons, lesson("sessions"), "full").id, "compaction");
+  assert.equal(nextLesson(lessons, lesson("compaction"), "full").id, "branches");
   assert.equal(nextLesson(lessons, lesson("sessions"), "core").id, "compaction");
   assert.equal(nextLesson(lessons, lesson("loop"), "core").id, "sessions");
   assert.equal(nextLesson(lessons, lesson("loop"), "full").id, "stream");
   assert.equal(nextLesson(lessons, lesson("output"), "core").id, "sessions");
+  // Tools at Scale has only deep dives, so the core route goes from the sandbox to subagents.
+  assert.equal(nextLesson(lessons, lesson("sandbox"), "core").id, "subagents");
+  assert.equal(nextLesson(lessons, lesson("sandbox"), "full").id, "discovery");
+  assert.equal(nextLesson(lessons, lesson("async"), "full").id, "subagents");
   assert.equal(nextLesson(lessons, lesson("subagents"), "core").id, "planning");
-  assert.equal(nextLesson(lessons, lesson("planning"), "core").id, "eval");
+  // Coding Agents comes before Evaluation: its two core lessons, then its deep dives.
+  assert.equal(nextLesson(lessons, lesson("planning"), "core").id, "workspace");
+  assert.equal(nextLesson(lessons, lesson("workspace"), "core").id, "testloop");
+  assert.equal(nextLesson(lessons, lesson("testloop"), "core").id, "eval");
+  assert.equal(nextLesson(lessons, lesson("testloop"), "full").id, "commands");
+  assert.equal(nextLesson(lessons, lesson("checkpoints"), "full").id, "eval");
   assert.equal(nextLesson(lessons, lesson("subagents"), "full").id, "coordination");
-  assert.equal(nextLesson(lessons, lesson("approvals"), "core").id, "eval");
+  assert.equal(nextLesson(lessons, lesson("approvals"), "core").id, "workspace");
   assert.equal(nextLesson(lessons, lesson("trajectory"), "core"), undefined);
 });
 
@@ -132,7 +143,7 @@ test("the parts of a unit share its number and leave the later numbers alone", (
 test("the introduction counts once in core and full progress, including saved completions", () => {
   const pages = [curriculum.introduction, ...curriculum.lessons];
   const fresh = { path: "core", completed: [] };
-  assert.equal(pathProgress(pages, fresh).total, 17);
+  assert.equal(pathProgress(pages, fresh).total, 19);
   assert.equal(pathProgress(pages, fresh).completed, 0);
   assert.equal(resumeLesson(pages, fresh).id, "request");
   const sent = { ...fresh, introDone: true };
@@ -141,19 +152,19 @@ test("the introduction counts once in core and full progress, including saved co
   const saved = { ...sent, completed: ["messages", "messages", "memory", "request"] };
   assert.equal(pathProgress(pages, saved).completed, 2);
   const full = pathProgress(pages, { ...saved, path: "full" });
-  assert.equal(full.total, 29);
+  assert.equal(full.total, 35);
   assert.equal(full.completed, 3);
   const allDone = { ...sent, completed: curriculum.lessons.map(lesson => lesson.id) };
-  assert.equal(pathProgress(pages, allDone).completed, 17);
+  assert.equal(pathProgress(pages, allDone).completed, 19);
   assert.equal(resumeLesson(pages, allDone), undefined);
-  assert.equal(pathProgress(pages, { ...allDone, path: "full" }).completed, 29);
+  assert.equal(pathProgress(pages, { ...allDone, path: "full" }).completed, 35);
   assert.equal(resumeLesson(pages, { ...allDone, path: "full" }), undefined);
 
 });
 
-test("the eight stages have earlier prerequisites and every core prerequisite stays on the core route", () => {
+test("the nine stages have earlier prerequisites and every core prerequisite stays on the core route", () => {
   const { lessons, groups } = curriculum;
-  assert.equal(groups.length, 8);
+  assert.equal(groups.length, 9);
   assert.equal(curriculum.introduction.group, groups[0].id);
   assert.deepEqual(
     [...new Set(lessons.map((lesson) => lesson.group))],
@@ -915,15 +926,19 @@ test("the runtime map links every question and exported figures carry their own 
 
 test("the hooks figure sets three places side by side, and shows what the hook does at each without code", () => {
   assert.deepEqual(curriculum.lessons.map((lesson) => lesson.id).filter(hasFlow),
-    ["output", "sessions", "branches", "compaction", "retrieval", "memory", "hooks", "skills", "discovery",
-     "mcp", "safety", "capabilities", "sandbox"]);
+    ["output", "sessions", "compaction", "branches", "retrieval", "memory", "hooks", "skills", "mcp", "safety",
+     "capabilities", "sandbox", "discovery", "coordination", "durable", "approvals", "workspace", "testloop", "commands",
+     "checkpoints", "trajectory", "budget", "tracing"]);
   // A lesson with no experiment behind it has a figure to open with.
-  assert.deepEqual(curriculum.lessons.filter((lesson) => !lesson.predict).map((lesson) => lesson.id), ["branches", "discovery", "sandbox"]);
+  assert.deepEqual(curriculum.lessons.filter((lesson) => !lesson.predict).map((lesson) => lesson.id),
+    ["branches", "sandbox", "discovery", "workspace", "testloop", "commands", "checkpoints", "budget", "tracing"]);
   assert.ok(curriculum.lessons.every((lesson) => lesson.predict || hasFlow(lesson.id)));
   const figure = flowMarkup("hooks");
   // Parts are named; nothing in the figure is a function call or a sentence, and there is no setting to choose.
   for (const name of ["Loop", "Model Client", "Tools", "Hooks"]) assert.ok(figure.includes(`>${name}<`), name);
-  assert.ok(!/before_|after_|hook\.|\(\)/.test(figure) && !figure.includes("player-setting"));
+  // The sentences beside the title are laid in the figure too, unseen; what is drawn carries no code.
+  const drawn = figure.replace(/<div class="flow-said-now">[\s\S]*?<\/div>/, "");
+  assert.ok(!/before_|after_|hook\.|\(\)/.test(drawn) && !figure.includes("player-setting"));
   // The three places are not steps of one run, so they are tabs and not marks on a timeline: each has its name
   // and what this hook does there, and plays on its own. No place carries a number.
   const stages = flowStages("hooks");
@@ -1215,11 +1230,11 @@ test("the branches figure forks a second session at an earlier message and rewin
   assert.deepEqual(rewind.at(-1).things.second, rewind[0].things.second);
 });
 
-test("sessions is one lesson before branches and compaction, retaining completion from either former part", () => {
+test("sessions is one lesson before compaction and branches, retaining completion from either former part", () => {
   const pages = [curriculum.introduction, ...curriculum.lessons];
   const lesson = id => pages.find(item => item.id === id);
   assert.equal(lesson("resume"), undefined);
-  assert.deepEqual(["sessions", "branches", "compaction"].map(id => lessonNumber(pages, lesson(id))), ["07", "08", "09"]);
+  assert.deepEqual(["sessions", "compaction", "branches"].map(id => lessonNumber(pages, lesson(id))), ["07", "08", "09"]);
   assert.deepEqual(unitPages(pages, lesson("sessions")), []);
   const progress = migrateProgress({ ids: 2, completed: ["sessions", "resume"], last: "resume",
     notes: { sessions: "storage note", resume: "resume note" }, firstTry: { resume: true, sessions: false } });

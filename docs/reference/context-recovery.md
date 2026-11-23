@@ -10,10 +10,8 @@ Choose capture before an input's first activation; a lost prefix cannot
 be reconstructed by turning the feature on after the crash. Configuration,
 declared route/policy and complete-history ancestry are checked before restoration.
 
-Start with the [interactive recovery experiment](../../book/learn/context-recovery.html).
-Predict which decision can continue, then inspect seven conditions and 22
-checkpoints from actual offline journals. Its figure separates the atomic
-model/control admission from response capture, complete history and allowance.
+The figure separates the atomic model/control admission from response capture,
+complete history and allowance.
 
 ![Frozen runtime cursor, logical model points and independent durable stores](../assets/context-recovery.svg)
 
@@ -103,9 +101,19 @@ route, policy or history changes require reconciliation instead of silent reuse.
 - Finish an already prepared generation before selecting new steering or
   draining the inbox. Those inputs remain queued for the next eligible boundary.
   Existing pending tool checkpoints still recover first.
-- Revalidate a saved prefix with the current request hooks and current run
-  context. The run context itself is never serialized. A changed effective
-  prefix or incompatible configuration holds instead of reusing old policy.
+- Rebuild a restored last request with the current request hooks and current
+  run context before a new summary resends it. The run context itself is never
+  serialized. When it builds differently, the summary uses its transcript form
+  instead of reusing old policy; a hook may read state that the tool batch after
+  that request changed, so the difference does not stop the run. Incompatible
+  configuration still holds.
+- Continue a frozen summary's prefix as recorded once its model step is
+  admitted. That step fixes the request body at its occurrence, so restart
+  reuses a known reply or sends the same body, also under a run context that
+  changed since; route, policy version, window and history are checked as for
+  any other step. A prefix saved before its step was admitted has not been sent:
+  restart rebuilds its last request with the current hooks and run context, as
+  for a new summary, and uses the transcript form when it builds differently.
 - Save received model metadata before tool dispatch, and save the history
   boundary after a complete batch commits. A gap between the two journals
   recovers from the actual conversation plus the model receipt.
@@ -116,8 +124,8 @@ route, policy or history changes require reconciliation instead of silent reuse.
 The runtime checks a prepared request's complete current body **before** recheck
 can compact history or start a new model point. A changed system prompt, selected
 tool, model, parameter or streaming mode cannot abandon the frozen response by
-first moving to a different history point. A restored summary prefix is separately
-rebuilt with current hooks before it is sent.
+first moving to a different history point. A restored last request is separately
+rebuilt with current hooks before a summary prefix built from it is first sent.
 
 Later notices and complete batches can extend a frozen summary; its marker
 retains them through `keep` and `added`. A newer compaction marker supersedes the

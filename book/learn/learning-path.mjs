@@ -66,3 +66,8 @@ export function nextLesson(lessons, current, path) {
   const position = lessons.findIndex((lesson) => lesson.id === current.id);
   return pathLessons(lessons, path).find((lesson) => lessons.indexOf(lesson) > position);
 }
+
+export const REPOSITORY = "https://github.com/fishmingyu/agent-infra-cookbook";
+
+// A lesson's chapter and its code are read on GitHub: a path in the repository, with an optional #section.
+export const onGitHub = (path = "") => (path ? `${REPOSITORY}/blob/main/${path}` : REPOSITORY);

@@ -11,22 +11,9 @@ keeps its implementation available to read.
 
 The [interactive learning path](learning-design.md) is a browser presentation
 outside `agent/`. Its deterministic experiments illustrate these contracts;
-they do not execute Python tools or provide evidence about a live model. The
-reference book and linked source remain available beside each question. See
+they do not execute Python tools or provide evidence about a live model. Each
+question links to its chapter and its source on GitHub. See
 the [book reference](reference/learning-book.md) for packaging and local state.
-
-The [decision probability lab](../book/learn/decision-calibration.html) keeps
-policy selection, labeled evaluation and tool authority separate. Its authored
-fixture drives live threshold/margin gates and diagnostic SVG plots; public
-Python `ChoicePolicy`, `evaluate_choices`, native encoders and parsers pin the
-browser calculations. Protocol selection changes serialization, not simulated
-model quality. Missing denominators remain unmeasured.
-
-The [dispatch replay](../book/learn/swarm-dispatch.html) keeps presentation out
-of the runtime: a generator invokes public Board, Swarm and ChildJournal APIs
-with authored local replies and normalizes the committed checkpoints. The
-browser selects validated edges and no-change probes; it grants no tool
-authority, executes no model call and invents no billing usage.
 
 ## Layers and ownership
 
@@ -60,12 +47,12 @@ and a session's `checkpoint`), and the runtime learns about subagents only throu
 | --- | --- | --- |
 | Vocabulary | Error types; typed entries (`notice`, `compaction`, `branch_summary`, `input`) and their model projection; the shared HTTP opener and error map | [errors.py](../agent/errors.py), [messages.py](../agent/messages.py), [http.py](../agent/http.py) |
 | Model | HTTP requests and retries, per-attempt observation and opt-in raw capture, response extraction, SSE accumulation, `respond()`, and separate native typed-decision transport and validation | [model/](../agent/model/) |
-| Tools | Schemas, approval, argument decoding and bounded results; the web tools and their address checks; `run_command` and its sandboxes | [tools/](../agent/tools/) |
+| Tools | Schemas, approval, argument decoding and bounded results; the web tools and their address checks; `run_command` and its sandboxes; the workspace file tools and their path checks | [tools/](../agent/tools/) |
 | MCP | The protocol client: the handshake, requests matched by id, timeouts, cancellation and restarts; the stdio and Streamable HTTP transports; OAuth; `.mcp.json`; a server's tools as registry tools, kept current, its resources and prompts | [mcp/](../agent/mcp/) |
 | Context | Validated conversation storage, immutable branch ancestry, source-bound handoffs, and the model view with summaries of older turns | [context/](../agent/context/) |
 | Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events; the `Request` that hooks change and the tool calls they refuse or rewrite | [loop.py](../agent/loop.py) |
 | Runtime | What stays the same between runs, and per run the loop, its session and context control | [runtime.py](../agent/runtime.py) |
-| Extensions | Background subagents and tools; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals, owned descendants, model steps and native decision results; verified swarm dispatch, worker coordination, capabilities, budgets, request/response evidence and durable trace carriers | [ext/](../agent/ext/) |
+| Extensions | Background subagents and tools; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals, owned descendants, model steps and native decision results; verified swarm dispatch, worker coordination, capabilities, budgets, request/response evidence, durable trace carriers and workspace checkpoints | [ext/](../agent/ext/) |
 | Presentation | Assembling an agent from options, terminal input, commands and event rendering | [cli.py](../agent/cli.py) |
 
 Tool handlers contain task-specific behavior. The loop calls the registry without
@@ -92,7 +79,7 @@ crossings are where trust changes or an invariant must hold:
 | --- | --- | --- |
 | Model output into the program | Response structure, tool calls, finish reason, a final answer against its output schema | [model/](../agent/model/), [loop.py](../agent/loop.py) |
 | Model into a tool | Tool name, JSON arguments, approval; each handler checks its own values | [tools/registry.py](../agent/tools/registry.py) |
-| A tool into the world | Public addresses, sandbox policy, the domain proxy | [tools/web.py](../agent/tools/web.py), [tools/shell/](../agent/tools/shell/) |
+| A tool into the world | Public addresses, sandbox policy, the domain proxy, workspace paths and protected files | [tools/web.py](../agent/tools/web.py), [tools/shell/](../agent/tools/shell/), [tools/files.py](../agent/tools/files.py) |
 | History into storage | Whole batches, every call with its result, markers between batches | [context/session.py](../agent/context/session.py) |
 | Other processes and servers | Timeouts, retries, cancellation, unreadable answers | [model/client.py](../agent/model/client.py), [mcp/](../agent/mcp/) |
 | Files and options | tools.json, models.json, .mcp.json, task files, CLI options | the loaders that read them |
@@ -339,6 +326,8 @@ transaction, and neither replays a failed audit write automatically.
 | Get an answer a program can read | `output_schema=` on a run, then `run.output` | Keep to the keywords the check covers; a model that cannot follow a schema needs a `response_format` of its own |
 | Keep facts between conversations | `Memory`, with `memory.tools()` in the registry and `memory.hook()` in the hooks | Give each person a `scope`; persist the id counter across deletions; ask before saves when the model reads untrusted text |
 | Tell hooks and tools whom a run is for | `context=` on a run, read as `request.context` and `run_context()` | Pass it on every run, a resumed one too; it is not stored |
+| Read and change a project's files | `file_tools(workspace, before_write=...)` | Resolve every path inside the workspace and refuse protected ones; bound each read and search; replace only text that occurs once |
+| Undo the file tools' changes | `Checkpoints(workspace, store)`, its `save` as `before_write`, `mark()` and `restore()` | Copy each file before its first change in a checkpoint, outside the workspace; changes made by commands are not saved |
 | Add a sandbox backend | Subclass `Sandbox` and implement `wrap()`, and `stop_command()` if killing the host process group does not stop a command | Confine writes and network as the `Policy` says; set `isolated` only if it does, and `filters_domains` only if it routes `Policy.domains` through the proxy |
 | Evaluate an agent | A task file, `load_tasks()` and `run_eval()`, with `fixture=` for scripted trials | Name the source in the report; a fixture run tests the harness, not a model |
 | Use tools from MCP servers | `StdioServer`, `HttpServer` or `McpServers.from_file()`, then `tools()` and `resource_tools()` into the registry, and `update()` in a hook; `oauth=` for a server that needs a sign-in | Set timeouts per server; mark a server trusted only if its annotations may decide approval; `close()` when done |
@@ -346,7 +335,7 @@ transaction, and neither replays a failed audit write automatically.
 | Overlap tools with inference | `AsyncTools(tools)`, its `tools()` in the parent registry and `finished` as `Agent.inbox` | Preserve original approval and guards before dispatch; consume task receipts and completion notices separately; filter completions, respect dependencies and close the pool; no native token interruption |
 | Recover durable tools | `DurableSession.submit(request_id, prompt)`, then `resume(agent)` | Journal intent and checked results; reuse cached output, retry only replay-safe attempts; preserve input admission and whole history atomically; one owner, no external exactly-once guarantee |
 | Associate model results with an interrupted input | `ModelJournal.activate_child(...)`, then explicit `recover_child(...)` after stopping the owner | Bind actual Session, full-history point and purpose; freeze body/route/policy; retain bounded physical identities and existing observers; hold unknown work without resolving spend or tool authority |
-| Restore foreground context decisions | `ModelJournal(..., runtime_control=True)` before the first activation | Persist prefix/fallback and logical turn state; revalidate current policy, window and history; keep response, tool and accounting boundaries independent |
+| Restore foreground context decisions | `ModelJournal(..., runtime_control=True)` before the first activation | Persist prefix/fallback and logical turn state; check a prepared generation and a restored last request against current policy, and continue a frozen summary prefix as its model step recorded it; revalidate window and history; keep response, tool and accounting boundaries independent |
 | Resume a scheduled task phase | `DurableTasks`, host-installed `Workflow`, `Continue`, `Complete` and `Failed` | Persist phase state and deadline; explicit one-phase advance, bounded safe recovery and revision-fenced host reconciliation; no timer daemon |
 | Wait for owned or external task dependencies | `submit(owner=...)`, `Wait`, `wait_record`, `reconcile_dependencies`; optional `ChildTask` bridge | Immutable owner edges, exact selected outcomes, owner-aware cycle refusal, held parent results and checked cancellation joins; component recovery and paid attempts remain independent |
 | Dispatch background phases with durable capacity | `PhaseScheduler`, a fresh `open_tasks(cancel)` factory, `poll` and `wake` | Reserve before dispatch; bind the actual running claim with a task-side token; retain cold slots until explicit stopped-owner reconciliation; keep external effects and model spend independent |
@@ -388,6 +377,7 @@ start a child run with its own hooks and record when background orchestration is
 | Approvals | Exact-call decision and release of not-started attempt in one journal transaction; trusted host resolution |
 | Coordination | Bound workers, immutable dependencies, journaled claims and optional leases; persisted verification requirement, explicit uncertain-effect reconciliation and atomic artifact/task/attempt settlement |
 | Capabilities | Trusted context chooses authority; argument checks precede effects; provenance is not enforcement |
+| Workspace checkpoints | A copy of each file before its first change through the file tools, outside the workspace and written before the write; restore plans every step first, checking each name and copy as a write is checked against the state the earlier steps leave, follows no link, then applies newest first; one process, any threads, one lock per store, kept where commands cannot write; command writes are not saved; [checkpoints.py](../agent/ext/checkpoints.py) |
 | Evaluation | Run-local audit, JSON environment snapshots after cleanup, independent graders and explicit usage estimates |
 | Decisions | Native closed questions and complete-body hooks in the model layer; host-owned abstention, labeled evaluation and durable response/result journal in extensions; no implicit action authority |
 | Shared allowance | SQLite scope, atomic pre-dispatch reservations, cumulative usage lower bounds and revision-fenced host reconciliation; [budget.py](../agent/ext/budget.py) |

@@ -24,13 +24,12 @@ function datum(cell, state, options) {
   </div>`;
 }
 
-function dependencyPaths(id, links, seenLinks) {
+function dependencyPaths(id, links) {
   return `<svg class="diagram-paths" aria-hidden="true">
     <defs>${["rest", "active"].map(tone => `<marker id="lesson-diagram-${id}-${tone}"
       viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto" markerUnits="userSpaceOnUse">
       <path class="diagram-tip ${tone}" d="M0 0L8 4L0 8Z"/></marker>`).join("")}</defs>
-    ${links.map((_, index) => `<path data-link="${index}"
-      ${id === "approvals" ? `aria-hidden="${!seenLinks.has(index)}"` : ""}/>`).join("")}
+    ${links.map((_, index) => `<path data-link="${index}"/>`).join("")}
   </svg>`;
 }
 
@@ -72,21 +71,6 @@ function schedule(id, spec, cell) {
 const scenes = {
   subagents: schedule,
   async: schedule,
-  coordination: (_id, _spec, cell) => `<div class="diagram-publication">
-    <div class="publication-drafts">
-      <div>${name("Ada", "multi")}${cell("ada", { variant: "draft-sheet" })}</div>
-      <div>${name("Bo", "multi")}${cell("bo", { variant: "draft-sheet" })}</div>
-    </div>
-    <div class="publication-report">
-      ${cell("report", { variant: "publication-current" })}
-      <div class="publication-contents">
-        <span class="publication-empty">No sections</span>
-        ${cell("section-intro", { variant: "publication-line", reveal: true })}
-        ${cell("section-appendix", { variant: "publication-line", reveal: true })}
-      </div>
-      ${cell("check", { variant: "publication-check" })}
-    </div>
-  </div>`,
   planning: (_id, _spec, cell) => `<div class="diagram-plan">
     <div class="plan-inputs">
       ${name("Quarter Coverage", "loop")}
@@ -122,74 +106,14 @@ const scenes = {
       </div>
     </div>
   </div>`,
-  durable: (_id, _spec, cell, state) => `<div class="diagram-recovery">
-    <div class="recovery-row recovery-head">
-      <span></span><h3>Before Crash</h3><h3>Crash Window</h3><h3>After Restart</h3>
-    </div>
-    <div class="recovery-row recovery-process">
-      ${name("Worker", "loop")}${cell("call")}
-      <div class="recovery-memory">${cell("receipt")}${cell("crash")}</div>${cell("resume")}
-    </div>
-    <div class="recovery-row recovery-journal">
-      ${name("Run Journal")}${cell("intent")}${cell("result", { variant: "recovery-missing" })}${cell("decision")}
-    </div>
-    <div class="recovery-row recovery-external">
-      ${name("Order System")}${cell("order", { variant: "recovery-effect" })}
-      <span class="recovery-effect-line" aria-hidden="true"><i style="--retained:${state.retained}"></i></span>
-    </div>
-  </div>`,
-  approvals: (_id, _spec, cell) => `<div class="diagram-approvals">
-    ${cell("worker", { variant: "approval-worker" })}
-    <div class="approval-lane approval-head">
-      ${name("Reviewer · Kim")}${name("Run Journal")}${name("Tools", "tools")}
-    </div>
-    <div class="approval-lane">
-      ${cell("review-a", { variant: "approval-slip" })}${cell("journal-a")}${approvalTool(cell, "tool-a")}
-    </div>
-    <div class="approval-lane">
-      ${cell("review-b", { variant: "approval-slip" })}${cell("journal-b")}${approvalTool(cell, "tool-b")}
-    </div>
-  </div>`,
-  trajectory: (_id, _spec, cell) => `<div class="diagram-outcomes">
-    <div class="outcome-answer">
-      ${cell("answer", { variant: "outcome-quote" })}
-      ${cell("text-grade", { variant: "outcome-check" })}
-    </div>
-    <div class="outcome-record">
-      ${cell("tool")}
-      <div class="outcome-folder">
-        <svg viewBox="0 0 70 54" width="60" height="46" aria-hidden="true">
-          <path class="folder-back" d="M5 45V9h19l6 6h34v30z"/>
-          <path class="folder-cover" d="M5 45V19h59v26z"/>
-        </svg>
-        ${cell("world")}
-      </div>
-      ${cell("world-grade", { variant: "outcome-check" })}
-    </div>
-    <svg class="outcome-join" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
-      <path class="answer-branch" d="M24 0V7Q24 10 26 10H48Q50 10 50 13V20"/>
-      <path class="file-branch" d="M76 0V7Q76 10 74 10H52Q50 10 50 13V20"/>
-    </svg>
-    ${cell("verdict", { variant: "outcome-verdict" })}
-  </div>`,
 };
-
-function approvalTool(cell, key) {
-  return cell(key, { variant: "approval-tool", leading: `
-    <svg data-anchor="gate" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-      <path d="M5 25h8m-4 0v-7m17 7v-7"/>
-      <path class="gate-arm" d="M9 17h18"/><circle cx="9" cy="17" r="2"/>
-    </svg>` });
-}
 
 export function lessonDiagramScene(id, spec, state, stage) {
   const byId = new Map(spec.cells.map(item => [item.id, item]));
-  const cell = (key, options) => datum(byId.get(key), state.cells[key], {
-    reveal: id === "durable" || id === "approvals", ...options,
-  });
+  const cell = (key, options = {}) => datum(byId.get(key), state.cells[key], options);
   return `<div class="diagram-scene" data-frame="${state.position}" data-stage="${stage}" data-settled="true">
-    ${scenes[id](id, spec, cell, state)}
-    ${spec.links ? dependencyPaths(id, spec.links, state.seenLinks) : ""}
+    ${scenes[id](id, spec, cell)}
+    ${spec.links ? dependencyPaths(id, spec.links) : ""}
     <div class="diagram-motions" aria-hidden="true"></div>
   </div>`;
 }

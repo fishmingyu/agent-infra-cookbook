@@ -1,9 +1,9 @@
-# The Agent Lab and reference book
+# The Agent Lab
 
-The entry page is an interactive, question-driven course in English. Its 26
-lessons follow eight stages, from a model request to a checked
-outcome. Start with the recommended 16-lesson core route (an introduction and 15 questions), then explore the
-12 optional deep dives or select the full course. Each simulated lesson opens with
+The entry page is an interactive, question-driven course in English. Its 35
+lessons follow nine stages, from a model request to a checked
+outcome. Start with the recommended 19-lesson core route (an introduction and 18 questions), then explore the
+16 optional deep dives or select the full course. Each simulated lesson opens with
 a film or a step-by-step walkthrough of a concrete task. The reader changes a
 condition, inspects the result, then debugs a different trace or assembles a request. An optional
 prediction follows the example. The Tools lesson follows a definition, request,
@@ -11,7 +11,7 @@ proposed call and correlated result without executing a real file read.
 
 One report assistant connects the stages: read expenses, prepare a draft,
 control its effects, coordinate optional workers and verify the saved result.
-The stage checkpoints are design reflections; the individual labs and examples
+The stage checkpoints are design reflections; the individual lessons and examples
 do not execute a complete report application. Each question names its suggested
 prerequisites, its place in that assistant and the next question on the selected
 route. Direct links and progress use stable question ids.
@@ -20,9 +20,8 @@ Most lessons show a mechanism film beside its Python sketch. Message history
 and System prompt keep the application's list separate from the outgoing request;
 System prompt ends with two request-assembly checks. Tools uses a four-stage
 walkthrough with paired Python and JSON panes. The home map locates each lesson
-in the runtime, while standalone experiments and the reference provide the
-complete engineering figures. Those figures follow the light or dark theme,
-carry a legend and support expansion, zoom and SVG export.
+in the runtime. Its figures follow the light or dark theme, carry a legend and
+support expansion, zoom and SVG export.
 
 The first directory entry, [Talk to an LLM](learn/request.html), is an ungraded
 introduction before Message history: compose one
@@ -35,14 +34,10 @@ execute Python or shell tools, or write to the runtime's memory store. Progress,
 theme preference and optional explanation notes stay in the current browser;
 sample memory facts last only in the current tab. No account is needed.
 
-The complete reference is under **Reference**, at `reference.html`, in the same
-frame as the course. The original README, roadmap and docs are its source;
-generated source pages let readers follow links to the actual implementation.
-Each page has an outline of its sections, a search across chapters, questions
-and source files, and links to the previous and next chapter. The reference uses
-the same eight subject areas; its Phase labels retain the implementation order.
-The [routes and reference map](../docs/learning-path.md) explain the
-correspondence.
+The book is the course alone. Each question links to its chapter in `docs/` and
+to the code behind it on GitHub; the Phase docs keep the implementation order.
+The [routes and reference map](../docs/learning-path.md) explain how the nine
+stages correspond to them.
 
 The build needs only Python 3.10 or later. From the repository root:
 
@@ -52,8 +47,7 @@ python3 scripts/build_book.py serve
 ```
 
 Open `http://127.0.0.1:3000/`. The preview binds only to loopback. Stop it with
-Ctrl+C. After changing the learning assets, original Markdown or source, rerun
-`build` and refresh the page. `serve --port 3001` selects another port.
+Ctrl+C. After changing the learning assets, rerun `build` and refresh the page. `serve --port 3001` selects another port.
 
 When the preview runs on a remote machine, forward its port from your computer:
 
@@ -64,12 +58,10 @@ ssh -N -o ExitOnForwardFailure=yes -L 18765:127.0.0.1:3000 user@server
 Then open `http://127.0.0.1:18765/` on your computer. A different local port
 avoids a collision with a service already using your computer's port 3000.
 
-The build writes the course, the reference chapters, the source pages and a
-search index into `book/html`, which Git ignores. It then checks generated links,
-fragments, assets and curriculum source links. Only tracked text files under
-`agent`, `examples`, `tests`, `config`, `evals`, `scripts` and `book/learn` are
-included as source pages. Environment files, session databases and private
-agent configuration are excluded.
+The build copies the course into `book/html`, which Git ignores, and versions
+its modules together so a rebuilt book never mixes old and new ones. It then
+checks local links, fragments and assets, and that each question's chapter and
+source file exist in the checkout.
 
 Browser assets need no bundler or frontend package installation. Optional
 Node.js 18+ runs the simulation contract tests, also invoked by pytest when

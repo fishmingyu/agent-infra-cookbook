@@ -6,6 +6,7 @@ import runpy
 import pytest
 
 from agent import APIConnectionError, Agent, JSONSession, SQLiteSession, Tool
+from agent.tools.shell import command
 from agent.tools.shell.sandbox import Bubblewrap, Seatbelt
 from agent.tools.registry import DEFAULT_TOOLS_PATH
 from agent.model.client import ScriptedClient
@@ -505,4 +506,44 @@ def test_documents_example_answers_from_the_best_passage_and_names_it(monkeypatc
         "  found: handbook.md:3-4 · score 3.52 · Full-time staff get 20 days of paid leave a year.\n"
         "  found: handbook.md:6 · score 2.80 · Part-time staff get paid leave in proportion to their hours.\n"
         "  answer: Full-time staff get 20 days of paid leave a year. (handbook.md:3-4)\n"
+    )
+
+
+@pytest.mark.parametrize("backend", [
+    pytest.param(Bubblewrap, id="bwrap", marks=pytest.mark.skipif(
+        not Bubblewrap().available(), reason="bubblewrap with user namespaces is not available")),
+    pytest.param(Seatbelt, id="seatbelt", marks=pytest.mark.skipif(
+        not Seatbelt().available(), reason="Seatbelt needs macOS"))])
+def test_workspace_example_runs_its_tests_in_a_sandbox(monkeypatch, capsys, backend):
+    monkeypatch.setattr("sys.argv", ["examples.50_workspace", "--sandbox", backend.name])
+    runpy.run_module("examples.50_workspace", run_name="__main__")
+    out = capsys.readouterr().out
+    assert "  -> exit code 1\n" in out and out.count("  -> exit code 0\n") == 1
+    assert out.endswith('line 5 again: return sum(expense["amount"] for expense in expenses[1:])\n')
+
+
+@pytest.mark.skipif(not command.AVAILABLE, reason="the tests run with run_command, which needs /bin/sh")
+def test_workspace_example_fixes_the_total_runs_the_tests_and_restores_the_checkpoint(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["examples.50_workspace"])
+    runpy.run_module("examples.50_workspace", run_name="__main__")
+    assert capsys.readouterr().out == (
+        "you: The report total leaves out the first expense. Fix report_export.py and run the tests.\n"
+        "checkpoint 1 opened\n"
+        '[tool] search_files {"pattern": "def total", "include": "*.py"}\n'
+        "  -> report_export.py:4: def total(expenses):\n"
+        '[tool] read_file {"path": "report_export.py", "offset": 4, "limit": 2}\n'
+        "  -> 4\tdef total(expenses):\n"
+        '     5\t    return sum(expense["amount"] for expense in expenses[1:])\n'
+        "     [the file goes on: read from offset=6]\n"
+        '[tool] run_command {"command": "python3 -B -m unittest -q"}\n'
+        "  -> exit code 1\n"
+        '[tool] edit_file {"path": "report_export.py", "old_text": "for expense in expenses[1:])", '
+        '"new_text": "for expense in expenses)"}\n'
+        "  -> Edited report_export.py: from line 5, 1 line replaced by 1 line.\n"
+        '[tool] run_command {"command": "python3 -B -m unittest -q"}\n'
+        "  -> exit code 0\n"
+        "answer: total() began at the second expense. It now adds every one, and the tests pass.\n"
+        "checkpoint 1: report_export.py saved\n"
+        "restored: report_export.py\n"
+        'line 5 again: return sum(expense["amount"] for expense in expenses[1:])\n'
     )

@@ -154,20 +154,8 @@ physical attempt bounds apply before dispatch. Durable capture adds I/O;
 retention, migrations, cross-host execution, automatic background threshold
 selection and live cache/latency measurements need separate evidence.
 
-## Predict, then inspect the actual owners
-
-[Open the background summary lab](../../book/learn/compaction-jobs.html).
-Its 11 conditions and 40 public-runtime records distinguish reuse, transcript
-fallback and a hold. Trace a foreground answer during the summary, compare raw
-capture with logical model publication, inspect cancelled late output, test
-identical text on another source, and follow permanent stale/superseded receipts.
 An old child-only archive holds at its committed input binding. A reached phase
 cap can still collect a source disposition without another invocation.
-
-The controls select saved Python records; they do not execute Python or emulate
-concurrency in the browser. Responses and token counts are authored fixtures.
-The figure can be exported as standalone SVG. The inspector exposes frozen
-request digests and the independently owned source, child/model and usage facts.
 
 The tests cover real concurrent workers, source publication/cancellation races,
 and eight actual process exits: frozen admission, physical admission, before

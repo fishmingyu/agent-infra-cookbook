@@ -15,13 +15,6 @@ response requires separately justified replay.
 
 ![Durable native decision response and recovery boundaries](assets/decision-results.svg)
 
-Open the [interactive calibration experiment](../book/learn/decision-calibration.html) from the Agent Lab home page. Predict
-whether raising a threshold always lowers error, then inspect an authored
-probability gate, reliability diagram and coverage/error curve. It uses the
-same labeled fixture for all three protocol inspectors; it compares contracts,
-not vendor quality. Python conformance checks pin the browser metrics and native
-payloads to the runtime's public decision interfaces.
-
 A model returns `billing: 0.52`, `technical: 0.48`. The label is valid and its
 JSON parses. Should the host dispatch a billing agent automatically?
 
@@ -168,8 +161,7 @@ The token counts are authored fixtures, not vendor measurements.
 
 Use `estimate_decision_input` as a conservative profile when input may be
 repeated for each question. It assumes no sharing and does not add unsupported
-output-cap fields to a native request. Read the [admission and recovery contract](reference/decisions.md#share-native-decision-admission-with-chat)
-and explore the [shared-allowance diagram](../book/learn/shared-budget.html).
+output-cap fields to a native request. Read the [admission and recovery contract](reference/decisions.md#share-native-decision-admission-with-chat).
 
 ## Calibrate the policy, then test it again
 

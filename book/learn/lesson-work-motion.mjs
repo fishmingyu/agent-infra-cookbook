@@ -41,28 +41,7 @@ function addLocalExpenses(scene, before, after, animate) {
   return (newReads.length - 1) * beat + reveal;
 }
 
-function loseWorkerMemory(scene, before, animate) {
-  const slot = scene.querySelector(".recovery-memory");
-  const receipt = slot.querySelector('[data-cell="receipt"]').cloneNode(true);
-  receipt.removeAttribute("data-cell");
-  receipt.removeAttribute("data-reveal");
-  receipt.dataset.tone = before.cells.receipt.tone;
-  receipt.setAttribute("aria-hidden", "true");
-  receipt.classList.add("recovery-lost-receipt");
-  receipt.querySelector(".diagram-detail").textContent = before.cells.receipt.detail;
-  receipt.querySelector(".diagram-status > span").textContent = before.cells.receipt.status;
-  slot.append(receipt);
-  // The process loses its private copy in place. Nothing travels to the journal.
-  animate(receipt, [
-    { clipPath: "inset(0)" }, { clipPath: "inset(0)", offset: 0.35 }, { clipPath: "inset(50% 0)" },
-  ], 460, { finish: () => receipt.remove() });
-  return 460;
-}
-
 export function enterWorkMotion(scene, before, after, animate) {
   if (after.changed.includes("local-dee")) return addLocalExpenses(scene, before, after, animate);
-  if (after.changed.includes("crash") && before.cells.receipt?.tone === "active") {
-    return loseWorkerMemory(scene, before, animate);
-  }
   return 0;
 }

@@ -12,39 +12,31 @@ Parsed output, raw JSON/SSE and timestamped events expose the same request from 
 No earlier response is accumulated into a later send, and offered tool schemas
 never grant execution.
 
-The [durable dispatch replay](../book/learn/swarm-dispatch.html) starts with a
-lost publication return: must the model run again? Learners choose real host
-operation names and inspect three journals, persistent worker capacity and
-dependency readiness. Nine authored branches distinguish saved answers from
-interrupted inference, exact-call approval, verifier rejection, stale ownership
-and task-level replay vetoes. No-change probes explain why an attempted action
-did not advance. Python public-interface traces pin all 100 checkpoints; the
-browser replays them with source/comparison request counters and unmeasured
-billing usage. Back/reset are replay navigation, not undo semantics.
-
 The Agent Lab helps Python developers build a mental model before following a
 runtime's implementation. The entry point asks what makes a model an agent and
-lets the reader advance a proposed tool call into a simulated execution. The
-full reference remains a click away; it is not a prerequisite to the experiment.
+lets the reader advance a proposed tool call into a simulated execution. Each
+question links to its chapter and code on GitHub; neither is a prerequisite to the experiment.
 
-## Eight stages, one report assistant
+## Nine stages, one report assistant
 
-The [learning routes](learning-path.md) organize 26 questions around eight concerns:
-the basic agent, sessions, context and memory, extensions, safety and permissions,
-multi-agent work, long-horizon tasks, and evaluation. The recommended core
-route has 16 lessons (the introduction and 15 questions); 12 optional deep
-dives complete the 28-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
+The [learning routes](learning-path.md) organize 34 questions around nine concerns:
+the basic agent, context and memory, extensions, safety and permissions, tools at
+scale, multi-agent work, long-running work, coding agents, and evaluation. The recommended core
+route has 19 lessons (the introduction and 18 questions); 16 optional deep
+dives complete the 35-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
+Tools at Scale is the one stage with no core question: Tool search, Programmatic tools and Async tools cut what
+a request carries and how long the model waits, and a reader on the core route goes from the sandbox to subagents.
 Prerequisites are suggestions rather than access gates.
 
 Use the same expense-report assistant to connect the stages. Each group names
 the design capability its reader is working toward; each question explains its
-place in that design. A stage ends with an ungraded design checkpoint. The labs
+place in that design. A stage ends with an ungraded design checkpoint. The lessons
 keep their concrete local scenarios and do not claim to execute an integrated
 report application. This thread connects concepts without replacing their
 mechanism-specific experiments or revealing prediction answers.
 
 Question numbers follow learning order. Phase labels retain implementation
-order, and the reference uses the same eight subject areas. A lesson's reference
+order, and the reference uses the same nine subject areas. A lesson's reference
 panel explicitly names its Phase or API reference. Existing lesson ids, routes
 and browser progress remain stable when the teaching order changes.
 
@@ -165,15 +157,43 @@ the controls; the reading panel explains the current event and its key point.
    No lesson ends with a review, and the page asks for no free text, because
    it could not answer it.
 
-Thirteen lessons have a flow figure instead of a film:
+Twenty-three lessons have a flow figure instead of a film:
 Structured output, Sessions, Branches, Context compaction, Retrieval, Saved facts, Hooks, Skills, Tool
-search, Model Context Protocol, Approval, Permissions and Sandbox. Updates & expiry has a time axis the reader moves. Each is about where a part stands and what it does to what
+search, Model Context Protocol, Approval, Permissions, Sandbox, Workspace tools, Edit, test, fix, Commands and
+tests, Checkpoints, Shared budget and Tracing, and among the lessons with resources Agent coordination, Durable
+execution, Durable approvals and Outcomes. Updates & expiry has a time axis the reader moves. Each is about where a part stands and what it does to what
 passes it, which a list of events shows poorly. A flow figure has no setting to
 choose and no bars; it names parts, shows payloads, and carries no code and no
 sentences. A figure whose stages follow one another plays on one timeline from
 its first stage to its last, with the stages marked on the track. A figure
 whose stages stand side by side has a tab for each, and a tab plays alone.
 Either way one line beside the title says what is happening at each step.
+
+The form comes from the reference course *Designed to Scale*, which builds one
+architecture step by step, and the book takes three things from it. Over a
+figure, at most four metrics give the numbers a reader compares between steps:
+orders recorded, a report's revision, the definitions a request offers, the
+messages in Context and in Session. Under it, a row says what the stage
+changed: a part or record added, changed or removed. And where a lesson is
+about a failure and what prevents it, the failure is played first, tagged
+*Problem*, and the stage that prevents it is tagged *Fix*: Durable execution
+repeats a write without a key and then with one, Durable approvals stops a
+worker while a review is open, and Agent coordination refuses a draft from an
+older revision before Bo starts again. The rest play the mechanism working as
+designed. Its isometric drawing, its narration beside every step and its single
+form for every lesson are left out: the book is flat, its figures carry no
+sentences, and where a lesson is about what a request carries, a request drawn
+to scale says more than any architecture.
+
+A figure about who holds state draws each holder where it stands. A process is
+a dashed outline with what runs in it inside: the app in Sessions, the agent and
+the server in Model Context Protocol, and the worker in Durable execution and
+Durable approvals. A store or a system outside the runtime stands outside it.
+Outcomes has no outline: a trial and its grader run in the caller's process. When the process exits, its outline turns red and
+what ran in it fades; the journal, the order system, the Session and the report
+keep what they hold, and the process that takes its place has the same outline under
+its own name. In Model Context Protocol the line between the two processes is
+the transport, stdio or HTTP.
 
 The Retrieval figure is four places side by side: the document, Memory, the
 search and Context. The document is a real handbook of some fifty lines, drawn
@@ -191,7 +211,10 @@ to the MCP client and on into the tools, where they sit beside a local tool. A
 call then goes from the loop through the tools and the client to the server,
 and its result comes back the same way; what a server adds later is a sentence
 after the figure. The Tool search figure is three lists and no overview: the
-tools the runtime holds, the tools the request offers and the messages. A
+tools the runtime holds, the tools the request offers and the messages. Its
+opening section draws the request to scale with every definition, with only the
+search tool's, and with the four a search leaves it offering, and its metrics
+count the definitions the request carries as it plays. A
 search marks the tools it finds where they stand, and copies of them enter the
 request's list. Approval, Permissions and Sandbox are one unit of three
 lessons with one picture that grows: each lesson adds its control to the picture
@@ -380,15 +403,6 @@ measured outcomes. Every question remains accessible regardless of progress.
 
 ## Engineering figures
 
-The standalone claim-recovery experiment, linked from the home page, extends
-the coordination lesson without changing the course route or progress
-keys. It follows one task across admission, expiry, recovery, reassignment and
-publication. Worker lifetimes occupy separate lanes from the SQLite journal;
-a dependency DAG opens only when completion commits. Prediction, policy controls,
-step navigation, an independent debugging trace and SVG export accompany it.
-Its state vectors are checked against the public Python Board API, not just a
-second JavaScript implementation. It never starts workers in the browser.
-
 A figure must explain a mechanism through real components, interfaces, state
 owners and boundary crossings. Use a system architecture, sequence diagram,
 execution pipeline, dependency DAG or state projection according to the question.
@@ -410,8 +424,23 @@ the systems outside are white. The interface sits on the
 panel's top edge, where a run comes in, and the sandbox on its bottom edge,
 where a tool reaches the systems below. A numbered tab on a part opens a
 lesson about it, so every lesson has a place on the map; the parts of a unit
-share its number. Each lesson then
-exposes the relevant mechanism:
+share its number.
+
+The map also grows the way the course does, from one request to the whole
+runtime. A row of buttons under it, All and then the nine stages, draws it as
+it stands after a stage: the parts added by then, in the places they have on
+the whole map so nothing moves, the lines between them and the tabs of the
+lessons taught by then. A part the stage adds has an accent outline, one it
+changes a small mark at its corner, and one line under the buttons says the
+stage's sentence, then each part it adds and each change. The key under the
+map is the same at every stage. Tools reaches the systems below directly until
+Safety and Permissions puts the sandbox on that line; Tools at Scale, Long-Running Work and Coding Agents add
+no part, only changes. `STAGE_CHANGES` in
+`engineering.mjs` holds what each stage adds and changes, beside `PART_LESSONS`,
+and every part is added by exactly one stage. All, the default, is the map as
+before.
+
+Each lesson then exposes the relevant mechanism:
 
 - Message selection: stored conversation versus serialized request payload.
 - Tool execution: dispatch, argument validation, policy gates, handler and receipt.
@@ -419,17 +448,24 @@ exposes the relevant mechanism:
   dotted replies and a whole-batch commit before each re-ask.
 - Streaming: incremental display versus complete-response execution release.
 - Sessions: a stored conversation that a new process reads back and sends before
-  the new message.
+  the new message; the app's process is drawn around the parts that run, and the
+  Session store and the report stand outside it.
 - Resume: a lifetime diagram of the external effect, process memory, durable
   storage and a resumed run on one time axis, cut by the process exit.
-- Durable execution: the task journal, worker and external backend as three
-  lanes on one timeline, a movable crash boundary, then the recovery decision.
+- Durable execution: the worker's process, the run journal and the order system
+  side by side; the crash takes only the process and its memory, the next worker
+  saves the call's result as an unknown effect and repeats nothing, and a tool
+  marked safe to repeat runs attempt 2, which records a second order without a
+  key the order system keeps and none with one.
 - Compaction: stored history projected onto the derived model view, then onto a
   capacity budget drawn to the same unit scale, with any overflow hatched.
 - Safety: approval to start versus an isolating backend's filesystem authority.
-- Evaluation: one cell per attempt, the scored denominator bracketed apart from
-  API errors, and the estimators computed from it.
-- Subagents: a dependency DAG paired with an accurately scaled schedule.
+- Evaluation: a still picture of the task, the interface that runs it in fresh
+  sessions and the report; then one cell per attempt, the scored denominator
+  bracketed apart from API errors, and the estimators computed from it.
+- Subagents: what the parent's next request carries when it reads both licenses
+  itself and when two children each read one, on one scale, then an accurately
+  scaled schedule.
 - Async tools: four dual-resource schedules on one time scale, with safe result
   delivery, prefill, request overhead and readiness dependencies shown separately.
 - MCP: source transport, host catalog, permission, tool search, schema loading and model request.
@@ -440,9 +476,12 @@ exposes the relevant mechanism:
 - Skills: discovery intersected with current permission, metadata before bodies.
 - Plans: a dependency DAG whose edges open only on verification.
 - Retrieval: saved passages, the search that returns two of them, and the request they enter.
-- Programs: a bounded data plane where intermediate results stay out of the model's context.
-- Approvals: a sequence across a restart, with the decision bound to one exact call.
-- Coordination: separate draft branches and a revision-checked publication.
+- Programs: a bounded data plane where intermediate results stay out of the model's context,
+  shown on the page and not under a disclosure.
+- Approvals: the worker's process, the run journal, the reviewer and the order system across a
+  restart, with the decision saved with one exact call and its result saved before a second call.
+- Coordination: two workers, the board that records owners and revisions, and the shared report;
+  a draft from an older revision is refused and stays with its worker.
 - Capabilities: a trust boundary between run context and untrusted page data.
 - Trajectory: answer, trace and environment graded separately, beside a token budget gate.
 
@@ -489,7 +528,10 @@ identical architecture.
 
 ## The lessons
 
-### Lessons 16–24
+### Lessons with resources
+
+Programmatic tools, Async tools, the lessons of Multi-Agent and Long-Running Work, Evaluation and Outcomes
+(lessons 17–23, 28 and 29) carry `resources`.
 
 Keep the **evidence the reader needs to inspect** on the page. Use playback when the order, overlap or loss of an
 event explains its consequence. Each lesson offers the detailed event film and its alternative settings under
@@ -497,15 +539,15 @@ event explains its consequence. Each lesson offers the detailed event film and i
 
 | Lesson | What stays on the page | What playback adds |
 | --- | --- | --- |
-| 17 · Subagents | Parent request and separate child assignments | A shared clock shows when the parent can compare both answers. |
-| 18 · Agent coordination | Shared report and task ownership after each submission | Publication changes the report and closes the task together. A conflicting submission leaves both intact. |
-| 19 · Plans & verification | Inputs and acceptance rule for each step | One export misses the cutoff. Only work that depends on that input has to wait. |
-| 20 · Programmatic tools | The program, four amounts, returned fields and request counts | An optional diagram follows the data into Context under each approach. |
-| 21 · Async tools | Inputs for the announcement and when different callers can use a result | A clock shows a finished read waiting while the model is already generating. |
-| 22 · Durable execution | Records kept by each system and recovery decisions | The order survives a crash between the write and its recorded result. |
-| 23 · Durable approvals | The action, arguments and pending decision for one review | A new worker resumes the same review. A second call gets its own decision. |
-| 24 · Evaluation | The task, all trial outcomes and the scored denominator | The optional film changes one trial to a connection error, exhausted budget or pass. |
-| 25 · Outcomes | A clean starting folder, the grading rule and evidence for the request budget | The answer passes its text check before the grader inspects the file. |
+| 17 · Programmatic tools | The program, four amounts, returned fields and request counts | The data follows each approach into Context, on the page. |
+| 18 · Async tools | Inputs for the announcement and when different callers can use a result | A clock shows a finished read waiting while the model is already generating. |
+| 19 · Subagents | Parent request, separate child assignments, and what each request carries on one scale | A shared clock shows when the parent can compare both answers. |
+| 20 · Agent coordination | Shared report and task ownership after each submission | A flow figure: publication changes the report and closes the task together; a draft from an older revision is refused and kept. |
+| 21 · Plans & verification | Inputs and acceptance rule for each step | One export misses the cutoff. Only work that depends on that input has to wait. |
+| 22 · Durable execution | Records kept by each system and recovery decisions | A flow figure: the order survives a crash between the write and its recorded result; a repeat is safe only with a key. |
+| 23 · Durable approvals | The action, arguments and pending decision for one review | A flow figure: a new worker resumes the same review. A second call gets its own decision. |
+| 28 · Evaluation | The task, all trial outcomes and the scored denominator | The optional film changes one trial to a connection error, exhausted budget or pass. |
+| 29 · Outcomes | A clean starting folder, the grading rule and evidence for the request budget | A flow figure: the answer passes its text check before the grader inspects the folder. |
 
 A lesson's title is its topic. The line under it is one sentence: what the part
 does, or a question about the topic itself. Neither names one example, which a
@@ -539,6 +581,12 @@ reader could not place before the lesson and would take for the whole of it.
 | Agent Coordination | Bound identities, isolated drafts and revision checks protect shared results |
 | Evaluation | At-least-one success differs from consistent success; errors remain visible |
 | Outcomes | Grade actual outcomes, keep trajectory evidence and keep resource measurements explicit |
+| Workspace Tools | Search, read the lines needed, and replace text that occurs once; a path outside the workspace is refused |
+| Edit, Test, Fix | Run the tests before and after a change; a failure is evidence, and only exit code 0 ends the loop |
+| Commands & Tests | One shell in the sandbox with empty input, no key or token variables, a time limit and the ends of its output |
+| Checkpoints | Save each file before its first change; restore puts the files back and deletes the new ones |
+| Shared Budget | One allowance outside every process: reserve before sending, settle from reported usage, stop on unknown cost |
+| Tracing | A span is saved before its work, under its parent; a restarted worker joins the same trace |
 
 ## Keep the teaching model honest
 

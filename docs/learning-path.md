@@ -5,31 +5,19 @@ For current research and the next runtime contracts, use the
 [decision-model series](phase17-decisions.md). These add reading and executable
 Python experiments; they are not counted as completed browser questions below.
 
-For background context work, use the standalone
-[durable summary experiment](../book/learn/compaction-jobs.html): predict reuse,
-transcript fallback or a hold, then inspect 11 conditions and 40 actual-runtime
-records. The source, child/model evidence and task completion stay visibly
-separate. It extends the recovery route without changing the course-question
-ids or saved progress.
-
-For dependent background work, continue to the
-[owned wait experiment](../book/learn/dependency-waits.html): one worker runs two
-model-backed children because their parent commits a wait and returns. Six
-conditions and 47 public-runtime records distinguish immutable ownership,
-wait dependencies, live capacity, exact child outputs and explicit recovery.
-
-Follow one report assistant through eight stages: it reads expenses, prepares a
-draft, requests approval and checks the saved result. Each browser lab isolates
-one mechanism. The report assistant is a shared design exercise; the labs and
+Follow one report assistant through nine stages: it reads expenses, prepares a
+draft, requests approval and checks the saved result. Each lesson isolates
+one mechanism. The report assistant is a shared design exercise; the lessons and
 standalone Python examples do not assemble or run that complete application.
 
 The interactive learning page is the book's entry point. It offers two routes:
 
-- **Core route:** 17 lessons (one introduction and 16 questions), about 120 minutes of estimated activity. Start
+- **Core route:** 19 lessons (one introduction and 18 questions), about 135 minutes of estimated activity. Start
   here to understand an agent with a stored session, a managed context, extensions,
-  controlled effects, delegated work, verified plans and outcome checks.
-- **Full course:** all 29 lessons, including 12 optional deep dives into
-  streaming, structured output, branches, memory, tool search, scheduling, recovery and coordination.
+  controlled effects, delegated work, verified plans, changes tested in a workspace and outcome checks.
+- **Full course:** all 35 lessons, including 16 optional deep dives into
+  streaming, structured output, branches, memory, tool search, tool programs, async tools, coordination,
+  recovery, commands, checkpoints, a shared token budget and tracing.
 
 Both start with **Talk to an LLM**, an introduction for composing a request to a scripted model and inspecting it.
 Clicking Send with valid input completes the introduction as soon as the request
@@ -42,26 +30,29 @@ lessons end with a check: a debugging trace, a question with a few answers or, f
 two assembled requests. A lesson without one is marked complete by the reader. None of these
 proves an implemented project or live model.
 
-## One assistant, eight stages
+## One assistant, nine stages
 
 | Stage | Apply it to the report assistant |
 | --- | --- |
 | 1. Basic agent | The report assistant reads expenses and uses the results to answer. |
-| 2. Sessions | The report conversation continues after the assistant restarts. |
-| 3. Context and memory | The assistant keeps a long report conversation usable and follows the user’s reporting preferences in a new one. |
-| 4. Extensions | The assistant prepares each request for its current user, finds the reporting instructions and connects an expense service. |
-| 5. Safety and permissions | The assistant writes a report file only after approval, and only to a destination its user may write. |
+| 2. Context and memory | The report conversation continues after the assistant restarts, stays usable as it grows, and a new one follows the user’s reporting preferences. |
+| 3. Extensions | The assistant prepares each request for its current user, finds the reporting instructions and connects an expense service. |
+| 4. Safety and permissions | The assistant writes a report file only after approval, and only to a destination its user may write. |
+| 5. Tools at scale | The assistant holds every reporting tool, totals the expense records in one program, and reads its sources at the same time. |
 | 6. Multi-agent | Workers draft report sections while one revision controls the published artifact. |
-| 7. Long-horizon tasks | The assistant checks source data before comparing expenses and preparing the report. |
-| 8. Evaluation | The assistant’s success is checked against the saved report and its execution evidence. |
+| 7. Long-running work | The assistant checks source data before comparing expenses, and a restart neither repeats a saved effect nor loses a pending approval. |
+| 8. Coding agents | The assistant fixes a bug in its own export code, and its tests show the fix works. |
+| 9. Evaluation | The assistant’s success is checked against the saved report and its execution evidence. |
 
-Every stage has at least one core question, and its deep dives come last. Each stage
+Every stage but Tools at Scale has at least one core question, and a stage's deep dives come after its core
+questions. Tools at Scale is optional on the core route: its three deep dives cut what a request carries and how
+long the model waits, and no core question relies on them. Each stage
 ends with a design checkpoint that asks how its contracts apply to the same report assistant.
 These reflections are ungraded and have no side effects.
 
 ## Recommended first pass
 
-Talk to an LLM → Message History → System Prompt → Tools & Execution → The Agent Loop → Sessions → Context Compaction → Hooks → Skills → Model Context Protocol → Approval → Permissions → Sandbox → Subagents → Plans & Verification → Evaluation → Outcomes.
+Talk to an LLM → Message History → System Prompt → Tools & Execution → The Agent Loop → Sessions → Context Compaction → Hooks → Skills → Model Context Protocol → Approval → Permissions → Sandbox → Subagents → Plans & Verification → Workspace Tools → Edit, Test, Fix → Evaluation → Outcomes.
 
 Message history and System prompt form the two parts of Messages. Their films show what the application keeps
 and what each request sends. Tools follows four stages: define the handler and schema, send the descriptions,
@@ -74,15 +65,15 @@ not measured completion times.
 
 Question numbers follow teaching order. A question taught in parts keeps one
 number and gives each part a letter: 02-a and 02-b are the two parts of Messages, 11-a and 11-b those of
-Long-term memory and 13-a and 13-b those of Skills & tool search,
+Long-term memory and 15-a to 15-c those of Safety controls,
 and each is a lesson of its own in the route totals. **Phase numbers follow implementation
 order** and remain stable in filenames, examples and existing links. A phase can
 support more than one question: Phase 4 covers both context compaction and
 sessions, and Phase 6 covers request hooks, output and long-term memory. The
 lesson's reference panel names that correspondence explicitly.
 
-The reference navigation uses the same eight subject areas. Shared phase guides
-appear once; this table links each learning question to its owning guide.
+Shared phase guides appear once; this table links each learning question to its
+owning guide.
 
 | Question | Route | Implementation guide |
 | --- | --- | --- |
@@ -94,30 +85,48 @@ appear once; this table links each learning question to its owning guide.
 | 05. Streaming | Deep dive | [API reference · Streaming events](reference/agent-loop.md) |
 | 06. Structured Output | Deep dive | [Phase 6 · Structured output](phase6-context-engineering.md) |
 | 07. Sessions | Core | [Phase 4 · Context and sessions](phase4-context.md) |
-| 08. Branches | Deep dive | [API reference · Context branches](reference/branches.md) |
-| 09. Context Compaction | Core | [Phase 4 · Context and sessions](phase4-context.md) |
+| 08. Context Compaction | Core | [Phase 4 · Context and sessions](phase4-context.md) |
+| 09. Branches | Deep dive | [API reference · Context branches](reference/branches.md) |
 | 10. Retrieval | Deep dive | [Phase 11 · Retrieval memory](phase11-retrieval.md) |
 | 11-a. Saved Facts | Deep dive | [Phase 6 · Long-term memory](phase6-context-engineering.md) |
 | 11-b. Updates & Expiry | Deep dive | [Phase 11 · Retrieval memory](phase11-retrieval.md) |
 | 12. Hooks | Core | [Phase 6 · Context engineering](phase6-context-engineering.md) |
-| 13-a. Skills | Core | [Phase 9 · Skills and discovery](phase9-skills.md) |
-| 13-b. Tool Search | Deep dive | [Phase 9 · Skills and discovery](phase9-skills.md) |
+| 13. Skills | Core | [Phase 9 · Skills and discovery](phase9-skills.md) |
 | 14. Model Context Protocol | Core | [Phase 5 · MCP client](phase5-mcp.md) |
 | 15-a. Approval | Core | [Phase 5 · Sandbox and safety](phase5-safety.md) |
 | 15-b. Permissions | Core | [Phase 15 · Injection and authority](phase15-capabilities.md) |
 | 15-c. Sandbox | Core | [Phase 5 · Sandbox and safety](phase5-safety.md) |
-| 16. Subagents | Core | [Phase 5 · Subagents](phase5-subagents.md) |
-| 17. Agent Coordination | Deep dive | [Phase 14 · Agent coordination](phase14-coordination.md) |
-| 18. Plans & Verification | Core | [Phase 10 · Plans and verification](phase10-planning.md) |
-| 19. Programmatic Tools | Deep dive | [Phase 12 · Programmatic tools](phase12-programmatic.md) |
-| 20. Async Tools | Deep dive | [Phase 7 · Asynchronous tools](phase7-async-tools.md) |
-| 21. Durable Execution | Deep dive | [Phase 8 · Durable execution](phase8-durable.md) |
-| 22. Durable Approvals | Deep dive | [Phase 13 · Durable approvals](phase13-approvals.md) |
-| 23. Evaluation | Core | [Phase 5 · Evaluation](phase5-evaluation.md) |
-| 24. Outcomes | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
+| 16. Tool Search | Deep dive | [Phase 9 · Skills and discovery](phase9-skills.md) |
+| 17. Programmatic Tools | Deep dive | [Phase 12 · Programmatic tools](phase12-programmatic.md) |
+| 18. Async Tools | Deep dive | [Phase 7 · Asynchronous tools](phase7-async-tools.md) |
+| 19. Subagents | Core | [Phase 5 · Subagents](phase5-subagents.md) |
+| 20. Agent Coordination | Deep dive | [Phase 14 · Agent coordination](phase14-coordination.md) |
+| 21. Plans & Verification | Core | [Phase 10 · Plans and verification](phase10-planning.md) |
+| 22. Durable Execution | Deep dive | [Phase 8 · Durable execution](phase8-durable.md) |
+| 23. Durable Approvals | Deep dive | [Phase 13 · Durable approvals](phase13-approvals.md) |
+| 24. Workspace Tools | Core | [Phase 18 · Coding workspace](phase18-workspace.md) |
+| 25. Edit, Test, Fix | Core | [Phase 18 · Coding workspace](phase18-workspace.md) |
+| 26. Commands & Tests | Deep dive | [API reference · Sandbox and commands](reference/safety.md) |
+| 27. Checkpoints | Deep dive | [API reference · Workspace and checkpoints](reference/workspace.md) |
+| 28. Evaluation | Core | [Phase 5 · Evaluation](phase5-evaluation.md) |
+| 29. Outcomes | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
+| 30. Shared Budget | Deep dive | [API reference · Shared model budget](reference/shared-budget.md) |
+| 31. Tracing | Deep dive | [API reference · Cross-process traces](reference/tracing.md) |
 
-Use the reference to look up APIs, boundaries and the real Python source. Use
-[the local setup](../book/README.md) to build and open the interactive course.
+Use the guides and `docs/reference/` to look up APIs, boundaries and the real Python
+source. Use [the local setup](../book/README.md) to build and open the interactive course.
 Browser progress and notes are keyed by stable question ids, so reorganizing the
 learning order preserves saved completions and direct links. The selected route
 is also saved on the current device.
+
+## Runtime the course does not teach
+
+The lessons cover one agent, the runs it starts and the checks around them. Four areas of `agent/ext/` go
+further. Each has its docs and offline examples, and no lesson; read them after the stages they build on.
+
+| Area | Modules | Read | Builds on |
+| --- | --- | --- | --- |
+| Swarms and scheduling | `swarm`, `scheduler`, `task_graph`, `tasks`, `task_children`, `children`, `child_tree` | [When a swarm helps](agent-swarms.md), [swarm scheduling](reference/swarm-scheduling.md), [swarm dispatch](reference/swarm-dispatch.md), [durable children](reference/children.md), [child trees](reference/child-tree.md), [task phases](reference/task-phases.md), [phase scheduler](reference/phase-scheduler.md), [dependency waits](reference/dependency-waits.md) | Multi-Agent, Long-Running Work |
+| Recovery records | `responses`, `model_steps`, `model_control`, `inputs`, `compaction_jobs`, `background` | [Response records](reference/response-records.md), [model steps](reference/model-steps.md), [interactive inputs](reference/interactive-inputs.md), [compaction jobs](reference/compaction-jobs.md), [automatic summaries](reference/automatic-durable-summaries.md), [context recovery](reference/context-recovery.md) | Durable Execution |
+| Native decisions | `decisions`, `decision_journal` | [Phase 17 · Decisions](phase17-decisions.md), [decisions](reference/decisions.md), [decision results](reference/decision-results.md) | Structured Output, Shared Budget |
+| Request evidence | `requests` | [Request evidence](reference/request-evidence.md), [request pipeline](reference/request-pipeline.md) | Tracing |
