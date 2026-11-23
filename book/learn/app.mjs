@@ -484,6 +484,11 @@ function goDeeper(lesson) {
               example,
               `<code>${escape(lesson.example)}</code>${["request", "messages"].includes(lesson.id) ? " · needs an API key" : ""}`,
             )}
+            ${lesson.resources ? html`<li>
+              <button type="button" class="more-trace" aria-expanded="false" aria-controls="lesson-run-trace"
+                >Run trace${icon("chevron")}</button
+              ><span>One run of this lesson, event by event</span>
+            </li>` : ""}
           </ul>
         </div>
         <div>
@@ -493,9 +498,7 @@ function goDeeper(lesson) {
           </ul>
         </div>
       </div>
-      ${lesson.resources ? html`<details class="lesson-run-trace">
-        <summary>Run trace</summary><div></div>
-      </details>` : ""}
+      ${lesson.resources ? html`<div class="lesson-run-trace" id="lesson-run-trace" hidden></div>` : ""}
     </section>`;
 }
 

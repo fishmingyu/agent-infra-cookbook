@@ -161,7 +161,8 @@ a design thread; stage reflections do not execute or grade a complete project.
 
 "Go deeper" is two lists. "In this book" has the lesson's chapter (`doc`, named by
 `referenceLabel` without its phase), its code (`source`) and its example, whose file is read from
-the `example` command. "In other agents" has the lesson's `reading`: one to three pages on the
+the `example` command, then, for a lesson with resources, the Run trace, which opens the lesson's film
+under both lists. "In other agents" has the lesson's `reading`: one to three pages on the
 same mechanism. Each has a `source` (the agent), a `title` that starts with the source and says in
 two to six words what is worth reading there, a `note` that is the page's own title, and an
 `href`. The source's mark is drawn before the title from `logo-<name>.svg`. A file in a
@@ -233,7 +234,7 @@ A question page is one column. Its breadcrumb stands in the top bar, over the co
 question's number ("Lesson 04", "Lesson 02-b"); after it the bar says when the question is an optional deep dive,
 gives the expected minutes and says when it is completed. The title's line ends with the question's part of the
 runtime, and a line under it parts the heading from the lesson. A page does not list the question's prerequisites. The lesson's **teaching material** comes next.
-Lessons with resources (17–23, 28 and 29) place static evidence and demonstrations in their authored order. **Go deeper** opens their event film.
+Lessons with resources (17–23, 28 and 29) place static evidence and demonstrations in their authored order. **Go deeper** lists their event film as the Run trace and opens it under its lists.
 It also links the **chapter, source and runnable example** alongside selected readings. The footer links the
 next question in the course's order. In the sidebar and the learning path a unit
 has a row of its own with the number, linked to its first part in the sidebar;

@@ -367,7 +367,9 @@ in the configuration column. Status uses text as well as semantic colour.
   restating what the body has taught. A deep dive ends on none. Both forms render until every lesson has moved.
 - **Go deeper:** two lists, "In this book" and "In other agents". An entry is a linked title (`body`, 600) and one
   line under it (`sm`, `muted`). A page from another agent starts with that agent's mark, drawn in the text colour.
-  The first lesson has the same section under its workbench; its second list is "From model providers".
+  The first lesson has the same section under its workbench; its second list is "From model providers". A lesson
+  with a Run trace lists it last in the first list, as an entry like the others with a chevron for a link mark;
+  it opens the trace under both lists, and the chevron turns.
 - **The home map's stages:** the map stands on the page with no frame, heading or buttons of its own, at most 720
   wide, its ground starting at the column's left edge under the title. On its right, 40 away, is an axis of the
   course's stages. The axis is as tall as the map's ground: a node for each on one `line-strong` line, a circle of
