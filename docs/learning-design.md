@@ -211,13 +211,15 @@ call then goes from the loop through the tools and the client to the server,
 and its result comes back the same way; what a server adds later is a sentence
 after the figure. The Tool search figure is three lists and no overview: the
 tools the runtime holds, the tools the request offers and the messages. Its
-opening section draws the request to scale with every definition, with only the
-search tool's, and with the four a search leaves it offering, and its metrics
-count the definitions the request carries as it plays. A
-search marks the tools it finds where they stand, and copies of them enter the
-request's list. Approval, Permissions and Sandbox are one unit of three
-lessons with one picture that grows: each lesson adds its control to the picture
-of the lesson before, and what two lessons share stands at the same place in
+opening section draws three requests to scale: with every definition, with a
+few tools and a search, and after a search, whose definitions arrive with the
+messages. Its metrics count the tools held, the definitions the model has read
+and the tools a request offers as it plays. A search marks the tools it finds
+where they stand, and its result carries their definitions into the messages;
+the request's list stays the same, and the model calls them through call_tool.
+Approval, Permissions and Sandbox are one unit of three lessons with one
+picture that grows: each lesson adds its control to the picture of the lesson
+before, and what two lessons share stands at the same place in
 both. A control is drawn where it acts. Approval is a gate inside Tools, where a
 call arrives, and the user it asks stands outside the runtime, above it.
 Permissions is a gate in front of it, with the application above it and the rule
@@ -538,7 +540,7 @@ event explains its consequence. Each lesson offers the detailed event film and i
 
 | Lesson | What stays on the page | What playback adds |
 | --- | --- | --- |
-| 17 · Programmatic tools | The program, four amounts, returned fields and request counts | The data follows each approach into Context, on the page. |
+| 17 · Programmatic tools | One call at a time beside one program: three members' amounts and each side's request count | The data follows each approach into Context, on the page. |
 | 18 · Async tools | Inputs for the announcement and when different callers can use a result | A clock shows a finished read waiting while the model is already generating. |
 | 19 · Subagents | Parent request, separate child assignments, and what each request carries on one scale | A shared clock shows when the parent can compare both answers. |
 | 20 · Agent coordination | Shared report and task ownership after each submission | A flow figure: publication changes the report and closes the task together; a draft from an older revision is refused and kept. |
