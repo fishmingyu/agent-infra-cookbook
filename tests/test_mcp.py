@@ -51,6 +51,11 @@ def test_the_handshake_and_a_paginated_tool_list(started, tmp_path):
     assert len(server.tools()) == 9
 
 
+def test_a_server_info_that_is_not_an_object_is_left_out(started):
+    server = started(env={"FAKE_INFO": json.dumps("fake 1")})
+    assert server.server_info == {} and len(server.tools()) == 9
+
+
 def test_tools_get_prefixed_names_that_chat_apis_accept(started):
     names = list(by_name(started()))
     assert "mcp__fake__echo" in names and "mcp__fake__get_user" in names
