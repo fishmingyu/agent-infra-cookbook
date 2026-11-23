@@ -1630,10 +1630,10 @@
         },
         "feedback": {
           "right": "Discover relevant context on demand. A tool that a hook removed stays removed.",
-          "call=yes@before": "A candidate cannot execute through a registry that has not offered it. A successful discovery receipt selects it only if the request’s other hooks still offer it.",
-          "call=no@after": "A candidate cannot execute through a registry that has not offered it. A successful discovery receipt selects it only if the request’s other hooks still offer it.",
-          "schema=loaded@before": "Tool names and descriptions are metadata. Their full parameter schemas are deferred until selection.",
-          "schema=hidden@after": "Tool names and descriptions are metadata. Their full parameter schemas are deferred until selection.",
+          "call=yes@before": "Before a search, call_tool cannot reach a candidate. A search that returns it lets call_tool run it, and a search finds only what the request’s other hooks left.",
+          "call=no@after": "Before a search, call_tool cannot reach a candidate. A search that returns it lets call_tool run it, and a search finds only what the request’s other hooks left.",
+          "schema=loaded@before": "A search reads tool names and descriptions. A tool’s full schema reaches the model only in the result of a search that found it.",
+          "schema=hidden@after": "A search reads tool names and descriptions. A tool’s full schema reaches the model only in the result of a search that found it.",
           "body=yes@before": "Tool discovery and reading a Skill are separate operations. Finding a tool does not automatically read SKILL.md.",
           "body=yes@after": "Tool discovery and reading a Skill are separate operations. Finding a tool does not automatically read SKILL.md."
         }
@@ -1647,14 +1647,14 @@
       "concepts": [
         {
           "title": "Tools can load the same way",
-          "text": "Many tools can be held while each request offers only those a search has found. Tool Search, in Tools at Scale, shows how."
+          "text": "Many tools can be held while every request offers the same few: a search returns the definitions of the others, and the model calls them through call_tool. Tool Search, in Tools at Scale, shows how."
         },
         {
           "title": "A skill is read, not run",
           "text": "Loading a skill puts its text in the request. Its scripts are never executed."
         }
       ],
-      "code": "catalog = Catalog(candidates, [Skill.load(\"skills/calendar\")])\nagent = Agent(tools=catalog.tools(), hooks=[catalog.hook()])\n# find_tools selects a candidate for a later request.\n# read_skill loads text separately; other hooks still apply.",
+      "code": "catalog = Catalog(candidates, [Skill.load(\"skills/calendar\")])\nagent = Agent(tools=catalog.tools(), hooks=[catalog.hook()])\n# find_tools returns a candidate's definition; call_tool runs it by name.\n# read_skill loads text separately; other hooks still apply.",
       "source": "agent/ext/skills.py",
       "doc": "docs/phase9-skills.md",
       "example": "uv run python -m examples.17_skills",
@@ -1679,8 +1679,8 @@
         }
       ],
       "hints": [
-        "A candidate cannot execute through a registry that has not offered it. A successful discovery receipt selects it only if the request’s other hooks still offer it.",
-        "Tool names and descriptions are metadata. Their full parameter schemas are deferred until selection.",
+        "Before a search, call_tool cannot reach a candidate. A search that returns it lets call_tool run it, and a search finds only what the request’s other hooks left.",
+        "A search reads tool names and descriptions. A tool’s full schema reaches the model only in the result of a search that found it.",
         "The loader supports plain/quoted name and description plus folded/literal descriptions, not arbitrary YAML. Tool search is lexical. No script execution, automatic skill routing, filesystem watcher or cross-conversation activation cache is included."
       ],
       "path": "core",
