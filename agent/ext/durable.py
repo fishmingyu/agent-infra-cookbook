@@ -56,13 +56,15 @@ def _same_call(recorded: dict, call: dict) -> bool:
     if recorded == call:
         return True
     try:
+        if recorded["function"]["name"] != "call_tool" or recorded["id"] != call["id"]:
+            return False
         named = json.loads(recorded["function"]["arguments"])
+        if not isinstance(named, dict):
+            return False
         inner = named.get("arguments", {})
         if isinstance(inner, str):
             inner = json.loads(inner)
-        return (recorded["function"]["name"] == "call_tool" and recorded["id"] == call["id"]
-                and named["name"] == call["function"]["name"]
-                and inner == json.loads(call["function"]["arguments"]))
+        return named["name"] == call["function"]["name"] and inner == json.loads(call["function"]["arguments"])
     except (KeyError, TypeError, ValueError, RecursionError):
         return False
 
