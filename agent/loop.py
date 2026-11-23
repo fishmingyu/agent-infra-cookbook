@@ -139,8 +139,8 @@ class Extension:
     request(action, value, state) returns a complete JSON state, queued only by this extension's own tools.
     It becomes visible after the entire tool batch is stored. observe sees dispatched requests, committed
     tools and compactions; returning an audit entry optionally adds it to the Run without model context.
-    registry(tools, view) is asked before the hooks and again with the registry they return, so it returns a
-    registry it has already wrapped as it is.
+    registry(tools, view) is asked before the hooks and again with the registry each hook returns, so it returns
+    a registry it has already wrapped as it is.
     """
 
     name = "extension"
@@ -258,8 +258,7 @@ class ExtensionPipeline:
         messages = deepcopy(request.messages)
         for extension in self.extensions:
             messages = extension.transform(messages, self.view(extension, request))
-        # Wrapped again: a hook may return a registry it built, as McpServers.update() does, without the wrapping.
-        return self.restrict(replace(request, messages=messages, tools=self.registry(request.tools, request)))
+        return self.restrict(replace(request, messages=messages))
 
     def check(self, request):
         frozen = RequestView.of(request)
@@ -576,6 +575,10 @@ class Loop:
             for hook in self.hooks:
                 before = request.model
                 request = hook.before_request(request)
+                # Wrapped again before the next hook: a hook may return a registry it built without the wrapping,
+                # as McpServers.update() does.
+                if (tools := self.pipeline.registry(request.tools, request)) is not request.tools:
+                    request = replace(request, tools=tools)
                 if request.model != before:
                     warnings.warn("changing request.model in a hook is deprecated; use Agent(route=...)",
                                   DeprecationWarning, stacklevel=2)

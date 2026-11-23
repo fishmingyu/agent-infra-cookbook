@@ -246,6 +246,41 @@ def test_as_an_extension_tool_search_holds_after_a_hook_that_builds_a_new_regist
     assert json.loads(results[0])['activated'] == ['fetch'] and results[1] == 'page' and FIRST in results[2]
 
 
+@pytest.mark.parametrize('later', ['policy', 'trace', 'budget'])
+def test_as_an_extension_a_hook_after_one_that_builds_a_new_registry_sees_it_as_without_that_hook(later):
+    from agent.ext.capabilities import Capabilities
+    from agent.ext.observability import Budget, Trace
+    allow = lambda arguments, context: True
+    class Rebuild(Hook):  # a plain registry of every tool it was given, as McpServers.update() returns one
+        def before_request(self, request):
+            return replace(request, tools=ToolRegistry(list(request.tools)))
+    def run(*hooks):
+        # A hundred long definitions, which a budget would refuse to send.
+        tools = [Tool('fetch', 'Fetch a web page', {}, lambda: 'page'),
+                 Tool('erase', 'Erase every page', {}, lambda: 1),
+                 *(Tool(f'read_{i}', f'Read {i}. ' + 'metadata ' * 200, {}, lambda: 'ok') for i in range(100))]
+        sent = []
+        script = sequence_chat([[('find_tools', {'query': 'page'})], [call('fetch')], [call('erase')], 'done'])
+        def chat(**kwargs):
+            sent.append([t['function']['name'] for t in kwargs.get('tools', [])])
+            usage = {'prompt_tokens': 500, 'completion_tokens': 10, 'total_tokens': 510}  # which a budget counts
+            return json.dumps({**json.loads(script(**kwargs)), 'usage': usage})
+        after = {'policy': lambda: Capabilities({'ada': {'fetch': allow}}), 'trace': Trace,
+                 'budget': lambda: Budget(20_000)}[later]()
+        run = Agent(model='offline', extensions=[Catalog(tools)], hooks=[*hooks, after], compact_at=None,
+                    client=ScriptedClient(chat)).run('Read it', context={'user': 'ada'})
+        traced = [(row['tools'], row['prefix_sha256']) for row in run.audit if row.get('kind') == 'request_preparation']
+        return sent, [m['content'] for m in run.messages if m['role'] == 'tool'], traced
+    sent, results, traced = run(Rebuild())
+    assert (sent, results, traced) == run()
+    assert all(names == sent[0] for names in sent) and {'find_tools', 'call_tool'} <= set(sent[0])
+    assert 'fetch' in json.loads(results[0])['activated'] and results[1] == 'page'
+    if later == 'policy':  # the policy keeps the controls and fetch, which the search finds and call_tool runs
+        assert sent[0] == ['find_tools', 'call_tool'] and FIRST in results[2]
+    if later == 'trace':  # the trace records the tools the request sends
+        assert [names for names, _ in traced] == sent
+
+
 def test_a_found_tool_whose_definition_changed_must_be_found_again():
     current = [Tool('rare', 'Rare', {}, lambda: 'old')]
     catalog = Catalog(lambda: current)

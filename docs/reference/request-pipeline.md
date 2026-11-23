@@ -60,7 +60,7 @@ Equal orders retain registration order. Override only the roles it needs:
 | --- | --- |
 | `prompt(view)` | Text to append as a named system section, or `None` |
 | `tools(view)` | Tools this extension owns |
-| `registry(tools, view)` | The registry the request runs with, given the one with every extension's tools added; return it, or one built on it that offers or resolves differently, never one that holds more. Asked again with the registry the hooks return, which may be one a hook built, as `McpServers.update()` does: return a registry you already built on as it is |
+| `registry(tools, view)` | The registry the request runs with, given the one with every extension's tools added; return it, or one built on it that offers or resolves differently, never one that holds more. Asked again with the registry each hook returns, before the next hook sees it, since a hook may build one, as `McpServers.update()` does: return a registry you already built on as it is |
 | `allowed_tools(view)` | Permitted names, or `None` for no additional restriction |
 | `transform(messages, view)` | A new list of conversation messages |
 | `check(request, view)` | `None` to send, a reason to stop, or an exception |
@@ -83,7 +83,7 @@ The order is:
 2. Gather ordered prompt sections and tools once for this logical request.
 3. Intersect every `allowed_tools` set, including after legacy hooks. A later
    contribution cannot restore a prohibited name. Each `registry()` is asked
-   again after the hooks, before this intersection.
+   again after every hook, so the next hook and this intersection see its registry.
 4. Prepare context and compact history against the selected model.
 5. Apply ordered transforms. If their growth triggers compaction, rebuild from
    the new prepared view and apply transforms again, without stacking old output.
