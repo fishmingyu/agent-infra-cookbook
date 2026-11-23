@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const read = (name) => readFileSync(new URL(`../book/learn/${name}`, import.meta.url), "utf8");
+const sheet = read("tokens.css");
+const cut = sheet.indexOf(':root[data-theme="dark"]');
+const tokens = (text) => Object.fromEntries([...text.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-f]{6})\b/gi)].map((m) => [m[1], m[2]]));
+const light = tokens(sheet.slice(0, cut));
+const dark = { ...light, ...tokens(sheet.slice(cut)) };
+
+const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+/** A colour as OKLCH: lightness 0 to 1, chroma, and hue in degrees. */
+function oklch(hex) {
+  const [r, g, b] = channels(hex).map(linear);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const bb = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return { l: 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, c: Math.hypot(a, bb), h: (Math.atan2(bb, a) * 180) / Math.PI + (bb < 0 ? 360 : 0) };
+}
+const luminance = (hex) => { const [r, g, b] = channels(hex).map(linear); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+const turn = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+
+test("a colour has one hue in both themes", () => {
+  for (const name of Object.keys(light)) {
+    const [a, b] = [oklch(light[name]), oklch(dark[name])];
+    if (a.c < 0.04 || b.c < 0.04) continue; // a neutral's hue carries no colour, and eight bits round it about
+    assert.ok(turn(a.h, b.h) <= 4, `${name}: ${a.h.toFixed(0)} in light, ${b.h.toFixed(0)} in dark`);
+  }
+});
+
+test("the strong colours share one lightness in each theme, the dark blue a step under it", () => {
+  const strong = ["held", "actor-you", "actor-tool", "actor-session", "actor-error"];
+  for (const [theme, set] of [["light", light], ["dark", dark]]) {
+    const all = (theme === "light" ? [...strong, "accent", "actor-model"] : strong).map((name) => oklch(set[name]).l);
+    assert.ok(Math.max(...all) - Math.min(...all) < 0.012, `${theme}: ${all.map((v) => v.toFixed(3))}`);
+  }
+  // Blue fills the buttons and reads brighter than the other hues at their lightness.
+  assert.equal(dark.accent, dark["actor-model"]);
+  assert.ok(oklch(dark["actor-you"]).l - oklch(dark.accent).l > 0.04);
+});
+
+test("a state is not the colour of an actor of its hue", () => {
+  for (const set of [light, dark]) {
+    assert.notEqual(set.ok, set["actor-you"]);
+    assert.notEqual(set.danger, set["actor-error"]);
+    assert.notEqual(set.warn, set["actor-tool"]);
+  }
+});
+
+test("every colour used for text passes 4.5:1 where it stands", () => {
+  const text = ["ink", "muted", "faint", "accent", "ok", "warn", "danger", "held",
+    "actor-you", "actor-model", "actor-tool", "actor-session", "actor-runtime", "actor-error"];
+  for (const [theme, set] of [["light", light], ["dark", dark]]) {
+    for (const name of text) {
+      for (const ground of ["paper", "surface", "sunken"]) {
+        assert.ok(contrast(set[name], set[ground]) >= 4.5, `${theme}: ${name} on ${ground} is ${contrast(set[name], set[ground]).toFixed(2)}`);
+      }
+    }
+    for (const [name, ground] of [["accent-ink", "accent-pale"], ["ok", "ok-pale"], ["warn", "warn-pale"], ["danger", "danger-pale"],
+      ["on-accent", "accent"], ["series-ink", "series-1"], ["series-ink", "series-2"], ["series-ink", "series-3"]]) {
+      assert.ok(contrast(set[name], set[ground]) >= 4.5, `${theme}: ${name} on ${ground} is ${contrast(set[name], set[ground]).toFixed(2)}`);
+    }
+  }
+});
+
+test("the dark theme mixes more of a part's colour into its fill and outline than the light theme", () => {
+  const scenes = read("scenes.css");
+  const at = scenes.indexOf(':root[data-theme="dark"]');
+  assert.ok(at > 0, "scenes.css has the dark theme's own mixes");
+  const mixes = (text, kind) => Object.fromEntries([...text.matchAll(new RegExp(`--fig-(you|model|tool|store)-${kind}: color-mix\\(in srgb, var\\(--[a-z-]+\\) (\\d+)%`, "g"))].map((m) => [m[1], Number(m[2])]));
+  for (const kind of ["pale", "line", "active"]) {
+    const [day, night] = [mixes(scenes.slice(0, at), kind), mixes(scenes.slice(at), kind)];
+    assert.deepEqual(Object.keys(night).sort(), ["model", "store", "tool", "you"], kind);
+    for (const part of Object.keys(night)) assert.ok(night[part] > day[part], `${part} ${kind}: ${day[part]}% in light, ${night[part]}% in dark`);
+  }
+  // A part in use reads its fill from the theme; a rule that mixed its own would be the light theme's in both.
+  for (const name of ["tools-walkthrough.css", "lead-ins.css"]) {
+    assert.ok(!/is-(active|on)[^{]*\{[^}]*color-mix\(in srgb, var\(--fig-(model|store|tool|you)\)/.test(read(name)), name);
+  }
+});
