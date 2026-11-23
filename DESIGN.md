@@ -318,8 +318,8 @@ in the configuration column. Status uses text as well as semantic colour.
   them. Requests set one under another share one scale, so the window stands at the same place in every row and a
   request too large for it runs past its end. A request is a bar 22 high with rounded ends, filling from the left a
   track of its own height; rows stand 6 apart, so three rows read as three bars. On a timeline a bar is its fill and
-  its name, the part the clock has reached a deeper fill while it runs, and a result done but not yet taken waits on
-  a thin dashed line. A section has a still figure only when
+  its name, the part the clock has reached a deeper fill while it runs (a part's fill in use, for a bar in a part's
+  colour), and a result done but not yet taken waits on a thin dashed line. A section has a still figure only when
   the figure shows something its sentence and the lesson's figure do not, and a sentence only when it says
   something the heading, the line beside it and the picture do not: two sentences at most, and often none. An
   arrow in a picture of parts carries a word or two; what travels and why is the lesson's figure's to show. A section after the figure says what the
