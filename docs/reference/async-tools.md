@@ -1,9 +1,7 @@
 # Background tool reference
 
 The [phase guide](../phase7-async-tools.md) explains execution and delivery.
-[async_tools.py](../../agent/ext/async_tools.py) owns the threaded extension;
-[async-schedule.mjs](../../book/learn/async-schedule.mjs) owns the independent
-browser timing model.
+[async_tools.py](../../agent/ext/async_tools.py) owns the threaded extension.
 
 ## API
 

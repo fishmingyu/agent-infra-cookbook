@@ -1,4 +1,4 @@
-// What the planning, program, async and sessions films teach, pinned against the runtime's contracts.
+// What the planning, program and async films teach, pinned against the runtime's contracts.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { events, films } from "../book/learn/films.mjs";
@@ -133,29 +133,4 @@ test("the async film delivers a finished result only at the next request boundar
   assert.equal(time(run.at(-1)), 14);
   assert.equal(time(plain.at(-1)), 24);
   assert.equal(run.at(-1).label, plain.at(-1).label);
-});
-
-test("the sessions film carries a conversation from run to run only with a session", () => {
-  const requests = (run) => run.filter((e) => e.label.startsWith("request #")).map((e) => e.bars.request.length);
-  const by = Object.fromEntries(["none", "stored"].map((session) => [session, events("sessions", { session }).events]));
-  // Messages in the requests of the three runs, all in one process.
-  assert.deepEqual(requests(by.none), [1, 1, 1]);
-  assert.deepEqual(requests(by.stored), [1, 3, 5]);
-  for (const [session, run] of Object.entries(by)) {
-    // Only add_items() writes to disk, and it writes at once: no step saves the session.
-    for (const [i, event] of run.entries())
-      if (i && event.bars.disk.length !== run[i - 1].bars.disk.length) assert.ok(event.label.startsWith("add_items("), event.label);
-    // The lesson says "session", saves nothing by hand and has no restart: that is the resume lesson.
-    assert.ok(run.every((e) => !/sqlite|json|save|process exits|restart/i.test(`${e.label} ${e.note}`)), session);
-  }
-  assert.ok(by.none.every((e) => e.bars.disk.length === 0));
-  assert.deepEqual(
-    by.none.filter((e) => e.actor === "model").map((e) => e.label),
-    ['"5"', '"Add 3 to what?"', '"Double what?"'],
-  );
-  assert.deepEqual(
-    by.stored.filter((e) => e.actor === "model").map((e) => e.label),
-    ['"5"', '"8"', '"16"'],
-  );
-  assert.equal(by.stored.at(-1).bars.disk.length, 6);
 });

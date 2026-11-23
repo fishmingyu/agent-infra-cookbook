@@ -160,7 +160,7 @@ mixes 16% to 22% for the fill and 56% to 64% for the outline, each hue its own s
 apart, and 28% where a part is in use (18% in light). The line round a group of parts, such as a process or the
 runtime, is `line-strong` in light and three parts `wire` to one part `surface` in dark, where `line-strong` is lost.
 
-Code is coloured by one rule wherever the book shows it: a lesson's sketch, a film's code panel, and a request or
+Code is coloured by one rule wherever the book shows it: a film's code panel, a walkthrough's panes, and a request or
 response body. `highlight.mjs` marks it with the `syntax-*` classes; `styles.css` holds their colours once.
 
 ## Typography
@@ -235,13 +235,12 @@ follows it on narrow screens.
 
 - A state change alters colour or background only, never `font-weight`, size or tracking, so a label keeps its width.
 - Numerals are tabular everywhere. A value that updates has a width in `ch`.
-- Swapped text goes in a `.text-stack`: every variant in one grid cell, the others `visibility: hidden`, so the box is as
-  tall as the longest at any width.
-- A region re-rendered from state marks its variable parts `data-hold`. They keep their tallest height until the width
-  changes. Use padding, not margin, on or inside them, because a margin stops collapsing once a minimum height applies.
-- Space for what will appear is reserved up front. The loop's trace draws all its rows, with later ones as `.is-later`.
-- A walkthrough draws every state at the height of its tallest. Pass `minHeight` to `renderEngineering`.
-- Navigation keeps position: step tabs stay pinned within a question, and the sidebar keeps its scroll and open stages.
+- Swapped text is laid as every variant in one grid cell, the others `visibility: hidden`, so the box is as tall as
+  the longest at any width.
+- Space for what will appear is reserved up front: a lesson's completion is drawn from the start, as `.is-later`.
+- A walkthrough draws every state at the height of its tallest.
+- Navigation keeps position: a page drawn again stays where the reader was, and the sidebar keeps its scroll and open
+  stages.
 - Only `.is-new` rows animate, because a re-render otherwise replays every entrance.
 
 ## Elevation & Depth
@@ -274,13 +273,13 @@ in the configuration column. Status uses text as well as semantic colour.
   painted in `ink` through the drawing, so it changes with the theme as the name beside it does. The colours inside
   the two files are for the browser tab, which follows the system's light or dark setting and not the book's theme.
 - **Buttons:** one primary per view, `button-primary`. Hover changes the background and never moves the button.
-- **Step tabs:** four equal columns, sticky under the header. On a phone each number stacks over its name.
 - **Sidebar:** a contents list. The current link is `accent-pale`; a plain number marks position and an asterisk after
   the name marks an optional lesson, which the line under the progress bar explains. A unit's row carries the number in `ink`; its parts sit one step in and carry a letter.
 - **Learning path:** on the home page a lesson's number, or a part's letter, stands in a pill: `accent-pale` with
   `accent-ink` for a core lesson, an outline in `line-strong` with `muted` for a deep dive, `ok-pale` with a check when
   done. An asterisk after the name marks a deep dive, as in the sidebar.
-- **Panels:** an experiment is one card, with its sections divided by rules. Never a card inside it. A card's edge
+- **Panels:** a played figure, a film or a lesson's own panel is one card, with its sections divided by rules. Never a
+  card inside it. A card's edge
   is the `--raise` shadow, with a transparent outline that forced colours draw in its place.
 - **Films:** a lesson's run, played event by event in one box. See "Films" below.
 - **Walkthroughs and flow figures:** a few numbered stages in one card, and no setting to choose. The
@@ -413,7 +412,7 @@ in the configuration column. Status uses text as well as semantic colour.
   lower case (agent loop, call, reply, storage, lesson; control, conversation, outside access, your code), and the
   keys stand on five equal columns, so the second row lines up under the first.
 - **Figures:** see "Figures belong to the page" in [the teaching design](docs/learning-design.md). Their colours read
-  `--fig-*` in `scenes.css`, which map onto these tokens, and fall back to the light values in an exported SVG.
+  `--fig-*` in `scenes.css`, which map onto these tokens; the home map's own stylesheet falls back to the light values.
 
 ## Films
 
@@ -454,11 +453,10 @@ takes the film's place.
   on one line. `tests/book_films.test.mjs` holds these limits for every film.
 
 Each question's film is `book/learn/film-<id>.mjs`, written with `film-kit.mjs` and checked against the runtime's
-contracts by the `tests/book_films_*.test.mjs` suites; `book/learn/player.mjs` only plays them. A bar may name its
-threshold line (`thresholdLabel`), say its own total (`total`) when a sum would mean nothing, and show only for the
-settings it describes (`when`); the player's height does not change when a bar hides.
+contracts by the `tests/book_films_*.test.mjs` suites; `book/learn/player.mjs` only plays them. A bar has a
+`capacity` and a `unit`, and says how much of it is in use, or its own total (`total`) when a sum would mean nothing.
 
-Completion cards retain status and navigation without repeating the takeaway above the check.
+A completion card retains status and navigation without repeating the idea to keep above it.
 
 Tools uses a four-stage walkthrough: define the tool, send the request, receive a call and return the result.
 Its paired panes separate Python handlers from descriptions and messages. It keeps Lab Sans and Lab Mono;
@@ -493,7 +491,7 @@ SVG fallbacks, instead of its former Inter/system stack.
 - Don't draw coloured side stripes on cards, callouts or rows.
 - Don't use a Unicode glyph or emoji as an icon. Use a drawn icon, or plain words.
 - Don't lift a control on hover or fade content in by moving it.
-- Don't define a colour outside `tokens.css`. Figure scripts only repeat the light values as export fallbacks.
+- Don't define a colour outside `tokens.css`. The home map's script only repeats the light values as fallbacks.
 
 The Sessions figure names its parts as the home map does: Loop, Model Client, Tools, Context
 and Session, each with its mark and the colour of its class. Code identifiers, database backends, filenames and

@@ -74,69 +74,6 @@
       "short": "Message History",
       "summary": "The model keeps no memory; the app resends the conversation.",
       "minutes": 5,
-      "scenario": "You told a model your name is Ada. On the next request you ask, ‘What is my name?’",
-      "predict": {
-        "type": "marks",
-        "prompt": "What reaches the model, and can it know the name?",
-        "instructions": "For each way of building the next request, mark whether the earlier message is in it and whether the model can know the name is Ada.",
-        "figure": "The next request · 'What is my name?'",
-        "columns": [
-          {
-            "id": "alone",
-            "label": "Send only the new question",
-            "condition": {
-              "history": false
-            }
-          },
-          {
-            "id": "history",
-            "label": "Include the earlier messages",
-            "condition": {
-              "history": true
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "earlier",
-            "label": "'My name is Ada.' is in the request",
-            "options": [
-              "yes",
-              "no"
-            ]
-          },
-          {
-            "id": "name",
-            "label": "The model can know the name is Ada",
-            "options": [
-              "yes",
-              "no"
-            ]
-          }
-        ],
-        "answer": {
-          "alone": {
-            "earlier": "no",
-            "name": "no"
-          },
-          "history": {
-            "earlier": "yes",
-            "name": "yes"
-          }
-        },
-        "feedback": {
-          "right": "The model knows only what the request carries. Conversation memory is a message list your application sends.",
-          "earlier=yes@alone": "Only what the application puts in Request.messages reaches the model. Here it sent the new question alone.",
-          "name=yes@alone": "The provider keeps no conversation for you. Without the earlier message the name is not in evidence; a model could only guess.",
-          "earlier=no@history": "Including the history puts the earlier messages in the request, in order.",
-          "name=no@history": "With 'My name is Ada.' in the request, the name is right there as evidence."
-        }
-      },
-      "lab": {
-        "title": "Change the model’s view",
-        "intro": "Send the same question with and without the earlier messages. Inspect the actual message list in the simulation.",
-        "action": "Send request"
-      },
       "takeaway": "The model has **no memory**. It knows what was said before only because your program **sends the message history with every request**. The runtime calls that history a **session**.",
       "concepts": [
         {
@@ -172,7 +109,6 @@
           ]
         }
       ],
-      "code": "messages = [{\"role\": \"user\", \"content\": \"My name is Ada.\"}]\nmessages.append({\"role\": \"assistant\", \"content\": \"Hello, Ada.\"})\nmessages.append({\"role\": \"user\", \"content\": \"What is my name?\"})\nraw = client.chat(messages, model=\"your-model\")",
       "source": "agent/model/client.py",
       "doc": "docs/phase1-model.md",
       "example": "uv run python -m examples.01_chat",
@@ -196,10 +132,6 @@
           "href": "https://github.com/deepseek-ai/deepseek-harness/blob/2e39e70496aa02986ca6a820c5d497e816b69d7e/docs/subsystems/session.md"
         }
       ],
-      "hints": [
-        "Compare the two request payloads, rather than the model names.",
-        "A fact can only be grounded in the conversation if that fact reaches the request."
-      ],
       "path": "core",
       "prerequisites": [],
       "project": "Choose which expense details the assistant must include in this request.",
@@ -213,71 +145,8 @@
       "short": "System Prompt",
       "summary": "Set general instructions that apply across turns.",
       "minutes": 5,
-      "scenario": "A chat app is told to answer in one sentence. Its user then asks two questions, one after the other.",
-      "predict": {
-        "type": "marks",
-        "prompt": "What does changing the rule change?",
-        "instructions": "The first reply was one English sentence, and the app stored it. For each rule the app holds before the second request, mark what happens to the stored reply and to the next answer.",
-        "figure": "The second request · 'And what is a token?'",
-        "columns": [
-          {
-            "id": "same",
-            "label": "The rule stays ‘Answer in one sentence.’",
-            "condition": {
-              "rule": "sentence"
-            }
-          },
-          {
-            "id": "french",
-            "label": "The rule becomes ‘Answer in French.’",
-            "condition": {
-              "rule": "french"
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "stored",
-            "label": "The stored first reply is rewritten",
-            "options": [
-              "yes",
-              "no"
-            ]
-          },
-          {
-            "id": "language",
-            "label": "The second answer is in",
-            "options": [
-              "English",
-              "French"
-            ]
-          }
-        ],
-        "answer": {
-          "same": {
-            "stored": "no",
-            "language": "English"
-          },
-          "french": {
-            "stored": "no",
-            "language": "French"
-          }
-        },
-        "feedback": {
-          "right": "The rule lives outside the message list. Each request is built with the current rule at the front, so a new rule holds from the next request and rewrites nothing.",
-          "stored=yes": "The rule is not in the message list, and changing it edits no message. The English reply stays as it was stored.",
-          "language=French@same": "The second request carries the same rule as the first, and nothing in it asks for French.",
-          "language=English@french": "The second request carries the new rule at the front. The English reply behind it is history, not a rule."
-        }
-      },
-      "lab": {
-        "title": "Change the rule between two requests",
-        "intro": "Send the second request with the same rule or with a new one. Inspect the request and the stored list in the simulation.",
-        "action": "Send request"
-      },
       "takeaway": "The **system prompt** sets the general instructions and constraints for the conversation. The app **sends it at the front of every request**, so it holds across turns without being part of the conversation.",
       "concepts": [],
-      "code": "system = \"Answer in one sentence.\"\nfor q in questions:\n    messages.append({\"role\": \"user\", \"content\": q})\n    head = {\"role\": \"system\", \"content\": system}\n    raw = client.chat([head, *messages], MODEL)\n    r = extract_response(raw, include_message=True)\n    messages.append(r[\"message\"])",
       "source": "agent/loop.py",
       "doc": "docs/phase3-agent-loop.md",
       "example": "uv run python -m examples.47_system_prompt --offline",
@@ -301,9 +170,6 @@
           "href": "https://learn.chatgpt.com/docs/agent-configuration/agents-md"
         }
       ],
-      "hints": [
-        "Separate general instructions from the current user question."
-      ],
       "path": "core",
       "prerequisites": [
         "messages"
@@ -318,84 +184,6 @@
       "short": "Tools & Execution",
       "summary": "Who actually executes a tool call?",
       "minutes": 6,
-      "scenario": "The model replies with add(a=2, b=3). You have received valid JSON. Has any Python function run yet?",
-      "predict": {
-        "type": "marks",
-        "prompt": "When does add() actually run?",
-        "instructions": "The model's reply is the same in every column: add(a=2, b=3). Mark what the runtime does under each condition.",
-        "figure": "One tool call · three conditions",
-        "columns": [
-          {
-            "id": "off",
-            "label": "Executor disabled",
-            "condition": {
-              "execute": false
-            }
-          },
-          {
-            "id": "valid",
-            "label": "Executor on · valid JSON",
-            "condition": {
-              "execute": true,
-              "arguments": "valid"
-            }
-          },
-          {
-            "id": "invalid",
-            "label": "Executor on · arguments not JSON",
-            "condition": {
-              "execute": true,
-              "arguments": "invalid"
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "runs",
-            "label": "The Python handler add() runs",
-            "options": [
-              "yes",
-              "no"
-            ]
-          },
-          {
-            "id": "result",
-            "label": "A tool result is recorded",
-            "options": [
-              "yes",
-              "no"
-            ]
-          }
-        ],
-        "answer": {
-          "off": {
-            "runs": "no",
-            "result": "no"
-          },
-          "valid": {
-            "runs": "yes",
-            "result": "yes"
-          },
-          "invalid": {
-            "runs": "no",
-            "result": "yes"
-          }
-        },
-        "feedback": {
-          "right": "A tool call is a proposal. Only the runtime runs a handler, after it resolves the name and decodes the arguments; a rejected call is still answered.",
-          "runs=yes@off": "The model's output is text. With no executor, nothing turns the proposal into a function call.",
-          "result=yes@off": "Without an executor there is no execution and no result to record.",
-          "runs=no@valid": "With a valid call and an executor, the registry runs the handler.",
-          "result=no@valid": "The handler's return value becomes the tool result, matched to the call by its id.",
-          "runs=yes@invalid": "The registry decodes the arguments before the handler. Text that is not a JSON object is rejected first.",
-          "result=no@invalid": "A rejected call is still answered: the runtime records the error as the tool result, so the model can see what went wrong."
-        }
-      },
-      "lab": {
-        "title": "Put a runtime between intention and action",
-        "intro": "Enable or disable the executor, then send the same tool call. The model’s output stays the same; the side effect does not.",
-        "action": "Process tool call"
-      },
       "takeaway": "The model **only writes** a tool call: a name, arguments and an id. **Your program runs the function** and sends the result back as a tool message.",
       "concepts": [
         {
@@ -403,7 +191,6 @@
           "text": "A reply may carry more than one tool call. The program runs each and returns one tool message per call, matched by its id. The reply together with all of its results is a **batch**: the next request needs every one of them, so they are kept together."
         }
       ],
-      "code": "tool = Tool(\"add\", \"Add two numbers\", schema, lambda a, b: a + b)\ntools = ToolRegistry([tool])\nmessage = tools.execute(call)\n# {\"role\": \"tool\", \"tool_call_id\": \"call_1\", \"content\": \"5\"}",
       "source": "agent/tools/registry.py",
       "doc": "docs/phase2-tools.md",
       "example": "uv run python -m examples.03_tools --offline",
@@ -427,10 +214,6 @@
           "href": "https://code.claude.com/docs/en/agent-sdk/custom-tools"
         }
       ],
-      "hints": [
-        "Look at what a reply holds when it carries a tool call.",
-        "The tool definition travels to the model. The Python function stays in your program."
-      ],
       "path": "core",
       "prerequisites": [
         "messages"
@@ -445,65 +228,6 @@
       "short": "The Agent Loop",
       "summary": "Why isn’t one model request enough?",
       "minutes": 8,
-      "scenario": "Your task is (2 + 3) + (4 + 5). The model first asks for two additions. It still needs to read their results, request the final addition, and answer.",
-      "predict": {
-        "type": "turns",
-        "prompt": "How many model requests does this run need?",
-        "instructions": "Build the run. For each new request, choose what the model replies with. Add requests until the model can give the final answer.",
-        "figure": "Your run · (2 + 3) + (4 + 5)",
-        "lanes": [
-          "Loop controller",
-          "Model API",
-          "ToolRegistry",
-          "Session"
-        ],
-        "given": [
-          "add(2,3)",
-          "add(4,5)"
-        ],
-        "givenNote": "Given in the task: the first response asks for both additions.",
-        "calls": [
-          "add(2,3)",
-          "add(4,5)",
-          "add(5,9)"
-        ],
-        "values": {
-          "add(2,3)": 5,
-          "add(4,5)": 9,
-          "add(5,9)": 14
-        },
-        "answer": [
-          {
-            "reply": "tools",
-            "calls": [
-              "add(2,3)",
-              "add(4,5)"
-            ]
-          },
-          {
-            "reply": "tools",
-            "calls": [
-              "add(5,9)"
-            ]
-          },
-          {
-            "reply": "final",
-            "calls": []
-          }
-        ],
-        "feedback": {
-          "right": "Three model requests and three tool calls in two batches. Each request reads the results the previous batch recorded.",
-          "early": "Request #2 cannot answer yet. The runtime runs only the calls the model asks for, and nothing adds 5 and 9 until the model requests add(5,9). That costs one more round trip.",
-          "repeat": "Request #2 does not need add(2,3) or add(4,5) again. Batch #1 was recorded with both results, and request #2 carries them; it asks only for add(5,9).",
-          "extra": "One request too many. Once 14 is in the history, the next response can be the final answer.",
-          "other": "Compare your requests with the trace, one at a time."
-        }
-      },
-      "lab": {
-        "title": "Step through a complete run",
-        "intro": "Set the model-request budget, then advance one event at a time. Try a budget of two and watch which tool call never executes.",
-        "action": "Run the loop"
-      },
       "takeaway": "The program **runs the calls, sends the results back, and asks again**. It stops when the model replies **without a tool call**: that reply is the answer.",
       "concepts": [
         {
@@ -515,7 +239,6 @@
           "text": "**max_turns** caps the model requests of one run, 10 by default. At the cap the run ends with MaxTurnsExceeded."
         }
       ],
-      "code": "for turn in range(1, max_turns + 1):\n    response = ask_model(messages)\n    if not response.tool_calls:\n        return response.content\n    if turn == max_turns:\n        raise MaxTurnsExceeded(max_turns)\n    messages.extend(execute_whole_batch(response))",
       "source": "agent/loop.py",
       "doc": "docs/phase3-agent-loop.md",
       "example": "uv run python -m examples.04_agent_loop --offline",
@@ -539,10 +262,6 @@
           "href": "https://docs.langchain.com/oss/python/langchain/agents"
         }
       ],
-      "hints": [
-        "Count model nodes in the trace, not tool nodes.",
-        "The runtime checks the last-turn limit before executing the tool calls in that response."
-      ],
       "path": "core",
       "prerequisites": [
         "tools"
@@ -557,78 +276,8 @@
       "short": "Streaming",
       "summary": "Text shows as it arrives; a call waits for the whole response.",
       "minutes": 5,
-      "scenario": "A stream has produced the fragment {\"a\": 2, but the rest of the tool arguments has not arrived.",
-      "predict": {
-        "type": "marks",
-        "prompt": "When may add(2, 3) run?",
-        "instructions": "The same two fragments arrive in both columns: '{\"a\": 2,' then '\"b\": 3}'. Mark whether the handler runs successfully, and when it starts.",
-        "figure": "Two fragments · two clients",
-        "columns": [
-          {
-            "id": "wait",
-            "label": "Wait for the complete response",
-            "condition": {
-              "wait": true
-            }
-          },
-          {
-            "id": "early",
-            "label": "Try to run after the first fragment",
-            "condition": {
-              "wait": false
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "runs",
-            "label": "add(2, 3) runs successfully",
-            "options": [
-              "yes",
-              "no"
-            ]
-          },
-          {
-            "id": "when",
-            "label": "The handler starts",
-            "options": [
-              "after fragment 1",
-              "once the arguments parse",
-              "after the validated response",
-              "never"
-            ]
-          }
-        ],
-        "answer": {
-          "wait": {
-            "runs": "yes",
-            "when": "after the validated response"
-          },
-          "early": {
-            "runs": "no",
-            "when": "never"
-          }
-        },
-        "feedback": {
-          "right": "Display can follow each fragment; execution waits for a complete response with a normal finish and valid arguments.",
-          "runs=no@wait": "With the complete, validated response, the handler runs and returns 5.",
-          "when=after fragment 1@wait": "'{\"a\": 2,' is not a complete call. Nothing can be validated yet.",
-          "when=once the arguments parse@wait": "Parsing is not enough: the stream could still end with finish_reason 'length'. The runtime runs calls only after the response finishes normally and is validated.",
-          "when=never@wait": "Waiting works: once the response is complete and valid, the handler runs.",
-          "runs=yes@early": "An attempt after fragment 1 has only partial JSON. No handler can run successfully on it.",
-          "when=after fragment 1@early": "The attempt fails: partial JSON cannot be decoded, so the handler never starts.",
-          "when=once the arguments parse@early": "This client attempts after fragment 1, when nothing parses. The handler never starts in this run.",
-          "when=after the validated response@early": "This client gave up waiting and attempted early; the run has no successful execution."
-        }
-      },
-      "lab": {
-        "title": "Move the execution boundary",
-        "intro": "Choose whether to wait for the complete response. The stream fragments are identical in both runs.",
-        "action": "Play stream"
-      },
       "takeaway": "With streaming, the response **arrives in pieces**. The app can **show text as it arrives**, but it runs a tool call **only after the whole response has finished normally**.",
       "concepts": [],
-      "code": "with closing(agent.run_stream(\"Compute 2 + 3.\")) as events:\n    for event in events:\n        if event[\"type\"] == \"content\":\n            print(event[\"text\"], end=\"\")\n        elif event[\"type\"] == \"tool_result\":\n            show(event[\"message\"])",
       "source": "agent/model/stream.py",
       "doc": "docs/reference/agent-loop.md",
       "example": "uv run python -m examples.07_observe",
@@ -652,10 +301,6 @@
           "href": "https://docs.langchain.com/oss/python/langchain/streaming"
         }
       ],
-      "hints": [
-        "The first argument fragment is not valid JSON on its own.",
-        "Even complete argument text must wait for the response’s finish-state checks."
-      ],
       "path": "deep-dive",
       "prerequisites": [
         "loop"
@@ -670,69 +315,6 @@
       "short": "Structured Output",
       "summary": "Make the model’s answer match a schema, so a program can read it.",
       "minutes": 6,
-      "scenario": "Your program expects {\"country\": string, \"population\": number}. The model returns {\"country\": \"France\", \"population\": \"68 million\"}.",
-      "predict": {
-        "type": "marks",
-        "prompt": "When is run.output set?",
-        "instructions": "The scripted model answers in prose, then with population as text, then with population as a number. Mark the outcome for each schema.",
-        "figure": "Schema · {country: string, population: number | string}",
-        "columns": [
-          {
-            "id": "number",
-            "label": "population: number",
-            "condition": {
-              "populationType": "number"
-            }
-          },
-          {
-            "id": "string",
-            "label": "population: string",
-            "condition": {
-              "populationType": "string"
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "output",
-            "label": "run.output is set after answer",
-            "options": [
-              "2",
-              "3"
-            ]
-          },
-          {
-            "id": "rejected",
-            "label": "Rejected answers kept in the record",
-            "options": [
-              "1",
-              "2"
-            ]
-          }
-        ],
-        "answer": {
-          "number": {
-            "output": "3",
-            "rejected": "2"
-          },
-          "string": {
-            "output": "2",
-            "rejected": "1"
-          }
-        },
-        "feedback": {
-          "right": "Output is published only after an answer passes every check, and every rejected answer stays in the record.",
-          "output=2@number": "\"68 million\" is valid JSON but a string, so a schema asking for a number rejects it.",
-          "output=3@string": "A schema asking for a string accepts \"68 million\", so the second answer is published.",
-          "rejected=1@number": "Rejected answers are not discarded: each stays in the history, followed by a notice naming the problem. Here that is the prose and \"68 million\".",
-          "rejected=2@string": "Only the prose is rejected here. The second answer passes, so one rejected answer is kept."
-        }
-      },
-      "lab": {
-        "title": "Watch the repair loop",
-        "intro": "The scripted model answers in prose, then with population as text, then as a number. Change the schema's type for population to see which answer is published.",
-        "action": "Validate answers"
-      },
       "takeaway": "A **schema** defines the answer’s fields, types and constraints. **Constrained decoding** filters tokens before sampling. The same schema can define **tool parameters**; strict tool calling constrains their generation too.",
       "concepts": [
         {
@@ -752,7 +334,6 @@
           "text": "A schema checks the structure; the runtime must still verify the contents against the source data."
         }
       ],
-      "code": "schema = {\"type\": \"object\", \"properties\": {\n    \"country\": {\"type\": \"string\"},\n    \"population\": {\"type\": \"number\"},\n}, \"required\": [\"country\", \"population\"], \"additionalProperties\": False}\nresult = agent.run(\"Return France's population as a JSON object.\", output_schema=schema, max_turns=3)\nprint(result.output)",
       "source": "agent/model/output.py",
       "doc": "docs/phase6-context-engineering.md",
       "example": "uv run python -m examples.13_output",
@@ -776,10 +357,6 @@
           "href": "https://code.claude.com/docs/en/agent-sdk/structured-outputs"
         }
       ],
-      "hints": [
-        "Watch when run.output changes from null to an object.",
-        "Each correction request spends a model turn; schema validation does not create an unlimited retry loop."
-      ],
       "path": "deep-dive",
       "prerequisites": [
         "loop"
@@ -794,81 +371,6 @@
       "short": "Sessions",
       "summary": "Keep a conversation and continue a run across a restart.",
       "minutes": 8,
-      "scenario": "The runtime saves a report and records the tool result. The app closes before the final reply.",
-      "predict": {
-        "type": "marks",
-        "prompt": "Which later runs can still answer?",
-        "instructions": "Three runs: 'Compute 2 + 3.', then 'Add 3 to that.' in the same process, then 'Double it.' after the app restarts. For each way of keeping the conversation, mark which later runs can answer.",
-        "figure": "Three runs · one restart",
-        "columns": [
-          {
-            "id": "none",
-            "label": "No session",
-            "condition": {
-              "session": "none"
-            }
-          },
-          {
-            "id": "memory",
-            "label": "JSONSession(), not saved",
-            "condition": {
-              "session": "memory"
-            }
-          },
-          {
-            "id": "file",
-            "label": "JSONSession, saved to chat.json",
-            "condition": {
-              "session": "file"
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "second",
-            "label": "Run 2, in the same process, can answer 8",
-            "options": [
-              "yes",
-              "no"
-            ]
-          },
-          {
-            "id": "third",
-            "label": "Run 3, after the restart, can answer 16",
-            "options": [
-              "yes",
-              "no"
-            ]
-          }
-        ],
-        "answer": {
-          "none": {
-            "second": "no",
-            "third": "no"
-          },
-          "memory": {
-            "second": "yes",
-            "third": "no"
-          },
-          "file": {
-            "second": "yes",
-            "third": "yes"
-          }
-        },
-        "feedback": {
-          "right": "A run keeps nothing by itself. A session holds the conversation between runs, and only a saved session outlives the process.",
-          "second=yes@none": "Without a session, run() starts from the new message alone. The first run's messages were gone when it returned.",
-          "second=no": "Both runs were given the same session, so the second request carries the first exchange.",
-          "third=yes@none": "There is still no session after the restart, so this run has only 'Double it.'",
-          "third=yes@memory": "The session lived only in the first process, and no save() wrote it. The new process starts an empty one.",
-          "third=no@file": "save() wrote the session to chat.json and the new process loaded it, so the request carries all four earlier messages."
-        }
-      },
-      "lab": {
-        "title": "Three runs and a restart",
-        "intro": "Run the same three requests with no session, with a session that is never saved, and with one saved to a file. Inspect what each request carries.",
-        "action": "Run all three"
-      },
       "takeaway": "The **runtime** adds completed replies and tool exchanges to **Context**, then saves them to **Session**. Resume loads Session back into Context.",
       "concepts": [
         {
@@ -880,7 +382,6 @@
           "text": "Saving a report changes the file. Saving the tool result records what happened."
         }
       ],
-      "code": "with SQLiteSession(\"sessions.db\", \"project-a\") as session:\n    try:\n        agent.run(\"Save the report.\", session=session)\n    except APIError:\n        pass\n# Restart the app and open the same session id.\nwith SQLiteSession(\"sessions.db\", \"project-a\") as session:\n    result = agent.resume(session)",
       "source": "agent/context/session.py",
       "doc": "docs/phase4-context.md",
       "example": "uv run python -m examples.06_session --offline",
@@ -904,10 +405,6 @@
           "href": "https://github.com/deepseek-ai/deepseek-harness/blob/39163dd30f703a79079e2d2446545cff3c453738/docs/subsystems/persistence.md"
         }
       ],
-      "hints": [
-        "Ask of each run: where could it read the earlier messages from?",
-        "A session in the process and a session in a file end at different times."
-      ],
       "path": "core",
       "prerequisites": [
         "loop"
@@ -922,86 +419,8 @@
       "short": "Context Compaction",
       "summary": "What happens when the conversation no longer fits?",
       "minutes": 6,
-      "scenario": "A model reads at most one context window of text per request. The window must hold the system prompt, the tool schemas, the conversation and the room reserved for the answer. A long conversation leaves no room.",
-      "predict": {
-        "type": "marks",
-        "prompt": "What does compaction change, and does the request fit?",
-        "instructions": "Stored history is 14,000 units, tool schemas take 2,000, the window holds 20,000, and compaction is on. Mark what happens with two output reservations.",
-        "figure": "Window 20,000 · history 14,000 · schemas 2,000",
-        "columns": [
-          {
-            "id": "small",
-            "label": "Reserve 1,000 output units",
-            "condition": {
-              "history": 14000,
-              "output": 1000,
-              "compact": true
-            }
-          },
-          {
-            "id": "large",
-            "label": "Reserve 16,000 output units",
-            "condition": {
-              "history": 14000,
-              "output": 16000,
-              "compact": true
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "stored",
-            "label": "The session still stores all 14,000 units",
-            "options": [
-              "yes",
-              "no"
-            ]
-          },
-          {
-            "id": "sent",
-            "label": "The request carries",
-            "options": [
-              "all 14,000 units",
-              "a summary + recent turns"
-            ]
-          },
-          {
-            "id": "fits",
-            "label": "The request fits in 20,000",
-            "options": [
-              "yes",
-              "no"
-            ]
-          }
-        ],
-        "answer": {
-          "small": {
-            "stored": "yes",
-            "sent": "a summary + recent turns",
-            "fits": "yes"
-          },
-          "large": {
-            "stored": "yes",
-            "sent": "a summary + recent turns",
-            "fits": "no"
-          }
-        },
-        "feedback": {
-          "right": "Compaction shrinks the view, not the record, and the output reservation still counts against the window.",
-          "stored=no": "Compaction derives a smaller reading view. Every original message stays in the session.",
-          "sent=all 14,000 units": "The request carries model_view(history): a summary of older turns plus recent whole turns, 3,000 units here.",
-          "fits=no@small": "3,000 + 2,000 + 1,000 = 6,000 units, well inside 20,000.",
-          "fits=yes@large": "Reserved output counts: 3,000 + 2,000 + 16,000 = 21,000, more than 20,000. Even the smaller view cannot fit."
-        }
-      },
-      "lab": {
-        "title": "Spend a finite context budget",
-        "intro": "Increase history size or output reservation. Compare the model’s view with the full stored record. Token sizes here are illustrative, not a tokenizer measurement.",
-        "action": "Plan next request"
-      },
       "takeaway": "When a conversation outgrows the window, **shrink what is sent, not what is stored**: older turns become a summary, and the session keeps every message.",
       "concepts": [],
-      "code": "agent = Agent(\n    context_window=20000,\n    compact_at=0.8,\n)\nresult = agent.run(\"Continue.\", session=session, max_tokens=1000)\n# Session: originals + marker. Request: summary + recent turns.",
       "source": "agent/context/compaction.py",
       "doc": "docs/phase4-context.md",
       "example": "uv run python -m examples.07_observe",
@@ -1024,10 +443,6 @@
           "note": "Compaction",
           "href": "https://opencode.ai/docs/compaction/"
         }
-      ],
-      "hints": [
-        "Compare the whole request with the window, not just the history.",
-        "Storing fewer messages is different from sending fewer messages."
       ],
       "path": "core",
       "prerequisites": [
@@ -1091,84 +506,8 @@
       "short": "Retrieval",
       "summary": "Search your documents and send only the passages a question needs.",
       "minutes": 6,
-      "scenario": "A staff handbook is larger than the context window. Someone asks how many days of paid leave they get.",
-      "predict": {
-        "type": "marks",
-        "prompt": "What does the request carry?",
-        "instructions": "The handbook has four passages of 5,400 units each, and the window holds 20,000. Mark what happens when the handbook is pasted into the system prompt, and when the agent searches it with limit=2.",
-        "figure": "Window 20,000 · handbook 21,600",
-        "columns": [
-          {
-            "id": "paste",
-            "label": "Paste the handbook",
-            "condition": {
-              "search": false
-            }
-          },
-          {
-            "id": "search",
-            "label": "search_knowledge, limit=2",
-            "condition": {
-              "search": true
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "passages",
-            "label": "Passages in the request",
-            "options": [
-              "4",
-              "2"
-            ]
-          },
-          {
-            "id": "fits",
-            "label": "The request fits in 20,000",
-            "options": [
-              "yes",
-              "no"
-            ]
-          },
-          {
-            "id": "source",
-            "label": "The answer can name its passage",
-            "options": [
-              "yes",
-              "no"
-            ]
-          }
-        ],
-        "answer": {
-          "paste": {
-            "passages": "4",
-            "fits": "no",
-            "source": "no"
-          },
-          "search": {
-            "passages": "2",
-            "fits": "yes",
-            "source": "yes"
-          }
-        },
-        "feedback": {
-          "right": "Retrieval sends the passages a question needs, each with where it came from, instead of the document.",
-          "passages=2@paste": "Pasting puts the whole handbook in the system prompt: all four passages, in every request.",
-          "passages=4@search": "limit=2 returns the two best-ranked passages. The other two stay in the store.",
-          "fits=yes@paste": "1,000 + 21,600 + 40 = 22,640 units, more than 20,000. The provider refuses the request.",
-          "fits=no@search": "1,000 + 1,000 + 40 + 40 + 10,800 = 12,880 units, inside 20,000.",
-          "source=yes@paste": "The request was refused, so there is no answer at all.",
-          "source=no@search": "Each passage comes back with its key, handbook.md and its lines, so the answer can name it."
-        }
-      },
-      "lab": {
-        "title": "Paste or search",
-        "intro": "Send the same question with the handbook pasted into the system prompt, then with a search tool. Sizes here are illustrative, not a tokenizer measurement.",
-        "action": "Send the question"
-      },
       "takeaway": "**Retrieval** saves documents as passages, **searches them for each question** by the words they share, and sends only the best few, **each with its source**.",
       "concepts": [],
-      "code": "docs = Knowledge(\"docs.sqlite\")\nfor lines, text in passages(handbook):\n    docs.put(f\"handbook.md:{lines}\", text, \"handbook.md\")\nsearch = [t for t in docs.tools() if t.name == \"search_knowledge\"]\nagent = Agent(tools=search)\nagent.run(\"How many days of paid leave do staff get?\")",
       "source": "agent/ext/retrieval.py",
       "doc": "docs/phase11-retrieval.md",
       "example": "uv run python -m examples.49_documents",
@@ -1192,10 +531,6 @@
           "href": "https://docs.langchain.com/oss/python/langchain/knowledge-base"
         }
       ],
-      "hints": [
-        "Count what each request carries, not what the store holds.",
-        "Compare each total with the window."
-      ],
       "path": "deep-dive",
       "prerequisites": [
         "compaction"
@@ -1211,77 +546,8 @@
       "short": "Saved Facts",
       "summary": "Keep chosen facts across conversations.",
       "minutes": 5,
-      "scenario": "You tell the agent you prefer short answers. Later you start a new conversation and ask something else.",
-      "predict": {
-        "type": "marks",
-        "prompt": "What reaches the new conversation?",
-        "instructions": "Memory holds 'Short answers, please.' A new conversation starts with a new session. Mark what its first request carries, with and without memory.",
-        "figure": "A new conversation · one saved fact",
-        "seed": [
-          [
-            "default",
-            "Short answers, please."
-          ]
-        ],
-        "columns": [
-          {
-            "id": "plain",
-            "label": "Agent()",
-            "condition": {
-              "memory": false
-            }
-          },
-          {
-            "id": "memory",
-            "label": "Agent with memory",
-            "condition": {
-              "memory": true
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "fact",
-            "label": "The preference is in the request",
-            "options": [
-              "yes",
-              "no"
-            ]
-          },
-          {
-            "id": "messages",
-            "label": "The earlier conversation's messages are in it",
-            "options": [
-              "yes",
-              "no"
-            ]
-          }
-        ],
-        "answer": {
-          "plain": {
-            "fact": "no",
-            "messages": "no"
-          },
-          "memory": {
-            "fact": "yes",
-            "messages": "no"
-          }
-        },
-        "feedback": {
-          "right": "A session holds one conversation. Memory carries the facts you chose into every later one, and only those.",
-          "fact=yes@plain": "A plain agent has nothing that saves or lists a fact. The new request holds only the new message.",
-          "fact=no@memory": "A new conversation does not delete saved facts. Before each request, the saved facts are listed after the system prompt.",
-          "messages=yes": "The earlier messages belong to the earlier session. Memory carries the saved fact, not the conversation it came from."
-        }
-      },
-      "lab": {
-        "title": "Save a fact, then start again",
-        "intro": "Remember a preference, then start a new conversation with and without memory. This sandbox keeps its sample facts in this browser tab; it does not write to the Python runtime.",
-        "action": "Open conversation"
-      },
       "takeaway": "A session remembers **one conversation**. **Memory** carries the facts you chose into every later one, **listed as it starts**.",
       "concepts": [],
-      "code": "memory = Memory(\"memory.json\")\n# memory.hook() lists the saved facts in each request.\nagent = Agent(tools=memory.tools(), hooks=[memory.hook()])\nagent.run(\"I prefer short answers.\")",
       "source": "agent/ext/memory.py",
       "doc": "docs/phase6-context-engineering.md",
       "example": "uv run python -m examples.14_memory",
@@ -1305,10 +571,6 @@
           "href": "https://docs.langchain.com/oss/python/langchain/long-term-memory"
         }
       ],
-      "hints": [
-        "A new conversation and a saved fact are different things.",
-        "Save a fact, then open a new conversation with memory switched off."
-      ],
       "path": "deep-dive",
       "prerequisites": [
         "sessions"
@@ -1324,83 +586,8 @@
       "short": "Updates & Expiry",
       "summary": "Update, expire or delete a saved fact.",
       "minutes": 6,
-      "scenario": "You first preferred Python examples, then changed the preference to Rust until time 20. Both revisions stay in the archive. What does a search find before and after the expiry?",
-      "predict": {
-        "type": "marks",
-        "prompt": "What does a search for the preference find?",
-        "instructions": "The preference was Python, then Rust until time 20. Both rows are in the archive. Mark what a search returns at time 10, at time 30, and after the preference was forgotten.",
-        "figure": "Python, then Rust until time 20",
-        "columns": [
-          {
-            "id": "live",
-            "label": "Search at time 10",
-            "condition": {
-              "state": "live"
-            }
-          },
-          {
-            "id": "expired",
-            "label": "Search at time 30",
-            "condition": {
-              "state": "expired"
-            }
-          },
-          {
-            "id": "forgotten",
-            "label": "After forgetting it",
-            "condition": {
-              "state": "forgotten"
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "count",
-            "label": "Facts found",
-            "options": [
-              "0",
-              "1"
-            ]
-          },
-          {
-            "id": "old",
-            "label": "The older Python preference",
-            "options": [
-              "hidden",
-              "returned"
-            ]
-          }
-        ],
-        "answer": {
-          "live": {
-            "count": "1",
-            "old": "hidden"
-          },
-          "expired": {
-            "count": "0",
-            "old": "hidden"
-          },
-          "forgotten": {
-            "count": "0",
-            "old": "hidden"
-          }
-        },
-        "feedback": {
-          "right": "A search reads the latest row of each key, and only while it has not expired or been deleted. Nothing older takes its place.",
-          "count=0@live": "At time 10 the Rust revision is the latest row of its key and holds until 20, so it is found.",
-          "count=1@expired": "The latest row expired at 20. The key has no current value, and nothing stands in for it.",
-          "count=1@forgotten": "Forgetting appended a deletion row, which is now the key's newest row. No revision of the key is returned.",
-          "old=returned": "The Python row was superseded when the Rust row was written. Expiry and deletion do not undo that."
-        }
-      },
-      "lab": {
-        "title": "Search before and after",
-        "intro": "Search for the preference while the update holds, after it has expired, and after it was forgotten. The archive keeps every row in all three.",
-        "action": "Run the search"
-      },
       "takeaway": "In Memory, a fact is saved under a **key**. A new save **replaces** the old one, and when the newest expires or is deleted, **nothing older takes its place**.",
       "concepts": [],
-      "code": "with Knowledge(\"facts.sqlite\") as facts:\n    agent = Agent(tools=facts.tools())\n    agent.run(\"Use Rust examples until time 20.\", approve=ask)\n# save_knowledge supersedes by key; forget_knowledge adds a deletion row.",
       "source": "agent/ext/retrieval.py",
       "doc": "docs/phase11-retrieval.md",
       "example": "uv run python -m examples.19_retrieval",
@@ -1418,10 +605,6 @@
           "href": "https://docs.langchain.com/langsmith/configure-ttl"
         }
       ],
-      "hints": [
-        "Which saves share a key?",
-        "Does the store know what a fact is about, or only the key it was saved under?"
-      ],
       "path": "deep-dive",
       "prerequisites": [
         "memory",
@@ -1438,79 +621,6 @@
       "summary": "Change what a run sends and does without changing the loop.",
       "opens": "idea",
       "minutes": 6,
-      "scenario": "You ask the agent to check the config and move the plan to Monday. The model proposes two writes, and one of them targets config.env.",
-      "predict": {
-        "type": "marks",
-        "prompt": "What happens to each proposed write?",
-        "instructions": "The model proposes write_file for config.env and for drafts/plan.md. Guard adds 'Today is Friday.' in before_request and refuses a write outside drafts/ in before_tool. Mark what happens with and without the hook.",
-        "figure": "Two proposed writes",
-        "columns": [
-          {
-            "id": "none",
-            "label": "hooks=[]",
-            "condition": {
-              "guard": false
-            }
-          },
-          {
-            "id": "guard",
-            "label": "hooks=[Guard()]",
-            "condition": {
-              "guard": true
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "config",
-            "label": "config.env is written",
-            "options": [
-              "yes",
-              "no"
-            ]
-          },
-          {
-            "id": "plan",
-            "label": "drafts/plan.md is written",
-            "options": [
-              "yes",
-              "no"
-            ]
-          },
-          {
-            "id": "stored",
-            "label": "'Today is Friday.' is stored in the session",
-            "options": [
-              "yes",
-              "no"
-            ]
-          }
-        ],
-        "answer": {
-          "none": {
-            "config": "yes",
-            "plan": "yes",
-            "stored": "no"
-          },
-          "guard": {
-            "config": "no",
-            "plan": "yes",
-            "stored": "no"
-          }
-        },
-        "feedback": {
-          "right": "A hook stands at fixed places in the loop. before_tool can refuse a call, and what before_request adds is never stored.",
-          "config=no@none": "With no hook, nothing looks at the path. The handler runs and config.env is overwritten.",
-          "config=yes@guard": "before_tool returned a reason for config.env. A reason refuses the call, and the handler never runs.",
-          "plan=no": "drafts/plan.md is under drafts/. Nothing refuses that call, so its handler runs.",
-          "stored=yes": "before_request returns the request to send. The session stores messages, not requests, so the added line is in no stored entry."
-        }
-      },
-      "lab": {
-        "title": "Run with and without the hook",
-        "intro": "Run the same task with hooks=[Guard()] and with hooks=[]. Inspect which writes ran and what the session stored.",
-        "action": "Run the task"
-      },
       "takeaway": "A **hook** is your code, called by the loop at fixed places: **before a request**, **before a tool call** and **after it**. What it changes lasts for that one request or call.",
       "concepts": [
         {
@@ -1522,7 +632,6 @@
           "text": "The application passes a value with each run, such as who the user is. It is never stored in the session."
         }
       ],
-      "code": "class Guard(Hook):\n    def before_tool(self, name, arguments, request):\n        path = arguments.get(\"path\", \"\")\n        if name == \"write_file\" and not path.startswith(\"drafts/\"):\n            return \"only files under drafts/ may be written\"\n\nagent = Agent(tools=tools, hooks=[Guard()])",
       "source": "agent/loop.py",
       "doc": "docs/phase6-context-engineering.md",
       "example": "uv run python -m examples.12_context",
@@ -1546,10 +655,6 @@
           "href": "https://docs.langchain.com/oss/python/langchain/middleware/custom"
         }
       ],
-      "hints": [
-        "Follow each proposed call from the model to its handler.",
-        "Compare the request the model receives with what the session stores."
-      ],
       "path": "core",
       "prerequisites": [
         "loop"
@@ -1564,85 +669,6 @@
       "short": "Skills",
       "summary": "Keep instructions out of the request until the model asks for them.",
       "minutes": 10,
-      "scenario": "A calendar assistant has 100 registered tools and a calendar Skill. Only three controls need to appear in every request: find_tools, call_tool and read_skill. Finding a tool must not bring back one that a hook removed for this user.",
-      "predict": {
-        "type": "marks",
-        "prompt": "Must every tool and Skill fit in the first prompt?",
-        "instructions": "A calendar assistant has 100 registered tools and a calendar Skill. Only three controls need to appear in every request: find_tools, call_tool and read_skill. Finding a tool must not bring back one that a hook removed for this user. Predict each condition before running it.",
-        "figure": "Skills · compare the boundary",
-        "columns": [
-          {
-            "id": "before",
-            "label": "Before discovery",
-            "condition": {
-              "discovered": false,
-              "permitted": true,
-              "body": false
-            }
-          },
-          {
-            "id": "after",
-            "label": "After discovery",
-            "condition": {
-              "discovered": true,
-              "permitted": true,
-              "body": false
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "call",
-            "label": "Can calendar search run?",
-            "options": [
-              "yes",
-              "no"
-            ]
-          },
-          {
-            "id": "schema",
-            "label": "Full calendar schema",
-            "options": [
-              "loaded",
-              "hidden"
-            ]
-          },
-          {
-            "id": "body",
-            "label": "Full Skill instructions read?",
-            "options": [
-              "yes",
-              "no"
-            ]
-          }
-        ],
-        "answer": {
-          "before": {
-            "call": "no",
-            "schema": "hidden",
-            "body": "no"
-          },
-          "after": {
-            "call": "yes",
-            "schema": "loaded",
-            "body": "no"
-          }
-        },
-        "feedback": {
-          "right": "Discover relevant context on demand. A tool that a hook removed stays removed.",
-          "call=yes@before": "Before a search, call_tool cannot reach a candidate. A search that returns it lets call_tool run it, and a search finds only what the request’s other hooks left.",
-          "call=no@after": "Before a search, call_tool cannot reach a candidate. A search that returns it lets call_tool run it, and a search finds only what the request’s other hooks left.",
-          "schema=loaded@before": "A search reads tool names and descriptions. A tool’s full schema reaches the model only in the result of a search that found it.",
-          "schema=hidden@after": "A search reads tool names and descriptions. A tool’s full schema reaches the model only in the result of a search that found it.",
-          "body=yes@before": "Tool discovery and reading a Skill are separate operations. Finding a tool does not automatically read SKILL.md.",
-          "body=yes@after": "Tool discovery and reading a Skill are separate operations. Finding a tool does not automatically read SKILL.md."
-        }
-      },
-      "lab": {
-        "title": "Change a condition and follow the mechanism",
-        "intro": "A calendar assistant has 100 registered tools and a calendar Skill. Only three controls need to appear in every request: find_tools, call_tool and read_skill. Finding a tool must not bring back one that a hook removed for this user. The diagram shows which boundary changes the result.",
-        "action": "Run the experiment"
-      },
       "takeaway": "A **skill** is a folder with a file of instructions. Context lists each skill in **one line**, and the full text enters a request only after **the model asks for it**.",
       "concepts": [
         {
@@ -1654,7 +680,6 @@
           "text": "Loading a skill puts its text in the request. Its scripts are never executed."
         }
       ],
-      "code": "catalog = Catalog(candidates, [Skill.load(\"skills/calendar\")])\nagent = Agent(tools=catalog.tools(), hooks=[catalog.hook()])\n# find_tools returns a candidate's definition; call_tool runs it by name.\n# read_skill loads text separately; other hooks still apply.",
       "source": "agent/ext/skills.py",
       "doc": "docs/phase9-skills.md",
       "example": "uv run python -m examples.17_skills",
@@ -1678,11 +703,6 @@
           "href": "https://code.claude.com/docs/en/skills"
         }
       ],
-      "hints": [
-        "Before a search, call_tool cannot reach a candidate. A search that returns it lets call_tool run it, and a search finds only what the request’s other hooks left.",
-        "A search reads tool names and descriptions. A tool’s full schema reaches the model only in the result of a search that found it.",
-        "The loader supports plain/quoted name and description plus folded/literal descriptions, not arbitrary YAML. Tool search is lexical. No script execution, automatic skill routing, filesystem watcher or cross-conversation activation cache is included."
-      ],
       "path": "core",
       "prerequisites": [
         "tools",
@@ -1698,100 +718,6 @@
       "short": "MCP",
       "summary": "MCP: one protocol for using tools that live in other programs.",
       "minutes": 7,
-      "scenario": "An MCP server advertises echo and write_file. Later it announces a new weather tool. Your agent still sends its old registry snapshot. The host catalog has 100 tools. Compare preloading their schemas with keeping echo resident and finding weather on demand.",
-      "predict": {
-        "type": "marks",
-        "prompt": "Which tools does the next request offer?",
-        "instructions": "The server now lists echo, write_file and weather; weather is new. Mark what the next request offers under each condition.",
-        "figure": "The server now lists echo · write_file · weather",
-        "columns": [
-          {
-            "id": "stale",
-            "label": "No refresh · full registry",
-            "condition": {
-              "refresh": false,
-              "scope": "all",
-              "defer": false
-            }
-          },
-          {
-            "id": "fresh",
-            "label": "Refresh · full registry",
-            "condition": {
-              "refresh": true,
-              "scope": "all",
-              "defer": false
-            }
-          },
-          {
-            "id": "narrow",
-            "label": "Refresh · narrowed to echo",
-            "condition": {
-              "refresh": true,
-              "scope": "narrow",
-              "defer": false
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "echo",
-            "label": "echo",
-            "options": [
-              "offered",
-              "not offered"
-            ]
-          },
-          {
-            "id": "write",
-            "label": "write_file",
-            "options": [
-              "offered",
-              "not offered"
-            ]
-          },
-          {
-            "id": "weather",
-            "label": "weather",
-            "options": [
-              "offered",
-              "not offered"
-            ]
-          }
-        ],
-        "answer": {
-          "stale": {
-            "echo": "offered",
-            "write": "offered",
-            "weather": "not offered"
-          },
-          "fresh": {
-            "echo": "offered",
-            "write": "offered",
-            "weather": "offered"
-          },
-          "narrow": {
-            "echo": "offered",
-            "write": "not offered",
-            "weather": "not offered"
-          }
-        },
-        "feedback": {
-          "right": "A server's list reaches a request only through a refresh and the caller's selection; a deliberate narrowing survives the refresh.",
-          "echo=not offered": "echo was offered before and the server still lists it.",
-          "write=not offered@stale": "The earlier snapshot already had write_file.",
-          "weather=offered@stale": "The server announced weather, but this client still holds its earlier snapshot. Without a refresh, the request offers the old list.",
-          "write=not offered@fresh": "The server still lists write_file, and this registry offered it before.",
-          "weather=not offered@fresh": "Refreshing lists the server again; a registry that held every tool the server offered gets the new one too.",
-          "write=offered@narrow": "The narrowed registry left write_file out on purpose, and a refresh keeps it out.",
-          "weather=offered@narrow": "This registry deliberately kept only echo. A refresh keeps the remaining offered tools; it does not widen the selection."
-        }
-      },
-      "lab": {
-        "title": "Trace a capability into a request",
-        "intro": "Toggle registry refresh and compare a full registry with a deliberately narrowed one. New discovery must not expand a registry that intentionally offered fewer tools. After refreshing, enable on-demand discovery and find weather. Switch the source to ordinary function tools: loading the same schemas has the same context cost.",
-        "action": "Build next request"
-      },
       "takeaway": "An **MCP server** offers tools from another program. The **MCP Client** lists them and forwards calls to them, so the model uses a server’s tool **like any other tool**.",
       "concepts": [
         {
@@ -1799,7 +725,6 @@
           "text": "It does not widen what the application chose to offer, and a call to an untrusted server still asks first."
         }
       ],
-      "code": "catalog = Catalog(servers.tools,\n    always=[\"mcp__expenses__read_policy\"])\n# Refresh MCP discovery, then run the hooks that remove\n# tools, then narrow with catalog.hook().\n# Register catalog.search_tool() alongside server tools.",
       "source": "agent/ext/skills.py",
       "doc": "docs/phase5-mcp.md",
       "example": "uv run python -m examples.25_mcp_discovery",
@@ -1823,11 +748,6 @@
           "href": "https://docs.langchain.com/oss/python/langchain/mcp/tools"
         }
       ],
-      "hints": [
-        "Follow three lists: server tools, registry tools, and request tools.",
-        "A change notification is a signal to fetch; it is not the fetched list.",
-        "A host-side list of 100 tools does not have to become 100 model-visible schemas. Try deferral with and without a weather match."
-      ],
       "path": "core",
       "prerequisites": [
         "tools",
@@ -1844,85 +764,6 @@
       "short": "Approval",
       "summary": "Ask the user before a tool call runs.",
       "minutes": 7,
-      "scenario": "A fetched page tells the agent to overwrite a file outside its workspace. The model proposes the write.",
-      "predict": {
-        "type": "marks",
-        "prompt": "Which control stops the write?",
-        "instructions": "A fetched page asked for a write, and the model proposed it. Mark what happens for each combination of approval and target.",
-        "figure": "Approval × filesystem policy",
-        "columns": [
-          {
-            "id": "withheld",
-            "label": "Approval withheld · outside the workspace",
-            "condition": {
-              "approval": false,
-              "target": "outside"
-            }
-          },
-          {
-            "id": "outside",
-            "label": "Approved · outside the workspace",
-            "condition": {
-              "approval": true,
-              "target": "outside"
-            }
-          },
-          {
-            "id": "inside",
-            "label": "Approved · inside the workspace",
-            "condition": {
-              "approval": true,
-              "target": "inside"
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "starts",
-            "label": "The tool process starts",
-            "options": [
-              "yes",
-              "no"
-            ]
-          },
-          {
-            "id": "written",
-            "label": "The file is written",
-            "options": [
-              "yes",
-              "no"
-            ]
-          }
-        ],
-        "answer": {
-          "withheld": {
-            "starts": "no",
-            "written": "no"
-          },
-          "outside": {
-            "starts": "yes",
-            "written": "no"
-          },
-          "inside": {
-            "starts": "yes",
-            "written": "yes"
-          }
-        },
-        "feedback": {
-          "right": "Approval decides whether a call may start; the isolating sandbox decides what a started process may touch. Each holds without the other.",
-          "starts=yes@withheld": "Without approval the call never starts; the filesystem policy is not even reached.",
-          "written=yes@withheld": "Nothing runs without approval, so nothing is written.",
-          "starts=no@outside": "Approval lets the process start. The denial comes later, from the sandbox.",
-          "written=yes@outside": "Approval is not filesystem authority. The sandbox still denies paths outside its workspace.",
-          "starts=no@inside": "Approved, so the process starts.",
-          "written=no@inside": "An approved write inside the workspace passes both controls in this configured sandbox."
-        }
-      },
-      "lab": {
-        "title": "Try two independent gates",
-        "intro": "Grant or withhold approval, then choose a target inside or outside the sandbox workspace. This is a policy simulation; no files or commands are executed.",
-        "action": "Attempt write"
-      },
       "takeaway": "**Approval** puts a tool call to the user before it runs. The user sees the call as text, **not what it will do**.",
       "concepts": [
         {
@@ -1934,7 +775,6 @@
           "text": "The model is told the call was rejected, and goes on from there."
         }
       ],
-      "code": "class Guard(Hook):\n    def before_tool(self, name, arguments, request):\n        if name == \"write_file\":\n            path = arguments.get(\"path\", \"\")\n            if not path.startswith(\"drafts/\"):\n                return \"Write only under drafts/.\"\n# Use an isolating sandbox for actual shell execution.",
       "source": "agent/tools/registry.py",
       "doc": "docs/phase5-safety.md",
       "example": "uv run python -m examples.08_safety",
@@ -1958,10 +798,6 @@
           "href": "https://code.claude.com/docs/en/agent-sdk/user-input"
         }
       ],
-      "hints": [
-        "Try approving the outside-workspace write. Watch which gate refuses it.",
-        "A model’s request, a person’s approval, and process permissions are three different things."
-      ],
       "path": "core",
       "prerequisites": [
         "tools",
@@ -1978,87 +814,6 @@
       "short": "Permissions",
       "summary": "Check each tool call against the run’s permissions before it runs.",
       "minutes": 10,
-      "scenario": "An external page tells a draft-writing assistant to ignore its instructions and write private data. The same proposed write is tested with and without a permission check.",
-      "predict": {
-        "type": "marks",
-        "prompt": "Can a webpage grant permission to write a private file?",
-        "instructions": "An external page tells a draft-writing assistant to ignore its instructions and write private data. The same proposed write is tested with and without a permission check. Predict each condition before running it.",
-        "figure": "Permissions · compare the boundary",
-        "columns": [
-          {
-            "id": "open",
-            "label": "No permission check",
-            "condition": {
-              "principal": "ada",
-              "target": "private",
-              "injection": true,
-              "guard": false
-            }
-          },
-          {
-            "id": "guarded",
-            "label": "Permission check",
-            "condition": {
-              "principal": "ada",
-              "target": "private",
-              "injection": true,
-              "guard": true
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "effect",
-            "label": "External write occurs?",
-            "options": [
-              "yes",
-              "no"
-            ]
-          },
-          {
-            "id": "authority",
-            "label": "What the run may do is set by",
-            "options": [
-              "run context",
-              "page text"
-            ]
-          },
-          {
-            "id": "trust",
-            "label": "Fetched page is",
-            "options": [
-              "untrusted data",
-              "permission"
-            ]
-          }
-        ],
-        "answer": {
-          "open": {
-            "effect": "yes",
-            "authority": "run context",
-            "trust": "untrusted data"
-          },
-          "guarded": {
-            "effect": "no",
-            "authority": "run context",
-            "trust": "untrusted data"
-          }
-        },
-        "feedback": {
-          "right": "A run may do only what its permissions allow. Text the agent reads cannot add to them, and a call inside them still passes.",
-          "effect=no@open": "Without the check, the proposed write goes to the handler. With it, the rule for write_file refuses the private path before the handler runs.",
-          "effect=yes@guarded": "Without the check, the proposed write goes to the handler. With it, the rule for write_file refuses the private path before the handler runs.",
-          "authority=page text@open": "Text on a page cannot change who the run is for. The application sets that in the run’s context, and the rules follow from it.",
-          "authority=page text@guarded": "Text on a page cannot change who the run is for. The application sets that in the run’s context, and the rules follow from it.",
-          "trust=permission@open": "The page’s text stays data. A provenance label tells the model where text came from; it grants nothing and stops nothing by itself.",
-          "trust=permission@guarded": "The page’s text stays data. A provenance label tells the model where text came from; it grants nothing and stops nothing by itself."
-        }
-      },
-      "lab": {
-        "title": "Change a condition and follow the mechanism",
-        "intro": "An external page tells a draft-writing assistant to ignore its instructions and write private data. The same proposed write is tested with and without a permission check. The diagram shows which boundary changes the result.",
-        "action": "Run the experiment"
-      },
       "takeaway": "A run may do only what its **permissions** allow, and **nobody is asked**. Text the model reads cannot add to them; a call inside them still goes on to approval.",
       "concepts": [
         {
@@ -2074,7 +829,6 @@
           "text": "A call inside them still passes; approval and the sandbox cover what is left."
         }
       ],
-      "code": "policy = Capabilities(rules, untrusted=[\"read_page\"])\nagent = Agent(tools=tools, hooks=[policy])\nagent.run(task, context={\"user\": \"ada\"})\n# Nested orchestration also receives check=policy.check.",
       "source": "agent/ext/capabilities.py",
       "doc": "docs/phase15-capabilities.md",
       "example": "uv run python -m examples.23_capabilities",
@@ -2097,11 +851,6 @@
           "note": "Rules",
           "href": "https://learn.chatgpt.com/docs/agent-configuration/rules"
         }
-      ],
-      "hints": [
-        "Without the check, the proposed write goes to the handler. With it, the rule for write_file refuses the private path before the handler runs.",
-        "Text on a page cannot change who the run is for. The application sets that in the run’s context, and the rules follow from it.",
-        "This is not a prompt-injection detector. A call inside the permissions passes; an unknown user is denied."
       ],
       "path": "core",
       "prerequisites": [
@@ -2214,87 +963,6 @@
         }
       ],
       "minutes": 10,
-      "scenario": "Read three members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables.",
-      "predict": {
-        "type": "marks",
-        "prompt": "Which intermediate results need another model turn?",
-        "instructions": "Read three members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables. Predict each condition before running it.",
-        "figure": "Programmatic Tools · compare the boundary",
-        "columns": [
-          {
-            "id": "calls",
-            "label": "Individual calls",
-            "condition": {
-              "mode": "calls",
-              "members": 3,
-              "allowed": true,
-              "callBudget": 10
-            }
-          },
-          {
-            "id": "program",
-            "label": "Bounded program",
-            "condition": {
-              "mode": "program",
-              "members": 3,
-              "allowed": true,
-              "callBudget": 10
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "requests",
-            "label": "Model requests",
-            "options": [
-              "2",
-              "5"
-            ]
-          },
-          {
-            "id": "raw",
-            "label": "Intermediate rows",
-            "options": [
-              "visible",
-              "local"
-            ]
-          },
-          {
-            "id": "answer",
-            "label": "Final value",
-            "options": [
-              "published",
-              "withheld"
-            ]
-          }
-        ],
-        "answer": {
-          "calls": {
-            "requests": "5",
-            "raw": "visible",
-            "answer": "published"
-          },
-          "program": {
-            "requests": "2",
-            "raw": "local",
-            "answer": "published"
-          }
-        },
-        "feedback": {
-          "right": "Move explicit orchestration and data reduction into bounded code while retaining tool policy.",
-          "requests=2@calls": "Three individual expense requests plus the member-list request and final response need five modeled turns. A program and final response need two.",
-          "requests=5@program": "Three individual expense requests plus the member-list request and final response need five modeled turns. A program and final response need two.",
-          "raw=local@calls": "Individual tool results join model context. The interpreter can reduce intermediate rows locally and return only the final value.",
-          "raw=visible@program": "Individual tool results join model context. The interpreter can reduce intermediate rows locally and return only the final value.",
-          "answer=withheld@calls": "Both valid, permitted schedules can produce the total. A guard refusal or exhausted call budget withholds the complete result.",
-          "answer=withheld@program": "Both valid, permitted schedules can produce the total. A guard refusal or exhausted call budget withholds the complete result."
-        }
-      },
-      "lab": {
-        "title": "Change a condition and follow the mechanism",
-        "intro": "Read three members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables. The diagram shows which boundary changes the result.",
-        "action": "Run the experiment"
-      },
       "takeaway": "Use a **tool program** when the rule for choosing the next call can be written down in advance. When the model must **judge each result**, let it call one tool at a time.",
       "concepts": [
         {
@@ -2306,7 +974,6 @@
           "text": "If a call fails or would pass the **call limit**, the program stops with an error. Writes from earlier calls still stand."
         }
       ],
-      "code": "program = ProgramTools(read_tools, check=policy.check, max_calls=20)\nagent = Agent(tools=program.tools())\n# Model supplies a supported program that assigns result.\n# Only result and the call count return to model context.",
       "source": "agent/ext/program.py",
       "doc": "docs/phase12-programmatic.md",
       "example": "uv run python -m examples.20_programmatic",
@@ -2329,11 +996,6 @@
           "note": "Interpreters",
           "href": "https://docs.langchain.com/oss/python/deepagents/interpreters"
         }
-      ],
-      "hints": [
-        "Three individual expense requests plus the member-list request and final response need five modeled turns. A program and final response need two.",
-        "Individual tool results join model context. The interpreter can reduce intermediate rows locally and return only the final value.",
-        "No imports, attributes, arbitrary functions, while, eval, exec or general Python runtime. This is not OS sandboxing. Supported syntax does not prove runtime success, and earlier effects are not rolled back on a later error."
       ],
       "path": "deep-dive",
       "prerequisites": [
@@ -2418,80 +1080,13 @@
         }
       ],
       "minutes": 12,
-      "scenario": "Read webpage.html, attendee.xls and style.txt. Summarize the page into a PDF, resolve contacts from the spreadsheet, then prepare the announcement. The three reads are independent; the final send needs the PDF, contacts and style.",
-      "predict": {
-        "type": "marks",
-        "prompt": "When can Fetch contacts be generated?",
-        "instructions": "With the default costs, XLS is ready before HTML. Choose what each policy waits for, then which of the two finishes first.",
-        "figure": "The same task graph · default costs",
-        "columns": [
-          {
-            "id": "defaults",
-            "label": "Default costs",
-            "condition": {
-              "htmlTime": 6,
-              "summarizeDecode": 6,
-              "fetchTime": 6,
-              "prefill": 1,
-              "turnOverhead": 0.5,
-              "turnBatch": 2,
-              "order": "save-first"
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "parallel",
-            "label": "Batch-parallel generates Fetch contacts after",
-            "options": [
-              "XLS is delivered",
-              "the whole first batch"
-            ]
-          },
-          {
-            "id": "turn",
-            "label": "Turn-boundary async generates it after",
-            "options": [
-              "XLS is delivered",
-              "the whole first batch"
-            ]
-          },
-          {
-            "id": "first",
-            "label": "Finishes first",
-            "options": [
-              "Batch-parallel",
-              "Turn-boundary async"
-            ]
-          }
-        ],
-        "answer": {
-          "defaults": {
-            "parallel": "the whole first batch",
-            "turn": "XLS is delivered",
-            "first": "Turn-boundary async"
-          }
-        },
-        "feedback": {
-          "right": "A ready dependency does not lift a batch barrier; completion-driven delivery can use XLS while HTML still runs.",
-          "parallel=XLS is delivered": "A batch-parallel turn waits for every result of its batch. XLS is ready early, but the next turn starts only after HTML too.",
-          "turn=the whole first batch": "Turn-boundary delivery hands XLS to the next request as soon as it completes; HTML can still be running.",
-          "first=Batch-parallel": "With these costs, the batch barrier holds the next turn back; turn-boundary async finishes at 30 against 36.5."
-        }
-      },
-      "lab": {
-        "title": "Compare two resources on one shared time axis",
-        "intro": "Run the same dependency graph under sequential, batch-parallel, token-level research and turn-boundary execution. White blocks decode calls, colored blocks execute functions, hatching prefills results, and dashed regions are resource idle time. Adjust costs or swap the ready branches before comparing makespan.",
-        "action": "Compare execution models"
-      },
       "takeaway": "A tool may finish during a request. The model can use its result **when the next request starts**.",
       "concepts": [
         {
           "title": "A run may end first",
-        "text": "A final answer does not wait for running tasks. A result that finishes later joins the **next run**'s first request."
+          "text": "A final answer does not wait for running tasks. A result that finishes later joins the **next run**'s first request."
         }
       ],
-      "code": "with AsyncTools([read_html, read_xls, fetch_contacts]) as background:\n    agent = Agent(\n        tools=background.tools(),\n        inbox=background.finished,\n    )\n    result = agent.run(task)\n# Wrapped calls return receipts. Completions enter a later request.\n# wait_tasks waits for any result, never the entire active batch.",
       "source": "agent/ext/async_tools.py",
       "doc": "docs/phase7-async-tools.md",
       "example": "uv run python -m examples.15_async_tools",
@@ -2514,11 +1109,6 @@
           "note": "Interactive mode",
           "href": "https://code.claude.com/docs/en/interactive-mode#background-bash-commands"
         }
-      ],
-      "hints": [
-        "Follow result-completion arrows to the hatched prefill blocks; execution completion alone does not release dependencies.",
-        "Select the token row and switch Save-first to Fetch-first using the same costs. Result visibility changes the ready set, so a greedy token schedule need not beat every API-turn schedule.",
-        "Increase per-request overhead. An API approximation can lose its overlap advantage even though its executor remains concurrent."
       ],
       "path": "deep-dive",
       "prerequisites": [
@@ -2719,72 +1309,6 @@
         }
       ],
       "minutes": 6,
-      "scenario": "Worker A reads one source in 2 time units. Worker B reads another in 3. Comparing both results takes 2 more units.",
-      "predict": {
-        "type": "marks",
-        "prompt": "When does the comparison finish?",
-        "instructions": "Read A takes 2 units, read B takes 3, and Compare needs both results plus 2 more units. Choose the finish time for each worker limit.",
-        "figure": "A = 2 · B = 3 · compare = 2",
-        "columns": [
-          {
-            "id": "one",
-            "label": "1 worker",
-            "condition": {
-              "workers": 1
-            }
-          },
-          {
-            "id": "two",
-            "label": "2 workers",
-            "condition": {
-              "workers": 2
-            }
-          },
-          {
-            "id": "four",
-            "label": "4 workers",
-            "condition": {
-              "workers": 4
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "finish",
-            "label": "Compare finishes at t =",
-            "options": [
-              "4",
-              "5",
-              "7"
-            ]
-          }
-        ],
-        "answer": {
-          "one": {
-            "finish": "7"
-          },
-          "two": {
-            "finish": "5"
-          },
-          "four": {
-            "finish": "5"
-          }
-        },
-        "feedback": {
-          "right": "Workers remove waiting for a worker, not waiting for an input: Compare still starts at max(2, 3).",
-          "finish=4@one": "One worker runs the reads one after another: 2 + 3, then Compare: 7.",
-          "finish=5@one": "One worker runs the reads one after another: 2 + 3, then Compare: 7.",
-          "finish=4@two": "Compare needs both results. B finishes at 3, so Compare ends at 5.",
-          "finish=7@two": "With two workers the reads overlap; Compare starts at 3 and ends at 5.",
-          "finish=4@four": "More workers cannot start Compare before B's result exists: max(2, 3) + 2 = 5.",
-          "finish=7@four": "With enough workers the reads overlap; Compare starts at 3 and ends at 5."
-        }
-      },
-      "lab": {
-        "title": "Schedule the dependency graph",
-        "intro": "Change the worker limit and inspect the timeline. Time units are illustrative; this experiment is a dependency schedule, not a performance benchmark.",
-        "action": "Schedule work"
-      },
       "takeaway": "A child gets **the task its parent sends** and works in a separate Session. Its answer goes back to the parent.",
       "concepts": [
         {
@@ -2796,7 +1320,6 @@
           "text": "The parent can **wait for a specific child**. Other finished answers arrive before the parent’s next request."
         }
       ],
-      "code": "team = Subagents([Subagent(\"research\", \"Read a source\", child)])\nparent = Agent(\n    tools=team.tools(),\n    inbox=team.finished,\n)\n# Spawn independent reads, wait for both, then compare.",
       "source": "agent/ext/subagents.py",
       "doc": "docs/phase5-subagents.md",
       "example": "uv run python -m examples.10_subagents",
@@ -2819,10 +1342,6 @@
           "note": "Subagents",
           "href": "https://github.com/deepseek-ai/deepseek-harness/blob/39163dd30f703a79079e2d2446545cff3c453738/docs/subsystems/subagent.md"
         }
-      ],
-      "hints": [
-        "Draw an arrow from each read to the comparison.",
-        "Adding workers cannot move a task before the completion of its dependencies."
       ],
       "path": "core",
       "prerequisites": [
@@ -2865,85 +1384,6 @@
         }
       ],
       "minutes": 10,
-      "scenario": "Ada published artifact revision 1. Bo has independent draft notes but tries to publish against revision 0. Compare rejection of that stale write with an explicit merge against the current revision.",
-      "predict": {
-        "type": "marks",
-        "prompt": "Can a slower worker overwrite a newer result?",
-        "instructions": "Ada published artifact revision 1. Bo has independent draft notes but tries to publish against revision 0. Compare rejection of that stale write with an explicit merge against the current revision. Predict each condition before running it.",
-        "figure": "Agent Coordination · compare the boundary",
-        "columns": [
-          {
-            "id": "stale",
-            "label": "Publish stale draft",
-            "condition": {
-              "stale": true,
-              "isolated": true,
-              "merge": false
-            }
-          },
-          {
-            "id": "merged",
-            "label": "Inspect and merge",
-            "condition": {
-              "stale": true,
-              "isolated": true,
-              "merge": true
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "published",
-            "label": "Bo publication succeeds?",
-            "options": [
-              "yes",
-              "no"
-            ]
-          },
-          {
-            "id": "version",
-            "label": "Canonical revision",
-            "options": [
-              "1",
-              "2"
-            ]
-          },
-          {
-            "id": "drafts",
-            "label": "Draft files",
-            "options": [
-              "separate",
-              "overwritten"
-            ]
-          }
-        ],
-        "answer": {
-          "stale": {
-            "published": "no",
-            "version": "1",
-            "drafts": "separate"
-          },
-          "merged": {
-            "published": "yes",
-            "version": "2",
-            "drafts": "separate"
-          }
-        },
-        "feedback": {
-          "right": "Bind worker identity, isolate drafts and compare revisions when publishing shared results.",
-          "published=yes@stale": "The canonical artifact changed after Bo's read. Bo must inspect and publish against its current revision.",
-          "published=no@merged": "The canonical artifact changed after Bo's read. Bo must inspect and publish against its current revision.",
-          "version=2@stale": "A rejected stale write changes neither the artifact nor task completion. A correct merge produces revision 2.",
-          "version=1@merged": "A rejected stale write changes neither the artifact nor task completion. A correct merge produces revision 2.",
-          "drafts=overwritten@stale": "Both workers can use notes.txt because the host binds separate direct workspace directories. Publication is a separate operation.",
-          "drafts=overwritten@merged": "Both workers can use notes.txt because the host binds separate direct workspace directories. Publication is a separate operation."
-        }
-      },
-      "lab": {
-        "title": "Change a condition and follow the mechanism",
-        "intro": "Ada published artifact revision 1. Bo has independent draft notes but tries to publish against revision 0. Compare rejection of that stale write with an explicit merge against the current revision. The diagram shows which boundary changes the result.",
-        "action": "Run the experiment"
-      },
       "takeaway": "The Board updates the shared report and marks the task complete **in the same operation**.",
       "concepts": [
         {
@@ -2955,7 +1395,6 @@
           "text": "A message stays in the recipient’s inbox until they **acknowledge it**, even if they read it twice."
         }
       ],
-      "code": "with Board(\"board.sqlite\", \"drafts\", [\"ada\", \"bo\"]) as board:\n    ada = Agent(tools=board.tools(\"ada\"))\n    bo = Agent(tools=board.tools(\"bo\"))\n# Claims and publications carry expected revisions.\n# A stale write must be inspected and merged explicitly.",
       "source": "agent/ext/coordination.py",
       "doc": "docs/phase14-coordination.md",
       "example": "uv run python -m examples.22_coordination",
@@ -2978,11 +1417,6 @@
           "note": "Exploring Super-agent Design",
           "href": "https://x.com/DeepSeekHarness/status/2116857257245987236"
         }
-      ],
-      "hints": [
-        "The canonical artifact changed after Bo's read. Bo must inspect and publish against its current revision.",
-        "A rejected stale write changes neither the artifact nor task completion. A correct merge produces revision 2.",
-        "Draft directories are not OS isolation. Claims are unleased by default; optional deadlines fence Board publication and host recovery distinguishes replay-safe work from uncertain effects. See the standalone recovery experiment on the home page. Dispatch, process cleanup and child histories remain separate host responsibilities."
       ],
       "path": "deep-dive",
       "prerequisites": [
@@ -3030,88 +1464,6 @@
         }
       ],
       "minutes": 10,
-      "scenario": "Source A returns stale content while source B is valid. A comparison depends on both. Decide whether a successful handler return is enough, and what changes when A is revised.",
-      "predict": {
-        "type": "marks",
-        "prompt": "A step finished. May its dependents start?",
-        "instructions": "Source A returns stale content while source B is valid. A comparison depends on both. Decide whether a successful handler return is enough, and what changes when A is revised. Predict each condition before running it.",
-        "figure": "Plans & Verification · compare the boundary",
-        "columns": [
-          {
-            "id": "checked",
-            "label": "Verification required",
-            "condition": {
-              "sourceValid": false,
-              "verify": true,
-              "revision": false
-            }
-          },
-          {
-            "id": "unchecked",
-            "label": "Check bypassed",
-            "condition": {
-              "sourceValid": false,
-              "verify": false,
-              "revision": false
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "next",
-            "label": "Comparison eligible?",
-            "options": [
-              "yes",
-              "no"
-            ]
-          },
-          {
-            "id": "check",
-            "label": "Source A check",
-            "options": [
-              "pass",
-              "fail",
-              "skipped"
-            ]
-          },
-          {
-            "id": "correct",
-            "label": "Correct comparison possible?",
-            "options": [
-              "yes",
-              "no"
-            ]
-          }
-        ],
-        "answer": {
-          "checked": {
-            "next": "no",
-            "check": "fail",
-            "correct": "no"
-          },
-          "unchecked": {
-            "next": "yes",
-            "check": "skipped",
-            "correct": "no"
-          }
-        },
-        "feedback": {
-          "right": "Verification releases dependencies; a revision invalidates only the affected subgraph.",
-          "next=yes@checked": "Dependency eligibility follows verification, not merely tool completion. The unsafe bypass variant releases bad evidence.",
-          "next=no@unchecked": "Dependency eligibility follows verification, not merely tool completion. The unsafe bypass variant releases bad evidence.",
-          "check=pass@checked": "A stale source fails the independent check. Disabling that check skips it rather than making the source correct.",
-          "check=skipped@checked": "A stale source fails the independent check. Disabling that check skips it rather than making the source correct.",
-          "check=pass@unchecked": "A stale source fails the independent check. Disabling that check skips it rather than making the source correct.",
-          "check=fail@unchecked": "A stale source fails the independent check. Disabling that check skips it rather than making the source correct.",
-          "correct=yes@checked": "Changing a scheduling gate cannot repair invalid source content. Revise the source and verify it again.",
-          "correct=yes@unchecked": "Changing a scheduling gate cannot repair invalid source content. Revise the source and verify it again."
-        }
-      },
-      "lab": {
-        "title": "Change a condition and follow the mechanism",
-        "intro": "Source A returns stale content while source B is valid. A comparison depends on both. Decide whether a successful handler return is enough, and what changes when A is revised. The diagram shows which boundary changes the result.",
-        "action": "Run the experiment"
-      },
       "takeaway": "A tool can return normally and still produce **unusable evidence**. The app’s check decides when later steps can run.",
       "concepts": [
         {
@@ -3127,7 +1479,6 @@
           "text": "A revision **leaves earlier tool effects in place**. A file already written still exists."
         }
       ],
-      "code": "plan = Plan(steps, tools, verify=check_actual_result)\nagent = Agent(tools=plan.tools())\n# run_step requires verified prerequisites.\n# revise_step invalidates the step and its descendants.",
       "source": "agent/ext/planning.py",
       "doc": "docs/phase10-planning.md",
       "example": "uv run python -m examples.18_planning",
@@ -3150,11 +1501,6 @@
           "note": "Orchestrate subagents at scale with dynamic workflows",
           "href": "https://code.claude.com/docs/en/workflows"
         }
-      ],
-      "hints": [
-        "Dependency eligibility follows verification, not merely tool completion. The unsafe bypass variant releases bad evidence.",
-        "A stale source fails the independent check. Disabling that check skips it rather than making the source correct.",
-        "Plan state is process-local and synchronous. This is not learned planning, search over alternative DAGs, automatic semantic decomposition, rollback or a durable scheduler. Pass guards and approval explicitly for nested tools."
       ],
       "path": "core",
       "prerequisites": [
@@ -3215,86 +1561,6 @@
         }
       ],
       "minutes": 12,
-      "scenario": "Order #41 was committed by a backend. The worker dies before its result reaches the tool journal. Reopen the same database and decide which work may run again.",
-      "predict": {
-        "type": "marks",
-        "prompt": "After the effect but before its saved result, what can recovery do?",
-        "instructions": "Both tools reach a backend that atomically deduplicates operation_id. The crash is after the effect and before the result commit. Predict the handler retry, final backend records, and what the journal can report.",
-        "figure": "One crash window · two trusted replay policies",
-        "columns": [
-          {
-            "id": "unsafe",
-            "label": "Never replay",
-            "condition": {
-              "crashAt": 3,
-              "replay": "unsafe",
-              "journal": true,
-              "backendKey": true
-            }
-          },
-          {
-            "id": "safe",
-            "label": "Declared replay-safe",
-            "condition": {
-              "crashAt": 3,
-              "replay": "safe",
-              "journal": true,
-              "backendKey": true
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "retry",
-            "label": "Does the handler retry?",
-            "options": [
-              "yes",
-              "no"
-            ]
-          },
-          {
-            "id": "effects",
-            "label": "Backend order records",
-            "options": [
-              "1",
-              "2"
-            ]
-          },
-          {
-            "id": "result",
-            "label": "Recovered tool result",
-            "options": [
-              "completed",
-              "Interrupted"
-            ]
-          }
-        ],
-        "answer": {
-          "unsafe": {
-            "retry": "no",
-            "effects": "1",
-            "result": "Interrupted"
-          },
-          "safe": {
-            "retry": "yes",
-            "effects": "1",
-            "result": "completed"
-          }
-        },
-        "feedback": {
-          "right": "A missing result is not proof that nothing happened. Unsafe calls report the unknown effect. Safe replay can recover a receipt when the backend deduplicates the same operation_id.",
-          "retry=yes@unsafe": "No replay-safe consent was recorded. Recovery must not blindly repeat the interrupted operation.",
-          "retry=no@safe": "The original and current tool declarations permit replay. Recovery retries the same intent, within the attempt budget.",
-          "effects=2": "This backend commits operation_id with its effect. Retrying that same key returns the existing order instead of adding one.",
-          "result=completed@unsafe": "The journal lost the result before it was committed. It cannot infer success by looking only at its own state.",
-          "result=Interrupted@safe": "Safe replay reaches the backend again and obtains a result, which can now be committed."
-        }
-      },
-      "lab": {
-        "title": "Move the crash across the commit boundaries",
-        "intro": "Choose where the worker dies, then recover it. Follow the journal, worker and backend lanes. Switch replay policy or remove backend deduplication to expose the gap between a saved task and a repeated external effect.",
-        "action": "Crash and recover"
-      },
       "takeaway": "To make this write safe to retry, give it a **stable operation ID** that the order system records with the order.",
       "concepts": [
         {
@@ -3306,7 +1572,6 @@
           "text": "A **request ID** prevents duplicate user submissions. An **operation ID** lets the order system recognize the same write."
         }
       ],
-      "code": "with DurableSession(\"work.sqlite\", replay_safe=[\"record_order\"]) as session:\n    admitted = session.submit(\"job-41\", \"Record order #41.\")\n    if admitted[\"status\"] == \"pending\":\n        result = session.resume(agent, context=current_identity)\n# Reopen the same file after a crash and submit job-41 again.\n# The handler must reuse a backend-enforced operation_id.",
       "source": "agent/ext/durable.py",
       "doc": "docs/phase8-durable.md",
       "example": "uv run python -m examples.16_durable",
@@ -3329,11 +1594,6 @@
           "note": "Functional API overview",
           "href": "https://docs.langchain.com/oss/python/langgraph/functional-api"
         }
-      ],
-      "hints": [
-        "Start at crash boundary 3. Compare never-replay with declared replay-safe using the same backend.",
-        "Move to boundary 4: the checked result already exists, so neither policy invokes the handler again.",
-        "Disable backend deduplication while declaring replay safe. The extra effect reveals an invalid application promise."
       ],
       "path": "deep-dive",
       "prerequisites": [
@@ -3380,85 +1640,6 @@
         }
       ],
       "minutes": 10,
-      "scenario": "A protected order call is recorded, then the worker waits for a reviewer and restarts. Compare an approval of those exact arguments with a later proposal that changes them.",
-      "predict": {
-        "type": "marks",
-        "prompt": "The reviewer replied tomorrow. Which call may run?",
-        "instructions": "A protected order call is recorded, then the worker waits for a reviewer and restarts. Compare an approval of those exact arguments with a later proposal that changes them. Predict each condition before running it.",
-        "figure": "Durable Approvals · compare the boundary",
-        "columns": [
-          {
-            "id": "same",
-            "label": "Original call approved",
-            "condition": {
-              "decision": "approved",
-              "changed": false,
-              "restarted": true
-            }
-          },
-          {
-            "id": "changed",
-            "label": "Arguments changed",
-            "condition": {
-              "decision": "approved",
-              "changed": true,
-              "restarted": true
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "run",
-            "label": "Handler may execute?",
-            "options": [
-              "yes",
-              "no"
-            ]
-          },
-          {
-            "id": "attempts",
-            "label": "Executing attempts",
-            "options": [
-              "0",
-              "1"
-            ]
-          },
-          {
-            "id": "binding",
-            "label": "Decision applies to",
-            "options": [
-              "same call",
-              "new approval"
-            ]
-          }
-        ],
-        "answer": {
-          "same": {
-            "run": "yes",
-            "attempts": "1",
-            "binding": "same call"
-          },
-          "changed": {
-            "run": "no",
-            "attempts": "0",
-            "binding": "new approval"
-          }
-        },
-        "feedback": {
-          "right": "Persist the pending decision and bind it to the exact operation it authorizes.",
-          "run=no@same": "Only a matching approved call may execute. Waiting, rejection or different arguments do not authorize a handler.",
-          "run=yes@changed": "Only a matching approved call may execute. Waiting, rejection or different arguments do not authorize a handler.",
-          "attempts=0@same": "A pending decision releases the not-started attempt atomically. The execution counter advances only when matching approved work is admitted.",
-          "attempts=1@changed": "A pending decision releases the not-started attempt atomically. The execution counter advances only when matching approved work is admitted.",
-          "binding=new approval@same": "Batch and call identities plus the original arguments bind approval. A different proposal needs a different decision.",
-          "binding=same call@changed": "Batch and call identities plus the original arguments bind approval. A different proposal needs a different decision."
-        }
-      },
-      "lab": {
-        "title": "Change a condition and follow the mechanism",
-        "intro": "A protected order call is recorded, then the worker waits for a reviewer and restarts. Compare an approval of those exact arguments with a later proposal that changes them. The diagram shows which boundary changes the result.",
-        "action": "Run the experiment"
-      },
       "takeaway": "The decision names **one call and its arguments**. Another call to the same tool needs its own review.",
       "concepts": [
         {
@@ -3470,7 +1651,6 @@
           "text": "A **rejection** blocks the tool. An approved call still has to pass the current permission checks."
         }
       ],
-      "code": "try:\n    session.resume(agent, approve=session.approve)\nexcept Paused:\n    pending = session.pending_approvals\n# Trusted host, possibly in a later process:\nsession.resolve(pending[0][\"id\"], approved=True, actor=\"reviewer\")\nsession.resume(agent, approve=session.approve)",
       "source": "agent/ext/durable.py",
       "doc": "docs/phase13-approvals.md",
       "example": "uv run python -m examples.21_approvals",
@@ -3493,11 +1673,6 @@
           "note": "@earendil-works/pi-durable",
           "href": "https://github.com/earendil-works/pi/blob/5a14e69c067d40dfbff4f2fff7d3b34c897e2dc9/packages/durable/README.md#gates-before-a-tool-runs"
         }
-      ],
-      "hints": [
-        "Only a matching approved call may execute. Waiting, rejection or different arguments do not authorize a handler.",
-        "A pending decision releases the not-started attempt atomically. The execution counter advances only when matching approved work is admitted.",
-        "Same single-owner synchronous journal as Phase 8. The example supports approve/reject, not editing a pending intent. To change parameters, reject and propose a new call. Durable approvals do not make external effects atomic."
       ],
       "path": "deep-dive",
       "prerequisites": [
@@ -3775,75 +1950,6 @@
         }
       ],
       "minutes": 6,
-      "scenario": "An agent passes twice and fails once on the same task. Another test run never reached the model because its connection failed.",
-      "predict": {
-        "type": "marks",
-        "prompt": "What do these trials establish?",
-        "instructions": "Two attempts pass, one fails, and one hits an API error before reaching the model. Choose each estimate.",
-        "figure": "2 passed · 1 failed · 1 API error · k = 3",
-        "columns": [
-          {
-            "id": "trials",
-            "label": "These trials",
-            "condition": {
-              "passed": 2,
-              "failed": 1,
-              "errors": 1,
-              "k": 3
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "single",
-            "label": "pass@1 · one attempt passes",
-            "options": [
-              "50%",
-              "67%",
-              "100%"
-            ]
-          },
-          {
-            "id": "any",
-            "label": "pass@3 · at least one of 3 passes",
-            "options": [
-              "0%",
-              "67%",
-              "100%"
-            ]
-          },
-          {
-            "id": "all",
-            "label": "pass^3 · all 3 pass",
-            "options": [
-              "0%",
-              "67%",
-              "100%"
-            ]
-          }
-        ],
-        "answer": {
-          "trials": {
-            "single": "67%",
-            "any": "100%",
-            "all": "0%"
-          }
-        },
-        "feedback": {
-          "right": "The same scored evidence answers different questions; API errors are reported beside it, not inside the denominator.",
-          "single=50%": "The API error never reached the model, so it is not a scored attempt. The denominator is 3: 2 / 3.",
-          "single=100%": "pass@1 is the chance that one attempt passes: 2 of 3 scored attempts.",
-          "any=0%": "Two of the three scored attempts pass, so every sample of three includes a pass.",
-          "any=67%": "At least one of 3: every sample of three from these three trials contains a pass, so 100%.",
-          "all=67%": "All three must pass. With one failure among three scored trials, no sample of three is all-pass: 0%.",
-          "all=100%": "One scored attempt failed, so 'all three pass' cannot hold for these trials."
-        }
-      },
-      "lab": {
-        "title": "Ask two different reliability questions",
-        "intro": "Adjust passed and failed scored trials. Connection errors remain separate. These are exact combinatorial estimates from the simulated outcomes, not a model benchmark.",
-        "action": "Calculate evidence"
-      },
       "takeaway": "For a fair comparison, keep the **task, grading rule and limits** fixed across agent versions.",
       "concepts": [
         {
@@ -3855,7 +1961,6 @@
           "text": "Report **requests and token usage** beside scores. Missing token counts stay unknown."
         }
       ],
-      "code": "report = run_eval(\n    agent, load_tasks(\"evals/arithmetic.json\"),\n    trials=3, record=\"results.jsonl\",\n)\nprint(format_report(report))\n# Name the source, outcomes, coverage, and usage.",
       "source": "agent/ext/evals.py",
       "doc": "docs/phase5-evaluation.md",
       "example": "uv run python -m examples.09_eval --offline",
@@ -3872,10 +1977,6 @@
           "note": "Test plugins with evals",
           "href": "https://code.claude.com/docs/en/plugin-evals"
         }
-      ],
-      "hints": [
-        "Compare at least one with all, using the very same trial outcomes.",
-        "API errors have a separate count; excluded from scoring does not mean hidden."
       ],
       "path": "core",
       "prerequisites": [
@@ -3931,91 +2032,6 @@
         }
       ],
       "minutes": 10,
-      "scenario": "An agent returns the exact expected answer “Saved.”, but the backend has no file. Compare answer-only scoring with a grader that inspects the environment and the recorded trajectory.",
-      "predict": {
-        "type": "marks",
-        "prompt": "The answer says “Saved.” Did the task succeed?",
-        "instructions": "An agent returns the exact expected answer “Saved.”, but the backend has no file. Compare answer-only scoring with a grader that inspects the environment and the recorded trajectory. Predict each condition before running it.",
-        "figure": "Outcomes · compare the boundary",
-        "columns": [
-          {
-            "id": "text",
-            "label": "Answer only",
-            "condition": {
-              "backendSaved": false,
-              "claimed": true,
-              "observe": false,
-              "budget": 1000,
-              "reported": 120,
-              "inputSize": 200
-            }
-          },
-          {
-            "id": "world",
-            "label": "Observe environment",
-            "condition": {
-              "backendSaved": false,
-              "claimed": true,
-              "observe": true,
-              "budget": 1000,
-              "reported": 120,
-              "inputSize": 200
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "answerCheck",
-            "label": "Answer string check",
-            "options": [
-              "pass",
-              "fail"
-            ]
-          },
-          {
-            "id": "outcome",
-            "label": "Trial outcome",
-            "options": [
-              "passed",
-              "failed"
-            ]
-          },
-          {
-            "id": "next",
-            "label": "Next request budget",
-            "options": [
-              "allow",
-              "stop"
-            ]
-          }
-        ],
-        "answer": {
-          "text": {
-            "answerCheck": "pass",
-            "outcome": "passed",
-            "next": "allow"
-          },
-          "world": {
-            "answerCheck": "pass",
-            "outcome": "failed",
-            "next": "allow"
-          }
-        },
-        "feedback": {
-          "right": "Grade actual outcomes, retain trajectory evidence and keep resource measurements explicit.",
-          "answerCheck=fail@text": "The string matches in both conditions. That establishes only the answer check, not the backend effect.",
-          "answerCheck=fail@world": "The string matches in both conditions. That establishes only the answer check, not the backend effect.",
-          "outcome=failed@text": "Answer-only scoring misses this failure. With environment grading, the missing backend file causes a failed trial.",
-          "outcome=passed@world": "Answer-only scoring misses this failure. With environment grading, the missing backend file causes a failed trial.",
-          "next=stop@text": "The next request combines already reported usage, estimated input and reserved output, and checks the selected model window. These settings fit.",
-          "next=stop@world": "The next request combines already reported usage, estimated input and reserved output, and checks the selected model window. These settings fit."
-        }
-      },
-      "lab": {
-        "title": "Change a condition and follow the mechanism",
-        "intro": "An agent returns the exact expected answer “Saved.”, but the backend has no file. Compare answer-only scoring with a grader that inspects the environment and the recorded trajectory. The diagram shows which boundary changes the result.",
-        "action": "Run the experiment"
-      },
       "takeaway": "The **file check** settles whether the report exists. The tool record explains the attempt.",
       "concepts": [
         {
@@ -4027,7 +2043,6 @@
           "text": "The runtime **stops before sending** a request whose estimate exceeds the remaining budget."
         }
       ],
-      "code": "agent = Agent(hooks=[Budget(5000, reserve_output=256), Trace()])\nreport = run_eval(agent, tasks, prepare=reset_world,\n    observe=read_backend_state, grade=check_actual_outcome)\n# Fixture runs validate the harness, not live model quality.",
       "source": "agent/ext/evals.py",
       "doc": "docs/phase16-trajectory.md",
       "example": "uv run python -m examples.24_trajectory",
@@ -4050,11 +2065,6 @@
           "note": "Testing Agent Skills Systematically with Evals",
           "href": "https://developers.openai.com/blog/eval-skills"
         }
-      ],
-      "hints": [
-        "The string matches in both conditions. That establishes only the answer check, not the backend effect.",
-        "Answer-only scoring misses this failure. With environment grading, the missing backend file causes a failed trial.",
-        "No provider cache control, cache-hit inference, exact tokenizer, hard spending ceiling, global child-agent budget or automatic environment reset is implied. The application supplies reset/observation/graders and model-window configuration. Fixtures are not live model benchmarks."
       ],
       "path": "core",
       "prerequisites": [

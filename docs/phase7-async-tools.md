@@ -35,16 +35,15 @@ The workload follows [AsyncLM Figure 2](https://arxiv.org/html/2412.07017v1#S1.F
 read HTML, attendee rows and style; summarize/save a PDF from HTML, resolve
 contacts from the attendee rows, then send using PDF, contacts and style.
 
-The lesson compares **four delivery rules**. Its clock follows the attendee sheet, event page and style file
-through the turn-boundary run.
+The lesson compares **three delivery rules**: one call per request, a group that waits for its slowest read, and
+reads in the background. Its clock follows the attendee sheet, event page and style file through the turn-boundary run.
 
 1. **Sequential.** Decode one call, execute it, prefill its result, then continue.
 2. **Batch-parallel.** Decode a set of independent calls in one response. Release
    them together, execute concurrently, and wait for all results before the next
    turn. A fast XLS read cannot release Fetch while HTML still holds the barrier.
 3. **Token-level async model.** Release each complete call immediately; result
-   delivery can occur at a safe boundary while other functions continue. The
-   simulator uses complete-call boundaries and does not implement a token monitor.
+   delivery can occur at a safe boundary while other functions continue.
 4. **Turn-boundary async.** Release calls after a complete API response. Continue
    independent work, then receive ready completions before a later request. There
    is no all-functions barrier, but an in-flight request cannot consume new input.
@@ -55,22 +54,6 @@ It explicitly discusses scheduling in
 execution-time-first strategy. Its
 [API variant](https://arxiv.org/html/2412.07017v1#S5.SS5) restarts a request to emulate
 an interrupt. Our extension instead lets the current response complete.
-
-Changing Save-first to Fetch-first in the [scheduling model](../book/learn/async-schedule.mjs) is a counterfactual under the
-**same synthetic costs**, not a claim that one order is always better. There
-is one sequential LLM resource and concurrent function execution. Dependents
-become ready after their inputs are delivered and prefilling completes.
-Each policy greedily chooses from its currently visible ready set; these are
-example schedules, not optimal latency bounds. Even with the same priority, a
-turn-boundary policy can see XLS before HTML and therefore choose Fetch first.
-The token row can lose to that turn row under a less favorable branch order.
-
-The simulator charges per-call generation, function execution, per-result prefill
-and a configurable per-request overhead. It assumes incremental result prefill;
-it does not simulate old-history replay, verify prefix-cache hits, count wait-call
-tokens, model hardware contention or include common initial/final text generation.
-The token model has one request startup; API protocols pay startup per modeled
-request. The executor has enough workers for this six-function workload.
 
 ## Connect background tools to an agent
 

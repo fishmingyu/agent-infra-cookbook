@@ -24,11 +24,10 @@ The course starts with **Talk to an LLM**, an introduction for composing a reque
 Clicking Send with valid input completes the introduction as soon as the request
 starts. It counts once toward the progress total; learners may still skip
 ahead without completing it. The first
-simulated lesson is Message history. Every question stays
-accessible. “Next lesson” follows the order of the course. Most simulated
-lessons end with a check: a debugging trace, a question with a few answers or, for System prompt,
-two assembled requests. A lesson without one is marked complete by the reader. None of these
-proves an implemented project or live model.
+lesson is Message history. Every question stays
+accessible. “Next lesson” follows the order of the course. The reader marks each
+lesson complete; nothing is graded, and nothing in a lesson proves an implemented
+project or live model.
 
 ## One assistant, nine stages
 
@@ -56,9 +55,9 @@ Talk to an LLM → Message History → System Prompt → Tools & Execution → T
 
 Message history and System prompt form the two parts of Messages. Their films show what the application keeps
 and what each request sends. Tools follows four stages: define the handler and schema, send the descriptions,
-receive the model's proposal, then run the scripted fixture and return its correlated result. Other simulated
-lessons open with a film: change its condition, inspect the outcome, then debug a new trace. Optional predictions
-follow the examples. Return to the deep dives when the core contracts make sense. Times are editorial estimates,
+receive the model's proposal, then run the scripted fixture and return its correlated result. Most other
+lessons open with a flow figure that plays the mechanism stage by stage. Return to the deep dives when the core
+contracts make sense. Times are editorial estimates,
 not measured completion times.
 
 ## Find the implementation

@@ -239,4 +239,4 @@ export function mountToolsWalkthrough(root) {
   paint();
   return pause;
 }
-import { emphasis } from "./predict.mjs";
+import { emphasis } from "./text.mjs";

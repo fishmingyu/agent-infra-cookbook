@@ -15,7 +15,7 @@ never grant execution.
 The Agent Lab helps Python developers build a mental model before following a
 runtime's implementation. The entry point asks what makes a model an agent and
 lets the reader advance a proposed tool call into a simulated execution. Each
-question links to its chapter and code on GitHub; neither is a prerequisite to the experiment.
+question links to its chapter and code on GitHub; neither is a prerequisite to the lesson.
 
 ## Nine stages, one report assistant
 
@@ -33,7 +33,7 @@ the design capability its reader is working toward; each question explains its
 place in that design. A stage ends with an ungraded design checkpoint. The lessons
 keep their concrete local scenarios and do not claim to execute an integrated
 report application. This thread connects concepts without replacing their
-mechanism-specific experiments or revealing prediction answers.
+mechanism-specific figures.
 
 Question numbers follow learning order. Phase labels retain implementation
 order, and the reference uses the same nine subject areas. A lesson's reference
@@ -369,8 +369,7 @@ The Branches figure has no runtime part in it. It draws the messages in
 storage as a tree and each session as an id standing at the last message it
 holds: a fork is a second id at an earlier message, with what it adds hanging
 from there, and a rewind moves an id back along its own line while the
-messages it leaves stay, fainter. Branches is the one lesson with no film,
-prediction or experiment behind it: a figure, the idea to keep and readings.
+messages it leaves stay, fainter. Its page is the figure, the idea to keep and readings.
 
 The Context compaction figure is drawn to scale. The session's messages are
 one bar and the request another, the same messages above each other, with the
@@ -486,9 +485,8 @@ Each lesson then exposes the relevant mechanism:
 - Capabilities: a trust boundary between run context and untrusted page data.
 - Trajectory: answer, trace and environment graded separately, beside a token budget gate.
 
-The discovery, planning, program, approval, coordination, capability
-and trajectory experiments expose controls for an unsafe alternative as a
-counterfactual; those controls do not disable policy in the real runtime.
+A figure that shows an unsafe alternative, as a Problem stage, shows a
+counterfactual; nothing in the book disables policy in the real runtime.
 
 Figures belong to the page: they share its background, sans-serif type and
 light or dark theme, and use one accent; the home map alone colours its parts,
@@ -502,22 +500,17 @@ cut corners for a check or policy gate, and a folded corner for a payload or
 record. A component shows its name, plus code or data only where the lesson
 needs it; monospace is reserved for code and data. Labels are plain text beside
 their line. The page heading names a figure, so the figure carries no title of
-its own; it ends with a legend of the line styles and kinds it uses, so an
-exported SVG still explains itself.
+its own; it ends with a legend of the line styles and kinds it uses.
 
 Name the information crossing each important interface. Give each figure one
 clear claim and an invariant or limitation that constrains that claim. Text in a
 component wraps rather than being cut off, and labels never sit on a component;
 the layout test checks both in every state a figure can show.
 
-The live diagram follows the experiment's observations. A loop picture must not
-reveal values from future events. The three selectable states in Understand show
-contrasting conditions; when two states share settings, the picture still
-differs, as the resume walkthrough stops before the process exits in its first
-state. Inspection buttons expose component contracts; the same
-state is available as text. On narrow screens, preserve the authored topology in
-an internally scrollable viewport. Expansion, zoom and standalone SVG export
-support closer reading without shrinking technical labels into illegibility.
+A figure shows only what has happened by its current step: a loop picture must
+not reveal values from future events. On narrow screens, preserve the authored
+topology in an internally scrollable viewport rather than shrinking technical
+labels into illegibility.
 
 The visual direction follows restrained technical explainers: the agent-pattern
 diagrams in Anthropic's
@@ -554,7 +547,7 @@ A lesson's title is its topic. The line under it is one sentence: what the part
 does, or a question about the topic itself. Neither names one example, which a
 reader could not place before the lesson and would take for the whole of it.
 
-| Lesson | What the experiment makes visible |
+| Lesson | What the lesson makes visible |
 | --- | --- |
 | Message History | Only included messages provide conversation evidence |
 | System Prompt | General instructions apply across turns; a new user question does not replace them |
@@ -591,10 +584,9 @@ reader could not place before the lesson and would take for the whole of it.
 
 ## Keep the teaching model honest
 
-The experiments are deterministic models of a few contracts, implemented in
-[labs.mjs](../book/learn/labs.mjs). They never invoke the Python runtime, a
-provider or a shell. Mark them as simulations next to the controls and describe
-their limits where a result could otherwise be mistaken for evidence:
+The figures, films and walkthroughs are scripted models of a few contracts. They
+never invoke the Python runtime, a provider or a shell. Describe their limits
+where a result could otherwise be mistaken for evidence:
 
 - A scripted answer says nothing about a live model's capabilities.
 - Context sizes and scheduling time units are illustrative; they are not token
@@ -603,33 +595,25 @@ their limits where a result could otherwise be mistaken for evidence:
   output reservation can still make the resulting request too large.
 - Persisting a tool result supports recovery; it does not guarantee exactly-once
   external effects. The model may propose a new execution after resume.
-- The durable crash model is illustrative; example 16 kills real workers to test
-  the Python journal. Turning off backend deduplication in the lab shows what an
-  invalid replay-safety promise costs.
-- The sandbox experiment depicts a configured isolating backend. It does not
+- The durable figures are illustrative; example 16 kills real workers to test
+  the Python journal.
+- The sandbox figure depicts a configured isolating backend. It does not
   describe LocalSandbox or claim to detect prompt injection.
-- Narrowing a request's tools must survive an MCP discovery refresh.
-- Schema context depends on loading policy for both ordinary functions and MCP
-  tools. The MCP lab contrasts eager and deferred loading with synthetic schema
-  counts/units. Native Anthropic inline references preserve their prefix; this
-  cookbook keeps its Chat Completions tools array fixed and measures no cache hits.
-- Memory facts in the lab stay in the tab and are separate from the runtime's
-  JSON memory store. Progress and explanation notes use browser storage.
 
-The simulation tests pin these distinctions. Question feedback should teach the
+The book's tests pin these distinctions. Question feedback should teach the
 same contract as the corresponding phase doc and linked Python implementation.
 When the runtime changes, update all three together.
 
 ## Presentation
 
-Use a readable, responsive workbench with one dominant question and one set of
-controls. Keep optional source detail beside or below the activity. Provide
+Use a readable, responsive page with one dominant question and one figure.
+Keep optional source detail below it. Provide
 keyboard-accessible choices, visible focus, dialog dismissal, a skip link,
 reduced-motion support and light/dark themes. Narrow screens use a collapsible
-path and keep the experiment in one column.
+path and keep the lesson in one column.
 
-Search locates questions by their concepts and titles. Progress and optional
-explanation notes are local to the current browser. If browser storage is
+Search locates questions by their concepts and titles. Progress is local to
+the current browser. If browser storage is
 blocked, the course still works for the current visit; no account is required.
 
 The [maintenance reference](reference/learning-book.md) describes the files,

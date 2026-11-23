@@ -1,7 +1,7 @@
 import { lessonDiagrams } from "./lesson-diagram-content.mjs";
 import { mountDiagramMotion } from "./lesson-diagram-motion.mjs";
 import { lessonDiagramScene } from "./lesson-diagram-scenes.mjs";
-import { emphasis } from "./predict.mjs";
+import { emphasis } from "./text.mjs";
 import { mountTimelineGuides, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek } from "./timeline.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g, char =>

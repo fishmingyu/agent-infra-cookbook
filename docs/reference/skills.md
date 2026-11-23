@@ -48,8 +48,4 @@ explicit resource ownership and cleanup. No generic external rollback is promise
 ## Verification
 
 See [the implementation](../../agent/ext/skills.py),
-[offline example](../../examples/17_skills.py),
-and [browser mechanism models](../../book/learn/expanded-models.mjs).
-The authored [figures](../../book/learn/expanded-figures.mjs) use the same selected
-conditions while preserving topology. Tests check source links, predictions,
-debugging feedback and geometry as well as the Python behavioral contracts.
+and the [offline example](../../examples/17_skills.py).

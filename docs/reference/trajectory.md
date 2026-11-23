@@ -66,9 +66,5 @@ explicit resource ownership and cleanup. No generic external rollback is promise
 ## Verification
 
 See the implementation in [evals.py](../../agent/ext/evals.py) and
-[observability.py](../../agent/ext/observability.py), the
-[offline example](../../examples/24_trajectory.py),
-and [browser mechanism models](../../book/learn/expanded-models.mjs).
-The authored [figures](../../book/learn/expanded-figures.mjs) use the same selected
-conditions while preserving topology. Tests check source links, predictions,
-debugging feedback and geometry as well as the Python behavioral contracts.
+[observability.py](../../agent/ext/observability.py), and the
+[offline example](../../examples/24_trajectory.py).
