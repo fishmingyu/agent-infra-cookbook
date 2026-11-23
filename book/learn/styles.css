@@ -102,8 +102,26 @@ h4 {
   color: var(--muted);
 }
 .boot-mark {
+  display: block;
   width: 48px;
   height: 48px;
+}
+/* The mark is painted in ink through its own drawing, so it follows the theme as the name beside it does. */
+.brand-mark,
+.boot-mark {
+  background: var(--ink);
+  -webkit-mask: url("mark.svg") center / contain no-repeat;
+  mask: url("mark.svg") center / contain no-repeat;
+}
+.boot-mark {
+  -webkit-mask-image: url("mark-large.svg");
+  mask-image: url("mark-large.svg");
+}
+@media (forced-colors: active) {
+  .brand-mark,
+  .boot-mark {
+    background: CanvasText;
+  }
 }
 .noscript {
   padding: 40px;

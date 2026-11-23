@@ -1,5 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-  <rect width="48" height="48" rx="14" fill="#1a4fc4"/>
-  <path d="M13 30V20c0-4 3-7 7-7s7 3 7 7v10M13 24h14M30 13h7v7M37 13l-9 9"
-    fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- The mark at 32 and under: the drawing of mark-large.svg with heavier lines. -->
+  <style>
+    path { fill: none; stroke: #12171b; stroke-linecap: round; stroke-linejoin: round; }
+    circle { fill: #12171b; }
+    @media (prefers-color-scheme: dark) { path { stroke: #e8ecf0; } circle { fill: #e8ecf0; } }
+  </style>
+  <path d="M88.11 28A44 44 0 1 1 68.6 10.12" stroke-width="5.4"/>
+  <circle cx="76.48" cy="14.86" r="3.3"/>
+  <path d="M73.99 31.62L46.06 59.55A13.5 13.5 0 1 1 46.06 40.45L73.99 68.38" stroke-width="4.2"/>
+  <circle cx="73.99" cy="31.62" r="4.5"/>
+  <circle cx="73.99" cy="68.38" r="4.5"/>
 </svg>
