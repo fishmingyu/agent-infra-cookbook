@@ -296,13 +296,13 @@ def test_output_example_sends_back_answers_until_one_matches(monkeypatch, capsys
     assert "model turns: 3" in out
 
 
-def test_memory_example_shows_a_saved_fact_in_the_next_conversation_until_it_is_forgotten(monkeypatch, capsys):
+def test_memory_example_lists_a_saved_fact_in_the_next_conversation_until_it_is_forgotten(monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["examples.14_memory"])
     runpy.run_module("examples.14_memory", run_name="__main__")
     saved, used, forgotten, after = capsys.readouterr().out.split("you: ")[1:]
-    assert saved.index("approve remember? yes") < saved.index("[1] The user prefers answers in one sentence.")
-    assert used.count("[1] The user prefers answers in one sentence.") == 1  # a new session, and the fact is there
-    assert forgotten.count("[1]") == 1  # listed until forget ran, then gone from the next request
+    assert "approve remember? yes" in saved and "listed:" not in saved  # saved now, listed from the next one
+    assert used.count("listed: '[1] The user prefers answers in one sentence.'") == 1  # a new session lists it
+    assert forgotten.count("[1]") == 2  # the list read as this conversation started stays until it ends
     assert "[1]" not in after.split("file:")[0]
     assert '"default": []' in after and '"next_id": 2' in after  # the id is not given out again
 
@@ -336,7 +336,8 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
     ('21_approvals', 'paused: pending decision; attempts=0\nanswer: Recorded order #41.\n'),
     ('22_coordination', 'canonical: source A\ntask states: completed, running\nisolated drafts: True\nmail sender: bo\n'),
     ('23_capabilities', 'files: drafts/summary.txt\ncapability decisions: True, False, True\nprovenance labeled: True\n'),
-    ('24_trajectory', 'answer: Saved.\noutcome: failed\nenvironment: False\ntrace preparations: 1\nsource: fixture save_fixture\n'),
+    ('24_trajectory', 'write: {"error": {"type": "OSError", "message": "read-only file system"}}\nanswer: Saved.\n'
+     'outcome: failed\nenvironment: False\ntrace preparations: 2\nsource: fixture save_fixture\n'),
 ])
 def test_advanced_examples_execute_real_contracts_offline(monkeypatch, capsys, module, expected):
     monkeypatch.setattr('sys.argv', [f'examples.{module}'])
