@@ -181,7 +181,8 @@ export function mountRequest(root, { onSend = () => {} } = {}) {
     $("calls-section").hidden = true; $("finish").textContent = "";
     $("http-status").textContent = "—"; $("event-count").textContent = "0"; $("events").replaceChildren();
     metrics(); status("Sending…", "loading");
-    const controls = [...$("request-form").querySelectorAll("input, textarea, select, button")];
+    // The settings hold still while a request is out; the tabs and the raw request's buttons stay usable.
+    const controls = [$("reset"), ...$("panel-settings").querySelectorAll("input, textarea, select, button")];
     controls.forEach(control => { control.disabled = true; }); $("send").disabled = true;
     timer = setInterval(() => { $("elapsed").textContent = `${((performance.now() - started) / 1000).toFixed(1)} s`; }, 100);
     try {
