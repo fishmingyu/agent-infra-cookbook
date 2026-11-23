@@ -162,6 +162,7 @@ h4 {
   font-weight: 400;
 }
 .top-actions {
+  flex: none;
   margin-left: auto;
   display: flex;
   align-items: center;
@@ -1581,9 +1582,6 @@ dialog::backdrop {
   .topbar .lesson-crumbs {
     margin-left: -16px;
   }
-  .topbar .lesson-meta::before {
-    margin-left: 4px;
-  }
   .top-actions {
     gap: 12px;
   }
@@ -2507,6 +2505,7 @@ dialog::backdrop {
 .lesson-crumbs {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
   min-width: 0;
   overflow: hidden;
@@ -2514,10 +2513,22 @@ dialog::backdrop {
   color: var(--muted);
 }
 .lesson-crumbs > [aria-current] { color: var(--ink); }
+/* The path and the page's own crumb keep their width. Where the bar is short the stage's name gives way, ending in
+   an ellipsis, with the whole name on hover. Were even that not enough, the path would be cut and not the lesson's
+   number, since the crumbs stand at the end of their box. */
+.lesson-crumbs > * { flex: none; }
+.lesson-crumbs > .lesson-stage { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.lesson-stage > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* After the breadcrumb, a short line and then the facts about the lesson, as quiet as the crumbs: that it is
-   optional, how long it takes, and that it is done. */
+   optional, how long it takes, and that it is done. Where the bar is too narrow to hold them beside the
+   breadcrumb, they stand under the title instead. */
 .topbar .lesson-meta { flex: none; flex-wrap: nowrap; white-space: nowrap; font-size: var(--text-sm); }
 .topbar .lesson-meta::before { content: ""; width: 1px; height: 16px; margin: 0 20px 0 -12px; background: var(--line-strong); }
+.lesson-title > .lesson-meta { display: none; flex-basis: 100%; margin-top: 6px; }
+@media (max-width: 1340px) {
+  .topbar .lesson-meta { display: none; }
+  .lesson-title > .lesson-meta { display: flex; }
+}
 .lesson-part { flex: none; border-radius: var(--radius); text-decoration: none; }
 .lesson-part > .sf-part { min-height: 32px; padding: 4px 12px; gap: 6px; font: 600 var(--text-sm) / 1.2 var(--sans); }
 .lesson-part:hover > .sf-part { border-color: var(--muted); }
@@ -2890,10 +2901,12 @@ details.nav-group:not([open]) {
   .lesson-meta > span:not([hidden]) + span::before {
     content: none;
   }
-  /* A phone's top bar has room for the lesson's number alone. */
-  .topbar .lesson-crumbs { margin-left: 0; }
+  /* A phone's top bar has room for the lesson's number alone, and a small phone's for the mark without the name. */
+  .topbar .lesson-crumbs { flex: none; margin-left: 0; }
   .topbar .lesson-crumbs > :not([aria-current]), .topbar .lesson-crumbs > [aria-current] > .icon { display: none; }
-  .topbar .lesson-meta { display: none; }
+}
+@media (max-width: 420px) {
+  .topbar:has(.lesson-crumbs) .brand > span { display: none; }
 }
 @media (max-width: 480px) {
   /* Four step names fit a phone only with each number stacked over its name. */

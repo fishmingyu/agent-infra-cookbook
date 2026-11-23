@@ -45,40 +45,40 @@ test("the program film keeps intermediate rows out of the model's context and st
   const program = events("program", { mode: "program" }).events;
   assert.equal(program.at(-1).counter.value, "2");
   assert.ok(program.every((e) => rows(e) === 0));
-  assert.equal(program.at(-1).bars.local.length, 5);
+  assert.equal(program.at(-1).bars.local.length, 4);
   // Every inner call runs inside the one run_program call, after the whole program was checked and the guard ran.
   const inner = program.map((e, i) => [e, i]).filter(([e]) => e.tag === "members" || e.tag === "expense");
   const checked = program.findIndex((e) => e.label.startsWith("check AST"));
   const guarded = program.findIndex((e) => e.tag === "guard");
   const second = program.findIndex((e) => e.label.startsWith("request #2"));
-  assert.equal(inner.length, 5);
+  assert.equal(inner.length, 4);
   assert.ok(inner.every(([, i]) => i > checked && i < second));
   assert.ok(inner.filter(([e]) => e.tag === "expense").every(([, i]) => i > guarded));
   // Only {result, calls} returns.
   assert.deepEqual(program.at(-1).bars.request.map((s) => s.label), ["user", "program", "result", "answer"]);
 
   const calls = events("program", { mode: "calls" }).events;
-  assert.equal(calls.at(-1).counter.value, "6");
-  assert.equal(rows(calls.at(-1)), 4);
+  assert.equal(calls.at(-1).counter.value, "5");
+  assert.equal(rows(calls.at(-1)), 3);
   assert.ok(calls.every((e) => e.bars.local.length === 0));
   // Each row is in history before the request that asks for the next one.
   for (const [i, e] of calls.entries()) {
     if (e.actor === "model" && e.label.startsWith("request #")) assert.ok(calls[i - 1].bars.request.every((s) => !s.pending));
   }
-  assert.ok(sum(calls.at(-1).bars.request) > 4 * sum(program.at(-1).bars.request));
+  assert.ok(sum(calls.at(-1).bars.request) > 3 * sum(program.at(-1).bars.request));
   assert.equal(calls.at(-1).label, program.at(-1).label);
 
   // An exhausted call budget stops the program before the call runs, with no result and no rows sent.
   const budget = events("program", { mode: "budget" }).events;
-  assert.ok(budget.some((e) => e.actor === "error" && e.label.includes("max_calls 4")));
+  assert.ok(budget.some((e) => e.actor === "error" && e.label.includes("max_calls 3")));
   assert.deepEqual(
     budget.filter((e) => e.skipped).map((e) => e.label),
-    ['expense(member="dee") · never runs', "result = total · never assigned"],
+    ['expense(member="cy") · never runs', "result = total · never assigned"],
   );
-  assert.equal(budget.filter((e) => e.tag === "expense" && !e.skipped).length, 3);
+  assert.equal(budget.filter((e) => e.tag === "expense" && !e.skipped).length, 2);
   assert.ok(budget.every((e) => rows(e) === 0));
   assert.ok(!budget.at(-1).bars.request.some((s) => s.label === "result"));
-  assert.ok(!budget.at(-1).label.includes("1,240"));
+  assert.ok(!budget.at(-1).label.includes("1,005"));
 });
 
 // Seconds on the shared axis where the model decodes while a tool runs.

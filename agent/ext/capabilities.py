@@ -75,7 +75,8 @@ class Capabilities(Hook):
         return replace(request, tools=request.tools.only(t.name for t in request.tools if t.name in names))
 
     def before_tool(self, name, arguments, request):
-        allowed = self.allowed(name, arguments, request.context)
+        # An entry point the registry keeps, such as find_tools, grants nothing; its rules are those of what it reaches.
+        allowed = name in request.tools.kept() or self.allowed(name, arguments, request.context)
         request.run.audit.append({'kind': 'capability', 'tool': name,
             'principal': self.identity(request.context), 'allowed': allowed})
         return None if allowed else 'operation exceeds the current capability'

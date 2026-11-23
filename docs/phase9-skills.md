@@ -29,7 +29,9 @@ Catalog reconstructs activation from successful discovery receipts in the curren
 
 Pass a callable such as `servers.tools` for a live cached catalog, and refresh
 its registrations before the discovery hook. `always=[qualified_name]` keeps
-common tools resident, subject to current permission. `search_tool()` exposes
+common tools resident, subject to current permission. `groups={name: line}` lists
+the groups of the other tools in the system prompt, so the model knows what to
+search for without seeing any of their definitions. `search_tool()` exposes
 only the search control for a catalog without Skills. The same function-calling
 mechanism handles local functions and MCP-adapted tools; see
 [context loading and native API differences](reference/tool-discovery.md).
@@ -40,18 +42,18 @@ The standard-library reader supports a documented subset of frontmatter and boun
 
 ### Discovery cannot grant permission
 
-A request hook only narrows the registry it receives. Removing a capability in another policy hook keeps it removed after discovery. Skill allowed-tools metadata grants no authority here.
+A request hook only narrows the registry it receives. Removing a capability in another policy hook keeps it removed after discovery. `find_tools` and `call_tool` stay in every request: they grant nothing, and what they find and reach follows the rules for those tools. Skill allowed-tools metadata grants no authority here.
 
 ## Connect it
 
 ```python
 catalog = Catalog(candidates, [Skill.load("skills/calendar")])
 agent = Agent(tools=catalog.tools(), hooks=[catalog.hook()])
-# find_tools selects a candidate for a later request.
+# find_tools returns a candidate's definition; call_tool runs it by name.
 # read_skill loads text separately; policy still applies.
 ```
 
-Catalog.tools() supplies discovery controls and configured candidates. Catalog.hook() derives activated names from successful, correlated tool results, then narrows the request registry. Skill.load(directory) reads metadata; read_skill(name, path) reads bounded UTF-8 text inside that skill root.
+Catalog.tools() supplies discovery controls and configured candidates. Catalog.hook() keeps the same tool list in every request and derives the found names from successful, correlated tool results; the model calls a found tool through `call_tool`, which runs it under its own name. Skill.load(directory) reads metadata; read_skill(name, path) reads bounded UTF-8 text inside that skill root.
 
 Read the [implementation](../agent/ext/skills.py) and
 [contract reference](reference/skills.md). The owning layer is `agent/ext/`;

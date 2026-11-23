@@ -163,23 +163,28 @@ test("the skills figure lists every skill in one line and reads one skill's text
   assert.equal(run.at(-1).caption, "The other two skills were never read.");
 });
 
-test("the tool search figure offers the search tool alone until a search finds three more", () => {
+test("the tool search figure offers the same tools throughout and calls what a search found through call_tool", () => {
   const run = frames("discovery");
   const offered = (state) => Object.entries(state.things).filter(([key, thing]) =>
-    thing.show && (key === "finder" || key.endsWith("_offered")) && thing.at[0] > 520).map(([key]) => key);
+    thing.show && (["finder", "caller"].includes(key) || key.endsWith("_offered")) && thing.at[0] > 520)
+    .map(([key]) => key).sort();
   const search = first(run, (state) => state.things.search.show);
   const found = first(run, (state) => state.things.found.show);
   const use = first(run, (state) => state.things.use.show);
-  // Before the search the request offers one tool, and the model can only search.
-  assert.deepEqual(offered(run[search]), ["finder"]);
+  // The request offers the few tools most tasks need, the search tool and call_tool, and names the groups.
+  const list = ["bash_offered", "caller", "finder"];
+  assert.deepEqual(offered(run[search]), list);
+  assert.ok(run[search].things.groups.show);
   assert.ok(search < found && found < use);
-  // The three tools the search found are offered only after its result, and the search tool stays.
-  assert.deepEqual(offered(run[found]), ["finder"]);
-  assert.deepEqual(offered(run[use]).sort(), ["calendar_cancel_offered", "calendar_create_offered", "calendar_search_offered",
-    "finder"]);
+  // What the search found is never offered: the list stays the same, and the model calls it through call_tool.
+  assert.deepEqual(offered(run[found]), list);
+  assert.deepEqual(offered(run[use]), list);
+  assert.ok(run.at(-1).things.ran.show && run[use].caption.includes("call_tool"));
   // Every held tool stays where it was: offering one copies it, and the rest were never sent.
-  for (const key of ["calendar_cancel", "mail_send", "travel_change"]) {
+  for (const key of ["calendar_cancel", "bash", "travel_change"]) {
     assert.deepEqual(run.at(-1).things[key].at, run[0].things[key].at, key);
   }
-  assert.equal(run.at(-1).caption, "The other 97 tools were never sent.");
+  assert.equal(run.at(-1).caption, "The other 96 tools were never sent.");
+  // The figure ends in the rows of its lists, so a line stands over the step's sentence.
+  assert.ok(flowMarkup("discovery").includes('class="flow-foot is-ruled"'));
 });

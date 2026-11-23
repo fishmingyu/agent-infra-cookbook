@@ -232,7 +232,10 @@ closes it. The mobile menu closes when navigating to a question.
 
 A question page is one column. Its breadcrumb stands in the top bar, over the column, and ends with the
 question's number ("Lesson 04", "Lesson 02-b"); after it the bar says when the question is an optional deep dive,
-gives the expected minutes and says when it is completed. The title's line ends with the question's part of the
+gives the expected minutes and says when it is completed. Where the bar is short, the stage's name ends in an
+ellipsis and the question's number stays whole; at 1340px and narrower the facts stand under the title instead, and
+a phone's bar holds only the number. The completion keeps its room, unseen, until the question is done, so being
+completed moves nothing. The title's line ends with the question's part of the
 runtime, and a line under it parts the heading from the lesson. A page does not list the question's prerequisites. The lesson's **teaching material** comes next.
 Lessons with resources (17–23, 28 and 29) place static evidence and demonstrations in their authored order. **Go deeper** lists their event film as the Run trace and opens it under its lists.
 It also links the **chapter, source and runnable example** alongside selected readings. The footer links the

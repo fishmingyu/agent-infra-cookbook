@@ -209,24 +209,30 @@ function navigate(id, step = 0) {
 }
 
 // Where a lesson is in the course: the path, its stage and its number. It stands in the top bar, over the page's
-// column, so it stays in view as the page scrolls.
+// column, so it stays in view as the page scrolls. Where the bar is short, the stage's name gives way.
 function crumbs(lesson) {
   const group = curriculum.groups.find((item) => item.id === lesson.group);
+  const stage = `Stage ${curriculum.groups.indexOf(group) + 1} · ${escape(group.label)}`;
   return html`<nav class="lesson-crumbs" aria-label="Breadcrumb">
-    <a href="#/">Learning path</a><span
-      >${icon("chevron")}Stage ${curriculum.groups.indexOf(group) + 1} · ${escape(group.label)}</span
+    <a href="#/">Learning path</a><span class="lesson-stage" title="${stage}"
+      >${icon("chevron")}<span>${stage}</span></span
     ><span aria-current="page">${icon("chevron")}Lesson ${lessonNumber(coursePages(), lesson)}</span>
   </nav>`;
 }
 
 // What a reader may want to know before reading on, after the breadcrumb: that the lesson is optional, how long it
-// takes, and that it is done.
+// takes, and that it is done. The bar holds them where it has room and the heading, under the title, where it has
+// not, so a page draws both. Completion is drawn from the start, unseen until the lesson is done, so being done moves
+// nothing beside it; a lesson with a check keeps room for being done on the first try.
 function facts(lesson) {
   const done = lesson.path === "introduction" ? progress.introDone : progress.completed.includes(lesson.id);
+  const firstTry = progress.firstTry[lesson.id];
   return html`<p class="lesson-meta">
     ${lesson.path === "deep-dive" ? "<span>Optional deep dive</span>" : ""}<span>${icon("clock")} ~${lesson.minutes} min</span
-    ><span class="lesson-done" ${done ? "" : "hidden"}
-      >${icon("check")} Completed${progress.firstTry[lesson.id] ? " on the first try" : ""}</span
+    ><span class="lesson-done ${done ? "" : "is-later"}"
+      >${icon("check")}<span
+        >Completed${firstTry || lesson.debug ? `<span class="${firstTry ? "" : "is-later"}"> on the first try</span>` : ""}</span
+      ></span
     >
   </p>`;
 }
@@ -508,7 +514,8 @@ function lessonPage(lesson) {
   return html`<main id="main" class="main lesson-main" tabindex="-1">
     <header class="lesson-heading">
       <div class="lesson-title"><h1>${escape(lesson.title)}</h1>
-        <p class="lesson-summary">${emphasis(lesson.summary.replace(/\.$/, ""))}</p></div>${partLink(lessonPart(lesson))}
+        <p class="lesson-summary">${emphasis(lesson.summary.replace(/\.$/, ""))}</p>${facts(lesson)}</div
+      >${partLink(lessonPart(lesson))}
     </header>
     ${hasFilm(lesson.id) || hasFlow(lesson.id)
       ? filmBody(lesson, s)
@@ -1251,12 +1258,15 @@ function render(focus = true) {
   app.innerHTML =
     header(route.id && coursePages().find((lesson) => lesson.id === route.id)) + sidebar() + (route.id === "request" ? requestMarkup : route.id ? lessonPage(lessons.find((lesson) => lesson.id === route.id)) : home());
   document.body.classList.remove("menu-open");
+  // The first lesson's page comes from its own template; its facts go under its title, as on every lesson's page.
+  if (route.id === "request")
+    document.querySelector(".rq-heading .lesson-title").insertAdjacentHTML("beforeend", facts(curriculum.introduction));
   if (route.id === "request") releaseRequest = mountRequest(document.querySelector("#main"), {
     onSend() {
       if (progress.introDone) return;
       progress.introDone = true;
       persist();
-      document.querySelector(".topbar .lesson-done").hidden = false;
+      for (const done of document.querySelectorAll(".lesson-done")) done.classList.remove("is-later");
       document.querySelector(".progress-note").hidden = storageAvailable;
       const link = document.querySelector('.lesson-link[href="#/lesson/request/0"]');
       link?.classList.add("completed");

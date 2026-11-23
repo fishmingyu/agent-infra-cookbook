@@ -46,6 +46,12 @@ retaining host-owned executor state; a subclass with special copy semantics can
 override `with_tools`. Guards, approval and normal result observation still
 apply. Rebuilding a plain registry from a custom executor's tool list would
 discard that execution boundary.
+`registry.resolve(call)` returns the call the loop runs in place of `call`: the
+call itself, unless a subclass resolves it to another with the same id, as tool
+search does for `call_tool`. It never raises; a call it cannot resolve stays as it is.
+`registry.kept()` names the entry points the registry keeps however it is narrowed, empty
+by default; tool search keeps `find_tools` and `call_tool`. They grant nothing themselves,
+so extension policy and `Capabilities` check the calls they lead to, not the entry points.
 `execute(call, approve, cancel, check=..., context=...)` asks `check(name,
 arguments)` about each call to a known tool with object arguments, before
 approval: a reason it returns answers the call with a `Refused` error. The loop
@@ -105,10 +111,16 @@ before reading its stream.
 
 ## Long-term memory
 
-`Memory.tools()` supplies `remember(text)` and `forget(id)`; its hook shows saved
-facts to later requests in the same scope. See [Phase 6](../phase6-context-engineering.md#keep-facts-between-conversations).
-The version-1 JSON file holds `scopes` and a `next_id` counter shared by the
-scopes. The counter survives deletion and reload, so a stale `forget(id)` fails
+`Memory.tools()` supplies `remember(text)` and `forget(id)`, which returns the id
+and the text it removed. Its hook, or `Memory.extension()`, lists the scope's facts
+in a user message after the system prompt, as they stood when the messages the
+model sees began; a save or `forget` in those messages shows as its tool call, so
+the list changes only with a new conversation, a compaction, or a change made
+outside the conversation. A fact forgotten in those messages is listed only for
+the scope that forgot it. See [Phase 6](../phase6-context-engineering.md#keep-facts-between-conversations).
+The version-1 JSON file holds `scopes`, a `next_id` counter shared by the
+scopes and, once a fact is forgotten, `forgotten`: the ids each scope forgot.
+The counter survives deletion and reload, so a stale `forget(id)` fails
 instead of deleting a replacement. Older files without a counter start above
 their highest saved id. A failed save changes neither facts nor the counter.
 

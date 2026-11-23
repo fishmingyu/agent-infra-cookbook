@@ -507,7 +507,9 @@ def _assemble(args: argparse.Namespace, setup: _Setup) -> Agent:
         setup.mcp = McpServers.from_file(args.mcp, elicit=_elicit, sample=_sampler(args.model), roots=roots).start()
         extensions.append(_McpTools(setup.mcp, deferred=args.mcp_tool_search))
         if args.mcp_tool_search:
-            catalog = Catalog(setup.mcp.tools, always=args.mcp_always)
+            # Each server is a group: the model is told which servers have tools to search, not the tools.
+            catalog = Catalog(setup.mcp.tools, always=args.mcp_always, groups={
+                server.name: str((server.server_info or {}).get("title") or "") for server in setup.mcp.servers})
             extensions.append(catalog)
             print(f"MCP tool schemas: on demand; {len(catalog.always)} always loaded")
         for server in setup.mcp.servers:

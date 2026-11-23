@@ -351,7 +351,8 @@ class McpServer:
         if result.get("protocolVersion") not in SUPPORTED_VERSIONS:
             raise McpError(f"MCP server {self.name} speaks protocol {result.get('protocolVersion')!r}; "
                            f"this client supports {', '.join((MODERN_VERSION, *SUPPORTED_VERSIONS))}")
-        self.protocol_version, self.server_info = result["protocolVersion"], result.get("serverInfo") or {}
+        info = result.get("serverInfo")
+        self.protocol_version, self.server_info = result["protocolVersion"], info if isinstance(info, dict) else {}
         capabilities = result.get("capabilities")
         self.capabilities = capabilities if isinstance(capabilities, dict) else {}
         self._send({"jsonrpc": "2.0", "method": "notifications/initialized"})

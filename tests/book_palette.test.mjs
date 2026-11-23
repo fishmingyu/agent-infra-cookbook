@@ -83,3 +83,27 @@ test("the dark theme mixes more of a part's colour into its fill and outline tha
     assert.ok(!/is-(active|on)[^{]*\{[^}]*color-mix\(in srgb, var\(--fig-(model|store|tool|you)\)/.test(read(name)), name);
   }
 });
+
+test("a running bar on a timeline takes its part's fill in use, which stands apart from its fill at rest", () => {
+  const diagrams = read("lesson-diagrams.css");
+  // The part of a bar the clock has reached is drawn in the running fill set beside the bar's fill at rest.
+  assert.match(diagrams, /\[data-tone="active"\] \.schedule-elapsed \{ background: var\(--bar-active\); \}/);
+  const scenes = read("scenes.css");
+  const at = scenes.indexOf(':root[data-theme="dark"]');
+  const actor = { you: "actor-you", model: "actor-model", tool: "actor-tool", store: "actor-session" };
+  const share = (text, part, kind) =>
+    Number(text.match(new RegExp(`--fig-${part}-${kind}: color-mix\\(in srgb, var\\(--[a-z-]+\\) (\\d+)%`))[1]);
+  const mix = (set, part, percent) => "#" + [0, 1, 2].map((i) => Math.round(255 * (channels(set[actor[part]])[i]
+    * percent + channels(set.surface)[i] * (100 - percent)) / 100).toString(16).padStart(2, "0")).join("");
+  const bars = [...diagrams.matchAll(/\{([^{}]*--bar-fill: var\(--fig-([a-z]+)-pale\)[^{}]*)\}/g)];
+  assert.ok(bars.length > 0, "a timeline bar takes a part's pale fill");
+  for (const [, body, part] of bars) {
+    const inUse = new RegExp(`--bar-active: var\\(--fig-${part}-active\\)`);
+    assert.match(body, inUse, `a ${part} bar runs in its fill in use`);
+    for (const [theme, set, text] of [["light", light, scenes.slice(0, at)], ["dark", dark, scenes.slice(at)]]) {
+      const [rest, running] = ["pale", "active"].map((kind) => mix(set, part, share(text, part, kind)));
+      const ratio = contrast(running, rest);
+      assert.ok(ratio >= 1.12, `${theme}: ${part} running ${running} against ${rest} at rest is ${ratio.toFixed(3)}`);
+    }
+  }
+});

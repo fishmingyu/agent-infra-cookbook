@@ -67,8 +67,9 @@ receipts. The CLI refreshes MCP discovery before narrowing model-visible
 definitions. With request hooks, automatic context control initially estimates
 schemas after selection, then retains the last selected estimate; manual
 compaction reserves the configured registry. Native Anthropic inline references
-and this adapter's changing `tools` array have different cache contracts; see
-[tool discovery and context loading](reference/tool-discovery.md).
+expand searched definitions inside the conversation; this adapter keeps its `tools`
+array fixed, returns found definitions in the search result and runs them through
+`call_tool`. See [tool discovery and context loading](reference/tool-discovery.md).
 
 ### Where checks belong
 
@@ -323,6 +324,7 @@ transaction, and neither replays a failed audit write automatically.
 | Require a person's approval | `needs_approval` on a `Tool`, and `approve=` on a run | Return `True` only for an explicit yes; anything else rejects the call |
 | Change what one request sends | A `Hook` with `before_request()`, as `Agent(hooks=...)` or a run's `hooks=` | Return a request built with `replace()`; never change the lists and dicts it holds |
 | Guard or rewrite tool calls | A `Hook` with `before_tool()` or `after_tool()` | Refuse with a reason the model can act on; keep the tool message's `tool_call_id` |
+| Run one tool through another | A registry whose `resolve(call)` returns another call with the same id, from a hook's `before_request()` or an extension's `registry()`, which is asked before the hooks and again after each one | Never raise; checks, approval, `after_tool` and the audit see the resolved call, the conversation keeps the model's; a registry that keeps an entry point names it in `kept()` |
 | Get an answer a program can read | `output_schema=` on a run, then `run.output` | Keep to the keywords the check covers; a model that cannot follow a schema needs a `response_format` of its own |
 | Keep facts between conversations | `Memory`, with `memory.tools()` in the registry and `memory.hook()` in the hooks | Give each person a `scope`; persist the id counter across deletions; ask before saves when the model reads untrusted text |
 | Tell hooks and tools whom a run is for | `context=` on a run, read as `request.context` and `run_context()` | Pass it on every run, a resumed one too; it is not stored |
@@ -335,7 +337,7 @@ transaction, and neither replays a failed audit write automatically.
 | Overlap tools with inference | `AsyncTools(tools)`, its `tools()` in the parent registry and `finished` as `Agent.inbox` | Preserve original approval and guards before dispatch; consume task receipts and completion notices separately; filter completions, respect dependencies and close the pool; no native token interruption |
 | Recover durable tools | `DurableSession.submit(request_id, prompt)`, then `resume(agent)` | Journal intent and checked results; reuse cached output, retry only replay-safe attempts; preserve input admission and whole history atomically; one owner, no external exactly-once guarantee |
 | Associate model results with an interrupted input | `ModelJournal.activate_child(...)`, then explicit `recover_child(...)` after stopping the owner | Bind actual Session, full-history point and purpose; freeze body/route/policy; retain bounded physical identities and existing observers; hold unknown work without resolving spend or tool authority |
-| Restore foreground context decisions | `ModelJournal(..., runtime_control=True)` before the first activation | Persist prefix/fallback and logical turn state; revalidate current policy, window and history; keep response, tool and accounting boundaries independent |
+| Restore foreground context decisions | `ModelJournal(..., runtime_control=True)` before the first activation | Persist prefix/fallback and logical turn state; check a prepared generation and a restored last request against current policy, and continue a frozen summary prefix as its model step recorded it; revalidate window and history; keep response, tool and accounting boundaries independent |
 | Resume a scheduled task phase | `DurableTasks`, host-installed `Workflow`, `Continue`, `Complete` and `Failed` | Persist phase state and deadline; explicit one-phase advance, bounded safe recovery and revision-fenced host reconciliation; no timer daemon |
 | Wait for owned or external task dependencies | `submit(owner=...)`, `Wait`, `wait_record`, `reconcile_dependencies`; optional `ChildTask` bridge | Immutable owner edges, exact selected outcomes, owner-aware cycle refusal, held parent results and checked cancellation joins; component recovery and paid attempts remain independent |
 | Dispatch background phases with durable capacity | `PhaseScheduler`, a fresh `open_tasks(cancel)` factory, `poll` and `wake` | Reserve before dispatch; bind the actual running claim with a task-side token; retain cold slots until explicit stopped-owner reconciliation; keep external effects and model spend independent |

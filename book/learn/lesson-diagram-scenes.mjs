@@ -1,5 +1,6 @@
+import { highlightPython } from "./highlight.mjs";
 import { mark } from "./marks.mjs";
-import { programExpenses } from "./lesson-diagram-content.mjs";
+import { programMembers } from "./lesson-diagram-content.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g, char =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -68,6 +69,45 @@ function schedule(id, spec, cell) {
   </div>`;
 }
 
+const ACTOR = { user: "you", assistant: "model", tool: "tool" };
+// The parts of a cell the frames change: an empty detail and status are hidden.
+const changing = (detail, status) => `<span class="diagram-detail">${escape(detail)}</span>
+  <span class="diagram-status"><span>${escape(status)}</span></span>`;
+const revealed = (def, state) => `data-cell="${def.id}" data-tone="${state.tone}" data-reveal aria-hidden="${state.tone === "idle"}"`;
+
+// Programmatic Tools: the same total two ways, each a Tools box over a Context box. A Context row says who wrote it;
+// a Tools item is a call and what it returned.
+function programScene(_id, spec, _cell, item) {
+  const row = key => {
+    const [def, state] = item(key);
+    return `<div class="program-row${def.prose ? " is-prose" : ""}" ${revealed(def, state)}>
+      <span class="player-chip actor-${ACTOR[def.role]}">${def.role}</span><span class="program-text">${escape(def.title)}</span>
+      ${changing(state.detail, state.status)}</div>`;
+  };
+  const called = key => {
+    const [def, state] = item(key);
+    const program = def.kind === "program" ? `<pre class="program-source"><code>${highlightPython(spec.code)}</code></pre>
+      <span class="program-inner"><span>members() · expense() × ${programMembers.length}</span> called inside the program</span>` : "";
+    return `<div class="program-call${program ? " is-program" : ""}" ${revealed(def, state)}>
+      <span class="program-text">${escape(def.title)}</span>${changing(state.detail, state.status)}${program}</div>`;
+  };
+  const count = key => {
+    const [def, state] = item(key);
+    return `<span class="program-count" data-cell="${def.id}" data-tone="${state.tone}">${changing(state.detail, state.status)}</span>`;
+  };
+  const way = (side, heading) => {
+    const ids = spec.cells.filter(c => c.id.startsWith(side + "-"));
+    return `<section class="program-way" data-way="${side}">
+      <h3>${escape(heading)}</h3>
+      <div class="program-part program-tools">${name("Tools", "tools")}<span class="program-empty">Nothing called yet</span>
+        ${ids.filter(c => c.kind === "call" || c.kind === "program").map(c => called(c.id)).join("")}</div>
+      <div class="program-part program-context"><div class="program-part-head">${name("Context", "context")}${count(side + "-requests")}</div>
+        ${ids.filter(c => c.role).map(c => row(c.id)).join("")}</div>
+    </section>`;
+  };
+  return `<div class="diagram-program">${way("l", "One Call at a Time")}${way("r", "One Program")}</div>`;
+}
+
 const scenes = {
   subagents: schedule,
   async: schedule,
@@ -78,41 +118,15 @@ const scenes = {
     </div>
     ${cell("compare", { variant: "plan-comparison" })}
   </div>`,
-  program: (_id, _spec, cell) => `<div class="diagram-program">
-    <div class="program-head"><span></span><h3>Tool Work</h3>${name("Context", "context")}</div>
-    <div class="program-route">
-      ${name("Individual Calls", "loop")}
-      <div class="program-tools program-calls">
-        ${cell("first")}${cell("rows")}
-      </div>
-      <div class="program-context">
-        ${cell("members", { variant: "context-entry" })}
-        ${cell("expenses", { variant: "context-entry" })}
-        ${cell("sum", { variant: "program-total" })}
-      </div>
-    </div>
-    <div class="program-route">
-      ${name("One Program", "tools")}
-      <div class="program-tools program-local">
-        <span class="program-ledger-label">Expense reads</span>
-        <div class="program-ledger">
-          ${programExpenses.map(({ id }) => cell(id, { variant: "program-operand", reveal: true })).join("")}
-        </div>
-        ${cell("program", { variant: "program-accumulator", reveal: true })}
-      </div>
-      <div class="program-context program-return">
-        <span class="program-await">No result returned yet</span>
-        ${cell("result", { variant: "program-total", reveal: true })}
-      </div>
-    </div>
-  </div>`,
+  program: programScene,
 };
 
 export function lessonDiagramScene(id, spec, state, stage) {
   const byId = new Map(spec.cells.map(item => [item.id, item]));
   const cell = (key, options = {}) => datum(byId.get(key), state.cells[key], options);
+  const item = key => [byId.get(key), state.cells[key]];
   return `<div class="diagram-scene" data-frame="${state.position}" data-stage="${stage}" data-settled="true">
-    ${scenes[id](id, spec, cell)}
+    ${scenes[id](id, spec, cell, item)}
     ${spec.links ? dependencyPaths(id, spec.links) : ""}
     <div class="diagram-motions" aria-hidden="true"></div>
   </div>`;

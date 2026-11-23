@@ -166,7 +166,9 @@ response body. `highlight.mjs` marks it with the `syntax-*` classes; `styles.css
 ## Typography
 
 One family and its monospace partner. Lab Sans is a subset of Source Sans 3 and Lab Mono a subset of Source Code Pro,
-self-hosted so a line has the same width on every machine. Monospace is for code, data and traces, never for labels or
+self-hosted so a line has the same width on every machine. A page that misses Lab Sans at its first paint keeps Lab Sans
+Fallback, Arial scaled to its width and line box, with a bold face of its own: weight synthesis is off, so without it
+every 600 would be drawn at 400. Monospace is for code, data and traces, never for labels or
 decoration. Sizes are the seven steps above, fixed per role rather than scaled with the viewport. Headings are 600;
 weight never signals state.
 
@@ -176,9 +178,9 @@ data, `--text-sm` for sentences and controls. A setting's name and its choices, 
 panel says are labels, set in the sans; monospace is kept for code, message content, field names, paths and sizes.
 
 The same role has the same type in every figure. A part's name is `--text-sm` at 600, in a still picture as in a flow
-figure; the home map alone sets it larger. A played figure's title is `--text-body` at 600. The sentence that says
-what a step did is `--text-sm` in `ink` at 400, the size of the figure's other words, with the one word it marks at
-600, its focus. A line's name is `--text-xs`,
+figure; the home map alone sets it larger. A flow figure's or lesson diagram's title is `--text-body` at 600. The
+sentence that says what a step did is `--text-sm` in `ink` at 400, the size of the figure's other words, with the one
+word it marks at 600, its focus. A line's name is `--text-xs`,
 and an active line is told by its colour, not its weight. A button is 600.
 A stepped figure's head holds its title alone, and the figure stands under it. A title says the example the figure
 plays ("Order 41 Waits for Kim’s Review Through a Restart"), not the mechanism's name. A line, stopping 20 short of
@@ -197,9 +199,11 @@ scale: the workbenches' smallest text is `--text-xs`, and an answer is set in th
 
 ## Layout
 
-A fixed header and sidebar, then one column. The header holds the name, search and the theme switch, and no tabs:
-the book is the course. Running text stops at `--measure` (68ch): on a lesson page that is its lead texts, the text
-of its sections, notes and the points of the idea to keep. Figures, tables, cards and code keep the column's full width. Nothing that a reader moves between should change the box it sits in.
+A fixed header and sidebar, then one column. The header holds the name, search and the theme switch, and on a
+lesson's page where the lesson is and, where it has room, the facts about it (see "A lesson's heading"). It holds no
+tabs: the book is the course. Running text stops at `--measure` (68ch): on a lesson page that is its lead texts, the
+text of its sections, notes and the points of the idea to keep. Figures, tables, cards and code keep the column's full
+width. Nothing that a reader moves between should change the box it sits in.
 
 The **Talk to an LLM** introduction is the first item in the course directory,
 inside the existing course shell. Its form leads with message input and request
@@ -284,7 +288,7 @@ in the configuration column. Status uses text as well as semantic colour.
   a Python mark and a name under the card it is registered as, beside the definition of one. A stage with no line
   over or under its panes gives that room to the panes, so the controls stay where they are. A flow figure whose
   stages follow one another plays on the shared timeline: Play runs every stage to the end, the stages are numbered
-  marks on the track, and one line beside the figure's title says what is happening now. A figure whose stages
+  marks on the track, and one sentence at the figure's foot says what is happening now. A figure whose stages
   stand side by side, as the three places of a hook do, has a tab for each instead, with its name and what is
   done there; a tab plays alone, nothing leads from one to the next, and no place is numbered. A flow figure shows
   parts of the runtime, the lines between them and the things that travel those lines, on a stage of fixed size:
@@ -333,11 +337,13 @@ in the configuration column. Status uses text as well as semantic colour.
   line; they are one width, and the block is laid out to look well, not to copy where the home map puts them.
   Between two parts, the arrow there carries its name on its outer side and the arrow back on the other. Two
   pictures to set against each other stand side by side, each under a short name with no frame, one line between
-  them. Requests set one under another share one scale, so the window stands at the same place in every row and a
+  them; where the column is too narrow for both, the second stands under the first, with the line over it and no
+  indent. Requests set one under another share one scale, so the window stands at the same place in every row and a
   request too large for it runs past its end. A request is a bar 22 high with rounded ends, filling from the left a
   track of its own height; rows stand 6 apart, so three rows read as three bars. On a timeline a bar is its fill and
-  its name, the part the clock has reached a deeper fill while it runs, and a result done but not yet taken waits on
-  a thin dashed line. A section has a still figure only when
+  its name, the part the clock has reached a deeper fill while it runs (a part's fill in use, for a bar in a part's
+  colour, with its status in `ink` in dark, where the part's colour would fall under 4.5:1 on that fill), and a
+  result done but not yet taken waits on a thin dashed line. A section has a still figure only when
   the figure shows something its sentence and the lesson's figure do not, and a sentence only when it says
   something the heading, the line beside it and the picture do not: two sentences at most, and often none. An
   arrow in a picture of parts carries a word or two; what travels and why is the lesson's figure's to show. A section after the figure says what the
@@ -349,9 +355,14 @@ in the configuration column. Status uses text as well as semantic colour.
 - **A lesson's heading:** one line. Where the lesson is in the course (the path, the stage, the lesson's number)
   stands in the top bar, `sm`, starting at the left edge of the page's column, and stays in view as the page
   scrolls. After it, past a short `line-strong` line, stand the facts about the lesson, as quiet as the crumbs:
-  that it is optional, when it is, its minutes, and that it is done. The lessons before it are not listed: the
-  course is read in order. Under the bar the title and its line stand alone, with the lesson's part at the line's
-  end as a link to the home map. A `line` hairline under the heading, as wide as the section under it, parts the
+  that it is optional, when it is, its minutes, and that it is done. Its completion has its room from the start,
+  unseen until the lesson is done, so finishing a lesson moves nothing. Where the bar is short, the stage's name
+  gives way, ending in an ellipsis with the whole name on hover; the path and the lesson's number keep their width.
+  Where the bar cannot hold the facts beside the breadcrumb (1340px and narrower), they stand on a line of their own
+  under the title, `xs`. A phone's bar holds the lesson's number alone, and a small phone's (420px and narrower)
+  shows the mark without the name. The lessons before it are not listed: the course is read in order. Under the bar
+  the title and its line stand alone, or over the facts, with the lesson's part at the line's end as a link to the
+  home map. A `line` hairline under the heading, as wide as the section under it, parts the
   heading from the lesson, as a line parts one section from the next; what the lesson opens with stands 24 under
   it. No fill and no frame holds the facts: either adds weight, and they are the least of what the page says.
 - **The time axis:** where time is the subject, as in Updates & expiry, the axis is real time and the reader moves

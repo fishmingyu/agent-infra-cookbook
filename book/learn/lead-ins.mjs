@@ -454,33 +454,45 @@ const LEAD = {
   discovery: {
     before: [
       {
-        title: "Every tool has a definition",
-        sub: "What a hundred tools cost a request",
+        // The sentence is the point, and the bars show it: no heading over it and no frame round them.
+        bare: "Three requests on one scale: with a hundred tools offered, their definitions are most of the request; with a few tools and a search, they are a small part of it, and what a search finds arrives with the messages.",
+        wordsFirst: true,
+        plain: true,
         text: "A request carries the **definition** of every tool it offers.",
+        then: "A hundred definitions crowd the **context window** and make the right tool **harder to pick**. So a request offers the tools most tasks need, and a search for the rest.",
         figure: `${bars(["100 tools offered", [["", 1000, "system"], ["", 15000, "tools"], ["", 1200, "messages"]]],
-          ["1 tool offered", [["", 1000, "system"], ["", 300, "tools"], ["", 1200, "messages"]]],
-          ["After a search, 4", [["", 1000, "system"], ["", 750, "tools"], ["", 1500, "messages"]]])}
+          ["A few, and a search", [["", 1100, "system"], ["", 600, "tools"], ["", 1200, "messages"]]],
+          ["After a search, 3 found", [["", 1100, "system"], ["", 600, "tools"], ["", 1950, "messages"]]])}
           ${legend(["system", "system prompt"], ["tools", "tool definitions"], ["messages", "messages"],
             ["window", "context window"])}`,
       },
       {
         title: "A tool that finds tools",
-        sub: "Search by name and description",
-        text: "One **search tool** stands in for the rest. What it finds is offered **from the next request on**.",
+        plain: true,
+        text: "The request names the **groups** of the other tools. A search matches words in each tool’s **name and description**, so a tool described in other words is **missed**.",
         figure: `<div class="sf-compare">
           ${held("tools", "Tools", doc("A tool’s definition", ["name: calendar_cancel", "listed"],
             ["description: Cancel a calendar event.", "listed"], ["schema: { event_id: string, notify: boolean }", "body"]))}
           ${arrow("a search returns")}
-          ${rows("In the search result", entry("found", "calendar_cancel · Cancel a calendar event."))}
+          ${doc("In the search result", ["name: calendar_cancel", "listed"], ["description: Cancel a calendar event.", "listed"],
+            ["schema: { event_id: string, notify: boolean }", "body"])}
         </div>
-        ${legend(["listed", "read by a search"], ["body", "sent only once the tool is offered"])}`,
+        ${legend(["listed", "what a search reads"], ["body", "returned with it"])}`,
+      },
+      {
+        title: "One list for every request",
+        text: "What a search finds never joins the list, so every request **starts the same way** and a provider can reuse the start it already read.",
       },
     ],
     after: [
       {
-        title: "Finding is not permission",
-        sub: "A search adds nothing a rule removed",
-        text: "If a hook removed a tool from the request, finding it **does not bring it back**.",
+        title: "What a search costs",
+        text: "Each search adds a **model request**. With only a handful of tools, or tools every task uses, offering them all is **simpler and faster**.",
+      },
+      {
+        title: "Search follows permissions",
+        sub: "Each user finds only the tools they may use",
+        text: "A search sees only the tools the permission rules left, so a tool someone may not use is **never found**, and call_tool **cannot reach** it.",
       },
     ],
   },
@@ -659,7 +671,7 @@ const LEAD = {
         sub: "A failure is the next instruction",
         text: "After a change, a coding agent runs the **tests**. A failing test names the check and **what it expected**.",
         figure: doc("python3 -m unittest -q", ["FAIL: test_the_total_counts_every_expense", "listed"],
-          "  File \"test_report_export.py\", line 8", ["AssertionError: 'total,275' != 'total,585'", "listed"],
+          "  File \"test_report_export.py\", line 9", ["AssertionError: 'total,275' != 'total,585'", "listed"],
           ["exit code 1", "body"]),
       },
       {
@@ -685,7 +697,7 @@ const LEAD = {
         figure: table(["", "By default", "So that"],
           ["Time limit", "10 seconds, at most 120", "a hung test cannot hold the run"],
           ["Output", "first and last 8,000 bytes of each stream", "a long log cannot fill the request"],
-          ["Variables", "none named with KEY, SECRET or TOKEN", "a test cannot print a credential"],
+          ["Variables", "none named with KEY, SECRET or TOKEN", "a test cannot print a key or token"],
           ["Input", "empty", "nothing waits for someone to type"]),
       },
     ],
@@ -747,23 +759,27 @@ const LEAD = {
   },
 };
 
-const section = ({ title, sub, text, figure, note, figureFirst, bare, wordsFirst, hands }) => {
+const section = ({ title, sub, text, then, figure, note, figureFirst, bare, wordsFirst, plain, hands }) => {
   // A section that `hands` the reader the panel under it is its heading and the line beside it, and no more.
   if (hands) return `<section class="lead-section is-handover"><div class="lead-heading"><h2>${escape(title)}</h2><p>${
     escape(sub)}</p></div></section>`;
   // A section with no heading, where the lesson's title already says what it is about: `bare` is what the picture
   // shows, for a reader who cannot see it. Its sentence follows the picture, or leads to it when `wordsFirst`.
   if (bare) {
-    // A picture its sentence leads to is a small one, in a frame no wider than itself.
-    const [picture, words] = [`<div class="lead-figure${wordsFirst ? " is-small" : ""}" role="img" aria-label="${escape(bare)}">${figure}</div>`,
+    // A picture its sentence leads to is a small one, in a frame no wider than itself; a `plain` one has no frame
+    // and is as wide as the text.
+    const [picture, words] = [`<div class="lead-figure${plain ? " is-plain" : wordsFirst ? " is-small" : ""}" role="img" aria-label="${
+      escape(bare)}">${figure}</div>`,
       text ? `<p class="lead-text">${emphasis(text)}</p>` : ""];
-    return wordsFirst ? `<section class="lead-section">${words}${picture}</section>`
+    // `then` is a sentence after the picture that leads on to the next section.
+    const after = then ? `<p class="lead-text is-then">${emphasis(then)}</p>` : "";
+    return wordsFirst ? `<section class="lead-section">${words}${picture}${after}</section>`
       : `<section class="lead-section is-figure-first">${picture}${words}</section>`;
   }
   // A few words after the figure that need no heading: what the reader has just watched, named.
   if (!title) return `<section class="lead-section"><p class="lead-text">${emphasis(text)}</p>${
     note ? `<p class="lead-note">${emphasis(note)}</p>` : ""}</section>`;
-  const picture = figure ? `<div class="lead-figure" role="img" aria-label="${escape(title)}">${figure}</div>` : "";
+  const picture = figure ? `<div class="lead-figure${plain ? " is-plain" : ""}" role="img" aria-label="${escape(title)}">${figure}</div>` : "";
   const words = text ? `<p class="lead-text">${emphasis(text)}</p>` : "";
   return `<section class="lead-section${figureFirst ? " is-figure-first" : ""}">
     <div class="lead-heading"><h2>${escape(title)}</h2>${sub ? `<p>${escape(sub)}</p>` : ""}</div>

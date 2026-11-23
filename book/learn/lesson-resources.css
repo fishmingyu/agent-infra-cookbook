@@ -53,23 +53,6 @@
   border-bottom: 1px solid var(--line);
 }
 .resource-specimen[data-layout="handoff"] .resource-part:nth-child(2) { border-inline-start: 0; }
-.resource-specimen[data-layout="program"] .resource-parts {
-  grid-auto-flow: row;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-}
-.resource-specimen[data-layout="program"] .resource-part:first-child {
-  grid-column: 1 / -1;
-  padding: 10px 24px;
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 20px;
-  border-bottom: 1px solid var(--line);
-}
-.resource-specimen[data-layout="program"] .resource-part:nth-child(2) {
-  border-inline-start: 0;
-  background: var(--sunken);
-}
 .resource-part pre {
   margin: 7px 0;
   padding: 0;

@@ -210,13 +210,15 @@ call then goes from the loop through the tools and the client to the server,
 and its result comes back the same way; what a server adds later is a sentence
 after the figure. The Tool search figure is three lists and no overview: the
 tools the runtime holds, the tools the request offers and the messages. Its
-opening section draws the request to scale with every definition, with only the
-search tool's, and with the four a search leaves it offering, and its metrics
-count the definitions the request carries as it plays. A
-search marks the tools it finds where they stand, and copies of them enter the
-request's list. Approval, Permissions and Sandbox are one unit of three
-lessons with one picture that grows: each lesson adds its control to the picture
-of the lesson before, and what two lessons share stands at the same place in
+opening section draws three requests to scale: with every definition, with a
+few tools and a search, and after a search, whose definitions arrive with the
+messages. Its metrics count the tools held, the definitions the model has read
+and the tools a request offers as it plays. A search marks the tools it finds
+where they stand, and its result carries their definitions into the messages;
+the request's list stays the same, and the model calls them through call_tool.
+Approval, Permissions and Sandbox are one unit of three lessons with one
+picture that grows: each lesson adds its control to the picture of the lesson
+before, and what two lessons share stands at the same place in
 both. A control is drawn where it acts. Approval is a gate inside Tools, where a
 call arrives, and the user it asks stands outside the runtime, above it.
 Permissions is a gate in front of it, with the application above it and the rule
@@ -537,7 +539,7 @@ event explains its consequence. Each lesson offers the detailed event film and i
 
 | Lesson | What stays on the page | What playback adds |
 | --- | --- | --- |
-| 17 · Programmatic tools | The program, four amounts, returned fields and request counts | The data follows each approach into Context, on the page. |
+| 17 · Programmatic tools | One call at a time beside one program: three members' amounts and each side's request count | The data follows each approach into Context, on the page. |
 | 18 · Async tools | Inputs for the announcement and when different callers can use a result | A clock shows a finished read waiting while the model is already generating. |
 | 19 · Subagents | Parent request, separate child assignments, and what each request carries on one scale | A shared clock shows when the parent can compare both answers. |
 | 20 · Agent coordination | Shared report and task ownership after each submission | A flow figure: publication changes the report and closes the task together; a draft from an older revision is refused and kept. |
@@ -581,7 +583,7 @@ reader could not place before the lesson and would take for the whole of it.
 | Outcomes | Grade actual outcomes, keep trajectory evidence and keep resource measurements explicit |
 | Workspace Tools | Search, read the lines needed, and replace text that occurs once; a path outside the workspace is refused |
 | Edit, Test, Fix | Run the tests before and after a change; a failure is evidence, and only exit code 0 ends the loop |
-| Commands & Tests | One shell in the sandbox with empty input, no credentials, a time limit and the ends of its output |
+| Commands & Tests | One shell in the sandbox with empty input, no key or token variables, a time limit and the ends of its output |
 | Checkpoints | Save each file before its first change; restore puts the files back and deletes the new ones |
 | Shared Budget | One allowance outside every process: reserve before sending, settle from reported usage, stop on unknown cost |
 | Tracing | A span is saved before its work, under its parent; a restarted worker joins the same trace |
@@ -609,7 +611,7 @@ their limits where a result could otherwise be mistaken for evidence:
 - Schema context depends on loading policy for both ordinary functions and MCP
   tools. The MCP lab contrasts eager and deferred loading with synthetic schema
   counts/units. Native Anthropic inline references preserve their prefix; this
-  cookbook changes its Chat Completions tools array and measures no cache hits.
+  cookbook keeps its Chat Completions tools array fixed and measures no cache hits.
 - Memory facts in the lab stay in the tab and are separate from the runtime's
   JSON memory store. Progress and explanation notes use browser storage.
 

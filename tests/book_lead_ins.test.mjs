@@ -24,7 +24,7 @@ test("lessons open with still sections: a heading, a line beside it if any, and 
       if (section.bare) assert.ok(section.figure && !section.title, id);
       // A section with no heading is words alone, with no picture.
       else if (!section.title) assert.ok(section.text && !section.figure && !section.sub, id);
-      // The line beside a heading is optional; one that stands is a line.
+      // The line beside a heading is left out where the sentence under it already says it; one that stands is a line.
       else assert.ok(section.title.length <= 34 && (!section.sub || section.sub.length <= 70), `${id}: ${section.title}`);
       // A section has a sentence only where its heading, the line beside it and its picture leave something
       // unsaid, and then two at most, with the new word marked. A section with neither sentence nor picture is

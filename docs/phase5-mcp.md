@@ -98,20 +98,22 @@ function-calling selection decides which definitions reach the model. It is not
 necessary to send every discovered MCP schema in every model request.
 
 The CLI composes the existing `Catalog` extension with MCP refresh: update the
-host catalog first, apply request policy, then offer resident tools and matches
-from successful search receipts. New server tools remain deferred, current
+host catalog first, apply request policy, then offer the same resident tools and
+controls in every request; a successful search returns its matches' definitions,
+and `call_tool` runs them. New server tools stay unoffered until found, current
 permission still applies and execution retains original approval. Resources
 continue to use their bounded list/read tools.
 
 Run `uv run python -m examples.25_mcp_discovery` for a real local 100-tool server:
-the first request has two schemas, then one discovered tool brings it to three.
+every request has the same three schemas, and the tool a search found runs
+through `call_tool`.
 The replies are scripted and approve that demonstration's protected handler.
 
 See [tool discovery and context loading](reference/tool-discovery.md) for the
 API, the equivalent ordinary-function case and native Anthropic examples.
 Anthropic documents inline `tool_reference` expansion that preserves its cached
-prefix. This cookbook changes a Chat Completions `tools` array and makes no
-equivalent cache-hit claim. Deferral is not an MCP wire-protocol field.
+prefix. This cookbook keeps its Chat Completions `tools` array fixed and makes no
+cache-hit claim. Deferral is not an MCP wire-protocol field.
 
 ## What a server goes through
 
