@@ -14,8 +14,9 @@ After the [setup](../README.md#quickstart):
 uv run python -m examples.24_trajectory
 ```
 
-The scripted client makes the example deterministic; it demonstrates the harness
-contract, not a live model's competence. Tests check actual state and denied effects.
+In it the folder refuses the write, the answer still says "Saved.", and the grader
+fails the trial on what the folder holds. The scripted client makes the example
+deterministic; it demonstrates the harness contract, not a live model's competence. Tests check actual state and denied effects.
 
 ## How it works
 

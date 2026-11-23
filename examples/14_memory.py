@@ -2,9 +2,10 @@
 
 You tell the agent a preference in one conversation; the model saves it with
 `remember`, after you approve the save. In a new conversation, with a new
-session and a new `Memory` read from the same file, the fact is in the system
-prompt. Asked to forget it, the model calls `forget`, and the conversation
-after that starts without it. Scripted replies stand in for the model.
+session and a new `Memory` read from the same file, the fact is listed after the
+system prompt. Asked to forget it, the model calls `forget`; the list stays for
+the rest of that conversation, and the one after it starts without the fact.
+Scripted replies stand in for the model.
 """
 
 import json
@@ -12,11 +13,13 @@ from pathlib import Path
 import tempfile
 
 from agent import Agent, JSONSession, ScriptedClient
-from agent.ext.memory import Memory
+from agent.ext.memory import HEADING, Memory
 
 
 def model(messages, **params):
     print(f"  system: {messages[0]['content']!r}")
+    if messages[1]["content"].startswith(HEADING):
+        print(f"  listed: {messages[1]['content'].removeprefix(HEADING).strip()!r}")
     last = messages[-1]
     if last["role"] == "tool":
         message = {"role": "assistant", "content": "Done."}
