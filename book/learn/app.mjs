@@ -490,6 +490,11 @@ function goDeeper(lesson) {
               example,
               `<code>${escape(lesson.example)}</code>${["request", "messages"].includes(lesson.id) ? " · needs an API key" : ""}`,
             )}
+            ${lesson.resources ? html`<li>
+              <button type="button" class="more-trace" aria-expanded="false" aria-controls="lesson-run-trace"
+                >Run trace${icon("chevron")}</button
+              ><span>One run of this lesson, event by event</span>
+            </li>` : ""}
           </ul>
         </div>
         <div>
@@ -499,9 +504,7 @@ function goDeeper(lesson) {
           </ul>
         </div>
       </div>
-      ${lesson.resources ? html`<details class="lesson-run-trace">
-        <summary>Run trace</summary><div></div>
-      </details>` : ""}
+      ${lesson.resources ? html`<div class="lesson-run-trace" id="lesson-run-trace" hidden></div>` : ""}
     </section>`;
 }
 
@@ -644,13 +647,25 @@ const conceptRows = (rows) =>
 
 // A lesson whose figure is about a word that nothing before it defines opens on its idea: the same paragraph, with
 // no heading, above the figure. Under the figure only its notes are left.
-const opensOnIdea = (lesson) => lesson.opens === "idea";
+const opensOnIdea = (lesson) => lesson.opens === "idea" && "takeaway" in lesson;
 const openingIdea = (lesson) =>
   opensOnIdea(lesson) ? html`<p class="keep-idea is-opening">${emphasis(lesson.takeaway)}</p>` : "";
+
+// A lesson whose concepts stand in its body, where the reader first needs them, has no `takeaway` or `concepts`. A
+// core one may end on `takeaways`, under the same heading: one to three points the body has already taught, to
+// carry away, each a line of its own. A lesson still in the older form keeps its paragraph and notes.
+const takeaways = (lesson) =>
+  lesson.takeaways?.length
+    ? html`<section class="keep takeaways" aria-labelledby="keep-title">
+        <h2 id="keep-title">The idea to keep</h2>
+        <ul class="takeaway-points">${lesson.takeaways.map((point) => html`<li>${emphasis(point)}</li>`).join("")}</ul>
+      </section>`
+    : "";
 
 // Both lesson forms use the same heading, reading paragraph and definition rows. `opened` says the page has
 // already shown the idea above its figure.
 function ideaToKeep(lesson, opened = false) {
+  if (!("takeaway" in lesson)) return takeaways(lesson);
   const notes = lesson.concepts.length ? html`<dl class="keep-notes">${lesson.concepts.map(concept => html`<div>
       <dt>${escape(concept.title)}</dt><dd>${emphasis(concept.text)}${conceptRows(concept.rows)}</dd>
     </div>`).join("")}</dl>` : "";
@@ -1424,7 +1439,7 @@ function runLab(stepped = false) {
 
 function search(query = "") {
   const matched = coursePages().filter((lesson) =>
-    `${lesson.title} ${plain(lesson.summary)} ${lesson.short} ${plain(lesson.takeaway)}`
+    `${lesson.title} ${plain(lesson.summary)} ${lesson.short} ${plain(lesson.takeaway ?? lesson.takeaways?.join(" "))}`
       .toLowerCase()
       .includes(query.toLowerCase().trim()),
   );

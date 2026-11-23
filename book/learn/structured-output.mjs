@@ -336,7 +336,7 @@ function figure(id) {
       class="button primary" type="button" data-output-play aria-label="Play ${scene.name}">Play</button><button
       class="button secondary" type="button" data-output-step-to="1" aria-label="Next step"
       title="Next step">${stepIcon(true)}</button></div><input type="range" min="0" max="${scene.frames.length - 1}"
-      step="1" value="0" aria-label="${scene.name} position"><span data-output-step></span></div>
+      step="1" value="0" aria-label="${scene.name} position"></div>
   </figure>`;
 }
 
@@ -596,7 +596,6 @@ export function mountStructuredOutput(root) {
     }
     function controls() {
       const frame = scene.frames[index];
-      figure.querySelector("[data-output-step]").textContent = `Step ${index + 1} / ${scene.frames.length}`;
       position.value = index;
       position.setAttribute("aria-valuetext",
         `${captionText(frame.caption)} Step ${index + 1} of ${scene.frames.length}.`);

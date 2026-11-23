@@ -77,12 +77,15 @@ export function mountLessonResources(root, id) {
     slot.innerHTML = replay.open ? lessonDiagramMarkup(id) : "";
     release = replay.open ? mountLessonDiagram(slot, id) : null;
   });
+  // The Run trace is an entry under Go deeper; opening it plays the run under the two lists.
   const trace = root.querySelector(".lesson-run-trace");
-  trace.addEventListener("toggle", () => {
-    if (!trace.isConnected) return;
-    const slot = trace.lastElementChild;
-    slot.innerHTML = trace.open ? playerMarkup(id, { trace: true }) : "";
-    if (trace.open) mountPlayer(slot);
+  const opener = root.querySelector(".more-trace");
+  opener.addEventListener("click", () => {
+    const open = trace.hidden;
+    trace.hidden = !open;
+    opener.setAttribute("aria-expanded", String(open));
+    trace.innerHTML = open ? playerMarkup(id, { trace: true }) : "";
+    if (open) mountPlayer(trace);
     else stopPlayer();
   });
   return () => release?.();

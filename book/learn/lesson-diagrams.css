@@ -357,9 +357,7 @@
 
 .lesson-diagram .flow-timeline { border-top: 1px solid var(--line); }
 .lesson-diagram .flow-checkpoints strong { white-space: normal; }
-.lesson-run-trace { margin-top: 20px; }
-.lesson-run-trace summary { width: fit-content; padding: 6px 0; color: var(--accent-ink); cursor: pointer; }
-.lesson-run-trace .player { margin-top: 12px; }
+.lesson-run-trace { margin-top: 24px; }
 .lesson-run-trace [data-player="eval"] .player-panel { gap: 9px; }
 .lesson-run-trace [data-player="eval"] .player-code pre { padding-block: 3px; }
 

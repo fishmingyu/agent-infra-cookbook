@@ -57,7 +57,7 @@ function logMarkup(run, at, trace) {
         event.actor,
         event.tag,
       )}<span class="player-label">${escape(event.label)}</span><span class="player-size">${escape(event.size || "")}</span>${
-        event.seen ? glyph("eye", "You see this") : "<span></span>"
+        event.seen ? glyph("eye", "Shown to the user") : "<span></span>"
       }</button></li>`;
     })
     .join("");
@@ -75,9 +75,9 @@ export function playerMarkup(id, { trace = false } = {}) {
   const run = events(id, where.settings);
   const at = Math.min(where.at, run.events.length - 1);
   const view = run.events[at]?.view || run.initialView;
-  // A lean film has a head of one line: its title, what to try beside it, and its setting at the right. It shows
-  // no count, and its bars carry their names at the left and no total.
-  const lean = Boolean(spec.lean);
+  // A lean film has a head of one line: its title, and its setting at the right. It shows
+  // no count, and its bars carry their names at the left and no total. Every Run trace is lean.
+  const lean = Boolean(spec.lean) || trace;
   const settings = !spec.controls.length ? "" : `<div class="player-settings">${spec.controls
       .map(
         (control) =>
@@ -92,11 +92,10 @@ export function playerMarkup(id, { trace = false } = {}) {
             )
             .join("")}</div></div>`,
       )
-      .join("")}${lean ? "" : `<span class="player-hint">${emphasis(spec.settingHint || (trace ?
-        "Changing a setting **restarts the run**." : "Change it and the run plays again."))}</span>`}</div>`;
+      .join("")}</div>`;
   return `<section class="player" data-player="${id}" ${trace ? "data-run-trace" : ""} data-bars="${spec.bars.length}" aria-label="${escape(spec.title)}" tabindex="-1">
     <header class="player-head${lean ? " is-lean" : ""}">
-      <div class="player-title"><h2>${escape(spec.title)}</h2>${spec.subtitle ? `<p>${emphasis(spec.subtitle)}</p>` : ""}
+      <div class="player-title"><h2>${escape(spec.title)}</h2>
     ${lean ? "" : settings}</div>${lean ? settings : ""}
       <div class="player-count" aria-live="off"${lean ? " hidden" : ""}><strong data-count-value></strong><span data-count-label></span><small data-count-detail></small></div>
     </header>
@@ -135,10 +134,7 @@ export function playerMarkup(id, { trace = false } = {}) {
       <div class="player-progress" data-p="seek" role="slider" tabindex="0" aria-label="Position in the run" aria-valuemin="0" aria-valuemax="${
         run.events.length
       }"><i data-progress></i></div>
-      <span class="player-seen">${glyph("eye")} you see it</span>
-      <span class="player-step" data-step></span>
-      <p class="player-instructions">${emphasis(spec.intro ??
-        "Use the **arrow keys** to step through the run. Select a visible event to inspect it.")}</p>
+      <span class="player-seen">${glyph("eye")} shown to the user</span>
     </footer>
   </section>`;
 }
@@ -296,7 +292,6 @@ export function mountPlayer(root) {
     } else keyPoint.textContent = run.phases[event?.phase ?? 0].takeaway;
     el.querySelector("[data-progress]").style.width = `${((where.at + 1) / run.events.length) * 100}%`;
     el.querySelector("[data-p=seek]").setAttribute("aria-valuenow", String(where.at + 1));
-    el.querySelector("[data-step]").textContent = `${where.at + 1} / ${run.events.length}`;
     const toggle = el.querySelector("[data-p=toggle]");
     const end = where.at === run.events.length - 1;
     toggle.innerHTML = glyph(player.playing ? "pause" : end ? "replay" : "play");

@@ -277,11 +277,11 @@ const LEAD = {
       {
         title: "Model Client",
         sub: "The part that talks to the model",
-        // The sentence hands the reader the workbench under the picture.
-        text: "Try it below: compose a **request**, send it, and read the **response**.",
         figureFirst: true,
         figure: roundTrip(part("client", "Model Client"), outside("Model"), "request", "response"),
       },
+      // A heading of its own hands the reader the workbench under it, as heavy as the workbench is.
+      { title: "Try It", sub: "Compose a request, send it, and read the response", hands: true },
     ],
   },
   // Streaming changes what passes between the parts of lesson 04, so it is drawn on the same row of parts.
@@ -290,7 +290,6 @@ const LEAD = {
       {
         // The lesson's own title and line say what this is; the section is its picture alone.
         bare: "Streaming: the parts the pieces pass",
-        text: "Try it below: send the same request with **stream** on and off.",
         figureFirst: true,
         figure: streaming(),
       },
@@ -760,7 +759,10 @@ const LEAD = {
   },
 };
 
-const section = ({ title, sub, text, then, figure, note, figureFirst, bare, wordsFirst, plain }) => {
+const section = ({ title, sub, text, then, figure, note, figureFirst, bare, wordsFirst, plain, hands }) => {
+  // A section that `hands` the reader the panel under it is its heading and the line beside it, and no more.
+  if (hands) return `<section class="lead-section is-handover"><div class="lead-heading"><h2>${escape(title)}</h2><p>${
+    escape(sub)}</p></div></section>`;
   // A section with no heading, where the lesson's title already says what it is about: `bare` is what the picture
   // shows, for a reader who cannot see it. Its sentence follows the picture, or leads to it when `wordsFirst`.
   if (bare) {
@@ -774,6 +776,9 @@ const section = ({ title, sub, text, then, figure, note, figureFirst, bare, word
     return wordsFirst ? `<section class="lead-section">${words}${picture}${after}</section>`
       : `<section class="lead-section is-figure-first">${picture}${words}</section>`;
   }
+  // A few words after the figure that need no heading: what the reader has just watched, named.
+  if (!title) return `<section class="lead-section"><p class="lead-text">${emphasis(text)}</p>${
+    note ? `<p class="lead-note">${emphasis(note)}</p>` : ""}</section>`;
   const picture = figure ? `<div class="lead-figure${plain ? " is-plain" : ""}" role="img" aria-label="${escape(title)}">${figure}</div>` : "";
   const words = text ? `<p class="lead-text">${emphasis(text)}</p>` : "";
   return `<section class="lead-section${figureFirst ? " is-figure-first" : ""}">

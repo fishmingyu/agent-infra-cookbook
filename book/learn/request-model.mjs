@@ -52,6 +52,9 @@ export function requestBody(s) {
   }
   return body;
 }
+/** A reply's token counts as the status bar shows them: "9 in · 44 out", or "—" before there are any. */
+export const tokens = (usage) => usage?.prompt_tokens == null ? "—" : `${usage.prompt_tokens} in · ${usage.completion_tokens ?? "—"} out`;
+
 export function emptyResult() {
   return { content: "", reasoning: "", calls: [], usage: null, finish: null, model: null };
 }

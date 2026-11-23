@@ -61,7 +61,6 @@
 .rq-send > .rq-help { text-align: center; }
 .rq-inspect { background: var(--surface); min-width: 0; display: flex; }
 .rq-response { background: var(--surface); }
-.rq-title-with-status { display: flex; align-items: center; gap: 10px; }
 .rq-badge { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 2px 6px; color: var(--faint); font-size: var(--text-xs); }
 .rq-badge.is-sent { color: var(--ok); border-color: var(--ok); }
 .rq-endpoint { display: flex; align-items: center; gap: 12px; padding: 15px 24px 9px; font-size: var(--text-xs); overflow-wrap: anywhere; }
@@ -73,6 +72,8 @@
 .rq-headers pre { font-size: var(--text-xs); margin: 12px 0 0; white-space: pre-wrap; }
 .request-page pre { font-family: var(--mono); line-height: 1.6; tab-size: 2; }
 .rq-json { height: 325px; margin: 0; padding: 16px 24px 24px; overflow: auto; background: var(--sunken); font-size: var(--text-xs); border-top: 1px solid var(--line); }
+/* What the workbench is not, said once under the card. */
+.rq-page-note { margin: 10px 0 0; color: var(--faint); font-size: var(--text-xs); }
 .rq-wire-note { display: flex; justify-content: space-between; gap: 12px; padding: 10px 24px; color: var(--faint); font-size: var(--text-xs); }
 .rq-response { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .rq-status { color: var(--faint); font-size: var(--text-xs); }
@@ -84,6 +85,17 @@
 .rq-metrics span { color: var(--faint); font-size: var(--text-xs); }
 .rq-metrics output { font: var(--text-sm) var(--mono); white-space: nowrap; }
 .rq-tabs { display: flex; gap: 24px; padding: 0 24px; border-bottom: 1px solid var(--line); }
+/* Each column's top row holds only its tabs, and the column's one action at its right: what can be chosen is all
+   that stands there. The left column sets the request with the form, or shows it as the JSON that is sent. */
+.rq-section-heading { height: 52px; }
+.rq-section-heading .rq-tabs { flex: 1; align-self: stretch; min-width: 0; gap: 24px; padding: 0; border-bottom: 0; overflow: visible; }
+.rq-section-heading .rq-tabs button[role=tab] { display: flex; align-items: center; gap: 4px; padding: 0; margin-bottom: -1px; }
+/* A column's name is for a screen reader; the tabs say what the column holds. */
+.rq-unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Reset is a plain button: the sunken fill and no outline. */
+.rq-plain-button { flex: none; min-height: 30px; padding: 4px 10px; border: 0; border-radius: var(--radius-sm);
+  background: var(--sunken); color: var(--ink); font-size: var(--text-xs); cursor: pointer; }
+.rq-plain-button:hover { background: color-mix(in srgb, var(--ink) 8%, var(--sunken)); }
 .rq-tabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--faint); padding: 13px 0; cursor: pointer; white-space: nowrap; }
 .rq-tabs button[aria-selected=true] { color: var(--ink); border-color: var(--accent); }
 #event-count { font-family: var(--mono); font-size: var(--text-xs); color: var(--faint); }
@@ -192,6 +204,11 @@
   gap: 6px 16px; padding: 9px 18px; border-top: 1px solid var(--line); border-bottom: 0; }
 .rq-metrics div { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .rq-metrics span, .rq-metrics output { font-size: var(--text-xs); }
+/* A value that updates is as wide as the longest it shows: "Request failed", a scripted reply's "3.78 s" and
+   "13 in · 22 out". A reply then moves none of the values across the row. */
+.rq-response > .rq-metrics output { min-width: 3ch; }
+.rq-response > .rq-metrics #status, .rq-response > .rq-metrics #usage { min-width: 14ch; }
+.rq-response > .rq-metrics #elapsed { min-width: 6ch; }
 #finish { font-size: var(--text-xs); }
 @media (max-width: 1400px) { .rq-limit-row > .rq-label-with-help code { display: none; } }
 @media (max-width: 720px) {
@@ -214,10 +231,6 @@
   position: sticky; top: var(--header-height); z-index: 3;
   background: var(--surface); flex-shrink: 0;
 }
-.rq-response > .rq-tabs {
-  position: sticky; top: calc(var(--header-height) + 60px); z-index: 2;
-  background: var(--surface); flex-shrink: 0;
-}
 .rq-response > .rq-metrics { flex-shrink: 0; }
 
 /* Keep both columns in one bounded scroll area, with measurements always visible. */
@@ -226,7 +239,6 @@
     scrollbar-gutter: stable; }
   .rq-empty { height: min(280px, calc(var(--workbench-height) - 150px)); }
   .rq-config > .rq-section-heading, .rq-response > .rq-section-heading { top: 0; }
-  .rq-response > .rq-tabs { top: 60px; }
   .rq-response > .rq-metrics { position: sticky; bottom: 0; z-index: 2; background: var(--surface); }
 }
 

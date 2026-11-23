@@ -276,7 +276,6 @@
 .so-controls [data-output-play] { min-width: 82px; }
 .so-controls [data-output-step-to] { width: 40px; padding-inline: 0; }
 .so-controls input { flex: 1; min-width: 0; height: 24px; accent-color: var(--accent); cursor: pointer; }
-.so-controls > span { min-width: 90px; text-align: right; color: var(--muted); font-size: var(--text-xs); }
 /* The second figure's stage: the parts of the runtime, and one box that rides the arrows between them as the steps
    go. The box is under the parts, so it comes out of one and goes into the next. */
 .so-map-frame { margin-bottom: 20px; overflow-x: auto; }

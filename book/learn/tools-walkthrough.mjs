@@ -17,6 +17,15 @@ const definition = {
     },
   },
 };
+// The definitions of the three tools on the first stage's cards. The lesson follows read_file; picking another card
+// shows its definition, in the same form.
+const DEFINITIONS = {
+  read_file: definition,
+  add: { type: "function", function: { name: "add", description: "Add two numbers.", parameters: {
+    type: "object", properties: { a: { type: "number" }, b: { type: "number" } }, required: ["a", "b"] } } },
+  web_search: { type: "function", function: { name: "web_search", description: "Search the web.", parameters: {
+    type: "object", properties: { query: { type: "string" } }, required: ["query"] } } },
+};
 const call = {
   id: "call_1",
   type: "function",
@@ -27,21 +36,26 @@ const messages = [
   { role: "user", content: "What does notes.txt say?" },
 ];
 
-// Matching tool names, paths and call ids share one mark across the panes.
-const matched = (text) => text.replace(/\b(?:read_file|notes\.txt|call_1)\b/g, '<mark class="tw-match">$&</mark>');
-const highlighted = (text, python = false) => (python ? highlightPython : highlightJSON)(text, matched);
+// Matching tool names, paths and call ids share one mark across the panes; on the first stage the mark follows the
+// tool whose definition is shown.
+const marker = (tool) => (text) => text.replace(new RegExp(`\\b(?:${tool}|notes\\.txt|call_1)\\b`, "g"),
+  '<mark class="tw-match">$&</mark>');
+const matched = marker("read_file");
+const highlighted = (text, python = false, mark = matched) => (python ? highlightPython : highlightJSON)(text, mark);
 
 // `boxes` puts a line in a box of its part's colour: the line's number to the classes it takes.
-const code = (text, python = false, focus = [], boxes = () => ({})) => {
+const code = (text, python = false, focus = [], boxes = () => ({}), mark = matched) => {
   const lines = text.split("\n"), boxed = boxes(lines);
   return `<pre class="${python ? "tw-python" : "tw-json"}"><code>${lines.map((line, index) =>
     `<span class="tw-code-line${focus.includes(index) ? " tw-focus-line" : ""}${boxed[index] ? ` ${boxed[index]}` : ""}">${
-      highlighted(line, python) || " "}</span>`).join("\n")}</code></pre>`;
+      highlighted(line, python, mark) || " "}</span>`).join("\n")}</code></pre>`;
 };
-const json = (value, boxes) => code(JSON.stringify(value, null, 2)
-  .replace(/\{\n\s+"path": \{\n\s+"type": "string"\n\s+\}\n\s+\}/g,
-    '{ "path": { "type": "string" } }')
-  .replace(/\[\n\s+"path"\n\s+\]/g, '["path"]'), false, [], boxes);
+// A parameter's type on one line, an object of one parameter on one line, and a list of names on one line.
+const json = (value, boxes, mark) => code(JSON.stringify(value, null, 2)
+  .replace(/("\w+": )\{\n\s+"type": "(\w+)"\n\s+\}/g, '$1{ "type": "$2" }')
+  .replace(/\{\n\s+("\w+": \{ "type": "\w+" \})\n\s+\}/g, "{ $1 }")
+  .replace(/\[\n\s+((?:"\w+",\n\s+)*"\w+")\n\s+\]/g, (_, names) => `[${names.replace(/,\n\s+/g, ", ")}]`),
+  false, [], boxes, mark);
 // The three things Tools holds for a tool, each in a colour of its own, on a tool's card and in its definition: a
 // box on the card and the same box around the lines of the definition that say it.
 const PARTS = [["name", "is-name"], ["description", "is-does"], ["parameters", "is-takes"]];
@@ -67,21 +81,26 @@ const TOOLS = [
 const up = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 13V3m-4 4 4-4 4 4"/></svg>';
 const more = '<span class="tw-more" aria-label="and more">…</span>';
 // The first stage's left pane: Tools above, a card for each tool; the actual functions below, each under the card
-// it is registered as. The cards arrive one after another.
-const registered = () => `<section class="tw-pane"><div class="tw-blocks">
-  <div class="tw-block is-tools"><h5>${partMark("tools", 14)}Tools</h5><div class="tw-cards">${
-    TOOLS.map(([name, does, takes], i) => `<div class="tw-card" style="--i:${i}"><code class="tw-card-name tw-part is-name">${matched(name)}</code>
-      <p class="tw-part is-does">${escape(does)}</p><code class="tw-card-takes tw-part is-takes">${takes.split(", ").map((one) => `<span>${escape(one)}</span>`).join("")}</code></div>`).join("")}${more}</div></div>
+// it is registered as. The cards arrive one after another. A card or a function is a button: it shows that tool's
+// definition on the right.
+const registered = (tool) => {
+  const mark = marker(tool);
+  const pick = (name) => `type="button" data-tw-tool="${name}" aria-pressed="${name === tool}"`;
+  return `<section class="tw-pane"><div class="tw-blocks">
+  <div class="tw-block is-tools"><h5>${partMark("tools", 14)}Tools<span class="tw-pick-hint">Pick one to see its definition</span></h5><div class="tw-cards">${
+    TOOLS.map(([name, does, takes], i) => `<button class="tw-card${name === tool ? " is-picked" : ""}" ${pick(name)} style="--i:${i}"><code class="tw-card-name tw-part is-name">${mark(name)}</code>
+      <span class="tw-part is-does">${escape(does)}</span><code class="tw-card-takes tw-part is-takes">${takes.split(", ").map((one) => `<span>${escape(one)}</span>`).join("")}</code></button>`).join("")}${more}</div></div>
   <div class="tw-ups">${TOOLS.map(() => `<span>${up}</span>`).join("")}<span></span></div>
   <div class="tw-block"><h5>The actual functions</h5><div class="tw-cards">${
-    TOOLS.map(([name]) => `<span class="tw-fn">${PYTHON}<code>${matched(name)}</code></span>`).join("")}${more}</div></div>
+    TOOLS.map(([name]) => `<button class="tw-fn${name === tool ? " is-picked" : ""}" ${pick(name)}>${PYTHON}<code>${mark(name)}</code></button>`).join("")}${more}</div></div>
 </div></section>`;
+};
 const stages = [
   {
     // The two panes say it: the functions and what Tools holds for them, and the definition of one. No line over
     // or under them.
     name: "Define the tool", title: "", note: "",
-    panes: () => registered() + pane("Tool definition", json(definition, definitionBoxes), "model"),
+    panes: (result, tool) => registered(tool) + pane("Tool definition", json(DEFINITIONS[tool], definitionBoxes, marker(tool)), "model"),
   },
   {
     name: "Send the request", title: "The request carries **messages** and the available **tools**.",
@@ -123,13 +142,15 @@ function executeCall() {
   return { role: "tool", tool_call_id: call.id, content: handlers[call.function.name](args) };
 }
 
-let savedStage = 0;
+let savedStage = 0, savedTool = "read_file";
 
-// One authored state. Only the final state runs the local fixture; no model or filesystem I/O.
-export function toolsStep(index) {
+// One authored state. Only the final state runs the local fixture; no model or filesystem I/O. `tool` is the card
+// picked on the first stage; the later stages follow read_file.
+export function toolsStep(index, tool = "read_file") {
   const current = stages[index];
   const result = index === 3 ? executeCall() : null;
-  return { name: current.name, title: current.title, note: current.note, result, panes: current.panes(result) };
+  const shown = Object.hasOwn(DEFINITIONS, tool) ? tool : "read_file"; // `steps.map(toolsStep)` passes an index here
+  return { name: current.name, title: current.title, note: current.note, result, panes: current.panes(result, shown) };
 }
 
 export function toolsWalkthroughMarkup() {
@@ -139,7 +160,7 @@ export function toolsWalkthroughMarkup() {
       `<button type="button" data-tw-stage="${index}" aria-current="${index === savedStage ? "step" : "false"}"><span>${String(index + 1).padStart(2, "0")}</span>${stage.name}</button>`).join("")}</nav>
     <div class="tw-scene" aria-live="polite"></div>
     <footer class="tw-controls"><button type="button" class="button secondary" data-tw="back">Previous</button>
-      <button type="button" class="button secondary" data-tw="play">Play</button><span data-tw-count></span>
+      <button type="button" class="button secondary" data-tw="play">Play</button>
       <button type="button" class="button primary" data-tw="next">Next ${arrow}</button></footer>
   </section>`;
 }
@@ -147,13 +168,15 @@ export function toolsWalkthroughMarkup() {
 export function mountToolsWalkthrough(root) {
   const el = root.querySelector(".tools-walkthrough");
   if (!el) return;
-  let stage = savedStage, timer = 0, playing = false;
+  let stage = savedStage, tool = savedTool, timer = 0, playing = false;
   const nextButton = el.querySelector('[data-tw="next"]');
   const playButton = el.querySelector('[data-tw="play"]');
 
-  function paint() {
-    savedStage = stage;
-    const current = toolsStep(stage);
+  function paint(picked = false) {
+    savedStage = stage; savedTool = tool;
+    const current = toolsStep(stage, tool);
+    // A pick redraws the first stage in place: the cards do not arrive again.
+    el.querySelector(".tw-scene").classList.toggle("is-picked", picked);
     el.querySelector(".tw-scene").innerHTML = `${current.title
       ? `<div class="tw-scene-heading"><h3>${emphasis(current.title)}</h3></div>` : ""}
       <div class="tw-panes">${current.panes}</div>${current.note ? `<p class="tw-note">${emphasis(current.note)}</p>` : ""}`;
@@ -165,7 +188,6 @@ export function mountToolsWalkthrough(root) {
       button.setAttribute("aria-current", index === stage ? "step" : "false");
     });
     el.querySelector('[data-tw="back"]').disabled = stage === 0;
-    el.querySelector("[data-tw-count]").textContent = `${stage + 1} / 4`;
     nextButton.innerHTML = stage === 2 ? `Run read_file ${arrow}` : stage === 3 ? `Start again ${arrow}` : `Next ${arrow}`;
     playButton.textContent = playing ? "Pause" : stage === 3 ? "Replay" : "Play";
   }
@@ -194,6 +216,14 @@ export function mountToolsWalkthrough(root) {
     if (!button || !el.contains(button)) return;
     if (button.dataset.tw === "play") return play();
     pause();
+    if (button.dataset.twTool) {
+      // The redraw replaces the buttons, so the focus moves to the new one of the same kind for the tool just picked.
+      const focused = document.activeElement === button;
+      const kind = button.classList.contains("tw-fn") ? ".tw-fn" : ".tw-card";
+      tool = button.dataset.twTool; paint(true);
+      if (focused) el.querySelector(`${kind}[data-tw-tool="${tool}"]`)?.focus({ preventScroll: true });
+      return;
+    }
     if (button.hasAttribute("data-tw-stage")) go(Number(button.dataset.twStage));
     else if (button.dataset.tw === "next") go((stage + 1) % stages.length);
     else if (button.dataset.tw === "back") go(Math.max(0, stage - 1));

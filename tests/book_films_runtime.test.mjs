@@ -33,6 +33,16 @@ test("the tool walkthrough keeps a proposed call separate from its correlated ex
     assert.ok(lines(tone)[0].includes("is-first") && lines(tone).at(-1).includes("is-last"), tone);
   }
   assert.ok(!states[1].panes.includes("tw-part"), "only the stage that sets the card beside the definition boxes them");
+  // Each card is a button; picking one shows that tool's definition, boxed the same way, and later stages still
+  // follow read_file.
+  assert.equal((states[0].panes.match(/data-tw-tool="/g) || []).length, 6);
+  for (const [tool, takes] of [["add", ["a", "b"]], ["web_search", ["query"]]]) {
+    const picked = toolsStep(0, tool), shown = text(picked).split("Tool definition")[1];
+    assert.match(shown, new RegExp(`"name": "${tool}"`), tool);
+    for (const name of takes) assert.match(shown, new RegExp(`"${name}": \\{ "type"`), `${tool}.${name}`);
+    assert.match(picked.panes, new RegExp(`class="tw-card is-picked" type="button" data-tw-tool="${tool}" aria-pressed="true"`));
+    assert.match(toolsStep(1, tool).panes, /read_file/);
+  }
   assert.match(text(states[1]), /"system"/);
   assert.match(text(states[1]), /"user"/);
   assert.match(text(states[2]), /"call_1"/);

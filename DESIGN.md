@@ -201,8 +201,9 @@ scale: the workbenches' smallest text is `--text-xs`, and an answer is set in th
 
 A fixed header and sidebar, then one column. The header holds the name, search and the theme switch, and on a
 lesson's page where the lesson is and, where it has room, the facts about it (see "A lesson's heading"). It holds no
-tabs: the book is the course. Running text stops at `--measure` (66ch, about 75 characters). On a lesson page a sentence stands over a figure and runs the figure's width: cut short at the measure,
-its second line reads as an indent. Figures and code may use the full width. Nothing that a reader moves between should change the box it sits in.
+tabs: the book is the course. Running text stops at `--measure` (68ch): on a lesson page that is its lead texts, the
+text of its sections, notes and the points of the idea to keep. Figures, tables, cards and code keep the column's full
+width. Nothing that a reader moves between should change the box it sits in.
 
 The **Talk to an LLM** introduction is the first item in the course directory,
 inside the existing course shell. Its form leads with message input and request
@@ -210,12 +211,17 @@ options; Input and its User message label share one line above the list of prese
 messages. Each configuration entry has a help control showing its short explanation on
 hover, keyboard focus or tap, connected with `aria-describedby`. Response metrics
 and view tabs have hover descriptions. The response leads the inspector, with
-Send in its header. Request, Answer, Raw response and Events share one tabbed
-inspector and the same output area. The reply uses a scoped 16px Georgia/serif
+Send in its header; Response, Raw response and Events share its tabs and one output area. The form's own column
+switches between Compose request, the form, and Raw request, the JSON the form makes, so what is set and what is
+sent stand on one side and what comes back on the other. Each pair is the readable view and its Raw one. The reply uses a scoped 16px Georgia/serif
 font for model output, while the surrounding interface keeps Lab Sans. A single
-compact measurement row sits below the output, and the wider inspector gives
+compact status row sits below the output: Status (not sent, sending, complete or failed), HTTP status, Elapsed,
+and Tokens as "9 in · 44 out". What the workbench is not (a scripted model; nothing leaves the page) is one line
+under the card. The wider inspector gives
 reply text more room. The two columns stretch to the same height inside one shared scroll area.
-On wide screens its height fits the space below the page heading; the measurement
+On wide screens it is as tall as its form needs, 600, or the window under the top bar where that is less; each
+column's top row holds only its tabs and its one action, with no column name beside them, so nothing there reads
+as a tab that is not one; Reset is a plain button. The measurement
 row stays pinned to its bottom edge. The active output fills the right column,
 and longer content scrolls both columns together.
 Both column headers and the view tabs stay visible while scrolling. Reasoning
@@ -317,8 +323,11 @@ in the configuration column. Status uses text as well as semantic colour.
   removes their transitions. Messages hidden in a frame are also hidden from assistive technology.
   A stage's name is a short action or topic. The line that says what is happening is one sentence with its own
   subject, named as the figure names its parts.
-- **Still sections:** a lesson says what its figure needs before the figure moves. A section is a heading (`lg`)
-  with one line beside it (`sm`, `muted`), a sentence or two of reading text that marks the new word, and a still
+- **Try It:** where a still section's picture stands over a workbench, a section of its own hands the workbench to
+  the reader: the heading "Try It" (`lg`) and one line beside it, 12 over the workbench, as heavy as the panel under it.
+- **Still sections:** a lesson says what its figure needs before the figure moves. After the figure, a sentence that
+  names what the reader has just watched stands alone, with no heading. Any other section is a heading (`lg`),
+  with or without one line beside it (`sm`, `muted`), a sentence or two of reading text that marks the new word, and a still
   figure with no frame, as wide as the lesson's figure. In it only a part of the runtime keeps an outline: a bar's window, a card, a chip and a row are fills. A still figure uses the flow figures' marks, class
   colours and message rows: a request to scale against its window, a few parts and the arrows between them, a file
   as text, a table that sets things side by side. A table is a card under its heading, with its column names at 600
@@ -364,10 +373,15 @@ in the configuration column. Status uses text as well as semantic colour.
   padding above and below every row. Both lesson forms use the same renderer. Role examples inside a
   note inherit its small text size; links keep the book's accent and underline. Notes are never stacked paragraphs.
   A lesson marked `"opens": "idea"` shows that paragraph above its figure, with no heading, and only the notes
-  under the figure: Hooks does, since nothing before its figure says what a hook is.
+  under the figure: Hooks does, since nothing before its figure says what a hook is. A lesson in the newer form has
+  no paragraph and no notes: what a concept teaches stands in the body where the reader first needs it, and a core
+  lesson may end, under the same heading, on one to three points in a list with faint markers, at the measure, each
+  restating what the body has taught. A deep dive ends on none. Both forms render until every lesson has moved.
 - **Go deeper:** two lists, "In this book" and "In other agents". An entry is a linked title (`body`, 600) and one
   line under it (`sm`, `muted`). A page from another agent starts with that agent's mark, drawn in the text colour.
-  The first lesson has the same section under its workbench; its second list is "From model providers".
+  The first lesson has the same section under its workbench; its second list is "From model providers". A lesson
+  with a Run trace lists it last in the first list, as an entry like the others with a chevron for a link mark;
+  it opens the trace under both lists, and the chevron turns.
 - **The home map's stages:** the map stands on the page with no frame, heading or buttons of its own, at most 720
   wide, its ground starting at the column's left edge under the title. On its right, 40 away, is an axis of the
   course's stages. The axis is as tall as the map's ground: a node for each on one `line-strong` line, a circle of
@@ -405,8 +419,9 @@ takes the film's place.
 
 - **One fixed box.** The player has one height per film, so playing, stepping, changing a setting or clicking an event
   never moves the page. The log scrolls inside it; on a phone the log and the panel each keep a fixed height.
-- **Dense rows.** Each event is one row: an actor tag, what happened in monospace, its size, and an eye when the reader
-  of the real program would see it. A step the app's own code takes between messages is a grey row tagged `app`. Rows
+- **Dense rows.** Each event is one row: an actor tag, what happened in monospace, its size, and an eye when the user
+  of the real program would see it; the legend under the controls reads "shown to the user" and nothing counts the
+  steps, since the progress bar shows where the run is. A step the app's own code takes between messages is a grey row tagged `app`. Rows
   group under short phase titles.
 - **State you can see.** A bar shows what the run holds after the current event: the history the next request carries,
   or a request filling its window. Something not yet recorded is hatched in its actor's colour. A bar drawn past its
@@ -418,9 +433,11 @@ takes the film's place.
 - **Code that fits.** A film's code line has at most 52 characters. On a wide screen the log is a little wider than
   the panel. Below 1464px the two share the width, so the longest line fits without scrolling sideways down to a
   1356px window. The code keeps one size: on a narrower window a long line scrolls sideways inside the panel.
-- **A lean head.** Message history has a head of one line: the film's title, what to try beside it, and the
-  setting at the right. It shows no count and no hint, and each of its bars carries its name at the left, at reading
-  size, with no total. A film takes this form with `lean`.
+- **A lean head.** Message history has a head of one line: the film's title and the setting at the right.
+  It shows no count and no hint, and each of its bars carries its name at the left, at reading
+  size, with no total. A film takes this form with `lean`. Every Run trace takes it too, with a wider column for the
+  names; where a trace is too narrow to leave its bars room beside that column, as on a phone, each name stands over
+  its bar.
 - **One setting.** A film exposes the one condition the lesson is about, as a segmented control. Changing it plays the
   run again. A film whose lesson compares nothing has no control: System Prompt sets one rule once and plays two turns under it, since replacing a system prompt in the middle of a conversation is not what an app usually does.
 - **Motion.** A new row fades in and a bar part grows or shrinks to its new width. A replaced bar label fades in
@@ -442,21 +459,22 @@ Tools uses a four-stage walkthrough: define the tool, send the request, receive 
 Its paired panes separate Python handlers from descriptions and messages. It keeps Lab Sans and Lab Mono;
 matching tool names, paths and call ids share a highlight. The walkthrough uses scripted data.
 
-Streaming plays the scripted model's reply in the first lesson's response panel instead of a film: the answer
-assembled so far on the left, the raw lines and the stream events on the right. A switch turns the stream off,
-and the same response then arrives whole. It sends nothing, and says so under the panel.
+Streaming plays the scripted model's reply in the first lesson's response panel instead of a film: the assembled
+response on the left, the raw response, the raw request and the stream events on the right. Its Try It heading
+carries the switch and Send on its row, outside the card, so the card holds only what comes back; the state of a
+send stands in the status row, as in the first lesson. The switch turns the stream off, and the same response then arrives
+whole. It sends nothing, and says so in one line under the card.
 
 A film's code is coloured by the book's one rule for code, described under
 "Colors". Source links use secondary colour, and the
 key-point label uses ink. Every film separates its key point with a thin rule.
 Fonts, type sizes and line heights use the shared player styles.
 
-Each film's original playback instructions remain visible below its bottom
-controls. Before playback the reading panel contains the code and existing key
+A film has a title and nothing under it or below its controls: no subtitle, no line on how to play it. What a
+line there would teach goes in the lesson's text, outside the box. Before playback the reading panel contains the code and existing key
 point; event-note space appears with the first event. This compact initial layout
 allows the key point to move once when playback starts. During playback the note
-reserves three lines so the key point stays in place between events. No replacement
-teaching copy is added, and the instructions stay visible while stepping.
+reserves three lines so the key point stays in place between events.
 
 The Swarm recovery figure uses the shared `--sans` stack, with matching standalone
 SVG fallbacks, instead of its former Inter/system stack.

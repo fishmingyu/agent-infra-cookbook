@@ -104,8 +104,9 @@
   --text-2xl: 34px;
   --text-display: 46px;
 
-  /* The widest a line of running text may get: about 75 characters at any font size. */
-  --measure: 66ch;
+  /* The widest a line of running text may get, at any font size: lead texts, section text, notes and takeaways.
+     Figures, tables and cards keep the column's width. */
+  --measure: 68ch;
   --radius-sm: 4px;
   --radius: 6px;
   --radius-pill: 999px;

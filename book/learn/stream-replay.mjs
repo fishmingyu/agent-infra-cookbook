@@ -3,7 +3,7 @@
 // message the app has assembled grow beside the lines it arrived as: what the latest line added is filled in
 // both, and a caret stands where the answer last grew. Without a stream the whole answer is one such piece.
 import { highlightJSON } from "./highlight.mjs";
-import { acceptResponse, emptyResult, initial, readSSE, requestDraft } from "./request-model.mjs";
+import { acceptResponse, emptyResult, initial, readSSE, requestDraft, tokens } from "./request-model.mjs";
 import { scriptedEvents } from "./scripted-model.mjs";
 
 // Milliseconds between two chunks: slower than the first lesson, so each one can be read as it lands.
@@ -64,19 +64,22 @@ const escape = (value) =>
 const note = (text) => `<span class="stream-replay-empty">${escape(text)}</span>`;
 
 export function streamReplayMarkup() {
-  return `<section class="stream-replay request-page" aria-labelledby="response-title">
-    <div class="rq-section-heading"><div class="rq-title-with-status"><h2 id="response-title">Response</h2><span id="status" class="rq-status" role="status">Not sent</span></div>
+  // The section's own heading hands the panel to the reader, with the switch and Send on its row; the card under it
+  // holds what came back. The state of the send is said to a screen reader, not shown.
+  return `<section class="stream-replay request-page" aria-labelledby="stream-try-title">
+    <div class="lead-heading stream-replay-head"><h2 id="stream-try-title">Try It</h2><p>Send the same request with stream on and off</p>
       <div class="stream-replay-actions"><div class="rq-toggle-row"><label for="stream">Stream response <code>stream</code></label><input id="stream" type="checkbox" role="switch" checked></div>
       <button type="button" id="send" class="rq-primary">Send request <span aria-hidden="true">↗</span></button></div></div>
+    <div class="stream-replay-card">
     <div class="stream-replay-split">
       <div class="stream-replay-side">
-        <div class="rq-tabs"><h3 id="answer-title">Answer</h3><p class="stream-replay-key"><mark class="stream-new">Added by the latest event</mark></p></div>
+        <div class="rq-tabs"><h3 id="answer-title">Response</h3><p class="stream-replay-key"><mark class="stream-new">Added by the latest event</mark></p></div>
         <div class="rq-output-panel" id="panel-answer" aria-labelledby="answer-title"><pre id="answer">${note("The reply will appear here.")}</pre></div>
       </div>
       <div class="stream-replay-side">
-        <div class="rq-tabs" role="tablist" aria-label="Request and response views">
-          <button id="tab-request" role="tab" aria-selected="false" aria-controls="panel-request" data-view="request" tabindex="-1">Request</button>
+        <div class="rq-tabs" role="tablist" aria-label="Raw views">
           <button id="tab-raw" role="tab" aria-selected="true" aria-controls="panel-raw" data-view="raw">Raw response</button>
+          <button id="tab-request" role="tab" aria-selected="false" aria-controls="panel-request" data-view="request" tabindex="-1">Raw request</button>
           <button id="tab-events" role="tab" aria-selected="false" aria-controls="panel-events" data-view="events" tabindex="-1">Events <span id="event-count">0</span></button>
         </div>
         <div class="rq-output-panel" id="panel-request" role="tabpanel" aria-labelledby="tab-request" hidden><pre id="request-body" class="rq-json" tabindex="0" aria-label="Request body JSON"></pre></div>
@@ -84,8 +87,8 @@ export function streamReplayMarkup() {
         <div class="rq-output-panel" id="panel-events" role="tabpanel" aria-labelledby="tab-events" hidden><ol id="events" class="rq-events"><li>No events received.</li></ol></div>
       </div>
     </div>
-    <div class="rq-metrics"><div><span>HTTP</span><output id="http-status">—</output></div><div><span>Elapsed</span><output id="elapsed">—</output></div>
-      <div><span>First event</span><output id="first-event">—</output></div><div title="Input and generated token counts. The scripted model counts a word as a token; a provider’s tokens are not words."><span>Tokens</span><output id="usage">— / —</output></div></div>
+    <div class="rq-metrics"><div title="Where the send stands: not sent, sending, complete or failed."><span>Status</span><output id="status" class="rq-status" role="status">Not sent</output></div><div title="The HTTP status code of the reply. 200 means the HTTP request succeeded; inspect the reply for its contents."><span>HTTP status</span><output id="http-status">—</output></div><div><span>Elapsed</span><output id="elapsed">—</output></div><div title="Tokens sent in the request, and tokens the model generated. The scripted model counts a word as a token; a provider’s tokens are not words."><span>Tokens</span><output id="usage">—</output></div></div>
+    </div>
     <p class="stream-replay-note">A scripted model answers here. Its replies are written in advance, and no request leaves this page.</p>
   </section>`;
 }
@@ -104,7 +107,6 @@ export function mountStreamReplay(root) {
   let raw = "";
   let sse = "";
   let rows = [];
-  let first = null;
   // The answer as text, the piece of it the latest event added, where it last grew, and the raw lines that event was.
   let shown = "";
   let fresh = [0, 0];
@@ -132,15 +134,13 @@ export function mountStreamReplay(root) {
     fresh = arrived(before, shown);
     if (fresh[1] > fresh[0]) grewAt = fresh[1];
     paintAnswer();
-    $("usage").textContent = `${result.usage?.prompt_tokens ?? "—"} / ${result.usage?.completion_tokens ?? "—"}`;
-    $("first-event").textContent = first === null ? "—" : `${first.toFixed(2)} s`;
+    $("usage").textContent = tokens(result.usage);
   }
   // The same handling as the first lesson's panel, event by event. One block per raw line, so a long one wraps under itself.
   function consume(event) {
     if (event.type === "request") addEvent("request", `${event.method} ${event.url}`);
     else if (event.type === "http") { $("http-status").textContent = event.status; addEvent("HTTP", String(event.status)); }
     else if (event.type === "sse") {
-      if (first === null && event.text.startsWith("data:")) first = clock;
       const received = raw.split("\n").filter(Boolean);
       raw += event.text + "\n";
       if (event.text === "") {
@@ -152,7 +152,6 @@ export function mountStreamReplay(root) {
       $("raw").innerHTML = received.map((line, index) =>
         `<p${index >= lines[0] && index < lines[1] ? ' class="is-new"' : ""}>${highlightJSON(line)}</p>`).join("");
     } else if (event.type === "raw") {
-      first = clock;
       const data = JSON.parse(event.text);
       $("raw").innerHTML = `<pre class="is-new">${highlightJSON(JSON.stringify(data, null, 2))}</pre>`;
       accept(data);
@@ -178,7 +177,7 @@ export function mountStreamReplay(root) {
   async function play() {
     const events = replay(saved.sent);
     const done = saved.times.length;
-    result = emptyResult(); raw = ""; sse = ""; rows = []; first = null;
+    result = emptyResult(); raw = ""; sse = ""; rows = [];
     shown = JSON.stringify(answer(result), null, 2); fresh = [0, 0]; grewAt = -1; lines = [0, 0]; open = saved.sent;
     $("answer").innerHTML = note("Waiting for the provider…"); $("raw").innerHTML = note("Waiting for response data…");
     $("events").replaceChildren();
@@ -199,7 +198,7 @@ export function mountStreamReplay(root) {
     if ($("send").disabled) return;
     saved.sent = saved.stream = $("stream").checked; saved.started = performance.now(); saved.times = [];
     $("http-status").textContent = "—"; $("event-count").textContent = "0";
-    $("first-event").textContent = "—"; $("usage").textContent = "— / —";
+    $("usage").textContent = "—";
     play();
   }
   const onClick = (event) => {

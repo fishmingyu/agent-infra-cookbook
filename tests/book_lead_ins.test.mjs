@@ -4,34 +4,45 @@ import test from "node:test";
 
 import { hasLeadIn, leadIn, leadSections, partLink } from "../book/learn/lead-ins.mjs";
 import { PART_LESSONS, lessonPart, renderRuntimeMap } from "../book/learn/engineering.mjs";
+import { streamReplayMarkup } from "../book/learn/stream-replay.mjs";
+import { plain } from "../book/learn/predict.mjs";
 
 const curriculum = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
 const lesson = (id) => curriculum.lessons.find((item) => item.id === id);
 const said = (id) => leadSections(id).map((section) => `${section.title} ${section.sub || ""} ${section.text}`).join(" ");
 
-test("lessons open with still sections: a heading, a line beside it, and at most two sentences", () => {
+test("lessons open with still sections: a heading, a line beside it if any, and at most two sentences", () => {
   const ids = ["branches", "compaction", "retrieval", "memory", "revisions", "skills", "discovery", "mcp",
     "safety", "capabilities", "sandbox", "eval", "budget", "tracing", "workspace", "testloop", "commands",
     "checkpoints"];
   for (const id of ["request", "loop", "stream", ...ids]) {
     assert.ok(hasLeadIn(id) && leadIn(id, "before").includes('class="lead-section'), id);
     for (const section of leadSections(id)) {
+      // A section that hands the reader the panel under it is a heading and its line, and no more.
+      if (section.hands) { assert.ok(section.title && section.sub && !section.text && !section.figure, id); continue; }
       // A section that is its picture alone has no heading: the lesson's title already says what it is.
       if (section.bare) assert.ok(section.figure && !section.title, id);
-      // The line beside a heading is left out where the sentence under it already says it.
+      // A section with no heading is words alone, with no picture.
+      else if (!section.title) assert.ok(section.text && !section.figure && !section.sub, id);
+      // The line beside a heading is left out where the sentence under it already says it; one that stands is a line.
       else assert.ok(section.title.length <= 34 && (!section.sub || section.sub.length <= 70), `${id}: ${section.title}`);
       // A section has a sentence only where its heading, the line beside it and its picture leave something
       // unsaid, and then two at most, with the new word marked. A section with neither sentence nor picture is
       // not a section.
       assert.ok(section.text || section.figure, `${id}: ${section.title} says nothing`);
       if (!section.text) continue;
-      assert.ok(section.text.length <= 170 && section.text.split(/[.:] /).length <= 2, `${id}: ${section.title}`);
+      // Measured as the reader sees it: a link to another lesson counts its words, not its address.
+      assert.ok(plain(section.text).length <= 170 && section.text.split(/[.:] /).length <= 2, `${id}: ${section.title}`);
       assert.ok(section.text.includes("**"), `${id}: ${section.title} marks what matters`);
     }
   }
-  // A picture that stands right over a workbench has one sentence that leads from the one to the other.
-  // It hands the workbench to the reader: try it.
-  for (const id of ["request", "stream"]) assert.ok(leadSections(id)[0].text.startsWith("Try it below"), id);
+  // A workbench under a picture is handed to the reader by a heading of its own, as heavy as the workbench: try it.
+  // Streaming's panel draws that heading itself, with its switch and Send on the heading's row.
+  const last = leadSections("request").at(-1);
+  assert.ok(last.hands && last.title === "Try It" && leadIn("request", "before").includes('class="lead-section is-handover"'));
+  assert.ok(!leadSections("stream").some((section) => section.hands));
+  const panel = streamReplayMarkup();
+  assert.ok(panel.indexOf(">Try It</h2>") < panel.indexOf('id="send"') && panel.indexOf('id="send"') < panel.indexOf('class="stream-replay-card"'));
   // Hooks opens on its figure, whose tabs name the three places.
   assert.equal(leadIn("hooks", "before") + leadIn("hooks", "after"), "");
   // Sessions says its two words and stands its parts still before the figure plays: the figure's own parts, and
@@ -254,4 +265,17 @@ test("every lesson names the part it is about at the top of its page, as a link 
   assert.deepEqual(["safety", "capabilities", "sandbox"].map((id) => lessonPart(pages.find((lesson) => lesson.id === id))),
     ["tools", "tools", "sandbox"]);
   assert.equal(lessonPart({ id: "later", parent: "sandbox" }), "sandbox");
+});
+
+test("a lesson in the newer form ends on one to three points under The idea to keep, and only a core lesson", () => {
+  // A lesson whose concepts stand in its body drops `takeaway` and `concepts`; a core one may end on `takeaways`,
+  // points the body has already taught. A deep dive ends on none.
+  for (const page of curriculum.lessons.filter((item) => "takeaways" in item)) {
+    assert.ok(!("takeaway" in page) && !("concepts" in page), page.id);
+    assert.equal(page.path, "core", `${page.id}: only a core lesson has takeaways`);
+    assert.ok(page.takeaways.length >= 1 && page.takeaways.length <= 3, page.id);
+    for (const point of page.takeaways) assert.ok(plain(point).length <= 120 && point.includes("**"), point);
+  }
+  const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
+  assert.match(app, /class="keep takeaways"[\s\S]*?<h2 id="keep-title">The idea to keep<\/h2>/);
 });

@@ -179,6 +179,16 @@ def test_every_button_takes_a_style_of_the_book():
             if re.search(r"(^|\s)button(\s|$)", classes):  # a class list may go on in a template
                 assert re.search(r"(^|\s)(primary|secondary)\b", classes), f"{path.name}: class=\"{classes}\""
 
+
+def test_only_send_submits_the_request_form():
+    # A button in a form submits it unless it says otherwise: Copy JSON would send the request.
+    page = (LEARN / "request.html").read_text(encoding="utf-8")
+    form = page[page.index('<form id="request-form"'):page.index("</form>")]
+    buttons = re.findall(r"<button\b[^>]*>", form)
+    assert buttons and [button for button in buttons if 'type="button"' not in button] == []
+    assert re.findall(r'<button type="submit" form="request-form" id="([^"]+)"', page) == ["send"]
+
+
 def test_the_fonts_every_page_needs_are_in_the_course():
     tokens = (LEARN / "tokens.css").read_text(encoding="utf-8")
     for font in re.findall(r'url\("([^"]+)"\)', tokens):
