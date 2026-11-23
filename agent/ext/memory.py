@@ -1,9 +1,13 @@
 """Long-term memory: short facts the agent keeps between conversations, in a JSON file.
 
 The model saves and drops facts with two tools, `remember` and `forget`, and a hook
-lists the saved facts at the end of each request's system prompt. Facts are kept
-per scope: one for every run by default, or one per person with `scope`, a
-function of the run's context. See docs/phase6-context-engineering.md.
+lists the saved facts in a message of their own, after the system prompt and before
+the conversation. The list holds the facts as they stood when the messages the model
+sees began: one saved or forgotten in those messages shows as that tool call, not in
+the list. So the list stays the same through a conversation, the requests keep one
+prefix, and it changes when a new conversation starts or a compaction replaces the
+start. Facts are kept per scope: one for every run by default, or one per person with
+`scope`, a function of the run's context. See docs/phase6-context-engineering.md.
 """
 
 from dataclasses import replace
@@ -28,7 +32,7 @@ class Memory:
 
     `scope(context)` names the scope of a run from its context, such as the user it
     acts for; without it every run shares one. `needs_approval` makes each save ask
-    first, since a saved fact reaches every later request: text the model read in a
+    first, since a saved fact reaches every later conversation: text the model read in a
     web page or a file could otherwise plant one. Tools and the hook may run in
     several threads, as subagents do; a lock keeps the file whole. Each read and
     change starts from the file, so what another process saved is kept, though
@@ -44,6 +48,7 @@ class Memory:
         self._lock = threading.Lock()
         self._scopes: dict[str, list[dict]] = {}  # without a path, the facts themselves
         self._next_id = 1  # persisted even after every fact has been forgotten
+        self._forgotten: dict[str, list[int]] = {}  # the ids each scope forgot, so a list can tell whose they were
         self._read()  # an unreadable file stops the start
 
     def scope_of(self, context=None) -> str:
@@ -74,7 +79,7 @@ class Memory:
         return fact
 
     def forget(self, id: int) -> dict:
-        """Drop a fact of the current run's scope by its id."""
+        """Drop a fact of the current run's scope by its id; return the id and the text it had."""
         if type(id) is not int:  # from the model: true or 1.0 would match fact 1
             raise ValueError("id must be an integer")
         scope = self.scope_of()
@@ -83,9 +88,9 @@ class Memory:
             facts = scopes.get(scope, [])
             kept = [fact for fact in facts if fact["id"] != id]
             if len(kept) == len(facts):
-                raise ValueError(f"no fact has id {id}")
-            self._write({**scopes, scope: kept})
-        return {"forgot": id}
+                raise ValueError(f"no fact has id {id}; one forgotten in this conversation stays listed until it ends")
+            self._write({**scopes, scope: kept}, {**self._forgotten, scope: [*self._forgotten.get(scope, ()), id]})
+        return {"forgot": id, "text": next(fact["text"] for fact in facts if fact["id"] == id)}
 
     def tools(self) -> list[Tool]:
         """remember and forget, for the agent's registry."""
@@ -100,18 +105,18 @@ class Memory:
         return [remember, forget]
 
     def extension(self):
-        """Contribute scoped facts before context sizing, and register the memory tools once."""
+        """List the scope's facts as the hook does, and register the memory tools once."""
         memory = self
         class Facts(Extension):
             name = "memory"
-            def prompt(self, view):
-                facts = memory.facts(memory.scope_of(view.context))
-                return HEADING + "\n" + "\n".join(f"[{f['id']}] {f['text']}" for f in facts) if facts else None
+            def transform(self, messages, view):
+                listed = _listing(memory, memory.scope_of(view.context), messages)
+                return [listed, *messages] if listed else messages
             def tools(self, view): return memory.tools()
         return Facts()
 
     def hook(self) -> Hook:
-        """A hook that lists the facts of the run's scope after each request's system prompt."""
+        """A hook that lists the facts of the run's scope in a message after the system prompt."""
         return _ShowFacts(self)
 
     def _read(self) -> dict[str, list[dict]]:
@@ -120,16 +125,16 @@ class Memory:
             return {scope: [dict(fact) for fact in facts] for scope, facts in self._scopes.items()}
         if not self.path.exists():
             return {}
-        scopes, self._next_id = _load(self.path)
+        scopes, self._next_id, self._forgotten = _load(self.path)
         return scopes
 
-    def _write(self, scopes: dict[str, list[dict]]) -> None:
-        """Keep `scopes`: written to a new file renamed over the old one, so a crash never leaves half a
-        file; a write that fails changes nothing."""
+    def _write(self, scopes: dict[str, list[dict]], forgotten: dict[str, list[int]] | None = None) -> None:
+        """Keep `scopes`, and `forgotten` when given: written to a new file renamed over the old one, so a
+        crash never leaves half a file; a write that fails changes nothing."""
         next_id = max(self._next_id, max((f["id"] + 1 for facts in scopes.values() for f in facts), default=1))
+        forgotten = self._forgotten if forgotten is None else forgotten
         if self.path is None:
-            self._scopes = scopes
-            self._next_id = next_id
+            self._scopes, self._next_id, self._forgotten = scopes, next_id, forgotten
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temporary = None
@@ -137,9 +142,12 @@ class Memory:
             with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=self.path.parent, delete=False,
                                              prefix=self.path.name, suffix=".tmp") as file:
                 temporary = file.name
-                json.dump({"version": 1, "scopes": scopes, "next_id": next_id}, file, ensure_ascii=False, indent=1)
+                data = {"version": 1, "scopes": scopes, "next_id": next_id}
+                if forgotten:  # a file whose scopes never forgot a fact stays as it was
+                    data["forgotten"] = forgotten
+                json.dump(data, file, ensure_ascii=False, indent=1)
             os.replace(temporary, self.path)
-            self._next_id = next_id
+            self._next_id, self._forgotten = next_id, forgotten
         except BaseException:
             if temporary is not None:
                 try:
@@ -149,19 +157,48 @@ class Memory:
             raise
 
 
+def _listing(memory: Memory, scope: str, messages: list[dict]) -> dict | None:
+    """The message that lists the facts as they stood when `messages` began, or None when there were none.
+
+    That is the scope's facts saved now, without those `messages` show being saved, and with those they show
+    being forgotten, if this scope forgot them. While the memory changes only through calls in the messages,
+    every request of a conversation gets the same list; once a compaction has replaced the start of a
+    conversation, the list holds what was saved before it. A change made anywhere else, or by a call after the
+    messages, shows at once.
+    """
+    names, saved, forgotten = {}, set(), {}
+    for message in messages:
+        for call in message.get("tool_calls") or ():
+            names[call.get("id")] = call.get("function", {}).get("name")
+        if message.get("role") != "tool" or names.get(message.get("tool_call_id")) not in ("remember", "forget"):
+            continue
+        try:
+            result = json.loads(message.get("content") or "")
+        except (TypeError, ValueError):
+            continue  # a refusal or an error: nothing was saved or forgotten
+        if isinstance(result, dict) and type(result.get("id")) is int and "text" in result:
+            saved.add(result["id"])
+        elif isinstance(result, dict) and type(result.get("forgot")) is int and isinstance(result.get("text"), str):
+            forgotten[result["forgot"]] = result["text"]
+    facts = [fact for fact in memory.facts(scope) if fact["id"] not in saved]  # reads the file, and what it forgot
+    ours = memory._forgotten.get(scope, ())  # ids are shared by the scopes, so another scope's forget never matches
+    facts += [{"id": id, "text": text} for id, text in forgotten.items() if id not in saved and id in ours]
+    if not facts:
+        return None
+    listed = "\n".join(f"[{fact['id']}] {fact['text']}" for fact in sorted(facts, key=lambda fact: fact["id"]))
+    return {"role": "user", "content": f"{HEADING}\n{listed}"}
+
+
 class _ShowFacts(Hook):
     def __init__(self, memory: Memory):
         self.memory = memory
 
     def before_request(self, request: Request) -> Request:
-        facts = self.memory.facts(self.memory.scope_of(request.context))
-        if not facts:
-            return request
-        listed = "\n".join(f"[{fact['id']}] {fact['text']}" for fact in facts)
-        return replace(request, system=f"{request.system}\n\n{HEADING}\n{listed}".strip())
+        listed = _listing(self.memory, self.memory.scope_of(request.context), request.messages)
+        return replace(request, messages=[listed, *request.messages]) if listed else request
 
 
-def _load(path: Path) -> tuple[dict[str, list[dict]], int]:
+def _load(path: Path) -> tuple[dict[str, list[dict]], int, dict[str, list[int]]]:
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         if not isinstance(data, dict) or data.get("version") != 1 or not isinstance(data.get("scopes"), dict):
@@ -175,6 +212,10 @@ def _load(path: Path) -> tuple[dict[str, list[dict]], int]:
         next_id = data.get("next_id", first_unused)
         if type(next_id) is not int or next_id < first_unused:
             raise ValueError("next_id must be an integer larger than every fact id")
-        return data["scopes"], next_id
+        forgotten = data.get("forgotten", {})
+        if not isinstance(forgotten, dict) or not all(
+                isinstance(ids, list) and all(type(id) is int for id in ids) for ids in forgotten.values()):
+            raise ValueError("forgotten must map each scope to a list of integer ids")
+        return data["scopes"], next_id, forgotten
     except (OSError, ValueError) as error:
         raise ConfigError(f"cannot load memory {path}: {error}") from error
