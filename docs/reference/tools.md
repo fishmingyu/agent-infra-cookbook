@@ -106,13 +106,17 @@ before reading its stream.
 ## Long-term memory
 
 `Memory.tools()` supplies `remember(text)` and `forget(id)`, which returns the id,
-the text it removed and the scope. Its hook, or `Memory.extension()`, lists the scope's facts
+the text it removed and a receipt: an HMAC-SHA256 of the scope, id and text, so
+the conversation never holds the scope. Its hook, or `Memory.extension()`, lists the scope's facts
 in a user message after the system prompt, as they stood when the messages the
 model sees began; a save or `forget` in those messages shows as its tool call, so
 the list changes only with a new conversation, a compaction, or a change made
-outside the conversation. See [Phase 6](../phase6-context-engineering.md#keep-facts-between-conversations).
-The version-1 JSON file holds `scopes` and a `next_id` counter shared by the
-scopes. The counter survives deletion and reload, so a stale `forget(id)` fails
+outside the conversation. A fact forgotten in those messages is listed only when
+its receipt matches the current scope. See [Phase 6](../phase6-context-engineering.md#keep-facts-between-conversations).
+The version-1 JSON file holds `scopes`, a `next_id` counter shared by the
+scopes and, from the first `forget`, the `key` the receipts are made with; a
+different key, such as a replaced file, lists none of the earlier forgotten facts.
+The counter survives deletion and reload, so a stale `forget(id)` fails
 instead of deleting a replacement. Older files without a counter start above
 their highest saved id. A failed save changes neither facts nor the counter.
 

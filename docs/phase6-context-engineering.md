@@ -226,14 +226,19 @@ first request after a compaction, whose summary has replaced the calls. A fact
 saved or forgotten outside the conversation, by a subagent, another process or
 your own code, changes the list from the next request; so does one saved by a
 call that is not among the messages, such as the batch after the request a
-summary resends. `forget` reports the scope it acted in, and a session continued
-for another scope does not list what the first one forgot.
+summary resends. `forget` returns a receipt instead of the scope it acted in: a
+digest of the scope, the id and the text, keyed by a secret the memory file
+keeps. So a session continued for another scope does not list what the first one
+forgot, and the conversation never holds the run's context.
 
 Run `uv run python -m examples.14_memory`: the fact saved in one conversation
 is listed at the start of the next, which reads the file again as a new process
 would; after `forget` it stays listed to the end of that conversation, and the
 next one starts without it. `forget` returns the id and the text it removed, so
-the call shows what the list held. To keep several people's facts
+the call shows what the list held. The text is then kept in the session with the
+call, and the fact stays on the list until the conversation ends or a compaction
+replaces the call; a model that tries to forget it again is told that a fact
+forgotten in this conversation stays listed until it ends. To keep several people's facts
 apart in one file, pass `scope`: `Memory(path, scope=lambda context: context["user"])`
 names a run's scope from its [context](#pass-the-runs-context); without it every run shares one.
 

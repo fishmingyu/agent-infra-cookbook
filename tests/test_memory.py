@@ -121,6 +121,31 @@ def test_a_session_continued_for_another_scope_does_not_list_what_the_first_one_
     assert memory.hook().before_request(request).messages == talk  # nothing listed for Bo
 
 
+def test_forget_keeps_the_scope_out_of_the_conversation_and_its_list_to_that_scope(tmp_path):
+    path, ada, bo = tmp_path / "memory.json", {"user": "ada@example.com"}, {"user": "bo@example.com"}
+    memory = Memory(path, scope=lambda context: context["user"])
+    agent(memory, scripted(reply(calls=[("remember", {"text": "Ada's diagnosis is X."})]), reply("Noted."))).run(
+        "Note my diagnosis.", context=ada, session=JSONSession())
+    session, talk = JSONSession(), scripted(reply(calls=[("forget", {"id": 1})]), reply("Forgotten."), reply("Sure."))
+    agent(memory, talk).run("Forget my diagnosis.", context=ada, session=session)
+    reopened = Memory(path, scope=lambda context: context["user"])  # a new process reads the file and its key
+    agent(reopened, talk).run("Thanks.", context=ada, session=session)
+    assert "ada@example.com" not in json.dumps(session.get_items())  # the run's context is not stored
+    listed = {"role": "user", "content": f"{HEADING}\n[1] Ada's diagnosis is X."}
+    assert [request[1] for request in talk.requests] == [listed] * 3  # one list through the conversation
+    other = scripted(reply("Hi Bo."))
+    agent(reopened, other).run("Hello.", context=bo, session=session)
+    assert not any(HEADING in str(message.get("content")) for message in other.requests[0])
+    items = session.get_items()
+    at = next(i for i, message in enumerate(items) if message["role"] == "tool")
+    def first(*messages):
+        request = Request("Help.", list(messages), ToolRegistry(), "m", {}, Run(messages=[]), context=ada)
+        return reopened.hook().before_request(request).messages[0]
+    assert first(items[at - 1], items[at]) == listed  # the call and its receipt
+    edited = {**items[at], "content": items[at]["content"].replace("X.", "Y.")}
+    assert first(items[at - 1], edited) == items[at - 1]  # the receipt covers the text too: nothing is listed
+
+
 def test_a_scope_keeps_each_persons_facts_apart():
     memory = Memory(scope=lambda context: context["user"])
     ada = scripted(reply(calls=[("remember", {"text": "Ada's project is Mercury."})]), reply("Noted."))
@@ -135,6 +160,8 @@ def test_a_scope_keeps_each_persons_facts_apart():
     ([("remember", {"text": "  "})], "text must be a nonempty string"),
     ([("remember", {"text": "x" * 501})], "a fact is at most 500 characters"),
     ([("forget", {"id": 9})], "no fact has id 9"),
+    ([("remember", {"text": "one"}), ("forget", {"id": 1}), ("forget", {"id": 1})],
+     "no fact has id 1; one forgotten in this conversation stays listed until it ends"),
     ([("remember", {"text": "one"}), ("forget", {"id": True})], "id must be an integer"),
     ([("remember", {"text": "one"}), ("remember", {"text": "two"})], "the memory is full at 1"),
 ])
@@ -146,7 +173,8 @@ def test_what_the_model_cannot_save_comes_back_as_feedback(calls, error):
 
 
 @pytest.mark.parametrize("content", ["not json", '{"version": 2, "scopes": {}}',
-                                     '{"version": 1, "scopes": {"default": [{"id": "1", "text": "x"}]}}'])
+                                     '{"version": 1, "scopes": {"default": [{"id": "1", "text": "x"}]}}',
+                                     '{"version": 1, "scopes": {}, "key": 5}'])
 def test_an_unreadable_memory_file_stops_startup(tmp_path, content):
     path = tmp_path / "memory.json"
     path.write_text(content)

@@ -1,4 +1,4 @@
-"""Phase 16, offline: the write is refused and the answer still says "Saved."; only the backend shows nothing was saved."""
+"""Phase 16, offline: the write is refused and the answer still says "Saved."; the backend shows nothing was saved."""
 from agent import Agent, Tool
 from agent.ext.evals import EvalTask, run_eval
 from agent.ext.observability import Budget, Trace
