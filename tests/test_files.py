@@ -106,6 +106,27 @@ def test_a_protected_link_in_the_workspace_protects_what_it_leads_to(workspace):
     assert call(registry, "write_file", path=".agents/notes.md", content="ok\n") == "Created .agents/notes.md: 1 line."
 
 
+def test_what_is_hidden_from_commands_is_hidden_from_the_tools_too(workspace):
+    # A Policy's deny_read hides a file inside the workspace from commands; given as hidden, the tools keep out too.
+    (workspace / ".env").write_text("TOKEN=secret\n")
+    (workspace / "private").mkdir()
+    (workspace / "private" / "notes.txt").write_text("secret plans\n")
+    (workspace / "env-link").symlink_to(".env")
+    (workspace / "app.py").write_text("# no secret here\n")
+    registry = tools(workspace, hidden=(workspace / ".env", str(workspace / "private")))
+    for name, arguments in [("read_file", {"path": ".env"}), ("read_file", {"path": "env-link"}),
+                            ("read_file", {"path": ".ENV"}), ("read_file", {"path": "private/notes.txt"}),
+                            ("search_files", {"pattern": "secret", "path": "private"}),
+                            ("edit_file", {"path": ".env", "old_text": "secret", "new_text": "x"}),
+                            ("write_file", {"path": "private/new.txt", "content": "x\n"})]:
+        refusal = call(registry, name, **arguments)
+        assert refusal["type"] == "PermissionError" and "hidden" in refusal["message"], (name, arguments)
+    assert call(registry, "search_files", pattern="secret") == "app.py:1: # no secret here"
+    assert (workspace / ".env").read_text() == "TOKEN=secret\n" and not (workspace / "private" / "new.txt").exists()
+    with pytest.raises(ValueError, match="absolute"):
+        file_tools(workspace, hidden=[".env"])
+
+
 def test_a_search_returns_matching_lines_in_name_order_and_bounds_them(workspace, monkeypatch):
     (workspace / "b.py").write_text("def total():\n    pass\n")
     (workspace / "a.py").write_text("x = 1\ndef total_of(rows):\n")

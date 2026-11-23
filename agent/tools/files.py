@@ -3,7 +3,8 @@
 A path the model gives is read relative to the workspace, with symbolic links resolved, and one that leads
 out of it is refused. Writes also refuse the PROTECTED paths that a sandboxed command may not write, such
 as .git and shell profiles, because something outside the workspace runs them, and what a PROTECTED link in
-the workspace leads to, which the sandbox's read-only mount over the link covers too. An edit replaces one exact
+the workspace leads to, which the sandbox's read-only mount over the link covers too. Paths given as `hidden`,
+such as a sandbox Policy's deny_read, are neither read, searched nor changed. An edit replaces one exact
 string, so the model sends only the lines it changes; text that occurs nowhere, or more than once, is
 refused with the number of matches. A write replaces the file whole or not at all. Every result is bounded:
 a read or a search returns at most `MAX_READ` bytes, below the registry's own limit, and says where to go on.
@@ -17,7 +18,7 @@ import stat
 import threading
 import uuid
 from pathlib import Path, PurePosixPath
-from typing import Callable
+from typing import Callable, Iterable
 
 from agent.tools.registry import Tool, cancel_requested
 from agent.tools.shell.sandbox import PROTECTED
@@ -33,19 +34,20 @@ _turns: dict[str, threading.Lock] = {}  # one per file, by its path ignoring cas
 _turns_guard = threading.Lock()
 
 
-def read(workspace: Path, path: str, offset: int = 1, limit: int = DEFAULT_LIMIT) -> str:
+def read(workspace: Path, path: str, offset: int = 1, limit: int = DEFAULT_LIMIT, *,
+         hidden: Iterable[Path] = ()) -> str:
     """Lines `offset` to `offset + limit - 1` of a UTF-8 file, each as "N<tab>text".
 
     A line longer than MAX_LINE is cut, and when the file goes on past what is returned, a last line says
     which offset reads the next part. Raises ValueError for bad arguments or a file that is not UTF-8 text,
     FileNotFoundError for a missing file or one that is not a regular file, and PermissionError for a path
-    outside the workspace.
+    outside the workspace or `hidden`.
     """
     if type(offset) is not int or offset < 1:
         raise ValueError("offset must be a line number, counting from 1")
     if type(limit) is not int or not 1 <= limit <= MAX_LIMIT:
         raise ValueError(f"limit must be a number of lines from 1 to {MAX_LIMIT}")
-    file = _inside(workspace, path)
+    file = _inside(workspace, path, hidden)
     if not file.is_file():  # a regular file: opening a named pipe would wait for a writer
         raise FileNotFoundError(f"{path} is not a file in the workspace")
     shown, size, number, more = [], 0, 0, False
@@ -72,15 +74,17 @@ def read(workspace: Path, path: str, offset: int = 1, limit: int = DEFAULT_LIMIT
     return "\n".join(shown)
 
 
-def search(workspace: Path, pattern: str, path: str = ".", include: str = "*") -> str:
+def search(workspace: Path, pattern: str, path: str = ".", include: str = "*", *,
+           hidden: Iterable[Path] = ()) -> str:
     """Each line matching the regular expression `pattern`, as "file:N: text", in files under `path`.
 
     Only file names matching the glob `include` are searched; files in SKIPPED directories, anything that is
-    not a regular file, files over MAX_FILE bytes and files that are not UTF-8 text are skipped. At most
-    MAX_MATCHES lines and MAX_READ bytes return; a last line says when there were more. Raises ValueError for
-    an empty or invalid pattern or include, FileNotFoundError when `path` does not exist and PermissionError
-    for a path outside the workspace. Python's `re` has no time limit, so a pattern with nested repetition
-    can run long; lines are cut to MAX_LINE characters before matching, which bounds that but does not remove it.
+    not a regular file, what is `hidden`, files over MAX_FILE bytes and files that are not UTF-8 text are
+    skipped. At most MAX_MATCHES lines and MAX_READ bytes return; a last line says when there were more.
+    Raises ValueError for an empty or invalid pattern or include, FileNotFoundError when `path` does not exist
+    and PermissionError for a path outside the workspace or `hidden`. Python's `re` has no time limit, so a
+    pattern with nested repetition can run long; lines are cut to MAX_LINE characters before matching, which
+    bounds that but does not remove it.
     """
     if not isinstance(pattern, str) or not pattern:
         raise ValueError("pattern must be a nonempty regular expression")
@@ -90,11 +94,11 @@ def search(workspace: Path, pattern: str, path: str = ".", include: str = "*") -
         expression = re.compile(pattern)
     except re.error as error:
         raise ValueError(f"pattern is not a regular expression: {error}") from None
-    start, root = _inside(workspace, path), workspace.resolve()
+    start, root = _inside(workspace, path, hidden), workspace.resolve()
     if not start.exists():
         raise FileNotFoundError(f"{path} does not exist in the workspace")
     matches, size, searched, more = [], 0, 0, False
-    for file in _files(start, root, include):
+    for file in _files(start, root, include, hidden):
         if cancel_requested():
             break
         try:
@@ -123,7 +127,7 @@ def search(workspace: Path, pattern: str, path: str = ".", include: str = "*") -
 
 
 def edit(workspace: Path, path: str, old_text: str, new_text: str,
-         before_write: Callable[[Path], None] | None = None) -> str:
+         before_write: Callable[[Path], None] | None = None, *, hidden: Iterable[Path] = ()) -> str:
     """Replace the one occurrence of `old_text` in a file with `new_text`, and say which lines changed.
 
     `old_text` is matched as given and, in a file with \\r\\n line endings, with each \\n as \\r\\n; the two
@@ -133,7 +137,7 @@ def edit(workspace: Path, path: str, old_text: str, new_text: str,
     take turns, from reading it to writing it. Raises ValueError when `old_text` occurs nowhere or
     more than once, naming the number of matches, or for a file that is not UTF-8 text or over MAX_FILE
     bytes; FileNotFoundError when the file does not exist; PermissionError for a path outside the workspace,
-    a PROTECTED one or a file the process may not write.
+    a PROTECTED or `hidden` one or a file the process may not write.
     """
     if not isinstance(old_text, str) or not old_text:
         raise ValueError("old_text must be the nonempty text to replace, copied from the file")
@@ -141,7 +145,7 @@ def edit(workspace: Path, path: str, old_text: str, new_text: str,
         raise ValueError("new_text must be a string")
     if old_text == new_text:
         raise ValueError("new_text is the same as old_text, so nothing would change")
-    file = _writable(workspace, path)
+    file = _writable(workspace, path, hidden)
     with _turn(file):
         if not file.is_file():
             raise FileNotFoundError(f"{path} does not exist; create it with write_file")
@@ -153,46 +157,52 @@ def edit(workspace: Path, path: str, old_text: str, new_text: str,
     return f"Edited {path}: from line {line}, {_lines(old)} replaced by {_lines(new)}."
 
 
-def write(workspace: Path, path: str, content: str, before_write: Callable[[Path], None] | None = None) -> str:
+def write(workspace: Path, path: str, content: str, before_write: Callable[[Path], None] | None = None, *,
+          hidden: Iterable[Path] = ()) -> str:
     """Create a file, or replace all of one, with `content`; parent directories are created.
 
     `before_write` is called as in `edit`. Raises PermissionError for a path outside the workspace, a
-    PROTECTED one or a file the process may not write, and ValueError for content over MAX_FILE bytes, a
+    PROTECTED or `hidden` one or a file the process may not write, and ValueError for content over MAX_FILE bytes, a
     path where something other than a regular file is, or a parent that is a file.
     """
     if not isinstance(content, str):
         raise ValueError("content must be a string")
     if len(content.encode("utf-8")) > MAX_FILE:
         raise ValueError(f"content is over {MAX_FILE} bytes")
-    file = _writable(workspace, path)
+    file = _writable(workspace, path, hidden)
     with _turn(file):
         existed = file.exists()
         _write(file, content, before_write)
     return f"{'Replaced' if existed else 'Created'} {path}: {_lines(len(content.splitlines()))}."
 
 
-def file_tools(workspace: Path, *, writable: bool = True,
-               before_write: Callable[[Path], None] | None = None) -> list[Tool]:
+def file_tools(workspace: Path, *, writable: bool = True, before_write: Callable[[Path], None] | None = None,
+               hidden: Iterable[Path] = ()) -> list[Tool]:
     """read_file and search_files over `workspace`, and with `writable` also edit_file and write_file.
 
     `before_write(file)` sees each file before a tool creates or changes it, as a `Checkpoints` saves it.
+    `hidden` holds absolute paths, such as a sandbox Policy's deny_read, that no tool reads, searches or
+    changes, links followed. Raises ValueError for a workspace that is not a directory or a relative hidden path.
     None of the tools needs approval; to ask before writes, replace a tool with `needs_approval=True`.
     """
     workspace = Path(workspace).resolve()
     if not workspace.is_dir():
         raise ValueError(f"workspace {workspace} is not a directory")
+    hidden = tuple(Path(entry) for entry in hidden)
+    if not all(entry.is_absolute() for entry in hidden):  # a relative one would be read from wherever the process is
+        raise ValueError("hidden paths must be absolute, as a Policy's deny_read")
 
     def read_file(path: str, offset: int = 1, limit: int = DEFAULT_LIMIT) -> str:
-        return read(workspace, path, offset, limit)
+        return read(workspace, path, offset, limit, hidden=hidden)
 
     def search_files(pattern: str, path: str = ".", include: str = "*") -> str:
-        return search(workspace, pattern, path, include)
+        return search(workspace, pattern, path, include, hidden=hidden)
 
     def edit_file(path: str, old_text: str, new_text: str) -> str:
-        return edit(workspace, path, old_text, new_text, before_write)
+        return edit(workspace, path, old_text, new_text, before_write, hidden=hidden)
 
     def write_file(path: str, content: str) -> str:
-        return write(workspace, path, content, before_write)
+        return write(workspace, path, content, before_write, hidden=hidden)
 
     path = {"type": "string", "description": "A path relative to the workspace"}
     tools = [
@@ -310,10 +320,10 @@ def _object(required: list[str], **properties) -> dict:
     return {"type": "object", "properties": properties, "required": required, "additionalProperties": False}
 
 
-def _inside(workspace: Path, path: str) -> Path:
+def _inside(workspace: Path, path: str, hidden: Iterable[Path] = ()) -> Path:
     """The absolute file `path` names in `workspace`, links resolved.
 
-    Raises ValueError for a path that is not a nonempty string and PermissionError when it leads out.
+    Raises ValueError for a path that is not a nonempty string and PermissionError when it leads out or is hidden.
     """
     if not isinstance(path, str) or not path.strip() or "\0" in path:
         raise ValueError("path must be a nonempty string")
@@ -321,11 +331,20 @@ def _inside(workspace: Path, path: str) -> Path:
     file = (root / path).resolve()
     if not file.is_relative_to(root):
         raise PermissionError(f"{path} is outside the workspace; give a path inside it")
+    if _hidden(file, hidden):
+        raise PermissionError(f"{path} is hidden from these tools")
     return file
 
 
-def _writable(workspace: Path, path: str) -> Path:
-    file = _inside(workspace, path)
+def _hidden(file: Path, hidden: Iterable[Path]) -> bool:
+    """Whether the resolved `file` is or is under a `hidden` path, links in it followed, comparing ignoring case
+    as `protected_path` does."""
+    folded = PurePosixPath(file.as_posix().casefold())
+    return any(folded.is_relative_to(PurePosixPath(os.path.realpath(entry)).as_posix().casefold()) for entry in hidden)
+
+
+def _writable(workspace: Path, path: str, hidden: Iterable[Path] = ()) -> Path:
+    file = _inside(workspace, path, hidden)
     check_writable(workspace.resolve(), file)
     return file
 
@@ -377,17 +396,19 @@ def _write(file: Path, text: str, before_write: Callable[[Path], None] | None) -
     replace_file(file, data)
 
 
-def _files(start: Path, root: Path, include: str):
-    """The regular files under `start` in name order, outside SKIPPED directories and inside `root` once
-    resolved; a named pipe or a socket is never opened, as reading one can wait forever."""
+def _files(start: Path, root: Path, include: str, hidden: Iterable[Path] = ()):
+    """The regular files under `start` in name order, outside SKIPPED and `hidden` directories and inside `root`
+    and not `hidden` once resolved; a named pipe or a socket is never opened, as reading one can wait forever."""
     if start.is_file():
         yield start
         return
     for directory, names, files in os.walk(start):
-        names[:] = sorted(name for name in names if name not in SKIPPED)
+        names[:] = sorted(name for name in names
+                          if name not in SKIPPED and not _hidden(Path(directory, name).resolve(), hidden))
         for name in sorted(files):
             file = Path(directory, name)
-            if fnmatch.fnmatch(name, include) and file.is_file() and file.resolve().is_relative_to(root):
+            if (fnmatch.fnmatch(name, include) and file.is_file() and file.resolve().is_relative_to(root)
+                    and not _hidden(file.resolve(), hidden)):
                 yield file
 
 

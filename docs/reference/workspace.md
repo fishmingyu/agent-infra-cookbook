@@ -4,10 +4,12 @@ For the walkthrough, start with [Phase 18: Coding workspace](../phase18-workspac
 
 ## File tools
 
-`file_tools(workspace, *, writable=True, before_write=None)` in
+`file_tools(workspace, *, writable=True, before_write=None, hidden=())` in
 [files.py](../../agent/tools/files.py) returns `Tool`s for one workspace
-directory, which must exist. A `ValueError` names a workspace that is not a
-directory.
+directory, which must exist. `hidden` holds absolute paths that no tool reads,
+searches or changes, such as a sandbox `Policy`'s `deny_read`. A `ValueError`
+names a workspace that is not a directory or a hidden path that is not
+absolute.
 
 | Tool | Arguments | Returns |
 | --- | --- | --- |
@@ -22,7 +24,7 @@ the registry sends them unescaped. Errors reach the model as the registry's
 
 | Error | When |
 | --- | --- |
-| `PermissionError` | the path, once links are resolved, is outside the workspace; a write to a `PROTECTED` path, compared ignoring case, or to where a `PROTECTED` link leads; an edit or overwrite of a file the process may not write, such as one with mode `0444` |
+| `PermissionError` | the path, once links are resolved, is outside the workspace, or is or is under a `hidden` path, compared ignoring case; a write to a `PROTECTED` path, compared ignoring case, or to where a `PROTECTED` link leads; an edit or overwrite of a file the process may not write, such as one with mode `0444` |
 | `FileNotFoundError` | the file to read or edit does not exist, or what is there to read is not a regular file; the search path does not exist |
 | `ValueError` | an argument of the wrong type or range; a file that is not UTF-8 text or over 1 MB to edit, or content over 1 MB to write; something other than a regular file where a write would go, such as a directory or a named pipe; a parent that is a file; `old_text` that occurs nowhere or more than once, with the count; `new_text` equal to `old_text`; an invalid pattern |
 | `OSError` | the write itself failed, as on a full disk; the file is as it was |
@@ -40,8 +42,8 @@ the registry sends them unescaped. Errors reach the model as the registry's
 
 A search skips the `SKIPPED` directories (`.git`, `__pycache__`, `node_modules`,
 `.venv`), anything that is not a regular file, such as a named pipe that would
-make it wait for a writer, files that are not UTF-8 text, and files whose
-resolved path is outside the workspace. It numbers lines as `read_file` does,
+make it wait for a writer, files that are not UTF-8 text, files whose
+resolved path is outside the workspace, and `hidden` files and directories. It numbers lines as `read_file` does,
 and checks `cancel_requested()` between files. A registry built with a
 `max_result_bytes` below 64,000 can still cut a result.
 
