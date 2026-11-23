@@ -295,14 +295,25 @@ _held: contextvars.ContextVar = contextvars.ContextVar("held_tools", default=Non
 
 def _call_control() -> Tool:
     """call_tool. The request's registry resolves a call to it into the call to the tool it names; the control
-    itself runs only when that tool cannot be reached, and says why."""
+    itself runs only when that call cannot be made, and says why: arguments that are not an object, or a tool
+    the request cannot reach."""
     def call_tool(name: str, arguments: dict):
+        try:
+            inner = json.loads(arguments) if isinstance(arguments, str) else arguments
+        except (ValueError, RecursionError):  # RecursionError: nested too deep to decode
+            inner = None
+        if not isinstance(inner, dict):
+            raise ValueError(f"the arguments for {name} must be a JSON object that follows its definition")
         raise ValueError(f"{name} cannot be called: find it with find_tools first, and search again if it was "
                          "found before, since its definition may have changed")
     return Tool("call_tool", "Call a tool that find_tools returned, by its name, with arguments that follow "
                 "the definition in the search result.",
                 {"type": "object", "properties": {"name": {"type": "string"}, "arguments": {"type": "object"}},
                  "required": ["name", "arguments"]}, call_tool)
+
+
+# The definition of tool search's call_tool, by which a journal knows a call to it from a tool of the same name.
+CALL_TOOL = _call_control().definition()
 
 
 def _as_found(tool: Tool) -> dict:

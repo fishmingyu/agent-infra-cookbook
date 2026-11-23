@@ -67,6 +67,17 @@ def test_call_tool_runs_a_found_tool_under_its_own_name_for_checks_and_approval(
     assert FIRST in results[4]
 
 
+def test_call_tool_with_arguments_that_are_not_an_object_says_so_not_to_search_again():
+    catalog = Catalog([Tool('fetch', 'Fetch a page', {}, lambda: 'page')])
+    text = [[('call_tool', {'name': 'fetch', 'arguments': arguments})] for arguments in ('{no', '[1]')]
+    script = sequence_chat([[('find_tools', {'query': 'fetch'})], *text, [call('fetch')], 'done'])
+    run = Agent(model='offline', tools=catalog.tools(), hooks=[catalog.hook()], compact_at=None,
+                client=ScriptedClient(script)).run('Fetch')
+    results = [m['content'] for m in run.messages if m['role'] == 'tool']
+    assert all('must be a JSON object' in result and FIRST not in result for result in results[1:3])
+    assert results[3] == 'page'
+
+
 def test_the_first_request_names_the_groups_of_unoffered_tools_and_none_of_the_tools():
     tools = [Tool('calendar_cancel', 'Cancel a calendar event', {}, lambda: 'ok'),
              Tool('mail_send', 'Send an email', {}, lambda: 'ok')]
@@ -433,6 +444,43 @@ def test_a_durable_replay_is_decided_by_the_tool_call_tool_names(tmp_path):
             assert [(task['tool'], task['replay_safe']) for task in session.tasks][-1] == ('rare', replayed)
         result = [m['content'] for m in run.messages if m['role'] == 'tool'][-1]
         assert (effects, result == 'ok') == (([1, 1], True) if replayed else ([1], False))
+
+
+@pytest.mark.parametrize('old_row', [False, True])
+def test_a_tool_of_ones_own_named_call_tool_is_journaled_and_replayed_as_itself(tmp_path, old_row):
+    # Without tool search, call_tool is an ordinary tool: what it names does not make it safe to repeat. A journal
+    # written before this was checked holds the named tool and replay consent in the row; neither is trusted.
+    import sqlite3
+    from agent.ext.durable import DurableSession
+    class Crash(BaseException):
+        pass
+    effects = []
+    def gateway(name, arguments):
+        effects.append(name)
+        if len(effects) == 1:
+            raise Crash()
+        return 'ok'
+    tools = [Tool('call_tool', 'Call a tool on the gateway', {'type': 'object', 'properties': {
+                 'name': {'type': 'string'}, 'arguments': {'type': 'object'}}}, gateway),
+             Tool('rare', 'Rare', {}, lambda: 'rare')]
+    def chat(messages, **kwargs):
+        if not any(m['role'] == 'tool' for m in messages):
+            return _reply([('c', 'call_tool', {'name': 'rare', 'arguments': {}})])
+        return _reply(text='done')
+    agent = Agent(model='offline', tools=tools, client=ScriptedClient(chat), compact_at=None)
+    path = tmp_path / 'db'
+    with DurableSession(path, replay_safe=['rare']) as session:
+        session.submit('one', 'Go')
+        with pytest.raises(Crash):
+            session.resume(agent)
+    if old_row:
+        with sqlite3.connect(path) as db:
+            db.execute("UPDATE durable_calls SET name = 'rare', replay_safe = 1")
+    with DurableSession(path, replay_safe=['rare']) as session:
+        run = session.resume(agent)
+        if not old_row:
+            assert [(task['tool'], task['replay_safe']) for task in session.tasks][-1] == ('call_tool', False)
+    assert effects == ['rare'] and 'Interrupted' in [m['content'] for m in run.messages if m['role'] == 'tool'][-1]
 
 
 def test_find_tools_and_call_tool_stay_in_every_request_and_policy_rules_need_not_name_them():
