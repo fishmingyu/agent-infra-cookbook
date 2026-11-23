@@ -146,14 +146,14 @@ function asyncFilm({ tools = "async" } = {}) {
     size: "+2 msgs",
   });
 
-  f.phase("Results join at boundaries", "Each request starts with every report that has finished. save_pdf and send are plain tools and run in their batch.");
+  f.phase("Results join at boundaries", "Each request starts with every report that has finished. This run leaves save_pdf and send unwrapped, so they run in their batch.");
   tasks.style = "delivered";
   tasks.html = "delivered";
   f.event("runtime", "request #4 · inbox → read_style, read_html", "Both reports that finished during request 3 arrive now, in completion order.", { line: 1, size: "+2 msgs" });
   at(10);
   f.event("model", "tool_calls · save_pdf(html={…})", "The page is visible at last, so the summary can be written.", { line: 2 });
   at(11);
-  f.event("tool", "save_pdf → event.pdf", "save_pdf is not wrapped: it runs inside its batch, and its result is the real one.", { tag: "plain", line: 4 });
+  f.event("tool", "save_pdf → event.pdf", "Left unwrapped in this run, save_pdf runs inside its batch and returns its real result.", { tag: "plain", line: 4 });
   tasks.contacts = "queued";
   f.event("tool", "fetch_contacts done · queued", "It ran from 8 to 11 s, beside the decoder and save_pdf.", { tag: "worker", line: 6 });
   tasks.contacts = "delivered";
@@ -163,7 +163,7 @@ function asyncFilm({ tools = "async" } = {}) {
   at(12);
   f.event("model", "tool_calls · send(pdf, contacts, style)", "send is proposed only once all three inputs are visible.", { line: 2 });
   at(13);
-  f.event("tool", "send → prepared for 3 contacts", "A plain tool, so its result returns in the batch.", { tag: "plain", line: 4 });
+  f.event("tool", "send → prepared for 3 contacts", "Unwrapped here, so its result returns in the batch.", { tag: "plain", line: 4 });
   at(14);
   f.event("model", ANSWER, "Request 6 answers at 14 s. The model was idle for 3 of them.", { seen: true, line: 2 });
   return { id: "async", code: CODE, phases: f.phases };

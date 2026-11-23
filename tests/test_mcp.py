@@ -51,6 +51,11 @@ def test_the_handshake_and_a_paginated_tool_list(started, tmp_path):
     assert len(server.tools()) == 9
 
 
+def test_a_server_info_that_is_not_an_object_is_left_out(started):
+    server = started(env={"FAKE_INFO": json.dumps("fake 1")})
+    assert server.server_info == {} and len(server.tools()) == 9
+
+
 def test_tools_get_prefixed_names_that_chat_apis_accept(started):
     names = list(by_name(started()))
     assert "mcp__fake__echo" in names and "mcp__fake__get_user" in names
@@ -208,7 +213,8 @@ def test_update_can_acquire_the_first_tools_of_an_initially_empty_server(started
     assert list(servers.update(updated.only([]))) == []  # explicit removal stays in force
 
 
-def test_live_mcp_discovery_keeps_new_tools_deferred_and_removes_disabled_matches(started):
+@pytest.mark.parametrize("extension", [False, True], ids=["hook", "extension"])
+def test_live_mcp_discovery_keeps_new_tools_deferred_and_removes_disabled_matches(started, extension):
     from dataclasses import replace
     from agent import Hook
     from agent.ext.skills import Catalog
@@ -220,9 +226,9 @@ def test_live_mcp_discovery_keeps_new_tools_deferred_and_removes_disabled_matche
         def before_request(self, request):
             return replace(request, tools=servers.update(request.tools))
     seen, asked = [], []
+    added = ('call_tool', {'name': 'mcp__fake__added', 'arguments': {}})
     script = sequence_chat([[('mcp__fake__echo', {'text': 'start'})], [('find_tools', {'query': 'added'})],
-                            [('mcp__fake__added', {})], [('find_tools', {'query': 'echo'})],
-                            [('mcp__fake__added', {})], 'done'])
+                            [added], [('find_tools', {'query': 'echo'})], [added], 'done'])
     def chat(**kwargs):
         seen.append([t['function']['name'] for t in kwargs.get('tools', [])])
         if len(seen) == 1:
@@ -230,14 +236,17 @@ def test_live_mcp_discovery_keeps_new_tools_deferred_and_removes_disabled_matche
         if len(seen) == 4:
             server.disabled_tools.add('added')
         return script(**kwargs)
-    run = Agent(model='offline', tools=[*servers.tools(), catalog.search_tool()], compact_at=None,
-                hooks=[Refresh(), catalog.hook()], client=ScriptedClient(chat)).run(
-                    'Go', approve=lambda call: asked.append(call['function']['name']) or True)
-    assert all('mcp__fake__added' not in names for names in seen[:2])
-    assert 'mcp__fake__added' in seen[2] and 'mcp__fake__added' not in seen[4]
+    # As an extension the catalog wraps the registry before the hooks; the refreshed one update() builds is wrapped too.
+    setup = ({'extensions': [catalog], 'hooks': [Refresh()]} if extension else
+             {'tools': [*servers.tools(), catalog.search_tool()], 'hooks': [Refresh(), catalog.hook()]})
+    run = Agent(model='offline', compact_at=None, client=ScriptedClient(chat), **setup).run(
+        'Go', approve=lambda call: asked.append(call['function']['name']) or True)
+    # The new tool is never offered: it is found, then called through call_tool, and asked for by its own name.
+    assert all('mcp__fake__added' not in names for names in seen) and all('call_tool' in names for names in seen)
     assert asked == ['mcp__fake__added']
     results = [m['content'] for m in run.messages if m['role'] == 'tool']
-    assert results[2] == 'called added' and 'unknown tool' in results[4]
+    # Once the server disables it, the registry no longer holds it, so call_tool cannot reach it.
+    assert results[2] == 'called added' and '"error"' in results[4] and 'mcp__fake__added' in results[4]
 
 
 def test_resources_are_listed_and_read(started):

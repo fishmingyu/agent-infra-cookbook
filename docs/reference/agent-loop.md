@@ -326,7 +326,9 @@ batches and must retire their checkpoint atomically with history.
 
 On restart, the loop recovers the original assistant batch before another model
 request. Dispatch preparation uses current `before_request` policy, intersected
-with the original offered tools; changed definitions stop recovery. This policy
+with the original offered tools; changed definitions stop recovery. The offered
+tools include those the batch's calls resolved to, as a `call_tool` call resolves
+to the tool it names, so recovery reaches no tool the batch could not. This policy
 preparation is not itself a model request. Reruns use current guards, approval
 and context; reused results have already passed output filters. Each invocation
 has its own model budget. Partial model streams are not journaled.
@@ -337,7 +339,9 @@ has its own model budget. Partial model streams are not journaled.
 `Run.audit` records, for each tool call, whether it failed and whether its handler
 ran (`False` when the runtime answered for it, as with a refusal), separately
 from bounded message text. The loop executes a call with `perform()`, which keeps a custom registry's
-`execute()` override. A custom registry that reports no execution matching the
+`execute()` override. A registry may first `resolve()` the call to another with the same id, as
+`call_tool` resolves to the tool it names: checks, approval, `after_tool` and the audit see that call,
+and the audit entry adds `"through"` with the name the model called. A custom registry that reports no execution matching the
 call ID and returned message leaves failure status unknown (`None`), never
 inferred from a truncated error. While a tool runs, `run_guard()` gives the calls
 it makes itself, as a program's, this run's `before_tool` hooks. These guards belong

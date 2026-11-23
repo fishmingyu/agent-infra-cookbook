@@ -14,13 +14,14 @@ with TemporaryDirectory() as folder:
                        Tool('delete_file', 'Delete a file', {}, lambda: None)], [Skill.load(root)])
     offered = []
     chat = sequence_chat([[('read_skill', {'name': 'calendar'})], [('find_tools', {'query': 'calendar'})],
-                          [('search_events', {})], 'Found the review.'])
+                          [('call_tool', {'name': 'search_events', 'arguments': {}})], 'Found the review.'])
     def observe(**kwargs):
         offered.append([t['function']['name'] for t in kwargs.get('tools', [])])
         return chat(**kwargs)
     result = Agent(model='offline', client=ScriptedClient(observe), tools=catalog.tools(),
                    hooks=[catalog.hook()], compact_at=None).run('Find my review.')
-    print('initial:', ', '.join(offered[0]))
-    print('discovered:', ', '.join(name for name in offered[-1] if name == 'search_events'))
+    print('offered:', ', '.join(offered[0]))
+    print('same list in every request:', all(names == offered[0] for names in offered))
+    print('found and called:', [m['content'] for m in result.messages if m['role'] == 'tool'][-1])
     print('delete offered:', any('delete_file' in names for names in offered))
     print('answer:', result.content)

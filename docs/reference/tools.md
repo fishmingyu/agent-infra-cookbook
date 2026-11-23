@@ -46,6 +46,12 @@ retaining host-owned executor state; a subclass with special copy semantics can
 override `with_tools`. Guards, approval and normal result observation still
 apply. Rebuilding a plain registry from a custom executor's tool list would
 discard that execution boundary.
+`registry.resolve(call)` returns the call the loop runs in place of `call`: the
+call itself, unless a subclass resolves it to another with the same id, as tool
+search does for `call_tool`. It never raises; a call it cannot resolve stays as it is.
+`registry.kept()` names the entry points the registry keeps however it is narrowed, empty
+by default; tool search keeps `find_tools` and `call_tool`. They grant nothing themselves,
+so extension policy and `Capabilities` check the calls they lead to, not the entry points.
 `execute(call, approve, cancel, check=..., context=...)` asks `check(name,
 arguments)` about each call to a known tool with object arguments, before
 approval: a reason it returns answers the call with a `Refused` error. The loop

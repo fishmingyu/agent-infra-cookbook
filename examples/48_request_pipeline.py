@@ -26,8 +26,8 @@ def main():
     session = JSONSession()
     result = agent.run('Find my calendar tool', session=session)
     print('models:', ', '.join(chosen))
-    print('offered first:', ', '.join(offered[0]))
-    print('offered next:', ', '.join(offered[1]))
+    print('offered:', ', '.join(offered[0]))
+    print('same list after the search:', offered[1] == offered[0])
     print('dispatched trace records:', sum(row.get('kind') == 'request_preparation' for row in result.audit))
     with TemporaryDirectory() as directory:
         path = Path(directory) / 'session.json'

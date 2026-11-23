@@ -1119,7 +1119,8 @@ def test_deferred_schemas_do_not_trigger_compaction_before_the_discovery_hook(an
     catalog = Catalog([Tool(f'read_{i}', f'Read {i}. ' + 'metadata ' * 200, {}, lambda: 'ok')
                        for i in range(100)], limit=1)
     requests = []
-    script = sequence_chat([[('find_tools', {'query': 'read 97'})], [('read_97', {})], 'done'])
+    script = sequence_chat([[('find_tools', {'query': 'read 97'})],
+                            [('call_tool', {'name': 'read_97', 'arguments': {}})], 'done'])
     def chat(**kwargs):
         requests.append(kwargs)
         assert not is_summary_request(kwargs['messages'])
@@ -1128,7 +1129,8 @@ def test_deferred_schemas_do_not_trigger_compaction_before_the_discovery_hook(an
                   compact_at=0.8, client=ScriptedClient(chat))
     result = agent.run('Next', session=answered, compact_after_run=False)
     assert result.compacted is False and result.compaction_usage == []
-    assert [len(request['tools']) for request in requests] == [2, 3, 3]
+    # The list is the same in every request: find_tools, read_skill and call_tool.
+    assert [len(request['tools']) for request in requests] == [3, 3, 3]
 
 
 def test_schema_selection_after_compaction_becomes_the_next_requests_budget_baseline():

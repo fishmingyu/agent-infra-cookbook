@@ -29,8 +29,8 @@ export function lessonDiagramState(id, position) {
       }
     }
   }
-  const { caption, during, links, changes, time, transfers } = frames[index];
-  return { position: index, caption, during, links, time, transfers, cells, changed: Object.keys(changes) };
+  const { caption, during, links, changes, time, transfers, sequence, hold } = frames[index];
+  return { position: index, caption, during, links, time, transfers, sequence, hold, cells, changed: Object.keys(changes) };
 }
 
 export function lessonDiagramMarkup(id) {
