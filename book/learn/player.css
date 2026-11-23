@@ -115,11 +115,6 @@
   background: var(--accent);
   color: var(--on-accent);
 }
-.player-hint {
-  font-size: var(--text-xs);
-  color: var(--faint);
-}
-
 /* A lean film: one line of head, with what to try beside the title and the setting at the right. */
 .player-head.is-lean {
   align-items: center;
@@ -182,6 +177,14 @@
   margin: 0;
   font: 400 var(--text-sm) / 1.3 var(--sans);
   color: var(--ink);
+}
+/* A Run trace names its bars at more length: a wider column, where a long name wraps instead of being cut. */
+.player[data-run-trace] .player-bar.is-side {
+  grid-template-columns: 240px minmax(0, 1fr);
+}
+.player[data-run-trace] .player-bar.is-side .player-bar-label span:first-child {
+  white-space: normal;
+  text-align: right;
 }
 .player-bar.is-side .player-legend {
   grid-column: 2;
@@ -599,13 +602,6 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.player-step {
-  min-width: 7ch;
-  text-align: right;
-  font: 400 var(--text-xs) / 1 var(--mono);
-  color: var(--muted);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .player-seg,
   .player-progress i {
@@ -657,7 +653,6 @@
   .player-segmented button {
     flex: none;
   }
-  .player-hint,
   .player-seen {
     display: none;
   }
@@ -687,7 +682,7 @@
   }
 }
 
-/* Original playback instructions are always visible below each film's controls. */
+/* A film's own line under its controls, where it has one; a film without one ends on the controls. */
 .player-instructions {
   flex: 0 0 100%; margin: 0; color: var(--muted);
   font: 400 var(--text-sm)/1.5 var(--sans);

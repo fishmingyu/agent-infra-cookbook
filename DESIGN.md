@@ -405,8 +405,9 @@ takes the film's place.
 
 - **One fixed box.** The player has one height per film, so playing, stepping, changing a setting or clicking an event
   never moves the page. The log scrolls inside it; on a phone the log and the panel each keep a fixed height.
-- **Dense rows.** Each event is one row: an actor tag, what happened in monospace, its size, and an eye when the reader
-  of the real program would see it. A step the app's own code takes between messages is a grey row tagged `app`. Rows
+- **Dense rows.** Each event is one row: an actor tag, what happened in monospace, its size, and an eye when the user
+  of the real program would see it; the legend under the controls reads "shown to the user" and nothing counts the
+  steps, since the progress bar shows where the run is. A step the app's own code takes between messages is a grey row tagged `app`. Rows
   group under short phase titles.
 - **State you can see.** A bar shows what the run holds after the current event: the history the next request carries,
   or a request filling its window. Something not yet recorded is hatched in its actor's colour. A bar drawn past its
@@ -453,12 +454,11 @@ A film's code is coloured by the book's one rule for code, described under
 key-point label uses ink. Every film separates its key point with a thin rule.
 Fonts, type sizes and line heights use the shared player styles.
 
-Each film's original playback instructions remain visible below its bottom
-controls. Before playback the reading panel contains the code and existing key
+A film may keep one line of its own below its controls; there is no default line, since the controls need no
+instructions. Before playback the reading panel contains the code and existing key
 point; event-note space appears with the first event. This compact initial layout
 allows the key point to move once when playback starts. During playback the note
-reserves three lines so the key point stays in place between events. No replacement
-teaching copy is added, and the instructions stay visible while stepping.
+reserves three lines so the key point stays in place between events.
 
 The Swarm recovery figure uses the shared `--sans` stack, with matching standalone
 SVG fallbacks, instead of its former Inter/system stack.
