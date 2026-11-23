@@ -138,8 +138,8 @@ export function toolsWalkthroughMarkup() {
     <nav class="tw-stages" aria-label="Tool call stages">${stages.map((stage, index) =>
       `<button type="button" data-tw-stage="${index}" aria-current="${index === savedStage ? "step" : "false"}"><span>${String(index + 1).padStart(2, "0")}</span>${stage.name}</button>`).join("")}</nav>
     <div class="tw-scene" aria-live="polite"></div>
-    <footer class="tw-controls"><button type="button" class="button" data-tw="back">Previous</button>
-      <button type="button" class="button" data-tw="play">Play</button><span data-tw-count></span>
+    <footer class="tw-controls"><button type="button" class="button secondary" data-tw="back">Previous</button>
+      <button type="button" class="button secondary" data-tw="play">Play</button><span data-tw-count></span>
       <button type="button" class="button primary" data-tw="next">Next ${arrow}</button></footer>
   </section>`;
 }

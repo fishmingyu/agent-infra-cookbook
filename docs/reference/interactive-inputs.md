@@ -5,14 +5,13 @@ waits until the assistant has produced a valid final answer and no steering is
 waiting. Neither mode interrupts a tool batch or injects tokens into a response.
 Both are actual user inputs, distinct from background notices and branch notes.
 
-[Open the interactive experiment](../../book/learn/interactive-inputs.html), then
-compare the queue, the two gates and the stored conversation:
+Compare the queue, the two gates and the stored conversation:
 
 ![Two delivery points and persistent input receipts](../assets/interactive-inputs.svg)
 
 [Open or save the full-size SVG](../assets/interactive-inputs.svg).
-This normal-runtime snapshot uses the experiment's pure SVG renderer. Dashed
-routes show queued eligibility; solid routes connect claims and saved receipts.
+This is a normal-runtime snapshot. Dashed routes show queued eligibility;
+solid routes connect claims and saved receipts.
 The figure does not measure a live model.
 
 [`InputJournal`](../../agent/ext/inputs.py) owns admission, selection and delivery

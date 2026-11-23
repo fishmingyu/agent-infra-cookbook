@@ -1,0 +1,191 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import { flowMarkup, flowStages, flowState } from "../book/learn/flow.mjs";
+import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
+
+const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", import.meta.url), "utf8"));
+const lesson = (id) => course.lessons.find((item) => item.id === id);
+// Every frame of a figure, in order, with the name of its stage.
+const frames = (id) => flowStages(id).flatMap((stage, s) =>
+  [...Array(stage.frames).keys()].map((frame) => ({ stage: stage.name, ...flowState(id, s, frame) })));
+const atEnd = (id, name) => frames(id).filter((state) => state.stage === name).at(-1);
+const metric = (state, key) => state.metrics[key].join(" ").trim();
+const box = (figure, part) => figure.replace(/\s+/g, " ")
+  .match(new RegExp(`data-part="${part}"[^>]*left:(\\d+)px;top:(\\d+)px;width:(\\d+)px;height:(\\d+)px`)).slice(1).map(Number);
+const HOLDERS = ["durable", "approvals", "coordination", "trajectory", "budget", "tracing"];
+// The Coding Agents figures follow the same rules, but name the files the lesson changes, as a coding agent does.
+const CODING = ["workspace", "testloop", "commands", "checkpoints"];
+
+test("the figures of state holders say what each stage changes, and mark a problem and its fix", () => {
+  for (const id of HOLDERS) {
+    const figure = flowMarkup(id);
+    // The numbers to compare stand over the stage, what a stage changes under it, and every stage changes something.
+    assert.ok(figure.indexOf('class="flow-metrics"') < figure.indexOf('class="flow-stage"'), id);
+    assert.ok(figure.indexOf('class="flow-stage"') < figure.indexOf('class="flow-changed"'), id);
+    const stages = flowStages(id);
+    assert.ok(stages.every((stage) => stage.changed.length >= 1 && stage.changed.length <= 3), id);
+    assert.ok(stages.every((stage) => stage.changed.every(([sign]) => ["+", "~", "−"].includes(sign))), id);
+    // Every step says what is happening, in one short sentence, and no line of the figure is code to run.
+    for (const { caption } of frames(id)) assert.ok(/^[A-Z].*[.”]$/.test(caption) && caption.length <= 72, `${id}: ${caption}`);
+    // The sentences beside the title are laid in the figure too, unseen; what is drawn carries no code.
+    assert.ok(!/player-setting|\.py|journal\.|\(\)/.test(figure.replace(/<div class="flow-said-now">[\s\S]*?<\/div>/, "")), id);
+    // The line beside the title is read out as it changes; a sign is read as a word; every stage's changes, and
+    // every value of a metric, are laid unseen under the one shown, so the rows keep their height.
+    assert.ok(figure.includes('data-flow-caption aria-live="polite"') && figure.includes('class="flow-said">'), id);
+    assert.equal(figure.split('<ul aria-hidden="true">').length - 1, stages.length, id);
+  }
+  // A problem is shown before the stage that fixes it, and only where the lesson is about that failure.
+  const tags = (id) => flowStages(id).map((stage) => stage.tag).filter(Boolean);
+  assert.deepEqual(tags("durable"), ["problem", "problem", "fix"]);
+  assert.deepEqual(tags("approvals"), ["problem"]);
+  assert.deepEqual(tags("coordination"), ["problem", "fix"]);
+  assert.deepEqual(tags("trajectory"), []);
+  assert.deepEqual(tags("budget"), ["problem", "fix"]);
+  assert.deepEqual(tags("tracing"), ["problem", "fix"]);
+  for (const id of CODING) assert.deepEqual(tags(id), ["problem", "fix"], id);
+  for (const id of ["hooks", "safety", "compaction"]) assert.ok(!flowMarkup(id).includes("flow-step-tag"), id);
+});
+
+test("the coding figures say what each stage changes in short sentences, and name no runtime source", () => {
+  for (const id of CODING) {
+    const figure = flowMarkup(id);
+    assert.ok(figure.indexOf('class="flow-metrics"') < figure.indexOf('class="flow-stage"'), id);
+    const stages = flowStages(id);
+    assert.ok(stages.every((stage) => stage.changed.length >= 1 && stage.changed.length <= 3), id);
+    for (const { caption } of frames(id)) assert.ok(/^[A-Z].*[.”]$/.test(caption) && caption.length <= 72, `${id}: ${caption}`);
+    // The files are the workspace's own; no path into the runtime, no call written as code, no setting to choose.
+    const drawn = figure.replace(/<div class="flow-said-now">[\s\S]*?<\/div>/, "");
+    assert.ok(!/player-setting|agent\/|\(\)/.test(drawn), id);
+    assert.equal(figure.split('<ul aria-hidden="true">').length - 1, stages.length, id);
+  }
+  // A test run passes on its exit code; a command that runs too long is killed, and the limit can be raised.
+  assert.equal(metric(atEnd("testloop", "Read, then fix"), "exit"), "0 ok");
+  assert.equal(metric(atEnd("commands", "Too slow"), "timed"), "yes bad");
+  assert.ok(atEnd("commands", "Too slow").down.includes("proc") && !atEnd("commands", "A longer limit").down.length);
+  // Old text that occurs twice changes nothing; naming all of line 5 changes that line alone.
+  assert.equal(metric(atEnd("workspace", "Not unique"), "changed"), "0 warn");
+  assert.equal(metric(atEnd("workspace", "Unique"), "changed"), "1 ok");
+  // A restore puts the saved copy back and deletes the file that did not exist when the checkpoint opened.
+  const restored = atEnd("checkpoints", "Restore");
+  assert.ok(restored.things.back.show && !restored.things.edit2.show && !restored.things.notes.show);
+});
+
+test("a crash takes the worker process and its memory, and the journal and the order system keep theirs", () => {
+  const figure = flowMarkup("durable");
+  // One process outline for each worker, in the same place; the journal and the order system stand outside it.
+  assert.deepEqual(box(figure, "worker-a"), box(figure, "worker-b"));
+  const [x, , w] = box(figure, "worker-a");
+  for (const part of ["store", "outside"]) assert.ok(box(figure, part)[0] > x + w, part);
+  assert.ok(figure.includes(">Worker A · process<") && figure.includes(">Worker B · process<"));
+  assert.ok(/class="flow-part is-top is-outside" data-part="outside"/.test(figure));
+  // A trial runs in the caller's process, beside the grader, so Outcomes draws no process.
+  assert.ok(!flowMarkup("trajectory").includes("process") && !flowMarkup("trajectory").includes("is-frame"));
+  // The write to the order system runs below the journal, not across it.
+  const [, sy, , sh] = box(figure, "store");
+  assert.ok(/data-edge="write"\s+d="M296 216H744"/.test(figure) && 216 > sy + sh);
+
+  const wrote = atEnd("durable", "Write the order");
+  assert.equal(metric(wrote, "orders"), "1");
+  assert.ok(wrote.things.memo.show && wrote.things.memo.at[1] > 252, "the confirmation is in the worker's memory");
+  const crash = atEnd("durable", "Crash");
+  assert.deepEqual(crash.down, ["worker-a"]);
+  assert.deepEqual(crash.off, ["loop", "tools"]);
+  assert.ok(!crash.things.memo.show && crash.things.none.show && crash.things.first.show);
+  assert.equal(metric(crash, "result"), "nothing saved warn");
+  // The next worker repeats nothing: it saves the call's result as an unknown effect, as agent/ext/durable.py
+  // does, the model is told so, and there is still one order.
+  const resumed = atEnd("durable", "Resume");
+  assert.deepEqual([resumed.hide, resumed.down], [["worker-a"], []]);
+  assert.ok(resumed.things.unknown.show && !resumed.things.again.show);
+  assert.ok(resumed.things.interrupted.show && !resumed.things.none.show);
+  assert.deepEqual([metric(resumed, "orders"), metric(resumed, "journal")], ["1", "result: effect unknown warn"]);
+  // A tool marked safe to repeat runs attempt 2 instead. Without a key it records a second order; with a key the
+  // order system finds the first.
+  const unkeyed = atEnd("durable", "Repeat, no key");
+  assert.ok(unkeyed.things.second.show && unkeyed.things.second.is === "is-breach");
+  assert.ok(unkeyed.things.attempt2.show && !unkeyed.things.interrupted.show);
+  assert.deepEqual([metric(unkeyed, "orders"), metric(unkeyed, "journal")], ["2 bad", "attempt 2"]);
+  const keyed = atEnd("durable", "Repeat, with a key");
+  assert.ok(!keyed.things.second.show && keyed.things.saved.show && keyed.things.attempt2.show && !keyed.things.none.show);
+  assert.deepEqual([metric(keyed, "orders"), metric(keyed, "result")], ["1 ok", "order 41 ok"]);
+});
+
+test("a pending decision outlives the worker and binds to the call it is for", () => {
+  const run = frames("approvals");
+  const stopped = atEnd("approvals", "Worker stops");
+  const resumed = atEnd("approvals", "Resume");
+  for (const state of [stopped, resumed]) {
+    assert.ok(state.things.pending.show && state.things.call.show, state.stage);
+    assert.equal(metric(state, "pending"), "1");
+  }
+  assert.deepEqual(stopped.down, ["worker-a"]);
+  // Nothing is recorded until the decision is saved with its call.
+  const approvedAt = run.findIndex((state) => state.things.approved.show);
+  const orderAt = run.findIndex((state) => state.things.order.show);
+  assert.ok(approvedAt > 0 && orderAt > approvedAt);
+  assert.ok(run.slice(0, orderAt).every((state) => metric(state, "orders") === "0"));
+  // Order 41's result is saved before a second call is admitted, which then waits for a decision of its own.
+  const resultAt = run.findIndex((state) => state.things.result41.show);
+  assert.ok(resultAt > orderAt && resultAt < run.findIndex((state) => state.things.call99.show));
+  const last = run.at(-1);
+  assert.ok(last.things.pending99.show && last.things.approved.show);
+  assert.deepEqual([metric(last, "pending"), metric(last, "decision")], ["1", "approved ok"]);
+});
+
+test("the board publishes a draft only against its own revision and keeps a refused one with its worker", () => {
+  const refused = atEnd("coordination", "Old revision");
+  assert.deepEqual([metric(refused, "revision"), metric(refused, "bo")], ["1", "open, draft kept warn"]);
+  assert.ok(refused.things.intro.show && !refused.things.appendix.show && refused.things.refused.show);
+  assert.deepEqual(refused.things.boDraft.at, flowState("coordination", 0, 1).things.boDraft.at, "the draft is back with Bo");
+  const done = frames("coordination").at(-1);
+  assert.deepEqual([metric(done, "revision"), metric(done, "ada"), metric(done, "bo")], ["2", "done ok", "done ok"]);
+  assert.ok(done.things.intro.show && done.things.appendix.show && done.things.rev2.show && !done.things.rev1.show);
+});
+
+test("an outcome check fails a trial whose answer passed its own check", () => {
+  const answered = atEnd("trajectory", "Answer");
+  assert.deepEqual([metric(answered, "answer"), metric(answered, "outcome")], ["passed ok", "—"]);
+  const last = frames("trajectory").at(-1);
+  assert.deepEqual([metric(last, "outcome"), metric(last, "trial")], ["failed bad", "failed bad"]);
+});
+
+test("lessons 17 to 23, 28 and 29 show these figures in place of their diagrams, and subagents compare requests to scale", () => {
+  // The lessons without resources show their figure where a film would stand.
+  for (const id of HOLDERS.filter((id) => lesson(id).resources)) {
+    const markup = lessonResourcesMarkup(lesson(id));
+    assert.ok(markup.includes(`data-flow="${id}"`) && !markup.includes("data-lesson-diagram"), id);
+  }
+  // What reaches Context is the Programmatic Tools lesson's figure, not a disclosure under it.
+  const program = lessonResourcesMarkup(lesson("program"));
+  assert.ok(program.includes('data-lesson-diagram="program"') && !program.includes("resource-replay"));
+  assert.ok(program.indexOf("data-lesson-diagram") < program.indexOf("resource-table"));
+  // Subagents: the parent's request, alone or with two children, on one scale and with no window.
+  const subagents = lessonResourcesMarkup(lesson("subagents"));
+  const context = subagents.slice(subagents.indexOf('class="resource-context"'), subagents.indexOf("data-lesson-diagram"));
+  assert.equal(context.split('class="sf-bar-row"').length - 1, 4);
+  assert.ok(!context.includes("is-over") && context.split("sf-bar is-open").length - 1 === 4);
+  const { groups } = lesson("subagents").resources.find((block) => block.kind === "context");
+  const sizes = groups.map(({ rows }) => rows.map(([, segments]) => segments.reduce((sum, [, units]) => sum + units, 0)));
+  assert.deepEqual(sizes, [[4800], [1640, 1660, 4060]]);
+  for (const { rows } of groups) for (const [, segments, note] of rows)
+    assert.equal(note, `${segments.reduce((sum, [, units]) => sum + units, 0).toLocaleString("en-US")} tokens`);
+});
+
+test("tool search shows what the definitions cost a request, offered all at once, one, and after a search", async () => {
+  const { leadSections } = await import("../book/learn/lead-ins.mjs");
+  const bars = leadSections("discovery")[0].figure;
+  assert.deepEqual([...bars.matchAll(/class="sf-bar-label">([^<]+)</g)].map((m) => m[1]),
+    ["100 tools offered", "1 tool offered", "After a search, 4"]);
+  // The figure counts the definitions the request offers as it plays: none, the search tool, then the three found.
+  const offered = [...new Set(frames("discovery").map((state) => metric(state, "offered")))];
+  assert.deepEqual(offered, ["0 of 100", "1 of 100", "4 of 100"]);
+  assert.ok(flowMarkup("discovery").includes('data-metric="held"'));
+});
+
+test("a metric's box holds every value it takes, so a step that changes it moves nothing", () => {
+  const figure = flowMarkup("durable");
+  const box = figure.slice(figure.indexOf('data-metric="orders"'), figure.indexOf('data-metric="journal"'));
+  assert.deepEqual([...box.matchAll(/<i aria-hidden="true">([^<]+)<\/i>/g)].map((m) => m[1]), ["0", "1", "2"]);
+});

@@ -135,3 +135,15 @@
   .resource-terms dl > div, .resource-pair .resource-terms dl > div { grid-template-columns: 1fr; gap: 2px; }
   .resource-table :is(th, td) { padding-inline: 6px; }
 }
+/* Requests to scale, as the compaction lesson draws them, in the frame a lesson's still figures share. */
+.resource-context {
+  display: grid; gap: 14px; padding: 20px 24px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface);
+}
+.resource-context > h2 { margin: 0; }
+.resource-context > p { margin: 0; color: var(--ink); font: 400 var(--text-body) / 1.55 var(--sans); }
+.resource-context .sf-legend { padding-left: 166px; }
+@container (max-width: 560px) {
+  .resource-context .sf-bar-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .resource-context .sf-legend { padding-left: 0; }
+}

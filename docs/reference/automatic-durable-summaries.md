@@ -4,11 +4,6 @@ The optional adapter connects the [summary job service](compaction-jobs.md)
 to actual Agent thresholds and model control. Without a driver, the process-local
 Future behavior remains.
 
-Start with the [automatic summary experiment](../../book/learn/automatic-summaries.html).
-Predict the next action, then inspect six conditions and 52 boundaries from
-actual owned Agent activations. The figure separates foreground request order,
-the frozen summary child and five independently owned collection records.
-
 ![Foreground generations, frozen summary child and independently owned collection records](../assets/automatic-summaries.svg)
 
 [Open or save the full-size mechanism figure](../assets/automatic-summaries.svg).
@@ -160,14 +155,6 @@ checkpoint boundaries. The same accepted input keeps its five-generation limit.
 An unhelpful result's `gave_up` decision commits with descriptor clearing;
 a real post-commit failure cannot make the cold input buy that summary again.
 Legacy foreground and version-one job tests retain their original contracts.
-
-The [lesson recorder](../../scripts/automatic_summary_learning.py) uses actual
-public Agent/control/job/session journals, known replies and deliberate SQLite
-failures. Browser controls select those saved boundaries. The unhelpful case's
-failure occurs after the foreground decision committed; the source-receipt
-case's trigger refuses the foreground checkpoint itself. They are different
-commit gaps. [Canonical lesson tests](../../tests/test_automatic_summary_learning.py)
-pin those facts, actual dispatch counts and current-activation reports.
 
 Native generative protocols, cross-host
 ownership, ownership-graph restoration and live/equal-budget evaluation remain

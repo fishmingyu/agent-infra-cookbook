@@ -294,10 +294,11 @@ function figure(id) {
     <figcaption class="so-caption-stack">${scene.frames.map((frame, index) =>
       `<p data-output-caption="${index}" class="${index === 0 ? "is-current" : ""}" aria-hidden="${index !== 0}">${
         captionHTML(frame.caption)}</p>`).join("")}</figcaption>
-    <div class="so-controls"><div class="so-transport"><button class="button" type="button" data-output-step-to="-1"
-      aria-label="Previous step" title="Previous step">${stepIcon(false)}</button><button class="button primary"
-      type="button" data-output-play aria-label="Play ${scene.name}">Play</button><button class="button" type="button"
-      data-output-step-to="1" aria-label="Next step" title="Next step">${stepIcon(true)}</button></div><input type="range" min="0" max="${scene.frames.length - 1}"
+    <div class="so-controls"><div class="so-transport"><button class="button secondary" type="button"
+      data-output-step-to="-1" aria-label="Previous step" title="Previous step">${stepIcon(false)}</button><button
+      class="button primary" type="button" data-output-play aria-label="Play ${scene.name}">Play</button><button
+      class="button secondary" type="button" data-output-step-to="1" aria-label="Next step"
+      title="Next step">${stepIcon(true)}</button></div><input type="range" min="0" max="${scene.frames.length - 1}"
       step="1" value="0" aria-label="${scene.name} position"><span data-output-step></span></div>
   </figure>`;
 }

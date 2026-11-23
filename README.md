@@ -92,8 +92,8 @@ request and inspect its JSON body, response and SSE events; a scripted model ans
 [local book setup](book/README.md) to build and serve it.
 
 This table follows implementation phases. For a guided first read, start with
-the [learning routes and reference map](docs/learning-path.md): eight stages,
-a 16-lesson core route (an introduction and 15 questions) and 12 optional deep dives.
+the [learning routes and reference map](docs/learning-path.md): nine stages,
+a 19-lesson core route (an introduction and 18 questions) and 16 optional deep dives.
 
 | Phase | What you build | Example |
 | --- | --- | --- |
@@ -113,10 +113,11 @@ a 16-lesson core route (an introduction and 15 questions) and 12 optional deep d
 | [11. Retrieval memory](docs/phase11-retrieval.md) | Select current scoped evidence before ranking; expiry and deletion do not resurrect history. | `19_retrieval`, `49_documents` |
 | [12. Programmatic tools](docs/phase12-programmatic.md) | Move explicit orchestration and data reduction into bounded code while retaining tool policy. | `20_programmatic` |
 | [13. Durable approvals](docs/phase13-approvals.md) | Persist the pending decision and bind it to the exact operation it authorizes. | `21_approvals` |
-| [14. Agent coordination](docs/phase14-coordination.md) | Dispatch verified dependent work through persistent worker slots; choose recovery actions in the interactive replay. | `22_coordination`, `27_swarm_scheduling`, `34_swarm_dispatch` |
+| [14. Agent coordination](docs/phase14-coordination.md) | Dispatch verified dependent work through persistent worker slots. | `22_coordination`, `27_swarm_scheduling`, `34_swarm_dispatch` |
 | [15. Injection & authority](docs/phase15-capabilities.md) | Track untrusted data and enforce trusted identity and argument capabilities at execution. | `23_capabilities` |
 | [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade outcomes, share allowances, retain model responses, reconstruct requests and trace cold workers and retries | `24_trajectory`, `29_shared_budget`, `33_request_evidence`, `36_tracing`, `40_response_records` |
 | [17. Decision models](docs/phase17-decisions.md) | Validate native decisions, preserve results across restart, share admission and explore calibration. | `26_decisions`, `30_decision_budget`, `35_decision_results` |
+| [18. Coding workspace](docs/phase18-workspace.md) | Read ranges, search and edit by exact replacement inside one workspace; save each file before its first change and restore it. | `50_workspace` |
 
 For the next mechanisms, read the [Pi / DSH gap audit](docs/frontier-harnesses.md)
 and [agent swarm design](docs/agent-swarms.md). They distinguish implemented
@@ -132,6 +133,7 @@ to demonstrate durable admission and uncertain-effect recovery.
 `28_compaction` and `29_shared_budget` are always offline and demonstrate composed summaries and shared allowances.
 `30_decision_budget` is always offline and sends native requests to a local HTTP
 server, preserving usage when cancellation or validation withholds a decision.
+`50_workspace` is always offline and runs real tests with `run_command` in a temporary workspace.
 
 ## How the code is organized
 
@@ -139,14 +141,14 @@ server, preserving usage when cancellation or validation withholds a decision.
 agent/
   errors.py  messages.py  http.py   the vocabulary every layer shares
   model/      talk to the model: HTTP client, response parsing, streaming
-  tools/      what the model can do: registry, web, shell/ with its sandboxes
+  tools/      what the model can do: registry, web, workspace files, shell/ with its sandboxes
   mcp/        MCP servers over stdio or HTTP: their tools, resources and prompts
   context/    what the model sees: session storage, compaction
   loop.py     one run: request, run the tool calls, feed the results back
   runtime.py  Agent: the loop, with a session and context control
   ext/        built on the runtime: subagents, evaluation, memory, async and durable tools,
-              skills, plans, retrieval, programs, coordination, capabilities, budgets, and
-              recovery: responses, model steps, phases, scheduling, summary jobs
+              skills, plans, retrieval, programs, coordination, capabilities, budgets, workspace
+              checkpoints, and recovery: responses, model steps, phases, scheduling, summary jobs
   cli.py      python -m agent
 ```
 
@@ -165,34 +167,23 @@ Boundaries section says what it leaves out.
 
 ## Learn interactively
 
-The Agent Lab organizes 29 lessons into eight stages: the basic agent,
-sessions, context and memory, extending the agent, safety and permissions, multi-agent,
-long-horizon tasks and evaluation. A recommended 17-lesson core route begins with Talk to an LLM; the full course includes 12 optional deep dives. Each question
-names its prerequisites and the next question on the selected route.
+The Agent Lab organizes 35 lessons into nine stages: the basic agent,
+context and memory, extending the agent, safety and permissions, tools at scale, multi-agent,
+long-running work, coding agents and evaluation. A recommended 19-lesson core route begins with Talk to an LLM; the full course includes 16 optional deep dives. Each question
+names its prerequisites and the next question on the selected route. Swarms, recovery records, native decisions
+and request evidence have docs and examples but no lesson; the
+[learning path](docs/learning-path.md#runtime-the-course-does-not-teach) lists them.
 
 Follow one report assistant as a shared design exercise: predict what happens,
 change a condition, inspect the trace, then apply the idea to its next design
-decision. The labs need no model API key. Each question links to the real Python
-implementation and names the corresponding Phase in the complete reference.
+decision. The lessons need no model API key. Each question links to the real Python
+implementation and to the Phase doc that explains it.
 Engineering figures expose system boundaries, protocol sequences, dependency
 constraints, state projections and feedback paths. Expand a figure or export its
 standalone SVG to inspect the mechanism.
 
 See the [local book setup](book/README.md) to build and open the learning path.
 The [teaching design](docs/learning-design.md) explains the questions and feedback.
-The home page also links a standalone [claim-recovery experiment](docs/reference/swarm-scheduling.md):
-keep the old worker alive while advancing the ownership journal and dependency DAG.
-
-The [durable summary lab](book/learn/compaction-jobs.html) adds 11 conditions and
-40 actual-runtime records: reuse known output, advance a frozen transcript
-fallback, or hold missing evidence and authority. Its source, job and model
-figures expose the publication/checkpoint gap and independent physical spend.
-
-The [dependency lab](book/learn/dependency-waits.html) adds six conditions and
-47 actual-runtime records: park a parent on one worker, collect the exact child
-inputs after a failed checkpoint, and distinguish cancellation from a joined
-invocation. Exportable owner/wait/capacity figures show why a parent can own
-work without keeping a worker occupied.
 
 ## Tests
 

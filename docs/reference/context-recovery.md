@@ -10,10 +10,8 @@ Choose capture before an input's first activation; a lost prefix cannot
 be reconstructed by turning the feature on after the crash. Configuration,
 declared route/policy and complete-history ancestry are checked before restoration.
 
-Start with the [interactive recovery experiment](../../book/learn/context-recovery.html).
-Predict which decision can continue, then inspect seven conditions and 22
-checkpoints from actual offline journals. Its figure separates the atomic
-model/control admission from response capture, complete history and allowance.
+The figure separates the atomic model/control admission from response capture,
+complete history and allowance.
 
 ![Frozen runtime cursor, logical model points and independent durable stores](../assets/context-recovery.svg)
 
