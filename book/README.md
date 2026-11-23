@@ -1,9 +1,9 @@
 # The Agent Lab
 
-The entry page is an interactive, question-driven course in English. Its 26
-lessons follow eight stages, from a model request to a checked
-outcome. Start with the recommended 16-lesson core route (an introduction and 15 questions), then explore the
-12 optional deep dives or select the full course. Each simulated lesson opens with
+The entry page is an interactive, question-driven course in English. Its 35
+lessons follow nine stages, from a model request to a checked
+outcome. Start with the recommended 19-lesson core route (an introduction and 18 questions), then explore the
+16 optional deep dives or select the full course. Each simulated lesson opens with
 a film or a step-by-step walkthrough of a concrete task. The reader changes a
 condition, inspects the result, then debugs a different trace or assembles a request. An optional
 prediction follows the example. The Tools lesson follows a definition, request,
@@ -11,7 +11,7 @@ proposed call and correlated result without executing a real file read.
 
 One report assistant connects the stages: read expenses, prepare a draft,
 control its effects, coordinate optional workers and verify the saved result.
-The stage checkpoints are design reflections; the individual labs and examples
+The stage checkpoints are design reflections; the individual lessons and examples
 do not execute a complete report application. Each question names its suggested
 prerequisites, its place in that assistant and the next question on the selected
 route. Direct links and progress use stable question ids.
@@ -36,7 +36,7 @@ sample memory facts last only in the current tab. No account is needed.
 
 The book is the course alone. Each question links to its chapter in `docs/` and
 to the code behind it on GitHub; the Phase docs keep the implementation order.
-The [routes and reference map](../docs/learning-path.md) explain how the eight
+The [routes and reference map](../docs/learning-path.md) explain how the nine
 stages correspond to them.
 
 The build needs only Python 3.10 or later. From the repository root:

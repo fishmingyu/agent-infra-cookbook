@@ -14,7 +14,9 @@ const atEnd = (id, name) => frames(id).filter((state) => state.stage === name).a
 const metric = (state, key) => state.metrics[key].join(" ").trim();
 const box = (figure, part) => figure.replace(/\s+/g, " ")
   .match(new RegExp(`data-part="${part}"[^>]*left:(\\d+)px;top:(\\d+)px;width:(\\d+)px;height:(\\d+)px`)).slice(1).map(Number);
-const HOLDERS = ["durable", "approvals", "coordination", "trajectory"];
+const HOLDERS = ["durable", "approvals", "coordination", "trajectory", "budget", "tracing"];
+// The Coding Agents figures follow the same rules, but name the files the lesson changes, as a coding agent does.
+const CODING = ["workspace", "testloop", "commands", "checkpoints"];
 
 test("the figures of state holders say what each stage changes, and mark a problem and its fix", () => {
   for (const id of HOLDERS) {
@@ -40,7 +42,34 @@ test("the figures of state holders say what each stage changes, and mark a probl
   assert.deepEqual(tags("approvals"), ["problem"]);
   assert.deepEqual(tags("coordination"), ["problem", "fix"]);
   assert.deepEqual(tags("trajectory"), []);
+  assert.deepEqual(tags("budget"), ["problem", "fix"]);
+  assert.deepEqual(tags("tracing"), ["problem", "fix"]);
+  for (const id of CODING) assert.deepEqual(tags(id), ["problem", "fix"], id);
   for (const id of ["hooks", "safety", "compaction"]) assert.ok(!flowMarkup(id).includes("flow-step-tag"), id);
+});
+
+test("the coding figures say what each stage changes in short sentences, and name no runtime source", () => {
+  for (const id of CODING) {
+    const figure = flowMarkup(id);
+    assert.ok(figure.indexOf('class="flow-metrics"') < figure.indexOf('class="flow-stage"'), id);
+    const stages = flowStages(id);
+    assert.ok(stages.every((stage) => stage.changed.length >= 1 && stage.changed.length <= 3), id);
+    for (const { caption } of frames(id)) assert.ok(/^[A-Z].*[.”]$/.test(caption) && caption.length <= 72, `${id}: ${caption}`);
+    // The files are the workspace's own; no path into the runtime, no call written as code, no setting to choose.
+    const drawn = figure.replace(/<div class="flow-said-now">[\s\S]*?<\/div>/, "");
+    assert.ok(!/player-setting|agent\/|\(\)/.test(drawn), id);
+    assert.equal(figure.split('<ul aria-hidden="true">').length - 1, stages.length, id);
+  }
+  // A test run passes on its exit code; a command that runs too long is killed, and the limit can be raised.
+  assert.equal(metric(atEnd("testloop", "Read, then fix"), "exit"), "0 ok");
+  assert.equal(metric(atEnd("commands", "Too slow"), "timed"), "yes bad");
+  assert.ok(atEnd("commands", "Too slow").down.includes("proc") && !atEnd("commands", "A longer limit").down.length);
+  // Old text that occurs twice changes nothing; naming all of line 5 changes that line alone.
+  assert.equal(metric(atEnd("workspace", "Not unique"), "changed"), "0 warn");
+  assert.equal(metric(atEnd("workspace", "Unique"), "changed"), "1 ok");
+  // A restore puts the saved copy back and deletes the file that did not exist when the checkpoint opened.
+  const restored = atEnd("checkpoints", "Restore");
+  assert.ok(restored.things.back.show && !restored.things.edit2.show && !restored.things.notes.show);
 });
 
 test("a crash takes the worker process and its memory, and the journal and the order system keep theirs", () => {
@@ -122,8 +151,9 @@ test("an outcome check fails a trial whose answer passed its own check", () => {
   assert.deepEqual([metric(last, "outcome"), metric(last, "trial")], ["failed bad", "failed bad"]);
 });
 
-test("lessons 16 to 24 show these figures in place of their diagrams, and subagents compare requests to scale", () => {
-  for (const id of HOLDERS) {
+test("lessons 17 to 23, 28 and 29 show these figures in place of their diagrams, and subagents compare requests to scale", () => {
+  // The lessons without resources show their figure where a film would stand.
+  for (const id of HOLDERS.filter((id) => lesson(id).resources)) {
     const markup = lessonResourcesMarkup(lesson(id));
     assert.ok(markup.includes(`data-flow="${id}"`) && !markup.includes("data-lesson-diagram"), id);
   }

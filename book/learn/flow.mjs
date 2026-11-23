@@ -1857,8 +1857,724 @@ const trajectory = {
   ],
 };
 
+// Shared budget (agent/ext/budget.py, examples/29_shared_budget.py). One allowance in a ledger that neither
+// process holds. A request is reserved there, at its estimated input plus its output cap, before it is sent; the
+// reported usage settles it and frees the rest. Usage that never arrives leaves the request uncertain, and the
+// ledger admits nothing more until the host settles it from the provider's own records.
+const LEDGER = { ledger: [20, 20, 280, 276], parent: [400, 20, 270, 130], child: [400, 166, 270, 130],
+  model: [770, 20, 250, 276] };
+const SPEND = { parent: [535, 96], child: [535, 242], model: [895, 158], rows: [72, 112, 152],
+  toLedger: [350, 0], toWorker: [350, 0], toModel: [720, 0] };
+const ledgerRow = (n) => [160, SPEND.rows[n]];
+const on = ([x], y) => [x, y];
+const budget = {
+  title: "Two Runs, One Allowance",
+  timeline: true,
+  wires: true,
+  frameMs: 1500,
+  size: [1040, 316],
+  metrics: [
+    { id: "held", label: "Held for requests in flight", start: "0" },
+    { id: "spent", label: "Spent", start: "0" },
+    { id: "admit", label: "New requests", start: "admitted" },
+  ],
+  parts: [
+    { id: "ledger", label: "Token Ledger", box: LEDGER.ledger, top: true, family: "data" },
+    { id: "parent", label: "Parent run", box: LEDGER.parent, top: true, as: "loop" },
+    { id: "child", label: "Child run", box: LEDGER.child, top: true, as: "multi" },
+    { id: "model", label: "Model API", box: LEDGER.model, top: true, outside: true },
+  ],
+  focus: [],
+  gates: [],
+  lanes: [
+    { id: "p-record", label: "record", y: 64, from: 400, to: 300 },
+    { id: "p-answer", label: "answer", y: 100, from: 300, to: 400 },
+    { id: "c-record", label: "record", y: 210, from: 400, to: 300 },
+    { id: "c-answer", label: "answer", y: 246, from: 300, to: 400 },
+    { id: "p-send", label: "request", y: 76, from: 670, to: 770 },
+    { id: "p-usage", label: "usage", y: 112, from: 770, to: 670 },
+    { id: "c-send", label: "request", y: 222, from: 670, to: 770 },
+    { id: "c-usage", label: "usage", y: 258, from: 770, to: 670 },
+  ],
+  things: {
+    allowance: `<span class="flow-pill is-there">allowance · 1,000 tokens</span>`,
+    pReserve: `<span class="flow-pill">reserve 500</span>`,
+    pHeld: record("parent · 500 held"),
+    pSpent: `<span class="flow-pill is-entry">${MARK.done}parent · 340 spent</span>`,
+    pAdmitted: `<span class="flow-pill is-result">admitted</span>`,
+    pRequest: `<span class="flow-pill">request</span>`,
+    pUsage: `<span class="flow-pill is-result">340 tokens</span>`,
+    pSettle: `<span class="flow-pill">spent 340</span>`,
+    cReserve: `<span class="flow-pill">reserve 600</span>`,
+    refused: `<span class="flow-pill is-file">500 + 600 &gt; 1,000</span>`,
+    cAdmitted: `<span class="flow-pill is-result">admitted</span>`,
+    cHeld: record("child · 600 held"),
+    cRequest: `<span class="flow-pill">request</span>`,
+    lost: `<span class="flow-pill is-file">connection lost</span>`,
+    unknown: `<span class="flow-pill">usage unknown</span>`,
+    cUnknown: `<span class="flow-pill is-notice">child · 600 held, cost unknown</span>`,
+    pAgain: `<span class="flow-pill">reserve 50</span>`,
+    frozen: `<span class="flow-pill is-file">cost unknown</span>`,
+    cSpent: `<span class="flow-pill is-entry">${MARK.done}child · 580 spent · host</span>`,
+  },
+  stages: [
+    {
+      name: "Reserve",
+      changed: [["+", "Token Ledger: the parent’s 500, held before it sends"]],
+      frames: [
+        { caption: "The parent needs a request: about 300 tokens in, 200 out at most.",
+          ...startHidden({ pHeld: ledgerRow(1), pSpent: ledgerRow(1), pAdmitted: on(SPEND.toWorker, 100),
+            pRequest: SPEND.parent, pUsage: on(SPEND.toModel, 112), pSettle: SPEND.parent, cReserve: SPEND.child,
+            refused: on(SPEND.toWorker, 246), cAdmitted: on(SPEND.toWorker, 246), cHeld: ledgerRow(2),
+            cRequest: SPEND.child, lost: on(SPEND.toModel, 258), unknown: SPEND.child, cUnknown: ledgerRow(2),
+            pAgain: SPEND.parent, frozen: on(SPEND.toWorker, 100), cSpent: ledgerRow(2) }),
+          allowance: { at: ledgerRow(0), show: true, is: "" }, pReserve: { at: SPEND.parent, show: true, is: "" } },
+        { caption: "It reserves 500 in the ledger before anything is sent.", pReserve: { at: ledgerRow(1) },
+          active: ["p-record"] },
+        { pReserve: { show: false }, pHeld: { show: true }, active: [], metrics: { held: "500" } },
+        { caption: "The allowance has room, so the ledger admits it.", pAdmitted: { show: true }, active: ["p-answer"] },
+        { caption: "Only then does the request go out.", pAdmitted: { show: false }, pRequest: { show: true },
+          active: [] },
+        { pRequest: { at: on(SPEND.toModel, 76) }, active: ["p-send"] },
+      ],
+    },
+    {
+      name: "No room",
+      changed: [["~", "Token Ledger: refuses the child’s 600"]],
+      frames: [
+        { caption: "The child asks for 600 while the parent’s 500 is still held.", pRequest: { show: false },
+          cReserve: { show: true }, active: [] },
+        { cReserve: { at: on(SPEND.toLedger, 210) }, active: ["c-record"] },
+        { caption: "Together they would pass 1,000, so the ledger refuses.", cReserve: { show: false },
+          refused: { show: true, is: "is-stopped" }, active: ["c-answer"], metrics: { admit: ["refused", "warn"] } },
+        { caption: "The child sends nothing, so it spends nothing.", refused: { show: false }, active: [] },
+      ],
+    },
+    {
+      name: "Settle",
+      changed: [["~", "Token Ledger: the parent spent 340, and 160 are free again"],
+        ["+", "Token Ledger: the child’s 600"]],
+      frames: [
+        { caption: "The parent’s response reports the tokens it used: 340.", pUsage: { show: true },
+          active: ["p-usage"], metrics: { admit: "admitted" } },
+        { caption: "The parent records them. The 160 it did not use are free again.", pUsage: { show: false },
+          pSettle: { show: true }, active: [] },
+        { pSettle: { at: ledgerRow(1) }, active: ["p-record"] },
+        { pSettle: { show: false }, pHeld: { show: false }, pSpent: { show: true, is: "is-landed" }, active: [],
+          metrics: { held: "0", spent: "340" } },
+        { caption: "Now 340 spent and 600 more fit, so the child is admitted.", cReserve: { at: SPEND.child, show: true },
+          pSpent: { is: "" } },
+        { cReserve: { at: ledgerRow(2) }, active: ["c-record"] },
+        { cReserve: { show: false }, cHeld: { show: true }, cAdmitted: { show: true }, active: ["c-answer"],
+          metrics: { held: "600" } },
+        { caption: "The child’s request goes out.", cAdmitted: { show: false }, cRequest: { show: true }, active: [] },
+        { cRequest: { at: on(SPEND.toModel, 222) }, active: ["c-send"] },
+      ],
+    },
+    {
+      name: "Cost unknown",
+      tag: "problem",
+      changed: [["~", "Token Ledger: the child’s cost unknown, so nothing more is admitted"]],
+      frames: [
+        { caption: "The connection drops before any usage comes back.", cRequest: { show: false },
+          lost: { show: true, is: "is-stopped" }, active: ["c-usage"] },
+        { caption: "The child records that it does not know what the request cost.", lost: { show: false },
+          unknown: { show: true }, active: [] },
+        { unknown: { at: ledgerRow(2) }, active: ["c-record"] },
+        { unknown: { show: false }, cHeld: { show: false }, cUnknown: { show: true }, active: [],
+          metrics: { admit: ["stopped", "bad"] } },
+        { caption: "The parent asks for 50, which would fit, and is refused.", pAgain: { show: true } },
+        { pAgain: { at: on(SPEND.toLedger, 64) }, active: ["p-record"] },
+        { caption: "Nothing is admitted until someone settles the unknown cost.", pAgain: { show: false },
+          frozen: { show: true, is: "is-stopped" }, active: ["p-answer"] },
+      ],
+    },
+    {
+      name: "Settle by hand",
+      tag: "fix",
+      changed: [["~", "Token Ledger: the child’s 580, settled by the host"]],
+      frames: [
+        { caption: "The host reads the provider’s records: the request cost 580.", frozen: { show: false },
+          active: [] },
+        { caption: "It settles the child’s request at 580, and requests are admitted.", cUnknown: { show: false },
+          cSpent: { show: true, is: "is-landed" }, metrics: { held: "0", spent: "920", admit: ["admitted", "ok"] } },
+        { caption: "That leaves 80 tokens for every run that shares the ledger.", cSpent: { is: "" } },
+      ],
+    },
+  ],
+};
+
+// Tracing (agent/ext/tracing.py, examples/36_tracing.py). A span is saved before the work it stands for starts,
+// with the span it runs under. The parent of a child's work is saved with the work, so a worker that starts
+// again reads it from the journal instead of its own memory, and its new span joins the same trace. Recovery
+// marks the old span interrupted; it runs nothing again.
+const TRACE = { journal: [20, 20, 320, 276], parent: [420, 20, 260, 104], worker: [420, 144, 260, 152],
+  reader: [444, 196, 212, 56], model: [780, 144, 240, 152] };
+// A span's row in the journal, a step in for each span it runs under.
+const spanRow = (n, depth = 0) => [150 + depth * 30, 64 + n * 38];
+const spanPill = (text, tone = "is-entry") => `<span class="flow-pill ${tone}">${text}</span>`;
+const tracing = {
+  title: "A Trace Across a Restart",
+  timeline: true,
+  wires: true,
+  frameMs: 1500,
+  size: [1040, 316],
+  metrics: [
+    { id: "spans", label: "Spans saved", start: "0" },
+    { id: "open", label: "Spans still open", start: "0" },
+    { id: "parent", label: "The reader’s parent", start: "—" },
+  ],
+  parts: [
+    { id: "journal", label: "Trace Journal", box: TRACE.journal, top: true, family: "data" },
+    { id: "parent", label: "Parent run", box: TRACE.parent, top: true, as: "loop" },
+    { id: "worker-a", label: "Worker A · process", box: TRACE.worker, frame: true },
+    { id: "worker-b", label: "Worker B · process", box: TRACE.worker, frame: true },
+    { id: "reader", label: "Reader", box: TRACE.reader, as: "multi" },
+    { id: "model", label: "Model API", box: TRACE.model, top: true, outside: true },
+  ],
+  focus: [],
+  gates: [],
+  lanes: [
+    { id: "p-save", label: "save", y: 64, from: 420, to: 340 },
+    { id: "w-save", label: "save", y: 210, from: 444, to: 340 },
+    { id: "w-read", label: "read", y: 240, from: 340, to: 444 },
+    { id: "send", label: "request", y: 214, from: 656, to: 780 },
+    { id: "reply", label: "reply", y: 240, from: 780, to: 656 },
+  ],
+  things: {
+    run: spanPill("parent.run · open"),
+    hand: `<span class="flow-pill">reader’s parent: parent.run</span>`,
+    binding: spanPill("reader’s parent: parent.run"),
+    read: `<span class="flow-pill">parent.run</span>`,
+    act1: spanPill("↳ activation 1 · open"),
+    act1Open: spanPill("↳ activation 1 · still open", "is-notice"),
+    act1Done: spanPill("↳ activation 1 · interrupted", "is-notice"),
+    try1: spanPill("↳ attempt 1 · open"),
+    try1Done: spanPill("↳ attempt 1 · error"),
+    try2: spanPill("↳ attempt 2 · reply"),
+    request: `<span class="flow-pill">request</span>`,
+    failed: `<span class="flow-pill is-file">connection error</span>`,
+    replied: `<span class="flow-pill is-result">reply</span>`,
+    read2: `<span class="flow-pill">parent.run</span>`,
+    act2: spanPill("↳ activation 2 · open"),
+    act2Done: `<span class="flow-pill is-entry">${MARK.done}↳ activation 2 · ok</span>`,
+  },
+  stages: [
+    {
+      name: "Save first",
+      changed: [["+", "Trace Journal: parent.run, before its work"], ["+", "Trace Journal: the reader’s parent"]],
+      frames: [
+        { caption: "The parent run starts, and its span is saved first.",
+          ...startHidden({ hand: [550, 72], binding: spanRow(1), read: [392, 240], act1: spanRow(2, 1),
+            act1Open: spanRow(2, 1), act1Done: spanRow(2, 1), try1: spanRow(3, 2), try1Done: spanRow(3, 2),
+            try2: spanRow(4, 2), request: [550, 224], failed: [718, 240], replied: [718, 240], read2: [392, 240],
+            act2: spanRow(5, 1), act2Done: spanRow(5, 1) }),
+          run: { at: spanRow(0), show: true, is: "" }, active: ["p-save"], metrics: { spans: "1", open: "1" } },
+        { caption: "It hands work to a reader, and saves the reader’s parent first.", hand: { show: true },
+          active: [] },
+        { hand: { at: spanRow(1) }, active: ["p-save"] },
+        { hand: { show: false }, binding: { show: true }, active: [], metrics: { parent: "parent.run" } },
+      ],
+    },
+    {
+      name: "Attempts",
+      hide: BEFORE_CRASH,
+      changed: [["+", "Trace Journal: activation 1, under parent.run"],
+        ["+", "Trace Journal: two attempts, one after the other"]],
+      frames: [
+        { caption: "Worker A starts the reader. It reads the reader’s parent.", read: { show: true },
+          active: ["w-read"] },
+        { caption: "The reader’s span is saved under parent.run.", read: { show: false }, act1: { show: true },
+          active: ["w-save"], metrics: { spans: "2", open: "2" } },
+        { caption: "Its first request is a span too, saved before it is sent.", try1: { show: true },
+          request: { show: true }, active: ["w-save"], metrics: { spans: "3", open: "3" } },
+        { request: { at: [740, 214] }, active: ["send"] },
+        { caption: "The connection fails, and that span ends as an error.", request: { show: false },
+          failed: { show: true, is: "is-stopped" }, active: ["reply"] },
+        { failed: { show: false }, try1: { show: false }, try1Done: { show: true }, active: ["w-save"],
+          metrics: { open: "2" } },
+        { caption: "The retry is a span of its own beside it, and gets a reply.", try2: { show: true },
+          replied: { show: true }, active: ["reply"], metrics: { spans: "4" } },
+      ],
+    },
+    {
+      name: "Crash",
+      tag: "problem",
+      hide: BEFORE_CRASH,
+      down: ["worker-a"],
+      off: ["reader"],
+      changed: [["−", "Worker A, and the span it was in"], ["~", "Trace Journal: activation 1 still open"]],
+      frames: [
+        { caption: "Worker A stops before the reader finishes.", replied: { show: false }, active: [] },
+        { caption: "Nothing ended activation 1, so the journal shows it still open.", act1: { show: false },
+          act1Open: { show: true }, metrics: { open: ["2", "warn"] } },
+      ],
+    },
+    {
+      name: "Start again",
+      tag: "fix",
+      hide: AFTER_CRASH,
+      changed: [["+", "Worker B, a new process"], ["+", "Trace Journal: activation 2, under the same parent"]],
+      frames: [
+        { caption: "Worker B remembers nothing, so it reads the parent from the journal.",
+          read2: { show: true }, active: ["w-read"] },
+        { caption: "Its span joins the same trace, under parent.run.", read2: { show: false }, act2: { show: true },
+          active: ["w-save"], metrics: { spans: "5", open: ["3", "warn"] } },
+        { caption: "The reader finishes, and its span ends.", act2: { show: false },
+          act2Done: { show: true, is: "is-landed" }, active: [], metrics: { open: ["2", "warn"] } },
+      ],
+    },
+    {
+      name: "Close",
+      hide: AFTER_CRASH,
+      changed: [["~", "Trace Journal: activation 1 interrupted"]],
+      frames: [
+        { caption: "The host marks activation 1 interrupted. Nothing runs again.", act1Open: { show: false },
+          act1Done: { show: true }, act2Done: { is: "" }, metrics: { open: "1" } },
+      ],
+    },
+  ],
+};
+
+// Workspace tools (agent/tools/files.py, examples/50_workspace.py). The model finds the line it needs with a
+// search, reads two lines around it, and changes the file by naming text that occurs once and its replacement.
+// Old text that occurs twice changes nothing; the model is told how often it occurs, and names more of the line.
+const WS = { files: [20, 20, 330, 276], tools: [430, 20, 200, 276], context: [710, 20, 310, 276] };
+const fileRow = (n) => [185, 64 + n * 40];
+const toolName = (n) => [530, 148 + n * 34];
+const ctxRow = (n) => [865, 64 + n * 40];
+const wsPill = (text, tone = "") => `<span class="flow-pill${tone ? ` ${tone}` : ""}">${text}</span>`;
+const workspace = {
+  title: "Find, Read, Replace",
+  timeline: true,
+  wires: true,
+  frameMs: 1500,
+  size: [1040, 316],
+  metrics: [
+    { id: "seen", label: "Lines of the file in Context", start: "0 of 400" },
+    { id: "changed", label: "Lines changed", start: "0" },
+  ],
+  parts: [
+    { id: "files", label: "Workspace · report_export.py", box: WS.files, top: true, outside: true },
+    { id: "tools", label: "Tools", box: WS.tools, top: true, as: "tools" },
+    { id: "context", label: "Context", box: WS.context, top: true, as: "context" },
+  ],
+  focus: [],
+  gates: [],
+  lanes: [
+    { id: "call", label: "call", y: 64, from: 710, to: 630 },
+    { id: "result", label: "result", y: 100, from: 630, to: 710 },
+    { id: "read", label: "read", y: 64, from: 430, to: 350 },
+    { id: "lines", label: "lines", y: 100, from: 350, to: 430 },
+    { id: "write", label: "write", y: 236, from: 430, to: 350 },
+  ],
+  things: {
+    head: wsPill("400 lines", "is-there"),
+    l4: wsPill("4 · def total(expenses):", "is-there"),
+    l5: wsPill("5 · return sum(… expenses[1:])", "is-there"),
+    l212: wsPill("212 · rows = expenses[1:]", "is-there"),
+    l5new: wsPill(`${MARK.done}5 · return sum(… expenses)`),
+    search: wsPill("search_files", "is-there"),
+    readTool: wsPill("read_file", "is-there"),
+    editTool: wsPill("edit_file", "is-there"),
+    writeTool: wsPill("write_file", "is-there"),
+    task: wsPill("user: fix the report total", "is-there"),
+    askSearch: wsPill("search “def total”"),
+    found: wsPill("report_export.py:4: def total(…)", "is-result"),
+    askRead: wsPill("read from line 4, 2 lines"),
+    got4: wsPill("4 · def total(expenses):", "is-result"),
+    got5: wsPill("5 · return sum(… expenses[1:])", "is-result"),
+    askEdit: wsPill("replace “expenses[1:]”"),
+    twice: wsPill("occurs 2 times: add more of the line", "is-file"),
+    askEdit2: wsPill("replace line 5 whole"),
+    edited: wsPill("edited: line 5, 1 line replaced", "is-result"),
+  },
+  stages: [
+    {
+      name: "Search",
+      changed: [["+", "Context: the one line that matches, with its number"]],
+      frames: [
+        { caption: "The user asks for the report total to be fixed.",
+          ...startHidden({ l5new: fileRow(2), askSearch: [670, 64], found: [390, 100], askRead: [670, 64],
+            got4: [390, 100], got5: [390, 100], askEdit: [670, 64], twice: [390, 236], askEdit2: [670, 64],
+            edited: [390, 236] }),
+          ...Object.fromEntries([["head", fileRow(0)], ["l4", fileRow(1)], ["l5", fileRow(2)], ["l212", fileRow(4)],
+            ["search", toolName(0)], ["readTool", toolName(1)], ["editTool", toolName(2)],
+            ["writeTool", toolName(3)], ["task", ctxRow(0)]].map(([key, at]) => [key, { at, show: true, is: "" }])) },
+        { caption: "The model searches the workspace for def total.", askSearch: { show: true }, active: ["call"] },
+        { askSearch: { at: [390, 64] }, active: ["read"] },
+        { caption: "One line matches, and only that line comes back.", askSearch: { show: false },
+          found: { show: true }, active: ["lines"] },
+        { found: { at: ctxRow(1) }, active: ["result"], metrics: { seen: "1 of 400" } },
+      ],
+    },
+    {
+      name: "Read two lines",
+      changed: [["+", "Context: lines 4 and 5, numbered"]],
+      frames: [
+        { caption: "It reads two lines, from line 4.", askRead: { show: true }, active: ["call"] },
+        { askRead: { at: [390, 64] }, active: ["read"] },
+        { caption: "The two lines come back, each with its number.", askRead: { show: false },
+          got4: { show: true }, got5: { show: true }, active: ["lines"] },
+        { got4: { at: ctxRow(2) }, got5: { at: ctxRow(3) }, active: ["result"], metrics: { seen: "3 of 400" } },
+      ],
+    },
+    {
+      name: "Not unique",
+      tag: "problem",
+      changed: [["~", "Workspace: unchanged, as the old text occurs twice"]],
+      frames: [
+        { caption: "It asks to replace expenses[1:] with expenses.", askEdit: { show: true }, active: ["call"] },
+        { askEdit: { at: [390, 236] }, active: ["write"] },
+        { caption: "That text is on line 5 and on line 212, so nothing is written.",
+          askEdit: { is: "is-stopped" }, l212: { is: "is-breach" }, active: [], metrics: { changed: ["0", "warn"] } },
+        { caption: "The model is told how many times it occurs.", askEdit: { show: false }, twice: { show: true },
+          l212: { is: "" } },
+        { twice: { at: ctxRow(4) }, active: ["result"] },
+      ],
+    },
+    {
+      name: "Unique",
+      tag: "fix",
+      changed: [["~", "Workspace: line 5, and nothing else"], ["+", "Context: which lines changed"]],
+      frames: [
+        { caption: "It names all of line 5, which occurs once.", askEdit2: { show: true }, active: ["call"] },
+        { askEdit2: { at: [390, 236] }, active: ["write"] },
+        { caption: "Line 5 changes, and no other line does.", askEdit2: { show: false }, l5: { show: false },
+          l5new: { show: true, is: "is-landed" }, active: [], metrics: { changed: ["1", "ok"] } },
+        { caption: "The model is told which lines changed.", edited: { show: true }, active: ["write"] },
+        { edited: { at: ctxRow(5) }, l5new: { is: "" }, active: ["result"] },
+      ],
+    },
+  ],
+};
+
+// Edit, test, fix (examples/50_workspace.py). The model runs the tests before it changes anything; the failure
+// is its evidence. A guess that edits the wrong function leaves the tests failing, and each run's output joins
+// every later request. Reading the function the failure points at, it changes one line, and the tests pass.
+const LOOPED = { loop: [20, 20, 250, 110], tools: [20, 186, 250, 110], sandbox: [370, 216, 300, 80],
+  files: [744, 20, 276, 276] };
+const atLoop = [145, 92], atTools = [145, 252], atSandbox = [520, 262];
+const fixRow = (n) => [882, 64 + n * 40];
+const testloop = {
+  title: "Run, Read, Fix",
+  timeline: true,
+  wires: true,
+  frameMs: 1500,
+  size: [1040, 316],
+  metrics: [
+    { id: "runs", label: "Test runs", start: "0" },
+    { id: "exit", label: "Last exit code", start: "—" },
+    { id: "sent", label: "Test output in the next request", start: "0 tokens" },
+  ],
+  parts: [
+    { id: "loop", label: "Loop", box: LOOPED.loop, top: true, as: "loop" },
+    { id: "tools", label: "Tools", box: LOOPED.tools, top: true, as: "tools" },
+    { id: "sandbox", label: "Sandbox · the tests", box: LOOPED.sandbox, top: true, as: "sandbox" },
+    { id: "files", label: "Workspace", box: LOOPED.files, top: true, outside: true },
+  ],
+  focus: [],
+  gates: [],
+  lanes: [
+    { x: 120, from: 130, to: 186 },
+    { x: 170, from: 186, to: 130 },
+    { id: "edit", label: "edit", y: 200, from: 270, to: 744, nameAt: 300 },
+    { id: "run", label: "run", y: 240, from: 270, to: 370 },
+    { id: "out", label: "exit code", y: 276, from: 370, to: 270 },
+    { id: "reads", label: "read", y: 256, from: 670, to: 744 },
+  ],
+  things: {
+    total: wsPill("total: skips the first expense", "is-there"),
+    exporter: wsPill("export: rows and the total", "is-there"),
+    tests: wsPill("test: total,585", "is-there"),
+    exportEdited: wsPill("export: changed"),
+    totalFixed: wsPill(`${MARK.done}total: adds every expense`),
+    run1: wsPill("run the tests"),
+    running: wsPill("python3 -m unittest -q"),
+    fail1: wsPill("exit 1 · total 275, not 585", "is-file"),
+    guess: wsPill("edit export"),
+    run2: wsPill("run the tests"),
+    fail2: wsPill("exit 1 · total 275, not 585", "is-file"),
+    fix: wsPill("edit total, line 5"),
+    run3: wsPill("run the tests"),
+    pass: wsPill(`${MARK.done}exit 0 · OK`, "is-result"),
+    answer: wsPill("fixed: the total adds every expense"),
+  },
+  stages: [
+    {
+      name: "Run first",
+      changed: [["+", "Context: exit code 1 and the failing check"]],
+      frames: [
+        { caption: "Before it changes anything, the model runs the tests.",
+          ...startHidden({ exportEdited: fixRow(1), totalFixed: fixRow(0), run1: atLoop, running: atSandbox,
+            fail1: atSandbox, guess: atTools, run2: atTools, fail2: atSandbox, fix: atTools, run3: atTools,
+            pass: atSandbox, answer: atLoop }),
+          total: { at: fixRow(0), show: true, is: "" }, exporter: { at: fixRow(1), show: true, is: "" },
+          tests: { at: fixRow(2), show: true, is: "" }, run1: { show: true } },
+        { run1: { at: atTools } },
+        { caption: "The tests run in the sandbox and read the code.", run1: { show: false }, running: { show: true },
+          active: ["run", "reads"] },
+        { caption: "One test fails: the total is 275, not 585.", running: { show: false },
+          fail1: { show: true, is: "is-stopped" }, active: [], metrics: { runs: "1", exit: ["1", "bad"] } },
+        { caption: "The failure goes back to the model as the tool’s result.", fail1: { at: atTools, is: "" },
+          active: ["out"] },
+        { fail1: { at: atLoop }, active: [], metrics: { sent: "300 tokens" } },
+      ],
+    },
+    {
+      name: "A guess",
+      tag: "problem",
+      changed: [["~", "Workspace: export changed, and the bug is not there"], ["+", "Context: a second failure"]],
+      frames: [
+        { caption: "It guesses the bug is in export, and edits that.", fail1: { show: false }, guess: { show: true },
+          active: [] },
+        { guess: { at: [700, 200] }, active: ["edit"] },
+        { guess: { show: false }, exporter: { show: false }, exportEdited: { show: true }, active: [] },
+        { caption: "The tests run again, and fail the same way.", run2: { show: true } },
+        { run2: { show: false }, running: { show: true }, active: ["run", "reads"] },
+        { running: { show: false }, fail2: { show: true, is: "is-stopped" }, active: [],
+          metrics: { runs: "2", exit: ["1", "bad"] } },
+        { caption: "Both failures now go with every request.", fail2: { at: atLoop, is: "" }, active: ["out"],
+          metrics: { sent: "600 tokens" } },
+      ],
+    },
+    {
+      name: "Read, then fix",
+      tag: "fix",
+      changed: [["~", "Workspace: the total adds every expense"], ["+", "Context: exit code 0"]],
+      frames: [
+        { caption: "The failure names the total, so it reads the total function.", fail2: { show: false }, total: { is: "is-breach" } },
+        { caption: "The sum starts at the second expense. It edits that line.", total: { is: "" },
+          fix: { show: true } },
+        { fix: { at: [700, 200] }, active: ["edit"] },
+        { fix: { show: false }, total: { show: false }, totalFixed: { show: true, is: "is-landed" }, active: [] },
+        { caption: "It runs the tests a third time.", run3: { show: true }, totalFixed: { is: "" } },
+        { run3: { show: false }, running: { show: true }, active: ["run", "reads"] },
+        { caption: "They pass: exit code 0.", running: { show: false }, pass: { show: true, is: "is-landed" },
+          active: [], metrics: { runs: "3", exit: ["0", "ok"], sent: "650 tokens" } },
+        { caption: "Only after a run that passes does it answer.", pass: { show: false }, answer: { show: true },
+          active: ["out"] },
+      ],
+    },
+  ],
+};
+
+// Commands and tests (agent/tools/shell/command.py). One /bin/sh process in the sandbox, with empty input and no
+// variable whose name holds KEY, SECRET or TOKEN. Each output stream keeps its first and last 8,000 bytes. At the
+// time limit its whole process group is killed, and the model is told it timed out; a slow command may ask for
+// up to 120 seconds.
+const CMD = { tools: [20, 20, 250, 276], sandbox: [350, 20, 400, 276], proc: [380, 64, 340, 120],
+  files: [830, 20, 190, 276] };
+const inTools = [145, 120], inProc = [550, 124], gotBack = [145, 200];
+const cmdNote = (n) => [550, 224 + n * 34];
+const commands = {
+  title: "One Command, Bounded",
+  timeline: true,
+  wires: true,
+  frameMs: 1500,
+  size: [1040, 316],
+  metrics: [
+    { id: "exit", label: "Exit code", start: "—" },
+    { id: "kept", label: "Output that comes back", start: "—" },
+    { id: "timed", label: "Timed out", start: "—" },
+  ],
+  parts: [
+    { id: "tools", label: "Tools · run_command", box: CMD.tools, top: true, as: "tools" },
+    { id: "sandbox", label: "Sandbox", box: CMD.sandbox, top: true, as: "sandbox" },
+    { id: "proc", label: "/bin/sh · process", box: CMD.proc, frame: true },
+    { id: "files", label: "Workspace", box: CMD.files, top: true, outside: true },
+  ],
+  focus: [],
+  gates: [],
+  lanes: [
+    { id: "start", label: "start", y: 100, from: 270, to: 380, nameAt: 290 },
+    { id: "back", label: "result", y: 150, from: 380, to: 270, nameAt: 290 },
+    { id: "reads", label: "read", y: 124, from: 720, to: 830 },
+  ],
+  things: {
+    held: wsPill("code and tests", "is-there"),
+    stdin: wsPill("standard input: empty", "is-there"),
+    env: wsPill("no KEY, SECRET or TOKEN variables", "is-there"),
+    ask: wsPill("python3 -m unittest -q"),
+    failing: wsPill("1 test failed"),
+    result1: wsPill("exit 1 · 900 bytes", "is-result"),
+    noisy: wsPill("2 MB of log"),
+    result2: wsPill("first 8,000 · … · last 8,000", "is-result"),
+    slow: wsPill("the full suite: 40 s"),
+    killed: wsPill("killed at 10 s", "is-file"),
+    result3: wsPill("timed out · what it printed", "is-file"),
+    ask4: wsPill("same command, timeout 60"),
+    done: wsPill(`${MARK.done}passed after 40 s`),
+    result4: wsPill("exit 0", "is-result"),
+  },
+  stages: [
+    {
+      name: "Start",
+      changed: [["+", "Sandbox: one shell for the command, with empty input"]],
+      frames: [
+        { caption: "The model asks to run the tests.",
+          ...startHidden({ stdin: cmdNote(0), env: cmdNote(1), failing: inProc, result1: gotBack, noisy: inProc,
+            result2: gotBack, slow: inProc, killed: inProc, result3: gotBack, ask4: inTools, done: inProc,
+            result4: gotBack }),
+          ask: { at: inTools, show: true, is: "" }, held: { at: [925, 124], show: true, is: "" } },
+        { caption: "A new shell starts in the sandbox, with nothing on its input.", ask: { at: inProc },
+          stdin: { show: true }, active: ["start"] },
+        { caption: "Variables that look like credentials are left out.", env: { show: true }, active: [] },
+        { caption: "The tests read the code, and one fails.", ask: { show: false }, failing: { show: true },
+          active: ["reads"] },
+        { caption: "Its exit code and output come back.", failing: { show: false }, result1: { show: true },
+          active: ["back"], metrics: { exit: ["1", "bad"], kept: "all 900 bytes", timed: "no" } },
+      ],
+    },
+    {
+      name: "Long output",
+      changed: [["~", "Tools: the first and last 8,000 bytes of each stream"]],
+      frames: [
+        { caption: "Another run prints two megabytes of log.", result1: { show: false }, noisy: { show: true },
+          active: [] },
+        { caption: "Each stream keeps its first and last 8,000 bytes.", noisy: { show: false },
+          result2: { show: true }, active: ["back"], metrics: { kept: ["16,000 of 2,000,000 bytes", "warn"] } },
+        { caption: "A failure printed at the end is still in what comes back.", active: [] },
+      ],
+    },
+    {
+      name: "Too slow",
+      tag: "problem",
+      changed: [["−", "The command, and every process it started"], ["+", "Context: timed out, no exit code"]],
+      frames: [
+        { caption: "The full suite takes 40 seconds; the limit is 10.", result2: { show: false }, slow: { show: true },
+          active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
+        { caption: "At 10 seconds its whole process group is killed.", slow: { show: false }, down: ["proc"],
+          killed: { show: true, is: "is-stopped" }, metrics: { timed: ["yes", "bad"], exit: "none" } },
+        { caption: "The model is told it timed out, with what it printed.", killed: { show: false },
+          result3: { show: true }, active: ["back"], metrics: { kept: "the first 10 seconds" } },
+      ],
+    },
+    {
+      name: "A longer limit",
+      tag: "fix",
+      changed: [["~", "Tools: a 60-second limit for this one command"]],
+      frames: [
+        { caption: "It runs the suite again and asks for 60 seconds.", result3: { show: false }, ask4: { show: true },
+          active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
+        { ask4: { at: inProc }, active: ["start"] },
+        { caption: "The suite passes after 40 seconds.", ask4: { show: false }, done: { show: true, is: "is-landed" },
+          active: ["reads"] },
+        { caption: "Exit code 0 comes back. A limit can go up to 120 seconds.", done: { show: false },
+          result4: { show: true }, active: ["back"], metrics: { exit: ["0", "ok"], kept: "all of it", timed: "no" } },
+      ],
+    },
+  ],
+};
+
+// Checkpoints (agent/ext/checkpoints.py, examples/50_workspace.py). A checkpoint opens with the user's message.
+// Before edit_file or write_file first changes a file, its bytes are copied into the open checkpoint, or noted
+// as not existing; a second change to the same file saves nothing new. Restore puts every such file back and
+// deletes the new ones. The copies live outside the workspace, where the file tools cannot reach them.
+const SNAP = { tools: [20, 20, 260, 120], store: [20, 176, 260, 120], files: [380, 20, 400, 276] };
+const snapRow = (n) => [150, 230 + n * 34];
+const fileState = (n) => [580, 84 + n * 44];
+const atTool = [150, 96];
+const checkpoints = {
+  title: "Save Before the First Change",
+  timeline: true,
+  wires: true,
+  frameMs: 1500,
+  size: [800, 316],
+  metrics: [
+    { id: "open", label: "Open checkpoint", start: "none" },
+    { id: "copies", label: "Saved in it", start: "nothing" },
+    { id: "file", label: "report_export.py", start: "as found" },
+  ],
+  parts: [
+    { id: "tools", label: "Tools · edit_file, write_file", box: SNAP.tools, top: true, as: "tools" },
+    { id: "store", label: "Checkpoint 1", box: SNAP.store, top: true, family: "data" },
+    { id: "files", label: "Workspace", box: SNAP.files, top: true, outside: true },
+  ],
+  focus: [],
+  gates: [],
+  lanes: [
+    { id: "write", label: "write", y: 72, from: 280, to: 380 },
+    { x: 150, id: "save", from: 140, to: 176 },
+    { id: "restore", label: "restore", y: 240, from: 280, to: 380 },
+  ],
+  things: {
+    found: wsPill("report_export.py · as found", "is-there"),
+    edit1: wsPill("report_export.py · edit 1"),
+    edit2: wsPill("report_export.py · edits 1 and 2"),
+    back: wsPill(`${MARK.done}report_export.py · as found`),
+    notes: wsPill("notes.md · new"),
+    ask1: wsPill("edit report_export.py"),
+    ask2: wsPill("edit report_export.py again"),
+    ask3: wsPill("write notes.md"),
+    copy: record("report_export.py · copy"),
+    none: record("notes.md · did not exist"),
+    put: wsPill("put back 1 file, delete 1"),
+  },
+  stages: [
+    {
+      name: "Open",
+      changed: [["+", "Checkpoint 1, opened with the user’s message"]],
+      frames: [
+        { caption: "The user asks for the total to be fixed. Checkpoint 1 opens.",
+          ...startHidden({ edit1: fileState(0), edit2: fileState(0), back: fileState(0), notes: fileState(1),
+            ask1: atTool, ask2: atTool, ask3: atTool, copy: snapRow(0), none: snapRow(1), put: [330, 240] }),
+          found: { at: fileState(0), show: true, is: "" }, metrics: { open: "1" } },
+      ],
+    },
+    {
+      name: "Save, then write",
+      changed: [["+", "Checkpoint 1: report_export.py as it was"], ["~", "Workspace: report_export.py, edit 1"]],
+      frames: [
+        { caption: "The edit tool is about to change report_export.py.", ask1: { show: true } },
+        { caption: "First, a copy of the file goes into checkpoint 1.", copy: { show: true }, active: ["save"],
+          metrics: { copies: "report_export.py" } },
+        { caption: "Only then is the edit written.", ask1: { at: [330, 72] }, active: ["write"] },
+        { ask1: { show: false }, found: { show: false }, edit1: { show: true }, active: [],
+          metrics: { file: "edit 1" } },
+      ],
+    },
+    {
+      name: "A new file",
+      changed: [["+", "Checkpoint 1: notes.md did not exist"], ["+", "Workspace: notes.md"]],
+      frames: [
+        { caption: "The write tool is about to create notes.md.", ask3: { show: true } },
+        { caption: "The checkpoint notes that the file did not exist.", none: { show: true }, active: ["save"],
+          metrics: { copies: "report_export.py, notes.md" } },
+        { ask3: { at: [330, 72] }, active: ["write"] },
+        { ask3: { show: false }, notes: { show: true }, active: [] },
+      ],
+    },
+    {
+      name: "A broken edit",
+      tag: "problem",
+      changed: [["~", "Workspace: report_export.py, edit 2, which breaks the export"]],
+      frames: [
+        { caption: "A second edit to the same file saves nothing new.", ask2: { show: true } },
+        { ask2: { at: [330, 72] }, active: ["write"] },
+        { caption: "Edit 2 breaks the export, and the tests fail.", ask2: { show: false }, edit1: { show: false },
+          edit2: { show: true, is: "is-breach" }, active: [], metrics: { file: ["edits 1 and 2, broken", "bad"] } },
+        { caption: "The copy is still the file as checkpoint 1 found it.", active: [] },
+      ],
+    },
+    {
+      name: "Restore",
+      tag: "fix",
+      changed: [["~", "Workspace: report_export.py as checkpoint 1 found it"], ["−", "Workspace: notes.md"]],
+      frames: [
+        { caption: "The person goes back to checkpoint 1.", put: { show: true }, active: ["restore"] },
+        { caption: "Its copy puts report_export.py back as it was.", edit2: { show: false },
+          back: { show: true, is: "is-landed" }, metrics: { file: ["as found", "ok"] } },
+        { caption: "The checkpoint says notes.md did not exist, so it is deleted.", notes: { show: false }, put: { show: false },
+          active: [] },
+      ],
+    },
+  ],
+};
+
 const FLOWS = { hooks, safety, mcp, capabilities, sandbox, output, sessions, branches, compaction, retrieval,
-  memory: facts, skills, discovery, durable, approvals, coordination, trajectory };
+  memory: facts, skills, discovery, durable, approvals, coordination, trajectory, budget, tracing, workspace,
+  testloop, commands, checkpoints };
 
 // The lanes of a scene, each with the x it starts and ends at. A lane given only `back` runs between the first two
 // parts, as every lane of the hooks figure does.

@@ -1,0 +1,236 @@
+# Phase 18: Coding workspace
+
+Read and change a project's files in small, checked steps, test each change, and keep a way back.
+
+## The question
+
+The report assistant's export module adds up every expense but the first. A
+coding agent has to find the function, read the lines around it, change one
+expression and show that the tests pass. Which tools does it need besides
+`run_command`, what does each one send to the model, and how does a person undo
+a change that turned out wrong?
+
+## Run it offline
+
+After the [setup](../README.md#quickstart):
+
+```bash
+uv run python -m examples.50_workspace
+```
+
+```text
+you: The report total leaves out the first expense. Fix report_export.py and run the tests.
+checkpoint 1 opened
+[tool] search_files {"pattern": "def total", "include": "*.py"}
+  -> report_export.py:4: def total(expenses):
+[tool] read_file {"path": "report_export.py", "offset": 4, "limit": 2}
+  -> 4	def total(expenses):
+     5	    return sum(expense["amount"] for expense in expenses[1:])
+     [the file goes on: read from offset=6]
+[tool] run_command {"command": "python3 -B -m unittest -q"}
+  -> exit code 1
+[tool] edit_file {"path": "report_export.py", "old_text": "for expense in expenses[1:])", "new_text": "for expense in expenses)"}
+  -> Edited report_export.py: from line 5, 1 line replaced by 1 line.
+[tool] run_command {"command": "python3 -B -m unittest -q"}
+  -> exit code 0
+answer: total() began at the second expense. It now adds every one, and the tests pass.
+checkpoint 1: report_export.py saved
+restored: report_export.py
+line 5 again: return sum(expense["amount"] for expense in expenses[1:])
+```
+
+Scripted replies stand in for the model, so the run shows the harness, not a
+model's skill. The tests are real: `run_command` runs them in the temporary
+workspace, they fail before the edit and pass after it. Without a sandbox the
+approve callback allows only the test command; `--sandbox auto` runs it in
+bubblewrap or Seatbelt without asking.
+
+## How it works
+
+### Paths stay in the workspace
+
+`file_tools(workspace)` builds four tools: `read_file`, `search_files`,
+`edit_file` and `write_file`. Every path the model gives is read relative to
+the workspace, with symbolic links resolved, so `../secret.txt`, an absolute
+path or a link that points out are all refused with a `PermissionError` the
+model can read. The writing tools also refuse the paths a sandboxed command may
+not write: `.git`, shell profiles and agent configuration, the `PROTECTED` list
+of [sandbox.py](../agent/tools/shell/sandbox.py). Something outside the
+workspace runs those files, so writing one would reach past it. Where a
+`PROTECTED` path is a link, such as `.git -> repo-git`, what it leads to is
+refused too, as the sandbox's read-only mount over the link covers it. The names are
+compared ignoring case on every system, because macOS and Windows file systems
+ignore it: `.GIT/config` is `.git/config` there. Nothing opens what is not a
+regular file, such as a named pipe, which would make a read or a write wait
+forever. A write is refused before it starts when a part of its parent is a
+file, or when the file is read-only to the process, such as mode `0444`. These
+are the checks at "a tool reaching the world", in the
+[table of where checks belong](design.md#where-checks-belong); they sit in
+`check_writable`, which the tools and a restore share.
+
+### Read a range, not the whole file
+
+`read_file` returns numbered lines, 200 from `offset` unless the model passes
+`limit`. A line longer than 2,000 characters is cut, and a read stops at 64,000
+bytes of UTF-8, below the registry's 100,000-byte limit, so the registry never
+cuts a read in the middle. When the file goes on, the last line says where:
+`[the file goes on: read from offset=6]`. The model reads the two lines it
+needs, and the next request carries those two lines instead of the module.
+
+`search_files` returns `file:line: text` for each matching line, at most 100,
+in name order, within the same 64,000 bytes. It skips `.git`, `__pycache__`,
+`node_modules` and `.venv`, anything that is not a regular file, files over 1 MB
+and files that are not UTF-8 text. A search is how the model finds
+where to read; it costs one line per match, not a file per guess.
+
+### Edit by exact replacement
+
+`edit_file` takes `old_text` and `new_text`. `old_text` must occur exactly once:
+when it occurs nowhere, or twice, nothing is written and the model is told how
+many times it occurs, so it can copy the lines again or add the lines around
+them. The model sends only the text that changes, not the file. A whole-file
+rewrite would put every line into the model's output, and any line it got
+wrong would change the file silently; a replacement that must match exactly
+changes one place or none. The file's bytes are read and written as they are,
+so its line endings stay. `read_file` shows lines without their `\r`, so in a
+file with `\r\n` line endings `old_text` matches as given or with each `\n` as
+`\r\n`. The two forms are counted together and must occur exactly once in all:
+a block the file holds once with `\r\n` and once with `\n` occurs twice. Text
+that spans a line ending in `\n` and one ending in `\r\n` matches in neither
+form. `write_file` creates a file or replaces all of one.
+
+Either way the new text goes into a new file beside the old one, which is then
+renamed over it, keeping its permission bits. A write that fails part way, on a
+full disk, leaves the file as it was.
+
+### Save a file before its first change
+
+A [Checkpoints](../agent/ext/checkpoints.py) object keeps numbered checkpoints
+in a store, a directory outside the workspace:
+
+```python
+from agent import Agent, Policy, command_tool, file_tools
+from agent.ext.checkpoints import Checkpoints
+
+checkpoints = Checkpoints(workspace, store)
+policy = Policy(workspace, deny_read=(store,))   # a sandbox's commands cannot reach the store
+agent = Agent(tools=[*file_tools(workspace, before_write=checkpoints.save), command_tool(sandbox, policy)])
+checkpoints.mark("Fix the report total")   # before each user message
+agent.run("Fix the report total")
+checkpoints.restore(1)                       # the files as they were at mark()
+```
+
+`edit_file` and `write_file` call `before_write(file)` once every check has
+passed, just before they write. `save(file)` copies the file into the open
+checkpoint, or notes that it did not exist, the first time the checkpoint sees
+it; later edits of that file in the same checkpoint copy nothing. A file is
+saved under its path as its directories list it, so `A.py` and `a.py`, one file
+on a case-insensitive file system, are saved once. The copy and the manifest are
+written before the tool writes, so a crash of the process during the write still
+leaves the file restorable; nothing calls `fsync`, so a power loss can lose
+them. When `before_write` raises, the tool writes nothing and the model gets the
+error.
+
+The store must sit where commands cannot write. A restore puts back what the
+store holds, so a command that could write it could plant a manifest whose
+"copy" is a file the policy hides, such as `~/.ssh/id_rsa`, and let `read_file`
+show it. Bubblewrap and Docker give commands a `/tmp` of their own, but Seatbelt
+lets them write the temporary directories even under a read-only `Policy`. The
+example keeps its store beside the workspace in a temporary directory and hides
+it with `Policy(workspace, deny_read=(store,))` whenever a sandbox runs the
+commands; without one, the person approving each command stands guard.
+
+`restore(n)` puts back every file changed since checkpoint `n` opened, newest
+checkpoint first, deletes the files that did not exist then, and drops the later
+checkpoints, newest first, so a restore stopped part way ends the same when it
+is run again. A command may have changed the workspace since the save, for
+example by replacing a saved directory with a link to `.git`. So a restore
+plans every step before it takes the first. It checks each name as the tools
+check a write, refuses when any part of a path is now a link, so it never writes
+or deletes through one, and accepts only copies in the form `save` makes, inside
+their checkpoint. Each write is checked against the workspace as the steps
+before it will have left it: when a newer checkpoint deletes a file `d` that a
+command put where the directory `d` was, the older `d/x` can be put back.
+Checkpoint `n` stays open: its copies describe the files as they are again, so
+changes after the restore are saved in it. `history()` lists each checkpoint
+with its label and files. A restore is for the person or the host
+program; no tool offers it to the model.
+
+### Why the snapshot is taken at the edit tool
+
+The loop already has a `checkpoint` hook, a `ToolCheckpoint`. It journals a
+tool batch, the assistant message, each call's attempt and its checked result,
+so that a run restarted after a crash knows what was asked and what came back
+([Phase 8](phase8-durable.md)). It never sees a file, and it is called around a
+call without knowing which files the call will write. Only the tool knows that,
+and only just before it writes. So the workspace snapshot hangs on the tool,
+through `before_write`, and the two compose: a durable session keeps the
+conversation's record of the edit, and `Checkpoints` keeps the file it changed.
+
+### Run commands read-only
+
+The example gives `run_command` a read-only `Policy(workspace)`. The tests can
+run, but a command cannot change the workspace, so every change goes through a
+file tool and is saved first. A command with a writable workspace can change
+files that no checkpoint saw.
+
+## Connect it
+
+```python
+file_tools(workspace, *, writable=True, before_write=None) -> list[Tool]
+Checkpoints(workspace, store)
+    .mark(label="") -> int            # open the next checkpoint
+    .save(file)                        # pass as before_write
+    .history() -> list[dict]           # number, label, files
+    .restore(number) -> list[str]      # the paths put back
+```
+
+`writable=False` offers only `read_file` and `search_files`. None of the tools
+needs approval; to ask before writes, replace a tool with
+`dataclasses.replace(tool, needs_approval=True)`. The functions behind the
+tools, `read`, `search`, `edit` and `write` in
+[files.py](../agent/tools/files.py), take the workspace as their first argument.
+
+Read the [contract reference](reference/workspace.md). The file tools belong to
+`agent/tools/`; `Checkpoints` belongs to `agent/ext/` and adds nothing to the
+loop or the runtime.
+
+## Reference and adaptation
+
+Claude's [text editor tool](https://docs.claude.com/en/docs/agents-and-tools/tool-use/text-editor-tool)
+edits with `str_replace`, which also refuses text that matches nowhere or more
+than once. [Claude Code checkpointing](https://code.claude.com/docs/en/checkpointing)
+opens a checkpoint for each prompt and tracks the files its editing tools
+change; a file that only Bash commands changed is not tracked.
+[SWE-agent](https://arxiv.org/abs/2405.15793) reports that a bounded file
+viewer, a search that summarizes matches and an edit command shaped for the
+model help a model fix real repository issues. This cookbook's tools, checkpoint
+format and example are its own teaching implementation; no result from those
+systems is claimed for it.
+
+## Boundaries
+
+- A checkpoint saves only what the file tools change. A file a command writes,
+  or the user edits, is not saved, and a restore leaves it as it is. Directories
+  `write_file` created stay after a restore deletes their files.
+- A restore keeps the permission bits of the file it replaces; a file it
+  creates again gets the default mode. Times are not kept. A write replaces the
+  file, so another hard link to it keeps the old text.
+- One process owns a checkpoint store, and any number of its threads and of
+  `Checkpoints` objects on that store may use it: `mark`, `save`, `restore` and
+  `history` take turns on one lock per store. Nothing keeps a second process out.
+  Edits and writes of one file take turns in the same way, from the read to the
+  rename; another process, or a command, can still change the file in between.
+- The file tools do not read a sandbox `Policy`. A path hidden from commands
+  with `deny_read` can still be read and searched with `read_file` and
+  `search_files`, so keep such a file out of the workspace the tools are given.
+- Python's `re` has no time limit. A pattern with nested repetition can run
+  long; lines are cut to 2,000 characters before matching, which bounds that but
+  does not remove it. The search checks for a cancelled run between files.
+- An edit reads the whole file: files over 1 MB are neither edited nor
+  searched. They can still be read by range.
+- Paths are checked when a tool resolves them, and when a restore starts. A
+  link created in the workspace between the check and the write is not caught,
+  whether another process creates it or a command of the same run does: a
+  `run_command` started in the background through `AsyncTools`, with a writable
+  workspace, can race an edit's check and its write.

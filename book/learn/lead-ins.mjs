@@ -558,6 +558,136 @@ const LEAD = {
       },
     ],
   },
+  // The budget Outcomes checks belongs to one run in one process. A ledger in a file holds an allowance that a
+  // run, its children and its summaries draw on together.
+  budget: {
+    before: [
+      {
+        title: "One run’s budget",
+        sub: "The check from the Outcomes lesson",
+        text: "Before each request, a run adds what it has **spent**, the next request and room for the answer. Only **that run** is counted.",
+      },
+      {
+        title: "One allowance for many runs",
+        sub: "A ledger that no process holds",
+        text: "A **ledger** in a file holds one allowance for a run, its children and its summaries. Each request is **reserved** there before it is sent.",
+        figure: table(["", "The ledger records", "So that"],
+          ["Before a request", "its estimated input and output cap", "two runs cannot spend the same tokens"],
+          ["After the response", "the usage it reports", "what it did not use is free again"],
+          ["No usage comes back", "that its cost is unknown", "nothing new starts until it is settled"]),
+      },
+    ],
+  },
+  // A run's audit and request records stay in its process. A span is saved first, under the span it runs in, so
+  // a child in another process, or a worker after a crash, still finds where its work belongs.
+  tracing: {
+    before: [
+      {
+        title: "Records in one process",
+        sub: "What a run keeps about itself",
+        text: "A run’s audit and request records describe **one process**. A child in another process, or a worker after a crash, has **no memory** of its caller.",
+      },
+      {
+        title: "Span",
+        sub: "One record for each piece of work",
+        text: "A **span** names its trace, the span it runs **under** and how it ended. It is saved **before** its work starts, so a crash leaves it open, not missing.",
+        figure: table(["Span", "Runs under", "Ended"], ["parent.run", "—", "ok"],
+          ["activation 1", "parent.run", "interrupted"], ["attempt 1", "activation 1", "error"],
+          ["attempt 2", "activation 1", "reply"]),
+      },
+    ],
+  },
+  // A tool result stays in the conversation, so what a coding agent reads and writes is sent again with every
+  // later request: four ways to fix one line of a 400-line file, on one scale.
+  workspace: {
+    before: [
+      {
+        title: "A file in every request",
+        sub: "What reading or writing a whole file costs",
+        text: "A tool result stays in the conversation, so it goes with **every later request**. A whole file read once is sent again on each turn.",
+        figure: `${bars(["Read the whole file", [["", 1000, "system"], ["", 200, "user"], ["", 9000, "tool"]],
+          { window: false, note: "10,200 tokens" }],
+          ["Search, then read 2 lines", [["", 1000, "system"], ["", 200, "user"], ["", 150, "tool"]],
+            { window: false, note: "1,350 tokens" }],
+          ["Then write the file back", [["", 1000, "system"], ["", 200, "user"], ["", 150, "tool"],
+            ["", 9000, "assistant"]], { window: false, note: "10,350 tokens" }],
+          ["Or replace one line", [["", 1000, "system"], ["", 200, "user"], ["", 150, "tool"],
+            ["", 120, "assistant"]], { window: false, note: "1,470 tokens" }])}
+          ${legend(["system", "system prompt, tool definitions"], ["user", "user"], ["tool", "tool result"],
+            ["assistant", "the model’s tool call"])}`,
+      },
+      {
+        title: "Edit by exact text",
+        sub: "The model names what to replace",
+        text: "**edit_file** takes the text to replace and the new text. The old text must occur **exactly once**, or nothing changes.",
+        figure: toolCard("Tools", "edit_file", "Replace text that occurs exactly once in a file.",
+          ["path", "old_text", "new_text"]),
+      },
+    ],
+    after: [
+      {
+        title: "Paths stay in the workspace",
+        sub: "What the file tools refuse",
+        text: "A path that leaves the workspace, through **..**, an absolute path or a link, is **refused**. So is a write to .git.",
+      },
+    ],
+  },
+  // A failing test says what went wrong; each run's output then goes with every later request, so a quiet test
+  // command keeps the loop affordable.
+  testloop: {
+    before: [
+      {
+        title: "A test says what went wrong",
+        sub: "A failure is the next instruction",
+        text: "After a change, a coding agent runs the **tests**. A failing test names the check and **what it expected**.",
+        figure: doc("python3 -m unittest -q", ["FAIL: test_the_total_counts_every_expense", "listed"],
+          "  File \"test_report_export.py\", line 9", ["AssertionError: 'total,275' != 'total,585'", "listed"],
+          ["exit code 1", "body"]),
+      },
+      {
+        title: "Every run is sent again",
+        sub: "What three test runs add to a request",
+        text: "Each run’s output stays in **every later request**. A **quiet** test command prints little more than its failures.",
+        figure: `${bars(["After one verbose run", [["", 1000, "system"], ["", 400, "user"], ["", 3000, "tool"]],
+          { window: false, note: "4,400 tokens" }],
+          ["After three verbose runs", [["", 1000, "system"], ["", 400, "user"], ["", 3000, "tool"], ["", 3000, "tool"],
+            ["", 3000, "tool"]], { window: false, note: "10,400 tokens" }],
+          ["After three quiet runs", [["", 1000, "system"], ["", 400, "user"], ["", 300, "tool"], ["", 300, "tool"],
+            ["", 50, "tool"]], { window: false, note: "2,050 tokens" }])}
+          ${legend(["system", "system prompt, tool definitions"], ["user", "task and edits"], ["tool", "test output"])}`,
+      },
+    ],
+  },
+  commands: {
+    before: [
+      {
+        title: "A command, bounded",
+        sub: "What run_command gives a test, and takes away",
+        text: "**run_command** starts one shell in the sandbox. It returns the **exit code**, the output and whether it **timed out**.",
+        figure: table(["", "By default", "So that"],
+          ["Time limit", "10 seconds, at most 120", "a hung test cannot hold the run"],
+          ["Output", "first and last 8,000 bytes of each stream", "a long log cannot fill the request"],
+          ["Variables", "none named with KEY, SECRET or TOKEN", "a test cannot print a key or token"],
+          ["Input", "empty", "nothing waits for someone to type"]),
+      },
+    ],
+  },
+  checkpoints: {
+    before: [
+      {
+        title: "A way back for files",
+        sub: "What a fork does for a conversation",
+        text: "A fork starts again from an earlier message. A **checkpoint** keeps each file as it was when a message arrived, so its **changes can be undone**.",
+      },
+    ],
+    after: [
+      {
+        title: "Only what the file tools change",
+        sub: "What a checkpoint does not see",
+        text: "A file that a **command** writes, or that **you** edit, is not saved first. A restore leaves it as it is.",
+      },
+    ],
+  },
   compaction: {
     before: [
       {

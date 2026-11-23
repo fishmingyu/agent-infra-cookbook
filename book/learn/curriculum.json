@@ -9,18 +9,11 @@
       "checkpoint": "Trace one proposed expense lookup through decoding, execution and the next request."
     },
     {
-      "id": "sessions",
-      "label": "Sessions",
-      "description": "Store the conversation outside the process, and continue it after a restart or a crash.",
-      "milestone": "The report conversation continues after the assistant restarts.",
-      "checkpoint": "Name what the session holds when the assistant restarts, and when saving the report was interrupted."
-    },
-    {
       "id": "context",
       "label": "Context and Memory",
-      "description": "Fit a long conversation into one request, and carry chosen facts into later conversations.",
-      "milestone": "The assistant keeps a long report conversation usable and follows the user’s reporting preferences in a new one.",
-      "checkpoint": "Separate the report’s stored history from the view the next request sends."
+      "description": "Store the conversation outside the process, fit a long one into one request, and carry chosen facts into later conversations.",
+      "milestone": "The report conversation continues after the assistant restarts, stays usable as it grows, and a new one follows the user’s reporting preferences.",
+      "checkpoint": "Name what the session holds when the assistant restarts, and separate the report’s stored history from the view the next request sends."
     },
     {
       "id": "extensions",
@@ -37,6 +30,13 @@
       "checkpoint": "Separate what approval permits, what isolation constrains and whose authority names the report destination."
     },
     {
+      "id": "tools-at-scale",
+      "label": "Tools at Scale",
+      "description": "Offer the tools a search finds, let a program make many calls, and keep working while a slow tool runs.",
+      "milestone": "The assistant holds every reporting tool, totals the expense records in one program, and reads its sources at the same time.",
+      "checkpoint": "For one report request, count the tool definitions it sends, the rows that reach the model and the reads it waits for."
+    },
+    {
       "id": "multi-agent",
       "label": "Multi-Agent",
       "description": "Delegate independent work and publish shared results without overwriting newer evidence.",
@@ -44,16 +44,23 @@
       "checkpoint": "Explain who owns each draft and why a stale worker cannot replace the approved report."
     },
     {
-      "id": "long-horizon",
-      "label": "Long-Horizon Tasks",
-      "description": "Make dependencies explicit, choose how calls are scheduled, and recover work after a restart.",
-      "milestone": "The assistant checks source data before comparing expenses and preparing the report.",
-      "checkpoint": "Identify which reads may overlap and which report steps need verified prerequisites."
+      "id": "long-running",
+      "label": "Long-Running Work",
+      "description": "Make dependencies explicit, check each step, and recover the work and its approvals after a restart.",
+      "milestone": "The assistant checks source data before comparing expenses, and a restart neither repeats a saved effect nor loses a pending approval.",
+      "checkpoint": "Identify which report steps need verified prerequisites, and what the journal must hold so a restart repeats no effect."
+    },
+    {
+      "id": "coding",
+      "label": "Coding Agents",
+      "description": "Read and change files by exact text, run the tests in a sandbox, and undo a broken change.",
+      "milestone": "The assistant fixes a bug in its own export code, and its tests show the fix works.",
+      "checkpoint": "Name what the model sees of a file, which result tells it a fix worked, and how a bad edit is undone."
     },
     {
       "id": "evaluation",
       "label": "Evaluation",
-      "description": "Check the environment, repeated outcomes and the resources a run actually reports.",
+      "description": "Check the environment, repeated outcomes, the resources runs actually report and what each run did.",
       "milestone": "The assistant’s success is checked against the saved report and its execution evidence.",
       "checkpoint": "Grade the saved artifact independently of a “Saved” answer and inspect the next-request budget."
     }
@@ -782,7 +789,7 @@
     },
     {
       "id": "sessions",
-      "group": "sessions",
+      "group": "context",
       "title": "Sessions",
       "short": "Sessions",
       "summary": "Keep a conversation and continue a run across a restart.",
@@ -909,54 +916,6 @@
       "referenceLabel": "Phase 4 · Context and sessions"
     },
     {
-      "id": "branches",
-      "group": "sessions",
-      "title": "Branches",
-      "short": "Branches",
-      "summary": "Try another direction from an earlier point.",
-      "minutes": 5,
-      "takeaway": "A **fork** starts a new session at a point of an existing one. It has its **own id** and shares every message before that point, and **the original stays as it was**. A **rewind** moves a session’s pointer back; nothing is deleted.",
-      "concepts": [
-        {
-          "title": "Only between batches",
-          "text": "A fork or a rewind lands where a batch is complete, never between a tool call and its result."
-        },
-        {
-          "title": "Messages never change",
-          "text": "A stored message is not edited or removed. A session only points at the last one it holds."
-        }
-      ],
-      "source": "agent/context/branches.py",
-      "doc": "docs/reference/branches.md",
-      "example": "uv run python -m examples.37_branches",
-      "reading": [
-        {
-          "source": "Claude Code",
-          "title": "Claude Code: a fork leaves the original",
-          "note": "Manage sessions",
-          "href": "https://code.claude.com/docs/en/sessions"
-        },
-        {
-          "source": "Pi",
-          "title": "Pi: one file holds the tree",
-          "note": "Sessions and context",
-          "href": "https://github.com/earendil-works/pi/blob/1f6f319bb28992a40b99c147fffb23b65a23129d/packages/coding-agent/docs/sessions.md"
-        },
-        {
-          "source": "LangGraph",
-          "title": "LangGraph: replay or fork a checkpoint",
-          "note": "Use time-travel",
-          "href": "https://docs.langchain.com/oss/python/langgraph/use-time-travel"
-        }
-      ],
-      "path": "deep-dive",
-      "prerequisites": [
-        "sessions"
-      ],
-      "project": "Try a second way to summarise the report without losing the first.",
-      "referenceLabel": "API reference · Context branches"
-    },
-    {
       "id": "compaction",
       "group": "context",
       "title": "Context Compaction",
@@ -1076,6 +1035,54 @@
       ],
       "project": "Keep a long report conversation usable without erasing its record.",
       "referenceLabel": "Phase 4 · Context and sessions"
+    },
+    {
+      "id": "branches",
+      "group": "context",
+      "title": "Branches",
+      "short": "Branches",
+      "summary": "Try another direction from an earlier point.",
+      "minutes": 5,
+      "takeaway": "A **fork** starts a new session at a point of an existing one. It has its **own id** and shares every message before that point, and **the original stays as it was**. A **rewind** moves a session’s pointer back; nothing is deleted.",
+      "concepts": [
+        {
+          "title": "Only between batches",
+          "text": "A fork or a rewind lands where a batch is complete, never between a tool call and its result."
+        },
+        {
+          "title": "Messages never change",
+          "text": "A stored message is not edited or removed. A session only points at the last one it holds."
+        }
+      ],
+      "source": "agent/context/branches.py",
+      "doc": "docs/reference/branches.md",
+      "example": "uv run python -m examples.37_branches",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: a fork leaves the original",
+          "note": "Manage sessions",
+          "href": "https://code.claude.com/docs/en/sessions"
+        },
+        {
+          "source": "Pi",
+          "title": "Pi: one file holds the tree",
+          "note": "Sessions and context",
+          "href": "https://github.com/earendil-works/pi/blob/1f6f319bb28992a40b99c147fffb23b65a23129d/packages/coding-agent/docs/sessions.md"
+        },
+        {
+          "source": "LangGraph",
+          "title": "LangGraph: replay or fork a checkpoint",
+          "note": "Use time-travel",
+          "href": "https://docs.langchain.com/oss/python/langgraph/use-time-travel"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "sessions"
+      ],
+      "project": "Try a second way to summarise the report without losing the first.",
+      "referenceLabel": "API reference · Context branches"
     },
     {
       "id": "retrieval",
@@ -1552,7 +1559,6 @@
     },
     {
       "id": "skills",
-      "unit": "Skills & Tool Search",
       "group": "extensions",
       "title": "Skills",
       "short": "Skills",
@@ -1641,7 +1647,7 @@
       "concepts": [
         {
           "title": "Tools can load the same way",
-          "text": "Many tools can be held while each request offers only those a search has found. The next lesson shows how."
+          "text": "Many tools can be held while each request offers only those a search has found. Tool Search, in Tools at Scale, shows how."
         },
         {
           "title": "A skill is read, not run",
@@ -1684,49 +1690,6 @@
       ],
       "project": "Find the reporting instructions and tool schemas only when they are relevant.",
       "referenceLabel": "Phase 9 · Skills and discovery"
-    },
-    {
-      "id": "discovery",
-      "parent": "skills",
-      "group": "extensions",
-      "title": "Tool Search",
-      "short": "Tool Search",
-      "path": "deep-dive",
-      "minutes": 5,
-      "prerequisites": [
-        "skills"
-      ],
-      "summary": "Offer a request only the tools a search has found.",
-      "takeaway": "A request offers **one search tool** in place of every definition. What a search finds is offered **from the next request on**, and the tools it never finds are **never sent**.",
-      "concepts": [
-        {
-          "title": "A new conversation searches again",
-          "text": "What was found is read from the conversation’s own tool results. A new conversation starts with the search tool alone."
-        },
-        {
-          "title": "Some tools are always offered",
-          "text": "A tool that most tasks need can be offered from the first request, without a search."
-        }
-      ],
-      "project": "Hold every reporting tool and offer a request only the ones its task finds.",
-      "source": "agent/ext/skills.py",
-      "doc": "docs/phase9-skills.md",
-      "referenceLabel": "Phase 9 · Skills and discovery",
-      "example": "uv run python -m examples.17_skills",
-      "reading": [
-        {
-          "source": "Claude Agent SDK",
-          "title": "Claude Agent SDK: tools loaded by search",
-          "note": "Scale to many tools with tool search",
-          "href": "https://code.claude.com/docs/en/agent-sdk/tool-search"
-        },
-        {
-          "source": "Pi",
-          "title": "Pi: deferred tools loaded by search",
-          "note": "MCP servers",
-          "href": "https://github.com/earendil-works/pi/blob/5a14e69c067d40dfbff4f2fff7d3b34c897e2dc9/packages/coding-agent/docs/mcp.md#control-tool-exposure"
-        }
-      ]
     },
     {
       "id": "mcp",
@@ -2198,6 +2161,429 @@
       "referenceLabel": "Phase 5 · Sandbox and safety"
     },
     {
+      "id": "discovery",
+      "group": "tools-at-scale",
+      "title": "Tool Search",
+      "short": "Tool Search",
+      "path": "deep-dive",
+      "minutes": 5,
+      "prerequisites": [
+        "skills"
+      ],
+      "summary": "Offer a request only the tools a search has found.",
+      "takeaway": "A request offers **one search tool** in place of every definition. What a search finds is offered **from the next request on**, and the tools it never finds are **never sent**.",
+      "concepts": [
+        {
+          "title": "A new conversation searches again",
+          "text": "What was found is read from the conversation’s own tool results. A new conversation starts with the search tool alone."
+        },
+        {
+          "title": "Some tools are always offered",
+          "text": "A tool that most tasks need can be offered from the first request, without a search."
+        }
+      ],
+      "project": "Hold every reporting tool and offer a request only the ones its task finds.",
+      "source": "agent/ext/skills.py",
+      "doc": "docs/phase9-skills.md",
+      "referenceLabel": "Phase 9 · Skills and discovery",
+      "example": "uv run python -m examples.17_skills",
+      "reading": [
+        {
+          "source": "Claude Agent SDK",
+          "title": "Claude Agent SDK: tools loaded by search",
+          "note": "Scale to many tools with tool search",
+          "href": "https://code.claude.com/docs/en/agent-sdk/tool-search"
+        },
+        {
+          "source": "Pi",
+          "title": "Pi: deferred tools loaded by search",
+          "note": "MCP servers",
+          "href": "https://github.com/earendil-works/pi/blob/5a14e69c067d40dfbff4f2fff7d3b34c897e2dc9/packages/coding-agent/docs/mcp.md#control-tool-exposure"
+        }
+      ]
+    },
+    {
+      "id": "program",
+      "group": "tools-at-scale",
+      "title": "Programmatic Tools",
+      "short": "Programmatic Tools",
+      "summary": "A **tool program** is code the model writes to call tools for it",
+      "resources": [
+        {
+          "kind": "specimen",
+          "title": "Adding four expense records",
+          "parts": [
+            {
+              "label": "Expense amounts",
+              "lines": [
+                "Ada **$310** · Bo **$275** · Cy **$420** · Dee **$235**"
+              ]
+            },
+            {
+              "label": "Program sent by the model",
+              "language": "python",
+              "code": "total = 0\nfor person in members():\n    row = expense(member=person)\n    total = total + row[\"amount\"]\nresult = total"
+            },
+            {
+              "label": "Result sent back to the model",
+              "language": "json",
+              "code": "{\"result\": 1240, \"calls\": 5}",
+              "lines": [
+                "**Five tool calls** read one member list and four records."
+              ]
+            }
+          ],
+          "layout": "program"
+        },
+        {
+          "kind": "diagram"
+        },
+        {
+          "kind": "comparison",
+          "title": "Choosing the next call",
+          "columns": [
+            "",
+            "One call per request",
+            "Tool program"
+          ],
+          "rows": [
+            [
+              "Next expense",
+              "The **model** reads a name and asks for its record.",
+              "The **program** reads the next name."
+            ],
+            [
+              "What the model sees",
+              "The member list and **each expense record**.",
+              "Rows stay local. **Total and call count** return."
+            ],
+            [
+              "Model requests",
+              "**6** to ask for the list, four records and the answer.",
+              "**2** to write the program and give the answer."
+            ]
+          ]
+        }
+      ],
+      "minutes": 10,
+      "scenario": "Read four members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables.",
+      "predict": {
+        "type": "marks",
+        "prompt": "Which intermediate results need another model turn?",
+        "instructions": "Read four members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables. Predict each condition before running it.",
+        "figure": "Programmatic Tools · compare the boundary",
+        "columns": [
+          {
+            "id": "calls",
+            "label": "Individual calls",
+            "condition": {
+              "mode": "calls",
+              "members": 4,
+              "allowed": true,
+              "callBudget": 10
+            }
+          },
+          {
+            "id": "program",
+            "label": "Bounded program",
+            "condition": {
+              "mode": "program",
+              "members": 4,
+              "allowed": true,
+              "callBudget": 10
+            }
+          }
+        ],
+        "rows": [
+          {
+            "id": "requests",
+            "label": "Model requests",
+            "options": [
+              "2",
+              "6"
+            ]
+          },
+          {
+            "id": "raw",
+            "label": "Intermediate rows",
+            "options": [
+              "visible",
+              "local"
+            ]
+          },
+          {
+            "id": "answer",
+            "label": "Final value",
+            "options": [
+              "published",
+              "withheld"
+            ]
+          }
+        ],
+        "answer": {
+          "calls": {
+            "requests": "6",
+            "raw": "visible",
+            "answer": "published"
+          },
+          "program": {
+            "requests": "2",
+            "raw": "local",
+            "answer": "published"
+          }
+        },
+        "feedback": {
+          "right": "Move explicit orchestration and data reduction into bounded code while retaining tool policy.",
+          "requests=2@calls": "Four individual expense requests plus the member-list request and final response need six modeled turns. A program and final response need two.",
+          "requests=6@program": "Four individual expense requests plus the member-list request and final response need six modeled turns. A program and final response need two.",
+          "raw=local@calls": "Individual tool results join model context. The interpreter can reduce intermediate rows locally and return only the final value.",
+          "raw=visible@program": "Individual tool results join model context. The interpreter can reduce intermediate rows locally and return only the final value.",
+          "answer=withheld@calls": "Both valid, permitted schedules can produce the total. A guard refusal or exhausted call budget withholds the complete result.",
+          "answer=withheld@program": "Both valid, permitted schedules can produce the total. A guard refusal or exhausted call budget withholds the complete result."
+        }
+      },
+      "lab": {
+        "title": "Change a condition and follow the mechanism",
+        "intro": "Read four members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables. The diagram shows which boundary changes the result.",
+        "action": "Run the experiment"
+      },
+      "takeaway": "Use a **tool program** when the rule for choosing the next call can be written down in advance.",
+      "concepts": [
+        {
+          "title": "Permissions",
+          "text": "The runtime checks the **whole program** before starting. Each tool call still needs permission."
+        },
+        {
+          "title": "Call limit",
+          "text": "At the limit, the program returns **an error**. Any writes from earlier calls still stand."
+        }
+      ],
+      "code": "program = ProgramTools(read_tools, check=policy.check, max_calls=20)\nagent = Agent(tools=program.tools())\n# Model supplies a supported program that assigns result.\n# Only result and the call count return to model context.",
+      "source": "agent/ext/program.py",
+      "doc": "docs/phase12-programmatic.md",
+      "example": "uv run python -m examples.20_programmatic",
+      "reading": [
+        {
+          "source": "DeepSeek Harness",
+          "title": "DeepSeek Harness: tools as program globals",
+          "note": "PTC runtime",
+          "href": "https://github.com/deepseek-ai/deepseek-harness/blob/39163dd30f703a79079e2d2446545cff3c453738/docs/subsystems/ptc-runtime.md"
+        },
+        {
+          "source": "Pi",
+          "title": "Pi: scripts that call tools and models",
+          "note": "Codemode",
+          "href": "https://github.com/earendil-works/pi/blob/1f6f319bb28992a40b99c147fffb23b65a23129d/packages/coding-agent/docs/codemode.md"
+        },
+        {
+          "source": "LangChain Deep Agents",
+          "title": "LangChain Deep Agents: code that also starts subagents",
+          "note": "Interpreters",
+          "href": "https://docs.langchain.com/oss/python/deepagents/interpreters"
+        }
+      ],
+      "hints": [
+        "Four individual expense requests plus the member-list request and final response need six modeled turns. A program and final response need two.",
+        "Individual tool results join model context. The interpreter can reduce intermediate rows locally and return only the final value.",
+        "No imports, attributes, arbitrary functions, while, eval, exec or general Python runtime. This is not OS sandboxing. Supported syntax does not prove runtime success, and earlier effects are not rolled back on a later error."
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "loop",
+        "capabilities"
+      ],
+      "project": "Reduce expense rows locally and decide what the model needs to see.",
+      "referenceLabel": "Phase 12 · Programmatic tools"
+    },
+    {
+      "id": "async",
+      "group": "tools-at-scale",
+      "title": "Async Tools",
+      "short": "Async Tools",
+      "summary": "A **background tool** runs while the model plans its next call",
+      "resources": [
+        {
+          "kind": "pair",
+          "blocks": [
+            {
+              "kind": "comparison",
+              "title": "Inputs for the announcement",
+              "columns": [
+                "Work",
+                "Input it needs"
+              ],
+              "rows": [
+                [
+                  "Look up contacts",
+                  "Names from the **attendee sheet**"
+                ],
+                [
+                  "Create a PDF",
+                  "Text from the **event page**"
+                ],
+                [
+                  "Prepare the announcement",
+                  "The **PDF, contacts and style**"
+                ]
+              ]
+            },
+            {
+              "kind": "terms",
+              "title": "Receipt and result",
+              "items": [
+                [
+                  "Receipt",
+                  "At launch, the tool returns a **task ID and status**."
+                ],
+                [
+                  "Result",
+                  "When ready, the runtime puts the **finished data** in the next model request."
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "diagram"
+        },
+        {
+          "kind": "comparison",
+          "title": "When a finished read reaches the model",
+          "columns": [
+            "How tools run",
+            "When the model gets the sheet"
+          ],
+          "rows": [
+            [
+              "One call per request",
+              "The sheet reaches the model **after its own read**. Other reads run in separate turns."
+            ],
+            [
+              "Together, one group",
+              "The reads overlap. The sheet still waits for the **slowest read**."
+            ],
+            [
+              "In the background",
+              "After the sheet finishes, the **next request** can use it while the other reads continue."
+            ],
+            [
+              "During generation",
+              "A model server with this feature can accept a result **inside a response**, at a safe stopping point."
+            ]
+          ]
+        }
+      ],
+      "minutes": 12,
+      "scenario": "Read webpage.html, attendee.xls and style.txt. Summarize the page into a PDF, resolve contacts from the spreadsheet, then prepare the announcement. The three reads are independent; the final send needs the PDF, contacts and style.",
+      "predict": {
+        "type": "marks",
+        "prompt": "When can Fetch contacts be generated?",
+        "instructions": "With the default costs, XLS is ready before HTML. Choose what each policy waits for, then which of the two finishes first.",
+        "figure": "The same task graph · default costs",
+        "columns": [
+          {
+            "id": "defaults",
+            "label": "Default costs",
+            "condition": {
+              "htmlTime": 6,
+              "summarizeDecode": 6,
+              "fetchTime": 6,
+              "prefill": 1,
+              "turnOverhead": 0.5,
+              "turnBatch": 2,
+              "order": "save-first"
+            }
+          }
+        ],
+        "rows": [
+          {
+            "id": "parallel",
+            "label": "Batch-parallel generates Fetch contacts after",
+            "options": [
+              "XLS is delivered",
+              "the whole first batch"
+            ]
+          },
+          {
+            "id": "turn",
+            "label": "Turn-boundary async generates it after",
+            "options": [
+              "XLS is delivered",
+              "the whole first batch"
+            ]
+          },
+          {
+            "id": "first",
+            "label": "Finishes first",
+            "options": [
+              "Batch-parallel",
+              "Turn-boundary async"
+            ]
+          }
+        ],
+        "answer": {
+          "defaults": {
+            "parallel": "the whole first batch",
+            "turn": "XLS is delivered",
+            "first": "Turn-boundary async"
+          }
+        },
+        "feedback": {
+          "right": "A ready dependency does not lift a batch barrier; completion-driven delivery can use XLS while HTML still runs.",
+          "parallel=XLS is delivered": "A batch-parallel turn waits for every result of its batch. XLS is ready early, but the next turn starts only after HTML too.",
+          "turn=the whole first batch": "Turn-boundary delivery hands XLS to the next request as soon as it completes; HTML can still be running.",
+          "first=Batch-parallel": "With these costs, the batch barrier holds the next turn back; turn-boundary async finishes at 30 against 36.5."
+        }
+      },
+      "lab": {
+        "title": "Compare two resources on one shared time axis",
+        "intro": "Run the same dependency graph under sequential, batch-parallel, token-level research and turn-boundary execution. White blocks decode calls, colored blocks execute functions, hatching prefills results, and dashed regions are resource idle time. Adjust costs or swap the ready branches before comparing makespan.",
+        "action": "Compare execution models"
+      },
+      "takeaway": "A tool may finish during a request. The model can use its result **when the next request starts**.",
+      "concepts": [
+        {
+          "title": "Finishing the announcement",
+          "text": "The sheet starts the contact lookup and the page supplies the PDF. Sending waits for **contacts, PDF and style**."
+        }
+      ],
+      "code": "with AsyncTools([read_html, read_xls, fetch_contacts]) as background:\n    agent = Agent(\n        tools=background.tools(),\n        inbox=background.finished,\n    )\n    result = agent.run(task)\n# Wrapped calls return receipts. Completions enter a later request.\n# wait_tasks waits for any result, never the entire active batch.",
+      "source": "agent/ext/async_tools.py",
+      "doc": "docs/phase7-async-tools.md",
+      "example": "uv run python -m examples.15_async_tools",
+      "reading": [
+        {
+          "source": "DeepSeek Harness",
+          "title": "DeepSeek Harness: jobs with bounded output",
+          "note": "Background job runtime",
+          "href": "https://github.com/deepseek-ai/deepseek-harness/blob/39163dd30f703a79079e2d2446545cff3c453738/docs/subsystems/jobs.md"
+        },
+        {
+          "source": "LangChain Deep Agents",
+          "title": "LangChain Deep Agents: background subagents report back",
+          "note": "Async subagents",
+          "href": "https://docs.langchain.com/oss/python/deepagents/async-subagents"
+        },
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: commands that run in background",
+          "note": "Interactive mode",
+          "href": "https://code.claude.com/docs/en/interactive-mode#background-bash-commands"
+        }
+      ],
+      "hints": [
+        "Follow result-completion arrows to the hatched prefill blocks; execution completion alone does not release dependencies.",
+        "Select the token row and switch Save-first to Fetch-first using the same costs. Result visibility changes the ready set, so a greedy token schedule need not beat every API-turn schedule.",
+        "Increase per-request overhead. An API approximation can lose its overlap advantage even though its executor remains concurrent."
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "loop"
+      ],
+      "project": "Overlap independent expense reads while respecting report dependencies.",
+      "referenceLabel": "Phase 7 · Asynchronous tools"
+    },
+    {
       "id": "subagents",
       "group": "multi-agent",
       "title": "Subagents",
@@ -2664,7 +3050,7 @@
     },
     {
       "id": "planning",
-      "group": "long-horizon",
+      "group": "long-running",
       "title": "Plans & Verification",
       "short": "Plans & Verification",
       "summary": "The app supplies a **plan** and **verifies** each result against a rule",
@@ -2834,390 +3220,8 @@
       "referenceLabel": "Phase 10 · Plans and verification"
     },
     {
-      "id": "program",
-      "group": "long-horizon",
-      "title": "Programmatic Tools",
-      "short": "Programmatic Tools",
-      "summary": "A **tool program** is code the model writes to call tools for it",
-      "resources": [
-        {
-          "kind": "specimen",
-          "title": "Adding four expense records",
-          "parts": [
-            {
-              "label": "Expense amounts",
-              "lines": [
-                "Ada **$310** · Bo **$275** · Cy **$420** · Dee **$235**"
-              ]
-            },
-            {
-              "label": "Program sent by the model",
-              "language": "python",
-              "code": "total = 0\nfor person in members():\n    row = expense(member=person)\n    total = total + row[\"amount\"]\nresult = total"
-            },
-            {
-              "label": "Result sent back to the model",
-              "language": "json",
-              "code": "{\"result\": 1240, \"calls\": 5}",
-              "lines": [
-                "**Five tool calls** read one member list and four records."
-              ]
-            }
-          ],
-          "layout": "program"
-        },
-        {
-          "kind": "diagram"
-        },
-        {
-          "kind": "comparison",
-          "title": "Choosing the next call",
-          "columns": [
-            "",
-            "One call per request",
-            "Tool program"
-          ],
-          "rows": [
-            [
-              "Next expense",
-              "The **model** reads a name and asks for its record.",
-              "The **program** reads the next name."
-            ],
-            [
-              "What the model sees",
-              "The member list and **each expense record**.",
-              "Rows stay local. **Total and call count** return."
-            ],
-            [
-              "Model requests",
-              "**6** to ask for the list, four records and the answer.",
-              "**2** to write the program and give the answer."
-            ]
-          ]
-        }
-      ],
-      "minutes": 10,
-      "scenario": "Read four members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables.",
-      "predict": {
-        "type": "marks",
-        "prompt": "Which intermediate results need another model turn?",
-        "instructions": "Read four members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables. Predict each condition before running it.",
-        "figure": "Programmatic Tools · compare the boundary",
-        "columns": [
-          {
-            "id": "calls",
-            "label": "Individual calls",
-            "condition": {
-              "mode": "calls",
-              "members": 4,
-              "allowed": true,
-              "callBudget": 10
-            }
-          },
-          {
-            "id": "program",
-            "label": "Bounded program",
-            "condition": {
-              "mode": "program",
-              "members": 4,
-              "allowed": true,
-              "callBudget": 10
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "requests",
-            "label": "Model requests",
-            "options": [
-              "2",
-              "6"
-            ]
-          },
-          {
-            "id": "raw",
-            "label": "Intermediate rows",
-            "options": [
-              "visible",
-              "local"
-            ]
-          },
-          {
-            "id": "answer",
-            "label": "Final value",
-            "options": [
-              "published",
-              "withheld"
-            ]
-          }
-        ],
-        "answer": {
-          "calls": {
-            "requests": "6",
-            "raw": "visible",
-            "answer": "published"
-          },
-          "program": {
-            "requests": "2",
-            "raw": "local",
-            "answer": "published"
-          }
-        },
-        "feedback": {
-          "right": "Move explicit orchestration and data reduction into bounded code while retaining tool policy.",
-          "requests=2@calls": "Four individual expense requests plus the member-list request and final response need six modeled turns. A program and final response need two.",
-          "requests=6@program": "Four individual expense requests plus the member-list request and final response need six modeled turns. A program and final response need two.",
-          "raw=local@calls": "Individual tool results join model context. The interpreter can reduce intermediate rows locally and return only the final value.",
-          "raw=visible@program": "Individual tool results join model context. The interpreter can reduce intermediate rows locally and return only the final value.",
-          "answer=withheld@calls": "Both valid, permitted schedules can produce the total. A guard refusal or exhausted call budget withholds the complete result.",
-          "answer=withheld@program": "Both valid, permitted schedules can produce the total. A guard refusal or exhausted call budget withholds the complete result."
-        }
-      },
-      "lab": {
-        "title": "Change a condition and follow the mechanism",
-        "intro": "Read four members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables. The diagram shows which boundary changes the result.",
-        "action": "Run the experiment"
-      },
-      "takeaway": "Use a **tool program** when the rule for choosing the next call can be written down in advance.",
-      "concepts": [
-        {
-          "title": "Permissions",
-          "text": "The runtime checks the **whole program** before starting. Each tool call still needs permission."
-        },
-        {
-          "title": "Call limit",
-          "text": "At the limit, the program returns **an error**. Any writes from earlier calls still stand."
-        }
-      ],
-      "code": "program = ProgramTools(read_tools, check=policy.check, max_calls=20)\nagent = Agent(tools=program.tools())\n# Model supplies a supported program that assigns result.\n# Only result and the call count return to model context.",
-      "source": "agent/ext/program.py",
-      "doc": "docs/phase12-programmatic.md",
-      "example": "uv run python -m examples.20_programmatic",
-      "reading": [
-        {
-          "source": "DeepSeek Harness",
-          "title": "DeepSeek Harness: tools as program globals",
-          "note": "PTC runtime",
-          "href": "https://github.com/deepseek-ai/deepseek-harness/blob/39163dd30f703a79079e2d2446545cff3c453738/docs/subsystems/ptc-runtime.md"
-        },
-        {
-          "source": "Pi",
-          "title": "Pi: scripts that call tools and models",
-          "note": "Codemode",
-          "href": "https://github.com/earendil-works/pi/blob/1f6f319bb28992a40b99c147fffb23b65a23129d/packages/coding-agent/docs/codemode.md"
-        },
-        {
-          "source": "LangChain Deep Agents",
-          "title": "LangChain Deep Agents: code that also starts subagents",
-          "note": "Interpreters",
-          "href": "https://docs.langchain.com/oss/python/deepagents/interpreters"
-        }
-      ],
-      "hints": [
-        "Four individual expense requests plus the member-list request and final response need six modeled turns. A program and final response need two.",
-        "Individual tool results join model context. The interpreter can reduce intermediate rows locally and return only the final value.",
-        "No imports, attributes, arbitrary functions, while, eval, exec or general Python runtime. This is not OS sandboxing. Supported syntax does not prove runtime success, and earlier effects are not rolled back on a later error."
-      ],
-      "path": "deep-dive",
-      "prerequisites": [
-        "loop",
-        "capabilities"
-      ],
-      "project": "Reduce expense rows locally and decide what the model needs to see.",
-      "referenceLabel": "Phase 12 · Programmatic tools"
-    },
-    {
-      "id": "async",
-      "group": "long-horizon",
-      "title": "Async Tools",
-      "short": "Async Tools",
-      "summary": "A **background tool** runs while the model plans its next call",
-      "resources": [
-        {
-          "kind": "pair",
-          "blocks": [
-            {
-              "kind": "comparison",
-              "title": "Inputs for the announcement",
-              "columns": [
-                "Work",
-                "Input it needs"
-              ],
-              "rows": [
-                [
-                  "Look up contacts",
-                  "Names from the **attendee sheet**"
-                ],
-                [
-                  "Create a PDF",
-                  "Text from the **event page**"
-                ],
-                [
-                  "Prepare the announcement",
-                  "The **PDF, contacts and style**"
-                ]
-              ]
-            },
-            {
-              "kind": "terms",
-              "title": "Receipt and result",
-              "items": [
-                [
-                  "Receipt",
-                  "At launch, the tool returns a **task ID and status**."
-                ],
-                [
-                  "Result",
-                  "When ready, the runtime puts the **finished data** in the next model request."
-                ]
-              ]
-            }
-          ]
-        },
-        {
-          "kind": "diagram"
-        },
-        {
-          "kind": "comparison",
-          "title": "When a finished read reaches the model",
-          "columns": [
-            "How tools run",
-            "When the model gets the sheet"
-          ],
-          "rows": [
-            [
-              "One call per request",
-              "The sheet reaches the model **after its own read**. Other reads run in separate turns."
-            ],
-            [
-              "Together, one group",
-              "The reads overlap. The sheet still waits for the **slowest read**."
-            ],
-            [
-              "In the background",
-              "After the sheet finishes, the **next request** can use it while the other reads continue."
-            ],
-            [
-              "During generation",
-              "A model server with this feature can accept a result **inside a response**, at a safe stopping point."
-            ]
-          ]
-        }
-      ],
-      "minutes": 12,
-      "scenario": "Read webpage.html, attendee.xls and style.txt. Summarize the page into a PDF, resolve contacts from the spreadsheet, then prepare the announcement. The three reads are independent; the final send needs the PDF, contacts and style.",
-      "predict": {
-        "type": "marks",
-        "prompt": "When can Fetch contacts be generated?",
-        "instructions": "With the default costs, XLS is ready before HTML. Choose what each policy waits for, then which of the two finishes first.",
-        "figure": "The same task graph · default costs",
-        "columns": [
-          {
-            "id": "defaults",
-            "label": "Default costs",
-            "condition": {
-              "htmlTime": 6,
-              "summarizeDecode": 6,
-              "fetchTime": 6,
-              "prefill": 1,
-              "turnOverhead": 0.5,
-              "turnBatch": 2,
-              "order": "save-first"
-            }
-          }
-        ],
-        "rows": [
-          {
-            "id": "parallel",
-            "label": "Batch-parallel generates Fetch contacts after",
-            "options": [
-              "XLS is delivered",
-              "the whole first batch"
-            ]
-          },
-          {
-            "id": "turn",
-            "label": "Turn-boundary async generates it after",
-            "options": [
-              "XLS is delivered",
-              "the whole first batch"
-            ]
-          },
-          {
-            "id": "first",
-            "label": "Finishes first",
-            "options": [
-              "Batch-parallel",
-              "Turn-boundary async"
-            ]
-          }
-        ],
-        "answer": {
-          "defaults": {
-            "parallel": "the whole first batch",
-            "turn": "XLS is delivered",
-            "first": "Turn-boundary async"
-          }
-        },
-        "feedback": {
-          "right": "A ready dependency does not lift a batch barrier; completion-driven delivery can use XLS while HTML still runs.",
-          "parallel=XLS is delivered": "A batch-parallel turn waits for every result of its batch. XLS is ready early, but the next turn starts only after HTML too.",
-          "turn=the whole first batch": "Turn-boundary delivery hands XLS to the next request as soon as it completes; HTML can still be running.",
-          "first=Batch-parallel": "With these costs, the batch barrier holds the next turn back; turn-boundary async finishes at 30 against 36.5."
-        }
-      },
-      "lab": {
-        "title": "Compare two resources on one shared time axis",
-        "intro": "Run the same dependency graph under sequential, batch-parallel, token-level research and turn-boundary execution. White blocks decode calls, colored blocks execute functions, hatching prefills results, and dashed regions are resource idle time. Adjust costs or swap the ready branches before comparing makespan.",
-        "action": "Compare execution models"
-      },
-      "takeaway": "A tool may finish during a request. The model can use its result **when the next request starts**.",
-      "concepts": [
-        {
-          "title": "Finishing the announcement",
-          "text": "The sheet starts the contact lookup and the page supplies the PDF. Sending waits for **contacts, PDF and style**."
-        }
-      ],
-      "code": "with AsyncTools([read_html, read_xls, fetch_contacts]) as background:\n    agent = Agent(\n        tools=background.tools(),\n        inbox=background.finished,\n    )\n    result = agent.run(task)\n# Wrapped calls return receipts. Completions enter a later request.\n# wait_tasks waits for any result, never the entire active batch.",
-      "source": "agent/ext/async_tools.py",
-      "doc": "docs/phase7-async-tools.md",
-      "example": "uv run python -m examples.15_async_tools",
-      "reading": [
-        {
-          "source": "DeepSeek Harness",
-          "title": "DeepSeek Harness: jobs with bounded output",
-          "note": "Background job runtime",
-          "href": "https://github.com/deepseek-ai/deepseek-harness/blob/39163dd30f703a79079e2d2446545cff3c453738/docs/subsystems/jobs.md"
-        },
-        {
-          "source": "LangChain Deep Agents",
-          "title": "LangChain Deep Agents: background subagents report back",
-          "note": "Async subagents",
-          "href": "https://docs.langchain.com/oss/python/deepagents/async-subagents"
-        },
-        {
-          "source": "Claude Code",
-          "title": "Claude Code: commands that run in background",
-          "note": "Interactive mode",
-          "href": "https://code.claude.com/docs/en/interactive-mode#background-bash-commands"
-        }
-      ],
-      "hints": [
-        "Follow result-completion arrows to the hatched prefill blocks; execution completion alone does not release dependencies.",
-        "Select the token row and switch Save-first to Fetch-first using the same costs. Result visibility changes the ready set, so a greedy token schedule need not beat every API-turn schedule.",
-        "Increase per-request overhead. An API approximation can lose its overlap advantage even though its executor remains concurrent."
-      ],
-      "path": "deep-dive",
-      "prerequisites": [
-        "loop",
-        "planning"
-      ],
-      "project": "Overlap independent expense reads while respecting report dependencies.",
-      "referenceLabel": "Phase 7 · Asynchronous tools"
-    },
-    {
       "id": "durable",
-      "group": "long-horizon",
+      "group": "long-running",
       "title": "Durable Execution",
       "short": "Durable Execution",
       "summary": "A worker stops in the middle of a tool call: **what survives a restart**",
@@ -3397,7 +3401,7 @@
     },
     {
       "id": "approvals",
-      "group": "long-horizon",
+      "group": "long-running",
       "title": "Durable Approvals",
       "short": "Durable Approvals",
       "summary": "**Human approval** may arrive after the worker that asked has stopped",
@@ -3558,6 +3562,177 @@
       ],
       "project": "Bind tomorrow’s approval to the original report send operation.",
       "referenceLabel": "Phase 13 · Durable approvals"
+    },
+    {
+      "id": "workspace",
+      "group": "coding",
+      "title": "Workspace Tools",
+      "short": "Workspace Tools",
+      "summary": "Find the lines a task needs, and change a file by naming the exact text to replace.",
+      "minutes": 7,
+      "takeaway": "A coding agent **searches**, then reads **only the lines it needs**, numbered. It changes a file by naming **text that occurs once** and its replacement, and is told **which lines changed**.",
+      "concepts": [
+        {
+          "title": "Numbered lines",
+          "text": "A read returns each line with its number and says where the file goes on, so the next read can start there."
+        },
+        {
+          "title": "Refused, not guessed",
+          "text": "When the old text occurs twice or not at all, nothing is written. The model is told how many times it occurs."
+        }
+      ],
+      "source": "agent/tools/files.py",
+      "doc": "docs/phase18-workspace.md",
+      "example": "uv run python -m examples.50_workspace",
+      "reading": [
+        {
+          "source": "Claude API",
+          "title": "Claude API: view a range, replace exact text",
+          "note": "Text editor tool",
+          "href": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/text-editor-tool"
+        },
+        {
+          "source": "OpenCode",
+          "title": "OpenCode: the old text must match once",
+          "note": "Tools",
+          "href": "https://opencode.ai/docs/tools/"
+        }
+      ],
+      "path": "core",
+      "prerequisites": [
+        "tools"
+      ],
+      "project": "Let the assistant find and fix one line of its own export code without reading the whole file.",
+      "referenceLabel": "Phase 18 · Coding workspace"
+    },
+    {
+      "id": "testloop",
+      "group": "coding",
+      "title": "Edit, Test, Fix",
+      "short": "Edit, Test, Fix",
+      "summary": "Run the tests before and after each change, and treat a failure as evidence.",
+      "minutes": 7,
+      "takeaway": "Run the **tests** before changing anything, and after each change. A failure is **evidence**: read what it names, change one thing, run them again. Answer only after **a run that passes**.",
+      "concepts": [
+        {
+          "title": "The exit code decides",
+          "text": "A run passes when its exit code is 0, not when its output looks right or the model says it is done."
+        },
+        {
+          "title": "Every run is paid again",
+          "text": "Each run’s output goes with every later request, so a quiet test command keeps a long loop affordable."
+        }
+      ],
+      "source": "examples/50_workspace.py",
+      "doc": "docs/phase18-workspace.md",
+      "example": "uv run python -m examples.50_workspace",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: give Claude a way to verify",
+          "note": "Best practices for Claude Code",
+          "href": "https://code.claude.com/docs/en/best-practices"
+        },
+        {
+          "source": "Claude API",
+          "title": "Claude API: run the tests after an edit",
+          "note": "Text editor tool",
+          "href": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/text-editor-tool"
+        }
+      ],
+      "path": "core",
+      "prerequisites": [
+        "workspace",
+        "loop"
+      ],
+      "project": "Have the assistant prove its export fix with its own tests before it says the fix is done.",
+      "referenceLabel": "Phase 18 · Coding workspace"
+    },
+    {
+      "id": "commands",
+      "group": "coding",
+      "title": "Commands & Tests",
+      "short": "Commands & Tests",
+      "summary": "Run one command in the sandbox, with a time limit and bounded output.",
+      "minutes": 6,
+      "takeaway": "A command runs as **one shell** in the sandbox, with **empty input**, no key or token variables and a **time limit**. What comes back is its **exit code**, the start and end of its output, and whether it **timed out**.",
+      "concepts": [
+        {
+          "title": "Nothing outlives it",
+          "text": "When the command exits or times out, its whole process group is killed, so a server it started stops too."
+        },
+        {
+          "title": "A limit is a choice",
+          "text": "The model can ask for up to 120 seconds for a slow command. A command that never ends is stopped at any limit."
+        }
+      ],
+      "source": "agent/tools/shell/command.py",
+      "doc": "docs/reference/safety.md",
+      "example": "uv run python -m examples.08_safety",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: a time limit, an output limit",
+          "note": "Environment variables",
+          "href": "https://code.claude.com/docs/en/env-vars"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: commands in a workspace sandbox",
+          "note": "Sandbox",
+          "href": "https://developers.openai.com/codex/sandboxing"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "testloop",
+        "sandbox"
+      ],
+      "project": "Run the report tests so a slow or noisy test cannot stall the assistant or flood its requests.",
+      "referenceLabel": "API reference · Sandbox and commands"
+    },
+    {
+      "id": "checkpoints",
+      "group": "coding",
+      "title": "Checkpoints",
+      "short": "Checkpoints",
+      "summary": "Save each file before its first change, and put the files back.",
+      "minutes": 6,
+      "takeaway": "Before a file tool first changes a file, its bytes are **saved** in the open checkpoint, or noted as **not existing**. **Restore** puts every such file back and deletes the new ones.",
+      "concepts": [
+        {
+          "title": "Kept outside the workspace",
+          "text": "The copies live in a folder the file tools cannot reach and commands cannot write. They outlast the process."
+        },
+        {
+          "title": "Restore is not the model’s",
+          "text": "No tool offers restore to the model. The person or the application decides when to go back."
+        }
+      ],
+      "source": "agent/ext/checkpoints.py",
+      "doc": "docs/reference/workspace.md",
+      "example": "uv run python -m examples.50_workspace",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: bash changes are not tracked",
+          "note": "Checkpointing",
+          "href": "https://code.claude.com/docs/en/checkpointing"
+        },
+        {
+          "source": "OpenCode",
+          "title": "OpenCode: undo, and redo what was undone",
+          "note": "TUI",
+          "href": "https://opencode.ai/docs/tui"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "workspace",
+        "branches"
+      ],
+      "project": "Let the person undo every change the assistant made to its export code since their last message.",
+      "referenceLabel": "API reference · Workspace and checkpoints"
     },
     {
       "id": "eval",
@@ -3944,6 +4119,98 @@
       ],
       "project": "Check the saved report and execution evidence before calling the task successful.",
       "referenceLabel": "Phase 16 · Outcomes and resource evidence"
+    },
+    {
+      "id": "budget",
+      "group": "evaluation",
+      "title": "Shared Budget",
+      "short": "Shared Budget",
+      "summary": "Hold one token allowance for a run and every run it starts.",
+      "minutes": 6,
+      "takeaway": "A **ledger** outside every process holds the allowance. Each request is **reserved** there before it is sent and **settled** from the usage it reports. A request whose cost is **unknown** stops new requests until the host settles it.",
+      "concepts": [
+        {
+          "title": "An estimate, then the real count",
+          "text": "A reservation is the estimated input plus the output cap. Usage above it is recorded in full, and later requests are refused."
+        },
+        {
+          "title": "Not a billing limit",
+          "text": "The ledger decides which requests may start. It is not the provider’s bill, and a timeout does not prove a request cost nothing."
+        }
+      ],
+      "source": "agent/ext/budget.py",
+      "doc": "docs/reference/shared-budget.md",
+      "example": "uv run python -m examples.29_shared_budget",
+      "reading": [
+        {
+          "source": "Claude Agent SDK",
+          "title": "Claude Agent SDK: count each message once",
+          "note": "Track cost and usage",
+          "href": "https://code.claude.com/docs/en/agent-sdk/cost-tracking"
+        },
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: a budget for a whole session",
+          "note": "Manage costs effectively",
+          "href": "https://code.claude.com/docs/en/costs"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "trajectory",
+        "subagents"
+      ],
+      "project": "Give the report job one allowance that the assistant and its workers all draw on.",
+      "referenceLabel": "API reference · Shared model budget"
+    },
+    {
+      "id": "tracing",
+      "group": "evaluation",
+      "title": "Tracing",
+      "short": "Tracing",
+      "summary": "Record what each run did as spans that outlive a restart.",
+      "minutes": 6,
+      "takeaway": "A **span** is saved **before** its work starts, under the span it runs in. The parent of a child’s work is saved **with the work**, so a worker that starts again joins **the same trace**. Recovery marks an old span **interrupted** and runs nothing again.",
+      "concepts": [
+        {
+          "title": "A retry is a span of its own",
+          "text": "Each physical attempt of a request gets a span, side by side under the run it serves."
+        },
+        {
+          "title": "A carrier, not a grant",
+          "text": "What passes to another process is two ids. It carries no prompt, credentials or permission, and never enters the model’s context."
+        }
+      ],
+      "source": "agent/ext/tracing.py",
+      "doc": "docs/reference/tracing.md",
+      "example": "uv run python -m examples.36_tracing",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: a subprocess joins the trace",
+          "note": "Monitoring",
+          "href": "https://code.claude.com/docs/en/monitoring-usage"
+        },
+        {
+          "source": "Pi",
+          "title": "Pi: a span stays open until ended",
+          "note": "Chord telemetry",
+          "href": "https://github.com/earendil-works/pi/blob/51313540a462f5f865e277e4118a3fde76d12f1b/packages/chord/src/telemetry.ts"
+        },
+        {
+          "source": "LangGraph",
+          "title": "LangGraph: every step of a run, traced",
+          "note": "LangSmith Observability",
+          "href": "https://docs.langchain.com/oss/python/langgraph/observability"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "subagents",
+        "durable"
+      ],
+      "project": "Find, after a crash, which report worker was doing what and for whom.",
+      "referenceLabel": "API reference · Cross-process traces"
     }
   ],
   "introduction": {
