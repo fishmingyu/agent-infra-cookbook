@@ -339,6 +339,10 @@ class _Offered(ToolRegistry):
         return [tool.definition() for tool in self if tool.name in self._shown]
 
     def only(self, names):
+        names = list(names)
+        unknown = [name for name in names if name not in self._tools]
+        if unknown:  # as ToolRegistry.only(): a misspelt name would quietly offer one tool fewer
+            raise ValueError(f"unknown tools: {', '.join(unknown)}")
         names, kept = set(names), self.kept()  # in the source's order, so every request lists the tools alike
         return _Offered(self._source.only([t.name for t in self._source if t.name in names or t.name in kept]),
                         self._shown, self._found, self._extra)

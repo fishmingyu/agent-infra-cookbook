@@ -261,6 +261,18 @@ def test_a_found_tool_whose_definition_changed_must_be_found_again():
     assert FIRST in results[2] and results[4] == 'new'
 
 
+def test_offering_only_a_tool_the_request_does_not_hold_is_an_error_under_tool_search_too():
+    catalog = Catalog([Tool('rare', 'Rare', {}, lambda: 1)])
+    class Typo(Hook):
+        def before_request(self, request):
+            return replace(request, tools=request.tools.only(['find_tools', 'raer']))
+    for tools in ({'tools': catalog.tools(), 'hooks': [catalog.hook(), Typo()]},
+                  {'extensions': [catalog], 'hooks': [Typo()]}):
+        agent = Agent(model='offline', compact_at=None, client=ScriptedClient(sequence_chat(['done'])), **tools)
+        with pytest.raises(ValueError, match='unknown tools: raer'):
+            agent.run('Go')
+
+
 def test_call_tool_is_a_reserved_name():
     catalog = Catalog([Tool('rare', 'Rare', {}, lambda: 1)])
     agent = Agent(model='offline', tools=[*catalog.tools(), Tool('call_tool', 'Mine', {}, lambda: 1)],
