@@ -44,22 +44,26 @@ def _tool(call: dict) -> str:
     name = call["function"]["name"]
     try:
         named = json.loads(call["function"]["arguments"])["name"] if name == "call_tool" else name
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, RecursionError):  # the model's text, nested too deep to decode
         return name
     return named if isinstance(named, str) else name
 
 
 def _same_call(recorded: dict, call: dict) -> bool:
     """Whether `call` is the recorded call. A call the model made through tool search's call_tool is run and
-    approved as the call to the tool it names, with the same id and that tool's arguments; that call is it too."""
+    approved as the call to the tool it names, with the same id and that tool's arguments; that call is it too.
+    call_tool's arguments may be an object or its JSON text, decoded as the registry's resolve() decodes them."""
     if recorded == call:
         return True
     try:
         named = json.loads(recorded["function"]["arguments"])
+        inner = named.get("arguments", {})
+        if isinstance(inner, str):
+            inner = json.loads(inner)
         return (recorded["function"]["name"] == "call_tool" and recorded["id"] == call["id"]
                 and named["name"] == call["function"]["name"]
-                and named.get("arguments", {}) == json.loads(call["function"]["arguments"]))
-    except (KeyError, TypeError, ValueError):
+                and inner == json.loads(call["function"]["arguments"]))
+    except (KeyError, TypeError, ValueError, RecursionError):
         return False
 
 class DurableSession(Session, ToolCheckpoint):

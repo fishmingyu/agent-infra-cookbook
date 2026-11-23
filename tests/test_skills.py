@@ -251,10 +251,12 @@ def test_call_tool_is_a_reserved_name():
         agent.run('Go')
 
 
-def test_a_durable_approval_of_a_call_made_through_call_tool_pauses_and_resumes(tmp_path):
+@pytest.mark.parametrize('text', [False, True], ids=['object', 'json text'])
+def test_a_durable_approval_of_a_call_made_through_call_tool_pauses_and_resumes(tmp_path, text):
     from agent.errors import Paused
     from agent.ext.durable import DurableSession
     effects = []
+    order = {'operation_id': 'order-41'}
     catalog = Catalog([Tool('record_order', 'Record an order', {'type': 'object', 'properties': {
         'operation_id': {'type': 'string'}}}, lambda **kw: effects.append(kw) or 'recorded', needs_approval=True)])
     def chat(messages, **kwargs):
@@ -269,8 +271,9 @@ def test_a_durable_approval_of_a_call_made_through_call_tool_pauses_and_resumes(
         if not results:
             return reply(name='find_tools', arguments={'query': 'order'}, id='find')
         if len(results) == 1:
+            # call_tool takes its arguments as an object or as their JSON text; the journal must take both.
             return reply(name='call_tool', arguments={'name': 'record_order',
-                         'arguments': {'operation_id': 'order-41'}}, id='order')
+                         'arguments': json.dumps(order) if text else order}, id='order')
         return reply(text='Recorded.')
     agent = Agent(model='offline', tools=catalog.tools(), hooks=[catalog.hook()], client=ScriptedClient(chat),
                   compact_at=None)
@@ -282,7 +285,7 @@ def test_a_durable_approval_of_a_call_made_through_call_tool_pauses_and_resumes(
         assert request['call']['function']['name'] == 'record_order' and effects == []
         session.resolve(request['id'], True, 'reviewer')
         assert session.resume(agent, approve=session.approve).content == 'Recorded.'
-        assert effects == [{'operation_id': 'order-41'}]
+        assert effects == [order]
 
 
 def _reply(calls=(), text=None):
@@ -403,6 +406,27 @@ def test_call_tool_takes_its_arguments_as_an_object_or_as_json_text():
     run = Agent(model='offline', tools=catalog.tools(), hooks=[catalog.hook()], compact_at=None,
                 client=ScriptedClient(script)).run('Go')
     assert run.messages[4]['content'] == 'got 2'
+
+
+def test_call_tool_arguments_nested_too_deep_to_decode_are_answered_with_an_error(tmp_path):
+    from agent.ext.durable import DurableSession
+    deep = '[' * 200_000 + ']' * 200_000
+    catalog = Catalog([Tool('rare', 'Rare', {}, lambda: 'ok')], always=['rare'])
+    for index, arguments in enumerate([deep, json.dumps({'name': 'rare', 'arguments': deep})]):
+        def chat(messages, **kwargs):
+            if any(m['role'] == 'tool' for m in messages):
+                return _reply(text='done')
+            message = {'role': 'assistant', 'content': None, 'tool_calls': [
+                {'id': 'c', 'type': 'function', 'function': {'name': 'call_tool', 'arguments': arguments}}]}
+            return json.dumps({'model': 'offline', 'choices': [{'message': message, 'finish_reason': 'tool_calls'}]})
+        agent = Agent(model='offline', tools=catalog.tools(), hooks=[catalog.hook()], compact_at=None,
+                      client=ScriptedClient(chat))
+        # An error result, as for a direct call; also where a durable journal reads the name call_tool names.
+        with DurableSession(tmp_path / f'{index}.db') as session:
+            session.submit('one', 'Go')
+            for run in (agent.run('Go'), session.resume(agent)):
+                result = [m['content'] for m in run.messages if m['role'] == 'tool'][-1]
+                assert run.content == 'done' and 'error' in json.loads(result)
 
 
 def test_the_trace_lists_the_tools_a_request_offers_not_every_tool_it_holds():

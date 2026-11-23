@@ -364,7 +364,7 @@ class _Offered(ToolRegistry):
             name, inner = arguments["name"], arguments.get("arguments", {})
             if isinstance(inner, str):  # some models send the arguments as JSON text
                 inner = json.loads(inner)
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, RecursionError):  # RecursionError: nested too deep to decode
             return call
         if not isinstance(name, str) or name in CONTROLS or not isinstance(inner, dict) or not self._reaches(name):
             return call
