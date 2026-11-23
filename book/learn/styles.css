@@ -1256,7 +1256,10 @@ summary {
 }
 .keep-notes {
   margin: 20px 0 0;
-  border-top: 1px solid var(--line);
+  padding: 4px 22px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--raise);
 }
 .keep-notes > div {
   display: grid;
@@ -1264,6 +1267,9 @@ summary {
   gap: 4px 24px;
   padding: 12px 0;
   border-bottom: 1px solid var(--line);
+}
+.keep-notes > div:last-child {
+  border-bottom: 0;
 }
 .keep-notes dt {
   font-size: var(--text-sm);

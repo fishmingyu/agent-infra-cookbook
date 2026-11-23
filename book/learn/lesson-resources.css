@@ -7,7 +7,7 @@
 .lesson-resources > *, .resource-pair > * { min-width: 0; }
 .lesson-resources .lesson-diagram { margin: 0; }
 .lesson-resources h2 { margin: 0 0 10px; color: var(--ink); font: 600 var(--text-lg) / 1.3 var(--sans); }
-/* A still resource is framed as a still figure is. Two side by side have one height. */
+/* A resource's figure is still or played as any figure is. Two side by side have one height. */
 .lesson-resources .lead-figure { margin-top: 0; }
 .resource-pair > section { display: grid; grid-template-rows: auto 1fr; }
 .lesson-resources .tw-head h2 { margin: 0; }
@@ -16,11 +16,14 @@
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   overflow: hidden;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--surface);
+  box-shadow: var(--raise);
 }
 .resource-part { min-width: 0; padding: 14px 24px; }
+/* A plain list of parts in columns: the card holds them, a line parts two. */
+.resource-specimen[data-layout="columns"] > .resource-parts { padding: 6px 0; }
+.resource-specimen[data-layout="columns"] .resource-part { padding: 12px 22px; }
 .resource-part + .resource-part { border-inline-start: 1px solid var(--line); }
 .resource-part h3 {
   display: flex;
@@ -47,7 +50,6 @@
   display: flex;
   align-items: baseline;
   gap: 20px;
-  background: var(--sunken);
   border-bottom: 1px solid var(--line);
 }
 .resource-specimen[data-layout="handoff"] .resource-part:nth-child(2) { border-inline-start: 0; }
@@ -81,7 +83,6 @@
 .resource-specimen[data-layout="slip"] .resource-parts {
   width: fit-content;
   max-width: 100%;
-  background: var(--sunken);
 }
 .resource-specimen[data-layout="slip"] .resource-part:last-child strong { color: var(--warn); }
 /* The table itself is the still figures' table; a row's name may wrap, and the last row holds a total. */
@@ -102,6 +103,7 @@
 .resource-terms dl > div:first-child { padding-top: 0; }
 .resource-terms dl > div:last-child { padding-bottom: 0; }
 .resource-terms dl > div + div { border-top: 1px solid var(--line); }
+.resource-terms .lead-figure { padding: 18px 22px; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise); }
 .resource-terms dt { font-weight: 600; }
 .resource-terms dd { margin: 0; }
 .resource-pair {
@@ -125,11 +127,14 @@
   .resource-specimen[data-layout] .resource-part:first-child { display: block; }
   .resource-terms dl > div, .resource-pair .resource-terms dl > div { grid-template-columns: 1fr; gap: 2px; }
 }
-/* Requests to scale, as the compaction lesson draws them, in the frame a lesson's still figures share. */
+/* Requests to scale, as the compaction lesson draws them. A block made of several figures is one card; a line parts
+   its groups, which have no box of their own. */
 .resource-context {
   display: grid; gap: 14px; padding: 20px 24px;
-  border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface);
+  border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise);
 }
+.resource-context .sf-groups > .sf-group { padding: 0; border: 0; border-radius: 0; }
+.resource-context .sf-groups > .sf-group + .sf-group { padding-top: 16px; border-top: 1px solid var(--line); }
 .resource-context > h2 { margin: 0; }
 .resource-context > p { margin: 0; color: var(--ink); font: 400 var(--text-body) / 1.55 var(--sans); }
 .resource-context .sf-legend { padding-left: 166px; }

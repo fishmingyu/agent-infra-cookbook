@@ -6,9 +6,9 @@
   grid-template-columns: minmax(0, 1fr);
   height: 698px;
   margin: 0 0 32px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   background: var(--surface);
+  box-shadow: var(--raise);
   overflow: hidden;
 }
 .player[data-bars="2"] {

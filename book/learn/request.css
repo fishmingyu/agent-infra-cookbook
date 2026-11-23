@@ -17,7 +17,7 @@
 .rq-heading p:not(.lesson-meta) { margin: 0; color: var(--muted); max-width: var(--measure); font-size: var(--text-body); line-height: 1.5; }
 .rq-next, .rq-footer a { color: var(--accent-ink); text-decoration: none; white-space: nowrap; }
 .rq-next:hover, .rq-footer a:hover { text-decoration: underline; }
-.rq-workbench { display: grid; grid-template-columns: minmax(340px, .85fr) minmax(0, 1.15fr); align-items: stretch; border: 1px solid var(--line-strong); border-radius: var(--radius); overflow: clip; }
+.rq-workbench { display: grid; grid-template-columns: minmax(340px, .85fr) minmax(0, 1.15fr); align-items: stretch; border-radius: var(--radius-card); box-shadow: var(--raise); overflow: clip; }
 .rq-config { background: var(--surface); border-right: 1px solid var(--line-strong); }
 .rq-section-heading { height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 24px; border-bottom: 1px solid var(--line); }
 .rq-section-heading h2 { font-size: var(--text-sm); font-weight: 600; margin: 0; }

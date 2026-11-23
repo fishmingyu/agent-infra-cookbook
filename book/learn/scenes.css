@@ -234,6 +234,8 @@
    the course's stages: choosing one draws the map as it stands after that stage. Under both, one line says what
    the chosen stage adds and changes; it keeps the height of its longest stage, so choosing another never moves
    the page. */
+/* The home map's ground takes the cards' corner. */
+.runtime-map .e-region.is-ground { rx: var(--radius-card); ry: var(--radius-card); }
 /* The map starts at the column's left edge, under the title, and its axis stands beside it. */
 .runtime-map {
   display: grid;
