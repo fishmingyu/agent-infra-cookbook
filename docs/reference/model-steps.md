@@ -17,9 +17,6 @@ response record. It returns None for unknown work and grants no replay, tool or
 accounting permission. [Background summary jobs](compaction-jobs.md) use it when
 collecting an already-owned summary artifact.
 
-[Open the recovery experiment](../../book/learn/model-steps.html), predict the
-next action and inspect the actual logical/physical bindings at each boundary.
-
 ![Accepted input and saved-history identity, frozen requests, physical receipts and independent recovery owners](../assets/model-steps.svg)
 
 [Open or save the full-size mechanism figure](../assets/model-steps.svg).
@@ -194,9 +191,3 @@ unknown accounting. [Workflow tests](../../tests/test_model_workflow.py) termina
 real processes at intent, attempt, external effect, result, whole-batch and final
 answer commits, then reopen through public APIs. The offline example additionally
 fails actual model-step storage after the final response capture.
-
-The [record generator](../../scripts/model_step_learning.py) executes public
-offline journals for ten conditions and exports 26 checkpoints. The browser
-selects those records; it executes no Python and invents no runtime state.
-Opaque identities are aliased and variable local timing is omitted. The same
-renderer produces the reference SVG and downloadable experiment figures.

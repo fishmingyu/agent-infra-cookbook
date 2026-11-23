@@ -11,7 +11,7 @@ const said = (id) => leadSections(id).map((section) => `${section.title} ${secti
 
 test("lessons open with still sections: a heading, a line beside it, and at most two sentences", () => {
   const ids = ["branches", "compaction", "retrieval", "memory", "revisions", "skills", "discovery", "mcp",
-    "safety", "capabilities", "sandbox"];
+    "safety", "capabilities", "sandbox", "eval"];
   for (const id of ["request", "loop", "stream", ...ids]) {
     assert.ok(hasLeadIn(id) && leadIn(id, "before").includes('class="lead-section'), id);
     for (const section of leadSections(id)) {

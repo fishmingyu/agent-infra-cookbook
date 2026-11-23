@@ -78,9 +78,8 @@ Then, extending what Phase 5 started:
 - [x] [Persistent child membership, ordered follow-ups, activation outcomes and parent delivery](docs/reference/children.md), composed with bounded host dispatch and durable conversations
 - [x] [Generative response capture and exact-request offline replay](docs/reference/response-records.md): complete JSON, timed SSE, independent allowance state and explicit stopped-owner recovery
 - [x] [Automatic model-step association for cold child inputs](docs/reference/model-steps.md): full-history/purpose identity, actual Session binding, known-result reuse, bounded physical retries and current admission
-- [x] [Foreground context recovery](docs/reference/context-recovery.md): frozen prefix/fallback plans, original turn budget, current policy, control/history reconciliation and seven-condition interactive replay
+- [x] [Foreground context recovery](docs/reference/context-recovery.md): frozen prefix/fallback plans, original turn budget, current policy and control/history reconciliation
 - [x] [Verified DAG dispatch to durable child inputs with persistent worker capacity](docs/reference/swarm-dispatch.md)
-- [x] [Interactive dispatch/recovery replay](book/learn/swarm-dispatch.html): nine authored cases, 100 public-runtime checkpoints, no-change probes and exportable mechanism diagrams
 - [x] [Owned local descendant trees](docs/reference/child-tree.md), shared persistent activation capacity, exact invocation authority and branch-bound result delivery
 - [ ] Automatic cold-target wakeup, cross-host ownership, background/arbitrary hook state, full scheduler reconstruction and migrations
 
@@ -112,7 +111,6 @@ Each phase doc's Boundaries section says what it leaves out.
 - [x] Text-only native Jev, pplx-decider and OpenAI request/response adapters, separate from generative chat
 - [x] Complete answer-space validation, refusal handling and host-owned probability/margin abstention
 - [x] Offline native-format examples and local HTTP tests; coverage, selective error, Brier and ECE reporting
-- [x] [Interactive probability and calibration experiment](book/learn/decision-calibration.html): authored gates, coverage/error and reliability plots, traffic reweighting and three native contract inspectors
 - [ ] Multimodal inputs and held-out live-provider evaluation
 - [x] Native decision shared-budget admission and persistent usage accounting, including cancelled and invalid responses
 - [x] [Durable decision outputs and frozen request reconstruction](docs/reference/decision-results.md): typed results, refusal/usage preservation, immutable attempt capture and bounded explicit recovery
@@ -135,15 +133,13 @@ the target composition without claiming it already exists.
 - [x] [Persist complete response-attempt streams](docs/reference/response-records.md)
 - [x] [Associate model steps and automatically resume known output for cold child inputs](docs/reference/model-steps.md)
 - [x] [Restore foreground prefix/fallback and generation-turn checkpoints](docs/reference/context-recovery.md)
-- [x] [Dispatch background phases with durable capacity and invocation ownership](docs/reference/phase-scheduler.md), with real process exits and an eight-condition replay
+- [x] [Dispatch background phases with durable capacity and invocation ownership](docs/reference/phase-scheduler.md), with real process exits
 - [x] [Frozen durable background summary jobs and source-bound publication receipts](docs/reference/compaction-jobs.md), with independent model recovery, atomic source disposition and real process exits; local verification branch
-- [x] [Interactive durable summary recovery](book/learn/compaction-jobs.html): 11 conditions, 40 public-runtime records, source/job/model figures and independent spend; local verification branch
 - [x] [Automatic durable runtime summaries](docs/reference/automatic-durable-summaries.md): Agent thresholds, original foreground turn budgets, exact source receipts and atomic unhelpful decisions
-- [x] [Interactive automatic summary decisions](book/learn/automatic-summaries.html): six conditions, 52 public-runtime records, independent foreground/summary owners and exportable mechanism figures
-- [x] [Owned dependency waits](docs/reference/dependency-waits.md): parked parents, held outcomes, exact accepted child inputs, cancellation joins, eight process-exit boundaries and a six-condition/47-record replay; local verification branch
+- [x] [Owned dependency waits](docs/reference/dependency-waits.md): parked parents, held outcomes, exact accepted child inputs, cancellation joins and eight process-exit boundaries; local verification branch
 - [ ] Reconstruct arbitrary hook and remaining ownership-graph scheduler state
 - [x] [Correlate parent/child/retry traces across processes](docs/reference/tracing.md), with bounded carriers, persisted admission parents, exact request receipts and links for shared work
-- [x] [Add branch-aware context](docs/reference/branches.md), typed handoff provenance and an interactive runtime-derived replay
+- [x] [Add branch-aware context](docs/reference/branches.md) and typed handoff provenance
 - [x] [Separate durable steering/follow-up admission](docs/reference/interactive-inputs.md), with request/idle delivery points, immutable selection and history receipt recovery
 - [ ] Evaluate swarm topologies against the same single-agent task set and total resource envelope
 

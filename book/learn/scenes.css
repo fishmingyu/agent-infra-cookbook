@@ -19,6 +19,8 @@
   --fig-ok-pale: var(--ok-pale);
   --fig-danger: var(--danger);
   --fig-danger-pale: var(--danger-pale);
+  --fig-warn: var(--warn);
+  --fig-warn-pale: var(--warn-pale);
   --fig-series-ink: var(--series-ink);
   /* The home map colours a part by what it deals with: what you supply, the model, tools, storage. Each has the
      actor's colour for its mark, a pale ground and a soft outline. */
@@ -216,6 +218,59 @@
   color: var(--muted);
   line-height: 1.5;
 }
+/* The stage control under the home map, and the line that says what the chosen stage adds and changes. The line
+   keeps the height of its longest stage, so choosing another never moves the page. */
+.map-stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 14px 20px 0;
+}
+.map-stages button {
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  min-height: 32px;
+  padding: 5px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.map-stages button:hover {
+  background: var(--hover);
+  border-color: var(--accent);
+}
+.map-stages button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.map-stage-n {
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
+}
+.map-stages button[aria-pressed="true"] .map-stage-n {
+  color: inherit;
+}
+.map-stage-line {
+  display: grid;
+  margin: 0;
+  padding: 10px 20px 0;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--muted);
+}
+.map-stage-line > p { grid-area: 1 / 1; margin: 0; }
+.map-stage-line > p[aria-hidden="true"] { visibility: hidden; }
+.map-add {
+  color: var(--ok);
+  white-space: nowrap;
+}
+.map-change {
+  color: var(--warn);
+}
 #live-picture .visual-scene {
   margin-bottom: 0;
   border-width: 1px 0 0;
@@ -339,6 +394,11 @@
   }
   .runtime-map-caption {
     padding: 16px 18px;
+  }
+  .map-stages,
+  .map-stage-line {
+    padding-left: 18px;
+    padding-right: 18px;
   }
   .diagram-dialog-toolbar {
     flex-wrap: wrap;

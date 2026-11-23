@@ -39,7 +39,7 @@ test("lessons 16–24 provide static reading material and render the selected de
 test("each animated mechanism uses the shared timeline, module marks and a focused caption", () => {
   const entries = Object.entries(lessonDiagrams);
   assert.deepEqual(entries.map(([id]) => lessonNumber(lessons, lessons.find(lesson => lesson.id === id))),
-    ["16", "17", "18", "19", "20", "21", "22", "24"]);
+    ["16", "18", "19", "20"]);
   for (const [id, diagram] of entries) {
     const markup = lessonDiagramMarkup(id);
     assert.match(markup, /class="flow-scrubber"/);
@@ -84,21 +84,7 @@ test("parallel work still waits for the last input and background results wait f
   assert.equal(finalFrame("async").page.status, "Delivered");
 });
 
-test("a report stays at revision 1 through refusal and a plan waits for the second check", () => {
-  const refused = lessonDiagramState("coordination", 3).cells;
-  assert.equal(refused.report.status, "Revision 1");
-  assert.equal(refused.bo.detail, "Draft based on revision 0");
-  assert.equal(refused.bo.status, "Task open · draft kept");
-  assert.equal(refused.check.tone, "bad");
-  assert.equal(refused["section-intro"].tone, "ok");
-  assert.equal(refused["section-appendix"].tone, "idle");
-  const merged = finalFrame("coordination");
-  assert.equal(merged.report.status, "Revision 2");
-  assert.equal(merged.report.detail, "Introduction + appendix");
-  assert.equal(merged.bo.status, "Task complete");
-  assert.deepEqual(merged["section-intro"], refused["section-intro"]);
-  assert.equal(merged["section-appendix"].tone, "ok");
-
+test("a plan waits for the second check", () => {
   const initialCheck = lessonDiagramState("planning", 2).cells;
   assert.equal(initialCheck["source-a"].coverage, 2 / 3);
   assert.equal(initialCheck["source-b"].coverage, 1);
@@ -117,33 +103,4 @@ test("the individual calls feed Context before the model calculates its total", 
   assert.equal(records.result.detail, "");
   assert.equal(lessonDiagramState("program", 3).cells.sum.detail, "$1,240");
   assert.equal(finalFrame("program").result.detail, "$1,240 · 5 calls");
-});
-
-test("recovery distinguishes an effect from its saved result and binds approval to the same call", () => {
-  const durable = finalFrame("durable");
-  assert.equal(lessonDiagramState("durable", 0).cells.intent.status, "");
-  assert.equal(lessonDiagramState("durable", 2).cells.intent.status, "Attempt started");
-  assert.equal(lessonDiagramState("durable", 2).cells.order.status, "");
-  assert.equal(durable.order.status, "Recorded");
-  assert.equal(durable.result.status, "No saved result");
-  const stopped = lessonDiagramState("approvals", 1).cells;
-  const restarted = lessonDiagramState("approvals", 2).cells;
-  assert.equal(stopped.worker.status, "Worker stopped");
-  assert.equal(restarted.worker.status, "New worker reads the journal");
-  assert.deepEqual(restarted["journal-a"], stopped["journal-a"]);
-  assert.equal(restarted["tool-a"].status, "Paused");
-  const approvals = finalFrame("approvals");
-  assert.equal(approvals["tool-a"].status, "Order recorded");
-  assert.equal(approvals["tool-b"].status, "Paused");
-});
-
-test("the outcome can fail after the answer passes its text check", () => {
-  const answerOnly = lessonDiagramState("trajectory", 3).cells;
-  assert.equal(answerOnly["text-grade"].tone, "ok");
-  assert.equal(answerOnly.world.status, "Not inspected");
-  assert.equal(answerOnly.verdict.status, "");
-  const trajectory = finalFrame("trajectory");
-  assert.equal(trajectory["text-grade"].tone, "ok");
-  assert.equal(trajectory["world-grade"].tone, "bad");
-  assert.equal(trajectory.verdict.status, "Failed");
 });

@@ -1,6 +1,6 @@
 // One rule for the code the book shows, wherever it appears: a key, a string, a number or literal, a keyword,
-// a defined name and a comment each have one colour; everything else keeps the text colour. The build marks the
-// reference's code with the same classes in scripts/book_markdown.py, and styles.css holds the colours.
+// a defined name and a comment each have one colour; everything else keeps the text colour. styles.css holds the
+// colours.
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ENTITIES[c]);
 

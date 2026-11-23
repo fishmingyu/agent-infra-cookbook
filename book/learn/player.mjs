@@ -1,6 +1,7 @@
 import { ACTORS, events, films } from "./films.mjs";
 import { highlightPython } from "./highlight.mjs";
 import { emphasis } from "./predict.mjs";
+import { onGitHub } from "./learning-path.mjs";
 
 // The player has a fixed size. Playback changes what is inside it and never its outer box,
 // so the page around it does not move. Its place in the film survives a re-render of the page.
@@ -21,6 +22,7 @@ const glyphs = {
   replay: "M3 5a6 6 0 1 1-1 5M3 1v4h4",
   eye: "M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8ZM8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
   arrow: "M4 8h8m-4-4 4 4-4 4",
+  external: "M6 3H3v10h10v-3M9 2h5v5M7 9l7-7",
 };
 const glyph = (name, label = "") =>
   `<svg class="icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" ${
@@ -118,8 +120,8 @@ export function playerMarkup(id, { trace = false } = {}) {
         <div class="player-start" ${at >= 0 ? "hidden" : ""}><button type="button" class="button primary" data-p="play">${glyph("play")} Play the run</button></div>
       </div>
       <aside class="player-panel" aria-live="polite">
-        <div class="player-code${view ? " player-inspection" : ""}"><span class="label" data-code-title ${view ? "" : "hidden"}>${escape(view?.title)}</span><pre><code>${codeMarkup(view?.code || run.code)}</code></pre><a href="source/${spec.source}.html">${escape(spec.source)} ${glyph(
-          "arrow",
+        <div class="player-code${view ? " player-inspection" : ""}"><span class="label" data-code-title ${view ? "" : "hidden"}>${escape(view?.title)}</span><pre><code>${codeMarkup(view?.code || run.code)}</code></pre><a href="${onGitHub(spec.source)}" rel="noopener">${escape(spec.source)} ${glyph(
+          "external",
         )}</a></div>
         <div class="player-now" data-now></div>
         <div class="player-key" ${trace ? "hidden" : ""}>

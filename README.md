@@ -113,7 +113,7 @@ a 16-lesson core route (an introduction and 15 questions) and 12 optional deep d
 | [11. Retrieval memory](docs/phase11-retrieval.md) | Select current scoped evidence before ranking; expiry and deletion do not resurrect history. | `19_retrieval`, `49_documents` |
 | [12. Programmatic tools](docs/phase12-programmatic.md) | Move explicit orchestration and data reduction into bounded code while retaining tool policy. | `20_programmatic` |
 | [13. Durable approvals](docs/phase13-approvals.md) | Persist the pending decision and bind it to the exact operation it authorizes. | `21_approvals` |
-| [14. Agent coordination](docs/phase14-coordination.md) | Dispatch verified dependent work through persistent worker slots; choose recovery actions in the interactive replay. | `22_coordination`, `27_swarm_scheduling`, `34_swarm_dispatch` |
+| [14. Agent coordination](docs/phase14-coordination.md) | Dispatch verified dependent work through persistent worker slots. | `22_coordination`, `27_swarm_scheduling`, `34_swarm_dispatch` |
 | [15. Injection & authority](docs/phase15-capabilities.md) | Track untrusted data and enforce trusted identity and argument capabilities at execution. | `23_capabilities` |
 | [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade outcomes, share allowances, retain model responses, reconstruct requests and trace cold workers and retries | `24_trajectory`, `29_shared_budget`, `33_request_evidence`, `36_tracing`, `40_response_records` |
 | [17. Decision models](docs/phase17-decisions.md) | Validate native decisions, preserve results across restart, share admission and explore calibration. | `26_decisions`, `30_decision_budget`, `35_decision_results` |
@@ -172,27 +172,14 @@ names its prerequisites and the next question on the selected route.
 
 Follow one report assistant as a shared design exercise: predict what happens,
 change a condition, inspect the trace, then apply the idea to its next design
-decision. The labs need no model API key. Each question links to the real Python
-implementation and names the corresponding Phase in the complete reference.
+decision. The lessons need no model API key. Each question links to the real Python
+implementation and to the Phase doc that explains it.
 Engineering figures expose system boundaries, protocol sequences, dependency
 constraints, state projections and feedback paths. Expand a figure or export its
 standalone SVG to inspect the mechanism.
 
 See the [local book setup](book/README.md) to build and open the learning path.
 The [teaching design](docs/learning-design.md) explains the questions and feedback.
-The home page also links a standalone [claim-recovery experiment](docs/reference/swarm-scheduling.md):
-keep the old worker alive while advancing the ownership journal and dependency DAG.
-
-The [durable summary lab](book/learn/compaction-jobs.html) adds 11 conditions and
-40 actual-runtime records: reuse known output, advance a frozen transcript
-fallback, or hold missing evidence and authority. Its source, job and model
-figures expose the publication/checkpoint gap and independent physical spend.
-
-The [dependency lab](book/learn/dependency-waits.html) adds six conditions and
-47 actual-runtime records: park a parent on one worker, collect the exact child
-inputs after a failed checkpoint, and distinguish cancellation from a joined
-invocation. Exportable owner/wait/capacity figures show why a parent can own
-work without keeping a worker occupied.
 
 ## Tests
 

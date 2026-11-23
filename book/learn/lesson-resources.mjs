@@ -1,4 +1,6 @@
+import { flowMarkup, mountFlow } from "./flow.mjs";
 import { highlightJSON, highlightPython } from "./highlight.mjs";
+import { requestBars } from "./lead-ins.mjs";
 import { lessonDiagramMarkup, mountLessonDiagram } from "./lesson-diagrams.mjs";
 import { mark } from "./marks.mjs";
 import { mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
@@ -44,6 +46,13 @@ function resource(block, id) {
       return block.disclosure
         ? `<details class="resource-replay"><summary>${emphasis(block.disclosure)}</summary><div></div></details>`
         : lessonDiagramMarkup(id);
+    // The lesson's parts, with the state each holds, played as a flow figure.
+    case "flow":
+      return flowMarkup(id);
+    // Requests drawn to one scale, as the compaction lesson draws them: what each conversation sends.
+    case "context":
+      return `<section class="resource-context"><h2>${emphasis(block.title)}</h2>
+        ${block.text ? `<p>${emphasis(block.text)}</p>` : ""}${requestBars(block.groups, block.legend)}</section>`;
   }
 }
 
@@ -53,7 +62,8 @@ export function lessonResourcesMarkup(lesson) {
 
 export function mountLessonResources(root, id) {
   const primary = root.querySelector(".lesson-resources");
-  let release = primary.querySelector("[data-lesson-diagram]") ? mountLessonDiagram(primary, id) : null;
+  let release = primary.querySelector("[data-lesson-diagram]") ? mountLessonDiagram(primary, id)
+    : primary.querySelector(".flow") ? mountFlow(primary, id) : null;
   const replay = primary.querySelector(".resource-replay");
   replay?.addEventListener("toggle", () => {
     if (!replay.isConnected) return;

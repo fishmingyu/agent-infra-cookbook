@@ -93,10 +93,7 @@ fence protects ledger writes and does not cancel the provider's computation.
 
 Run [the offline example](../../examples/29_shared_budget.py) with
 `uv run python -m examples.29_shared_budget`. It uses real child loops, a shared
-client observer and an interrupted stream. The authored [browser experiment](../../book/learn/shared-budget.html)
-separates token occupancy, atomic admission and actual model dispatch. Its 48
-state combinations are compared against public ledger operations in
-[test_budget_learning.py](../../tests/test_budget_learning.py).
+client observer and an interrupted stream.
 
 [Contract tests](../../tests/test_shared_budget.py) exercise local HTTP retries,
 background prefix summaries, two-thread and two-process contention, process

@@ -257,6 +257,16 @@ const mark = (role, text, tone) => `<div class="sf-row is-${tone}">${chip(role)}
 const legend = (...keys) => `<div class="sf-legend">${keys.map(([tone, name]) =>
   `<span><i class="sf-seg is-${tone}"></i>${escape(name)}</span>`).join("")}</div>`;
 
+// Groups of requests on one scale, each under a short name, with no window: a picture of what each conversation
+// sends, set against another way of doing the same task. A group is { label, rows }, a row [label, segments, note].
+export const requestBars = (groups, keys = []) => {
+  const size = (segments) => segments.reduce((sum, [, units]) => sum + units, 0);
+  const scale = Math.max(...groups.flatMap(({ rows: lines }) => lines.map(([, segments]) => size(segments))));
+  return `<div class="sf-groups">${groups.map(({ label, rows: lines }) => `<div class="sf-group"><h4>${escape(label)}</h4>${
+    lines.map(([name, segments, note]) => bar(name, segments, { note, scale, window: false })).join("")}</div>`).join("")}</div>${
+    keys.length ? legend(...keys) : ""}`;
+};
+
 const LEAD = {
   // The first lesson's page is the workbench itself, so its one still section stands above it: the two parts the
   // rest of the book builds on.
@@ -430,7 +440,8 @@ const LEAD = {
         sub: "What a hundred tools cost a request",
         text: "A request carries the **definition** of every tool it offers.",
         figure: `${bars(["100 tools offered", [["", 1000, "system"], ["", 15000, "tools"], ["", 1200, "messages"]]],
-          ["1 tool offered", [["", 1000, "system"], ["", 300, "tools"], ["", 1200, "messages"]]])}
+          ["1 tool offered", [["", 1000, "system"], ["", 300, "tools"], ["", 1200, "messages"]]],
+          ["After a search, 4", [["", 1000, "system"], ["", 750, "tools"], ["", 1500, "messages"]]])}
           ${legend(["system", "system prompt"], ["tools", "tool definitions"], ["messages", "messages"],
             ["window", "context window"])}`,
       },
@@ -529,6 +540,21 @@ const LEAD = {
           ["Permissions", "the application's rule", "before a call starts", "the call's arguments and the user"],
           ["Approval", "the user", "before a call starts", "the call as text"],
           ["Sandbox", "the operating system", "while the command runs", "what the process touches"]),
+      },
+    ],
+  },
+  // An evaluation stands outside the runtime, at its interface: it gives a task to fresh runs and counts the
+  // runs whose outcome passes the task's check.
+  eval: {
+    before: [
+      {
+        title: "An evaluation runs from outside",
+        sub: "One task, run in fresh sessions and checked",
+        text: "An **evaluation** gives one task to several fresh runs of the agent, checks each outcome and counts the passes.",
+        figure: map([[0, 0, outside("Task")], [1, 0, part("interface", "Interface")], [2, 0, outside("Report")],
+          [1, 1, part("session", "Fresh Session ×4")]],
+        [{ from: [0, 0], to: [1, 0], there: "prompt, check" }, { from: [1, 0], to: [1, 1], there: "run", back: "outcome" },
+          { from: [1, 0], to: [2, 0], there: "passes" }], { gap: 104 }),
       },
     ],
   },

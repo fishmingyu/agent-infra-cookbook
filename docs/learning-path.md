@@ -5,19 +5,6 @@ For current research and the next runtime contracts, use the
 [decision-model series](phase17-decisions.md). These add reading and executable
 Python experiments; they are not counted as completed browser questions below.
 
-For background context work, use the standalone
-[durable summary experiment](../book/learn/compaction-jobs.html): predict reuse,
-transcript fallback or a hold, then inspect 11 conditions and 40 actual-runtime
-records. The source, child/model evidence and task completion stay visibly
-separate. It extends the recovery route without changing the course-question
-ids or saved progress.
-
-For dependent background work, continue to the
-[owned wait experiment](../book/learn/dependency-waits.html): one worker runs two
-model-backed children because their parent commits a wait and returns. Six
-conditions and 47 public-runtime records distinguish immutable ownership,
-wait dependencies, live capacity, exact child outputs and explicit recovery.
-
 Follow one report assistant through eight stages: it reads expenses, prepares a
 draft, requests approval and checks the saved result. Each browser lab isolates
 one mechanism. The report assistant is a shared design exercise; the labs and
@@ -81,8 +68,8 @@ support more than one question: Phase 4 covers both context compaction and
 sessions, and Phase 6 covers request hooks, output and long-term memory. The
 lesson's reference panel names that correspondence explicitly.
 
-The reference navigation uses the same eight subject areas. Shared phase guides
-appear once; this table links each learning question to its owning guide.
+Shared phase guides appear once; this table links each learning question to its
+owning guide.
 
 | Question | Route | Implementation guide |
 | --- | --- | --- |
@@ -116,8 +103,8 @@ appear once; this table links each learning question to its owning guide.
 | 23. Evaluation | Core | [Phase 5 · Evaluation](phase5-evaluation.md) |
 | 24. Outcomes | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
 
-Use the reference to look up APIs, boundaries and the real Python source. Use
-[the local setup](../book/README.md) to build and open the interactive course.
+Use the guides and `docs/reference/` to look up APIs, boundaries and the real Python
+source. Use [the local setup](../book/README.md) to build and open the interactive course.
 Browser progress and notes are keyed by stable question ids, so reorganizing the
 learning order preserves saved completions and direct links. The selected route
 is also saved on the current device.

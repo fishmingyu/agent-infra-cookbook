@@ -916,14 +916,16 @@ test("the runtime map links every question and exported figures carry their own 
 test("the hooks figure sets three places side by side, and shows what the hook does at each without code", () => {
   assert.deepEqual(curriculum.lessons.map((lesson) => lesson.id).filter(hasFlow),
     ["output", "sessions", "branches", "compaction", "retrieval", "memory", "hooks", "skills", "discovery",
-     "mcp", "safety", "capabilities", "sandbox"]);
+     "mcp", "safety", "capabilities", "sandbox", "coordination", "durable", "approvals", "trajectory"]);
   // A lesson with no experiment behind it has a figure to open with.
   assert.deepEqual(curriculum.lessons.filter((lesson) => !lesson.predict).map((lesson) => lesson.id), ["branches", "discovery", "sandbox"]);
   assert.ok(curriculum.lessons.every((lesson) => lesson.predict || hasFlow(lesson.id)));
   const figure = flowMarkup("hooks");
   // Parts are named; nothing in the figure is a function call or a sentence, and there is no setting to choose.
   for (const name of ["Loop", "Model Client", "Tools", "Hooks"]) assert.ok(figure.includes(`>${name}<`), name);
-  assert.ok(!/before_|after_|hook\.|\(\)/.test(figure) && !figure.includes("player-setting"));
+  // The sentences beside the title are laid in the figure too, unseen; what is drawn carries no code.
+  const drawn = figure.replace(/<div class="flow-said-now">[\s\S]*?<\/div>/, "");
+  assert.ok(!/before_|after_|hook\.|\(\)/.test(drawn) && !figure.includes("player-setting"));
   // The three places are not steps of one run, so they are tabs and not marks on a timeline: each has its name
   // and what this hook does there, and plays on its own. No place carries a number.
   const stages = flowStages("hooks");

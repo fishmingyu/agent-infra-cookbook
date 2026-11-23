@@ -167,7 +167,7 @@
       ],
       "code": "messages = [{\"role\": \"user\", \"content\": \"My name is Ada.\"}]\nmessages.append({\"role\": \"assistant\", \"content\": \"Hello, Ada.\"})\nmessages.append({\"role\": \"user\", \"content\": \"What is my name?\"})\nraw = client.chat(messages, model=\"your-model\")",
       "source": "agent/model/client.py",
-      "doc": "docs/phase1-model.html",
+      "doc": "docs/phase1-model.md",
       "example": "uv run python -m examples.01_chat",
       "reading": [
         {
@@ -272,7 +272,7 @@
       "concepts": [],
       "code": "system = \"Answer in one sentence.\"\nfor q in questions:\n    messages.append({\"role\": \"user\", \"content\": q})\n    head = {\"role\": \"system\", \"content\": system}\n    raw = client.chat([head, *messages], MODEL)\n    r = extract_response(raw, include_message=True)\n    messages.append(r[\"message\"])",
       "source": "agent/loop.py",
-      "doc": "docs/phase3-agent-loop.html",
+      "doc": "docs/phase3-agent-loop.md",
       "example": "uv run python -m examples.47_system_prompt --offline",
       "reading": [
         {
@@ -398,7 +398,7 @@
       ],
       "code": "tool = Tool(\"add\", \"Add two numbers\", schema, lambda a, b: a + b)\ntools = ToolRegistry([tool])\nmessage = tools.execute(call)\n# {\"role\": \"tool\", \"tool_call_id\": \"call_1\", \"content\": \"5\"}",
       "source": "agent/tools/registry.py",
-      "doc": "docs/phase2-tools.html",
+      "doc": "docs/phase2-tools.md",
       "example": "uv run python -m examples.03_tools --offline",
       "reading": [
         {
@@ -510,7 +510,7 @@
       ],
       "code": "for turn in range(1, max_turns + 1):\n    response = ask_model(messages)\n    if not response.tool_calls:\n        return response.content\n    if turn == max_turns:\n        raise MaxTurnsExceeded(max_turns)\n    messages.extend(execute_whole_batch(response))",
       "source": "agent/loop.py",
-      "doc": "docs/phase3-agent-loop.html",
+      "doc": "docs/phase3-agent-loop.md",
       "example": "uv run python -m examples.04_agent_loop --offline",
       "reading": [
         {
@@ -623,7 +623,7 @@
       "concepts": [],
       "code": "with closing(agent.run_stream(\"Compute 2 + 3.\")) as events:\n    for event in events:\n        if event[\"type\"] == \"content\":\n            print(event[\"text\"], end=\"\")\n        elif event[\"type\"] == \"tool_result\":\n            show(event[\"message\"])",
       "source": "agent/model/stream.py",
-      "doc": "docs/reference/agent-loop.html",
+      "doc": "docs/reference/agent-loop.md",
       "example": "uv run python -m examples.07_observe",
       "reading": [
         {
@@ -747,7 +747,7 @@
       ],
       "code": "schema = {\"type\": \"object\", \"properties\": {\n    \"country\": {\"type\": \"string\"},\n    \"population\": {\"type\": \"number\"},\n}, \"required\": [\"country\", \"population\"], \"additionalProperties\": False}\nresult = agent.run(\"Return France's population as a JSON object.\", output_schema=schema, max_turns=3)\nprint(result.output)",
       "source": "agent/model/output.py",
-      "doc": "docs/phase6-context-engineering.html",
+      "doc": "docs/phase6-context-engineering.md",
       "example": "uv run python -m examples.13_output",
       "reading": [
         {
@@ -875,7 +875,7 @@
       ],
       "code": "with SQLiteSession(\"sessions.db\", \"project-a\") as session:\n    try:\n        agent.run(\"Save the report.\", session=session)\n    except APIError:\n        pass\n# Restart the app and open the same session id.\nwith SQLiteSession(\"sessions.db\", \"project-a\") as session:\n    result = agent.resume(session)",
       "source": "agent/context/session.py",
-      "doc": "docs/phase4-context.html",
+      "doc": "docs/phase4-context.md",
       "example": "uv run python -m examples.06_session --offline",
       "reading": [
         {
@@ -927,7 +927,7 @@
         }
       ],
       "source": "agent/context/branches.py",
-      "doc": "docs/reference/branches.html",
+      "doc": "docs/reference/branches.md",
       "example": "uv run python -m examples.37_branches",
       "reading": [
         {
@@ -1044,7 +1044,7 @@
       "concepts": [],
       "code": "agent = Agent(\n    context_window=20000,\n    compact_at=0.8,\n)\nresult = agent.run(\"Continue.\", session=session, max_tokens=1000)\n# Session: originals + marker. Request: summary + recent turns.",
       "source": "agent/context/compaction.py",
-      "doc": "docs/phase4-context.html",
+      "doc": "docs/phase4-context.md",
       "example": "uv run python -m examples.07_observe",
       "reading": [
         {
@@ -1163,7 +1163,7 @@
       "concepts": [],
       "code": "docs = Knowledge(\"docs.sqlite\")\nfor lines, text in passages(handbook):\n    docs.put(f\"handbook.md:{lines}\", text, \"handbook.md\")\nsearch = [t for t in docs.tools() if t.name == \"search_knowledge\"]\nagent = Agent(tools=search)\nagent.run(\"How many days of paid leave do staff get?\")",
       "source": "agent/ext/retrieval.py",
-      "doc": "docs/phase11-retrieval.html",
+      "doc": "docs/phase11-retrieval.md",
       "example": "uv run python -m examples.49_documents",
       "reading": [
         {
@@ -1276,7 +1276,7 @@
       "concepts": [],
       "code": "memory = Memory(\"memory.json\")\n# memory.hook() lists the saved facts in each request.\nagent = Agent(tools=memory.tools(), hooks=[memory.hook()])\nagent.run(\"I prefer short answers.\")",
       "source": "agent/ext/memory.py",
-      "doc": "docs/phase6-context-engineering.html",
+      "doc": "docs/phase6-context-engineering.md",
       "example": "uv run python -m examples.14_memory",
       "reading": [
         {
@@ -1395,7 +1395,7 @@
       "concepts": [],
       "code": "with Knowledge(\"facts.sqlite\") as facts:\n    agent = Agent(tools=facts.tools())\n    agent.run(\"Use Rust examples until time 20.\", approve=ask)\n# save_knowledge supersedes by key; forget_knowledge adds a deletion row.",
       "source": "agent/ext/retrieval.py",
-      "doc": "docs/phase11-retrieval.html",
+      "doc": "docs/phase11-retrieval.md",
       "example": "uv run python -m examples.19_retrieval",
       "reading": [
         {
@@ -1517,7 +1517,7 @@
       ],
       "code": "class Guard(Hook):\n    def before_tool(self, name, arguments, request):\n        path = arguments.get(\"path\", \"\")\n        if name == \"write_file\" and not path.startswith(\"drafts/\"):\n            return \"only files under drafts/ may be written\"\n\nagent = Agent(tools=tools, hooks=[Guard()])",
       "source": "agent/loop.py",
-      "doc": "docs/phase6-context-engineering.html",
+      "doc": "docs/phase6-context-engineering.md",
       "example": "uv run python -m examples.12_context",
       "reading": [
         {
@@ -1650,7 +1650,7 @@
       ],
       "code": "catalog = Catalog(candidates, [Skill.load(\"skills/calendar\")])\nagent = Agent(tools=catalog.tools(), hooks=[catalog.hook()])\n# find_tools selects a candidate for a later request.\n# read_skill loads text separately; other hooks still apply.",
       "source": "agent/ext/skills.py",
-      "doc": "docs/phase9-skills.html",
+      "doc": "docs/phase9-skills.md",
       "example": "uv run python -m examples.17_skills",
       "reading": [
         {
@@ -1710,7 +1710,7 @@
       ],
       "project": "Hold every reporting tool and offer a request only the ones its task finds.",
       "source": "agent/ext/skills.py",
-      "doc": "docs/phase9-skills.html",
+      "doc": "docs/phase9-skills.md",
       "referenceLabel": "Phase 9 · Skills and discovery",
       "example": "uv run python -m examples.17_skills",
       "reading": [
@@ -1838,7 +1838,7 @@
       ],
       "code": "catalog = Catalog(servers.tools,\n    always=[\"mcp__expenses__read_policy\"])\n# Refresh MCP discovery, then run the hooks that remove\n# tools, then narrow with catalog.hook().\n# Register catalog.search_tool() alongside server tools.",
       "source": "agent/ext/skills.py",
-      "doc": "docs/phase5-mcp.html",
+      "doc": "docs/phase5-mcp.md",
       "example": "uv run python -m examples.25_mcp_discovery",
       "reading": [
         {
@@ -1973,7 +1973,7 @@
       ],
       "code": "class Guard(Hook):\n    def before_tool(self, name, arguments, request):\n        if name == \"write_file\":\n            path = arguments.get(\"path\", \"\")\n            if not path.startswith(\"drafts/\"):\n                return \"Write only under drafts/.\"\n# Use an isolating sandbox for actual shell execution.",
       "source": "agent/tools/registry.py",
-      "doc": "docs/phase5-safety.html",
+      "doc": "docs/phase5-safety.md",
       "example": "uv run python -m examples.08_safety",
       "reading": [
         {
@@ -2113,7 +2113,7 @@
       ],
       "code": "policy = Capabilities(rules, untrusted=[\"read_page\"])\nagent = Agent(tools=tools, hooks=[policy])\nagent.run(task, context={\"user\": \"ada\"})\n# Nested orchestration also receives check=policy.check.",
       "source": "agent/ext/capabilities.py",
-      "doc": "docs/phase15-capabilities.html",
+      "doc": "docs/phase15-capabilities.md",
       "example": "uv run python -m examples.23_capabilities",
       "reading": [
         {
@@ -2171,7 +2171,7 @@
           "text": "Permissions and approval decide whether a command starts. The sandbox decides what it reaches once it has."
         }
       ],
-      "doc": "docs/phase5-safety.html",
+      "doc": "docs/phase5-safety.md",
       "example": "uv run python -m examples.08_safety",
       "source": "agent/tools/shell/sandbox.py",
       "project": "Bound what the command that writes the report can reach.",
@@ -2229,6 +2229,160 @@
             }
           ],
           "layout": "handoff"
+        },
+        {
+          "kind": "context",
+          "title": "What each request carries",
+          "text": "The same comparison, done by the parent alone or by two children. A child's request carries **its own task and its own reads**; the parent gets back **only the answers**.",
+          "groups": [
+            {
+              "label": "The parent reads both licenses",
+              "rows": [
+                [
+                  "Parent’s next request",
+                  [
+                    [
+                      "",
+                      1500,
+                      "system"
+                    ],
+                    [
+                      "",
+                      40,
+                      "user"
+                    ],
+                    [
+                      "",
+                      30,
+                      "assistant"
+                    ],
+                    [
+                      "httpx",
+                      400,
+                      "tool"
+                    ],
+                    [
+                      "",
+                      30,
+                      "assistant"
+                    ],
+                    [
+                      "requests license",
+                      2800,
+                      "tool"
+                    ]
+                  ],
+                  "4,800 tokens"
+                ]
+              ]
+            },
+            {
+              "label": "Two children read one license each",
+              "rows": [
+                [
+                  "Parent’s next request",
+                  [
+                    [
+                      "",
+                      1500,
+                      "system"
+                    ],
+                    [
+                      "",
+                      40,
+                      "user"
+                    ],
+                    [
+                      "",
+                      60,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      20,
+                      "tool"
+                    ],
+                    [
+                      "",
+                      20,
+                      "tool"
+                    ]
+                  ],
+                  "1,640 tokens"
+                ],
+                [
+                  "First child’s request",
+                  [
+                    [
+                      "",
+                      1200,
+                      "system"
+                    ],
+                    [
+                      "",
+                      30,
+                      "user"
+                    ],
+                    [
+                      "",
+                      30,
+                      "assistant"
+                    ],
+                    [
+                      "httpx",
+                      400,
+                      "tool"
+                    ]
+                  ],
+                  "1,660 tokens"
+                ],
+                [
+                  "Second child’s request",
+                  [
+                    [
+                      "",
+                      1200,
+                      "system"
+                    ],
+                    [
+                      "",
+                      30,
+                      "user"
+                    ],
+                    [
+                      "",
+                      30,
+                      "assistant"
+                    ],
+                    [
+                      "requests license",
+                      2800,
+                      "tool"
+                    ]
+                  ],
+                  "4,060 tokens"
+                ]
+              ]
+            }
+          ],
+          "legend": [
+            [
+              "system",
+              "system prompt, tool definitions"
+            ],
+            [
+              "user",
+              "user"
+            ],
+            [
+              "assistant",
+              "assistant"
+            ],
+            [
+              "tool",
+              "tool result"
+            ]
+          ]
         },
         {
           "kind": "diagram"
@@ -2314,7 +2468,7 @@
       ],
       "code": "team = Subagents([Subagent(\"research\", \"Read a source\", child)])\nparent = Agent(\n    tools=team.tools(),\n    inbox=team.finished,\n)\n# Spawn independent reads, wait for both, then compare.",
       "source": "agent/ext/subagents.py",
-      "doc": "docs/phase5-subagents.html",
+      "doc": "docs/phase5-subagents.md",
       "example": "uv run python -m examples.10_subagents",
       "reading": [
         {
@@ -2356,7 +2510,7 @@
       "summary": "The **Board** tracks task owners and each **revision** of a shared report",
       "resources": [
         {
-          "kind": "diagram"
+          "kind": "flow"
         },
         {
           "kind": "comparison",
@@ -2473,7 +2627,7 @@
       ],
       "code": "with Board(\"board.sqlite\", \"drafts\", [\"ada\", \"bo\"]) as board:\n    ada = Agent(tools=board.tools(\"ada\"))\n    bo = Agent(tools=board.tools(\"bo\"))\n# Claims and publications carry expected revisions.\n# A stale write must be inspected and merged explicitly.",
       "source": "agent/ext/coordination.py",
-      "doc": "docs/phase14-coordination.html",
+      "doc": "docs/phase14-coordination.md",
       "example": "uv run python -m examples.22_coordination",
       "reading": [
         {
@@ -2645,7 +2799,7 @@
       ],
       "code": "plan = Plan(steps, tools, verify=check_actual_result)\nagent = Agent(tools=plan.tools())\n# run_step requires verified prerequisites.\n# revise_step invalidates the step and its descendants.",
       "source": "agent/ext/planning.py",
-      "doc": "docs/phase10-planning.html",
+      "doc": "docs/phase10-planning.md",
       "example": "uv run python -m examples.18_planning",
       "reading": [
         {
@@ -2713,6 +2867,9 @@
           "layout": "program"
         },
         {
+          "kind": "diagram"
+        },
+        {
           "kind": "comparison",
           "title": "Choosing the next call",
           "columns": [
@@ -2737,10 +2894,6 @@
               "**2** to write the program and give the answer."
             ]
           ]
-        },
-        {
-          "kind": "diagram",
-          "disclosure": "Follow the data into Context"
         }
       ],
       "minutes": 10,
@@ -2838,7 +2991,7 @@
       ],
       "code": "program = ProgramTools(read_tools, check=policy.check, max_calls=20)\nagent = Agent(tools=program.tools())\n# Model supplies a supported program that assigns result.\n# Only result and the call count return to model context.",
       "source": "agent/ext/program.py",
-      "doc": "docs/phase12-programmatic.html",
+      "doc": "docs/phase12-programmatic.md",
       "example": "uv run python -m examples.20_programmatic",
       "reading": [
         {
@@ -3027,7 +3180,7 @@
       ],
       "code": "with AsyncTools([read_html, read_xls, fetch_contacts]) as background:\n    agent = Agent(\n        tools=background.tools(),\n        inbox=background.finished,\n    )\n    result = agent.run(task)\n# Wrapped calls return receipts. Completions enter a later request.\n# wait_tasks waits for any result, never the entire active batch.",
       "source": "agent/ext/async_tools.py",
-      "doc": "docs/phase7-async-tools.html",
+      "doc": "docs/phase7-async-tools.md",
       "example": "uv run python -m examples.15_async_tools",
       "reading": [
         {
@@ -3110,7 +3263,7 @@
           ]
         },
         {
-          "kind": "diagram"
+          "kind": "flow"
         }
       ],
       "minutes": 12,
@@ -3207,7 +3360,7 @@
       ],
       "code": "with DurableSession(\"work.sqlite\", replay_safe=[\"record_order\"]) as session:\n    admitted = session.submit(\"job-41\", \"Record order #41.\")\n    if admitted[\"status\"] == \"pending\":\n        result = session.resume(agent, context=current_identity)\n# Reopen the same file after a crash and submit job-41 again.\n# The handler must reuse a backend-enforced operation_id.",
       "source": "agent/ext/durable.py",
-      "doc": "docs/phase8-durable.html",
+      "doc": "docs/phase8-durable.md",
       "example": "uv run python -m examples.16_durable",
       "reading": [
         {
@@ -3275,7 +3428,7 @@
           "layout": "slip"
         },
         {
-          "kind": "diagram"
+          "kind": "flow"
         }
       ],
       "minutes": 10,
@@ -3371,7 +3524,7 @@
       ],
       "code": "try:\n    session.resume(agent, approve=session.approve)\nexcept Paused:\n    pending = session.pending_approvals\n# Trusted host, possibly in a later process:\nsession.resolve(pending[0][\"id\"], approved=True, actor=\"reviewer\")\nsession.resume(agent, approve=session.approve)",
       "source": "agent/ext/durable.py",
-      "doc": "docs/phase13-approvals.html",
+      "doc": "docs/phase13-approvals.md",
       "example": "uv run python -m examples.21_approvals",
       "reading": [
         {
@@ -3585,7 +3738,7 @@
       ],
       "code": "report = run_eval(\n    agent, load_tasks(\"evals/arithmetic.json\"),\n    trials=3, record=\"results.jsonl\",\n)\nprint(format_report(report))\n# Name the source, outcomes, coverage, and usage.",
       "source": "agent/ext/evals.py",
-      "doc": "docs/phase5-evaluation.html",
+      "doc": "docs/phase5-evaluation.md",
       "example": "uv run python -m examples.09_eval --offline",
       "reading": [
         {
@@ -3635,7 +3788,7 @@
           ]
         },
         {
-          "kind": "diagram"
+          "kind": "flow"
         },
         {
           "kind": "specimen",
@@ -3757,7 +3910,7 @@
       ],
       "code": "agent = Agent(hooks=[Budget(5000, reserve_output=256), Trace()])\nreport = run_eval(agent, tasks, prepare=reset_world,\n    observe=read_backend_state, grade=check_actual_outcome)\n# Fixture runs validate the harness, not live model quality.",
       "source": "agent/ext/evals.py",
-      "doc": "docs/phase16-trajectory.html",
+      "doc": "docs/phase16-trajectory.md",
       "example": "uv run python -m examples.24_trajectory",
       "reading": [
         {
@@ -3800,7 +3953,7 @@
     "short": "Talk to an LLM",
     "summary": "Send one request and read the response.",
     "minutes": 5,
-    "doc": "docs/phase1-model.html",
+    "doc": "docs/phase1-model.md",
     "source": "agent/model/client.py",
     "path": "introduction",
     "referenceLabel": "Phase 1 · Model requests",
