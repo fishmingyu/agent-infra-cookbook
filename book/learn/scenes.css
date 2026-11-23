@@ -36,6 +36,7 @@
   --fig-tool-pale: color-mix(in srgb, var(--actor-tool) 9%, var(--surface));
   --fig-tool-line: color-mix(in srgb, var(--actor-tool) 45%, var(--surface));
   --fig-tool-active: color-mix(in srgb, var(--actor-tool) 18%, var(--surface));
+  --fig-tool-on-active: var(--fig-tool);  /* a tool part's words on its fill in use */
   --fig-store: var(--actor-session);
   --fig-store-pale: color-mix(in srgb, var(--actor-session) 9%, var(--surface));
   --fig-store-line: color-mix(in srgb, var(--actor-session) 45%, var(--surface));
@@ -57,6 +58,8 @@
   --fig-tool-pale: color-mix(in srgb, var(--actor-tool) 20%, var(--surface));
   --fig-tool-line: color-mix(in srgb, var(--actor-tool) 56%, var(--surface));
   --fig-tool-active: color-mix(in srgb, var(--actor-tool) 28%, var(--surface));
+  /* The tool colour stands under 4.5:1 on that fill, so its words there are in ink. */
+  --fig-tool-on-active: var(--ink);
   --fig-store-pale: color-mix(in srgb, var(--actor-session) 22%, var(--surface));
   --fig-store-line: color-mix(in srgb, var(--actor-session) 56%, var(--surface));
   --fig-store-active: color-mix(in srgb, var(--actor-session) 28%, var(--surface));
