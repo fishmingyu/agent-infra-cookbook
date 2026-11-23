@@ -582,7 +582,7 @@ reader could not place before the lesson and would take for the whole of it.
 | Outcomes | Grade actual outcomes, keep trajectory evidence and keep resource measurements explicit |
 | Workspace Tools | Search, read the lines needed, and replace text that occurs once; a path outside the workspace is refused |
 | Edit, Test, Fix | Run the tests before and after a change; a failure is evidence, and only exit code 0 ends the loop |
-| Commands & Tests | One shell in the sandbox with empty input, no credentials, a time limit and the ends of its output |
+| Commands & Tests | One shell in the sandbox with empty input, no key or token variables, a time limit and the ends of its output |
 | Checkpoints | Save each file before its first change; restore puts the files back and deletes the new ones |
 | Shared Budget | One allowance outside every process: reserve before sending, settle from reported usage, stop on unknown cost |
 | Tracing | A span is saved before its work, under its parent; a restarted worker joins the same trace |

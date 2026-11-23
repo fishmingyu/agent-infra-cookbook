@@ -477,8 +477,10 @@ def durable_chat(messages, **kwargs):
     return reply('Recorded order #41.')
 
 
-def sequence_chat(steps):
-    """Script a sequence of tool batches and final text; handlers still execute through the real runtime."""
+def sequence_chat(steps, usage=None):
+    """Script a sequence of tool batches and final text; handlers still execute through the real runtime.
+
+    `usage`, when given, is reported with every response, for hooks that need it, such as a token budget."""
     steps = iter(steps)
     request = 0
     def respond(**kwargs):
@@ -489,8 +491,9 @@ def sequence_chat(steps):
         if not isinstance(step, str):
             message['tool_calls'] = [{'id': f'call-{request}-{i}', 'type': 'function', 'function': {
                 'name': name, 'arguments': json.dumps(arguments)}} for i, (name, arguments) in enumerate(step)]
-        return json.dumps({'model': 'offline', 'choices': [{'message': message,
-            'finish_reason': 'tool_calls' if message.get('tool_calls') else 'stop'}]})
+        reply = {'model': 'offline', 'choices': [{'message': message,
+            'finish_reason': 'tool_calls' if message.get('tool_calls') else 'stop'}]}
+        return json.dumps(reply if usage is None else {**reply, 'usage': usage})
     return respond
 
 

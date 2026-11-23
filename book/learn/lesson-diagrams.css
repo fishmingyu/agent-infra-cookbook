@@ -114,6 +114,7 @@
 .schedule-group .diagram-lane > .diagram-name { padding-left: 14px; font-weight: 400; }
 .schedule-bar {
   --bar-fill: var(--accent-pale);
+  --bar-active: color-mix(in srgb, var(--bar-ink) 22%, var(--surface));
   --bar-ink: var(--accent);
   min-height: 42px;
   margin-inline: 2px;
@@ -122,7 +123,9 @@
   padding: 3px 5px 5px;
   isolation: isolate;
 }
-/* A bar is its fill and its name. The part the clock has reached stands in a deeper fill while it runs. */
+/* A bar is its fill and its name. The part the clock has reached stands in a deeper fill while it runs. A bar in a
+   part's pale fill runs in that part's fill in use, which the theme sets: on the dark surface the pale fill already
+   holds a fifth of the colour, so a share mixed here would be lost against it. */
 .schedule-elapsed {
   position: absolute;
   z-index: -1;
@@ -132,7 +135,7 @@
   transform-origin: left center;
   transform: scaleX(var(--elapsed));
 }
-.schedule-bar[data-tone="active"] .schedule-elapsed { background: color-mix(in srgb, var(--bar-ink) 22%, var(--surface)); }
+.schedule-bar[data-tone="active"] .schedule-elapsed { background: var(--bar-active); }
 .schedule-bar .diagram-name { font-size: var(--text-xs); white-space: nowrap; }
 .schedule-bar .diagram-status { min-height: 14px; }
 .schedule-bar .diagram-status > span { white-space: nowrap; }
@@ -141,14 +144,17 @@
 [data-lesson-diagram="async"] .schedule-group .schedule-bar,
 [data-lesson-diagram="subagents"] .schedule-bar:is([data-cell$="-a"], [data-cell$="-b"]) {
   --bar-fill: var(--fig-tool-pale);
+  --bar-active: var(--fig-tool-active);
   --bar-ink: var(--fig-tool);
 }
-[data-lesson-diagram="async"] .schedule-group .schedule-bar[data-tone="active"] { --status-ink: var(--fig-tool); }
+[data-lesson-diagram="async"] .schedule-group .schedule-bar[data-tone="active"] {
+  --status-ink: var(--fig-tool-on-active);
+}
 [data-lesson-diagram="subagents"] .schedule-bar:is([data-cell$="-a"], [data-cell$="-b"])[data-tone="active"] {
-  --status-ink: var(--fig-tool);
+  --status-ink: var(--fig-tool-on-active);
 }
 [data-lesson-diagram="subagents"] .schedule-bar:is([data-cell$="-a"], [data-cell$="-b"])
-  .diagram-previous-status[data-tone="active"] { color: var(--fig-tool); }
+  .diagram-previous-status[data-tone="active"] { color: var(--fig-tool-on-active); }
 [data-lesson-diagram="async"] .diagram-lane { min-height: 45px; }
 [data-lesson-diagram="async"] .diagram-lane-bars { min-height: 44px; }
 [data-lesson-diagram="async"] .schedule-queue {
