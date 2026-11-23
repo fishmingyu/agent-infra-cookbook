@@ -681,10 +681,16 @@
 .tw-code-line.tw-part.is-first { margin-top: 4px; padding-top: 2px; border-top: 1px solid var(--part-line); border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
 .tw-code-line.tw-part.is-last { margin-bottom: 4px; padding-bottom: 2px; border-bottom: 1px solid var(--part-line); border-radius: 0 0 var(--radius-sm) var(--radius-sm); }
 .tw-code-line.tw-part.is-first.is-last { border-radius: var(--radius-sm); }
-/* What Tools holds for one tool: its name, what it is for, its parameters. */
+/* What Tools holds for one tool: its name, what it is for, its parameters. A card is a button: the one picked has the
+   accent ring, and its definition stands on the right. */
 .tw-card { display: grid; gap: 6px; align-content: start; padding: 10px; border-radius: var(--radius-sm); background: var(--surface); }
+.tw-card, .tw-fn { border: 0; font: inherit; text-align: left; color: inherit; cursor: pointer; box-shadow: 0 0 0 1px transparent; }
+.tw-card:hover, .tw-fn:hover { box-shadow: 0 0 0 1px var(--line-strong); }
+.tw-card.is-picked, .tw-fn.is-picked { box-shadow: 0 0 0 2px var(--accent); }
+.tw-pick-hint { margin-left: auto; font: 400 var(--text-xs) / 1.3 var(--sans); color: var(--muted); }
+.tw-scene.is-picked .tw-card { animation: none; opacity: 1; }
 .tw-card-name { font: 600 var(--text-sm) / 1.3 var(--mono); color: var(--ink); }
-.tw-card p { min-height: 2.8em; margin: 0; font: 400 var(--text-sm) / 1.4 var(--sans); color: var(--ink); }
+.tw-card .is-does { min-height: 2.8em; margin: 0; font: 400 var(--text-sm) / 1.4 var(--sans); color: var(--ink); }
 .tw-card-takes { display: grid; min-height: 2.9em; align-content: start; font: 400 var(--text-xs) / 1.45 var(--mono); color: var(--muted); }
 /* A function as a thing: the language's mark and its name. */
 .tw-fn {
