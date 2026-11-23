@@ -19,11 +19,11 @@ question links to its chapter and code on GitHub; neither is a prerequisite to t
 
 ## Nine stages, one report assistant
 
-The [learning routes](learning-path.md) organize 34 questions around nine concerns:
+The [learning path](learning-path.md) organizes 34 questions around nine concerns:
 the basic agent, context and memory, extensions, safety and permissions, tools at
-scale, multi-agent work, long-running work, coding agents, and evaluation. The recommended core
-route has 19 lessons (the introduction and 18 questions); 16 optional deep
-dives complete the 35-lesson course. Every core question's prerequisites are also core questions and occur earlier in the route.
+scale, multi-agent work, long-running work, coding agents, and evaluation. The course is one
+line of 35 lessons: 19 core lessons (the introduction and 18 questions) and 16 optional deep
+dives. Every core question's prerequisites are also core questions and occur earlier in the course.
 Tools at Scale is the one stage with no core question: Tool search, Programmatic tools and Async tools cut what
 a request carries and how long the model waits, and a reader who skips the deep dives goes from the sandbox to subagents.
 Prerequisites set the order of the course; a lesson's page does not list them, and none is an access gate.
@@ -149,7 +149,7 @@ scrub or click any event. The controls carry no instructions; the reading panel 
    as a limit the film does not play. The idea is one paragraph under a
    heading; a note is a short name with one line beside it, in rows of equal
    height, and never a paragraph of its own. "Go deeper" then lists, each as a
-   title and one line, the lesson's chapter, code and example in this book, and
+   title and one line, the lesson's chapter, code and example in the repository, and
    one to three pages from other agents. Such a page's title starts with the
    agent's mark and name and says, in a few words, what is worth reading there.
 4. **Mark it complete.** A lesson ends with a button that marks it complete.
@@ -326,7 +326,8 @@ database filenames and write counters remain in the reference. Report appears as
 external File System. Loop sits centrally, Model Client above it,
 Tools and File System to the left, Context and Session to the right. Dashed magnification guides link
 the two right-hand modules to their larger detail panels. The detail Context sits slightly higher than its
-overview module; neither half needs an extra heading or App enclosure. Opposing paths have equal
+overview module. An App process outline holds Model Client, Loop, Tools and Context, with Session and
+File System outside it; neither half has an extra heading. Opposing paths have equal
 spacing within their own channel. An active path is solid blue and thicker; only
 its label is visible.
 
