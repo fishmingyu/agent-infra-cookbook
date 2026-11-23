@@ -54,8 +54,8 @@ In a file with `\r\n` line endings and an `old_text` with `\n` but no `\r\n`,
 changes with it, and a `\r\n` already in `new_text` stays one). The occurrences
 of both forms are counted together, and the total must be exactly one; the error
 names the total. A match as given that starts with `\n` right after a `\r` is
-the other form's match, and counts once: in `a = 1\r\nb = 2\r\n`, `\nb = 2`
-occurs once. So in
+counted once when the other form matches from that `\r`: in
+`a = 1\r\nb = 2\r\n`, `\nb = 2` occurs once. So in
 `if x:\r\n    go()\r\nif x:\n    go()\n`, which `read_file` shows as the same
 two lines twice, `if x:\n    go()` occurs 2 times. Text that spans a line ending
 in `\n` and a line ending in `\r\n` matches in neither form: in `a\r\nb\nc\r\n`,
@@ -78,7 +78,8 @@ compared by `casefold()` on every system, as macOS and Windows file systems
 ignore case. It also raises when the path is or is under where a `PROTECTED`
 path of the workspace leads once its links are resolved, so with
 `.git -> repo-git`, `repo-git/hooks/pre-commit` is refused as
-`.git/hooks/pre-commit` is. It raises `PermissionError` too for a file the process may not
+`.git/hooks/pre-commit` is. Both checks are `protected_path(workspace, file)`,
+which a restore also asks before it deletes a file. It raises `PermissionError` too for a file the process may not
 write (`os.access(file, os.W_OK)`): a rename over the file would not ask its
 own permission, so this keeps a read-only file read-only. It raises
 `ValueError` when something other than a regular file is at `file`, or when the
@@ -162,7 +163,8 @@ checks each:
 - An entry with a copy must pass `check_writable`, against the workspace as the
   steps before it will have left it: a newer checkpoint that deletes the file
   `d` makes the older `d/x` writable.
-- An entry saved as `null` must not be `PROTECTED`, and what is there must not
+- An entry saved as `null` must not be protected (`protected_path`, so neither
+  a `PROTECTED` name nor where a `PROTECTED` link leads), and what is there must not
   be a pipe, socket or device. A regular file there is deleted; a directory
   stays, as directories the tools created do. When a part of its parent is a
   file, the path cannot exist and there is nothing to delete.

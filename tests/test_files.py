@@ -272,6 +272,18 @@ def test_new_text_sent_with_crlf_is_not_given_a_second_cr_and_a_match_after_a_cr
     assert (workspace / "g.py").read_bytes() == b"a = 1\r\nb = 3\r\n"
 
 
+def test_a_match_after_a_cr_still_counts_where_the_crlf_form_does_not_match_there(workspace):
+    (workspace / "twice.py").write_bytes(b"x\r\nfoo\nbar\ny\nfoo\nbar\n")
+    (workspace / "once.py").write_bytes(b"x\r\nfoo\nbar\n")
+    registry = tools(workspace)
+    assert call(registry, "edit_file", path="twice.py", old_text="\nfoo\nbar", new_text="\nFOO\nbar")["message"] == (
+        "old_text occurs 2 times in twice.py; add lines around it so it occurs once")
+    assert (workspace / "twice.py").read_bytes() == b"x\r\nfoo\nbar\ny\nfoo\nbar\n"
+    assert call(registry, "edit_file", path="once.py", old_text="\nfoo\nbar", new_text="\nFOO\nbar") == (
+        "Edited once.py: from line 1, 3 lines replaced by 3 lines.")
+    assert (workspace / "once.py").read_bytes() == b"x\r\nFOO\nbar\n"
+
+
 def test_two_edits_of_one_file_at_once_take_turns_and_both_land(workspace):
     (workspace / "config.py").write_text("A = 0\nB = 0\n")
     registry = tools(workspace, before_write=lambda file: time.sleep(0.05))  # about what a checkpoint save takes

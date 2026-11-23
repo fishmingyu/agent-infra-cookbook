@@ -29,7 +29,7 @@ MAX_LINE = 2_000  # characters kept of one line, in a read and before a search m
 MAX_MATCHES = 100  # lines one search returns
 MAX_FILE = 1_000_000  # bytes: a larger file is not searched, edited or written
 SKIPPED = {".git", "__pycache__", "node_modules", ".venv"}  # directories a search does not enter
-_turns: dict[Path, threading.Lock] = {}  # one per file, so two edits of it in one process take turns
+_turns: dict[str, threading.Lock] = {}  # one per file, by its path ignoring case, so two edits of it take turns
 _turns_guard = threading.Lock()
 
 
@@ -235,6 +235,20 @@ def protected(relative: str) -> bool:
     return any(folded == name.casefold() or folded.startswith(name.casefold() + "/") for name in PROTECTED)
 
 
+def protected_path(workspace: Path, file: Path) -> bool:
+    """Whether `file`, a path in the resolved `workspace` with no link left in it, may not be written or deleted.
+
+    It is protected when `protected` says so of its path relative to the workspace, or when it is or is under
+    where a PROTECTED path of the workspace leads, links followed, such as repo-git/hooks with .git -> repo-git:
+    a sandbox's read-only mount over the link covers what it leads to. Both compare ignoring case.
+    """
+    if protected(file.relative_to(workspace).as_posix()):
+        return True
+    folded = PurePosixPath(file.as_posix().casefold())
+    return any(folded.is_relative_to(Path(os.path.realpath(workspace / name)).as_posix().casefold())
+               for name in PROTECTED)
+
+
 def path_kind(path: Path) -> str | None:
     """What is at `path`, without following a link: "dir", "file" for a regular file, "other" or None."""
     try:
@@ -255,7 +269,7 @@ def check_writable(workspace: Path, file: Path, kind: Callable[[Path], str | Non
     its earlier steps will have deleted and created.
     """
     relative = file.relative_to(workspace).as_posix()
-    if protected(relative) or _behind_protected_link(workspace, file):
+    if protected_path(workspace, file):
         raise PermissionError(f"{relative} is protected: something outside the workspace runs or loads it")
     if kind(file) not in (None, "file"):
         raise ValueError(f"{relative} is not a regular file")
@@ -287,16 +301,9 @@ def replace_file(file: Path, data: bytes) -> None:
         raise
 
 
-def _behind_protected_link(workspace: Path, file: Path) -> bool:
-    """Whether `file` is or is under where a PROTECTED path of `workspace` leads, such as .git -> repo-git."""
-    folded = PurePosixPath(file.as_posix().casefold())
-    return any(folded.is_relative_to(Path(os.path.realpath(workspace / name)).as_posix().casefold())
-               for name in PROTECTED)
-
-
 def _turn(file: Path) -> threading.Lock:
     with _turns_guard:
-        return _turns.setdefault(file, threading.Lock())
+        return _turns.setdefault(file.as_posix().casefold(), threading.Lock())
 
 
 def _object(required: list[str], **properties) -> dict:
@@ -336,7 +343,7 @@ def _the_one(text: str, old_text: str, new_text: str, path: str) -> tuple[str, s
     crlf = "\r\n" in text and "\n" in old_text and "\r\n" not in old_text
     if crlf:
         forms.append((old_text.replace("\n", "\r\n"), new_text.replace("\r\n", "\n").replace("\n", "\r\n")))
-    counts = [_count(text, old_text, crlf and old_text.startswith("\n")), *(text.count(old) for old, _ in forms[1:])]
+    counts = [_count(text, old_text, forms[1][0] if crlf else None), *(text.count(old) for old, _ in forms[1:])]
     if sum(counts) == 0:
         raise ValueError(f"old_text occurs nowhere in {path}; read the file and copy the lines exactly")
     if sum(counts) > 1:
@@ -344,12 +351,12 @@ def _the_one(text: str, old_text: str, new_text: str, path: str) -> tuple[str, s
     return forms[counts.index(1)]
 
 
-def _count(text: str, old: str, after_cr_is_crlf: bool) -> int:
-    """How often `old` occurs in `text` without overlapping, leaving out, with `after_cr_is_crlf`, each match
-    right after a \\r: that \\r and the match's first \\n are a \\r\\n line ending, counted as the other form."""
+def _count(text: str, old: str, crlf_form: str | None) -> int:
+    """How often `old` occurs in `text` without overlapping, leaving out each match that is the end of a match
+    of `crlf_form` one character earlier: an `old` that starts with \\n, right after the \\r of a \\r\\n."""
     count, start = 0, 0
     while (at := text.find(old, start)) != -1:
-        count += not (after_cr_is_crlf and text[at - 1:at] == "\r")
+        count += not (crlf_form and at and text.startswith(crlf_form, at - 1))
         start = at + len(old)
     return count
 

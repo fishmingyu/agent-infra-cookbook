@@ -27,7 +27,7 @@ import threading
 import uuid
 from pathlib import Path, PurePosixPath
 
-from agent.tools.files import check_writable, path_kind, protected, replace_file
+from agent.tools.files import check_writable, path_kind, protected_path, replace_file
 
 COPY = re.compile(r"[0-9a-f]{32}")  # the name save() gives a copy
 _locks: dict[Path, threading.Lock] = {}  # one per store, so every Checkpoints on one store takes turns
@@ -158,7 +158,7 @@ class Checkpoints:
         for number, name, copy in entries:
             target = self._target(number, name)
             if copy is None:
-                if protected(name):
+                if protected_path(self.workspace, target):
                     raise PermissionError(f"checkpoint {number} names a protected file: {name}; nothing restored")
                 if kind(target) == "other":  # a directory stays, as directories the tools made do
                     raise ValueError(f"checkpoint {number}: {name} is not a regular file; nothing restored")
