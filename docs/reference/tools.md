@@ -105,8 +105,12 @@ before reading its stream.
 
 ## Long-term memory
 
-`Memory.tools()` supplies `remember(text)` and `forget(id)`; its hook shows saved
-facts to later requests in the same scope. See [Phase 6](../phase6-context-engineering.md#keep-facts-between-conversations).
+`Memory.tools()` supplies `remember(text)` and `forget(id)`, which returns the id,
+the text it removed and the scope. Its hook, or `Memory.extension()`, lists the scope's facts
+in a user message after the system prompt, as they stood when the messages the
+model sees began; a save or `forget` in those messages shows as its tool call, so
+the list changes only with a new conversation, a compaction, or a change made
+outside the conversation. See [Phase 6](../phase6-context-engineering.md#keep-facts-between-conversations).
 The version-1 JSON file holds `scopes` and a `next_id` counter shared by the
 scopes. The counter survives deletion and reload, so a stale `forget(id)` fails
 instead of deleting a replacement. Older files without a counter start above

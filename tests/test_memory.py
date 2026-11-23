@@ -1,4 +1,4 @@
-"""Long-term memory: facts saved with tools, kept in a file, shown to every later request of their scope."""
+"""Long-term memory: facts saved with tools, kept in a file, listed as each later conversation of their scope starts."""
 
 import json
 
@@ -6,7 +6,9 @@ import pytest
 
 from agent import Agent, ConfigError, JSONSession
 from agent.ext.memory import HEADING, Memory
+from agent.loop import Request, Run
 from agent.model.client import ScriptedClient
+from agent.tools.registry import ToolRegistry
 
 
 def reply(content=None, calls=None):
@@ -38,22 +40,85 @@ def test_a_fact_saved_in_one_conversation_is_shown_in_the_next(tmp_path):
     agent(Memory(path), first).run("Remember that I like short answers.", session=JSONSession())
     assert first.requests[0][0] == {"role": "system", "content": "Help."}  # nothing to show yet
 
+    assert not any(HEADING in str(message.get("content")) for request in first.requests for message in request)
+
     later = scripted(reply("Hi."))
     agent(Memory(path), later).run("Hello.", session=JSONSession())  # a new process reads the file
-    assert later.requests[0][0]["content"] == f"Help.\n\n{HEADING}\n[1] Ada prefers short answers."
+    assert later.requests[0][:2] == [{"role": "system", "content": "Help."},  # the system prompt stays as it is
+                                     {"role": "user", "content": f"{HEADING}\n[1] Ada prefers short answers."}]
     assert json.loads(path.read_text()) == {"version": 1, "scopes": {"default": [
         {"id": 1, "text": "Ada prefers short answers."}]}, "next_id": 2}
     assert [p.name for p in tmp_path.iterdir()] == ["memory.json"]  # no temporary file left behind
 
 
-def test_forgotten_facts_are_no_longer_shown(tmp_path):
+def test_a_forgotten_fact_is_not_listed_in_the_next_conversation(tmp_path):
     memory = Memory(tmp_path / "memory.json")
     client = scripted(reply(calls=[("remember", {"text": "A"}), ("remember", {"text": "B"})]),
                       reply(calls=[("forget", {"id": 1})]), reply("Done."))
     agent(memory, client).run("Keep B only.")
     assert memory.facts() == [{"id": 2, "text": "B"}]
-    assert client.requests[2][0]["content"].endswith("\n[2] B")
+    later = scripted(reply("Hi."))
+    agent(memory, later).run("Hello.", session=JSONSession())
+    assert later.requests[0][1] == {"role": "user", "content": f"{HEADING}\n[2] B"}
     assert Memory(tmp_path / "memory.json").facts() == [{"id": 2, "text": "B"}]
+
+
+def call(id, name, arguments):
+    return {"role": "assistant", "content": None, "tool_calls": [{"id": id, "type": "function", "function": {
+        "name": name, "arguments": json.dumps(arguments)}}]}
+
+
+def result(id, value):
+    return {"role": "tool", "tool_call_id": id, "content": json.dumps(value)}
+
+
+def test_the_list_holds_the_facts_as_they_stood_when_the_messages_began():
+    memory = Memory()
+    memory.remember("Ada prefers short answers.")
+    def listed(*messages, hook=None):
+        request = Request("Help.", list(messages), ToolRegistry(), "m", {}, Run(messages=[]))
+        sent = (hook or memory.hook()).before_request(request).messages
+        return sent[0]["content"].removeprefix(HEADING).strip() if len(sent) > len(messages) else None
+    user, more = {"role": "user", "content": "Hi."}, {"role": "user", "content": "And?"}
+    assert listed(user) == "[1] Ada prefers short answers."
+    saved = memory.remember("Ada drinks tea.")
+    talk = [user, call("c1", "remember", {"text": "Ada drinks tea."}), result("c1", saved), more]
+    assert listed(*talk) == "[1] Ada prefers short answers."  # the model sees the save as its call
+    forgot = memory.forget(1)
+    talk += [call("c2", "forget", {"id": 1}), result("c2", forgot), more]
+    assert listed(*talk) == "[1] Ada prefers short answers."  # still the list the conversation started with
+    assert listed(*talk, hook=memory.hook()) == listed(*talk)  # nothing kept between requests: a restart agrees
+    summary = {"role": "user", "content": "Summary of the conversation so far."}
+    assert listed(summary, more) == "[2] Ada drinks tea."  # a compaction replaced the start: the facts as now
+    assert listed({"role": "user", "content": "New."}) == "[2] Ada drinks tea."  # so does a new conversation
+
+
+def test_the_list_stays_the_same_across_runs_of_one_session_with_the_extension():
+    memory, requests = Memory(), []
+    def respond(messages, **kwargs):
+        requests.append(json.loads(json.dumps(messages)))
+        if messages[-1] == {"role": "user", "content": "I like tea."}:
+            return reply(calls=[("remember", {"text": "Ada likes tea."})])
+        return reply("Noted.")
+    agent = Agent(model="m", client=ScriptedClient(respond), extensions=[memory], system_prompt="Help.",
+                  compact_at=None)
+    session = JSONSession()
+    agent.run("I like tea.", session=session)
+    agent.run("And now?", session=session)  # a new run builds its extensions again
+    assert not any(HEADING in str(message.get("content")) for request in requests for message in request)
+    later = []
+    Agent(model="m", client=ScriptedClient(lambda messages, **kwargs: later.append(messages) or reply("Hi.")),
+          extensions=[memory], system_prompt="Help.", compact_at=None).run("Hello.", session=JSONSession())
+    assert later[0][1] == {"role": "user", "content": f"{HEADING}\n[1] Ada likes tea."}
+
+
+def test_a_session_continued_for_another_scope_does_not_list_what_the_first_one_forgot():
+    memory = Memory(scope=lambda context: context["user"])
+    ada = scripted(reply(calls=[("remember", {"text": "Ada's diagnosis is X."})]), reply(calls=[("forget", {"id": 1})]),
+                   reply("Done."))
+    talk = agent(memory, ada).run("Note it, then drop it.", context={"user": "ada"}).messages
+    request = Request("Help.", list(talk), ToolRegistry(), "m", {}, Run(messages=[]), context={"user": "bo"})
+    assert memory.hook().before_request(request).messages == talk  # nothing listed for Bo
 
 
 def test_a_scope_keeps_each_persons_facts_apart():
@@ -62,7 +127,7 @@ def test_a_scope_keeps_each_persons_facts_apart():
     agent(memory, ada).run("My project is Mercury.", context={"user": "ada"})
     bo = scripted(reply("Hi Bo."))
     agent(memory, bo).run("Hello.", context={"user": "bo"})
-    assert bo.requests[0][0]["content"] == "Help."
+    assert bo.requests[0] == [{"role": "system", "content": "Help."}, {"role": "user", "content": "Hello."}]
     assert memory.facts("ada") == [{"id": 1, "text": "Ada's project is Mercury."}] and memory.facts("bo") == []
 
 
