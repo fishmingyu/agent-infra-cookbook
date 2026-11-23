@@ -22,7 +22,7 @@ the registry sends them unescaped. Errors reach the model as the registry's
 
 | Error | When |
 | --- | --- |
-| `PermissionError` | the path, once links are resolved, is outside the workspace; a write to a `PROTECTED` path, compared ignoring case; an edit or overwrite of a file the process may not write, such as one with mode `0444` |
+| `PermissionError` | the path, once links are resolved, is outside the workspace; a write to a `PROTECTED` path, compared ignoring case, or to where a `PROTECTED` link leads; an edit or overwrite of a file the process may not write, such as one with mode `0444` |
 | `FileNotFoundError` | the file to read or edit does not exist, or what is there to read is not a regular file; the search path does not exist |
 | `ValueError` | an argument of the wrong type or range; a file that is not UTF-8 text or over 1 MB to edit, or content over 1 MB to write; something other than a regular file where a write would go, such as a directory or a named pipe; a parent that is a file; `old_text` that occurs nowhere or more than once, with the count; `new_text` equal to `old_text`; an invalid pattern |
 | `OSError` | the write itself failed, as on a full disk; the file is as it was |
@@ -51,8 +51,11 @@ and checks `cancel_requested()` between files. A registry built with a
 bytes, so line endings and a missing final newline stay as they were.
 In a file with `\r\n` line endings and an `old_text` with `\n` but no `\r\n`,
 `old_text` has two forms: as given, and with each `\n` as `\r\n` (`new_text`
-changes with it). The occurrences of both forms are counted together, and the
-total must be exactly one; the error names the total. So in
+changes with it, and a `\r\n` already in `new_text` stays one). The occurrences
+of both forms are counted together, and the total must be exactly one; the error
+names the total. A match as given that starts with `\n` right after a `\r` is
+the other form's match, and counts once: in `a = 1\r\nb = 2\r\n`, `\nb = 2`
+occurs once. So in
 `if x:\r\n    go()\r\nif x:\n    go()\n`, which `read_file` shows as the same
 two lines twice, `if x:\n    go()` occurs 2 times. Text that spans a line ending
 in `\n` and a line ending in `\r\n` matches in neither form: in `a\r\nb\nc\r\n`,
@@ -72,7 +75,10 @@ makes before any effect; a restore makes them too. `file` is a path in the
 resolved workspace with no link left in it. It raises `PermissionError` when
 `protected(relative)` is true: the path is or is under a `PROTECTED` name,
 compared by `casefold()` on every system, as macOS and Windows file systems
-ignore case. It raises `PermissionError` too for a file the process may not
+ignore case. It also raises when the path is or is under where a `PROTECTED`
+path of the workspace leads once its links are resolved, so with
+`.git -> repo-git`, `repo-git/hooks/pre-commit` is refused as
+`.git/hooks/pre-commit` is. It raises `PermissionError` too for a file the process may not
 write (`os.access(file, os.W_OK)`): a rename over the file would not ask its
 own permission, so this keeps a read-only file read-only. It raises
 `ValueError` when something other than a regular file is at `file`, or when the

@@ -513,7 +513,7 @@ def test_documents_example_answers_from_the_best_passage_and_names_it(monkeypatc
         not Bubblewrap().available(), reason="bubblewrap with user namespaces is not available")),
     pytest.param(Seatbelt, id="seatbelt", marks=pytest.mark.skipif(
         not Seatbelt().available(), reason="Seatbelt needs macOS"))])
-def test_workspace_example_in_a_sandbox_hides_the_store_and_runs_the_tests(monkeypatch, capsys, backend):
+def test_workspace_example_runs_its_tests_in_a_sandbox(monkeypatch, capsys, backend):
     monkeypatch.setattr("sys.argv", ["examples.50_workspace", "--sandbox", backend.name])
     runpy.run_module("examples.50_workspace", run_name="__main__")
     out = capsys.readouterr().out

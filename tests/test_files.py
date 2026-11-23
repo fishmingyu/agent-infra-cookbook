@@ -4,6 +4,7 @@ import json
 import os
 import stat
 import threading
+import time
 
 import pytest
 
@@ -87,6 +88,22 @@ def test_writes_refuse_the_paths_a_sandboxed_command_may_not_write(workspace):
         refusal = call(registry, "write_file", path=path, content="echo hi\n")
         assert refusal["type"] == "PermissionError" and "protected" in refusal["message"], path
     assert sorted(entry.name for entry in workspace.iterdir()) == []
+
+
+def test_a_protected_link_in_the_workspace_protects_what_it_leads_to(workspace):
+    # A sandbox mounts each PROTECTED path read-only, and the mount covers what a link there leads to.
+    (workspace / ".agents" / "agents").mkdir(parents=True)
+    (workspace / ".claude").mkdir()
+    (workspace / ".claude" / "agents").symlink_to("../.agents/agents")
+    (workspace / "repo-git" / "hooks").mkdir(parents=True)
+    (workspace / ".git").symlink_to("repo-git")
+    registry = tools(workspace)
+    for path in (".claude/agents/reviewer.md", ".agents/agents/reviewer.md", ".git/hooks/pre-commit",
+                 "repo-git/hooks/pre-commit", "REPO-GIT/config"):
+        refusal = call(registry, "write_file", path=path, content="#!/bin/sh\n")
+        assert refusal["type"] == "PermissionError" and "protected" in refusal["message"], path
+    assert [*(workspace / ".agents" / "agents").iterdir(), *(workspace / "repo-git" / "hooks").iterdir()] == []
+    assert call(registry, "write_file", path=".agents/notes.md", content="ok\n") == "Created .agents/notes.md: 1 line."
 
 
 def test_a_search_returns_matching_lines_in_name_order_and_bounds_them(workspace, monkeypatch):
@@ -240,6 +257,35 @@ def test_both_forms_of_old_text_are_counted_together_and_neither_spans_mixed_end
     assert call(registry, "edit_file", path="span.py", old_text="a\nb\nc", new_text="x")["message"].startswith(
         "old_text occurs nowhere in span.py")
     assert (workspace / "twice.py").read_bytes() == b"if x:\r\n    go()\r\nif x:\n    go()\n"
+
+
+def test_new_text_sent_with_crlf_is_not_given_a_second_cr_and_a_match_after_a_cr_is_counted_once(workspace):
+    (workspace / "f.py").write_bytes(b"def f():\r\n    return 1\r\n")
+    (workspace / "g.py").write_bytes(b"a = 1\r\nb = 2\r\n")
+    registry = tools(workspace)
+    assert call(registry, "edit_file", path="f.py", old_text="def f():\n    return 1",
+                new_text="def f():\r\n    return 2") == "Edited f.py: from line 1, 2 lines replaced by 2 lines."
+    assert (workspace / "f.py").read_bytes() == b"def f():\r\n    return 2\r\n"
+    # "\nb = 2" as given matches inside "\r\nb = 2", the form with \r\n: one occurrence, not two
+    assert call(registry, "edit_file", path="g.py", old_text="\nb = 2", new_text="\nb = 3") == (
+        "Edited g.py: from line 1, 2 lines replaced by 2 lines.")  # the end of line 1, and line 2
+    assert (workspace / "g.py").read_bytes() == b"a = 1\r\nb = 3\r\n"
+
+
+def test_two_edits_of_one_file_at_once_take_turns_and_both_land(workspace):
+    (workspace / "config.py").write_text("A = 0\nB = 0\n")
+    registry = tools(workspace, before_write=lambda file: time.sleep(0.05))  # about what a checkpoint save takes
+    results = []
+    workers = [threading.Thread(target=lambda old, new: results.append(
+        call(registry, "edit_file", path="config.py", old_text=old, new_text=new)), args=pair)
+        for pair in (("A = 0", "A = 1"), ("B = 0", "B = 2"))]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join()
+    assert sorted(results) == ["Edited config.py: from line 1, 1 line replaced by 1 line.",
+                               "Edited config.py: from line 2, 1 line replaced by 1 line."]
+    assert (workspace / "config.py").read_text() == "A = 1\nB = 2\n"
 
 
 @pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="root may write a read-only file")

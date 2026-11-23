@@ -2,7 +2,8 @@
 
 A path the model gives is read relative to the workspace, with symbolic links resolved, and one that leads
 out of it is refused. Writes also refuse the PROTECTED paths that a sandboxed command may not write, such
-as .git and shell profiles, because something outside the workspace runs them. An edit replaces one exact
+as .git and shell profiles, because something outside the workspace runs them, and what a PROTECTED link in
+the workspace leads to, which the sandbox's read-only mount over the link covers too. An edit replaces one exact
 string, so the model sends only the lines it changes; text that occurs nowhere, or more than once, is
 refused with the number of matches. A write replaces the file whole or not at all. Every result is bounded:
 a read or a search returns at most `MAX_READ` bytes, below the registry's own limit, and says where to go on.
@@ -13,8 +14,9 @@ import io
 import os
 import re
 import stat
+import threading
 import uuid
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Callable
 
 from agent.tools.registry import Tool, cancel_requested
@@ -27,6 +29,8 @@ MAX_LINE = 2_000  # characters kept of one line, in a read and before a search m
 MAX_MATCHES = 100  # lines one search returns
 MAX_FILE = 1_000_000  # bytes: a larger file is not searched, edited or written
 SKIPPED = {".git", "__pycache__", "node_modules", ".venv"}  # directories a search does not enter
+_turns: dict[Path, threading.Lock] = {}  # one per file, so two edits of it in one process take turns
+_turns_guard = threading.Lock()
 
 
 def read(workspace: Path, path: str, offset: int = 1, limit: int = DEFAULT_LIMIT) -> str:
@@ -125,7 +129,8 @@ def edit(workspace: Path, path: str, old_text: str, new_text: str,
     `old_text` is matched as given and, in a file with \\r\\n line endings, with each \\n as \\r\\n; the two
     forms together must occur exactly once.
     `before_write(file)` is called with the absolute path once every check has passed, just before the file
-    is written; if it raises, the file is left as it was. Raises ValueError when `old_text` occurs nowhere or
+    is written; if it raises, the file is left as it was. Edits and writes of one file by threads of one process
+    take turns, from reading it to writing it. Raises ValueError when `old_text` occurs nowhere or
     more than once, naming the number of matches, or for a file that is not UTF-8 text or over MAX_FILE
     bytes; FileNotFoundError when the file does not exist; PermissionError for a path outside the workspace,
     a PROTECTED one or a file the process may not write.
@@ -137,12 +142,13 @@ def edit(workspace: Path, path: str, old_text: str, new_text: str,
     if old_text == new_text:
         raise ValueError("new_text is the same as old_text, so nothing would change")
     file = _writable(workspace, path)
-    if not file.is_file():
-        raise FileNotFoundError(f"{path} does not exist; create it with write_file")
-    text = _text(file, path)
-    old_text, new_text = _the_one(text, old_text, new_text, path)
-    line = text.count("\n", 0, text.index(old_text)) + 1
-    _write(file, text.replace(old_text, new_text, 1), before_write)
+    with _turn(file):
+        if not file.is_file():
+            raise FileNotFoundError(f"{path} does not exist; create it with write_file")
+        text = _text(file, path)
+        old_text, new_text = _the_one(text, old_text, new_text, path)
+        line = text.count("\n", 0, text.index(old_text)) + 1
+        _write(file, text.replace(old_text, new_text, 1), before_write)
     old, new = max(1, len(old_text.splitlines())), len(new_text.splitlines())
     return f"Edited {path}: from line {line}, {_lines(old)} replaced by {_lines(new)}."
 
@@ -159,8 +165,9 @@ def write(workspace: Path, path: str, content: str, before_write: Callable[[Path
     if len(content.encode("utf-8")) > MAX_FILE:
         raise ValueError(f"content is over {MAX_FILE} bytes")
     file = _writable(workspace, path)
-    existed = file.exists()
-    _write(file, content, before_write)
+    with _turn(file):
+        existed = file.exists()
+        _write(file, content, before_write)
     return f"{'Replaced' if existed else 'Created'} {path}: {_lines(len(content.splitlines()))}."
 
 
@@ -240,14 +247,15 @@ def path_kind(path: Path) -> str | None:
 def check_writable(workspace: Path, file: Path, kind: Callable[[Path], str | None] = path_kind) -> None:
     """Refuse a write to `file`, a path in the resolved `workspace` with no link left in it, before any effect.
 
-    Raises PermissionError for a PROTECTED path or a file the process may not write, such as one with mode
-    0444, and ValueError when something other than a regular file is at `file`, such as a directory or a
+    Raises PermissionError for a PROTECTED path, a path a PROTECTED link in the workspace leads to or under,
+    or a file the process may not write, such as one with mode 0444, and ValueError when something other than
+    a regular file is at `file`, such as a directory or a
     named pipe, or when the nearest part of its parent that exists is not a directory, so that the parent
     could not be created. `kind(path)` answers as `path_kind` does; a restore passes one that also knows what
     its earlier steps will have deleted and created.
     """
     relative = file.relative_to(workspace).as_posix()
-    if protected(relative):
+    if protected(relative) or _behind_protected_link(workspace, file):
         raise PermissionError(f"{relative} is protected: something outside the workspace runs or loads it")
     if kind(file) not in (None, "file"):
         raise ValueError(f"{relative} is not a regular file")
@@ -279,6 +287,18 @@ def replace_file(file: Path, data: bytes) -> None:
         raise
 
 
+def _behind_protected_link(workspace: Path, file: Path) -> bool:
+    """Whether `file` is or is under where a PROTECTED path of `workspace` leads, such as .git -> repo-git."""
+    folded = PurePosixPath(file.as_posix().casefold())
+    return any(folded.is_relative_to(Path(os.path.realpath(workspace / name)).as_posix().casefold())
+               for name in PROTECTED)
+
+
+def _turn(file: Path) -> threading.Lock:
+    with _turns_guard:
+        return _turns.setdefault(file, threading.Lock())
+
+
 def _object(required: list[str], **properties) -> dict:
     return {"type": "object", "properties": properties, "required": required, "additionalProperties": False}
 
@@ -307,18 +327,31 @@ def _the_one(text: str, old_text: str, new_text: str, path: str) -> tuple[str, s
     """`old_text` and `new_text` in the form `text` holds, which must occur exactly once in all.
 
     One form is `old_text` as given. In a file with \\r\\n line endings, the other has each \\n as \\r\\n, since
-    read_file shows lines without their \\r. Both forms are counted together, so a block that the file holds
-    once with \\r\\n and once with \\n occurs twice. Text spanning a \\n line and a \\r\\n line matches neither.
+    read_file shows lines without their \\r, and `new_text` then gets \\r\\n endings too, whichever it was sent
+    with. Both forms are counted together, so a block that the file holds once with \\r\\n and once with \\n
+    occurs twice; a match of the first form that is the end of a match of the second is counted once. Text
+    spanning a \\n line and a \\r\\n line matches neither.
     """
     forms = [(old_text, new_text)]
-    if "\r\n" in text and "\n" in old_text and "\r\n" not in old_text:
-        forms.append((old_text.replace("\n", "\r\n"), new_text.replace("\n", "\r\n")))
-    counts = [text.count(old) for old, _ in forms]
+    crlf = "\r\n" in text and "\n" in old_text and "\r\n" not in old_text
+    if crlf:
+        forms.append((old_text.replace("\n", "\r\n"), new_text.replace("\r\n", "\n").replace("\n", "\r\n")))
+    counts = [_count(text, old_text, crlf and old_text.startswith("\n")), *(text.count(old) for old, _ in forms[1:])]
     if sum(counts) == 0:
         raise ValueError(f"old_text occurs nowhere in {path}; read the file and copy the lines exactly")
     if sum(counts) > 1:
         raise ValueError(f"old_text occurs {sum(counts)} times in {path}; add lines around it so it occurs once")
     return forms[counts.index(1)]
+
+
+def _count(text: str, old: str, after_cr_is_crlf: bool) -> int:
+    """How often `old` occurs in `text` without overlapping, leaving out, with `after_cr_is_crlf`, each match
+    right after a \\r: that \\r and the match's first \\n are a \\r\\n line ending, counted as the other form."""
+    count, start = 0, 0
+    while (at := text.find(old, start)) != -1:
+        count += not (after_cr_is_crlf and text[at - 1:at] == "\r")
+        start = at + len(old)
+    return count
 
 
 def _text(file: Path, path: str) -> str:
