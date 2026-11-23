@@ -160,7 +160,7 @@ export function toolsWalkthroughMarkup() {
       `<button type="button" data-tw-stage="${index}" aria-current="${index === savedStage ? "step" : "false"}"><span>${String(index + 1).padStart(2, "0")}</span>${stage.name}</button>`).join("")}</nav>
     <div class="tw-scene" aria-live="polite"></div>
     <footer class="tw-controls"><button type="button" class="button secondary" data-tw="back">Previous</button>
-      <button type="button" class="button secondary" data-tw="play">Play</button><span data-tw-count></span>
+      <button type="button" class="button secondary" data-tw="play">Play</button>
       <button type="button" class="button primary" data-tw="next">Next ${arrow}</button></footer>
   </section>`;
 }
@@ -188,7 +188,6 @@ export function mountToolsWalkthrough(root) {
       button.setAttribute("aria-current", index === stage ? "step" : "false");
     });
     el.querySelector('[data-tw="back"]').disabled = stage === 0;
-    el.querySelector("[data-tw-count]").textContent = `${stage + 1} / 4`;
     nextButton.innerHTML = stage === 2 ? `Run read_file ${arrow}` : stage === 3 ? `Start again ${arrow}` : `Next ${arrow}`;
     playButton.textContent = playing ? "Pause" : stage === 3 ? "Replay" : "Play";
   }
