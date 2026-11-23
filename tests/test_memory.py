@@ -128,7 +128,7 @@ def test_forget_keeps_the_scope_out_of_the_conversation_and_its_list_to_that_sco
         "Note my diagnosis.", context=ada, session=JSONSession())
     session, talk = JSONSession(), scripted(reply(calls=[("forget", {"id": 1})]), reply("Forgotten."), reply("Sure."))
     agent(memory, talk).run("Forget my diagnosis.", context=ada, session=session)
-    reopened = Memory(path, scope=lambda context: context["user"])  # a new process reads the file and its key
+    reopened = Memory(path, scope=lambda context: context["user"])  # a new process reads the file, and what it forgot
     agent(reopened, talk).run("Thanks.", context=ada, session=session)
     assert "ada@example.com" not in json.dumps(session.get_items())  # the run's context is not stored
     listed = {"role": "user", "content": f"{HEADING}\n[1] Ada's diagnosis is X."}
@@ -136,14 +136,6 @@ def test_forget_keeps_the_scope_out_of_the_conversation_and_its_list_to_that_sco
     other = scripted(reply("Hi Bo."))
     agent(reopened, other).run("Hello.", context=bo, session=session)
     assert not any(HEADING in str(message.get("content")) for message in other.requests[0])
-    items = session.get_items()
-    at = next(i for i, message in enumerate(items) if message["role"] == "tool")
-    def first(*messages):
-        request = Request("Help.", list(messages), ToolRegistry(), "m", {}, Run(messages=[]), context=ada)
-        return reopened.hook().before_request(request).messages[0]
-    assert first(items[at - 1], items[at]) == listed  # the call and its receipt
-    edited = {**items[at], "content": items[at]["content"].replace("X.", "Y.")}
-    assert first(items[at - 1], edited) == items[at - 1]  # the receipt covers the text too: nothing is listed
 
 
 def test_a_scope_keeps_each_persons_facts_apart():
@@ -174,7 +166,7 @@ def test_what_the_model_cannot_save_comes_back_as_feedback(calls, error):
 
 @pytest.mark.parametrize("content", ["not json", '{"version": 2, "scopes": {}}',
                                      '{"version": 1, "scopes": {"default": [{"id": "1", "text": "x"}]}}',
-                                     '{"version": 1, "scopes": {}, "key": 5}'])
+                                     '{"version": 1, "scopes": {}, "forgotten": {"default": ["1"]}}'])
 def test_an_unreadable_memory_file_stops_startup(tmp_path, content):
     path = tmp_path / "memory.json"
     path.write_text(content)
