@@ -14,10 +14,22 @@
   font-weight: 400 700;
   font-display: optional;
 }
-/* Arial, scaled to Lab Sans's width and line box, so a page that falls back keeps the same line breaks. */
+/* Arial, scaled to Lab Sans's width and line box, so a page that falls back keeps the same line breaks. With synthesis
+   off, a family serves only the weights it has faces for, so the bold face is what keeps 600 heavier than 400 when
+   the page falls back. It takes the same scale and line box as the regular face, so the two weights sit on one line. */
 @font-face {
   font-family: "Lab Sans Fallback";
   src: local("Arial"), local("Helvetica Neue"), local("Liberation Sans");
+  font-weight: 400;
+  size-adjust: 88%;
+  ascent-override: 113%;
+  descent-override: 37%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Lab Sans Fallback";
+  src: local("Arial Bold"), local("Helvetica Neue Bold"), local("Liberation Sans Bold");
+  font-weight: 600 700;
   size-adjust: 88%;
   ascent-override: 113%;
   descent-override: 37%;
