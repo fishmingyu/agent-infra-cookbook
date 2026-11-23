@@ -186,8 +186,9 @@ scale: the workbenches' smallest text is `--text-xs`, and an answer is set in th
 
 ## Layout
 
-A fixed header and sidebar, then one column. The header holds the name, search and the theme switch, and no tabs:
-the book is the course. Running text stops at `--measure` (66ch, about 75 characters). On a lesson page a sentence stands over a figure and runs the figure's width: cut short at the measure,
+A fixed header and sidebar, then one column. The header holds the name, search and the theme switch, and on a
+lesson's page where the lesson is and, where it has room, the facts about it (see "A lesson's heading"). It holds no
+tabs: the book is the course. Running text stops at `--measure` (66ch, about 75 characters). On a lesson page a sentence stands over a figure and runs the figure's width: cut short at the measure,
 its second line reads as an indent. Figures and code may use the full width. Nothing that a reader moves between should change the box it sits in.
 
 The **Talk to an LLM** introduction is the first item in the course directory,
@@ -329,9 +330,14 @@ in the configuration column. Status uses text as well as semantic colour.
 - **A lesson's heading:** one line. Where the lesson is in the course (the path, the stage, the lesson's number)
   stands in the top bar, `sm`, starting at the left edge of the page's column, and stays in view as the page
   scrolls. After it, past a short `line-strong` line, stand the facts about the lesson, as quiet as the crumbs:
-  that it is optional, when it is, its minutes, and that it is done. The lessons before it are not listed: the
-  course is read in order. Under the bar the title and its line stand alone, with the lesson's part at the line's
-  end as a link to the home map. A `line` hairline under the heading, as wide as the section under it, parts the
+  that it is optional, when it is, its minutes, and that it is done. Its completion has its room from the start,
+  unseen until the lesson is done, so finishing a lesson moves nothing. Where the bar is short, the stage's name
+  gives way, ending in an ellipsis with the whole name on hover; the path and the lesson's number keep their width.
+  Where the bar cannot hold the facts beside the breadcrumb (1340px and narrower), they stand on a line of their own
+  under the title, `xs`. A phone's bar holds the lesson's number alone, and a small phone's (420px and narrower)
+  shows the mark without the name. The lessons before it are not listed: the course is read in order. Under the bar
+  the title and its line stand alone, or over the facts, with the lesson's part at the line's end as a link to the
+  home map. A `line` hairline under the heading, as wide as the section under it, parts the
   heading from the lesson, as a line parts one section from the next; what the lesson opens with stands 24 under
   it. No fill and no frame holds the facts: either adds weight, and they are the least of what the page says.
 - **The time axis:** where time is the subject, as in Updates & expiry, the axis is real time and the reader moves

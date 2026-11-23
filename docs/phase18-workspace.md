@@ -56,7 +56,9 @@ path or a link that points out are all refused with a `PermissionError` the
 model can read. The writing tools also refuse the paths a sandboxed command may
 not write: `.git`, shell profiles and agent configuration, the `PROTECTED` list
 of [sandbox.py](../agent/tools/shell/sandbox.py). Something outside the
-workspace runs those files, so writing one would reach past it. The names are
+workspace runs those files, so writing one would reach past it. Where a
+`PROTECTED` path is a link, such as `.git -> repo-git`, what it leads to is
+refused too, as the sandbox's read-only mount over the link covers it. The names are
 compared ignoring case on every system, because macOS and Windows file systems
 ignore it: `.GIT/config` is `.git/config` there. Nothing opens what is not a
 regular file, such as a named pipe, which would make a read or a write wait
@@ -217,6 +219,11 @@ systems is claimed for it.
 - One process owns a checkpoint store, and any number of its threads and of
   `Checkpoints` objects on that store may use it: `mark`, `save`, `restore` and
   `history` take turns on one lock per store. Nothing keeps a second process out.
+  Edits and writes of one file take turns in the same way, from the read to the
+  rename; another process, or a command, can still change the file in between.
+- The file tools do not read a sandbox `Policy`. A path hidden from commands
+  with `deny_read` can still be read and searched with `read_file` and
+  `search_files`, so keep such a file out of the workspace the tools are given.
 - Python's `re` has no time limit. A pattern with nested repetition can run
   long; lines are cut to 2,000 characters before matching, which bounds that but
   does not remove it. The search checks for a cancelled run between files.
