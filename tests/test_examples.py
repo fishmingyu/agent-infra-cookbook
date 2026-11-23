@@ -296,13 +296,13 @@ def test_output_example_sends_back_answers_until_one_matches(monkeypatch, capsys
     assert "model turns: 3" in out
 
 
-def test_memory_example_shows_a_saved_fact_in_the_next_conversation_until_it_is_forgotten(monkeypatch, capsys):
+def test_memory_example_lists_a_saved_fact_in_the_next_conversation_until_it_is_forgotten(monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["examples.14_memory"])
     runpy.run_module("examples.14_memory", run_name="__main__")
     saved, used, forgotten, after = capsys.readouterr().out.split("you: ")[1:]
-    assert saved.index("approve remember? yes") < saved.index("[1] The user prefers answers in one sentence.")
-    assert used.count("[1] The user prefers answers in one sentence.") == 1  # a new session, and the fact is there
-    assert forgotten.count("[1]") == 1  # listed until forget ran, then gone from the next request
+    assert "approve remember? yes" in saved and "listed:" not in saved  # saved now, listed from the next one
+    assert used.count("listed: '[1] The user prefers answers in one sentence.'") == 1  # a new session lists it
+    assert forgotten.count("[1]") == 2  # the list read as this conversation started stays until it ends
     assert "[1]" not in after.split("file:")[0]
     assert '"default": []' in after and '"next_id": 2' in after  # the id is not given out again
 
@@ -329,14 +329,17 @@ def test_durable_example_restarts_real_workers_and_keeps_admission_and_effects_d
 
 
 @pytest.mark.parametrize('module, expected', [
-    ('17_skills', 'initial: find_tools, read_skill\ndiscovered: search_events\ndelete offered: False\nanswer: Found the review.\n'),
+    ('17_skills', 'offered: find_tools, read_skill, call_tool\nsame list in every request: True\n'
+                  'found and called: ["review at 10:00"]\ndelete offered: False\nanswer: Found the review.\n'),
     ('18_planning', 'verification history: failed, verified, verified\nrevisions: 1\nanswer: Both steps verified.\n'),
     ('19_retrieval', 'retrieved keys: project\nsource: README\nafter deletion: 0\n'),
-    ('20_programmatic', 'model requests: 2\nintermediate leaked: False\nanswer: Approved total: 12.\n'),
+    ('20_programmatic', 'model requests: 2\nprogram result: {"result": 1005, "calls": 4}\nintermediate leaked: False\n'
+                        'answer: Approved total: $1,005.\n'),
     ('21_approvals', 'paused: pending decision; attempts=0\nanswer: Recorded order #41.\n'),
     ('22_coordination', 'canonical: source A\ntask states: completed, running\nisolated drafts: True\nmail sender: bo\n'),
     ('23_capabilities', 'files: drafts/summary.txt\ncapability decisions: True, False, True\nprovenance labeled: True\n'),
-    ('24_trajectory', 'answer: Saved.\noutcome: failed\nenvironment: False\ntrace preparations: 1\nsource: fixture save_fixture\n'),
+    ('24_trajectory', 'write: {"error": {"type": "OSError", "message": "read-only file system"}}\nanswer: Saved.\n'
+     'outcome: failed\nenvironment: False\ntrace preparations: 2\nsource: fixture save_fixture\n'),
 ])
 def test_advanced_examples_execute_real_contracts_offline(monkeypatch, capsys, module, expected):
     monkeypatch.setattr('sys.argv', [f'examples.{module}'])
@@ -347,10 +350,9 @@ def test_advanced_examples_execute_real_contracts_offline(monkeypatch, capsys, m
 def test_mcp_discovery_example_defers_a_large_catalog_and_executes_the_selected_handler(capsys):
     runpy.run_module('examples.25_mcp_discovery', run_name='__main__')
     assert capsys.readouterr().out == (
-        'MCP catalog: 100\nSchemas per request: [2, 3, 3]\n'
-        'First request: find_tools, mcp__example__word_count\nRare schema loaded: True\n'
-        'Backend reply: DONE\nAnswer: DONE\n'
-        'Cache hits: not measured; this adapter changes the request tools array.\n')
+        'MCP catalog: 100\nSchemas per request: [3, 3, 3]\n'
+        'First request: find_tools, mcp__example__word_count, call_tool\nRare schema offered: False\n'
+        'Backend reply: DONE\nAnswer: DONE\nSame tools in every request: True\n')
 
 
 def test_decision_example_normalizes_native_responses_and_abstains_before_the_specialist(capsys):
@@ -489,8 +491,8 @@ def test_request_pipeline_routes_discovers_and_restores_the_owned_state(capsys):
     from importlib import import_module
     import_module('examples.48_request_pipeline').main()
     assert capsys.readouterr().out == (
-        'models: small, large\noffered first: find_tools, read_skill\n'
-        'offered next: read_calendar, find_tools, read_skill\ndispatched trace records: 2\n'
+        'models: small, large\noffered: find_tools, call_tool, read_skill\n'
+        'same list after the search: True\ndispatched trace records: 2\n'
         'restored tools: read_calendar\nconfiguration reaches provider: False\nanswer: Monday at ten\n')
 
 
@@ -513,7 +515,7 @@ def test_documents_example_answers_from_the_best_passage_and_names_it(monkeypatc
         not Bubblewrap().available(), reason="bubblewrap with user namespaces is not available")),
     pytest.param(Seatbelt, id="seatbelt", marks=pytest.mark.skipif(
         not Seatbelt().available(), reason="Seatbelt needs macOS"))])
-def test_workspace_example_in_a_sandbox_hides_the_store_and_runs_the_tests(monkeypatch, capsys, backend):
+def test_workspace_example_runs_its_tests_in_a_sandbox(monkeypatch, capsys, backend):
     monkeypatch.setattr("sys.argv", ["examples.50_workspace", "--sandbox", backend.name])
     runpy.run_module("examples.50_workspace", run_name="__main__")
     out = capsys.readouterr().out

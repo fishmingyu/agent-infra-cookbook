@@ -2,7 +2,7 @@
 export const expandedDefaults = {
   skills: { discovered: false, permitted: true, body: false, catalogSize: 100 },
   planning: { sourceValid: false, verify: true, revision: false, revisionBudget: 2 },
-  program: { mode: "program", members: 4, allowed: true, callBudget: 10 },
+  program: { mode: "program", members: 3, allowed: true, callBudget: 10 },
   approvals: { decision: "pending", restarted: true, changed: false },
   coordination: { stale: true, isolated: true, merge: false, ack: false },
   capabilities: { principal: "ada", target: "private", injection: true, guard: true },

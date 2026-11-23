@@ -279,3 +279,15 @@ def test_multipart_checked_tool_result_can_be_reused_after_restart(tmp_path):
         assert session.resume(agent).content == 'done'
         assert session.get_items()[2]['content'] == raw
         assert effects == [True]
+
+
+@pytest.mark.parametrize('name', ['lookup', 'call_tool'])
+def test_another_call_with_a_recorded_id_is_refused_whatever_the_recorded_arguments_hold(tmp_path, name):
+    with DurableSession(tmp_path / 'db.sqlite') as session:
+        session.submit('one', 'Go')
+        recorded = {'id': 'c', 'type': 'function', 'function': {'name': name, 'arguments': '[1]'}}
+        session.begin({'role': 'assistant', 'content': None, 'tool_calls': [recorded]}, [])
+        other = {'id': 'c', 'type': 'function', 'function': {'name': 'other', 'arguments': '{}'}}
+        for method in (session.claim, session.saved, session.approve):
+            with pytest.raises(ValueError, match='does not match its durable intent'):
+                method(other)

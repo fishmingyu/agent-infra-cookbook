@@ -182,6 +182,8 @@ class ModelControlCheckpoint:
                 'owner': self.owner.id, 'target': self.owner.target, 'policy': self.owner.policy}
 
     def load(self, history, *, validate_background=None):
+        """The saved control point to resume from, or None for a fresh input; `summary_step` says whether a
+        model step already fixed the body of the pending summary's next request."""
         store, owner = self.store, self.owner
         owner.check()
         if not store.enabled:
@@ -283,6 +285,11 @@ class ModelControlCheckpoint:
                 if counters.get(key) != rewind['ordinal']:
                     raise ValueError('runtime model occurrence does not match its saved step')
                 counters[key] -= 1
+            # The pending summary's next request goes to the ordinal after its cursor; a step admitted there
+            # fixed its body. A summary saved before its step was admitted has none.
+            summary_step = summary is not None and any(
+                step['purpose'] == 'summary' and step['history'] == summary['items']
+                and step['ordinal'] == counters.get(('summary', step['point']), 0) + 1 for step in steps)
             restored = [[*key, n] for key, n in sorted(counters.items())]
             if summary is None and not tool_pending and generation is None and selected['state']['turn_open']:
                 added = history[len(selected['history']):]
@@ -295,7 +302,7 @@ class ModelControlCheckpoint:
             db.execute('UPDATE model_control_inputs SET epoch=? WHERE owner=?', (owner.epoch, owner.id))
         owner.restore(restored)
         return {'state': selected['state'], 'pending_generation': generation, 'sequence': selected['sequence'],
-                'pending_tool': tool_pending}
+                'pending_tool': tool_pending, 'summary_step': summary_step}
 
     def save(self, history, state):
         """Commit an internal control transition after its history publication or before model I/O."""

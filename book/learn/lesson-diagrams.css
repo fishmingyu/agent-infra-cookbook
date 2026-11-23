@@ -114,6 +114,7 @@
 .schedule-group .diagram-lane > .diagram-name { padding-left: 14px; font-weight: 400; }
 .schedule-bar {
   --bar-fill: var(--accent-pale);
+  --bar-active: color-mix(in srgb, var(--bar-ink) 22%, var(--surface));
   --bar-ink: var(--accent);
   min-height: 42px;
   margin-inline: 2px;
@@ -122,7 +123,9 @@
   padding: 3px 5px 5px;
   isolation: isolate;
 }
-/* A bar is its fill and its name. The part the clock has reached stands in a deeper fill while it runs. */
+/* A bar is its fill and its name. The part the clock has reached stands in a deeper fill while it runs. A bar in a
+   part's pale fill runs in that part's fill in use, which the theme sets: on the dark surface the pale fill already
+   holds a fifth of the colour, so a share mixed here would be lost against it. */
 .schedule-elapsed {
   position: absolute;
   z-index: -1;
@@ -132,7 +135,7 @@
   transform-origin: left center;
   transform: scaleX(var(--elapsed));
 }
-.schedule-bar[data-tone="active"] .schedule-elapsed { background: color-mix(in srgb, var(--bar-ink) 22%, var(--surface)); }
+.schedule-bar[data-tone="active"] .schedule-elapsed { background: var(--bar-active); }
 .schedule-bar .diagram-name { font-size: var(--text-xs); white-space: nowrap; }
 .schedule-bar .diagram-status { min-height: 14px; }
 .schedule-bar .diagram-status > span { white-space: nowrap; }
@@ -141,14 +144,17 @@
 [data-lesson-diagram="async"] .schedule-group .schedule-bar,
 [data-lesson-diagram="subagents"] .schedule-bar:is([data-cell$="-a"], [data-cell$="-b"]) {
   --bar-fill: var(--fig-tool-pale);
+  --bar-active: var(--fig-tool-active);
   --bar-ink: var(--fig-tool);
 }
-[data-lesson-diagram="async"] .schedule-group .schedule-bar[data-tone="active"] { --status-ink: var(--fig-tool); }
+[data-lesson-diagram="async"] .schedule-group .schedule-bar[data-tone="active"] {
+  --status-ink: var(--fig-tool-on-active);
+}
 [data-lesson-diagram="subagents"] .schedule-bar:is([data-cell$="-a"], [data-cell$="-b"])[data-tone="active"] {
-  --status-ink: var(--fig-tool);
+  --status-ink: var(--fig-tool-on-active);
 }
 [data-lesson-diagram="subagents"] .schedule-bar:is([data-cell$="-a"], [data-cell$="-b"])
-  .diagram-previous-status[data-tone="active"] { color: var(--fig-tool); }
+  .diagram-previous-status[data-tone="active"] { color: var(--fig-tool-on-active); }
 [data-lesson-diagram="async"] .diagram-lane { min-height: 45px; }
 [data-lesson-diagram="async"] .diagram-lane-bars { min-height: 44px; }
 [data-lesson-diagram="async"] .schedule-queue {
@@ -251,80 +257,70 @@
 .plan-comparison { min-height: 136px; padding: 16px 20px; background: var(--sunken); }
 .plan-comparison .diagram-detail { color: var(--status-ink); font-size: var(--text-lg); }
 
-/* The program has one local boundary. Context receives what crosses it. */
-.program-head, .program-route {
+/* Programmatic Tools: two ways to one total, each a Tools box over a Context box, the boxes level across the two.
+   Hidden rows keep their room, so nothing moves while rows appear. The first way plays alone at the centre; then it
+   moves left and the second appears. */
+.diagram-program {
   display: grid;
-  grid-template-columns: 128px minmax(0, 1.55fr) minmax(0, 1fr);
-  gap: 20px;
-  align-items: center;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto auto auto;
+  gap: 8px 20px;
 }
-.program-head { padding-bottom: 8px; }
-.program-route { min-height: 110px; padding-block: 12px; border-top: 1px solid var(--line); }
-.program-tools { display: grid; align-items: center; gap: 10px; min-height: 78px; }
-.program-calls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.program-calls .diagram-datum + .diagram-datum { border-left: 1px solid var(--line); padding-left: 10px; }
-.program-local {
-  padding: 9px 12px;
-  background: var(--fig-tool-pale);
-  gap: 7px;
+.program-way { display: grid; grid-row: 1 / span 3; grid-template-rows: subgrid; row-gap: 12px; }
+.program-way h3 { align-self: end; }
+.diagram-scene[data-stage="0"] .program-way[data-way="l"] { transform: translateX(calc(50% + 10px)); }
+.diagram-scene[data-stage="0"] .program-way[data-way="r"] { opacity: 0; visibility: hidden; }
+.diagram-scene[data-settled="false"] .program-way {
+  transition: transform 800ms cubic-bezier(0.3, 0.7, 0.2, 1), opacity 600ms 250ms, visibility 0s;
 }
-.program-ledger { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
-.program-ledger-label { color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--sans); }
-.program-operand { min-height: 37px; gap: 1px; }
-.program-operand .diagram-name { color: var(--muted); font-size: var(--text-xs); }
-.program-operand .diagram-status > span { color: var(--ink); font: 400 var(--text-sm) / 1.25 var(--mono); }
-.program-accumulator {
+.program-part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 3px;
+  padding: 7px 10px 9px;
+  border: 1px solid;
+  border-radius: 8px;
+}
+.program-tools { border-color: var(--fig-tool-line); background: var(--fig-tool-pale); }
+.program-context { border-color: var(--fig-store-line); background: var(--fig-store-pale); }
+.program-part .diagram-name { min-height: 24px; }
+.program-part-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* "Nothing called yet" holds the first item's place until a call arrives. */
+.program-empty, .program-tools > .program-call:first-of-type { grid-area: 2 / 1; }
+.program-empty { align-self: start; padding: 4px 2px; color: var(--muted); font-size: var(--text-xs); }
+.program-tools:has(.program-call[aria-hidden="false"]) .program-empty { visibility: hidden; }
+.program-row, .program-call {
   display: flex;
   align-items: baseline;
-  flex-wrap: wrap;
-  min-height: 36px;
-  gap: 3px 8px;
-  border-top: 1px solid var(--fig-tool-line);
-  padding-top: 5px;
+  gap: 10px;
+  min-height: 26px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: var(--surface);
 }
-.program-accumulator .diagram-detail {
-  position: relative;
-  color: var(--ink);
-  font: 600 var(--text-body) / 1.3 var(--mono);
-  font-variant-numeric: tabular-nums;
+:is(.program-row, .program-call)[aria-hidden="true"] { visibility: hidden; }
+.program-row .player-chip { flex: 0 0 76px; text-align: center; }
+.program-text { min-width: 0; font: 400 var(--text-xs) / 1.45 var(--mono); overflow-wrap: anywhere; }
+.program-row.is-prose .program-text { font: 400 var(--text-sm) / 1.4 var(--sans); }
+.program-call .diagram-detail { margin-left: auto; color: var(--muted); font: 400 var(--text-xs) / 1.45 var(--mono); }
+.program-call.is-program { flex-wrap: wrap; row-gap: 5px; padding-block: 5px 7px; }
+.program-source {
+  flex: 1 0 100%;
+  margin: 0;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: var(--sunken);
+  font: 400 var(--text-xs) / 1.38 var(--mono);
+  white-space: pre;
 }
-.program-counter {
-  position: absolute;
-  inset: 0 auto auto 0;
-  background: var(--fig-tool-pale);
-  min-width: 100%;
-  white-space: nowrap;
-  font: inherit;
-  color: var(--ink);
-}
-.program-context {
-  display: grid;
-  align-content: center;
-  padding-left: 14px;
-  border-left: 1px solid var(--line-strong);
-}
-.program-return > * { grid-area: 1 / 1; }
-.program-await { align-self: center; visibility: hidden; color: var(--muted); font-size: var(--text-sm); }
-.program-route:has(.program-accumulator:not([data-tone="idle"])) .program-return:has([data-tone="idle"]) .program-await {
-  visibility: visible;
-}
-.context-entry {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 7px;
-  min-height: 29px;
-  padding-block: 3px;
-  border-bottom: 1px solid var(--line);
-}
-.context-entry .diagram-name { font-size: var(--text-xs); }
-.program-total { min-height: 75px; }
-.program-total .diagram-detail {
-  display: block;
-  min-height: 32px;
-  color: var(--ink);
-  font: 600 var(--text-xl) / 1.2 var(--mono);
-}
+.diagram-program .program-source code { display: inline; font: inherit; white-space: inherit; }
+.program-inner { color: var(--muted); font-size: var(--text-xs); }
+.program-inner span { color: var(--ink); font-family: var(--mono); }
+.program-count .diagram-detail { color: var(--muted); font-size: var(--text-xs); }
+.program-count[data-tone="active"] .diagram-detail { color: var(--accent-ink); font-weight: 600; }
+.program-count .diagram-status { display: none; }
+:is(.program-row, .program-call) .diagram-status { display: none; }
 
 .diagram-paths, .diagram-motions {
   position: absolute;
@@ -376,3 +372,5 @@
 @media (prefers-reduced-motion: reduce) {
   .lesson-diagram :is(.diagram-status > span, [data-link]) { transition: none; }
 }
+/* What travels in Programmatic Tools is a call or its data, set as code is. */
+.diagram-scene:has(.diagram-program) .diagram-transfer { font: 400 var(--text-xs) / 1.4 var(--mono); }

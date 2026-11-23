@@ -17,7 +17,8 @@ test("lessons 17–23, 28 and 29 provide static reading material and render the 
     ["17", "18", "19", "20", "21", "22", "23", "28", "29"]);
   for (const lesson of readings) {
     const markup = lessonResourcesMarkup(lesson);
-    assert.match(markup, /<table|<dl>|class="resource-specimen"/);
+    // A lesson whose figure says it all has nothing static beside it.
+    if (lesson.resources.some(block => block.kind !== "diagram")) assert.match(markup, /<table|<dl>|class="resource-specimen"/);
     assert.match(lesson.summary, /\*\*.+\*\*/);
     assert.match(lesson.takeaway, /\*\*.+\*\*/);
     assert.ok(lesson.concepts.every(item => /\*\*.+\*\*/.test(item.text)));
@@ -32,8 +33,9 @@ test("lessons 17–23, 28 and 29 provide static reading material and render the 
   assert.match(score, /<tfoot>[\s\S]*2 passed<\/strong> out of <strong>3 scored/);
   assert.doesNotMatch(score, /data-tw|data-player/);
   const program = lessonResourcesMarkup(readings.find(lesson => lesson.id === "program"));
-  assert.match(program, /<pre><code>[\s\S]*members\(\)/);
-  assert.match(program, /class="syntax-key">&quot;calls&quot;/);
+  // The program is shown once, in the figure that runs it.
+  assert.match(program, /<pre class="program-source"><code>[\s\S]*members\(\)/);
+  assert.doesNotMatch(program, /class="resource-specimen"/);
 });
 
 test("each animated mechanism uses the shared timeline, module marks and a focused caption", () => {
@@ -96,11 +98,22 @@ test("a plan waits for the second check", () => {
   assert.equal(lessonDiagramState("planning", 4).cells.compare.status, "Ready");
 });
 
-test("the individual calls feed Context before the model calculates its total", () => {
-  const records = lessonDiagramState("program", 2).cells;
-  assert.equal(records.expenses.status, "$310 · $275 · $420 · $235");
-  assert.equal(records.sum.detail, "");
-  assert.equal(records.result.detail, "");
-  assert.equal(lessonDiagramState("program", 3).cells.sum.detail, "$1,240");
-  assert.equal(finalFrame("program").result.detail, "$1,240 · 5 calls");
+test("one call at a time puts every call and result in Context; one program puts only its result there", () => {
+  const shown = (position, side) => Object.entries(lessonDiagramState("program", position).cells)
+    .filter(([id, cell]) => id.startsWith(side) && cell.tone !== "idle" && !id.endsWith("requests")).map(([id]) => id);
+  // Each call: the assistant's row first, then Tools runs it and its result enters Context.
+  assert.deepEqual(shown(1, "l-"), ["l-user", "l-ask-1"]);
+  assert.deepEqual(shown(2, "l-"), ["l-user", "l-ask-1", "l-run-1", "l-got-1"]);
+  const calls = lessonDiagramState("program", 2);
+  assert.equal(calls.sequence, true);
+  assert.deepEqual(calls.transfers.map(move => [move.from, move.to]), [["l-ask-1", "l-run-1"], ["l-run-1", "l-got-1"]]);
+  const left = lessonDiagramState("program", 9);
+  assert.equal(left.cells["l-requests"].detail, "5 model requests");
+  assert.deepEqual(shown(9, "r-"), []);
+  const end = finalFrame("program");
+  assert.equal(end["r-requests"].detail, "2 model requests");
+  assert.equal(lessonDiagrams.program.cells.find(cell => cell.id === "r-got").title, "$1,005 · 4 calls");
+  assert.equal(lessonDiagrams.program.cells.find(cell => cell.id === "l-sum").title, "$310 + $275 + $420 = $1,005");
+  // The second way moves into place before its first row appears.
+  assert.equal(lessonDiagramState("program", 10).hold > 0, true);
 });

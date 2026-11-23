@@ -928,8 +928,10 @@ def test_mcp_servers_offer_their_tools_and_each_call_asks(tmp_path, monkeypatch,
     server = Path(__file__).resolve().parent.parent / "examples" / "mcp_server.py"
     config = tmp_path / "mcp.json"
     config.write_text(json.dumps({"mcpServers": {"example": {"command": sys.executable, "args": [str(server)]}}}))
+    count = {"text": "one two three"}
     replies = iter([*([calling('find_tools', {'query': 'word count'})] if search else []),
-                    calling("mcp__example__word_count", {"text": "one two three"}),
+                    calling("call_tool", {"name": "mcp__example__word_count", "arguments": count}) if search
+                    else calling("mcp__example__word_count", count),
                     '{"choices":[{"message":{"role":"assistant","content":"Three."},"finish_reason":"stop"}]}'])
     offered = []
     def chat(**kwargs):
@@ -940,11 +942,11 @@ def test_mcp_servers_offer_their_tools_and_each_call_asks(tmp_path, monkeypatch,
     assert main(["--mcp", str(config), *([] if search else ['--no-mcp-tool-search'])]) == 0
     out = capsys.readouterr().out
     assert "MCP server example: 2 tools, 1 resource, 1 prompt; each tool call needs approval" in out
-    number = 2 if search else 1
-    assert f"Approve tool {number}? [y/N] " in out and f"[tool {number}] mcp__example__word_count -> 3" in out
-    assert ('mcp__example__word_count' in offered[0]) is not search
-    assert 'mcp__example__word_count' in offered[-1]
-    assert ('mcp__example__shout' in offered[-1]) is not search
+    number, called = (2, "call_tool") if search else (1, "mcp__example__word_count")
+    assert f"Approve tool {number}? [y/N] " in out and f"[tool {number}] {called} -> 3" in out
+    # With tool search the list stays the same in every request: the found tool is called through call_tool.
+    assert all(('mcp__example__word_count' in names) is not search for names in offered)
+    assert all(('mcp__example__shout' in names) is not search for names in offered)
 
 
 def test_a_subagents_call_that_needs_approval_is_asked_here_while_the_agent_waits(tmp_path, monkeypatch, capsys):
@@ -986,7 +988,7 @@ def test_memory_flag_keeps_facts_between_starts(tmp_path, monkeypatch, capsys):
     assert f"Memory {memory}: 0 saved; each save needs approval" in out and "Approve tool 1? [y/N] " in out
     seen = []
     def answer(messages, **kwargs):
-        seen.append(messages[0]["content"])
+        seen.append([message for message in messages if message["role"] != "system"][0]["content"])  # the list
         return '{"choices":[{"message":{"role":"assistant","content":"Hi Ada."},"finish_reason":"stop"}]}'
     monkeypatch.setattr("agent.model.client.chat_stream", streamed(answer))
     monkeypatch.setattr("sys.stdin", StringIO("Who am I?\n/exit\n"))

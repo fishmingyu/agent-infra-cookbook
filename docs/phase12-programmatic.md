@@ -4,7 +4,7 @@ Move explicit orchestration and data reduction into bounded code while retaining
 
 ## The question
 
-Read four members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables.
+Read three members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables.
 
 ## Run it offline
 

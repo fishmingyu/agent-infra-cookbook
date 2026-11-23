@@ -3,6 +3,7 @@
 FAKE_LOG      append every message received, as a JSON line
 FAKE_PAGE     list the tools in pages of this size
 FAKE_VERSION  the protocol version to answer initialize with
+FAKE_INFO     the serverInfo to answer initialize with, as JSON
 FAKE_SILENT   never answer initialize
 FAKE_PLAIN    offer tools only, no resources or prompts
 FAKE_STARTS   count each start in this file; the second exits right after answering initialize
@@ -168,7 +169,8 @@ def handle(message: dict) -> None:
         if not os.environ.get("FAKE_PLAIN"):
             capabilities |= {"resources": {}, "prompts": {}}
         result(id, {"protocolVersion": os.environ.get("FAKE_VERSION", message["params"]["protocolVersion"]),
-                    "capabilities": capabilities, "serverInfo": {"name": "fake", "version": "1"}})
+                    "capabilities": capabilities,
+                    "serverInfo": json.loads(os.environ.get("FAKE_INFO", '{"name": "fake", "version": "1"}'))})
         if STARTS == 2:  # a restart that fails after its handshake
             time.sleep(0.2)
             os._exit(4)

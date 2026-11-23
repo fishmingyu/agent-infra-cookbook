@@ -11,10 +11,11 @@ it does not require an eager model prompt.
 | Inventory | What it contains | Owner |
 | --- | --- | --- |
 | Host catalog | Full schemas and handlers discovered or configured locally | Application and MCP client |
-| Selected definitions | Resident tools plus relevant tools found for this conversation | Function-calling adapter |
+| Offered definitions | Resident tools, `find_tools` and `call_tool`, the same in every request | Function-calling adapter |
+| Found definitions | Tools a search found in this conversation, carried in its results | Conversation history |
 | Executable authority | Current tool availability, argument guards and approval | Runtime and world-facing handlers |
 
-Searching selects a definition; it never grants permission. Keep discovery refresh
+Searching returns a definition; it never grants permission. Keep discovery refresh
 before policy narrowing and loading selection. A changed MCP list refreshes the
 host catalog; it does not require loading the entire server into model context.
 
@@ -29,6 +30,8 @@ uv run python -m agent --mcp .mcp.json --no-mcp-tool-search
 uv run python -m examples.25_mcp_discovery
 ```
 
+Each MCP server is a group: the first request lists the servers whose tools can
+be searched, with the server's title when it gives one, and none of their tools.
 `--mcp-always NAME` is repeatable and uses qualified registry names. It requires
 MCP tool search; a misspelled or unregistered name stops startup. Untrusted tools
 and resource reads retain their approval policy. Resources use the existing
@@ -50,14 +53,26 @@ agent = Agent(
 `Catalog` lives in [the extension layer](../../agent/ext/skills.py), with no
 MCP protocol dependency. Its callable source reads current cached registrations;
 the preceding refresh hook handles external discovery. `always` keeps chosen
-candidates resident, subject to current policy. `search_tool()` registers only
+candidates resident, subject to current policy. `groups` names the groups of the
+other candidates, one line each, in the system prompt, so the model knows what it
+can search for; the tools themselves are not offered, and a search returns their definitions. `search_tool()` registers only
 `find_tools`; `tools()` additionally registers candidates and the Skill reader.
 
-A successful, correlated search receipt selects names for the next request.
+A successful, correlated search receipt makes the names it returned callable
+through `call_tool`, and carries their definitions in the conversation. The tool
+list itself never changes, so a search leaves the start of every later request as
+it was. The loop resolves a `call_tool` call to a call of the found tool with the
+same id, so the run's `before_tool` hooks, approval, `after_tool` hooks and audit
+see that tool, as for a direct call; the conversation keeps the model's call. A
+found tool whose definition has changed since the search must be found again. A search finds only the
+candidates the request's registry still holds: a tool a policy removed is neither found nor called.
+`Catalog(..., search=lambda context: ...)` turns searching off for some runs, such as one user's: those
+runs get every tool policy left in the list itself, as a small set is best offered, and nothing to search.
+
 Activation comes from this conversation's receipts, including a resumed session;
 no activated set is shared across users or agents. Compaction that removes the
 receipt requires rediscovery. A stale or removed tool cannot execute through a
-registry that no longer offers it. Failed search calls select nothing.
+registry that no longer holds it. Failed search calls select nothing.
 
 With request hooks, automatic context control initially counts definitions after
 selection, avoiding a summary request caused only by the full host catalog.
@@ -66,10 +81,11 @@ reserves the configured registry because it has no model request to filter.
 If compaction changes discovery receipts, the rebuilt request is checked again
 and its actual selected schemas become the next estimate's baseline.
 
-The offline example connects to 100 local demonstration MCP tools. Its first
-request has two schemas: `find_tools` and resident `word_count`. Finding one
-rare tool increases that to three; the real handler returns `DONE`. This is
-request-content evidence using scripted replies, not a model-quality benchmark.
+The offline example connects to 100 local demonstration MCP tools. Every request
+has the same three schemas: `find_tools`, resident `word_count` and `call_tool`.
+Finding one rare tool adds its definition to the conversation, and `call_tool`
+runs it; the real handler returns `DONE`. This is request-content evidence using
+scripted replies, not a model-quality benchmark.
 
 ## Anthropic's native API is a different adapter
 
@@ -96,9 +112,11 @@ send these fields to its Chat Completions endpoint.
 
 Anthropic explicitly documents [cache preservation](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-use-with-prompt-caching):
 searched definitions expand inline at `tool_reference` positions in conversation
-history, preserving the earlier tool prefix. This cookbook instead changes the
-request's `tools` array after discovery. Reducing its selected schema count does
-not establish equivalent prefix-cache behavior; no cache hits are measured here.
+history, preserving the earlier tool prefix. This cookbook reaches the same
+effect without native support: the `tools` array never changes, a found
+definition arrives in the search result, and the model calls it through
+`call_tool`. Whether a provider then reuses its cache is the provider's; no cache
+hits are measured here.
 
 [Claude Code's MCP documentation](https://code.claude.com/docs/en/mcp#configure-tool-search)
 also describes default on-demand loading, with configuration and model/platform

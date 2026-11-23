@@ -1630,10 +1630,10 @@
         },
         "feedback": {
           "right": "Discover relevant context on demand. A tool that a hook removed stays removed.",
-          "call=yes@before": "A candidate cannot execute through a registry that has not offered it. A successful discovery receipt selects it only if the request’s other hooks still offer it.",
-          "call=no@after": "A candidate cannot execute through a registry that has not offered it. A successful discovery receipt selects it only if the request’s other hooks still offer it.",
-          "schema=loaded@before": "Tool names and descriptions are metadata. Their full parameter schemas are deferred until selection.",
-          "schema=hidden@after": "Tool names and descriptions are metadata. Their full parameter schemas are deferred until selection.",
+          "call=yes@before": "Before a search, call_tool cannot reach a candidate. A search that returns it lets call_tool run it, and a search finds only what the request’s other hooks left.",
+          "call=no@after": "Before a search, call_tool cannot reach a candidate. A search that returns it lets call_tool run it, and a search finds only what the request’s other hooks left.",
+          "schema=loaded@before": "A search reads tool names and descriptions. A tool’s full schema reaches the model only in the result of a search that found it.",
+          "schema=hidden@after": "A search reads tool names and descriptions. A tool’s full schema reaches the model only in the result of a search that found it.",
           "body=yes@before": "Tool discovery and reading a Skill are separate operations. Finding a tool does not automatically read SKILL.md.",
           "body=yes@after": "Tool discovery and reading a Skill are separate operations. Finding a tool does not automatically read SKILL.md."
         }
@@ -1647,14 +1647,14 @@
       "concepts": [
         {
           "title": "Tools can load the same way",
-          "text": "Many tools can be held while each request offers only those a search has found. Tool Search, in Tools at Scale, shows how."
+          "text": "Many tools can be held while every request offers the same few: a search returns the definitions of the others, and the model calls them through call_tool. Tool Search, in Tools at Scale, shows how."
         },
         {
           "title": "A skill is read, not run",
           "text": "Loading a skill puts its text in the request. Its scripts are never executed."
         }
       ],
-      "code": "catalog = Catalog(candidates, [Skill.load(\"skills/calendar\")])\nagent = Agent(tools=catalog.tools(), hooks=[catalog.hook()])\n# find_tools selects a candidate for a later request.\n# read_skill loads text separately; other hooks still apply.",
+      "code": "catalog = Catalog(candidates, [Skill.load(\"skills/calendar\")])\nagent = Agent(tools=catalog.tools(), hooks=[catalog.hook()])\n# find_tools returns a candidate's definition; call_tool runs it by name.\n# read_skill loads text separately; other hooks still apply.",
       "source": "agent/ext/skills.py",
       "doc": "docs/phase9-skills.md",
       "example": "uv run python -m examples.17_skills",
@@ -1679,8 +1679,8 @@
         }
       ],
       "hints": [
-        "A candidate cannot execute through a registry that has not offered it. A successful discovery receipt selects it only if the request’s other hooks still offer it.",
-        "Tool names and descriptions are metadata. Their full parameter schemas are deferred until selection.",
+        "Before a search, call_tool cannot reach a candidate. A search that returns it lets call_tool run it, and a search finds only what the request’s other hooks left.",
+        "A search reads tool names and descriptions. A tool’s full schema reaches the model only in the result of a search that found it.",
         "The loader supports plain/quoted name and description plus folded/literal descriptions, not arbitrary YAML. Tool search is lexical. No script execution, automatic skill routing, filesystem watcher or cross-conversation activation cache is included."
       ],
       "path": "core",
@@ -2170,16 +2170,16 @@
       "prerequisites": [
         "skills"
       ],
-      "summary": "Offer a request only the tools a search has found.",
-      "takeaway": "A request offers **one search tool** in place of every definition. What a search finds is offered **from the next request on**, and the tools it never finds are **never sent**.",
+      "summary": "Offer a few tools, and let a search find the rest.",
+      "takeaway": "Every request offers the same few tools, **one search tool** and **call_tool**, and names the **groups** of the rest. A search returns the definitions it finds, the model calls them through call_tool, and the tools it never finds are **never sent**.",
       "concepts": [
         {
           "title": "A new conversation searches again",
-          "text": "What was found is read from the conversation’s own tool results. A new conversation starts with the search tool alone."
+          "text": "What was found is read from the conversation’s own tool results. A new conversation starts again without it."
         },
         {
-          "title": "Some tools are always offered",
-          "text": "A tool that most tasks need can be offered from the first request, without a search."
+          "title": "The application names the groups",
+          "text": "It says what each group holds. For MCP tools, each server is a group."
         }
       ],
       "project": "Hold every reporting tool and offer a request only the ones its task finds.",
@@ -2210,67 +2210,15 @@
       "summary": "A **tool program** is code the model writes to call tools for it",
       "resources": [
         {
-          "kind": "specimen",
-          "title": "Adding four expense records",
-          "parts": [
-            {
-              "label": "Expense amounts",
-              "lines": [
-                "Ada **$310** · Bo **$275** · Cy **$420** · Dee **$235**"
-              ]
-            },
-            {
-              "label": "Program sent by the model",
-              "language": "python",
-              "code": "total = 0\nfor person in members():\n    row = expense(member=person)\n    total = total + row[\"amount\"]\nresult = total"
-            },
-            {
-              "label": "Result sent back to the model",
-              "language": "json",
-              "code": "{\"result\": 1240, \"calls\": 5}",
-              "lines": [
-                "**Five tool calls** read one member list and four records."
-              ]
-            }
-          ],
-          "layout": "program"
-        },
-        {
           "kind": "diagram"
-        },
-        {
-          "kind": "comparison",
-          "title": "Choosing the next call",
-          "columns": [
-            "",
-            "One call per request",
-            "Tool program"
-          ],
-          "rows": [
-            [
-              "Next expense",
-              "The **model** reads a name and asks for its record.",
-              "The **program** reads the next name."
-            ],
-            [
-              "What the model sees",
-              "The member list and **each expense record**.",
-              "Rows stay local. **Total and call count** return."
-            ],
-            [
-              "Model requests",
-              "**6** to ask for the list, four records and the answer.",
-              "**2** to write the program and give the answer."
-            ]
-          ]
         }
       ],
       "minutes": 10,
-      "scenario": "Read four members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables.",
+      "scenario": "Read three members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables.",
       "predict": {
         "type": "marks",
         "prompt": "Which intermediate results need another model turn?",
-        "instructions": "Read four members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables. Predict each condition before running it.",
+        "instructions": "Read three members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables. Predict each condition before running it.",
         "figure": "Programmatic Tools · compare the boundary",
         "columns": [
           {
@@ -2278,7 +2226,7 @@
             "label": "Individual calls",
             "condition": {
               "mode": "calls",
-              "members": 4,
+              "members": 3,
               "allowed": true,
               "callBudget": 10
             }
@@ -2288,7 +2236,7 @@
             "label": "Bounded program",
             "condition": {
               "mode": "program",
-              "members": 4,
+              "members": 3,
               "allowed": true,
               "callBudget": 10
             }
@@ -2300,7 +2248,7 @@
             "label": "Model requests",
             "options": [
               "2",
-              "6"
+              "5"
             ]
           },
           {
@@ -2322,7 +2270,7 @@
         ],
         "answer": {
           "calls": {
-            "requests": "6",
+            "requests": "5",
             "raw": "visible",
             "answer": "published"
           },
@@ -2334,8 +2282,8 @@
         },
         "feedback": {
           "right": "Move explicit orchestration and data reduction into bounded code while retaining tool policy.",
-          "requests=2@calls": "Four individual expense requests plus the member-list request and final response need six modeled turns. A program and final response need two.",
-          "requests=6@program": "Four individual expense requests plus the member-list request and final response need six modeled turns. A program and final response need two.",
+          "requests=2@calls": "Three individual expense requests plus the member-list request and final response need five modeled turns. A program and final response need two.",
+          "requests=5@program": "Three individual expense requests plus the member-list request and final response need five modeled turns. A program and final response need two.",
           "raw=local@calls": "Individual tool results join model context. The interpreter can reduce intermediate rows locally and return only the final value.",
           "raw=visible@program": "Individual tool results join model context. The interpreter can reduce intermediate rows locally and return only the final value.",
           "answer=withheld@calls": "Both valid, permitted schedules can produce the total. A guard refusal or exhausted call budget withholds the complete result.",
@@ -2344,18 +2292,18 @@
       },
       "lab": {
         "title": "Change a condition and follow the mechanism",
-        "intro": "Read four members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables. The diagram shows which boundary changes the result.",
+        "intro": "Read three members and their expense records, then sum the amounts. Compare individual model calls with one bounded program that keeps intermediate rows in local variables. The diagram shows which boundary changes the result.",
         "action": "Run the experiment"
       },
-      "takeaway": "Use a **tool program** when the rule for choosing the next call can be written down in advance.",
+      "takeaway": "Use a **tool program** when the rule for choosing the next call can be written down in advance. When the model must **judge each result**, let it call one tool at a time.",
       "concepts": [
         {
           "title": "Permissions",
-          "text": "The runtime checks the **whole program** before starting. Each tool call still needs permission."
+          "text": "Before it runs, the runtime **rejects** a program that uses anything but tool calls, loops, conditions and arithmetic. Each call inside still needs permission."
         },
         {
           "title": "Call limit",
-          "text": "At the limit, the program returns **an error**. Any writes from earlier calls still stand."
+          "text": "If a call fails or would pass the **call limit**, the program stops with an error. Writes from earlier calls still stand."
         }
       ],
       "code": "program = ProgramTools(read_tools, check=policy.check, max_calls=20)\nagent = Agent(tools=program.tools())\n# Model supplies a supported program that assigns result.\n# Only result and the call count return to model context.",
@@ -2383,7 +2331,7 @@
         }
       ],
       "hints": [
-        "Four individual expense requests plus the member-list request and final response need six modeled turns. A program and final response need two.",
+        "Three individual expense requests plus the member-list request and final response need five modeled turns. A program and final response need two.",
         "Individual tool results join model context. The interpreter can reduce intermediate rows locally and return only the final value.",
         "No imports, attributes, arbitrary functions, while, eval, exec or general Python runtime. This is not OS sandboxing. Supported syntax does not prove runtime success, and earlier effects are not rolled back on a later error."
       ],
@@ -2433,11 +2381,11 @@
               "items": [
                 [
                   "Receipt",
-                  "At launch, the tool returns a **task ID and status**."
+                  "At launch, the tool returns a **task ID**. The model can pass it to cancel_task, which asks the task to stop."
                 ],
                 [
                   "Result",
-                  "When ready, the runtime puts the **finished data** in the next model request."
+                  "When ready, the **finished data** joins the next model request, under the same task ID."
                 ]
               ]
             }
@@ -2465,10 +2413,6 @@
             [
               "In the background",
               "After the sheet finishes, the **next request** can use it while the other reads continue."
-            ],
-            [
-              "During generation",
-              "A model server with this feature can accept a result **inside a response**, at a safe stopping point."
             ]
           ]
         }
@@ -2543,8 +2487,8 @@
       "takeaway": "A tool may finish during a request. The model can use its result **when the next request starts**.",
       "concepts": [
         {
-          "title": "Finishing the announcement",
-          "text": "The sheet starts the contact lookup and the page supplies the PDF. Sending waits for **contacts, PDF and style**."
+          "title": "A run may end first",
+        "text": "A final answer does not wait for running tasks. A result that finishes later joins the **next run**'s first request."
         }
       ],
       "code": "with AsyncTools([read_html, read_xls, fetch_contacts]) as background:\n    agent = Agent(\n        tools=background.tools(),\n        inbox=background.finished,\n    )\n    result = agent.run(task)\n# Wrapped calls return receipts. Completions enter a later request.\n# wait_tasks waits for any result, never the entire active batch.",
@@ -3655,7 +3599,7 @@
       "short": "Commands & Tests",
       "summary": "Run one command in the sandbox, with a time limit and bounded output.",
       "minutes": 6,
-      "takeaway": "A command runs as **one shell** in the sandbox, with **empty input**, no credential variables and a **time limit**. What comes back is its **exit code**, the start and end of its output, and whether it **timed out**.",
+      "takeaway": "A command runs as **one shell** in the sandbox, with **empty input**, no key or token variables and a **time limit**. What comes back is its **exit code**, the start and end of its output, and whether it **timed out**.",
       "concepts": [
         {
           "title": "Nothing outlives it",

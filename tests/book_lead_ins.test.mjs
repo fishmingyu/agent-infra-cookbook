@@ -18,7 +18,8 @@ test("lessons open with still sections: a heading, a line beside it, and at most
     for (const section of leadSections(id)) {
       // A section that is its picture alone has no heading: the lesson's title already says what it is.
       if (section.bare) assert.ok(section.figure && !section.title, id);
-      else assert.ok(section.title.length <= 34 && section.sub && section.sub.length <= 70, `${id}: ${section.title}`);
+      // The line beside a heading is left out where the sentence under it already says it.
+      else assert.ok(section.title.length <= 34 && (!section.sub || section.sub.length <= 70), `${id}: ${section.title}`);
       // A section has a sentence only where its heading, the line beside it and its picture leave something
       // unsaid, and then two at most, with the new word marked. A section with neither sentence nor picture is
       // not a section.
