@@ -16,4 +16,3 @@
 .session-demo-main .flow { margin: 0; }
 .session-demo-main .flow .tw-head { min-height: 54px; padding: 12px 18px; gap: 20px; }
 .session-demo-main .flow .tw-head h2 { font-size: var(--text-body); }
-.session-demo-main .flow-current p { font-size: var(--text-sm); }
