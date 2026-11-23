@@ -424,7 +424,9 @@ takes the film's place.
   1356px window. The code keeps one size: on a narrower window a long line scrolls sideways inside the panel.
 - **A lean head.** Message history has a head of one line: the film's title and the setting at the right.
   It shows no count and no hint, and each of its bars carries its name at the left, at reading
-  size, with no total. A film takes this form with `lean`.
+  size, with no total. A film takes this form with `lean`. Every Run trace takes it too, with a wider column for the
+  names; where a trace is too narrow to leave its bars room beside that column, as on a phone, each name stands over
+  its bar.
 - **One setting.** A film exposes the one condition the lesson is about, as a segmented control. Changing it plays the
   run again. A film whose lesson compares nothing has no control: System Prompt sets one rule once and plays two turns under it, since replacing a system prompt in the middle of a conversation is not what an app usually does.
 - **Motion.** A new row fades in and a bar part grows or shrinks to its new width. A replaced bar label fades in

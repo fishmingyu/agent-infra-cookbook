@@ -170,13 +170,29 @@
   font: 400 var(--text-sm) / 1.3 var(--sans);
   color: var(--ink);
 }
-/* A Run trace names its bars at more length: a wider column, where a long name wraps instead of being cut. */
+/* A Run trace names its bars at more length: a wider column, where a long name wraps instead of being cut. Where the
+   trace is too narrow to leave its bars room beside that column, as on a phone, each name stands over its bar. */
+.player[data-run-trace] {
+  container-type: inline-size;
+}
 .player[data-run-trace] .player-bar.is-side {
   grid-template-columns: 240px minmax(0, 1fr);
 }
 .player[data-run-trace] .player-bar.is-side .player-bar-label span:first-child {
   white-space: normal;
   text-align: right;
+}
+@container (width < 640px) {
+  .player[data-run-trace] .player-bar.is-side {
+    display: block;
+  }
+  .player[data-run-trace] .player-bar.is-side .player-bar-label {
+    justify-content: flex-start;
+    margin-bottom: 4px;
+  }
+  .player[data-run-trace] .player-bar.is-side .player-bar-label span:first-child {
+    text-align: left;
+  }
 }
 .player-bar.is-side .player-legend {
   grid-column: 2;
