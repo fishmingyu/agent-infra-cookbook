@@ -198,8 +198,8 @@ scale: the workbenches' smallest text is `--text-xs`, and an answer is set in th
 ## Layout
 
 A fixed header and sidebar, then one column. The header holds the name, search and the theme switch, and no tabs:
-the book is the course. Running text stops at `--measure` (66ch, about 75 characters). On a lesson page a sentence stands over a figure and runs the figure's width: cut short at the measure,
-its second line reads as an indent. Figures and code may use the full width. Nothing that a reader moves between should change the box it sits in.
+the book is the course. Running text stops at `--measure` (68ch): on a lesson page that is its lead texts, the text
+of its sections, notes and the points of the idea to keep. Figures, tables, cards and code keep the column's full width. Nothing that a reader moves between should change the box it sits in.
 
 The **Talk to an LLM** introduction is the first item in the course directory,
 inside the existing course shell. Its form leads with message input and request
@@ -321,8 +321,8 @@ in the configuration column. Status uses text as well as semantic colour.
   subject, named as the figure names its parts.
 - **Try It:** where a still section's picture stands over a workbench, a section of its own hands the workbench to
   the reader: the heading "Try It" (`lg`) and one line beside it, 12 over the workbench, as heavy as the panel under it.
-- **Still sections:** a lesson says what its figure needs before the figure moves. A section is a heading (`lg`)
-  with one line beside it (`sm`, `muted`), a sentence or two of reading text that marks the new word, and a still
+- **Still sections:** a lesson says what its figure needs before the figure moves. A section is a heading (`lg`),
+  with or without one line beside it (`sm`, `muted`), a sentence or two of reading text that marks the new word, and a still
   figure with no frame, as wide as the lesson's figure. In it only a part of the runtime keeps an outline: a bar's window, a card, a chip and a row are fills. A still figure uses the flow figures' marks, class
   colours and message rows: a request to scale against its window, a few parts and the arrows between them, a file
   as text, a table that sets things side by side. A table is a card under its heading, with its column names at 600
@@ -361,7 +361,10 @@ in the configuration column. Status uses text as well as semantic colour.
   padding above and below every row. Both lesson forms use the same renderer. Role examples inside a
   note inherit its small text size; links keep the book's accent and underline. Notes are never stacked paragraphs.
   A lesson marked `"opens": "idea"` shows that paragraph above its figure, with no heading, and only the notes
-  under the figure: Hooks does, since nothing before its figure says what a hook is.
+  under the figure: Hooks does, since nothing before its figure says what a hook is. A lesson in the newer form has
+  no paragraph and no notes: what a concept teaches stands in the body where the reader first needs it, and a core
+  lesson may end, under the same heading, on one to three points in a list with faint markers, at the measure, each
+  restating what the body has taught. A deep dive ends on none. Both forms render until every lesson has moved.
 - **Go deeper:** two lists, "In this book" and "In other agents". An entry is a linked title (`body`, 600) and one
   line under it (`sm`, `muted`). A page from another agent starts with that agent's mark, drawn in the text colour.
   The first lesson has the same section under its workbench; its second list is "From model providers".
