@@ -18,23 +18,18 @@ const HOLDERS = ["durable", "approvals", "coordination", "trajectory", "budget",
 // The Coding Agents figures follow the same rules, but name the files the lesson changes, as a coding agent does.
 const CODING = ["workspace", "testloop", "commands", "checkpoints"];
 
-test("the figures of state holders say what each stage changes, and mark a problem and its fix", () => {
+test("the figures of state holders say each step in one sentence, and mark a problem and its fix", () => {
   for (const id of HOLDERS) {
     const figure = flowMarkup(id);
-    // The numbers to compare stand over the stage, what a stage changes under it, and every stage changes something.
+    // The numbers to compare stand over the stage; under it stands one sentence, and no row of what changed.
     assert.ok(figure.indexOf('class="flow-metrics"') < figure.indexOf('class="flow-stage"'), id);
-    assert.ok(figure.indexOf('class="flow-stage"') < figure.indexOf('class="flow-changed"'), id);
-    const stages = flowStages(id);
-    assert.ok(stages.every((stage) => stage.changed.length >= 1 && stage.changed.length <= 3), id);
-    assert.ok(stages.every((stage) => stage.changed.every(([sign]) => ["+", "~", "−"].includes(sign))), id);
+    assert.ok(!figure.includes("flow-changed") && !figure.includes("What changed"), id);
     // Every step says what is happening, in one short sentence, and no line of the figure is code to run.
     for (const { caption } of frames(id)) assert.ok(/^[A-Z].*[.”]$/.test(caption) && caption.length <= 72, `${id}: ${caption}`);
     // The sentences beside the title are laid in the figure too, unseen; what is drawn carries no code.
     assert.ok(!/player-setting|\.py|journal\.|\(\)/.test(figure.replace(/<div class="flow-said-now">[\s\S]*?<\/div>/, "")), id);
-    // The line beside the title is read out as it changes; a sign is read as a word; every stage's changes, and
-    // every value of a metric, are laid unseen under the one shown, so the rows keep their height.
-    assert.ok(figure.includes('data-flow-caption aria-live="polite"') && figure.includes('class="flow-said">'), id);
-    assert.equal(figure.split('<ul aria-hidden="true">').length - 1, stages.length, id);
+    // The sentence is read out as it changes.
+    assert.ok(figure.includes('data-flow-caption aria-live="polite"'), id);
   }
   // A problem is shown before the stage that fixes it, and only where the lesson is about that failure.
   const tags = (id) => flowStages(id).map((stage) => stage.tag).filter(Boolean);
@@ -48,17 +43,14 @@ test("the figures of state holders say what each stage changes, and mark a probl
   for (const id of ["hooks", "safety", "compaction"]) assert.ok(!flowMarkup(id).includes("flow-step-tag"), id);
 });
 
-test("the coding figures say what each stage changes in short sentences, and name no runtime source", () => {
+test("the coding figures say each step in a short sentence, and name no runtime source", () => {
   for (const id of CODING) {
     const figure = flowMarkup(id);
     assert.ok(figure.indexOf('class="flow-metrics"') < figure.indexOf('class="flow-stage"'), id);
-    const stages = flowStages(id);
-    assert.ok(stages.every((stage) => stage.changed.length >= 1 && stage.changed.length <= 3), id);
     for (const { caption } of frames(id)) assert.ok(/^[A-Z].*[.”]$/.test(caption) && caption.length <= 72, `${id}: ${caption}`);
     // The files are the workspace's own; no path into the runtime, no call written as code, no setting to choose.
     const drawn = figure.replace(/<div class="flow-said-now">[\s\S]*?<\/div>/, "");
     assert.ok(!/player-setting|agent\/|\(\)/.test(drawn), id);
-    assert.equal(figure.split('<ul aria-hidden="true">').length - 1, stages.length, id);
   }
   // A test run passes on its exit code; a command that runs too long is killed, and the limit can be raised.
   assert.equal(metric(atEnd("testloop", "Read, then fix"), "exit"), "0 ok");
@@ -78,7 +70,7 @@ test("a crash takes the worker process and its memory, and the journal and the o
   assert.deepEqual(box(figure, "worker-a"), box(figure, "worker-b"));
   const [x, , w] = box(figure, "worker-a");
   for (const part of ["store", "outside"]) assert.ok(box(figure, part)[0] > x + w, part);
-  assert.ok(figure.includes(">Worker A · process<") && figure.includes(">Worker B · process<"));
+  assert.ok(figure.includes(">Worker A<") && figure.includes(">Worker B<"));
   assert.ok(/class="flow-part is-top is-outside" data-part="outside"/.test(figure));
   // A trial runs in the caller's process, beside the grader, so Outcomes draws no process.
   assert.ok(!flowMarkup("trajectory").includes("process") && !flowMarkup("trajectory").includes("is-frame"));

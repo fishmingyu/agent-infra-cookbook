@@ -39,12 +39,23 @@ export function lessonDiagramMarkup(id) {
   const plan = planFor(diagram);
   const current = lessonDiagramState(id, position);
   const { stage } = timelineFrame(plan, position);
-  return `<section class="walkthrough lesson-diagram" data-lesson-diagram="${id}" aria-labelledby="lesson-diagram-title" tabindex="0">
-    <header class="tw-head"><h2 id="lesson-diagram-title">${escape(diagram.title)}</h2>
-      <div class="flow-current" aria-live="polite"><b data-flow-number>${stage + 1}</b><p>${emphasis(current.caption)}</p></div></header>
+  // A diagram with a `subtitle` stands under a heading of its own, outside the card; the card holds the figure alone.
+  const title = `<h2 id="lesson-diagram-title">${escape(diagram.title)}</h2>`;
+  // The line that says what is happening, read out as it changes, over every line the figure says, laid unseen in
+  // one cell so the foot is as tall as the longest and keeps its height from step to step.
+  const said = [...new Set(diagram.stages.flatMap(({ frames }) => frames.flatMap(({ caption, during }) =>
+    during ? [caption, during] : [caption])))];
+  const now = `<div class="flow-said-now"><p aria-live="polite">${emphasis(current.caption)}</p>${
+    said.map(text => `<p aria-hidden="true">${emphasis(text)}</p>`).join("")}</div>`;
+  const figure = `<section class="walkthrough lesson-diagram${diagram.subtitle ? " has-outside-title" : ""}" data-lesson-diagram="${id}"
+    aria-labelledby="lesson-diagram-title" tabindex="0">
+    ${diagram.subtitle ? "" : `<header class="tw-head is-ruled">${title}</header>`}
     <div class="lesson-diagram-scroll">${lessonDiagramScene(id, diagram, current, stage)}</div>
+    <div class="flow-foot${diagram.footRule ? " is-ruled" : ""}"><div class="flow-step-said">${now}</div></div>
     ${timelineMarkup(plan, stage)}
   </section>`;
+  return diagram.subtitle ? `<div class="figure-block"><div class="lead-heading figure-heading">${title}<p>${
+    escape(diagram.subtitle)}</p></div>${figure}</div>` : figure;
 }
 
 export function mountLessonDiagram(root, id) {
@@ -55,8 +66,7 @@ export function mountLessonDiagram(root, id) {
   const cellNodes = new Map([...el.querySelectorAll("[data-cell]")].map(node => [node.dataset.cell, node]));
   const stageNodes = [...el.querySelectorAll("[data-tw-stage]")];
   const marks = [...el.querySelectorAll("[data-time-mark], [data-time-guide]")];
-  const caption = el.querySelector(".flow-current p");
-  const number = el.querySelector("[data-flow-number]");
+  const caption = el.querySelector(".flow-said-now > p[aria-live]");
   const input = el.querySelector("input[type=range]");
   const play = el.querySelector('[data-tw="play"]');
   const previous = el.querySelector('[data-tw="frame-back"]');
@@ -113,7 +123,6 @@ export function mountLessonDiagram(root, id) {
       playhead.style.setProperty("--time", (time / diagram.columns * 100) + "%");
       markTime(time);
     }
-    number.textContent = stage + 1;
     stageNodes.forEach((node, index) => node.setAttribute("aria-current", index === stage ? "step" : "false"));
     for (const node of marks) node.classList.toggle("is-current", Number(node.dataset.timeMark ?? node.dataset.timeGuide) === stage);
     input.value = timelinePosition(plan, position);

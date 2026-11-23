@@ -21,7 +21,7 @@ for (const layout of ["overview", "expanded"]) test(`${layout} preserves commit 
   const within = (box) => box.x >= app.x && box.y >= app.y && box.x + box.w <= app.x + app.w && box.y + box.h <= app.y + app.h;
   for (const part of ["model", "loop", "tools", layout === "overview" ? "history" : "detailMemory"]) assert.ok(within(rect(markup, part)), part);
   for (const part of ["output", "detailStore", ...(layout === "overview" ? ["store"] : [])]) assert.ok(!within(rect(markup, part)), part);
-  assert.ok(markup.includes(">App · process<"));
+  assert.ok(markup.includes(">App<"));
   const closed = flowState("sessions", 1, 0, { layout });
   assert.deepEqual([closed.down, closed.metrics.app], [["app"], ["exited", "bad"]]);
   assert.deepEqual(flowState("sessions", 2, 0, { layout }).down, []);

@@ -87,7 +87,6 @@ const hooks = {
     {
       name: "Before a request",
       does: "Add to the request",
-      changed: [["~", "The request: a line about the user, for this request only"]],
       frames: [
         { caption: "Loop builds a request.", active: ["request"],
           request: { at: [HOME, LANE.request], show: true, is: "" }, reply: hidden(HOME, LANE.response),
@@ -108,7 +107,6 @@ const hooks = {
     {
       name: "Before a tool call",
       does: "Let a call pass, or block it",
-      changed: [["−", "The write: blocked, and sent back as its result"]],
       frames: [
         // The reply has arrived: the loop holds it, and sends its calls one at a time.
         { caption: "Loop has the model’s reply: two tool calls.", active: ["call"],
@@ -128,7 +126,6 @@ const hooks = {
     {
       name: "After a tool call",
       does: "Change the result",
-      changed: [["~", "The result: its secret masked"]],
       frames: [
         { caption: "Tools runs the read.", active: ["result"],
           request: hidden(HOME, LANE.request), reply: { at: [HOME, LANE.response], show: true }, write: hidden(HOME, LANE.call),
@@ -261,7 +258,7 @@ const unbounded = (caption) => [
 const APPROVAL = ["approval"];
 const APPROVAL_THINGS = ["plain", "script", "say", "rejected", "inside", "outside", "idle"];
 const safety = {
-  title: "Ask Before a Command Starts",
+  title: "Two Commands That Write Outside the Project",
   timeline: true,
   ...controls({ gates: APPROVAL }),
   metrics: CONTROL_METRICS,
@@ -270,7 +267,6 @@ const safety = {
     {
       name: "Refuse",
       hide: NO_WRITES,
-      changed: [["+", "Approval: a gate inside Tools, the user above it"]],
       frames: [
         { caption: "The model proposes a command.", ...atRest(APPROVAL, APPROVAL_THINGS), metrics: { decided: "—", writes: "—" } },
         { caption: "Its text shows a write outside the project.", plain: { at: [waitAt(APPROVAL), SAFE.call], show: true } },
@@ -287,7 +283,6 @@ const safety = {
     {
       name: "Allow",
       hide: NO_WRITES,
-      changed: [["~", "The command starts, and writes wherever it likes"]],
       frames: [
         { caption: "The model proposes another command.", ...atRest(APPROVAL, APPROVAL_THINGS),
           script: { at: [waitAt(APPROVAL), SAFE.call], show: true, is: "" }, metrics: { decided: "—", writes: "—" } },
@@ -315,7 +310,6 @@ const capabilities = {
     {
       name: "Set permissions",
       hide: NO_WRITES,
-      changed: [["+", "Permissions: a gate before Approval"], ["+", "Application: what this user may run"]],
       frames: [
         { caption: "The application knows who the run is for.", ...atRest(BOTH, PERMISSION_THINGS),
           rule: hidden(DOOR.permissions, 31) },
@@ -326,7 +320,6 @@ const capabilities = {
     {
       name: "Refuse",
       hide: NO_WRITES,
-      changed: [["~", "Permissions: refuses, and nobody is asked"]],
       frames: [
         { caption: "The model proposes a command.", ...atRest(BOTH, PERMISSION_THINGS),
           other: { at: [waitAt(BOTH), SAFE.call], show: true, is: "" } },
@@ -340,7 +333,6 @@ const capabilities = {
     {
       name: "Pass",
       hide: NO_WRITES,
-      changed: [["~", "Both gates pass the call; nothing checks its writes"]],
       frames: [
         { caption: "The model proposes a command this user may run.", ...atRest(BOTH, PERMISSION_THINGS),
           script: { at: [waitAt(BOTH), SAFE.call], show: true, is: "" }, metrics: { decided: "—", writes: "—" } },
@@ -367,20 +359,18 @@ const sandbox = {
     {
       name: "Start the command",
       hide: NO_WRITES,
-      changed: [["+", "Sandbox: around the command, not around Tools"]],
       frames: [
         { caption: "The model proposes the same command.", ...atRest(BOTH, SANDBOX_THINGS),
           script: { at: [waitAt(BOTH), SAFE.call], show: true, is: "" } },
         { caption: "It passes Permissions.", script: { at: [DOOR.permissions, SAFE.call] }, gate: "permissions" },
         { caption: "The user says yes.", script: { at: [DOOR.approval, SAFE.call] }, say: { show: true, is: "is-yes" },
           gate: "approval", metrics: { decided: "a rule, then the user: yes" } },
-        { caption: "The command starts inside the sandbox.", script: { at: [SAFE.run, SAFE.at] }, say: { show: false },
+        { caption: "The command starts inside the sandbox; Tools stays outside it.", script: { at: [SAFE.run, SAFE.at] }, say: { show: false },
           idle: { show: false }, gate: "sandbox" },
       ],
     },
     {
       name: "Limit its writes",
-      changed: [["~", "Sandbox: the project write lands, the other is stopped"]],
       frames: [
         { caption: "It makes two writes its text did not show.", ...atRest(BOTH, SANDBOX_THINGS),
           script: { at: [SAFE.run, SAFE.at], show: true, is: "" }, idle: { show: false },
@@ -413,8 +403,8 @@ const mcp = {
   // The server is a program of its own: the agent's process and the server's each have an outline, and the
   // line between them is the transport, stdio for a server the agent starts or HTTP for one it reaches.
   parts: [
-    { id: "agent", label: "Agent · process", box: [10, 8, 696, 300], frame: true },
-    { id: "elsewhere", label: "Server · process", box: [794, 8, 194, 300], frame: true },
+    { id: "agent", label: "Agent", box: [10, 8, 696, 300], frame: true },
+    { id: "elsewhere", label: "Server", box: [794, 8, 194, 300], frame: true },
     { id: "loop", label: "Loop", box: [24, 74, 110, 216], as: "loop" },
     { id: "tools", label: "Tools", box: [256, 40, 160, 250], top: true, chips: ["read_file"], as: "tools" },
     { id: "server", label: "MCP Server", box: [806, 40, 170, 250], top: true, outside: true, chips: ["echo", "write_file"] },
@@ -582,7 +572,7 @@ const contextRow = (row, show = true) => ({ at: [790, 162 + row * 36], show });
 const sessionRow = (row, show = true) => ({ at: [790, 370 + row * 36], show });
 const appParts = ["app", "model", "loop", "history", "tools", "detailMemory"];
 const sessions = {
-  title: "Save and Resume a Session",
+  title: "Save a Report, Close the App, Open It Again",
   timeline: true,
   frameMs: 1800,
   size: [1040, 508],
@@ -596,7 +586,7 @@ const sessions = {
     { id: "overview", label: "Harness", box: [20, 0, 468, 26], kind: "pane" },
     { id: "detail", label: "Context & Session", box: [552, 0, 468, 26], kind: "pane" },
     { id: "divider", label: "", box: [520, 0, 1, 502], kind: "divider" },
-    { id: "app", label: "App · process", box: [20, 170, 468, 132], frame: true },
+    { id: "app", label: "App", box: [20, 170, 468, 132], frame: true },
     { id: "model", label: "Model Client", box: [198, 44, 112, 64], kind: "node" },
     { id: "loop", label: "Loop", box: [198, 206, 112, 64], kind: "node" },
     { id: "history", label: "Context", box: [36, 206, 112, 64], kind: "node" },
@@ -636,7 +626,6 @@ const sessions = {
   stages: [
     {
       name: "Save results", does: "Context, then Session",
-      changed: [["+", "Context: the tool call and its result"], ["+", "Session: the same two, saved"]],
       frames: [
         { caption: "Start with the recorded user request.",
           active: ["history", "store", "detailMemory", "detailStore"],
@@ -671,7 +660,6 @@ const sessions = {
       name: "App closes", does: "Session and report remain",
       // The process exits: its outline turns red and what ran in it fades; Session and the report are outside it.
       down: ["app"],
-      changed: [["−", "App process, and Context with it"], ["~", "Session and the report: still on disk"]],
       frames: [
         { caption: "Closing the app clears Context.", active: ["app", "detailMemory"],
           off: [...appParts.filter((part) => part !== "app"), "model"],
@@ -684,7 +672,6 @@ const sessions = {
     },
     {
       name: "Resume", does: "Load Session, continue",
-      changed: [["+", "App process, started again"], ["~", "Context: loaded from Session"], ["+", "Session: the answer"]],
       frames: [
         { caption: "Reopen the app.", off: [], active: ["app", "loop", "detailMemory"], lost: { show: false },
           metrics: { app: "running" } },
@@ -1004,6 +991,8 @@ const best = (change) => Object.fromEntries(BEST.map((index, rank) => [`c${rank 
 const emptyNote = (text) => `<div class="flow-piece is-note">${text}</div>`;
 const retrieval = {
   title: "Search First, Then Send",
+  // The first thing under the title is bare text, so a line stands under it.
+  headRule: true,
   timeline: true,
   detail: true,
   frameMs: 1800,
@@ -1360,7 +1349,6 @@ const discovery = {
   stages: [
     {
       name: "Offer one tool",
-      changed: [["+", "The request: one tool, a search for the rest"]],
       frames: [
         { caption: "Tools holds a hundred tools.", active: ["held"],
           ...Object.fromEntries(HELD.map(([name], row) => [name, { ...inHeld(row), is: "" }])), more: inHeld(9),
@@ -1375,7 +1363,6 @@ const discovery = {
     },
     {
       name: "Search",
-      changed: [["+", "Context: three tools’ names, not their definitions"]],
       frames: [
         { caption: "The model cannot cancel anything yet, so it searches.", active: ["said", "offered", "finder"],
           asked: { is: "" }, search: { show: true, is: "is-new" } },
@@ -1387,7 +1374,6 @@ const discovery = {
     },
     {
       name: "Use what was found",
-      changed: [["+", "The request: three more definitions, from the next request on"]],
       frames: [
         { caption: "The next request offers those three as well.", active: ["held", "offered", ...FOUND.map(([name]) => `${name}_offered`)],
           found: { is: "" }, ...Object.fromEntries(FOUND.map(([name]) => [`${name}_offered`, { show: true }])) },
@@ -1426,8 +1412,8 @@ const holdLanes = (names) => [
   { x: 190, from: 196, to: 116 },
 ];
 const holdParts = (worker, store, outside) => [
-  { id: "worker-a", label: `${worker} A · process`, box: HOLD.worker, frame: true },
-  { id: "worker-b", label: `${worker} B · process`, box: HOLD.worker, frame: true },
+  { id: "worker-a", label: `${worker} A`, box: HOLD.worker, frame: true },
+  { id: "worker-b", label: `${worker} B`, box: HOLD.worker, frame: true },
   { id: "loop", label: "Loop", box: HOLD.loop, as: "loop" },
   { id: "tools", label: "Tools", box: HOLD.tools, as: "tools" },
   { id: "store", label: store, box: HOLD.store, top: true, family: "data" },
@@ -1480,7 +1466,6 @@ const durable = {
     {
       name: "Save the call",
       hide: BEFORE_CRASH,
-      changed: [["+", "Run Journal: the call, before it runs"]],
       frames: [
         { caption: "The model asks to record order 41.", ...startHidden({ call: AT.loop, attempt: storeRow(1),
           none: storeRow(2), saved: storeRow(3), interrupted: storeRow(2), attempt2: storeRow(2), write: AT.tools, first: keptRow(0), memo: [690, AT.reply],
@@ -1493,7 +1478,6 @@ const durable = {
     {
       name: "Write the order",
       hide: BEFORE_CRASH,
-      changed: [["+", "Order System: order 41"], ["+", "Worker memory: the confirmation"]],
       frames: [
         { caption: "An attempt is saved, then Tools sends the write.", attempt: { show: true }, write: { show: true },
           active: [], metrics: { journal: "attempt 1" } },
@@ -1510,16 +1494,14 @@ const durable = {
       hide: BEFORE_CRASH,
       down: ["worker-a"],
       off: ["loop", "tools"],
-      changed: [["−", "Worker A, and the confirmation in its memory"], ["~", "Run Journal: an attempt, no result"]],
       frames: [
-        { caption: "The worker stops before it saves the result.", memo: { show: false }, none: { show: true },
+        { caption: "Worker A stops before it saves the result; its confirmation is lost.", memo: { show: false }, none: { show: true },
           metrics: { result: ["nothing saved", "warn"] } },
       ],
     },
     {
       name: "Resume",
       hide: AFTER_CRASH,
-      changed: [["+", "Worker B, a new process"], ["+", "Run Journal: the result, effect unknown"]],
       frames: [
         { caption: "A new worker reads the journal.", read: { show: true }, active: ["read"] },
         { caption: "It finds an attempt with no saved result.", read: { at: AT.loop }, active: [] },
@@ -1534,7 +1516,6 @@ const durable = {
       name: "Repeat, no key",
       tag: "problem",
       hide: AFTER_CRASH,
-      changed: [["+", "Run Journal: attempt 2"], ["+", "Order System: a second order 41"]],
       frames: [
         { caption: "Had the tool been marked safe to repeat, it would run attempt 2.", unknown: { show: false },
           interrupted: { show: false }, attempt2: { show: true }, again: { show: true },
@@ -1548,7 +1529,6 @@ const durable = {
       name: "Repeat, with a key",
       tag: "fix",
       hide: AFTER_CRASH,
-      changed: [["~", "Order System: keeps the key with the order"], ["+", "Run Journal: the result"]],
       frames: [
         { caption: "This time the write carries a key the order system keeps.", second: { show: false },
           keyed: { show: true }, metrics: { orders: "1" } },
@@ -1570,7 +1550,8 @@ const durable = {
 // next worker waits for the same decision and asks nobody again. The decision is saved with the call it is for,
 // so the tool runs once it is approved, and a second call gets a decision of its own.
 const approvals = {
-  title: "Approval Across a Restart",
+  title: "Order 41 Waits for Kim’s Review Through a Restart",
+  subtitle: "Worker A stops while Kim reviews it, and Worker B picks up the same call",
   timeline: true,
   wires: true,
   frameMs: 1500,
@@ -1610,7 +1591,6 @@ const approvals = {
     {
       name: "Ask",
       hide: BEFORE_CRASH,
-      changed: [["+", "Run Journal: the call, its decision pending"], ["+", "Reviewer: order 41 to review"]],
       frames: [
         { caption: "The model asks to record order 41, which needs a review.", ...startHidden({ call: AT.loop,
           pending: storeRow(1), approved: storeRow(1), ask: [706, 56], asked: [882, 92], read: [348, AT.read],
@@ -1629,15 +1609,13 @@ const approvals = {
       hide: BEFORE_CRASH,
       down: ["worker-a"],
       off: ["loop", "tools"],
-      changed: [["−", "Worker A"], ["~", "Run Journal: still pending, no attempt spent"]],
       frames: [
-        { caption: "The worker stops while the review is open." },
+        { caption: "The worker stops while the review is open, before any attempt." },
       ],
     },
     {
       name: "Resume",
       hide: AFTER_CRASH,
-      changed: [["+", "Worker B, a new process"]],
       frames: [
         { caption: "A new worker reads the journal.", read: { show: true }, active: ["read"] },
         { caption: "It waits for the same decision and asks nobody again.", read: { at: AT.loop }, active: [] },
@@ -1646,7 +1624,6 @@ const approvals = {
     {
       name: "Decide",
       hide: AFTER_CRASH,
-      changed: [["~", "Run Journal: order 41 approved, then its result"], ["+", "Order System: order 41"]],
       frames: [
         { caption: "Kim approves order 41.", read: { show: false }, asked: { show: false }, yes: { show: true, is: "is-yes" },
           active: ["decide"] },
@@ -1662,7 +1639,6 @@ const approvals = {
     {
       name: "A second call",
       hide: AFTER_CRASH,
-      changed: [["+", "Run Journal: order 99, with its own decision"]],
       frames: [
         { caption: "The model asks to record order 99 with the same tool.", call99: { show: true }, active: [] },
         { caption: "It gets a decision of its own, pending.", call99: { show: false, at: storeRow(3) },
@@ -1725,7 +1701,6 @@ const coordination = {
   stages: [
     {
       name: "Claim",
-      changed: [["+", "Board: one owner for each section"]],
       frames: [
         { caption: "Ada and Bo claim separate sections of an empty report.", ...startHidden({ adaDraft: SHEET.ada,
           boDraft: SHEET.bo, boNew: SHEET.bo, adaDone: SHEET.owner, boDone: SHEET.other, refused: SHEET.check,
@@ -1737,7 +1712,6 @@ const coordination = {
     },
     {
       name: "Publish",
-      changed: [["~", "Shared Report: revision 1, the introduction"], ["~", "Board: Ada’s task done, in the same step"]],
       frames: [
         { caption: "Ada submits her draft.", adaDraft: { at: [320, 72] }, active: ["ada-submit"] },
         { caption: "The report is still at revision 0, so the board publishes it.", adaDraft: { at: SHEET.check },
@@ -1750,7 +1724,6 @@ const coordination = {
     {
       name: "Old revision",
       tag: "problem",
-      changed: [["~", "Board: refuses a draft from an older revision"], ["~", "Bo: keeps the draft and the task"]],
       frames: [
         { caption: "Bo submits a draft that starts from revision 0.", boDraft: { at: [320, 218] }, active: ["bo-submit"] },
         { caption: "The report is at revision 1, so the board refuses it.", boDraft: { at: SHEET.check, is: "is-stopped" },
@@ -1762,7 +1735,6 @@ const coordination = {
     {
       name: "Start again",
       tag: "fix",
-      changed: [["~", "Shared Report: revision 2, both sections"], ["~", "Board: Bo’s task done"]],
       frames: [
         { caption: "Bo reads revision 1 and adds the appendix to it.", refused: { show: false }, latest: { show: true },
           active: ["latest"] },
@@ -1822,7 +1794,6 @@ const trajectory = {
   stages: [
     {
       name: "Save",
-      changed: [["~", "reports/: the write is refused"]],
       frames: [
         { caption: "The user wants a Q3 report saved in the folder.", ...startHidden({ write: AT.tools, error: [348, 240],
           said: AT.loop, text: [882, 92], look: [707, 236], none: [882, 160], fail: [882, 240] }),
@@ -1835,7 +1806,6 @@ const trajectory = {
     },
     {
       name: "Answer",
-      changed: [["+", "Grader: the answer passes its check"]],
       frames: [
         { caption: "The model still answers “Saved.”", error: { show: false }, said: { show: true }, active: [] },
         { said: { at: [690, 80] }, active: ["answer"] },
@@ -1845,7 +1815,6 @@ const trajectory = {
     },
     {
       name: "Inspect",
-      changed: [["+", "Grader: the folder fails its check"], ["~", "Trial: failed"]],
       frames: [
         { caption: "The grader opens the folder after the run.", look: { show: true }, active: ["inspect"] },
         { caption: "It finds no report.", look: { show: false }, none: { show: true, is: "is-breach" }, active: [],
@@ -1920,7 +1889,6 @@ const budget = {
   stages: [
     {
       name: "Reserve",
-      changed: [["+", "Token Ledger: the parent’s 500, held before it sends"]],
       frames: [
         { caption: "The parent needs a request: about 300 tokens in, 200 out at most.",
           ...startHidden({ pHeld: ledgerRow(1), pSpent: ledgerRow(1), pAdmitted: on(SPEND.toWorker, 100),
@@ -1940,7 +1908,6 @@ const budget = {
     },
     {
       name: "No room",
-      changed: [["~", "Token Ledger: refuses the child’s 600"]],
       frames: [
         { caption: "The child asks for 600 while the parent’s 500 is still held.", pRequest: { show: false },
           cReserve: { show: true }, active: [] },
@@ -1952,8 +1919,6 @@ const budget = {
     },
     {
       name: "Settle",
-      changed: [["~", "Token Ledger: the parent spent 340, and 160 are free again"],
-        ["+", "Token Ledger: the child’s 600"]],
       frames: [
         { caption: "The parent’s response reports the tokens it used: 340.", pUsage: { show: true },
           active: ["p-usage"], metrics: { admit: "admitted" } },
@@ -1974,7 +1939,6 @@ const budget = {
     {
       name: "Cost unknown",
       tag: "problem",
-      changed: [["~", "Token Ledger: the child’s cost unknown, so nothing more is admitted"]],
       frames: [
         { caption: "The connection drops before any usage comes back.", cRequest: { show: false },
           lost: { show: true, is: "is-stopped" }, active: ["c-usage"] },
@@ -1992,7 +1956,6 @@ const budget = {
     {
       name: "Settle by hand",
       tag: "fix",
-      changed: [["~", "Token Ledger: the child’s 580, settled by the host"]],
       frames: [
         { caption: "The host reads the provider’s records: the request cost 580.", frozen: { show: false },
           active: [] },
@@ -2027,8 +1990,8 @@ const tracing = {
   parts: [
     { id: "journal", label: "Trace Journal", box: TRACE.journal, top: true, family: "data" },
     { id: "parent", label: "Parent run", box: TRACE.parent, top: true, as: "loop" },
-    { id: "worker-a", label: "Worker A · process", box: TRACE.worker, frame: true },
-    { id: "worker-b", label: "Worker B · process", box: TRACE.worker, frame: true },
+    { id: "worker-a", label: "Worker A", box: TRACE.worker, frame: true },
+    { id: "worker-b", label: "Worker B", box: TRACE.worker, frame: true },
     { id: "reader", label: "Reader", box: TRACE.reader, as: "multi" },
     { id: "model", label: "Model API", box: TRACE.model, top: true, outside: true },
   ],
@@ -2062,7 +2025,6 @@ const tracing = {
   stages: [
     {
       name: "Save first",
-      changed: [["+", "Trace Journal: parent.run, before its work"], ["+", "Trace Journal: the reader’s parent"]],
       frames: [
         { caption: "The parent run starts, and its span is saved first.",
           ...startHidden({ hand: [550, 72], binding: spanRow(1), read: [392, 240], act1: spanRow(2, 1),
@@ -2079,8 +2041,6 @@ const tracing = {
     {
       name: "Attempts",
       hide: BEFORE_CRASH,
-      changed: [["+", "Trace Journal: activation 1, under parent.run"],
-        ["+", "Trace Journal: two attempts, one after the other"]],
       frames: [
         { caption: "Worker A starts the reader. It reads the reader’s parent.", read: { show: true },
           active: ["w-read"] },
@@ -2103,7 +2063,6 @@ const tracing = {
       hide: BEFORE_CRASH,
       down: ["worker-a"],
       off: ["reader"],
-      changed: [["−", "Worker A, and the span it was in"], ["~", "Trace Journal: activation 1 still open"]],
       frames: [
         { caption: "Worker A stops before the reader finishes.", replied: { show: false }, active: [] },
         { caption: "Nothing ended activation 1, so the journal shows it still open.", act1: { show: false },
@@ -2114,7 +2073,6 @@ const tracing = {
       name: "Start again",
       tag: "fix",
       hide: AFTER_CRASH,
-      changed: [["+", "Worker B, a new process"], ["+", "Trace Journal: activation 2, under the same parent"]],
       frames: [
         { caption: "Worker B remembers nothing, so it reads the parent from the journal.",
           read2: { show: true }, active: ["w-read"] },
@@ -2127,7 +2085,6 @@ const tracing = {
     {
       name: "Close",
       hide: AFTER_CRASH,
-      changed: [["~", "Trace Journal: activation 1 interrupted"]],
       frames: [
         { caption: "The host marks activation 1 interrupted. Nothing runs again.", act1Open: { show: false },
           act1Done: { show: true }, act2Done: { is: "" }, metrics: { open: "1" } },
@@ -2192,7 +2149,6 @@ const workspace = {
   stages: [
     {
       name: "Search",
-      changed: [["+", "Context: the one line that matches, with its number"]],
       frames: [
         { caption: "The user asks for the report total to be fixed.",
           ...startHidden({ l5new: fileRow(2), askSearch: [670, 64], found: [390, 100], askRead: [670, 64],
@@ -2210,7 +2166,6 @@ const workspace = {
     },
     {
       name: "Read two lines",
-      changed: [["+", "Context: lines 4 and 5, numbered"]],
       frames: [
         { caption: "It reads two lines, from line 4.", askRead: { show: true }, active: ["call"] },
         { askRead: { at: [390, 64] }, active: ["read"] },
@@ -2222,7 +2177,6 @@ const workspace = {
     {
       name: "Not unique",
       tag: "problem",
-      changed: [["~", "Workspace: unchanged, as the old text occurs twice"]],
       frames: [
         { caption: "It asks to replace expenses[1:] with expenses.", askEdit: { show: true }, active: ["call"] },
         { askEdit: { at: [390, 236] }, active: ["write"] },
@@ -2236,7 +2190,6 @@ const workspace = {
     {
       name: "Unique",
       tag: "fix",
-      changed: [["~", "Workspace: line 5, and nothing else"], ["+", "Context: which lines changed"]],
       frames: [
         { caption: "It names all of line 5, which occurs once.", askEdit2: { show: true }, active: ["call"] },
         { askEdit2: { at: [390, 236] }, active: ["write"] },
@@ -2303,7 +2256,6 @@ const testloop = {
   stages: [
     {
       name: "Run first",
-      changed: [["+", "Context: exit code 1 and the failing check"]],
       frames: [
         { caption: "Before it changes anything, the model runs the tests.",
           ...startHidden({ exportEdited: fixRow(1), totalFixed: fixRow(0), running: atSandbox,
@@ -2324,7 +2276,6 @@ const testloop = {
     {
       name: "A guess",
       tag: "problem",
-      changed: [["~", "Workspace: export changed, and the bug is not there"], ["+", "Context: a second failure"]],
       frames: [
         { caption: "It guesses the bug is in export, and edits that.", fail1: { show: false }, guess: { show: true },
           active: [] },
@@ -2341,7 +2292,6 @@ const testloop = {
     {
       name: "Read, then fix",
       tag: "fix",
-      changed: [["~", "Workspace: the total adds every expense"], ["+", "Context: exit code 0"]],
       frames: [
         { caption: "The failure names the total, so it reads the total function.", fail2: { show: false }, total: { is: "is-breach" } },
         { caption: "The sum starts at the second expense. It edits that line.", total: { is: "" },
@@ -2381,7 +2331,7 @@ const commands = {
   parts: [
     { id: "tools", label: "Tools · run_command", box: CMD.tools, top: true, as: "tools" },
     { id: "sandbox", label: "Sandbox", box: CMD.sandbox, top: true, as: "sandbox" },
-    { id: "proc", label: "/bin/sh · process", box: CMD.proc, frame: true },
+    { id: "proc", label: "/bin/sh", box: CMD.proc, frame: true },
     { id: "files", label: "Workspace", box: CMD.files, top: true, outside: true },
   ],
   focus: [],
@@ -2410,7 +2360,6 @@ const commands = {
   stages: [
     {
       name: "Start",
-      changed: [["+", "Sandbox: one shell for the command, with empty input"]],
       frames: [
         { caption: "The model asks to run the tests.",
           ...startHidden({ stdin: cmdNote(0), env: cmdNote(1), failing: inProc, result1: gotBack, noisy: inProc,
@@ -2428,7 +2377,6 @@ const commands = {
     },
     {
       name: "Long output",
-      changed: [["~", "Tools: the first and last 8,000 bytes of each stream"]],
       frames: [
         { caption: "Another run prints two megabytes of log.", result1: { show: false }, noisy: { show: true },
           active: [] },
@@ -2440,7 +2388,6 @@ const commands = {
     {
       name: "Too slow",
       tag: "problem",
-      changed: [["−", "The command, and every process it started"], ["+", "Context: timed out, no exit code"]],
       frames: [
         { caption: "The full suite takes 40 seconds; the limit is 10.", result2: { show: false }, slow: { show: true },
           active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
@@ -2453,7 +2400,6 @@ const commands = {
     {
       name: "A longer limit",
       tag: "fix",
-      changed: [["~", "Tools: a 60-second limit for this one command"]],
       frames: [
         { caption: "It runs the suite again and asks for 60 seconds.", result3: { show: false }, ask4: { show: true },
           active: [], metrics: { exit: "—", kept: "—", timed: "—" } },
@@ -2514,7 +2460,6 @@ const checkpoints = {
   stages: [
     {
       name: "Open",
-      changed: [["+", "Checkpoint 1, opened with the user’s message"]],
       frames: [
         { caption: "The user asks for the total to be fixed. Checkpoint 1 opens.",
           ...startHidden({ edit1: fileState(0), edit2: fileState(0), back: fileState(0), notes: fileState(1),
@@ -2524,7 +2469,6 @@ const checkpoints = {
     },
     {
       name: "Save, then write",
-      changed: [["+", "Checkpoint 1: report_export.py as it was"], ["~", "Workspace: report_export.py, edit 1"]],
       frames: [
         { caption: "The edit tool is about to change report_export.py.", ask1: { show: true } },
         { caption: "First, a copy of the file goes into checkpoint 1.", copy: { show: true }, active: ["save"],
@@ -2536,7 +2480,6 @@ const checkpoints = {
     },
     {
       name: "A new file",
-      changed: [["+", "Checkpoint 1: notes.md did not exist"], ["+", "Workspace: notes.md"]],
       frames: [
         { caption: "The write tool is about to create notes.md.", ask3: { show: true } },
         { caption: "The checkpoint notes that the file did not exist.", none: { show: true }, active: ["save"],
@@ -2548,7 +2491,6 @@ const checkpoints = {
     {
       name: "A broken edit",
       tag: "problem",
-      changed: [["~", "Workspace: report_export.py, edit 2, which breaks the export"]],
       frames: [
         { caption: "A second edit to the same file saves nothing new.", ask2: { show: true } },
         { ask2: { at: [330, 72] }, active: ["write"] },
@@ -2560,7 +2502,6 @@ const checkpoints = {
     {
       name: "Restore",
       tag: "fix",
-      changed: [["~", "Workspace: report_export.py as checkpoint 1 found it"], ["−", "Workspace: notes.md"]],
       frames: [
         { caption: "The person goes back to checkpoint 1.", put: { show: true }, active: ["restore"] },
         { caption: "Its copy puts report_export.py back as it was.", edit2: { show: false },
@@ -2611,7 +2552,7 @@ export function flowState(id, stage, to, { layout = id === "sessions" ? "overvie
 const metricValue = (value) => [].concat(value);
 
 function stateFor(scene, stage, to) {
-  const state = { gate: "", off: [], hide: [], down: [], active: [], caption: "", tag: "", changed: [],
+  const state = { gate: "", off: [], hide: [], down: [], active: [], caption: "", tag: "",
     metrics: Object.fromEntries((scene.metrics || []).map(({ id, start = "—" }) => [id, metricValue(start)])),
     things: Object.fromEntries(Object.keys(scene.things).map(key =>
       [key, { at: [0, 0], show: false, is: "", set: {} }])) };
@@ -2620,11 +2561,10 @@ function stateFor(scene, stage, to) {
       if (s > stage || (s === stage && f > to)) return;
       state.gate = frame.gate || "";
       // A stage starts with the parts it does without faded and the processes that have exited marked; a frame
-      // may fade others, or bring them back. What a stage changes, and whether it shows a problem or its fix,
-      // holds for the whole stage.
+      // may fade others, or bring them back. Whether a stage shows a problem or its fix holds for the whole stage.
       if (f === 0) {
         [state.off, state.hide, state.down] = [part.off || [], part.hide || [], part.down || []];
-        [state.changed, state.tag] = [part.changed || [], part.tag || ""];
+        state.tag = part.tag || "";
       }
       if (frame.off) state.off = frame.off;
       if (frame.hide) state.hide = frame.hide;
@@ -2658,18 +2598,11 @@ const metricsMarkup = (scene, state) => {
         values.map((value) => `<i aria-hidden="true">${escape(value)}</i>`).join("")}</div></div>`;
   }).join("")}</div>`;
 };
-// What a stage adds (+), changes (~) or removes (−), a part to an item.
-const SIGN = { "+": "add", "~": "change", "−": "remove" };
-const SIGN_WORD = { "+": "Added:", "~": "Changed:", "−": "Removed:" };
-const changedItems = (changed) => changed.map(([sign, text]) =>
-  `<li data-sign="${SIGN[sign]}"><b aria-hidden="true">${sign}</b><span><span class="flow-said">${SIGN_WORD[sign]} </span>${
-    escape(text)}</span></li>`).join("");
-const hasChanges = (scene) => scene.stages.some((stage) => stage.changed);
 const TAGS = { problem: "Problem", fix: "Fix" };
 
 export const flowStages = (id) =>
-  FLOWS[id].stages.map(({ name, does, gate, off = [], hide = [], down = [], tag = "", changed = [], frames }) =>
-    ({ name, does, gate, off, hide, down, tag, changed, frames: frames.length }));
+  FLOWS[id].stages.map(({ name, does, gate, off = [], hide = [], down = [], tag = "", frames }) =>
+    ({ name, does, gate, off, hide, down, tag, frames: frames.length }));
 export const flowPlaces = (id) => Boolean(FLOWS[id].places);
 
 export const flowTimeline = id => timelinePlan(flowStages(id), { frameMs: FLOWS[id].frameMs });
@@ -2694,7 +2627,9 @@ const placeControls = () => `<div class="flow-transport">
 export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undefined } = {}) {
   const scene = layout ? sessionLayout(FLOWS[id], layout) : FLOWS[id];
   const viewId = layout ? `${id}-${layout}` : id;
-  const [width, height] = scene.size;
+  // The stage ends at its lowest box, so the sentence under the figure stands as far under it in every figure.
+  const [width, size] = scene.size;
+  const height = Math.min(size, Math.max(...scene.parts.concat(scene.focus ?? []).map(({ box: [, y, , h] }) => y + h)));
   const at = saved[id] || 0;
   const lanes = lanesOf(scene);
   const plan = flowTimeline(id);
@@ -2722,17 +2657,17 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
     ? `<span class="flow-step-tag" data-flow-tag data-tag="${opening.tag}"><span data-flow-tag-word>${
       TAGS[opening.tag || "problem"]}</span>${Object.values(TAGS).map((word) => `<span aria-hidden="true">${word}</span>`).join("")}</span>` : "";
   // The line that says what is happening, read out as it changes, over every line the figure says, laid unseen in
-  // one cell so the heading is as tall as the longest and keeps its height from step to step.
+  // one cell so the foot is as tall as the longest and keeps its height from step to step.
   const captions = [...new Set(everyState(scene).map((state) => state.caption))];
   const current = `<div class="flow-said-now"><p data-flow-caption aria-live="polite"></p>${
     captions.map((caption) => `<p aria-hidden="true">${escape(caption)}</p>`).join("")}</div>`;
-  return `<section class="walkthrough flow${scene.timeline ? " has-data-flow" : ""}${scene.detail ? " has-detail" : ""}" data-flow="${id}"
+  // A figure with a `subtitle` stands under a heading of its own, outside the card; the card holds the figure alone.
+  const figure = `<section class="walkthrough flow${scene.timeline ? " has-data-flow" : ""}${scene.detail ? " has-detail" : ""}${
+    scene.subtitle ? " has-outside-title" : ""}" data-flow="${id}"
     ${layout ? `data-layout="${escape(layout)}"` : ""}
     aria-label="${escape(scene.title)}" tabindex="-1"
     style="--flow-frame-ms:${plan.frameMs}ms">
-    <header class="tw-head"><h2>${escape(scene.title)}</h2>${scene.timeline
-      ? `<div class="flow-current">${tag}<b data-flow-number>${at + 1}</b>${current}</div>`
-      : `<div class="flow-current">${tag}${current}</div>`}</header>
+    ${scene.subtitle ? "" : `<header class="tw-head${scene.headRule ? " is-ruled" : ""}"><h2>${escape(scene.title)}</h2></header>`}
     ${metricsMarkup(scene, opening)}
     ${scene.timeline ? "" : `<nav class="tw-stages flow-places" style="--tw-count:${scene.stages.length}" aria-label="Places">${
       // A tab is a place: its name, and what is done there. The places stand side by side; none comes first.
@@ -2779,11 +2714,11 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
       ${Object.entries(scene.things).map(([key, body]) =>
         `<div class="flow-thing" aria-hidden="true" data-thing="${key}">${body}</div>`).join("")}
     </div></div>
-    ${hasChanges(scene) ? `<div class="flow-changed"><h3>What changed</h3><div class="flow-changed-lists"><ul data-flow-changed>${
-      changedItems(opening.changed)}</ul>${scene.stages.map((stage) =>
-      `<ul aria-hidden="true">${changedItems(stage.changed || [])}</ul>`).join("")}</div></div>` : ""}
+    <div class="flow-foot"><div class="flow-step-said">${current}${tag}</div></div>
     ${scene.timeline ? timelineMarkup(plan, at) : `<footer class="tw-controls flow-place-controls">${placeControls()}</footer>`}
   </section>`;
+  return scene.subtitle ? `<div class="figure-block"><div class="lead-heading figure-heading"><h2>${escape(scene.title)}</h2><p>${
+    escape(scene.subtitle)}</p></div>${figure}</div>` : figure;
 }
 
 export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : undefined } = {}) {
@@ -2859,8 +2794,6 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
       metric.dataset.tone = tone;
       metric.querySelector("b").textContent = text;
     }
-    const changed = el.querySelector("[data-flow-changed]");
-    if (changed) changed.innerHTML = changedItems(state.changed);
     const tag = el.querySelector("[data-flow-tag]");
     if (tag) {
       tag.dataset.tag = state.tag;
@@ -2890,7 +2823,6 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
     });
     el.querySelector("[data-flow-caption]").textContent = state.caption;
     if (timeline) {
-      el.querySelector("[data-flow-number]").textContent = stage + 1;
       el.querySelectorAll("[data-time-mark], [data-time-guide]").forEach(mark =>
         mark.classList.toggle("is-current", Number(mark.dataset.timeMark ?? mark.dataset.timeGuide) === stage));
       el.querySelector('[data-tw="frame-back"]').disabled = position() === 0;

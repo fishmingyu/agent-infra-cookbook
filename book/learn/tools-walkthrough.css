@@ -6,11 +6,20 @@
   box-shadow: var(--raise);
   font-size: var(--text-sm);
 }
-/* Every stepped figure has the same head: 64px high, and in a flow figure a line under it and the step's sentence
-   at its right. */
+/* Every stepped figure has a head. A played figure's head holds its title alone, at the size of the figure's other
+   words, and the figure stands under it; a line, stopping short of the card's sides, stands under the title only
+   where the first thing under it is bare text (a time axis, column names). */
 .tw-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; padding: 16px 20px; }
-:is(.flow, .lesson-diagram) .tw-head { gap: 24px; border-bottom: 1px solid var(--line); }
-:is(.flow, .lesson-diagram) .tw-head h2 { flex: none; }
+:is(.flow, .lesson-diagram) .tw-head { position: relative; min-height: 0; padding: 18px 20px 2px; }
+:is(.flow, .lesson-diagram) .tw-head h2 { font: 600 var(--text-body) / 1.3 var(--sans); }
+:is(.flow, .lesson-diagram) .tw-head.is-ruled { padding-bottom: 16px; }
+:is(.flow, .lesson-diagram) .tw-head.is-ruled::after {
+  content: ""; position: absolute; bottom: 0; left: 20px; right: 20px; border-bottom: 1px solid var(--line);
+}
+/* A figure whose title stands outside its card, as a section's heading over it. */
+.figure-block { display: grid; gap: 12px; }
+.figure-block > .walkthrough { margin-top: 0; }
+.has-outside-title > :is(.flow-metrics, .flow-viewport, .lesson-diagram-scroll) { padding-top: 20px; }
 .flow .tw-head + .tw-stages { border-top: 0; }
 .tw-head h2 { margin: 0; font: 600 var(--text-lg) / 1.3 var(--sans); }
 .tw-head > span { flex-shrink: 0; font-size: var(--text-xs); color: var(--faint); }
@@ -148,27 +157,17 @@
 .flow-metric[data-tone="ok"] b { color: var(--ok); }
 .flow-metric[data-tone="warn"] b { color: var(--warn); }
 .flow-metric[data-tone="bad"] b { color: var(--danger); }
-/* What a stage adds, changes or removes, a part to an item, on rows that wrap. Every stage's list is laid unseen in
-   one cell under the one shown, so the row is as tall as the longest and keeps its height from stage to stage. */
-.flow-changed {
-  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 4px 20px; padding: 11px 20px;
-  border-top: 1px solid var(--line);
-}
-.flow-changed h3 { margin: 0; font: 600 var(--text-xs) / 1.5 var(--sans); color: var(--faint); }
-.flow-changed-lists { display: grid; }
-.flow-changed-lists > ul {
-  grid-area: 1 / 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin: 0; padding: 0; list-style: none;
-}
-.flow-changed-lists > ul[aria-hidden="true"] { visibility: hidden; }
-/* The word a screen reader says for a sign; the sign alone is seen. */
-.flow-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-@media (max-width: 560px) { .flow-changed { grid-template-columns: minmax(0, 1fr); } }
-.flow-changed li { display: inline-flex; align-items: baseline; gap: 6px; font: 400 var(--text-sm) / 1.5 var(--sans); color: var(--muted); }
-.flow-changed li > b { font: 600 var(--text-sm) / 1.5 var(--mono); }
-.flow-changed [data-sign="add"] > b { color: var(--ok); }
-.flow-changed [data-sign="change"] > b { color: var(--warn); }
-.flow-changed [data-sign="remove"] > b { color: var(--danger); }
-/* A stage that shows a problem, and the stage that fixes it, say so before the stage's number. */
+/* The foot of a stepped figure: the sentence for the current step. No line parts it from the figure above, except
+   where the figure ends in bare text. */
+.flow-foot { position: relative; display: grid; gap: 6px; padding: 0 20px 14px; }
+.flow-foot.is-ruled { padding-top: 14px; }
+.flow-foot.is-ruled::before { content: ""; position: absolute; top: 0; left: 20px; right: 20px; border-top: 1px solid var(--line); }
+.flow-step-said { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.flow-step-said .flow-said-now { flex: 1; }
+/* The sentence is the size of the figure's other words; the one word it marks is semibold, its focus. */
+.walkthrough .flow-step-said strong { font-weight: 600; }
+/* A stage that shows a problem, and the stage that fixes it, say so after the sentence, which always starts on the
+   row's left edge. */
 .flow-step-tag {
   flex: none; padding: 1px 8px; border-radius: var(--radius-sm); font: 600 var(--text-xs) / 1.6 var(--sans);
 }
@@ -231,17 +230,12 @@
 .flow-places button + button { border-left: 1px solid var(--line); }
 .flow .tw-controls > span { font-variant-numeric: tabular-nums; min-width: 5ch; text-align: right; }
 /* The overview and message detail share one clock and one active step. */
-.flow-current { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; }
-.flow-current > b {
-  display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%;
-  background: var(--accent); color: var(--on-accent); font: 600 var(--text-sm) / 1 var(--mono);
-}
-.flow-current p { margin: 0; color: var(--ink); font: 400 var(--text-body) / 1.4 var(--sans); }
-/* Every line the figure says, laid unseen under the one it says now, so the heading keeps its height. */
+.flow-said-now > p { margin: 0; color: var(--ink); font: 400 var(--text-sm) / 1.5 var(--sans); text-wrap: pretty; }
+/* Every line the figure says, laid unseen under the one it says now, so the foot keeps its height. */
 .flow-said-now { display: grid; min-width: 0; }
 .flow-said-now > p { grid-area: 1 / 1; }
 .flow-said-now > p[aria-hidden="true"] { visibility: hidden; }
-.flow-timeline { gap: 20px; align-items: start; }
+.flow-timeline { gap: 20px; align-items: start; padding-top: 20px; }
 .flow-transport { display: flex; flex: none; align-items: center; gap: 6px; }
 .flow-transport [data-tw="play"] { min-width: 82px; }
 .flow-transport [data-tw="frame-back"], .flow-transport [data-tw="frame-next"] { width: 40px; padding-inline: 0; }
@@ -258,16 +252,17 @@
 .flow-timeline-guides { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
 .flow-timeline-guides path { fill: none; stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 3 4; }
 .flow-timeline-guides path.is-current { stroke: var(--accent); }
-.flow-checkpoints { position: relative; height: 64px; margin-top: 8px; }
+/* A stage's number and name on one line, the number under its mark on the track. */
+.flow-checkpoints { position: relative; height: 30px; margin-top: 6px; }
 .flow-checkpoints button {
-  position: absolute; top: 0; left: calc(16px + var(--point) * (100% - 32px)); transform: translateX(-50%);
-  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-  width: 84px; height: 60px; min-height: 0; padding: 4px 2px; gap: 6px; text-align: center;
+  position: absolute; top: 0; left: calc(16px + var(--point) * (100% - 32px)); transform: translateX(-11.5px);
+  display: flex; align-items: center; justify-content: flex-start;
+  height: 28px; min-height: 0; padding: 0 8px 0 0; gap: 6px; text-align: center;
   border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--muted);
 }
 .flow-checkpoints button:hover { background: var(--hover); }
 .flow-checkpoints b {
-  position: relative; z-index: 2; display: grid; place-items: center; flex: none; width: 25px; height: 25px;
+  position: relative; z-index: 2; display: grid; place-items: center; flex: none; width: 23px; height: 23px;
   border: 1px solid var(--line-strong); background: var(--surface);
   border-radius: 50%; font: 600 var(--text-sm) / 1 var(--mono);
 }
@@ -275,6 +270,19 @@
 .flow-checkpoints [aria-current="step"] { color: var(--accent-ink); }
 .flow-checkpoints button strong { color: inherit; }
 .flow-checkpoints [aria-current="step"] b { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+/* Where a name would reach the next stage's number, every name stands under its number instead, centred under its
+   mark (timeline.mjs decides). A button is no wider than the space between two marks, so one never covers its
+   neighbour's number; a name takes two lines at most and a longer one ends in an ellipsis, whole on hover. */
+/* Room for the number and two lines of name: 4 + 23 + 6 + 2 × 15.6 + 2 for a descender, and the border. */
+.flow-checkpoints.is-stacked { height: 72px; margin-top: 8px; }
+.flow-checkpoints.is-stacked button {
+  flex-direction: column; align-items: center; width: min(84px, calc((100% - 32px) / var(--tw-count) - 4px));
+  height: auto; padding: 4px 2px; transform: translateX(-50%);
+}
+.flow-checkpoints.is-stacked strong {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  flex: none; padding-bottom: 2px; white-space: normal; overflow-wrap: anywhere; text-align: center;
+}
 .flow-part.is-effect {
   place-items: start; padding: 9px 10px; border-color: var(--actor-tool); background: var(--surface);
   font: 600 var(--text-xs) / 1.2 var(--mono);
@@ -283,8 +291,8 @@
 .flow-transfer { display: inline-flex; gap: 6px; align-items: center; color: var(--accent-ink); font: 600 var(--text-sm) / 1.2 var(--sans); }
 .flow-transfer svg { width: 14px; height: 14px; transform: rotate(90deg); }
 .flow-transfer.is-loading svg { transform: rotate(-90deg); }
-.flow[data-flow="sessions"] .flow-viewport { padding: 12px 16px; }
-.flow[data-flow="sessions"] .flow-timeline { padding-block: 6px; }
+.flow[data-flow="sessions"] .flow-viewport { padding: 12px 16px 24px; }
+.flow[data-flow="sessions"] .flow-timeline { padding-bottom: 6px; }
 .flow[data-flow="sessions"] .flow-stage { --row-width: 432px; }
 .flow-part.is-pane { justify-items: start; border: 0; background: transparent; line-height: 1.3; }
 .flow-part.is-pane h3 { margin: 0; font: inherit; color: inherit; }
@@ -545,8 +553,9 @@
   content: ""; position: absolute; inset: -11px 0 auto; border-top: 1px solid var(--line);
 }
 /* A figure with an overview and its detail: the frame, rows and guides of the Sessions figure. */
-.flow.has-detail .flow-viewport { padding: 12px 16px; }
-.flow.has-detail .flow-timeline { padding-block: 6px; }
+/* The sentence under the figure stands 24 under its lowest box, as in every figure. */
+.flow.has-detail .flow-viewport { padding: 12px 16px 24px; }
+.flow.has-detail .flow-timeline { padding-bottom: 6px; }
 .flow.has-detail .flow-stage { --row-width: 432px; }
 .flow.has-detail .flow-line { height: 32px; padding: 6px 10px; gap: 12px; transition: background-color 220ms ease-out; }
 .flow.has-detail .is-moving .flow-thing.is-new .flow-line { transition-delay: 520ms; }

@@ -176,11 +176,22 @@ data, `--text-sm` for sentences and controls. A setting's name and its choices, 
 panel says are labels, set in the sans; monospace is kept for code, message content, field names, paths and sizes.
 
 The same role has the same type in every figure. A part's name is `--text-sm` at 600, in a still picture as in a flow
-figure; the home map alone sets it larger. A figure's title is `--text-lg`. The sentence that says what a step did is
-`--text-body`. A line's name is `--text-xs`, and an active line is told by its colour, not its weight. A button is 600.
-Every stepped figure has one head, 64px high with a line under it: the title at the left and, at the right, the
-stage's number on the accent colour and the step's sentence. The sentence may take two lines there, and the head keeps
-its height. The stage a figure is in is named in the accent colour under its timeline. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
+figure; the home map alone sets it larger. A flow figure's or lesson diagram's title is `--text-body` at 600. The
+sentence that says what a step did is `--text-sm` in `ink` at 400, the size of the figure's other words, with the one
+word it marks at 600, its focus. A line's name is `--text-xs`,
+and an active line is told by its colour, not its weight. A button is 600.
+A stepped figure's head holds its title alone, and the figure stands under it. A title says the example the figure
+plays ("Order 41 Waits for Kim’s Review Through a Restart"), not the mechanism's name. A line, stopping 20 short of
+the card's sides, stands under the title only where the first thing under it is bare text, such as a time axis. The
+step's sentence stands at the figure's foot, from the left edge, with room for its longest line, so nothing under it
+moves. A step has that one sentence and nothing under it: where the picture changes in a way that is easy to miss,
+or stands still, the sentence says what changed, and no row repeats what the picture shows. A line stands over the
+sentence only where the figure ends in bare text; elsewhere the stage ends at its lowest box and the sentence stands
+24 under it. A figure may take its title out
+of its card, as a section heading (`lg`) with one line beside it that says what it compares, 12 over the card. The
+stage a figure is in is named in the accent colour under its timeline, its number and name on one line under its mark;
+where a name would reach the next number, every name stands under its number, in two lines at most; a longer one
+ends in an ellipsis and shows whole on hover. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
 back, play, next. A plain button is filled with `--sunken` and has no outline. No size is off the
 scale: the workbenches' smallest text is `--text-xs`, and an answer is set in the sans like the rest of the page.
 
@@ -269,7 +280,7 @@ in the configuration column. Status uses text as well as semantic colour.
   a Python mark and a name under the card it is registered as, beside the definition of one. A stage with no line
   over or under its panes gives that room to the panes, so the controls stay where they are. A flow figure whose
   stages follow one another plays on the shared timeline: Play runs every stage to the end, the stages are numbered
-  marks on the track, and one line beside the figure's title says what is happening now. A figure whose stages
+  marks on the track, and one sentence at the figure's foot says what is happening now. A figure whose stages
   stand side by side, as the three places of a hook do, has a tab for each instead, with its name and what is
   done there; a tab plays alone, nothing leads from one to the next, and no place is numbered. A flow figure shows
   parts of the runtime, the lines between them and the things that travel those lines, on a stage of fixed size:
@@ -290,16 +301,15 @@ in the configuration column. Status uses text as well as semantic colour.
   does without is dashed and faded. Where size is the subject, messages are a bar drawn to scale in the role
   colours, with a name on a segment that has room for one and under it otherwise.
   A figure about who holds state draws each holder where it stands: a process is a dashed outline with its name
-  in the corner ("Worker A · process"), and what runs in it stands inside it; a store and a system outside the
+  in the corner, the name of what it is ("Worker A", "App") and never the word process, which the book does not
+  teach; what runs in it stands inside it; a store and a system outside the
   runtime stand outside it. A process that exits turns its outline and name `danger` on `danger-pale` while what
   ran in it fades, and the process that replaces it takes the same outline under its own name, so nothing moves.
   A line that leaves a process names itself just past the outline. Over the stage, at most four metrics give the
   numbers a reader compares from step to step, each a `line` outline of one width with a `muted` label and a
-  semibold value in `ok`, `warn` or `danger` when it is good or bad, so a changed value moves nothing. Under the
-  stage, one row says what the stage changed: `+` in `ok` for a part or record it adds, `~` in `warn` for one it
-  changes, `−` in `danger` for one it removes, an item to a part, three at most, on a row that keeps its height.
+  semibold value in `ok`, `warn` or `danger` when it is good or bad, so a changed value moves nothing.
   Where a lesson is about a failure and what prevents it, the stage that shows the failure carries a `Problem` tag
-  (`danger` on `danger-pale`) before its number and the stage that prevents it a `Fix` tag (`ok` on `ok-pale`);
+  (`danger` on `danger-pale`) after the step's sentence and the stage that prevents it a `Fix` tag (`ok` on `ok-pale`);
   every other figure plays the mechanism working as designed and has neither.
   Play is the figure's primary action. Figures refit when their available width changes, and reduced motion
   removes their transitions. Messages hidden in a frame are also hidden from assistive technology.

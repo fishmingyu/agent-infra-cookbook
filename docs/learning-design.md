@@ -167,14 +167,13 @@ choose and no bars; it names parts, shows payloads, and carries no code and no
 sentences. A figure whose stages follow one another plays on one timeline from
 its first stage to its last, with the stages marked on the track. A figure
 whose stages stand side by side has a tab for each, and a tab plays alone.
-Either way one line beside the title says what is happening at each step.
+Either way one line at the figure's foot says what is happening at each step.
 
 The form comes from the reference course *Designed to Scale*, which builds one
 architecture step by step, and the book takes three things from it. Over a
 figure, at most four metrics give the numbers a reader compares between steps:
 orders recorded, a report's revision, the definitions a request offers, the
-messages in Context and in Session. Under it, a row says what the stage
-changed: a part or record added, changed or removed. And where a lesson is
+messages in Context and in Session. And where a lesson is
 about a failure and what prevents it, the failure is played first, tagged
 *Problem*, and the stage that prevents it is tagged *Fix*: Durable execution
 repeats a write without a key and then with one, Durable approvals stops a
@@ -231,7 +230,7 @@ on what a gate cannot see: a command whose text hides a write outside the
 project is let through, and with no sandbox in the picture yet that write
 lands. In the third the same command passes both gates and the write stops
 inside the sandbox. That some calls pass without a question is one sentence
-beside the title. No web page gives an order in the Permissions figure: that
+at the figure's foot. No web page gives an order in the Permissions figure: that
 text the model reads cannot add to a run's permissions is one sentence of the
 lesson's idea to keep.
 
