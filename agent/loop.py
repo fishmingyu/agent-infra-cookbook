@@ -139,6 +139,8 @@ class Extension:
     request(action, value, state) returns a complete JSON state, queued only by this extension's own tools.
     It becomes visible after the entire tool batch is stored. observe sees dispatched requests, committed
     tools and compactions; returning an audit entry optionally adds it to the Run without model context.
+    registry(tools, view) is asked before the hooks and again with the registry they return, so it returns a
+    registry it has already wrapped as it is.
     """
 
     name = "extension"
@@ -210,10 +212,14 @@ class ExtensionPipeline:
                 self.allowed = set(permitted) if self.allowed is None else self.allowed & set(permitted)
         tools = request.tools.with_tools(additions) if additions else request.tools
         # An extension may also wrap the registry, as tool search does to offer some tools and reach others.
-        for extension in self.extensions:
-            tools = extension.registry(tools, self.view(extension, request))
+        tools = self.registry(tools, request)
         system = self.system(request.system)
         return self.restrict(replace(request, system=system, tools=tools))
+
+    def registry(self, tools, request):
+        for extension in self.extensions:
+            tools = extension.registry(tools, self.view(extension, request))
+        return tools
 
     def system(self, base):
         return "\n\n".join([base, *(row["text"] for row in self.sections)]).strip() if self.sections else base
@@ -252,7 +258,8 @@ class ExtensionPipeline:
         messages = deepcopy(request.messages)
         for extension in self.extensions:
             messages = extension.transform(messages, self.view(extension, request))
-        return self.restrict(replace(request, messages=messages))
+        # Wrapped again: a hook may return a registry it built, as McpServers.update() does, without the wrapping.
+        return self.restrict(replace(request, messages=messages, tools=self.registry(request.tools, request)))
 
     def check(self, request):
         frozen = RequestView.of(request)

@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from agent import Agent, Hook, ScriptedClient, Tool
+from agent import Agent, Hook, ScriptedClient, Tool, ToolRegistry
 from agent.ext.skills import Catalog, Skill
 from examples._offline import sequence_chat
 
@@ -226,6 +226,24 @@ def test_as_an_extension_call_tool_reaches_nothing_a_policy_hook_removed():
                 client=ScriptedClient(chat)).run('Erase')
     assert effect == [] and FIRST in run.messages[4]['content']
     assert all(names == ['find_tools', 'call_tool', 'read_skill'] for names in sent)
+
+
+def test_as_an_extension_tool_search_holds_after_a_hook_that_builds_a_new_registry():
+    catalog = Catalog([Tool('fetch', 'Fetch a web page', {}, lambda: 'page'),
+                       Tool('erase', 'Erase every page', {}, lambda: 'erased')])
+    class Rebuild(Hook):  # a plain registry of what is left, as McpServers.update() returns one
+        def before_request(self, request):
+            return replace(request, tools=ToolRegistry([t for t in request.tools if t.name != 'erase']))
+    sent = []
+    script = sequence_chat([[('find_tools', {'query': 'page'})], [call('fetch')], [call('erase')], 'done'])
+    def chat(**kwargs):
+        sent.append([t['function']['name'] for t in kwargs.get('tools', [])])
+        return script(**kwargs)
+    run = Agent(model='offline', extensions=[catalog], hooks=[Rebuild()], compact_at=None,
+                client=ScriptedClient(chat)).run('Read it')
+    assert all(names == ['find_tools', 'call_tool', 'read_skill'] for names in sent)
+    results = [m['content'] for m in run.messages if m['role'] == 'tool']
+    assert json.loads(results[0])['activated'] == ['fetch'] and results[1] == 'page' and FIRST in results[2]
 
 
 def test_a_found_tool_whose_definition_changed_must_be_found_again():

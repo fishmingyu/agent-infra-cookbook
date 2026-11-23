@@ -266,6 +266,8 @@ class Catalog:
             def registry(self, tools, view):
                 if not catalog.searching(view.context):  # every tool policy leaves is offered, as without a search
                     return tools.only(t.name for t in tools if t.name not in SEARCH)
+                if isinstance(tools, _Offered):  # wrapped before the hooks, and still wrapped after them
+                    return tools
                 definitions = view.state.get("found", {})
                 found = {name: definitions.get(name) for name in view.state.get("active", ())}
                 hidden = {t.name for t in catalog.candidates} - catalog.always

@@ -30,7 +30,7 @@ A request hook only narrows the registry it receives. Removing a capability in a
 | `call_tool(name, arguments)` | Runs a tool found in this conversation, or one the request offers, by name; `arguments` may be an object or its JSON text. While `call_tool` is offered, the loop resolves it to a call of that tool with the same id: `before_tool` hooks, approval, `after_tool` hooks and the audit see that tool, and the audit adds `"through": "call_tool"`; the conversation keeps the call the model made. A name that was not found, a found tool whose definition has changed, or a control is refused with an error telling the model to search again. A failed or refused inner call answers with that tool's error. |
 | `read_skill(name, path)` | `{"skill", "path", "text"}`. Grants no tool. |
 | `catalog.hook()` | Offers the resident candidates and the controls, keeps `find_tools` and `call_tool` in every request (the registry's `kept()`), and lists Skill metadata and the tool groups. It reaches only tools the registry it receives still holds: put it after refresh and policy hooks. |
-| `Agent(extensions=[catalog])` | The same, as an extension: it owns the candidates and controls and keeps what was found in its own state, so compaction that removes a receipt keeps the found tool callable. |
+| `Agent(extensions=[catalog])` | The same, as an extension: it owns the candidates and controls and keeps what was found in its own state, so compaction that removes a receipt keeps the found tool callable. A hook that returns a registry it built, as a refresh with `McpServers.update()` does, gets the same list and search: the catalog wraps that registry again. |
 
 ## Failure and lifetime
 
