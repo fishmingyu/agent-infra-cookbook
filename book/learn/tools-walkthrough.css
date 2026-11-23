@@ -230,9 +230,7 @@
 .flow-places button + button { border-left: 1px solid var(--line); }
 .flow .tw-controls > span { font-variant-numeric: tabular-nums; min-width: 5ch; text-align: right; }
 /* The overview and message detail share one clock and one active step. */
-/* A lesson diagram's line for the current step has room for two lines, so the timeline under it never moves. */
-.flow-current { flex: 1; min-width: 0; min-height: calc(var(--text-sm) * 1.5 * 2); }
-.flow-current p, .flow-said-now > p { margin: 0; color: var(--ink); font: 400 var(--text-sm) / 1.5 var(--sans); text-wrap: pretty; }
+.flow-said-now > p { margin: 0; color: var(--ink); font: 400 var(--text-sm) / 1.5 var(--sans); text-wrap: pretty; }
 /* Every line the figure says, laid unseen under the one it says now, so the foot keeps its height. */
 .flow-said-now { display: grid; min-width: 0; }
 .flow-said-now > p { grid-area: 1 / 1; }

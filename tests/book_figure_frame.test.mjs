@@ -54,3 +54,16 @@ test("a figure with a subtitle takes its title out of its card, as a heading wit
     delete diagram.subtitle;
   }
 });
+
+test("a lesson diagram's foot lays every sentence it says unseen in one cell, so it is as tall as the longest", () => {
+  for (const [id, diagram] of Object.entries(lessonDiagrams)) {
+    const foot = lessonDiagramMarkup(id).split('<div class="flow-foot')[1];
+    const now = foot.match(/^[^>]*><div class="flow-step-said"><div class="flow-said-now">([\s\S]*?)<\/div>/);
+    assert.ok(now, id);
+    assert.equal(now[1].match(/<p aria-live="polite">/g).length, 1, id);
+    // A step's sentence and the cue it says while its evidence arrives, each once.
+    const said = new Set(diagram.stages.flatMap(({ frames }) => frames.flatMap(({ caption, during }) =>
+      during ? [caption, during] : [caption])));
+    assert.equal(now[1].match(/<p aria-hidden="true">/g).length, said.size, id);
+  }
+});

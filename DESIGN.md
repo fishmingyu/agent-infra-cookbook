@@ -176,9 +176,9 @@ data, `--text-sm` for sentences and controls. A setting's name and its choices, 
 panel says are labels, set in the sans; monospace is kept for code, message content, field names, paths and sizes.
 
 The same role has the same type in every figure. A part's name is `--text-sm` at 600, in a still picture as in a flow
-figure; the home map alone sets it larger. A played figure's title is `--text-body` at 600. The sentence that says
-what a step did is `--text-sm` in `ink` at 400, the size of the figure's other words, with the one word it marks at
-600, its focus. A line's name is `--text-xs`,
+figure; the home map alone sets it larger. A flow figure's or lesson diagram's title is `--text-body` at 600. The
+sentence that says what a step did is `--text-sm` in `ink` at 400, the size of the figure's other words, with the one
+word it marks at 600, its focus. A line's name is `--text-xs`,
 and an active line is told by its colour, not its weight. A button is 600.
 A stepped figure's head holds its title alone, and the figure stands under it. A title says the example the figure
 plays ("Order 41 Waits for Kim’s Review Through a Restart"), not the mechanism's name. A line, stopping 20 short of
@@ -279,7 +279,7 @@ in the configuration column. Status uses text as well as semantic colour.
   a Python mark and a name under the card it is registered as, beside the definition of one. A stage with no line
   over or under its panes gives that room to the panes, so the controls stay where they are. A flow figure whose
   stages follow one another plays on the shared timeline: Play runs every stage to the end, the stages are numbered
-  marks on the track, and one line beside the figure's title says what is happening now. A figure whose stages
+  marks on the track, and one sentence at the figure's foot says what is happening now. A figure whose stages
   stand side by side, as the three places of a hook do, has a tab for each instead, with its name and what is
   done there; a tab plays alone, nothing leads from one to the next, and no place is numbered. A flow figure shows
   parts of the runtime, the lines between them and the things that travel those lines, on a stage of fixed size:
