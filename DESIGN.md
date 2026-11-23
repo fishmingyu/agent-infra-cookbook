@@ -315,7 +315,8 @@ in the configuration column. Status uses text as well as semantic colour.
   line; they are one width, and the block is laid out to look well, not to copy where the home map puts them.
   Between two parts, the arrow there carries its name on its outer side and the arrow back on the other. Two
   pictures to set against each other stand side by side, each under a short name with no frame, one line between
-  them. Requests set one under another share one scale, so the window stands at the same place in every row and a
+  them; where the column is too narrow for both, the second stands under the first, with the line over it and no
+  indent. Requests set one under another share one scale, so the window stands at the same place in every row and a
   request too large for it runs past its end. A section has a still figure only when
   the figure shows something its sentence and the lesson's figure do not, and a sentence only when it says
   something the heading, the line beside it and the picture do not: two sentences at most, and often none. An
