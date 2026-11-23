@@ -760,6 +760,9 @@ const section = ({ title, sub, text, figure, note, figureFirst, bare, wordsFirst
     return wordsFirst ? `<section class="lead-section">${words}${picture}</section>`
       : `<section class="lead-section is-figure-first">${picture}${words}</section>`;
   }
+  // A few words after the figure that need no heading: what the reader has just watched, named.
+  if (!title) return `<section class="lead-section"><p class="lead-text">${emphasis(text)}</p>${
+    note ? `<p class="lead-note">${emphasis(note)}</p>` : ""}</section>`;
   const picture = figure ? `<div class="lead-figure" role="img" aria-label="${escape(title)}">${figure}</div>` : "";
   const words = text ? `<p class="lead-text">${emphasis(text)}</p>` : "";
   return `<section class="lead-section${figureFirst ? " is-figure-first" : ""}">

@@ -75,7 +75,7 @@ export function playerMarkup(id, { trace = false } = {}) {
   const run = events(id, where.settings);
   const at = Math.min(where.at, run.events.length - 1);
   const view = run.events[at]?.view || run.initialView;
-  // A lean film has a head of one line: its title, what to try beside it, and its setting at the right. It shows
+  // A lean film has a head of one line: its title, and its setting at the right. It shows
   // no count, and its bars carry their names at the left and no total. Every Run trace is lean.
   const lean = Boolean(spec.lean) || trace;
   const settings = !spec.controls.length ? "" : `<div class="player-settings">${spec.controls
@@ -95,7 +95,7 @@ export function playerMarkup(id, { trace = false } = {}) {
       .join("")}</div>`;
   return `<section class="player" data-player="${id}" ${trace ? "data-run-trace" : ""} data-bars="${spec.bars.length}" aria-label="${escape(spec.title)}" tabindex="-1">
     <header class="player-head${lean ? " is-lean" : ""}">
-      <div class="player-title"><h2>${escape(spec.title)}</h2>${spec.subtitle ? `<p>${emphasis(spec.subtitle)}</p>` : ""}
+      <div class="player-title"><h2>${escape(spec.title)}</h2>
     ${lean ? "" : settings}</div>${lean ? settings : ""}
       <div class="player-count" aria-live="off"${lean ? " hidden" : ""}><strong data-count-value></strong><span data-count-label></span><small data-count-detail></small></div>
     </header>
@@ -135,7 +135,6 @@ export function playerMarkup(id, { trace = false } = {}) {
         run.events.length
       }"><i data-progress></i></div>
       <span class="player-seen">${glyph("eye")} shown to the user</span>
-      ${spec.intro ? `<p class="player-instructions">${emphasis(spec.intro)}</p>` : ""}
     </footer>
   </section>`;
 }

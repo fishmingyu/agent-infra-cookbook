@@ -321,7 +321,8 @@ in the configuration column. Status uses text as well as semantic colour.
   subject, named as the figure names its parts.
 - **Try It:** where a still section's picture stands over a workbench, a section of its own hands the workbench to
   the reader: the heading "Try It" (`lg`) and one line beside it, 12 over the workbench, as heavy as the panel under it.
-- **Still sections:** a lesson says what its figure needs before the figure moves. A section is a heading (`lg`),
+- **Still sections:** a lesson says what its figure needs before the figure moves. After the figure, a sentence that
+  names what the reader has just watched stands alone, with no heading. Any other section is a heading (`lg`),
   with or without one line beside it (`sm`, `muted`), a sentence or two of reading text that marks the new word, and a still
   figure with no frame, as wide as the lesson's figure. In it only a part of the runtime keeps an outline: a bar's window, a card, a chip and a row are fills. A still figure uses the flow figures' marks, class
   colours and message rows: a request to scale against its window, a few parts and the arrows between them, a file
@@ -421,8 +422,8 @@ takes the film's place.
 - **Code that fits.** A film's code line has at most 52 characters. On a wide screen the log is a little wider than
   the panel. Below 1464px the two share the width, so the longest line fits without scrolling sideways down to a
   1356px window. The code keeps one size: on a narrower window a long line scrolls sideways inside the panel.
-- **A lean head.** Message history has a head of one line: the film's title, what to try beside it, and the
-  setting at the right. It shows no count and no hint, and each of its bars carries its name at the left, at reading
+- **A lean head.** Message history has a head of one line: the film's title and the setting at the right.
+  It shows no count and no hint, and each of its bars carries its name at the left, at reading
   size, with no total. A film takes this form with `lean`.
 - **One setting.** A film exposes the one condition the lesson is about, as a segmented control. Changing it plays the
   run again. A film whose lesson compares nothing has no control: System Prompt sets one rule once and plays two turns under it, since replacing a system prompt in the middle of a conversation is not what an app usually does.
@@ -456,8 +457,8 @@ A film's code is coloured by the book's one rule for code, described under
 key-point label uses ink. Every film separates its key point with a thin rule.
 Fonts, type sizes and line heights use the shared player styles.
 
-A film may keep one line of its own below its controls; there is no default line, since the controls need no
-instructions. Before playback the reading panel contains the code and existing key
+A film has a title and nothing under it or below its controls: no subtitle, no line on how to play it. What a
+line there would teach goes in the lesson's text, outside the box. Before playback the reading panel contains the code and existing key
 point; event-note space appears with the first event. This compact initial layout
 allows the key point to move once when playback starts. During playback the note
 reserves three lines so the key point stays in place between events.
