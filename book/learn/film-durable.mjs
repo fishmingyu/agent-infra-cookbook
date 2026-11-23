@@ -156,7 +156,6 @@ function durableFilm({ replay = "never" } = {}) {
 
 export const film = {
   title: "An order across a restart",
-  subtitle: "Follow **order 41** across the worker and the order system.",
   source: "agent/ext/durable.py",
   bars: [
     { key: "journal", label: "work.sqlite · survives the worker", capacity: 6, unit: "row" },
@@ -174,7 +173,5 @@ export const film = {
     },
   ],
   defaults: { replay: "never" },
-  intro:
-    "**[]** forbids retries. **keyed** and **no key** allow retries with or without duplicate detection.",
   build: durableFilm,
 };

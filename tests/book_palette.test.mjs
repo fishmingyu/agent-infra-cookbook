@@ -107,3 +107,10 @@ test("a running bar on a timeline takes its part's fill in use, which stands apa
     }
   }
 });
+
+test("a part outside the runtime takes the group outline in a still figure and in a flow figure alike", () => {
+  for (const [name, selector] of [["lead-ins.css", ".sf-part.is-outside"], ["tools-walkthrough.css", ".flow-part.is-outside"]]) {
+    const rule = read(name).split("\n").find((line) => line.startsWith(`${selector} {`));
+    assert.match(rule, /border-color: var\(--fig-group-line\)/, name);
+  }
+});

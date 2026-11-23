@@ -108,7 +108,7 @@ components:
 # Design
 
 The values here are mirrored from [`book/learn/tokens.css`](book/learn/tokens.css), which is what the pages read. Change
-both together. Dark values live only in `tokens.css`.
+both together. Dark values live in `tokens.css`, and the figure tints mixed from them in `scenes.css`.
 
 ## Overview
 
@@ -192,8 +192,9 @@ sentence only where the figure ends in bare text; elsewhere the stage ends at it
 24 under it. A figure may take its title out
 of its card, as a section heading (`lg`) with one line beside it that says what it compares, 12 over the card. The
 stage a figure is in is named in the accent colour under its timeline, its number and name on one line under its mark;
-where a name would reach the next number, every name stands under its number, in two lines at most; a longer one
-ends in an ellipsis and shows whole on hover. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
+where a name would reach the next number, every name stands under its number, in two lines at most, breaking only
+between words. Where a name would still be cut, the numbers stand alone and the current stage's name stands whole on
+one line under them: a name is shown whole or not at all. Every figure's controls are one bar: 12px over and under, 20px at the sides, with buttons 40px high in the order
 back, play, next. A plain button is filled with `--sunken` and has no outline. No size is off the
 scale: the workbenches' smallest text is `--text-xs`, and an answer is set in the sans like the rest of the page.
 
@@ -277,15 +278,18 @@ in the configuration column. Status uses text as well as semantic colour.
 - **Sidebar:** a contents list. The current link is `accent-pale`; a plain number marks position and an asterisk after
   the name marks an optional lesson, which the line under the progress bar explains. A unit's row carries the number in `ink`; its parts sit one step in and carry a letter.
 - **Learning path:** on the home page a lesson's number, or a part's letter, stands in a pill: `accent-pale` with
-  `accent-ink` on the core route, an outline in `line-strong` with `muted` for a deep dive, `ok-pale` with a check when
+  `accent-ink` for a core lesson, an outline in `line-strong` with `muted` for a deep dive, `ok-pale` with a check when
   done. An asterisk after the name marks a deep dive, as in the sidebar.
-- **Panels:** an experiment is one card, with its sections divided by rules. Never a card inside it.
+- **Panels:** an experiment is one card, with its sections divided by rules. Never a card inside it. A card's edge
+  is the `--raise` shadow, with a transparent outline that forced colours draw in its place.
 - **Films:** a lesson's run, played event by event in one box. See "Films" below.
 - **Walkthroughs and flow figures:** a few numbered stages in one card, and no setting to choose. The
   Tools walkthrough shows two panes per stage, with Previous, Play and Next under them. Its first stage shows no
   code: Tools with a card for each tool (its name, what it is for, its parameters, each in a box of its own colour,
   the same box that surrounds the lines of the definition beside it that say it) over the actual functions, each
-  a Python mark and a name under the card it is registered as, beside the definition of one. A stage with no line
+  a Python mark and a name under the card it is registered as, beside the definition of one. A card and a function
+  are buttons, under the hint "Pick one to see its definition": picking one shows that tool's definition, laid over
+  the others unseen in one cell, so the pane keeps the longest one's height and nothing moves. A stage with no line
   over or under its panes gives that room to the panes, so the controls stay where they are. A flow figure whose
   stages follow one another plays on the shared timeline: Play runs every stage to the end, the stages are numbered
   marks on the track, and one sentence at the figure's foot says what is happening now. A figure whose stages
@@ -314,7 +318,7 @@ in the configuration column. Status uses text as well as semantic colour.
   runtime stand outside it. A process that exits turns its outline and name `danger` on `danger-pale` while what
   ran in it fades, and the process that replaces it takes the same outline under its own name, so nothing moves.
   A line that leaves a process names itself just past the outline. Over the stage, at most four metrics give the
-  numbers a reader compares from step to step, each a `line` outline of one width with a `muted` label and a
+  numbers a reader compares from step to step, each a `chip` box of one width with a `muted` label and a
   semibold value in `ok`, `warn` or `danger` when it is good or bad, so a changed value moves nothing.
   Where a lesson is about a failure and what prevents it, the stage that shows the failure carries a `Problem` tag
   (`danger` on `danger-pale`) after the step's sentence and the stage that prevents it a `Fix` tag (`ok` on `ok-pale`);
@@ -340,7 +344,7 @@ in the configuration column. Status uses text as well as semantic colour.
   them; where the column is too narrow for both, the second stands under the first, with the line over it and no
   indent. Requests set one under another share one scale, so the window stands at the same place in every row and a
   request too large for it runs past its end. A request is a bar 22 high with rounded ends, filling from the left a
-  track of its own height; rows stand 6 apart, so three rows read as three bars. On a timeline a bar is its fill and
+  track of its own height; rows stand apart by the figure's gap and 6 more, so three rows read as three bars. On a timeline a bar is its fill and
   its name, the part the clock has reached a deeper fill while it runs (a part's fill in use, for a bar in a part's
   colour, with its status in `ink` in dark, where the part's colour would fall under 4.5:1 on that fill), and a
   result done but not yet taken waits on a thin dashed line. A section has a still figure only when
@@ -369,15 +373,15 @@ in the configuration column. Status uses text as well as semantic colour.
   "now": a column for each day, a row for each key, a save as a bar from the day it is made to the day something
   ends it, and under it what a search finds on that day and why. It has no Play.
 - **The idea to keep:** a section heading (`lg`), the idea as one paragraph of reading text, then its notes as
-  rows of two columns: a short name (`sm`, 600) and one line beside it (`sm`, `muted`), with a rule and the same
-  padding above and below every row. Both lesson forms use the same renderer. Role examples inside a
+  rows of two columns on a card: a short name (`sm`, 600) and one line beside it (`sm`, `muted`), with a rule
+  between rows and the same padding above and below each. Both lesson forms use the same renderer. Role examples inside a
   note inherit its small text size; links keep the book's accent and underline. Notes are never stacked paragraphs.
   A lesson marked `"opens": "idea"` shows that paragraph above its figure, with no heading, and only the notes
   under the figure: Hooks does, since nothing before its figure says what a hook is. A lesson in the newer form has
   no paragraph and no notes: what a concept teaches stands in the body where the reader first needs it, and a core
   lesson may end, under the same heading, on one to three points in a list with faint markers, at the measure, each
   restating what the body has taught. A deep dive ends on none. Both forms render until every lesson has moved.
-- **Go deeper:** two lists, "In this book" and "In other agents". An entry is a linked title (`body`, 600) and one
+- **Go deeper:** two lists, "In the repository" and "In other agents". An entry is a linked title (`body`, 600) and one
   line under it (`sm`, `muted`). A page from another agent starts with that agent's mark, drawn in the text colour.
   The first lesson has the same section under its workbench; its second list is "From model providers". A lesson
   with a Run trace lists it last in the first list, as an entry like the others with a chevron for a link mark;
@@ -418,7 +422,8 @@ under a question's title, and a lesson that has one is a single page: the film, 
 takes the film's place.
 
 - **One fixed box.** The player has one height per film, so playing, stepping, changing a setting or clicking an event
-  never moves the page. The log scrolls inside it; on a phone the log and the panel each keep a fixed height.
+  never moves the page. The log scrolls inside it. Under 1024px, where a phone or the sidebar leaves the player too
+  narrow to set the two side by side, the log stands over the panel and each keeps a fixed height.
 - **Dense rows.** Each event is one row: an actor tag, what happened in monospace, its size, and an eye when the user
   of the real program would see it; the legend under the controls reads "shown to the user" and nothing counts the
   steps, since the progress bar shows where the run is. A step the app's own code takes between messages is a grey row tagged `app`. Rows
@@ -498,8 +503,9 @@ Implementation details remain in the source and reference links.
 The Sessions overview places Loop in the middle, Model Client above, Tools and the external File System
 on the left, and Context and Session on the right. Dashed magnification lines connect
 the two right-hand modules to their detail panels; detail Context sits slightly higher than its overview
-module. There is no App enclosure or separate heading above either half. Opposing paths have equal
-spacing within each pair. Inactive data links are gray and unlabeled; active links are solid blue and
+module. A process outline named "App" holds Model Client, Loop, Tools and the overview's Context; Session and File
+System stand outside it, so closing the app takes only what is inside. Neither half has a heading of its own.
+Opposing paths have equal spacing within each pair. Inactive data links are gray and unlabeled; active links are solid blue and
 thicker. Do not use dashed highlights or moving dashes for data flow. Center the Session cylinder's label
 inside its body. File System is a compact gray resource region with a plain heading and a document row that appears only
 when the tool writes Report. It has no folder silhouette or magnifier icons.
@@ -577,7 +583,7 @@ The Session layout comparison retains the two explored layouts. The course uses 
 The overview places Context and Session on the right of Loop, with Tools and File System
 on the left; magnification guides associate each small Context/Session module with its detail panel.
 The expanded draft connects Loop directly to the detail Context and draws Session as a storage
-cylinder, with no duplicate Context/Session modules. Both omit the panel headings and App enclosure.
+cylinder, with no duplicate Context/Session modules. Both draw the App process outline and omit the panel headings.
 File System is a compact gray external-resource region; Report is a file entry that appears only at
 the tool's write step and persists through closure and resume. View switching retains the discrete
 frame; both drafts reuse the same message order, highlights and growing single-headed data paths.

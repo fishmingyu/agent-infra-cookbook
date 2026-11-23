@@ -20,8 +20,12 @@ test("lessons 17–23, 28 and 29 provide static reading material and render the 
     // A lesson whose figure says it all has nothing static beside it.
     if (lesson.resources.some(block => block.kind !== "diagram")) assert.match(markup, /<table|<dl>|class="resource-specimen"/);
     assert.match(lesson.summary, /\*\*.+\*\*/);
-    assert.match(lesson.takeaway, /\*\*.+\*\*/);
-    assert.ok(lesson.concepts.every(item => /\*\*.+\*\*/.test(item.text)));
+    // The idea to keep in either form: a paragraph and notes, or, for a core lesson in the newer form, its points.
+    if ("takeaways" in lesson) assert.ok(lesson.takeaways.every(point => /\*\*.+\*\*/.test(point)), lesson.id);
+    else {
+      assert.match(lesson.takeaway, /\*\*.+\*\*/);
+      assert.ok(lesson.concepts.every(item => /\*\*.+\*\*/.test(item.text)));
+    }
     assert.doesNotMatch(markup, /\*\*/);
     const diagram = lesson.resources.find(block => block.kind === "diagram");
     assert.equal(markup.includes("data-lesson-diagram="), Boolean(diagram && !diagram.disclosure));

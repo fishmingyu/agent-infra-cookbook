@@ -111,7 +111,6 @@ function compactionFilm({ compact = true } = {}) {
 
 export const film = {
   title: "A conversation outgrows its window",
-  subtitle: "Two turns with file reads, in a 20,000-unit window",
   source: "agent/context/compaction.py",
   bars: [
     { key: "request", label: "Next request", capacity: 20000, scale: 22000, threshold: 16000, thresholdLabel: "compact at", unit: "unit" },
@@ -128,6 +127,5 @@ export const film = {
     },
   ],
   defaults: { compact: true },
-  intro: "Press play to watch the request fill its window, or step with the arrow keys. Click any event to inspect it.",
   build: compactionFilm,
 };

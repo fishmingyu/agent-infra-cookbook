@@ -795,3 +795,14 @@ export const leadIn = (id, where) => {
   return sections.length ? `<div class="lead-in is-${where}">${sections.map(section).join("")}</div>` : "";
 };
 export const leadSections = (id) => [...(LEAD[id]?.before || []), ...(LEAD[id]?.after || [])];
+
+// A lesson whose concepts stand in its body, where the reader first needs them, has no `takeaway` or `concepts`. A
+// core one may end on `takeaways`, under the heading of the idea to keep: one to three points the body has already
+// taught, to carry away, each a line of its own. "" for a lesson without them.
+export const takeawaysMarkup = (lesson) =>
+  lesson.takeaways?.length
+    ? `<section class="keep takeaways" aria-labelledby="keep-title">
+        <h2 id="keep-title">The idea to keep</h2>
+        <ul class="takeaway-points">${lesson.takeaways.map((point) => `<li>${emphasis(point)}</li>`).join("")}</ul>
+      </section>`
+    : "";

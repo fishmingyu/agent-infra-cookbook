@@ -145,7 +145,6 @@ function capabilitiesFilm({ guard = true } = {}) {
 
 export const film = {
   title: "A page claims to be the system",
-  subtitle: "Ada's draft assistant reads a page that orders a private write",
   source: "agent/ext/capabilities.py",
   bars: [
     { key: "audit", label: "Run.audit · permission decisions", capacity: 3, unit: "decision" },
@@ -162,6 +161,5 @@ export const film = {
     },
   ],
   defaults: { guard: true },
-  intro: "Press play to follow the page's text to the permission check, or step with the arrow keys. Click any event to inspect it.",
   build: capabilitiesFilm,
 };

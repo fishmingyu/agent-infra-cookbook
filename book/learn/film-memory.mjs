@@ -116,7 +116,6 @@ function memoryFilm({ memory = true } = {}) {
 
 export const film = {
   title: "Facts that outlive a conversation",
-  subtitle: "Save a preference, meet it in a new conversation, then forget it",
   source: "agent/ext/memory.py",
   bars: [
     { key: "request", label: "Next request", capacity: 300, unit: "unit" },
@@ -133,6 +132,5 @@ export const film = {
     },
   ],
   defaults: { memory: true },
-  intro: "Press play to watch three conversations share one memory file, or step with the arrow keys. Click any event to inspect it.",
   build: memoryFilm,
 };

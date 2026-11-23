@@ -13,7 +13,6 @@ import {
   lessonNumber,
   migrateProgress,
   nextLesson,
-  pathLessons,
   pathProgress,
   resumeLesson,
   unitPages,
@@ -38,46 +37,39 @@ const { MARKS } = await import("../book/learn/marks.mjs");
 // The lessons with a prediction and an experiment behind them. A lesson without is a figure, an idea and readings.
 const experiments = curriculum.lessons.filter((lesson) => lesson.predict);
 
-test("the core route skips deep dives while the full course follows the same stable lesson links", () => {
+test("the course is one line: the next lesson is the next in order, deep dives included", () => {
   const lessons = curriculum.lessons;
   const lesson = (id) => lessons.find((item) => item.id === id);
-  assert.equal(pathLessons(lessons, "core").length, 18);
-  assert.equal(pathLessons(lessons, "full").length, 34);
   // A stage's deep dives come after its core lessons, so Branches follows Context Compaction.
-  assert.equal(nextLesson(lessons, lesson("sessions"), "full").id, "compaction");
-  assert.equal(nextLesson(lessons, lesson("compaction"), "full").id, "branches");
-  assert.equal(nextLesson(lessons, lesson("sessions"), "core").id, "compaction");
-  assert.equal(nextLesson(lessons, lesson("loop"), "core").id, "sessions");
-  assert.equal(nextLesson(lessons, lesson("loop"), "full").id, "stream");
-  assert.equal(nextLesson(lessons, lesson("output"), "core").id, "sessions");
-  // Tools at Scale has only deep dives, so the core route goes from the sandbox to subagents.
-  assert.equal(nextLesson(lessons, lesson("sandbox"), "core").id, "subagents");
-  assert.equal(nextLesson(lessons, lesson("sandbox"), "full").id, "discovery");
-  assert.equal(nextLesson(lessons, lesson("async"), "full").id, "subagents");
-  assert.equal(nextLesson(lessons, lesson("subagents"), "core").id, "planning");
-  // Coding Agents comes before Evaluation: its two core lessons, then its deep dives.
-  assert.equal(nextLesson(lessons, lesson("planning"), "core").id, "workspace");
-  assert.equal(nextLesson(lessons, lesson("workspace"), "core").id, "testloop");
-  assert.equal(nextLesson(lessons, lesson("testloop"), "core").id, "eval");
-  assert.equal(nextLesson(lessons, lesson("testloop"), "full").id, "commands");
-  assert.equal(nextLesson(lessons, lesson("checkpoints"), "full").id, "eval");
-  assert.equal(nextLesson(lessons, lesson("subagents"), "full").id, "coordination");
-  assert.equal(nextLesson(lessons, lesson("approvals"), "core").id, "workspace");
-  assert.equal(nextLesson(lessons, lesson("trajectory"), "core"), undefined);
+  assert.equal(nextLesson(lessons, lesson("sessions")).id, "compaction");
+  assert.equal(nextLesson(lessons, lesson("compaction")).id, "branches");
+  assert.equal(nextLesson(lessons, lesson("loop")).id, "stream");
+  // Tools at Scale has only deep dives; they stand between the sandbox and subagents.
+  assert.equal(nextLesson(lessons, lesson("sandbox")).id, "discovery");
+  assert.equal(nextLesson(lessons, lesson("async")).id, "subagents");
+  assert.equal(nextLesson(lessons, lesson("subagents")).id, "coordination");
+  // Long-running work's deep dives follow Planning; Coding Agents comes before Evaluation: its two core lessons,
+  // then its deep dives.
+  assert.equal(nextLesson(lessons, lesson("planning")).id, "durable");
+  assert.equal(nextLesson(lessons, lesson("approvals")).id, "workspace");
+  assert.equal(nextLesson(lessons, lesson("testloop")).id, "commands");
+  assert.equal(nextLesson(lessons, lesson("checkpoints")).id, "eval");
+  assert.equal(nextLesson(lessons, lessons.at(-1)), undefined);
 });
 
-test("saved ids survive reordering and route changes without counting deep dives as core progress", () => {
+test("progress counts every lesson, and saved ids survive reordering", () => {
   const lessons = curriculum.lessons;
-  const progress = { completed: ["messages", "memory", "durable", "messages", "old-id"], last: "retrieval" };
+  const progress = { completed: ["messages", "memory", "durable", "messages", "old-id"], last: "retrieval", path: "core" };
   const before = structuredClone(progress);
-  assert.equal(pathProgress(lessons, progress).completed, 1);
-  assert.equal(resumeLesson(lessons, progress).id, "system");
-  assert.equal(pathProgress(lessons, { ...progress, path: "full" }).completed, 3);
-  assert.equal(resumeLesson(lessons, { ...progress, path: "full" }).id, "retrieval");
+  // A route saved by an earlier version changes nothing: deep dives count, and resume goes to the last lesson open.
+  assert.deepEqual(pathProgress(lessons, progress), { completed: 3, total: 34,
+    minutes: lessons.reduce((total, item) => total + item.minutes, 0) });
+  assert.equal(resumeLesson(lessons, progress).id, "retrieval");
   assert.deepEqual(progress, before);
-  const completed = pathLessons(lessons, "core").map((lesson) => lesson.id);
-  assert.equal(resumeLesson(lessons, { completed, path: "core", last: "trajectory" }), undefined);
-  assert.equal(resumeLesson(lessons, { completed, path: "full", last: "trajectory" }).id, "stream");
+  const completed = lessons.map((item) => item.id);
+  assert.equal(resumeLesson(lessons, { completed, last: "trajectory" }), undefined);
+  assert.equal(resumeLesson(lessons, { completed: completed.filter((id) => id !== "stream"), last: "trajectory" }).id,
+    "stream");
 });
 
 test("progress saved under a renamed lesson id follows the lesson's content, once", () => {
@@ -140,29 +132,24 @@ test("the parts of a unit share its number and leave the later numbers alone", (
   assert.ok(keys.slice(1, 5).every(([x], i) => Math.abs(x - keys[i][0] - (keys[1][0] - keys[0][0])) < 0.01));
 });
 
-test("the introduction counts once in core and full progress, including saved completions", () => {
+test("the introduction counts once in progress, including saved completions", () => {
   const pages = [curriculum.introduction, ...curriculum.lessons];
-  const fresh = { path: "core", completed: [] };
-  assert.equal(pathProgress(pages, fresh).total, 19);
+  const fresh = { completed: [] };
+  assert.equal(pathProgress(pages, fresh).total, 35);
   assert.equal(pathProgress(pages, fresh).completed, 0);
   assert.equal(resumeLesson(pages, fresh).id, "request");
   const sent = { ...fresh, introDone: true };
   assert.equal(pathProgress(pages, sent).completed, 1);
   assert.equal(resumeLesson(pages, sent).id, "messages");
+  // The introduction is done by sending, never by an id among the completions.
   const saved = { ...sent, completed: ["messages", "messages", "memory", "request"] };
-  assert.equal(pathProgress(pages, saved).completed, 2);
-  const full = pathProgress(pages, { ...saved, path: "full" });
-  assert.equal(full.total, 35);
-  assert.equal(full.completed, 3);
+  assert.equal(pathProgress(pages, saved).completed, 3);
   const allDone = { ...sent, completed: curriculum.lessons.map(lesson => lesson.id) };
-  assert.equal(pathProgress(pages, allDone).completed, 19);
+  assert.equal(pathProgress(pages, allDone).completed, 35);
   assert.equal(resumeLesson(pages, allDone), undefined);
-  assert.equal(pathProgress(pages, { ...allDone, path: "full" }).completed, 35);
-  assert.equal(resumeLesson(pages, { ...allDone, path: "full" }), undefined);
-
 });
 
-test("the nine stages have earlier prerequisites and every core prerequisite stays on the core route", () => {
+test("the nine stages have earlier prerequisites and every core prerequisite is a core lesson", () => {
   const { lessons, groups } = curriculum;
   assert.equal(groups.length, 9);
   assert.equal(curriculum.introduction.group, groups[0].id);

@@ -113,7 +113,6 @@ function messagesFilm({ history = true } = {}) {
 
 export const film = {
   title: "The Model Keeps No History",
-  subtitle: "Tell it your name, then ask for it",
   source: "agent/model/client.py",
   // One line of head, the setting at its right, and the two bars named at their left: what this request holds,
   // and the history the app keeps.
@@ -133,6 +132,5 @@ export const film = {
     },
   ],
   defaults: { history: true },
-  intro: "Press play to watch two requests, or step with the arrow keys. Compare what the request carries with what the app keeps.",
   build: messagesFilm,
 };

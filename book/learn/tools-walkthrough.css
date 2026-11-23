@@ -4,8 +4,11 @@
   border-radius: var(--radius-card);
   background: var(--surface);
   box-shadow: var(--raise);
+  outline: 1px solid transparent;
   font-size: var(--text-sm);
 }
+/* A lesson diagram takes the arrow keys when it has focus; its ring replaces the card's unseen outline. */
+.walkthrough:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Every stepped figure has a head. A played figure's head holds its title alone, at the size of the figure's other
    words, and the figure stands under it; a line, stopping short of the card's sides, stands under the title only
    where the first thing under it is bare text (a time axis, column names). */
@@ -234,7 +237,7 @@
 .flow-said-now { display: grid; min-width: 0; }
 .flow-said-now > p { grid-area: 1 / 1; }
 .flow-said-now > p[aria-hidden="true"] { visibility: hidden; }
-.flow-timeline { gap: 20px; align-items: start; padding-top: 20px; }
+.flow-timeline { gap: 20px; align-items: start; padding-top: 20px; container-type: inline-size; }
 .flow-transport { display: flex; flex: none; align-items: center; gap: 6px; }
 .flow-transport [data-tw="play"] { min-width: 82px; }
 .flow-transport [data-tw="frame-back"], .flow-transport [data-tw="frame-next"] { width: 40px; padding-inline: 0; }
@@ -271,7 +274,7 @@
 .flow-checkpoints [aria-current="step"] b { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 /* Where a name would reach the next stage's number, every name stands under its number instead, centred under its
    mark (timeline.mjs decides). A button is no wider than the space between two marks, so one never covers its
-   neighbour's number; a name takes two lines at most and a longer one ends in an ellipsis, whole on hover. */
+   neighbour's number; a name takes two lines at most and breaks only between words. */
 /* Room for the number and two lines of name: 4 + 23 + 6 + 2 × 15.6 + 2 for a descender, and the border. */
 .flow-checkpoints.is-stacked { height: 72px; margin-top: 8px; }
 .flow-checkpoints.is-stacked button {
@@ -280,7 +283,21 @@
 }
 .flow-checkpoints.is-stacked strong {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
-  flex: none; padding-bottom: 2px; white-space: normal; overflow-wrap: anywhere; text-align: center;
+  flex: none; padding-bottom: 2px; white-space: normal; text-align: center;
+}
+/* Where a name would still be cut, or one of its words is wider than its button, the numbers stand alone: each name
+   is kept for a screen reader, and the current stage's name stands whole on one line under the numbers, centred
+   under the track, or, where the track is narrower than the name, reaching left under the buttons beside it. */
+.flow-stage-now { display: none; }
+.flow-checkpoints.is-numbered { height: 52px; }
+.flow-checkpoints.is-numbered strong {
+  position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.flow-checkpoints.is-numbered .flow-stage-now {
+  display: block; position: absolute; top: 34px; right: 0; width: max-content; min-width: 100%; max-width: 100cqw;
+  margin: 0; overflow: hidden;
+  font: 600 var(--text-xs) / 1.2 var(--sans); color: var(--accent-ink); text-align: center;
+  white-space: nowrap; text-overflow: ellipsis;
 }
 .flow-part.is-effect {
   place-items: start; padding: 9px 10px; border-color: var(--actor-tool); background: var(--surface);
@@ -405,7 +422,7 @@
 .is-masked .flow-masked { display: inline; }
 /* A part whose name sits at its top leaves room for what lands in it; a part outside the project is sunken. */
 .flow-part.is-top { align-items: start; padding-top: 8px; }
-.flow-part.is-outside { background: var(--sunken); }
+.flow-part.is-outside { border-color: var(--fig-group-line); background: var(--sunken); }
 /* A command is a card of rows; the mark on its first row shows only once it has been stopped. */
 .flow-card .flow-mark { display: none; }
 .flow-added .flow-mark { display: block; }
@@ -705,6 +722,10 @@
 .tw-scene.has-no-title .tw-panes { border-top: 0; }
 .tw-scene.has-no-note.has-no-title .tw-panes { height: 495px; }
 .tw-scene.has-no-title .tw-pane { display: grid; align-content: center; }
+/* The definition shown, over every other laid unseen in one cell, so the pane is as tall as the longest. */
+.tw-definitions { display: grid; min-width: 0; }
+.tw-definitions > * { grid-area: 1 / 1; min-width: 0; }
+.tw-definitions > .is-unseen { visibility: hidden; }
 @media (max-width: 720px) {
   .tw-scene.has-no-note .tw-panes { grid-template-rows: 285px 465px; height: 750px; }
   .tw-scene.has-no-note.has-no-title .tw-panes { grid-template-rows: 331px 511px; height: 842px; }

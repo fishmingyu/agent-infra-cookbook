@@ -150,7 +150,6 @@ function revisionsFilm({ state = "live" } = {}) {
 
 export const film = {
   title: "A preference with revisions",
-  subtitle: "A language preference: Python, then Rust until time 20",
   source: "agent/ext/retrieval.py",
   bars: [
     { key: "archive", label: "facts.sqlite · every revision", capacity: 3, unit: "row" },
@@ -168,6 +167,5 @@ export const film = {
     },
   ],
   defaults: { state: "live" },
-  intro: "Press play to watch a search narrow the archive to current rows, or step with the arrow keys. Click any event to inspect it.",
   build: revisionsFilm,
 };

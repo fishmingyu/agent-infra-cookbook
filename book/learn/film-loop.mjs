@@ -119,7 +119,6 @@ function loopFilm({ task = "copy" } = {}) {
 
 export const film = {
   title: "One Run of the Agent Loop",
-  subtitle: "Ask, run the calls, ask again, until a reply has none",
   source: "agent/loop.py",
   // As the two films before it: one line of head, the setting at its right, the bar named at its left.
   lean: true,
@@ -136,6 +135,5 @@ export const film = {
     },
   ],
   defaults: { task: "copy" },
-  intro: "Press play to watch one run, or step through it with the arrow keys. Then change the task and see how many times the model is asked.",
   build: loopFilm,
 };

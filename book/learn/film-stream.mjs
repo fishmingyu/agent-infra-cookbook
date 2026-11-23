@@ -129,7 +129,6 @@ function streamFilm({ end = "tool_calls" } = {}) {
 
 export const film = {
   title: "A tool call arrives in pieces",
-  subtitle: "Streaming add(2, 3): what is shown, and when it may run",
   source: "agent/model/stream.py",
   bars: [
     { key: "response", label: "The response so far, in StreamAccumulator", capacity: 40, unit: "char" },
@@ -147,6 +146,5 @@ export const film = {
     },
   ],
   defaults: { end: "tool_calls" },
-  intro: "Press play to watch the chunks arrive, or step with the arrow keys. Watch when the call becomes something that runs.",
   build: streamFilm,
 };

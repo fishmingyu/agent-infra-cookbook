@@ -685,10 +685,11 @@ summary {
   max-width: var(--measure);
 }
 .experiment-panel {
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   overflow: hidden;
   background: var(--surface);
+  box-shadow: var(--raise);
+  outline: 1px solid transparent;
 }
 .experiment-controls {
   display: grid;
@@ -1283,6 +1284,7 @@ summary {
   border-radius: var(--radius-card);
   background: var(--surface);
   box-shadow: var(--raise);
+  outline: 1px solid transparent;
 }
 .keep-notes > div {
   display: grid;
@@ -1331,10 +1333,11 @@ summary {
   line-height: 1.55;
 }
 .code-card {
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   overflow: hidden;
   background: var(--surface);
+  box-shadow: var(--raise);
+  outline: 1px solid transparent;
 }
 .code-heading {
   flex-wrap: wrap;

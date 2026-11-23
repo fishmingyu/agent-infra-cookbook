@@ -24,7 +24,8 @@ for (const [id, spec] of Object.entries(films)) {
     assert.ok(curriculum.lessons.some((lesson) => lesson.id === id), `${id} is a lesson`);
     assert.ok(existsSync(new URL(spec.source, root)), `${id}: ${spec.source} exists`);
     assert.ok(spec.title.length <= 40, `${id}: title`);
-    assert.ok(spec.subtitle.length <= 64, `${id}: subtitle`);
+    // The player shows a film's title alone; a line under it, or an introduction, is never shown, so a film has none.
+    assert.ok(!("subtitle" in spec) && !("intro" in spec), `${id}: no unseen text`);
     assert.ok(spec.bars.length >= 1 && spec.bars.length <= 3, `${id}: one to three bars`);
     assert.ok(spec.controls.length <= 2, `${id}: at most two settings`);
     for (const control of spec.controls) {

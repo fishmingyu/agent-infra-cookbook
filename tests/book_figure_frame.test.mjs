@@ -35,9 +35,17 @@ test("the step's sentence keeps its marked word semibold, and crowded stage name
   const timeline = readFileSync(new URL("../book/learn/timeline.mjs", import.meta.url), "utf8");
   assert.match(timeline, /classList\.toggle\("is-stacked", crowded\)/);
   assert.match(css, /\.flow-checkpoints\.is-stacked button \{[^}]*flex-direction: column/);
-  // A stacked name keeps to two lines; one cut short carries its whole name as the button's title.
+  // A stacked name keeps to two lines and breaks only between words. Where one would still be cut, the numbers
+  // stand alone, each name kept for a screen reader, and the current stage's name stands whole under them.
   assert.match(css, /\.flow-checkpoints\.is-stacked strong \{[^}]*-webkit-line-clamp: 2/);
-  assert.match(timeline, /stage\.title = name\.textContent/);
+  assert.ok(!/\.flow-checkpoints\.is-stacked strong \{[^}]*overflow-wrap: anywhere/.test(css));
+  assert.match(timeline, /classList\.toggle\("is-numbered", cut\)/);
+  assert.match(css, /\.flow-checkpoints\.is-numbered strong \{[^}]*clip-path: inset\(50%\)/);
+  assert.match(css, /\.flow-checkpoints\.is-numbered \.flow-stage-now \{[^}]*white-space: nowrap/);
+  // Where the track is narrower than the name, the name reaches left under the buttons, up to the footer's width.
+  assert.match(css, /\.flow-checkpoints\.is-numbered \.flow-stage-now \{[^}]*max-width: 100cqw/);
+  assert.match(css, /\.flow-timeline \{[^}]*container-type: inline-size/);
+  assert.match(lessonDiagramMarkup("planning"), /<p class="flow-stage-now" aria-hidden="true">[^<]+<\/p><\/div>/);
 });
 
 test("a figure with a subtitle takes its title out of its card, as a heading with the subtitle beside it", () => {
@@ -65,5 +73,21 @@ test("a lesson diagram's foot lays every sentence it says unseen in one cell, so
     const said = new Set(diagram.stages.flatMap(({ frames }) => frames.flatMap(({ caption, during }) =>
       during ? [caption, during] : [caption])));
     assert.equal(now[1].match(/<p aria-hidden="true">/g).length, said.size, id);
+  }
+});
+
+test("every card keeps an edge in forced colours, where its shadow is not drawn", async () => {
+  const { readFileSync, readdirSync } = await import("node:fs");
+  const folder = new URL("../book/learn/", import.meta.url);
+  const rules = (name) => [...readFileSync(new URL(name, folder), "utf8").matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+  const cards = readdirSync(folder).filter((name) => name.endsWith(".css") && name !== "tokens.css")
+    .flatMap((name) => rules(name).filter(([, , body]) => body.includes("box-shadow: var(--raise)"))
+      .map(([, selector, body]) => [`${name}: ${selector.trim()}`, body]));
+  assert.ok(cards.length >= 10);
+  for (const [where, body] of cards) assert.match(body, /outline: 1px solid transparent/, where);
+  // That outline overrides the browser's focus ring, so a card a keyboard can reach draws a ring of its own.
+  for (const [name, selector] of [["tools-walkthrough.css", ".walkthrough"], ["request.css", ".rq-workbench"]]) {
+    const ring = rules(name).find(([, rule]) => rule.trim().endsWith(`\n${selector}:focus-visible`));
+    assert.match(ring?.[2] ?? "", /outline: 2px solid var\(--accent\)/, selector);
   }
 });

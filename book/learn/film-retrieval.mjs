@@ -93,7 +93,6 @@ function retrievalFilm({ search = true } = {}) {
 
 export const film = {
   title: "A handbook larger than the window",
-  subtitle: "One question; its answer is in one of four passages",
   source: "agent/ext/retrieval.py",
   bars: [
     { key: "request", label: "Next request", capacity: WINDOW, scale: 24000, unit: "unit" },
@@ -119,6 +118,5 @@ export const film = {
     },
   ],
   defaults: { search: true },
-  intro: "Press play to watch one question reach the handbook, or step with the arrow keys. Compare what is saved with what the request carries.",
   build: retrievalFilm,
 };

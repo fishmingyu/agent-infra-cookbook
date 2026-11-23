@@ -125,7 +125,6 @@ function skillsFilm({ hook = true } = {}) {
 
 export const film = {
   title: "A catalog of 100 tools, two offered",
-  subtitle: "Bo asks to cancel a meeting; his policy forbids deleting",
   source: "agent/ext/skills.py",
   bars: [
     { key: "offered", label: "Tool schemas the next request offers", capacity: REGISTERED, unit: "schema" },
@@ -142,6 +141,5 @@ export const film = {
     },
   ],
   defaults: { hook: true },
-  intro: "Press play to watch requests offer tools as the model finds them, or step with the arrow keys. Click any event to inspect it.",
   build: skillsFilm,
 };

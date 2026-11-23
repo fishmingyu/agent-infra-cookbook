@@ -144,7 +144,6 @@ function hooksFilm({ guard = true } = {}) {
 
 export const film = {
   title: "Three places a hook runs",
-  subtitle: "A hook watches a run that proposes two writes",
   source: "agent/loop.py",
   bars: [
     { key: "request", label: "The request the model receives", capacity: 400, unit: "unit" },
@@ -162,6 +161,5 @@ export const film = {
     },
   ],
   defaults: { guard: true },
-  intro: "Press play to watch one run pass the hook at three places, or step with the arrow keys. Compare the request with what is stored.",
   build: hooksFilm,
 };

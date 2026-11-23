@@ -142,7 +142,6 @@ function safetyFilm({ sandbox = "bwrap" } = {}) {
 
 export const film = {
   title: "A web page asks for a write",
-  subtitle: "One injected order, two independent gates",
   source: "agent/tools/shell/sandbox.py",
   bars: [
     { key: "started", label: "Commands started · approval decides", capacity: 2, unit: "command" },
@@ -159,6 +158,5 @@ export const film = {
     },
   ],
   defaults: { sandbox: "bwrap" },
-  intro: "Press play to watch the page's order meet both gates, or step with the arrow keys. Click any event to inspect it.",
   build: safetyFilm,
 };

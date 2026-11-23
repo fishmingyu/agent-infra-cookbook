@@ -16,7 +16,7 @@ import { highlightPython } from "./highlight.mjs";
 import { hasFilm, mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
 import { mountStreamReplay, streamReplayMarkup } from "./stream-replay.mjs";
 import { flowMarkup, hasFlow, mountFlow } from "./flow.mjs";
-import { leadIn, partLink } from "./lead-ins.mjs";
+import { leadIn, partLink, takeawaysMarkup } from "./lead-ins.mjs";
 import { hasTimeAxis, mountTimeAxis, timeAxisMarkup } from "./time-axis.mjs";
 import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrough.mjs";
 import { mountStructuredOutput, structuredOutputMarkup } from "./structured-output.mjs";
@@ -117,8 +117,8 @@ let lessons;
 let progress = stored(STORAGE, {});
 if (!progress || Array.isArray(progress) || typeof progress !== "object") progress = {};
 if (!Array.isArray(progress.completed)) progress.completed = [];
-// The course is one line: every lesson in order, the optional ones marked. A choice saved by an earlier visit is dropped.
-progress.path = "full";
+// The course is one line: every lesson in order, the optional ones marked. A route saved by an earlier visit is dropped.
+delete progress.path;
 if (!progress.notes || Array.isArray(progress.notes) || typeof progress.notes !== "object") progress.notes = {};
 if (!progress.firstTry || Array.isArray(progress.firstTry) || typeof progress.firstTry !== "object")
   progress.firstTry = {};
@@ -473,7 +473,7 @@ function predictionPanel(lesson) {
     </div>`;
 }
 
-// What to go on to after a lesson: its chapter, code and example in this book, then pages from elsewhere.
+// What to go on to after a lesson: its chapter, code and example in the repository, then pages from elsewhere.
 function goDeeper(lesson) {
   // The example's file, from the command that runs it.
   const example = `examples/${lesson.example.match(/examples\.(\w+)/)[1]}.py`;
@@ -510,7 +510,7 @@ function goDeeper(lesson) {
 
 function lessonPage(lesson) {
   const s = state(lesson.id);
-  const next = nextLesson(lessons, lesson, progress.path);
+  const next = nextLesson(lessons, lesson);
   return html`<main id="main" class="main lesson-main" tabindex="-1">
     <header class="lesson-heading">
       <div class="lesson-title"><h1>${escape(lesson.title)}</h1>
@@ -651,21 +651,10 @@ const opensOnIdea = (lesson) => lesson.opens === "idea" && "takeaway" in lesson;
 const openingIdea = (lesson) =>
   opensOnIdea(lesson) ? html`<p class="keep-idea is-opening">${emphasis(lesson.takeaway)}</p>` : "";
 
-// A lesson whose concepts stand in its body, where the reader first needs them, has no `takeaway` or `concepts`. A
-// core one may end on `takeaways`, under the same heading: one to three points the body has already taught, to
-// carry away, each a line of its own. A lesson still in the older form keeps its paragraph and notes.
-const takeaways = (lesson) =>
-  lesson.takeaways?.length
-    ? html`<section class="keep takeaways" aria-labelledby="keep-title">
-        <h2 id="keep-title">The idea to keep</h2>
-        <ul class="takeaway-points">${lesson.takeaways.map((point) => html`<li>${emphasis(point)}</li>`).join("")}</ul>
-      </section>`
-    : "";
-
-// Both lesson forms use the same heading, reading paragraph and definition rows. `opened` says the page has
-// already shown the idea above its figure.
+// Both lesson forms use the same heading, reading paragraph and definition rows; a lesson in the newer form ends on
+// its `takeaways`, if any (lead-ins.mjs). `opened` says the page has already shown the idea above its figure.
 function ideaToKeep(lesson, opened = false) {
-  if (!("takeaway" in lesson)) return takeaways(lesson);
+  if (!("takeaway" in lesson)) return takeawaysMarkup(lesson);
   const notes = lesson.concepts.length ? html`<dl class="keep-notes">${lesson.concepts.map(concept => html`<div>
       <dt>${escape(concept.title)}</dt><dd>${emphasis(concept.text)}${conceptRows(concept.rows)}</dd>
     </div>`).join("")}</dl>` : "";
@@ -722,7 +711,7 @@ function filmBody(lesson, s) {
 }
 
 function completion(lesson) {
-  const next = nextLesson(lessons, lesson, progress.path);
+  const next = nextLesson(lessons, lesson);
   const group = curriculum.groups.find((item) => item.id === lesson.group);
   return html`<section class="completion-card" aria-label="Question complete">
       <span class="completion-symbol">${icon("check")}</span>
@@ -1554,7 +1543,7 @@ document.addEventListener("click", async (event) => {
     resetDialog.showModal();
   } else if (action === "cancel-reset") resetDialog.close();
   else if (action === "confirm-reset") {
-    progress = { completed: [], notes: {}, firstTry: {}, path: progress.path, ids: PROGRESS_IDS };
+    progress = { completed: [], notes: {}, firstTry: {}, ids: PROGRESS_IDS };
     states.clear();
     persist();
     resetDialog.close();
@@ -1875,10 +1864,8 @@ try {
   nextLink.nextElementSibling?.remove();
   nextLink.parentElement.insertAdjacentHTML("beforebegin", goDeeper(curriculum.introduction));
   requestMain.querySelector(".rq-heading").insertAdjacentHTML("afterend", leadIn("request", "before"));
-  // As on every lesson's page, the top bar says where the lesson is and how long it takes, and the title's line ends
-  // on the lesson's part.
-  requestMain.querySelector(".lesson-crumbs").remove();
-  requestMain.querySelector(".lesson-meta").remove();
+  // As on every lesson's page, the title's line ends on the lesson's part; the top bar and render() add where the
+  // lesson is and how long it takes.
   requestMain.querySelector(".rq-heading").insertAdjacentHTML("beforeend", partLink(lessonPart(curriculum.introduction)));
   requestMarkup = requestMain.outerHTML;
   progress.completed = progress.completed.filter((id) => lessons.some((lesson) => lesson.id === id));
