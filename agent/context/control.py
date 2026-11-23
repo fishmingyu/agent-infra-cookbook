@@ -16,7 +16,9 @@ class ControlCheckpoint(Protocol):
 
     A loaded record contains state plus an optional ready generation view. save commits before returning;
     failures stop the run. The owner checks history ancestry, configuration, revisions and model positions.
-    load's envelope contains state, pending_generation ({view, request} or None), pending_tool and sequence.
+    load's envelope contains state, pending_generation ({view, request} or None), pending_tool and sequence,
+    and may say with summary_step whether a model step already fixed a pending summary's prefix; without it
+    the prefix is rebuilt.
     """
 
     def identity(self) -> dict: ...

@@ -988,7 +988,7 @@ def test_memory_flag_keeps_facts_between_starts(tmp_path, monkeypatch, capsys):
     assert f"Memory {memory}: 0 saved; each save needs approval" in out and "Approve tool 1? [y/N] " in out
     seen = []
     def answer(messages, **kwargs):
-        seen.append(messages[0]["content"])
+        seen.append([message for message in messages if message["role"] != "system"][0]["content"])  # the list
         return '{"choices":[{"message":{"role":"assistant","content":"Hi Ada."},"finish_reason":"stop"}]}'
     monkeypatch.setattr("agent.model.client.chat_stream", streamed(answer))
     monkeypatch.setattr("sys.stdin", StringIO("Who am I?\n/exit\n"))

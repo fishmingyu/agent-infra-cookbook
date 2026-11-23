@@ -35,6 +35,9 @@ test("the step's sentence keeps its marked word semibold, and crowded stage name
   const timeline = readFileSync(new URL("../book/learn/timeline.mjs", import.meta.url), "utf8");
   assert.match(timeline, /classList\.toggle\("is-stacked", crowded\)/);
   assert.match(css, /\.flow-checkpoints\.is-stacked button \{[^}]*flex-direction: column/);
+  // A stacked name keeps to two lines; one cut short carries its whole name as the button's title.
+  assert.match(css, /\.flow-checkpoints\.is-stacked strong \{[^}]*-webkit-line-clamp: 2/);
+  assert.match(timeline, /stage\.title = name\.textContent/);
 });
 
 test("a figure with a subtitle takes its title out of its card, as a heading with the subtitle beside it", () => {
@@ -49,5 +52,18 @@ test("a figure with a subtitle takes its title out of its card, as a heading wit
     assert.ok(!markup.includes('class="tw-head'));
   } finally {
     delete diagram.subtitle;
+  }
+});
+
+test("a lesson diagram's foot lays every sentence it says unseen in one cell, so it is as tall as the longest", () => {
+  for (const [id, diagram] of Object.entries(lessonDiagrams)) {
+    const foot = lessonDiagramMarkup(id).split('<div class="flow-foot')[1];
+    const now = foot.match(/^[^>]*><div class="flow-step-said"><div class="flow-said-now">([\s\S]*?)<\/div>/);
+    assert.ok(now, id);
+    assert.equal(now[1].match(/<p aria-live="polite">/g).length, 1, id);
+    // A step's sentence and the cue it says while its evidence arrives, each once.
+    const said = new Set(diagram.stages.flatMap(({ frames }) => frames.flatMap(({ caption, during }) =>
+      during ? [caption, during] : [caption])));
+    assert.equal(now[1].match(/<p aria-hidden="true">/g).length, said.size, id);
   }
 });

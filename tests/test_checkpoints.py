@@ -311,6 +311,16 @@ def test_a_manifest_naming_a_protected_file_is_refused_before_anything_is_restor
     assert (workspace / "export.py").read_text() == "v2\n"
 
 
+def test_a_restore_deletes_nothing_where_a_protected_link_now_leads(workspace, tmp_path):
+    checkpoints = Checkpoints(workspace, tmp_path / "store")
+    checkpoints.mark()
+    editor(workspace, checkpoints)("write_file", path="repo-git/hooks/pre-commit", content="#!/bin/sh\n")
+    (workspace / ".git").symlink_to("repo-git")  # saved as not existing, then made the repository's .git
+    with pytest.raises(PermissionError, match="protected"):
+        checkpoints.restore(1)
+    assert (workspace / "repo-git" / "hooks" / "pre-commit").read_text() == "#!/bin/sh\n"
+
+
 def test_a_restore_checks_each_write_against_what_the_newer_checkpoints_will_have_deleted(workspace, tmp_path):
     (workspace / "d").mkdir()
     (workspace / "d" / "x").write_text("orig\n")

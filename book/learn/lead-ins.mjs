@@ -672,7 +672,7 @@ const LEAD = {
         sub: "A failure is the next instruction",
         text: "After a change, a coding agent runs the **tests**. A failing test names the check and **what it expected**.",
         figure: doc("python3 -m unittest -q", ["FAIL: test_the_total_counts_every_expense", "listed"],
-          "  File \"test_report_export.py\", line 8", ["AssertionError: 'total,275' != 'total,585'", "listed"],
+          "  File \"test_report_export.py\", line 9", ["AssertionError: 'total,275' != 'total,585'", "listed"],
           ["exit code 1", "body"]),
       },
       {
@@ -698,7 +698,7 @@ const LEAD = {
         figure: table(["", "By default", "So that"],
           ["Time limit", "10 seconds, at most 120", "a hung test cannot hold the run"],
           ["Output", "first and last 8,000 bytes of each stream", "a long log cannot fill the request"],
-          ["Variables", "none named with KEY, SECRET or TOKEN", "a test cannot print a credential"],
+          ["Variables", "none named with KEY, SECRET or TOKEN", "a test cannot print a key or token"],
           ["Input", "empty", "nothing waits for someone to type"]),
       },
     ],
