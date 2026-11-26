@@ -66,7 +66,8 @@ preview between turns. The film has no setting: one rule is set once and both tu
 
 | File | Owns |
 | --- | --- |
-| [curriculum.json](../../book/learn/curriculum.json) | Groups, questions, the idea to keep, concept explanations, reference paths, example commands and further reading |
+| [curriculum.json](../../book/learn/curriculum.json) | Groups, questions, the idea to keep, concept explanations, reference paths, the code each question shows (`code`), example commands and further reading |
+| [code-card.mjs](../../book/learn/code-card.mjs) | The Code and Run card under a lesson's figures, and the lesson as Markdown for the copy button |
 | [learning-path.mjs](../../book/learn/learning-path.mjs) | Resume targets, next questions and progress totals, using stable lesson ids |
 | [text.mjs](../../book/learn/text.mjs) | `emphasis` and `plain`: a lesson's text, with its **marked** words and lesson links, as markup and as words |
 | [engineering.mjs](../../book/learn/engineering.mjs) | The home map: its architecture figure, component shapes, wrapped text, wire labels, the generated legend and the layout geometry the tests check, and the axis of stages beside it |
@@ -118,6 +119,14 @@ and data file with one revision so a rebuilt book never mixes old and new ones.
 The book is the course alone: it builds no chapter, source or search pages. A
 question links to its chapter (`doc`, a Markdown path under `docs/`) and its code
 (`source`) on GitHub, through `onGitHub` in `learning-path.mjs`.
+
+The build also reads each question's `code`, a list of `file::Name` or
+`file::Class.method` references, and writes the source of each, with its first
+line's number, into the built `curriculum.json` as `snippets`; a name the file
+does not define stops the build. It adds `exampleAbout`, the first paragraph of
+the example's docstring, and writes `llms.txt` at the root: the questions by
+stage, each with its line, its chapter and its code, as llmstxt.org lays an
+index out. The code a question shows is versioned with the modules.
 
 The final check covers HTML paths, fragments and local assets, and that each
 question's `doc` and `source` exist in the checkout. `check` performs the same
@@ -191,7 +200,15 @@ gives the expected minutes and says when it is completed. Where the bar is short
 ellipsis and the question's number stays whole; at 1340px and narrower the facts stand under the title instead, and
 a phone's bar holds only the number. The completion keeps its room, unseen, until the question is done, so being
 completed moves nothing. The title's line ends with the question's part of the
-runtime, and a line under it parts the heading from the lesson. A page does not list the question's prerequisites. The lesson's **teaching material** comes next.
+runtime, a button that copies the lesson as Markdown (its idea, notes, code,
+example and links, from `lessonMarkdown` in `code-card.mjs`) and the previous and
+next questions; on a phone they take a row under the title. The left and right
+arrow keys follow those two when nothing on the page has the focus. A line under
+the heading parts it from the lesson. A page does not list the question's prerequisites. The lesson's **teaching material** comes next.
+Under the teaching material and above the idea to keep, a card has two tabs: **Code**, the question's
+`snippets` with their line numbers, a link to those lines on GitHub and a copy button, and **Run**, the example's
+command, with `uv` or `python3` (the choice is kept in the browser), its docstring and whether it needs a key. Both
+panels share one cell, so switching moves nothing under the card.
 Lessons with resources (17–23, 28 and 29) place static evidence and demonstrations in their authored order. **Go deeper** lists their event film as the Run trace and opens it under its lists.
 It also links the **chapter, source and runnable example** alongside selected readings. The footer links the
 next question in the course's order. In the sidebar and the learning path a unit

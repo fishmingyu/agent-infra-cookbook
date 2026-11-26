@@ -136,6 +136,14 @@
   transform: scaleX(var(--elapsed));
 }
 .schedule-bar[data-tone="active"] .schedule-elapsed { background: var(--bar-active); }
+/* Before the clock reaches a bar it stands as the plan: a hairline and its name, faint, so the figure shows the whole
+   schedule at rest. The bar takes its fill when the clock reaches it; a reader of the page hears it only then. */
+.schedule-bar[data-reveal][aria-hidden="true"] { visibility: visible; }
+.schedule-bar[data-reveal][aria-hidden="true"] .schedule-elapsed {
+  background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); transform: none;
+}
+.schedule-bar[data-reveal][aria-hidden="true"] .diagram-name { color: var(--faint); }
+.schedule-bar[data-reveal][aria-hidden="true"] .diagram-status > span { visibility: hidden; }
 .schedule-bar .diagram-name { font-size: var(--text-xs); white-space: nowrap; }
 .schedule-bar .diagram-status { min-height: 14px; }
 .schedule-bar .diagram-status > span { white-space: nowrap; }
@@ -372,3 +380,16 @@
 }
 /* What travels in Programmatic Tools is a call or its data, set as code is. */
 .diagram-scene:has(.diagram-program) .diagram-transfer { font: 400 var(--text-xs) / 1.4 var(--mono); }
+
+/* In a narrow column a lane's name stands over its bars, so the whole time axis fits without scrolling. Placed last,
+   and under the lesson's own figure, to outrank each figure's name width. */
+@container (max-width: 560px) {
+  [data-lesson-diagram] .diagram-scene:has(.diagram-schedule) { min-width: 0; }
+  [data-lesson-diagram] .diagram-scene .diagram-schedule { --name-width: 0px; }
+  .diagram-schedule :is(.diagram-axis, .diagram-lane) { grid-template-columns: minmax(0, 1fr); }
+  .diagram-schedule :is(.diagram-axis, .diagram-lane) > .diagram-name {
+    position: relative; z-index: 1; width: max-content; padding-right: 6px; background: var(--surface);
+  }
+  .diagram-schedule .schedule-group > .diagram-name { width: max-content; }
+  .diagram-schedule .schedule-group .diagram-lane > .diagram-name { padding-left: 0; }
+}

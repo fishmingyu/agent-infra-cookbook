@@ -285,6 +285,10 @@
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
   flex: none; padding-bottom: 2px; white-space: normal; text-align: center;
 }
+/* The first mark stands at the track's start, where a centred name would reach past the figure's edge: its number stays
+   under the mark and its name starts there. */
+.flow-checkpoints.is-stacked button:first-of-type { align-items: flex-start; transform: translateX(-11.5px); }
+.flow-checkpoints.is-stacked button:first-of-type strong { text-align: left; }
 /* Where a name would still be cut, or one of its words is wider than its button, the numbers stand alone: each name
    is kept for a screen reader, and the current stage's name stands whole on one line under the numbers, centred
    under the track, or, where the track is narrower than the name, reaching left under the buttons beside it. */

@@ -19,6 +19,7 @@ import { mountToolsWalkthrough, toolsWalkthroughMarkup } from "./tools-walkthrou
 import { mountStructuredOutput, structuredOutputMarkup } from "./structured-output.mjs";
 import { lessonResourcesMarkup, mountLessonResources } from "./lesson-resources.mjs";
 import { emphasis, plain } from "./text.mjs";
+import { codeCardMarkup, lessonMarkdown, mountCodeCard } from "./code-card.mjs";
 
 const app = document.querySelector("#app");
 const searchDialog = document.querySelector("#search-dialog");
@@ -27,6 +28,8 @@ const STORAGE = "agent-lab-progress-v1";
 const THEME = "agent-lab-theme-v1";
 const paths = {
   arrow: "M4 8h12m-5-5 5 5-5 5",
+  back: "M12 8H4m5-5-5 5 5 5",
+  copy: "M5 5V3h8v8h-2M3 5h8v8H3z",
   external: "M6 3H3v10h10v-3M9 2h5v5M7 9l7-7",
   search: "m11 11 4 4M12 7a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z",
   book: "M8 3C5 1 3 2 1 3v11c2-1 4-2 7 0m0-11c3-2 5-1 7 0v11c-2-1-4-2-7 0V3Z",
@@ -402,13 +405,31 @@ function goDeeper(lesson) {
     </section>`;
 }
 
+const copyLesson = (lesson) => html`<button type="button" class="lesson-step" data-action="copy-lesson"
+  data-lesson="${escape(lesson.id)}" aria-label="Copy this lesson as Markdown" title="Copy this lesson as Markdown"
+  >${icon("copy")}</button>`;
+
+// The lessons before and after this one, as two buttons beside the title; the arrow keys follow them too.
+function stepNav(lesson) {
+  const pages = coursePages();
+  const at = pages.findIndex((item) => item.id === lesson.id);
+  const step = (item, name, label) => item
+    ? html`<a class="lesson-step" href="#/lesson/${item.id}/0" data-step="${name}"
+        aria-label="${label}: ${escape(item.title)}"
+        title="${label}: ${escape(item.title)} (${name === "back" ? "←" : "→"})"
+        >${icon(name)}</a>`
+    : html`<span class="lesson-step" aria-hidden="true">${icon(name)}</span>`;
+  return html`<nav class="lesson-steps" aria-label="Lesson order">${step(pages[at - 1], "back", "Previous lesson")}${
+    step(pages[at + 1], "arrow", "Next lesson")}</nav>`;
+}
+
 function lessonPage(lesson) {
   const next = nextLesson(lessons, lesson);
   return html`<main id="main" class="main lesson-main" tabindex="-1">
     <header class="lesson-heading">
       <div class="lesson-title"><h1>${escape(lesson.title)}</h1>
         <p class="lesson-summary">${emphasis(lesson.summary.replace(/\.$/, ""))}</p>${facts(lesson)}</div
-      >${partLink(lessonPart(lesson))}
+      ><div class="lesson-head-actions">${partLink(lessonPart(lesson))}${copyLesson(lesson)}${stepNav(lesson)}</div>
     </header>
     ${lessonBody(lesson)}
     ${goDeeper(lesson)}
@@ -511,6 +532,7 @@ function lessonBody(lesson) {
                   ? flowMarkup(lesson.id)
                   : playerMarkup(lesson.id)}
       ${leadIn(lesson.id, "after")}
+      ${codeCardMarkup(lesson)}
       ${lesson.id === "output" ? "" : ideaToKeep(lesson, opensOnIdea(lesson))}
       <section class="film-check" aria-label="Finish the lesson">
         ${progress.completed.includes(lesson.id) ? completion(lesson) : finishButton(lesson)}
@@ -604,6 +626,7 @@ function render(focus = true) {
   else if (hasTimeAxis(route.id)) releaseWalk = mountTimeAxis(app);
   else if (hasFlow(route.id)) releaseWalk = mountFlow(app, route.id);
   else mountPlayer(app);
+  mountCodeCard(app);
   keepNavPlace(navTop);
   if (focus) {
     // A page drawn again stays where the reader left it. A new page starts at the top.
@@ -724,7 +747,18 @@ document.addEventListener("click", (event) => {
     document.querySelector("#main")?.focus();
   } else if (action === "search") openSearch();
   else if (action === "close-search" || action === "search-result") searchDialog.close();
-  else if (action === "map-stage") showMapStage(button.closest(".runtime-map"), button.dataset.stage || null);
+  else if (action === "copy-lesson") {
+    const lesson = coursePages().find((item) => item.id === button.dataset.lesson);
+    const done = () => {
+      button.innerHTML = icon("check");
+      button.setAttribute("aria-label", "Copied");
+      setTimeout(() => {
+        button.innerHTML = icon("copy");
+        button.setAttribute("aria-label", "Copy this lesson as Markdown");
+      }, 1600);
+    };
+    navigator.clipboard?.writeText(lessonMarkdown(lesson)).then(done, () => {});
+  } else if (action === "map-stage") showMapStage(button.closest(".runtime-map"), button.dataset.stage || null);
   else if (action === "theme") {
     theme = theme === "light" ? "dark" : "light";
     document.documentElement.dataset.theme = theme;
@@ -783,6 +817,16 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     openSearch();
   }
+  // On a lesson, the arrow keys go to the lesson before or after it, unless something on the page has the focus.
+  if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && route.id && !event.defaultPrevented
+      && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+      && (event.target === document.body || event.target.id === "main") && !searchDialog.open && !resetDialog.open) {
+    const step = document.querySelector(`a.lesson-step[data-step="${event.key === "ArrowLeft" ? "back" : "arrow"}"]`);
+    if (step) {
+      event.preventDefault();
+      location.hash = step.getAttribute("href");
+    }
+  }
   if (event.key === "Escape") {
     if (searchDialog.open) {
       event.preventDefault();
@@ -819,11 +863,15 @@ try {
   nextLink.href = "#/lesson/messages/0";
   // The chapter is the first entry under "Go deeper", which stands above the link to the next lesson.
   nextLink.nextElementSibling?.remove();
-  nextLink.parentElement.insertAdjacentHTML("beforebegin", goDeeper(curriculum.introduction));
+  nextLink.parentElement.insertAdjacentHTML("beforebegin", codeCardMarkup(curriculum.introduction)
+    + goDeeper(curriculum.introduction));
   requestMain.querySelector(".rq-heading").insertAdjacentHTML("afterend", leadIn("request", "before"));
   // As on every lesson's page, the title's line ends on the lesson's part; the top bar and render() add where the
   // lesson is and how long it takes.
-  requestMain.querySelector(".rq-heading").insertAdjacentHTML("beforeend", partLink(lessonPart(curriculum.introduction)));
+  requestMain.querySelector(".rq-heading").insertAdjacentHTML("beforeend",
+    `<div class="lesson-head-actions">${partLink(lessonPart(curriculum.introduction))}${
+      copyLesson(curriculum.introduction)}${
+      stepNav(curriculum.introduction)}</div>`);
   requestMarkup = requestMain.outerHTML;
   progress.completed = progress.completed.filter((id) => lessons.some((lesson) => lesson.id === id));
   persist();

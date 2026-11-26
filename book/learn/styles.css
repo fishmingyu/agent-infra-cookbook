@@ -1059,6 +1059,18 @@ dialog::backdrop {
 .lesson-part { flex: none; border-radius: var(--radius); text-decoration: none; }
 .lesson-part > .sf-part { min-height: 32px; padding: 4px 12px; gap: 6px; font: 600 var(--text-sm) / 1.2 var(--sans); }
 .lesson-part:hover > .sf-part { border-color: var(--muted); }
+/* The lesson's part, then the lessons before and after it: two quiet square buttons as tall as the part. */
+.lesson-head-actions { display: flex; flex: none; align-items: center; gap: 6px; }
+.lesson-steps { display: flex; gap: 4px; }
+.lesson-step {
+  display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--line-strong);
+  border-radius: var(--radius); background: var(--surface); color: var(--ink);
+}
+a.lesson-step:hover { background: var(--hover); }
+span.lesson-step { color: var(--faint); border-color: var(--line); }
+.rq-heading > .lesson-head-actions { flex: none; }
+button.lesson-step { min-height: 0; padding: 0; cursor: pointer; }
+button.lesson-step:hover { background: var(--hover); }
 /* On the home map, thin grey rings spread from the part a lesson sent the reader to, and the part glows faintly. */
 .e-ripple {
   fill: none; stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; opacity: 0;
@@ -1459,9 +1471,80 @@ li {
   .lesson-heading .lesson-summary {
     min-height: 0;
   }
+  /* The part and the buttons beside it take a row of their own under the title, so the title keeps the width. */
+  .lesson-heading, .request-embedded .rq-heading { flex-wrap: wrap; }
+  .lesson-heading > .lesson-title, .rq-heading > div:first-child { flex: 1 1 100%; }
   .hero h1 {
     font-size: var(--text-2xl);
   }
+}
+
+/* The code behind a lesson and the command that runs its example: two tabs of one card under the figures. Both
+   panels share one cell, so the card keeps the taller one's height and switching moves nothing under it. */
+.code-card {
+  display: grid; margin: 0 0 32px; overflow: hidden;
+  border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise);
+  outline: 1px solid transparent;
+}
+.code-tabs { display: flex; gap: 4px; padding: 0 14px; border-bottom: 1px solid var(--line); }
+.code-tabs [role="tab"] {
+  min-height: 0; margin-bottom: -1px; padding: 12px 10px 10px; border: 0; border-bottom: 2px solid transparent;
+  border-radius: 0; background: none; color: var(--muted); font: 600 var(--text-sm) / 1.2 var(--sans); cursor: pointer;
+}
+.code-tabs [role="tab"]:hover { color: var(--ink); background: none; }
+.code-tabs [aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.code-panels { display: grid; }
+.code-panel { grid-area: 1 / 1; min-width: 0; display: grid; gap: 12px; align-content: start; padding: 16px 20px 20px; }
+.code-panel[aria-hidden="true"] { visibility: hidden; }
+.code-snippet { min-width: 0; margin: 0; }
+.code-file { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 8px; }
+.code-file a {
+  display: inline-flex; align-items: center; gap: 5px; color: var(--ink); text-decoration: none;
+  font: 600 var(--text-xs) / 1.3 var(--mono);
+}
+.code-file a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.code-file a .icon { width: 13px; height: 13px; color: var(--muted); }
+.code-file > code { color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--mono); }
+.code-copy {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 0; height: 28px; margin-left: auto; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--muted);
+  font: 600 var(--text-xs) / 1 var(--sans); cursor: pointer;
+}
+.code-copy:hover { background: var(--hover); color: var(--ink); }
+.code-copy .icon { width: 14px; height: 14px; }
+/* About 22 lines show; a longer snippet scrolls inside its box, the numbers with it. */
+.code-block {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; max-height: calc(22 * 1.6em + 24px);
+  margin: 0; padding: 12px 14px; overflow: auto; border-radius: var(--radius); background: var(--chip);
+  font: 400 var(--text-xs) / 1.6 var(--mono);
+}
+.code-lines { color: var(--faint); text-align: right; white-space: pre; user-select: none; }
+.code-block code { color: var(--ink); font: inherit; white-space: pre; }
+.code-about { max-width: 68ch; margin: 0; color: var(--ink); font: 400 var(--text-sm) / 1.5 var(--sans); }
+.code-runners {
+  display: inline-flex; width: max-content; gap: 2px; padding: 2px; border-radius: var(--radius); background: var(--chip);
+}
+.code-runners button {
+  min-height: 0; height: 28px; padding: 0 12px; border: 0; border-radius: var(--radius-sm); background: transparent;
+  color: var(--muted); font: 600 var(--text-xs) / 1 var(--mono); cursor: pointer;
+}
+.code-runners [aria-checked="true"] {
+  background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line);
+}
+.code-command {
+  display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px 8px 8px 14px;
+  border-radius: var(--radius); background: var(--chip);
+}
+.code-command > code {
+  flex: 1; min-width: 0; overflow-x: auto; color: var(--ink); white-space: nowrap;
+  font: 400 var(--text-sm) / 1.4 var(--mono);
+}
+.code-command .code-copy { margin-left: 0; }
+.code-note { margin: 0; color: var(--muted); font: 400 var(--text-xs) / 1.4 var(--sans); }
+@media (max-width: 600px) {
+  .code-panel { padding: 14px 14px 16px; }
+  .code-copy span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .code-copy { padding: 0 8px; }
 }
 
 /* Code, wherever the book shows it: one colour per kind of token. highlight.mjs sets the classes. */
