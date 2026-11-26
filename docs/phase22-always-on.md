@@ -173,6 +173,11 @@ in the process. What it runs is a normal session run, so it combines with
   replay-safe calls and reports the rest as `Interrupted`, then make a new
   runner on the same session. Its first turn sees the whole history, so the
   task is not stored twice.
+- A turn can also leave its batch unfinished while the runner runs, as one
+  paused for approval does. The next wake finishes that batch with
+  `agent.resume` before it stores anything; if the batch still cannot finish,
+  the wake is recorded as failed and its events go back to the front of the
+  queue for the wake after it.
 - An event put but not yet stored is lost with the process. A source that must
   not lose one keeps it until the run that stored it has its record in
   `on_run`, or admits it to a journal of its own first, as the

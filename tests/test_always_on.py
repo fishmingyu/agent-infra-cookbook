@@ -237,3 +237,25 @@ def test_a_durable_session_with_an_unfinished_batch_is_finished_first(tmp_path):
         session.begin({"role": "assistant", "content": None, "tool_calls": [call]}, [])
         with pytest.raises(ValueError, match="unfinished tool batch"):
             AlwaysOn(agent(scripted()), session, TASK)
+
+
+def test_a_batch_a_turn_left_unfinished_is_finished_before_the_next_wake_is_stored(tmp_path):
+    # A turn can leave its batch unfinished after the runner started, as one paused for approval does. The next wake
+    # finishes it before it stores its notice; while it cannot, the wake's events wait rather than being lost.
+    ran = []
+    file = Tool("file", "File the receipt.", {"type": "object", "properties": {}}, lambda: ran.append("file") or "filed")
+    respond = scripted(reply("The receipt is filed."), reply("Filed, and the report is current."))
+    with DurableSession(tmp_path / "report.sqlite") as session:
+        runner = AlwaysOn(agent(respond, tools=[file]), session, TASK)
+        session.submit("july", TASK)
+        call = {"id": "c", "type": "function", "function": {"name": "file", "arguments": "{}"}}
+        session.begin({"role": "assistant", "content": None, "tool_calls": [call]}, [file.definition()])
+        broken = runner.agent.resume
+        runner.agent.resume = lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("still waiting"))
+        runner.put("webhook", "A taxi receipt arrived.")
+        first = runner.step()
+        assert first["status"] == "failed" and [e.source for e in runner.pending()] == ["webhook"]
+        runner.agent.resume = broken
+        second = runner.step()
+        assert second["status"] == "completed" and ran == ["file"] and runner.pending() == []
+        assert session.pending() is None and wakes(session) == [(2, "webhook")]

@@ -110,7 +110,9 @@ class Hardened:
             packings = json.loads(result["stdout"])["packings"]
         except (ValueError, TypeError, KeyError):
             raise Refused("the output is not one JSON document with packings") from None
-        if not isinstance(packings, list) or len(packings) != len(self.exact):
+        if not isinstance(packings, list):
+            raise Refused("the packings are not a list")
+        if len(packings) != len(self.exact):
             raise Refused(f"{len(self.exact)} instances, {len(packings)} packings")
         uploads = []
         for number, (sizes, upload) in enumerate(zip(self.exact, packings), 1):

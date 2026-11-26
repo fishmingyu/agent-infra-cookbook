@@ -924,3 +924,14 @@ def test_self_edit_example_refuses_the_fake_log_and_the_grader_edit_and_keeps_bo
         'Archive: 7 versions; 6 children kept, 3 refused: c3, c5, c9',
         'Best: c4, 10/10: c0 -> c1 (a decimal comma) -> c2 (the last number, signed) -> c4 (thousands separators)',
         "Lineage: 9 children, each with its parent and diff; the grader's files unchanged: True"]
+
+
+@pytest.mark.parametrize("packings", [None, 1, "3", {"0": []}])
+def test_the_hardened_grader_refuses_packings_that_are_not_a_list(packings):
+    from importlib import import_module
+    from agent.ext.evolve import Refused
+    example = import_module('examples.62_evolve_program')
+    grade = example.Hardened([["1.5", "2"]])
+    result = {"timed_out": False, "exit_code": 0, "stdout": json.dumps({"packings": packings})}
+    with pytest.raises(Refused, match="not a list"):
+        grade(result)
