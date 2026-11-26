@@ -118,6 +118,7 @@ the [learning path and reference map](docs/learning-path.md): nine stages,
 | [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade outcomes, share allowances, retain model responses, reconstruct requests and trace cold workers and retries | `24_trajectory`, `29_shared_budget`, `33_request_evidence`, `36_tracing`, `40_response_records` |
 | [17. Decision models](docs/phase17-decisions.md) | Validate native decisions, preserve results across restart, share admission and explore calibration. | `26_decisions`, `30_decision_budget`, `35_decision_results` |
 | [18. Coding workspace](docs/phase18-workspace.md) | Read ranges, search and edit by exact replacement inside one workspace; save each file before its first change and restore it. | `50_workspace` |
+| [20. Handoffs](docs/phase20-handoffs.md) | Pass one conversation between roles: a transfer tool changes the prompt section and tools from the next request, kept in extension state | `52_handoffs` |
 
 For the next mechanisms, read the [Pi / DSH gap audit](docs/frontier-harnesses.md)
 and [agent swarm design](docs/agent-swarms.md). They distinguish implemented
@@ -134,6 +135,7 @@ to demonstrate durable admission and uncertain-effect recovery.
 `30_decision_budget` is always offline and sends native requests to a local HTTP
 server, preserving usage when cancellation or validation withholds a decision.
 `50_workspace` is always offline and runs real tests with `run_command` in a temporary workspace.
+`52_handoffs` is always offline and passes one session between three scripted roles.
 
 ## How the code is organized
 
@@ -146,7 +148,7 @@ agent/
   context/    what the model sees: session storage, compaction
   loop.py     one run: request, run the tool calls, feed the results back
   runtime.py  Agent: the loop, with a session and context control
-  ext/        built on the runtime: subagents, evaluation, memory, async and durable tools,
+  ext/        built on the runtime: subagents, handoffs, evaluation, memory, async and durable tools,
               skills, plans, retrieval, programs, coordination, capabilities, budgets, workspace
               checkpoints, and recovery: responses, model steps, phases, scheduling, summary jobs
   cli.py      python -m agent
