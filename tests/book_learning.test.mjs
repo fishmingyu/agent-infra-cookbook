@@ -24,8 +24,10 @@ test("the course is one line: the next lesson is the next in order, deep dives i
   assert.equal(nextLesson(lessons, lesson("sessions")).id, "compaction");
   assert.equal(nextLesson(lessons, lesson("compaction")).id, "branches");
   assert.equal(nextLesson(lessons, lesson("loop")).id, "stream");
-  // Tools at Scale has only deep dives; they stand between the sandbox and subagents.
-  assert.equal(nextLesson(lessons, lesson("sandbox")).id, "discovery");
+  // Safety ends on Prompt Injection, after the Safety Controls unit. Tools at Scale has only deep dives; they
+  // stand between Prompt Injection and subagents.
+  assert.equal(nextLesson(lessons, lesson("sandbox")).id, "injection");
+  assert.equal(nextLesson(lessons, lesson("injection")).id, "discovery");
   assert.equal(nextLesson(lessons, lesson("async")).id, "subagents");
   // Multi-Agent: its two core lessons, Subagents and Agent Swarm, then its deep dives.
   assert.equal(nextLesson(lessons, lesson("subagents")).id, "swarm");
@@ -258,8 +260,8 @@ test("the runtime map links every question", () => {
 test("the hooks figure sets three places side by side, and shows what the hook does at each without code", () => {
   assert.deepEqual(curriculum.lessons.map((lesson) => lesson.id).filter(hasFlow),
     ["output", "sessions", "compaction", "branches", "retrieval", "memory", "hooks", "skills", "mcp", "safety",
-     "capabilities", "sandbox", "discovery", "coordination", "durable", "approvals", "workspace", "testloop", "commands",
-     "checkpoints", "trajectory", "budget", "tracing"]);
+     "capabilities", "sandbox", "injection", "discovery", "coordination", "durable", "approvals", "workspace", "testloop",
+     "commands", "checkpoints", "trajectory", "budget", "tracing"]);
   const figure = flowMarkup("hooks");
   // Parts are named; nothing in the figure is a function call or a sentence, and there is no setting to choose.
   for (const name of ["Loop", "Model Client", "Tools", "Hooks"]) assert.ok(figure.includes(`>${name}<`), name);

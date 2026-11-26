@@ -66,7 +66,7 @@ const DOES = {
   search: ["search_files", "web_search", "find_tools"],
   terminal: ["run_command"],
   code: ["run_program"],
-  globe: ["fetch", "fetch_contacts"],
+  globe: ["fetch", "fetch_contacts", "read_page"],
   mail: ["send", "send_mail", "read_mail", "ack_mail", "send_message"],
   database: ["record_order", "members", "expense", "claim_task", "publish_task", "create_task"],
   clock: ["wait_tasks", "wait_agent"],

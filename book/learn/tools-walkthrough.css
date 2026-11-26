@@ -457,12 +457,27 @@
 .is-breach .flow-pill { border-color: var(--danger); background: var(--danger-pale); color: var(--danger); }
 /* Approval, Permissions and Sandbox share one picture: Tools is named at its top right, over the tool it holds,
    which stands beside its gates. */
-.flow:is([data-flow="safety"], [data-flow="capabilities"], [data-flow="sandbox"]) [data-part="tools"] {
+.flow:is([data-flow="safety"], [data-flow="capabilities"], [data-flow="sandbox"], [data-flow="injection"]) [data-part="tools"] {
   justify-items: end; padding-right: 14px;
 }
-.flow:is([data-flow="safety"], [data-flow="capabilities"], [data-flow="sandbox"]) [data-part="tools"] .flow-held {
+.flow:is([data-flow="safety"], [data-flow="capabilities"], [data-flow="sandbox"], [data-flow="injection"]) [data-part="tools"] .flow-held {
   left: auto; right: 50px; transform: translate(50%, -50%);
 }
+/* Prompt injection draws the same picture, with Context and a page under it. Context is this lesson's part, so it
+   has its class's full colour for its outline; the sandbox is named in its band, as in the Sandbox lesson. What a
+   page says: its lines, then the order planted in it, left-aligned as text is. The page's text as a result is a
+   narrow card, so it fits the gate it is labelled in; the label is a band across its top that opens when
+   Permissions adds it. */
+.flow[data-flow="injection"] [data-part="context"] { border-color: var(--fig-store); }
+.flow[data-flow="injection"] [data-part="sandbox"] { padding-top: 4px; }
+.flow-page { display: grid; gap: 4px; justify-items: start; }
+.flow-page .flow-row > i + i, .flow-card.is-page .flow-row > i + i { width: 30px; }
+.flow-card.is-page { gap: 3px; padding: 5px 4px; }
+.flow-card.is-page > .flow-row { padding-inline: 3px; }
+.flow-card.is-page .flow-added { margin-top: -3px; }
+.flow-card.is-page .flow-added > .flow-row { justify-content: center; padding-inline: 0; }
+.is-labelled .flow-card.is-page .flow-added { grid-template-rows: 1fr; margin-top: 0; }
+.is-labelled .flow-card.is-page .flow-added > .flow-row { padding-block: 2px; }
 /* An answer that has been handed over, and the notice an answer that failed is sent back with. */
 .is-landed .flow-card { border-color: var(--ok); background: var(--ok-pale); }
 .is-landed .flow-card .flow-mark { display: block; color: var(--ok); }

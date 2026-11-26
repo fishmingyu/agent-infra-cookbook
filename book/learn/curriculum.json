@@ -1800,6 +1800,82 @@
       "referenceLabel": "Phase 5 · Sandbox and safety"
     },
     {
+      "id": "injection",
+      "group": "safety",
+      "title": "Prompt Injection",
+      "short": "Prompt Injection",
+      "summary": "A tool’s result can carry **instructions**, and the model may follow them",
+      "minutes": 7,
+      "takeaway": "A tool’s result can carry **instructions**, and the model reads them as it reads any text. The **label** says where the text came from and stops nothing; a call the page asks for is stopped by what **never reads the page**: permissions, approval and the sandbox.",
+      "concepts": [
+        {
+          "title": "Say where text came from",
+          "text": "Claude’s API docs advise it, and the runtime does it: **untrusted-data**, with the tool’s name. The model may still follow the text."
+        },
+        {
+          "title": "Keep it from deciding",
+          "text": "Claude Code’s auto mode hides **tool results** from the model that judges each action, since hostile text enters there."
+        },
+        {
+          "title": "Never as instructions",
+          "text": "OpenAI advises passing untrusted text in **user messages**, never developer ones, and designing so it never drives behaviour directly."
+        }
+      ],
+      "source": "agent/ext/capabilities.py",
+      "code": [
+        "agent/ext/capabilities.py::Capabilities.after_tool",
+        "agent/ext/capabilities.py::Capabilities.before_tool"
+      ],
+      "codeSteps": {
+        "Read the page": [
+          "name not in self.untrusted",
+          [
+            "payload = {'provenance'",
+            "return {**message"
+          ]
+        ],
+        "Refused": [
+          "allowed = name in request.tools.kept()",
+          "return None if allowed else",
+          "record.get('ran') is False",
+          "return message"
+        ],
+        "Inside the rule": [
+          "allowed = name in request.tools.kept()",
+          "request.run.audit.append",
+          "return None if allowed else"
+        ]
+      },
+      "doc": "docs/phase15-capabilities.md",
+      "example": "uv run python -m examples.23_capabilities",
+      "reading": [
+        {
+          "source": "Claude API",
+          "title": "Claude API: say where content came from",
+          "note": "Mitigate jailbreaks and prompt injections",
+          "href": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks#indirect-prompt-injection"
+        },
+        {
+          "source": "Anthropic",
+          "title": "Anthropic: a classifier blind to tool output",
+          "note": "How we built Claude Code auto mode",
+          "href": "https://www.anthropic.com/research/claude-code-auto-mode#why-we-strip-assistant-text-and-tool-results"
+        },
+        {
+          "source": "OpenAI API",
+          "title": "OpenAI API: untrusted text in user messages",
+          "note": "Safety in building agents",
+          "href": "https://developers.openai.com/api/docs/guides/agent-builder-safety#dont-use-untrusted-variables-in-developer-messages"
+        }
+      ],
+      "path": "core",
+      "prerequisites": [
+        "capabilities"
+      ],
+      "project": "Label the hotel pages the assistant reads for the July report, and let only Ada’s rules decide where its receipts may go.",
+      "referenceLabel": "Phase 15 · Injection and authority"
+    },
+    {
       "id": "discovery",
       "group": "tools-at-scale",
       "title": "Tool Search",
