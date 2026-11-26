@@ -1630,6 +1630,9 @@
         },
         {
           "kind": "diagram"
+        },
+        {
+          "kind": "slots"
         }
       ],
       "minutes": 8,

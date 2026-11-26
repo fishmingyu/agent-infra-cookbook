@@ -1,0 +1,120 @@
+// The Agent Swarm lesson's knob: the same six July categories as its diagram, run with any `max_running` from one to
+// six, drawn as the schedule run_swarm keeps. Nothing plays: the reader picks the number and reads when the table is
+// complete and what it cost. Elapsed time falls with more slots, down to the slowest clerk's; the clerks' requests
+// stay twelve however many run at once.
+import { ITEMS } from "./film-swarm.mjs";
+import { emphasis } from "./text.mjs";
+
+export const SLOTS = ITEMS.length;
+export const START = 3; // the lesson's diagram runs three clerks at a time
+const ANSWER = 2; // the parent reads the table and answers, as the diagram draws it
+const REQUESTS = 2; // every clerk makes two requests; the hardware clerk ran out of turns at its second
+export const COLUMNS = ITEMS.reduce((sum, { time }) => sum + time, 0) + ANSWER;
+
+const escape = (value) => String(value).replace(/[&<>"']/g,
+  (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+const title = (item) => item[0].toUpperCase() + item.slice(1);
+
+// The schedule run_swarm keeps with `maxRunning` slots. Items start in item order while a slot is free, and the next
+// item waiting takes the slot of the clerk that stops first; on a tie, the lower slot. Each lane is an item's slot,
+// start and end; `table` is when the last clerk stops and the table is complete, `answer` when the parent has read it.
+export function swarmSchedule(maxRunning) {
+  const free = Array.from({ length: maxRunning }, (_, slot) => ({ slot, at: 0 }));
+  const lanes = ITEMS.map(({ item, time, answer, error }, index) => {
+    free.sort((a, b) => a.at - b.at || a.slot - b.slot);
+    const { slot, at } = free.shift();
+    free.push({ slot, at: at + time });
+    return { item, index, slot, start: at, end: at + time, answer, error };
+  });
+  const table = Math.max(...lanes.map((lane) => lane.end));
+  return {
+    lanes, table, answer: table + ANSWER, requests: ITEMS.length * REQUESTS,
+    waiting: lanes.filter((lane) => lane.start > 0).length,
+    atOnce: Math.min(maxRunning, ITEMS.length),
+  };
+}
+
+// The sentence under the figure: how many items wait for a slot, and what sets the time the table is complete.
+export function slotsLine(maxRunning) {
+  const { lanes, table, waiting } = swarmSchedule(maxRunning);
+  const slowest = ITEMS.reduce((a, b) => (b.time > a.time ? b : a));
+  if (maxRunning === 1) return `**One clerk at a time**: the table is complete at **${table}**, the six piles read in turn.`;
+  if (table === slowest.time)
+    return `${waiting ? `**${waiting === 1 ? "One item waits" : `${waiting} items wait`}**, yet the` : "**No item waits**. The"
+    } table is complete at **${table}**: the slowest clerk, ${slowest.item}, sets it.`;
+  const busiest = lanes.filter((lane) => lane.end === table)[0].slot;
+  const ran = lanes.filter((lane) => lane.slot === busiest).map((lane) => lane.item);
+  return `**${waiting} items wait** for a slot. The table is complete at **${table}**, when slot ${busiest + 1} has run ${
+    ran.join(", then ")}.`;
+}
+
+const metric = (key, label) => `<div class="ss-metric"><span>${label}</span><strong data-metric="${key}"></strong></div>`;
+
+export function swarmSlotsMarkup() {
+  const ticks = Array.from({ length: COLUMNS / 2 + 1 }, (_, i) => i * 2);
+  const lines = [...new Set(Array.from({ length: SLOTS }, (_, n) => slotsLine(n + 1)))];
+  return `<section class="walkthrough swarm-slots" data-swarm-slots aria-labelledby="swarm-slots-title"
+    style="--columns:${COLUMNS}">
+    <header class="tw-head is-ruled"><h2 id="swarm-slots-title">The Same Six, One to Six Clerks at a Time</h2>
+      <div class="ss-knob"><code>max_running</code><div class="player-segmented" role="radiogroup" aria-label="max_running">${
+        Array.from({ length: SLOTS }, (_, n) => `<button type="button" role="radio" data-slots="${n + 1}"
+          aria-checked="${n + 1 === START}" aria-pressed="${n + 1 === START}">${n + 1}</button>`).join("")}</div></div>
+    </header>
+    <div class="ss-metrics">${metric("table", "Table complete at")}${metric("answer", "Parent answers at")}${
+      metric("requests", "Clerk requests")}${metric("atOnce", "At most at once")}</div>
+    <div class="ss-chart">
+      <div class="ss-axis"><span class="ss-name">Time units</span><div class="ss-ticks">${ticks.map((tick) =>
+        `<span style="--at:${tick / COLUMNS * 100}%">${tick}</span>`).join("")}</div></div>
+      <div class="ss-lane is-parent"><span class="ss-name">Parent</span><div class="ss-track">
+        <div class="ss-bar is-wait" data-bar="wait"><b>Waiting for the table</b></div>
+        <div class="ss-bar is-answer" data-bar="answer"><b>Answer</b></div></div></div>
+      <div class="ss-slots">
+        ${Array.from({ length: SLOTS }, (_, slot) => `<div class="ss-lane" data-slot="${slot}"><span class="ss-name">Slot ${
+          slot + 1}</span><div class="ss-track"></div></div>`).join("")}
+        <div class="ss-bars">${ITEMS.map(({ item, answer, error }) => `<div class="ss-bar${error ? " is-error" : ""}"
+          data-bar="${item}"><b>${title(item)}</b><span>${escape(error ? "error" : answer.replace(/ EUR$/, ""))}</span></div>`).join("")}</div>
+      </div>
+    </div>
+    <div class="flow-foot is-ruled"><div class="flow-said-now"><p aria-live="polite" data-slots-line></p>${
+      lines.map((line) => `<p aria-hidden="true">${emphasis(line)}</p>`).join("")}</div></div>
+  </section>`;
+}
+
+// Picking a number redraws the schedule in place: each item's bar moves to its slot and time, and a slot past the
+// number stands empty, so the figure keeps its height whatever is picked.
+export function mountSwarmSlots(root) {
+  const el = root.querySelector("[data-swarm-slots]");
+  if (!el) return;
+  const show = (maxRunning) => {
+    const plan = swarmSchedule(maxRunning);
+    for (const button of el.querySelectorAll("[data-slots]")) {
+      const on = Number(button.dataset.slots) === maxRunning;
+      button.setAttribute("aria-checked", String(on));
+      button.setAttribute("aria-pressed", String(on));
+      button.tabIndex = on ? 0 : -1;
+    }
+    for (const lane of plan.lanes) {
+      const bar = el.querySelector(`[data-bar="${lane.item}"]`);
+      bar.style.cssText = `--slot:${lane.slot};--from:${lane.start};--to:${lane.end}`;
+    }
+    el.querySelector('[data-bar="wait"]').style.cssText = `--from:0;--to:${plan.table}`;
+    el.querySelector('[data-bar="answer"]').style.cssText = `--from:${plan.table};--to:${plan.answer}`;
+    for (const lane of el.querySelectorAll("[data-slot]")) lane.classList.toggle("is-unused", Number(lane.dataset.slot) >= maxRunning);
+    for (const [key, value] of Object.entries({ table: plan.table, answer: plan.answer, requests: plan.requests, atOnce: plan.atOnce }))
+      el.querySelector(`[data-metric="${key}"]`).textContent = value;
+    el.querySelector("[data-slots-line]").innerHTML = emphasis(slotsLine(maxRunning));
+  };
+  el.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-slots]");
+    if (button) show(Number(button.dataset.slots));
+  });
+  el.querySelector('[role="radiogroup"]').addEventListener("keydown", (event) => {
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+    event.preventDefault();
+    const now = Number(el.querySelector('[data-slots][aria-checked="true"]').dataset.slots);
+    const next = Math.max(1, Math.min(SLOTS, now + (["ArrowRight", "ArrowUp"].includes(event.key) ? 1 : -1)));
+    show(next);
+    el.querySelector(`[data-slots="${next}"]`).focus();
+  });
+  show(START);
+}

@@ -4,6 +4,7 @@ import { requestBars } from "./lead-ins.mjs";
 import { lessonDiagramMarkup, mountLessonDiagram } from "./lesson-diagrams.mjs";
 import { mark } from "./marks.mjs";
 import { mountPlayer, playerMarkup, stopPlayer } from "./player.mjs";
+import { mountSwarmSlots, swarmSlotsMarkup } from "./swarm-slots.mjs";
 import { emphasis } from "./text.mjs";
 
 // Static resources stay in reading order. Each table names its rows and columns so the same
@@ -54,6 +55,9 @@ function resource(block, id) {
     // The lesson's parts, with the state each holds, played as a flow figure.
     case "flow":
       return flowMarkup(id);
+    // A schedule the reader sets: Agent Swarm's six items run with any max_running from one to six.
+    case "slots":
+      return swarmSlotsMarkup();
     // Requests drawn to one scale, as the compaction lesson draws them: what each conversation sends.
     case "context":
       return `<section class="resource-context"><h2>${emphasis(block.title)}</h2>
@@ -69,6 +73,7 @@ export function mountLessonResources(root, id) {
   const primary = root.querySelector(".lesson-resources");
   let release = primary.querySelector("[data-lesson-diagram]") ? mountLessonDiagram(primary, id)
     : primary.querySelector(".flow") ? mountFlow(primary, id) : null;
+  mountSwarmSlots(primary);
   const replay = primary.querySelector(".resource-replay");
   replay?.addEventListener("toggle", () => {
     if (!replay.isConnected) return;

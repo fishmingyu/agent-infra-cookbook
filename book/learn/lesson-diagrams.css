@@ -543,3 +543,62 @@
   .schedule-bar .diagram-status > span { padding-inline: 3px; }
   .schedule-bar .diagram-status > span::before { display: none; }
 }
+
+/* Agent Swarm's knob: the same six items on one time axis, with max_running picked from one to six. Six slot lanes
+   always stand, so the figure keeps its height whatever is picked; a lane past the number is empty and faint. A bar
+   moves to its slot and time when the number changes. */
+.swarm-slots { --name-width: 112px; --lane: 44px; }
+.swarm-slots .tw-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.ss-knob { display: inline-flex; align-items: center; gap: 10px; }
+.ss-knob > code { color: var(--muted); font: 400 var(--text-xs) / 1 var(--mono); }
+.ss-knob button { min-width: 36px; font-variant-numeric: tabular-nums; }
+.ss-metrics {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 14px 22px 4px;
+}
+.ss-metric { display: grid; gap: 2px; }
+.ss-metric > span { color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--sans); }
+.ss-metric > strong { color: var(--ink); font: 600 var(--text-lg) / 1.2 var(--sans); font-variant-numeric: tabular-nums; }
+.ss-chart { display: grid; gap: 6px; padding: 10px 22px 16px; }
+.ss-axis, .ss-lane { display: grid; grid-template-columns: var(--name-width) minmax(0, 1fr); align-items: center; }
+.ss-name { color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--sans); }
+.ss-lane.is-parent .ss-name { color: var(--ink); font-weight: 600; }
+.ss-ticks {
+  position: relative; height: 22px; border-bottom: 1px solid var(--line-strong); font: 400 var(--text-xs) / 1.4 var(--mono);
+}
+.ss-ticks span { position: absolute; left: var(--at); transform: translateX(-50%); color: var(--muted); }
+.ss-track {
+  position: relative; height: var(--lane);
+  background: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px calc(100% / var(--columns) * 2));
+}
+.ss-slots { position: relative; display: grid; }
+.ss-lane.is-unused .ss-name { color: var(--faint); }
+.ss-lane.is-unused .ss-track {
+  background: repeating-linear-gradient(135deg, var(--sunken) 0 6px, transparent 6px 12px);
+}
+.ss-bars { position: absolute; inset: 0 0 0 var(--name-width); pointer-events: none; }
+.ss-bar {
+  position: absolute; box-sizing: border-box; display: grid; align-content: center; gap: 1px; overflow: hidden;
+  left: calc(var(--from) / var(--columns) * 100%); width: calc((var(--to) - var(--from)) / var(--columns) * 100% - 3px);
+  top: calc(var(--slot, 0) * var(--lane) + 4px); height: calc(var(--lane) - 8px); margin-left: 1.5px; padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--surface)); border-radius: var(--radius-sm);
+  background: var(--accent-pale); color: var(--accent-ink);
+  transition: left 0.35s cubic-bezier(0.3, 0.7, 0.2, 1), top 0.35s cubic-bezier(0.3, 0.7, 0.2, 1),
+    width 0.35s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.ss-bar > b, .ss-bar > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-bar > b { font: 600 var(--text-xs) / 1.25 var(--sans); }
+.ss-bar > span { color: var(--muted); font: 400 var(--text-xs) / 1.25 var(--mono); }
+.ss-bar.is-error { border-color: color-mix(in srgb, var(--danger) 45%, var(--surface)); background: var(--danger-pale); color: var(--danger); }
+.ss-bar.is-error > span { color: var(--danger); }
+.ss-lane.is-parent .ss-bar { top: 4px; }
+.ss-bar.is-wait { border-style: dashed; border-color: var(--line-strong); background: var(--sunken); color: var(--muted); }
+.ss-bar.is-answer { border-color: color-mix(in srgb, var(--ok) 45%, var(--surface)); background: var(--ok-pale); color: var(--ok); }
+.swarm-slots .flow-foot { padding: 12px 22px 18px; }
+@media (prefers-reduced-motion: reduce) { .ss-bar { transition: none; } }
+@media (max-width: 640px) {
+  .swarm-slots { --name-width: 52px; --lane: 40px; }
+  .ss-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 16px; }
+  .ss-chart { padding-inline: 16px; }
+  .ss-bar { padding: 0 4px; }
+  .ss-bar > span { display: none; }
+}
