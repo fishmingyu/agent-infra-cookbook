@@ -1,13 +1,13 @@
-/* The stage. What the reader plays or operates runs on an instrument panel: the dark palette in either theme (tokens.css
-   and scenes.css give these roots its tokens), on a ground a step under the dark surface with a dot grid. What is
-   running glows in the accent, the clock reads in mono, and a light by Play says the run is going. The page around it
-   stays the quiet reading surface. */
+/* The stage. What the reader plays or operates runs on an instrument panel in the page's own theme: a cool ground a
+   step under the page with a dot grid and a firmer edge, so it stands apart from the reading surface in light and dark
+   alike. What is running glows in the accent, the clock reads in mono, and a light by Play says the run is going. */
 :is(.walkthrough, .player, .stream-replay-card, .so-figure, .rq-workbench, .code-card) {
   color: var(--ink);
   background-color: var(--stage);
   box-shadow: 0 0 0 1px var(--stage-edge);
 }
-/* A card inside the stage, a part of the runtime or a tool, stands on the dark surface over the ground. */
+/* Under a scene, dots on an 18px pitch: the ground of an instrument, not of a page. A part or a card in the scene
+   stands on the surface over them. */
 :is(.diagram-scene, .flow-viewport, .player-log-box, .tw-panes, .so-figure, .stream-replay-split) {
   background-image: radial-gradient(circle at 1px 1px, var(--stage-dot) 1px, transparent 1.4px);
   background-size: 18px 18px;
@@ -49,3 +49,7 @@
 @media (forced-colors: active) {
   :is(.walkthrough, .player, .stream-replay-card, .so-figure, .rq-workbench, .code-card) { outline: 1px solid CanvasText; }
 }
+
+/* On the stage the chip fill is the ground's own shade, so code and commands stand on the surface with a hairline. */
+.code-card :is(.code-block, .code-command, .code-runners) { background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+.code-card .code-runners [aria-checked="true"] { background: var(--stage); }

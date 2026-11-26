@@ -116,6 +116,12 @@
   --raise: 0 0 0 1px var(--line); /* a card's edge: a hairline all round, and no shadow */
   /* A small readout inside a card: a shade under the card. */
   --chip: var(--sunken);
+  /* The stage, where a figure runs: a cool ground a step under the page, its edge, the dots of its grid and the glow
+     of what runs now. The dark theme sets its own. */
+  --stage: #f3f6f9;
+  --stage-edge: #d3dbe3;
+  --stage-dot: rgb(53 77 101 / 0.16);
+  --glow: rgb(0 102 158 / 0.3);
 
   --header-height: 64px;
   --sidebar-width: 264px;
@@ -127,10 +133,7 @@
   -webkit-font-smoothing: antialiased;
 }
 
-/* The stage: every figure the reader plays or operates, and the code card, is an instrument panel in the dark palette
-   in either theme, so the page reads and the stage runs. The page's own dark theme is the same palette. */
-:root[data-theme="dark"],
-:is(.walkthrough, .player, .stream-replay-card, .so-figure, .rq-workbench, .code-card) {
+:root[data-theme="dark"] {
   color-scheme: dark;
   --paper: #101419;
   --surface: #171c22;
@@ -172,9 +175,10 @@
   --raise: 0 0 0 1px var(--line);
   /* The sunken fill would read as a hole in a dark card; the paper is the shade under it. */
   --chip: var(--paper);
-  /* The stage's ground, a step under the dark surface, its edge, the dots of its grid and the glow of what runs. */
-  --stage: #0d1116;
-  --stage-edge: #232a32;
-  --stage-dot: rgb(160 180 200 / 0.13);
-  --glow: rgb(79 160 219 / 0.55);
+  /* The stage on the dark page: a ground a step under the paper, an edge a step over the line, brighter dots and a
+     stronger glow, so it stands apart from the page as clearly as in the light theme. */
+  --stage: #0a0d11;
+  --stage-edge: #2f3842;
+  --stage-dot: rgb(160 180 200 / 0.14);
+  --glow: rgb(79 160 219 / 0.6);
 }
