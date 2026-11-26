@@ -94,6 +94,7 @@ def search(workspace: Path, pattern: str, path: str = ".", include: str = "*", *
         expression = re.compile(pattern)
     except re.error as error:
         raise ValueError(f"pattern is not a regular expression: {error}") from None
+    hidden = tuple(hidden)  # checked against every file, so an iterator must not run out after the first
     start, root = _inside(workspace, path, hidden), workspace.resolve()
     if not start.exists():
         raise FileNotFoundError(f"{path} does not exist in the workspace")

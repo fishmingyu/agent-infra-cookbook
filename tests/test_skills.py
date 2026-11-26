@@ -446,10 +446,11 @@ def test_a_durable_replay_is_decided_by_the_tool_call_tool_names(tmp_path):
         assert (effects, result == 'ok') == (([1, 1], True) if replayed else ([1], False))
 
 
-@pytest.mark.parametrize('old_row', [False, True])
-def test_a_tool_of_ones_own_named_call_tool_is_journaled_and_replayed_as_itself(tmp_path, old_row):
+@pytest.mark.parametrize('old_row, reopened', [(False, ['rare']), (True, ['rare']), (True, ['call_tool'])])
+def test_a_tool_of_ones_own_named_call_tool_is_journaled_and_replayed_as_itself(tmp_path, old_row, reopened):
     # Without tool search, call_tool is an ordinary tool: what it names does not make it safe to repeat. A journal
-    # written before this was checked holds the named tool and replay consent in the row; neither is trusted.
+    # written before this was checked holds the named tool and replay consent in the row; neither is trusted, nor
+    # is that consent taken as call_tool's when call_tool is replay safe on reopening.
     import sqlite3
     from agent.ext.durable import DurableSession
     class Crash(BaseException):
@@ -476,7 +477,7 @@ def test_a_tool_of_ones_own_named_call_tool_is_journaled_and_replayed_as_itself(
     if old_row:
         with sqlite3.connect(path) as db:
             db.execute("UPDATE durable_calls SET name = 'rare', replay_safe = 1")
-    with DurableSession(path, replay_safe=['rare']) as session:
+    with DurableSession(path, replay_safe=reopened) as session:
         run = session.resume(agent)
         assert [(task['tool'], task['replay_safe']) for task in session.tasks][-1] == ('call_tool', False)
     assert effects == ['rare'] and 'Interrupted' in [m['content'] for m in run.messages if m['role'] == 'tool'][-1]

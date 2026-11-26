@@ -97,4 +97,5 @@ definition `CALL_TOOL` of [skills.py](../../agent/ext/skills.py), is journaled
 as the model made it and approved as the call of the tool it names, with the
 same id; `replay_safe` and `tasks` use the name of that tool. A tool of one's own
 named `call_tool`, offered without tool search, is journaled as itself, so what
-it names does not make it safe to repeat.
+it names does not make it safe to repeat. Replay consent journaled under another
+tool's name, as an older journal may hold it, is not used for this tool.
