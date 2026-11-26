@@ -81,6 +81,10 @@ const style = `
   .e-badge:hover rect,.e-badge:focus rect{stroke:var(--fig-accent,#00669e)}
   .e-badge:hover .e-badge-text,.e-badge:focus .e-badge-text{fill:var(--fig-accent-ink,#004f7b)}
   .e-badge-key{fill:var(--fig-node,#ffffff);stroke:var(--fig-stroke,#c3ccd5)}
+  .e-badge.is-done rect,.e-badge-key.is-done{fill:var(--fig-accent,#00669e);stroke:var(--fig-accent,#00669e)}
+  .e-badge.is-done .e-badge-text,.e-badge-key.is-done+.e-badge-text{fill:var(--fig-on-accent,#ffffff)}
+  .e-badge.is-done:hover rect,.e-badge.is-done:focus rect{fill:var(--fig-accent-ink,#004f7b);stroke:var(--fig-accent-ink,#004f7b)}
+  .e-badge.is-done:hover .e-badge-text,.e-badge.is-done:focus .e-badge-text{fill:var(--fig-on-accent,#ffffff)}
   .e-route{fill:none;stroke:var(--fig-line,#8794a1);stroke-width:1.2;stroke-linejoin:round;stroke-linecap:round}
   .e-route.is-active{stroke:var(--fig-accent,#00669e);stroke-width:2}.e-route.is-policy{stroke-dasharray:5 4}
   .e-route.is-reply{stroke-dasharray:1.5 4}.e-route.is-blocked{stroke:var(--fig-danger,#91362e);stroke-dasharray:4 4}
@@ -251,6 +255,10 @@ function legend(found, top, activeLabel = "observed path", width = WIDTH, key = 
   if (found.badges.length)
     items.push([`<rect class="e-badge-key" x="0" y="0" width="22" height="15" rx="7.5"/>${
       text(11, 11, "01", "e-badge-text", "middle")}`, "lesson"]);
+  // A lesson the reader has completed is keyed once one is: the same tab, filled.
+  if (found.done?.length)
+    items.push([`<rect class="e-badge-key is-done" x="0" y="0" width="22" height="15" rx="7.5"/>${
+      text(11, 11, "01", "e-badge-text", "middle")}`, "completed"]);
   // A figure that colours its parts keys each colour, on a row after the others.
   const first = items.length;
   for (const [colour, label] of key.colours || [])
@@ -372,7 +380,7 @@ export const lessonPart = (lesson) => {
 // parts added up to that stage, in the places they have on the whole map, with only the lines between parts it
 // shows and the tabs of the lessons taught by then; a part the stage adds has an accent outline, one it changes a
 // mark at its corner. The first stage adds every part it shows, so it outlines none.
-function architecture(lessons = [], stage = null) {
+function architecture(lessons = [], stage = null, done = new Set()) {
   const ids = lessons.length ? lessons.map((l) => l.id) : ORDER;
   const reached = stage ? STAGES.slice(0, STAGES.indexOf(stage) + 1) : STAGES;
   const present = new Set(reached.flatMap((group) => STAGE_CHANGES[group].adds));
@@ -423,12 +431,14 @@ function architecture(lessons = [], stage = null) {
         const lesson = lessons[ids.indexOf(q)];
         const n = lessons.length ? lessonNumber(lessons, lesson) : String(ids.indexOf(q) + 1).padStart(2, "0");
         const unit = lessons.find((item) => item.id === (lesson?.parent || q))?.unit;
-        return { id: q, n: n.replace(/-[a-z]$/, ""), title: lesson?.short || lesson?.title || q, unit };
+        return { id: q, ids: [q], n: n.replace(/-[a-z]$/, ""), title: lesson?.short || lesson?.title || q, unit };
       })
       .reduce((tabs, tab) => {
         const same = tabs.find((item) => item.n === tab.n);
-        if (same) same.title = tab.unit || same.title;
-        else tabs.push(tab);
+        if (same) {
+          same.title = tab.unit || same.title;
+          same.ids.push(tab.id);
+        } else tabs.push(tab);
         return tabs;
       }, []);
     if (asked.length) record("badges", id);
@@ -438,8 +448,12 @@ function architecture(lessons = [], stage = null) {
           ? x + i * (w - TAB.w) / Math.max(1, asked.length - 1)
           : tabs === "left" ? x + inset + i * TAB.step : x + w - inset - (asked.length - i) * TAB.step + TAB.step - TAB.w;
         record("labels", { x: bx, y: y - 9, w: TAB.w, h: 18, text: q.n, owner: id });
-        return `<a class="e-badge" href="${open(q.id)}" aria-label="Lesson ${esc(q.n)}: ${esc(q.title)}">
-        <title>Lesson ${esc(q.n)} · ${esc(q.title)}</title>
+        // A tab is filled once the reader has completed every lesson it opens.
+        const finished = q.ids.every((lesson) => done.has(lesson));
+        if (finished) record("done", q.n);
+        return `<a class="e-badge${finished ? " is-done" : ""}" href="${open(q.id)}" aria-label="Lesson ${esc(q.n)}: ${
+          esc(q.title)}${finished ? ", completed" : ""}">
+        <title>Lesson ${esc(q.n)} · ${esc(q.title)}${finished ? " · completed" : ""}</title>
         <rect x="${bx}" y="${y - 9}" width="${TAB.w}" height="18" rx="9"/>
         ${text(bx + TAB.w / 2, y + 4, q.n, "e-badge-text", "middle")}</a>`;
       })
@@ -673,9 +687,9 @@ function architecture(lessons = [], stage = null) {
 }
 
 export function engineeringSpec(model) {
-  layout = { boxes: [], labels: [], groups: [], notes: [], wires: [], badges: [] };
+  layout = { boxes: [], labels: [], groups: [], notes: [], wires: [], badges: [], done: [] };
   try {
-    const spec = architecture(model.lessons, model.stage);
+    const spec = architecture(model.lessons, model.stage, model.done);
     spec.top ??= TOP;
     spec.layout = layout;
     return spec;
@@ -736,11 +750,12 @@ export function stageLine(stage) {
 // is marked on the axis: every stage up to the one shown, or all of them for the whole runtime. The axis is as tall
 // as the map's ground: it is told how much of the figure lies over the ground, in it and under it. A block of
 // colour stands behind the item shown, at row `--at`: one for each stage from 0, then the whole runtime.
-export function renderRuntimeMap(lessons = [], { stage = null, groups = [] } = {}) {
+export function renderRuntimeMap(lessons = [], { stage = null, groups = [], done = new Set() } = {}) {
   const model = {
     id: "runtime",
     lessons,
     stage,
+    done,
     caption: "The loop calls the model and the tools; context decides what the model sees from the saved history.",
   };
   const stages = groups.filter((group) => group.id in STAGE_CHANGES);
@@ -753,15 +768,22 @@ export function renderRuntimeMap(lessons = [], { stage = null, groups = [] } = {
   const [, groundTop, ground] = art.match(/class="e-region is-ground" x="\S+" y="(\S+)" width="\S+" height="(\S+)"/).map(Number);
   // The axis ends on the whole runtime: a node after the last stage, reached only when the whole runtime is shown.
   const reached = shown + 1;
+  // How many of a stage's lessons the reader has completed, after its name; a finished stage's count is in green.
+  const count = (pages) => {
+    const finished = pages.filter((lesson) => done.has(lesson.id)).length;
+    return pages.length ? ` <span class="map-stage-count${finished === pages.length ? " is-done" : ""}">${
+      finished}/${pages.length}<span class="sr-only"> completed</span></span>` : "";
+  };
   const control = stages.length ? `<div class="map-stages" role="group" aria-label="Show the runtime after a stage"
       style="--over:${groundTop - top};--ground:${ground};--under:${total - ground - (groundTop - top)};--stages:${
         stages.length};--reached:${reached};--at:${shown};grid-template-rows:${groundTop - top}fr repeat(${stages.length + 1}, ${
         ground / (stages.length + 1)}fr) ${total - ground - (groundTop - top)}fr">
       ${stages.map((group, i) => `<button type="button"${i <= shown ? ' class="is-reached"' : ""} style="grid-row:${
         i + 2}" data-action="map-stage" data-stage="${esc(group.id)}"
-        aria-pressed="${stage === group.id}"><span class="map-stage-n">${i + 1}</span>${esc(group.label)}</button>`).join("")}
+        aria-pressed="${stage === group.id}"><span class="map-stage-n">${i + 1}</span>${esc(group.label)}${
+          count(lessons.filter((lesson) => lesson.group === group.id))}</button>`).join("")}
       <button type="button"${stage ? "" : ' class="is-reached"'} style="grid-row:${stages.length + 2}" data-action="map-stage" data-stage=""
-        aria-pressed="${!stage}"><span class="map-stage-n is-end" aria-hidden="true"></span>All</button>
+        aria-pressed="${!stage}"><span class="map-stage-n is-end" aria-hidden="true"></span>All${count(lessons)}</button>
       <span class="map-stage-box" aria-hidden="true"></span>
     </div>
     <div class="map-stage-line" style="padding-left:${((KEY_LEFT - left) / wide * 100).toFixed(2)}%"><p aria-live="polite" data-stage-line>${
