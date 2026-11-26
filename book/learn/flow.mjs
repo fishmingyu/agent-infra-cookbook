@@ -1061,8 +1061,9 @@ const DOC = HANDBOOK.split("\n\n").reduce((pieces, text) => {
 export const handbookPassages = DOC.map(({ source, text }) => ({ source, text }));
 const QUESTION = "How many days of paid leave do staff get?";
 const wordsOf = (text) => text.toLowerCase().match(/\w+/g) || [];
-// BM25 as agent/ext/retrieval.py computes it: a word of the question counts for more the fewer passages have it,
-// and a long passage needs it more often. The figure's scores are this function's, not numbers written by hand.
+// BM25 as agent/ext/indexes.py computes it for Knowledge.search: a word of the question counts for more the fewer
+// passages have it, and a long passage needs it more often. The figure's scores are this function's, not numbers
+// written by hand.
 export function bm25(query, texts) {
   const documents = texts.map(wordsOf), terms = [...new Set(wordsOf(query))];
   const average = documents.reduce((sum, words) => sum + words.length, 0) / documents.length;

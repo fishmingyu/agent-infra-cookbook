@@ -1233,14 +1233,15 @@
       "concepts": [],
       "source": "agent/ext/retrieval.py",
       "code": [
-        "agent/ext/retrieval.py::Knowledge.search"
+        "agent/ext/retrieval.py::Knowledge.search",
+        "agent/ext/indexes.py::BM25Index.scores"
       ],
       "codeSteps": {
         "Search": [
           "rows = self._db.execute(",
           [
-            "for row, words in zip(rows, documents):",
-            "score += idf * frequency"
+            "for word in set(words(query)):",
+            "scores[index] += idf * frequency"
           ],
           "return sorted(ranked"
         ]
