@@ -4,9 +4,10 @@ const row = (name, part) => ({ name, part });
 const cell = (id, title, detail = "") => ({ id, title, detail });
 const bar = (id, row, column, span, title) => ({ ...cell(id, title), row, column, span });
 const stage = (name, ...frames) => ({ name, frames });
-// `sequence` sends a frame's transfers one after another; `hold` keeps the sentence back while the scene moves.
-const frame = (caption, changes = {}, { during, links = [], time, transfers = [], sequence = false, hold } = {}) =>
-  ({ caption, during, changes, links, time, transfers, sequence, hold });
+// `sequence` sends a frame's transfers one after another; `hold` keeps the sentence back while the scene moves; `then`
+// names the cells whose change is an effect of what the transfers carry, so they change once those have landed.
+const frame = (caption, changes = {}, { during, links = [], time, transfers = [], sequence = false, hold, then = [] } = {}) =>
+  ({ caption, during, changes, links, time, transfers, sequence, hold, then });
 const state = (status, tone = "active", detail) => ({ status, tone, detail });
 const move = (from, to, text) => ({ from, to, text });
 // Agent Teams: a member of the team, a piece of mail in a member's mailbox, an entry in a member's Session, and a
@@ -407,7 +408,8 @@ export const lessonDiagrams = {
           lead: state("Waiting for mail", "quiet", ""),
           drafter: state("Running", "active", "board_tasks"), checker: state("Running", "active", "board_tasks"),
           "drafter-task": shown(), "checker-task": shown(),
-        }, { transfers: [move("lead", "drafter-task", "add_teammate"), move("lead", "checker-task", "add_teammate")] })),
+        }, { transfers: [move("lead", "drafter-task", "add_teammate"), move("lead", "checker-task", "add_teammate")],
+          then: ["drafter", "checker"] })),
       stage("Claim",
         frame("The drafter claims **T1** at revision 0. The Board records the owner, at revision 1.", {
           drafter: state("Running", "active", "claim_task T1"), t1: state("Running", "active", "drafter · revision 1"),
@@ -433,7 +435,7 @@ export const lessonDiagrams = {
         frame("The drafter’s run ends. It goes **idle**, and the lead’s mailbox gets a notice with **its last answer**.", {
           drafter: state("Idle", "quiet", ""), "lead-mail": state("", "active"),
           lead: state("Mail arrived", "active", ""),
-        }, { transfers: [move("drafter", "lead-mail", "idle notice")] })),
+        }, { transfers: [move("drafter", "lead-mail", "idle notice")], then: ["lead"] })),
     ],
   },
   // examples/38_interactive_inputs.py: request 1 asks for read_a and read_b, one batch. While read_a runs the user

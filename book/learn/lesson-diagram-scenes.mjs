@@ -5,8 +5,9 @@ import { programMembers } from "./lesson-diagram-content.mjs";
 const escape = value => String(value).replace(/[&<>"']/g, char =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 
+// The words stand in a span of their own, so a bar too short for them can end them in an ellipsis.
 const name = (label, part) => `<span class="diagram-name"${part ? ` data-part="${part}"` : ""}>
-  ${part ? mark(part, 16) : ""}${escape(label)}</span>`;
+  ${part ? mark(part, 16) : ""}<span class="diagram-label">${escape(label)}</span></span>`;
 
 function datum(cell, state, options) {
   const { variant = "", label = cell.title, markPart = cell.part, timed = false, reveal = false } = options;
@@ -127,7 +128,7 @@ function programScene(_id, spec, _cell, item) {
     const ids = spec.cells.filter(c => c.id.startsWith(side + "-"));
     return `<section class="program-way" data-way="${side}">
       <h3>${escape(heading)}</h3>
-      <div class="program-part program-tools">${name("Tools", "tools")}<span class="program-empty">Nothing called yet</span>
+      <div class="program-part program-tools">${name("Tools", "tools")}<span class="program-empty" data-empty>Nothing called yet</span>
         ${ids.filter(c => c.kind === "call" || c.kind === "program").map(c => called(c.id)).join("")}</div>
       <div class="program-part program-context"><div class="program-part-head">${name("Context", "context")}${count(side + "-requests")}</div>
         ${ids.filter(c => c.role).map(c => row(c.id)).join("")}</div>
@@ -164,13 +165,13 @@ function teamScene(_id, spec, _cell, item) {
   };
   const member = def => `<section class="team-member" data-member="${def.id}">${head(def)}
     <div class="team-place"><h4>Mailbox</h4><div class="team-slot is-mailbox">${of("mail", def.id).map(mail).join("")}
-      <span class="team-empty">Empty</span></div></div>
+      <span class="team-empty" data-empty>Empty</span></div></div>
     <div class="team-place"><h4>Session</h4><div class="team-slot">${of("entry", def.id).map(entry).join("")}</div></div>
   </section>`;
   return `<div class="diagram-team">
     <div class="team-members">${of("member").map(member).join("")}</div>
     <section class="team-board"><div class="team-board-head">${name("Board · Task List")}</div>
-      <div class="team-slot is-tasks">${of("task").map(task).join("")}<span class="team-empty">No tasks yet</span></div>
+      <div class="team-slot is-tasks">${of("task").map(task).join("")}<span class="team-empty" data-empty>No tasks yet</span></div>
     </section>
   </div>`;
 }

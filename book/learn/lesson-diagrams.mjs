@@ -1,5 +1,5 @@
 import { lessonDiagrams } from "./lesson-diagram-content.mjs";
-import { mountDiagramMotion } from "./lesson-diagram-motion.mjs";
+import { FRAME_MS, mountDiagramMotion } from "./lesson-diagram-motion.mjs";
 import { lessonDiagramScene } from "./lesson-diagram-scenes.mjs";
 import { emphasis } from "./text.mjs";
 import { announceStage, mountTimelineGuides, timecode, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek }
@@ -10,7 +10,7 @@ const escape = value => String(value).replace(/[&<>"']/g, char =>
 const positions = new Map();
 const planFor = diagram => timelinePlan(diagram.stages.map(stage => ({
   name: stage.name, frames: stage.frames.length,
-})), { frameMs: diagram.frameMs ?? 1850 });
+})), { frameMs: diagram.frameMs ?? FRAME_MS });
 
 export function lessonDiagramState(id, position) {
   const diagram = lessonDiagrams[id];
@@ -30,8 +30,8 @@ export function lessonDiagramState(id, position) {
       }
     }
   }
-  const { caption, during, links, changes, time, transfers, sequence, hold } = frames[index];
-  return { position: index, caption, during, links, time, transfers, sequence, hold, cells, changed: Object.keys(changes) };
+  const { caption, during, links, changes, time, transfers, sequence, hold, then } = frames[index];
+  return { position: index, caption, during, links, time, transfers, sequence, hold, then, cells, changed: Object.keys(changes) };
 }
 
 export function lessonDiagramMarkup(id) {
@@ -98,6 +98,22 @@ export function mountLessonDiagram(root, id) {
     }
   }
 
+  // A bar's name and status stay inside the bar: the name ends in an ellipsis, and a status pill too wide for it
+  // first gives up its dot, then its words, keeping the dot alone. The bar's title holds both in full.
+  function fit(cell) {
+    const status = cell.querySelector(".diagram-status > span");
+    status.classList.remove("is-tight", "is-dot");
+    if (!status.textContent) return;
+    const style = getComputedStyle(cell);
+    const room = cell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + 0.5;
+    const beside = style.display === "flex" ? cell.querySelector(".diagram-label").scrollWidth + parseFloat(style.columnGap) : 0;
+    for (const narrower of ["is-tight", "is-dot"]) {
+      if (beside + status.offsetWidth <= room) return;
+      status.className = narrower;
+    }
+  }
+  const bars = [...cellNodes.values()].filter(cell => cell.classList.contains("schedule-bar"));
+
   function paint() {
     const { stage, frame } = timelineFrame(plan, position);
     const { cells, links, time } = current;
@@ -115,6 +131,10 @@ export function mountLessonDiagram(root, id) {
       const description = cell.querySelector(".diagram-detail");
       if (label.textContent !== status) label.textContent = status;
       if (description.textContent !== detail) description.textContent = detail;
+      if (cell.classList.contains("schedule-bar")) {
+        cell.title = [cell.querySelector(".diagram-label").textContent, status].filter(Boolean).join(" · ");
+        fit(cell);
+      }
     }
     linkNodes.forEach((node, index) => {
       const active = links.includes(index);
@@ -147,20 +167,34 @@ export function mountLessonDiagram(root, id) {
     el.dataset.playing = String(timer !== null);
   }
 
-  function seek(to, animate = false) {
+  // Every change of frame moves the same way. Play and the next-frame button play the frame's own motion, and Play
+  // ("tick") holds the sentence until its evidence shows; a seek back or across frames settles at once ("jump").
+  // A step shows its sentence at once, and the scene counts as settled when its motion ends, as under Play.
+  let settling = null;
+  function seek(to, mode) {
+    const snapshot = motion.capture();
     motion.clear();
+    clearTimeout(settling);
     const before = current;
     position = Math.max(0, Math.min(plan.end, to));
     positions.set(id, position);
     current = lessonDiagramState(id, position);
-    canvas.dataset.settled = String(!animate);
+    const moving = mode === "tick" || mode === "step";
+    canvas.dataset.settled = String(!moving);
     paint();
-    const evidenceAt = animate ? motion.enter(before, current, diagram) : 0;
-    awaitingEvidence = evidenceAt > 0;
-    canvas.dataset.settled = String(!awaitingEvidence);
-    if (awaitingEvidence && before.time !== current.time) markTime(null);
+    const evidenceAt = motion.enter(before, current, diagram, moving ? "play" : "jump", snapshot);
+    const unsettled = moving && evidenceAt > 0;
+    awaitingEvidence = unsettled && mode === "tick";
+    canvas.dataset.settled = String(!unsettled);
+    if (unsettled && before.time !== current.time) markTime(null);
     if (!awaitingEvidence) showCaption(current.caption);
     else if (current.during) showCaption(current.during);
+    if (unsettled && mode === "step") {
+      settling = setTimeout(() => {
+        canvas.dataset.settled = "true";
+        markTime(current.time);
+      }, evidenceAt);
+    }
     const cueWords = awaitingEvidence && current.during ? current.during.split(/\s+/).length : 0;
     return Math.max(evidenceAt, cueWords * 220);
   }
@@ -189,7 +223,7 @@ export function mountLessonDiagram(root, id) {
       paintPlay();
       return;
     }
-    const evidenceAt = seek(position + 1, true);
+    const evidenceAt = seek(position + 1, "tick");
     schedule(evidenceAt || holdFor(current.caption));
   }
 
@@ -225,7 +259,7 @@ export function mountLessonDiagram(root, id) {
     });
     if (finished) {
       finished = false;
-      seek(0);
+      seek(0, "jump");
       remaining = holdFor(current.caption);
     }
     motion.resume();
@@ -235,8 +269,10 @@ export function mountLessonDiagram(root, id) {
   function manualSeek(to) {
     clearTimeout(timer);
     timer = null;
-    finished = to >= plan.end;
-    seek(to);
+    const target = Math.max(0, Math.min(plan.end, to));
+    finished = target >= plan.end;
+    if (target !== position || awaitingEvidence) seek(target, target === position + 1 ? "step" : "jump");
+    else paintPlay();
     remaining = holdFor(current.caption);
   }
 
@@ -267,6 +303,8 @@ export function mountLessonDiagram(root, id) {
   document.addEventListener("visibilitychange", visibility);
 
   let resize;
+  const refit = new ResizeObserver(() => bars.forEach(fit));
+  if (bars.length) refit.observe(canvas);
   if (linkNodes.length) {
     const drawLinks = () => {
       const box = canvas.getBoundingClientRect();
@@ -288,9 +326,11 @@ export function mountLessonDiagram(root, id) {
   paint();
   return () => {
     clearTimeout(timer);
+    clearTimeout(settling);
     motion.dispose();
     offscreen.disconnect();
     resize?.disconnect();
+    refit.disconnect();
     document.removeEventListener("visibilitychange", visibility);
     releaseGuides();
   };
