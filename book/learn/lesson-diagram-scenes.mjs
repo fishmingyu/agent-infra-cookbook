@@ -59,7 +59,12 @@ function schedule(id, spec, cell) {
           ${name("Two Children", "multi")}
           ${lane(1)}${lane(2)}${lane(3)}
         </div>
-        <div class="schedule-difference" aria-hidden="true"><span>2 units saved</span></div>` : `
+        <div class="schedule-difference" aria-hidden="true"><span>2 units saved</span></div>` : id === "swarm" ? `
+        ${lane(0)}
+        <div class="schedule-group">
+          ${name("Clerks", "multi")}
+          ${spec.rows.slice(1).map((_, index) => lane(index + 1)).join("")}
+        </div>` : `
         ${lane(0)}
         <div class="schedule-group">
           ${name("Tools", "tools")}
@@ -108,9 +113,50 @@ function programScene(_id, spec, _cell, item) {
   return `<div class="diagram-program">${way("l", "One Call at a Time")}${way("r", "One Program")}</div>`;
 }
 
+// Agent Teams: the places a piece of work or a message is in. Each member has its status, its mailbox and its
+// Session, side by side; the Board's task list stands under them. Nothing joins them: what moves is drawn moving.
+const CHIP = { user: "you", notice: "runtime" };
+function teamScene(_id, spec, _cell, item) {
+  const of = (kind, owner) => spec.cells.filter(c => c.kind === kind && (!owner || c.member === owner));
+  const head = def => {
+    const [, state] = item(def.id);
+    return `<div class="team-head" data-cell="${def.id}" data-tone="${state.tone}">${name(def.title, def.part)}
+      ${changing(state.detail, state.status)}</div>`;
+  };
+  const mail = def => {
+    const [, state] = item(def.id);
+    return `<div class="team-row is-mail" ${revealed(def, state)}><span class="team-text">${escape(def.title)}</span>
+      ${changing(state.detail, state.status)}</div>`;
+  };
+  const entry = def => {
+    const [, state] = item(def.id);
+    return `<div class="team-row${def.role === "user" ? " is-prose" : ""}" ${revealed(def, state)}><span class="player-chip actor-${CHIP[def.role]}">${def.role}</span>
+      <span class="team-text">${escape(def.title)}</span>${changing(state.detail, state.status)}</div>`;
+  };
+  const task = def => {
+    const [, state] = item(def.id);
+    return `<div class="team-task" ${revealed(def, state)}><span class="team-task-id">${escape(def.title)}</span>
+      <span class="team-task-what">${escape(def.what)}</span><span class="team-needs">${escape(def.needs)}</span>
+      ${changing(state.detail, state.status)}</div>`;
+  };
+  const member = def => `<section class="team-member" data-member="${def.id}">${head(def)}
+    <div class="team-place"><h4>Mailbox</h4><div class="team-slot is-mailbox">${of("mail", def.id).map(mail).join("")}
+      <span class="team-empty">Empty</span></div></div>
+    <div class="team-place"><h4>Session</h4><div class="team-slot">${of("entry", def.id).map(entry).join("")}</div></div>
+  </section>`;
+  return `<div class="diagram-team">
+    <div class="team-members">${of("member").map(member).join("")}</div>
+    <section class="team-board"><div class="team-board-head">${name("Board · Task List")}</div>
+      <div class="team-slot is-tasks">${of("task").map(task).join("")}<span class="team-empty">No tasks yet</span></div>
+    </section>
+  </div>`;
+}
+
 const scenes = {
   subagents: schedule,
+  swarm: schedule,
   async: schedule,
+  teams: teamScene,
   planning: (_id, _spec, cell) => `<div class="diagram-plan">
     <div class="plan-inputs">
       ${name("Quarter Coverage", "loop")}

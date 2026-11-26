@@ -11,10 +11,10 @@ const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", 
 const lessons = [course.introduction, ...course.lessons];
 const finalFrame = id => lessonDiagramState(id, Infinity).cells;
 
-test("lessons 17–23, 28 and 29 provide static reading material and render the selected demonstrations", () => {
+test("lessons 17–26, 31 and 32 provide static reading material and render the selected demonstrations", () => {
   const readings = lessons.filter(lesson => lesson.resources);
   assert.deepEqual(readings.map(lesson => lessonNumber(lessons, lesson)),
-    ["17", "18", "19", "20", "21", "22", "23", "28", "29"]);
+    ["17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "31", "32"]);
   for (const lesson of readings) {
     const markup = lessonResourcesMarkup(lesson);
     // A lesson whose figure says it all has nothing static beside it.
@@ -45,7 +45,7 @@ test("lessons 17–23, 28 and 29 provide static reading material and render the 
 test("each animated mechanism uses the shared timeline, module marks and a focused caption", () => {
   const entries = Object.entries(lessonDiagrams);
   assert.deepEqual(entries.map(([id]) => lessonNumber(lessons, lessons.find(lesson => lesson.id === id))),
-    ["19", "21", "17", "18"]);
+    ["19", "20", "24", "17", "18", "23"]);
   for (const [id, diagram] of entries) {
     const markup = lessonDiagramMarkup(id);
     assert.match(markup, /class="flow-scrubber"/);
@@ -120,4 +120,55 @@ test("one call at a time puts every call and result in Context; one program puts
   assert.equal(lessonDiagrams.program.cells.find(cell => cell.id === "l-sum").title, "$310 + $275 + $420 = $1,005");
   // The second way moves into place before its first row appears.
   assert.equal(lessonDiagramState("program", 10).hold > 0, true);
+});
+
+test("a swarm runs three clerks at most, starts them in item order, and a failed clerk is one row", () => {
+  const { cells } = lessonDiagrams.swarm;
+  const clerks = cells.filter(cell => cell.row > 0);
+  // Three slot lanes, so never more than three at once; in each lane a clerk starts when the one before it stops.
+  for (const lane of [1, 2, 3]) {
+    const bars = clerks.filter(cell => cell.row === lane).sort((a, b) => a.column - b.column);
+    bars.slice(1).forEach((bar, i) => assert.equal(bar.column, bars[i].column + bars[i].span, bar.id));
+  }
+  const order = [...clerks].sort((a, b) => a.column - b.column || a.row - b.row).map(cell => cell.id);
+  assert.deepEqual(order, ["travel", "meals", "software", "hardware", "training", "office"]);
+  // Elapsed time is the longest lane: the parent waits until the last clerk stops.
+  const ends = clerks.map(cell => cell.column + cell.span);
+  assert.equal(cells.find(cell => cell.id === "parent-wait").span, Math.max(...ends));
+  const failed = lessonDiagramState("swarm", 3).cells;
+  assert.deepEqual([failed.hardware.tone, failed.office.status], ["bad", "Reading"]);
+  const end = finalFrame("swarm");
+  assert.equal(clerks.filter(cell => end[cell.id].tone === "ok").length, 5);
+  assert.deepEqual([end.hardware.status, end["parent-join"].status], ["Unreadable", "5 of 6 totals"]);
+});
+
+test("a teammate's message waits in its mailbox until its next request, and the lead hears the drafter go idle", () => {
+  const frames = lessonDiagrams.teams.stages.flatMap(stage => stage.frames);
+  const at = words => lessonDiagramState("teams", frames.findIndex(frame => frame.caption.includes(words))).cells;
+  const mail = at("waits in its mailbox");
+  assert.deepEqual([mail["checker-mail"].tone, mail["checker-note"].tone, mail.checker.status], ["active", "idle", "Running"]);
+  const delivered = at("next request");
+  assert.deepEqual([delivered["checker-mail"].tone, delivered["checker-note"].tone], ["idle", "ok"]);
+  const end = finalFrame("teams");
+  assert.deepEqual([end.drafter.status, end["lead-mail"].tone], ["Idle", "active"]);
+  assert.match(lessonDiagrams.teams.cells.find(cell => cell.id === "lead-mail").detail, /^Drafted travel/);
+  // T3 needs T1 and T2, and nobody claims it in the figure; the drafter's claims move each task's revision on.
+  assert.equal(lessonDiagrams.teams.cells.find(cell => cell.id === "t3").needs, "needs T1, T2");
+  assert.equal(end.t3.status, "Pending");
+  assert.deepEqual([at("claims **T1**").t1.detail, end.t1.detail], ["drafter · revision 1", "drafter · revision 2"]);
+});
+
+test("a swarm's table and a handoff's role are requests drawn to scale", () => {
+  const context = id => lessons.find(lesson => lesson.id === id).resources.find(block => block.kind === "context");
+  const size = segments => segments.reduce((sum, [, units]) => sum + units, 0);
+  for (const id of ["swarm", "handoffs"]) for (const { rows } of context(id).groups) for (const [, segments, note] of rows)
+    assert.equal(note, `${size(segments).toLocaleString("en-US")} tokens`, id);
+  // The parent that reads all six carries every receipt; with a swarm it carries the table.
+  const [alone, swarm] = context("swarm").groups.map(({ rows }) => size(rows[0][1]));
+  assert.ok(swarm < alone / 4, `${swarm} / ${alone}`);
+  // A handoff keeps the base prompt and the history; only the role's section and tools change.
+  const rows = context("handoffs").groups[0].rows.map(([, segments]) => segments);
+  assert.deepEqual(rows.map(segments => segments[0][1]), [600, 600, 600]);
+  assert.deepEqual(rows.map(segments => segments[1][0]), ["triage", "policy", "policy"]);
+  rows.slice(1).forEach((segments, i) => assert.deepEqual(segments.slice(2, rows[i].length), rows[i].slice(2)));
 });
