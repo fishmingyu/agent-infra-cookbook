@@ -27,7 +27,12 @@ test("the course is one line: the next lesson is the next in order, deep dives i
   // Tools at Scale has only deep dives; they stand between the sandbox and subagents.
   assert.equal(nextLesson(lessons, lesson("sandbox")).id, "discovery");
   assert.equal(nextLesson(lessons, lesson("async")).id, "subagents");
-  assert.equal(nextLesson(lessons, lesson("subagents")).id, "coordination");
+  // Multi-Agent: its two core lessons, Subagents and Agent Swarm, then its deep dives.
+  assert.equal(nextLesson(lessons, lesson("subagents")).id, "swarm");
+  assert.equal(nextLesson(lessons, lesson("swarm")).id, "handoffs");
+  assert.equal(nextLesson(lessons, lesson("handoffs")).id, "coordination");
+  assert.equal(nextLesson(lessons, lesson("coordination")).id, "teams");
+  assert.equal(nextLesson(lessons, lesson("teams")).id, "planning");
   // Long-running work's deep dives follow Planning; Coding Agents comes before Evaluation: its two core lessons,
   // then its deep dives.
   assert.equal(nextLesson(lessons, lesson("planning")).id, "durable");
@@ -52,7 +57,7 @@ test("progress counts every lesson, and saved ids survive reordering", () => {
   const progress = { completed: ["messages", "memory", "durable", "messages", "old-id"], last: "retrieval", path: "core" };
   const before = structuredClone(progress);
   // A route saved by an earlier version changes nothing: deep dives count, and resume goes to the last lesson open.
-  assert.deepEqual(pathProgress(lessons, progress), { completed: 3, total: 34,
+  assert.deepEqual(pathProgress(lessons, progress), { completed: 3, total: 37,
     minutes: lessons.reduce((total, item) => total + item.minutes, 0) });
   assert.equal(resumeLesson(lessons, progress).id, "retrieval");
   assert.deepEqual(progress, before);
@@ -125,7 +130,7 @@ test("the parts of a unit share its number and leave the later numbers alone", (
 test("the introduction counts once in progress, including saved completions", () => {
   const pages = [curriculum.introduction, ...curriculum.lessons];
   const fresh = { completed: [] };
-  assert.equal(pathProgress(pages, fresh).total, 35);
+  assert.equal(pathProgress(pages, fresh).total, 38);
   assert.equal(pathProgress(pages, fresh).completed, 0);
   assert.equal(resumeLesson(pages, fresh).id, "request");
   const sent = { ...fresh, introDone: true };
@@ -135,7 +140,7 @@ test("the introduction counts once in progress, including saved completions", ()
   const saved = { ...sent, completed: ["messages", "messages", "memory", "request"] };
   assert.equal(pathProgress(pages, saved).completed, 3);
   const allDone = { ...sent, completed: curriculum.lessons.map(lesson => lesson.id) };
-  assert.equal(pathProgress(pages, allDone).completed, 35);
+  assert.equal(pathProgress(pages, allDone).completed, 38);
   assert.equal(resumeLesson(pages, allDone), undefined);
 });
 
@@ -167,11 +172,14 @@ test("the nine stages have earlier prerequisites and every core prerequisite is 
 // What each prediction row means in a simulation result, so the stored answers cannot drift from the labs.
 test("every lesson names one to three pages from other agents: whose it is, its point, and the page", () => {
   // openai.com is there for one article: the provider's own account of constrained decoding, which the lesson
-  // on structured output plays and no agent's documentation explains.
+  // on structured output plays and no agent's documentation explains. openai.github.io holds the OpenAI Agents SDK's
+  // documentation, which Handoffs reads for the handoff that is a tool, and www.anthropic.com one article: how the
+  // agent behind Claude's Research runs subagents in parallel and what that costs, which Agent Swarm reads.
   const hosts = ["code.claude.com", "learn.chatgpt.com", "docs.langchain.com", "opencode.ai", "earendil.com", "x.com",
-    "developers.openai.com", "platform.claude.com", "openai.com"];
+    "developers.openai.com", "platform.claude.com", "openai.com", "openai.github.io", "www.anthropic.com"];
   // Each source has a mark, kept in the repository as logo-<name>.svg.
-  const marks = { "Claude Code": "claude", "Claude Agent SDK": "claude", Codex: "openai", Pi: "pi",
+  const marks = { "Claude Code": "claude", "Claude Agent SDK": "claude", "Claude Research": "claude", Codex: "openai",
+    "OpenAI Agents SDK": "openai", Pi: "pi",
     "DeepSeek Harness": "deepseek", OpenCode: "opencode", LangChain: "langchain", "LangChain Deep Agents": "langchain",
     LangGraph: "langgraph", "Claude API": "claude", "OpenAI API": "openai" };
   const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");

@@ -39,9 +39,9 @@
     {
       "id": "multi-agent",
       "label": "Multi-Agent",
-      "description": "Delegate independent work and publish shared results without overwriting newer evidence.",
-      "milestone": "Workers draft report sections while one revision controls the published artifact.",
-      "checkpoint": "Explain who owns each draft and why a stale worker cannot replace the approved report."
+      "description": "Delegate work to children, fan one task out over many items, hand a conversation to another agent, and coordinate a team over shared results.",
+      "milestone": "Workers draft report sections in parallel, a policy question reaches the agent that can answer it, and one revision controls the published report.",
+      "checkpoint": "For one report, say which work fans out, which conversation changes hands, who owns each draft, and why a stale worker cannot replace the approved report."
     },
     {
       "id": "long-running",
@@ -1418,6 +1418,461 @@
       "referenceLabel": "Phase 5 · Subagents"
     },
     {
+      "id": "swarm",
+      "group": "multi-agent",
+      "title": "Agent Swarm",
+      "short": "Agent Swarm",
+      "summary": "One **template** and a list of **items** start a child for each item, a few at a time",
+      "resources": [
+        {
+          "kind": "specimen",
+          "title": "One call, six tasks",
+          "parts": [
+            {
+              "label": "The parent’s run_swarm call",
+              "code": "{\"agent\": \"clerk\",\n \"task\": \"Total July {item} receipts.\",\n \"items\": [\"travel\", \"meals\",\n           \"software\", \"hardware\",\n           \"training\", \"office\"]}",
+              "language": "json",
+              "mark": "loop"
+            },
+            {
+              "label": "What the first clerk receives",
+              "lines": [
+                "Total July **travel** receipts."
+              ]
+            },
+            {
+              "label": "What the sixth clerk receives",
+              "lines": [
+                "Total July **office** receipts."
+              ]
+            }
+          ],
+          "layout": "handoff"
+        },
+        {
+          "kind": "context",
+          "title": "What the parent’s next request carries",
+          "text": "The same six totals, read by the parent or by six clerks. A clerk’s request carries **its own category’s receipts**; the parent gets back **only the table**.",
+          "groups": [
+            {
+              "label": "The parent reads all six categories",
+              "rows": [
+                [
+                  "Parent’s next request",
+                  [
+                    [
+                      "",
+                      1500,
+                      "system"
+                    ],
+                    [
+                      "",
+                      40,
+                      "user"
+                    ],
+                    [
+                      "",
+                      30,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      1100,
+                      "tool"
+                    ],
+                    [
+                      "",
+                      30,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      1300,
+                      "tool"
+                    ],
+                    [
+                      "",
+                      30,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      900,
+                      "tool"
+                    ],
+                    [
+                      "",
+                      30,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      1500,
+                      "tool"
+                    ],
+                    [
+                      "",
+                      30,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      1000,
+                      "tool"
+                    ],
+                    [
+                      "",
+                      30,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      1000,
+                      "tool"
+                    ]
+                  ],
+                  "8,520 tokens"
+                ]
+              ]
+            },
+            {
+              "label": "A swarm of six clerks",
+              "rows": [
+                [
+                  "Parent’s next request",
+                  [
+                    [
+                      "",
+                      1500,
+                      "system"
+                    ],
+                    [
+                      "",
+                      40,
+                      "user"
+                    ],
+                    [
+                      "",
+                      60,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      240,
+                      "tool"
+                    ]
+                  ],
+                  "1,840 tokens"
+                ],
+                [
+                  "Travel clerk’s request",
+                  [
+                    [
+                      "",
+                      1200,
+                      "system"
+                    ],
+                    [
+                      "",
+                      40,
+                      "user"
+                    ],
+                    [
+                      "",
+                      30,
+                      "assistant"
+                    ],
+                    [
+                      "travel",
+                      1100,
+                      "tool"
+                    ]
+                  ],
+                  "2,370 tokens"
+                ]
+              ]
+            }
+          ],
+          "legend": [
+            [
+              "system",
+              "system prompt, tool definitions"
+            ],
+            [
+              "user",
+              "user"
+            ],
+            [
+              "assistant",
+              "assistant"
+            ],
+            [
+              "tool",
+              "tool result"
+            ]
+          ]
+        },
+        {
+          "kind": "diagram"
+        }
+      ],
+      "minutes": 8,
+      "takeaway": "A swarm runs **one task per item**, at most **a fixed number at once**. The parent gets back **one table of answers**, in item order.",
+      "concepts": [
+        {
+          "title": "A failure is a row",
+          "text": "One child’s error is **its item’s answer**. The other items still finish, and the parent decides what to do about the row."
+        },
+        {
+          "title": "Time and cost",
+          "text": "Elapsed time follows **the longest lane**. Cost is **every child’s requests** added up, however many run at once."
+        }
+      ],
+      "source": "agent/ext/swarm.py",
+      "code": [
+        "agent/ext/swarm.py::Swarm.run"
+      ],
+      "doc": "docs/phase19-agent-swarm.md",
+      "example": "uv run python -m examples.51_agent_swarm",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: one subagent per item",
+          "note": "Orchestrate subagents at scale with dynamic workflows",
+          "href": "https://code.claude.com/docs/en/workflows#what-the-saved-script-looks-like"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: one agent per point, then wait",
+          "note": "Subagents",
+          "href": "https://learn.chatgpt.com/docs/agent-configuration/subagents#triggering-subagent-workflows"
+        },
+        {
+          "source": "Claude Research",
+          "title": "Claude Research: parallel subagents, 15× the tokens",
+          "note": "How we built our multi-agent research system",
+          "href": "https://www.anthropic.com/research/multi-agent-research-system"
+        }
+      ],
+      "path": "core",
+      "prerequisites": [
+        "subagents"
+      ],
+      "project": "Total each July expense category in a child of its own and read the totals back as one table.",
+      "referenceLabel": "Phase 19 · Agent swarm"
+    },
+    {
+      "id": "handoffs",
+      "group": "multi-agent",
+      "title": "Handoffs",
+      "short": "Handoffs",
+      "summary": "A **handoff** passes the conversation to another agent, which answers from then on",
+      "resources": [
+        {
+          "kind": "context",
+          "title": "Three requests of one conversation",
+          "text": "Triage hands the refund question to policy, and policy reads the policy. **The history only grows**; what the handoff changes is **the role’s section and tools**.",
+          "groups": [
+            {
+              "label": "Why was my hotel refund rejected?",
+              "rows": [
+                [
+                  "Request 1 · triage",
+                  [
+                    [
+                      "",
+                      600,
+                      "system"
+                    ],
+                    [
+                      "triage",
+                      360,
+                      "listed"
+                    ],
+                    [
+                      "",
+                      60,
+                      "user"
+                    ]
+                  ],
+                  "1,020 tokens"
+                ],
+                [
+                  "Request 2 · policy",
+                  [
+                    [
+                      "",
+                      600,
+                      "system"
+                    ],
+                    [
+                      "policy",
+                      780,
+                      "listed"
+                    ],
+                    [
+                      "",
+                      60,
+                      "user"
+                    ],
+                    [
+                      "",
+                      40,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      30,
+                      "tool"
+                    ]
+                  ],
+                  "1,510 tokens"
+                ],
+                [
+                  "Request 3 · policy",
+                  [
+                    [
+                      "",
+                      600,
+                      "system"
+                    ],
+                    [
+                      "policy",
+                      780,
+                      "listed"
+                    ],
+                    [
+                      "",
+                      60,
+                      "user"
+                    ],
+                    [
+                      "",
+                      40,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      30,
+                      "tool"
+                    ],
+                    [
+                      "",
+                      40,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      1400,
+                      "tool"
+                    ]
+                  ],
+                  "2,950 tokens"
+                ]
+              ]
+            }
+          ],
+          "legend": [
+            [
+              "system",
+              "base prompt"
+            ],
+            [
+              "listed",
+              "role’s section and tools"
+            ],
+            [
+              "user",
+              "user"
+            ],
+            [
+              "assistant",
+              "assistant"
+            ],
+            [
+              "tool",
+              "tool result"
+            ]
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "Subagent, handoff or team",
+          "columns": [
+            "",
+            "Subagent",
+            "Handoff",
+            "Team"
+          ],
+          "rows": [
+            [
+              "Who answers",
+              "The **parent**, from the child’s answer",
+              "The **other agent**, from its next reply",
+              "The **lead**, from what teammates report"
+            ],
+            [
+              "What it sees",
+              "**Its task** alone",
+              "**The whole conversation**",
+              "**Its own Session**, kept between tasks"
+            ],
+            [
+              "Work comes back",
+              "**Yes**, as a result or a notice",
+              "**No**, unless it hands back",
+              "**Yes**, as an idle notice"
+            ],
+            [
+              "In parallel",
+              "**Yes**, children run at once",
+              "**No**, one agent at a time",
+              "**Yes**, teammates run at once"
+            ]
+          ]
+        }
+      ],
+      "minutes": 8,
+      "takeaway": "After a handoff the **next request** carries the other agent’s **instructions and tools** over **the same history**. One agent is active at a time.",
+      "concepts": [
+        {
+          "title": "One per reply",
+          "text": "A reply that asks for two transfers gets **the first one**. The second is refused with the name of the agent that took over."
+        },
+        {
+          "title": "The cache restarts",
+          "text": "The role’s section sits in the **system prompt**, so at each handoff the cached prefix **ends there**, and the history after it is read again."
+        }
+      ],
+      "source": "agent/ext/handoffs.py",
+      "code": [
+        "agent/ext/handoffs.py::Handoffs.transfer"
+      ],
+      "doc": "docs/phase20-handoffs.md",
+      "example": "uv run python -m examples.52_handoffs",
+      "reading": [
+        {
+          "source": "LangChain",
+          "title": "LangChain: state names the active agent",
+          "note": "Handoffs",
+          "href": "https://docs.langchain.com/oss/python/langchain/multi-agent/handoffs"
+        },
+        {
+          "source": "OpenAI Agents SDK",
+          "title": "OpenAI Agents SDK: one handoff tool per agent",
+          "note": "Handoffs",
+          "href": "https://openai.github.io/openai-agents-python/handoffs/"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "system",
+        "tools"
+      ],
+      "project": "Pass a refund question to the agent that can read the policy, and a report change to the one that writes it.",
+      "referenceLabel": "Phase 20 · Handoffs"
+    },
+    {
       "id": "coordination",
       "group": "multi-agent",
       "title": "Agent Coordination",
@@ -1475,12 +1930,6 @@
           "href": "https://github.com/deepseek-ai/deepseek-harness/blob/39163dd30f703a79079e2d2446545cff3c453738/docs/subsystems/agent-team.md"
         },
         {
-          "source": "Claude Code",
-          "title": "Claude Code: a lead session and teammates",
-          "note": "Orchestrate teams of Claude Code sessions",
-          "href": "https://code.claude.com/docs/en/agent-teams"
-        },
-        {
           "source": "DeepSeek Harness",
           "title": "DeepSeek Harness: a router and isolated workers",
           "note": "Exploring Super-agent Design",
@@ -1494,6 +1943,67 @@
       ],
       "project": "Publish a worker’s report section against the current artifact revision.",
       "referenceLabel": "Phase 14 · Agent coordination"
+    },
+    {
+      "id": "teams",
+      "group": "multi-agent",
+      "title": "Agent Teams",
+      "short": "Agent Teams",
+      "summary": "A **team** is a lead and named teammates, each with **a mailbox**, sharing **one task list**",
+      "resources": [
+        {
+          "kind": "diagram"
+        }
+      ],
+      "minutes": 10,
+      "takeaway": "Teammates **keep their Sessions** between tasks. A message waits in the recipient’s mailbox and is **delivered before its next request**; the lead hears when a teammate goes **idle**, with its last answer.",
+      "concepts": [
+        {
+          "title": "Who sent it",
+          "text": "The app **binds each member’s name** into its send_message tool. A message’s text cannot claim another sender."
+        },
+        {
+          "title": "Waking a teammate",
+          "text": "An idle teammate **starts its next run** with the message. A busy one reads it **before its next request**: the message queues, as with LangChain’s enqueue, and interrupts nothing."
+        },
+        {
+          "title": "Not a permission",
+          "text": "A message **grants nothing**. A teammate’s call that needs approval still waits for the lead’s thread to ask."
+        }
+      ],
+      "source": "agent/ext/team.py",
+      "code": [
+        "agent/ext/team.py::Team.send"
+      ],
+      "doc": "docs/phase21-agent-teams.md",
+      "example": "uv run python -m examples.53_agent_team",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: a lead session and teammates",
+          "note": "Orchestrate teams of Claude Code sessions",
+          "href": "https://code.claude.com/docs/en/agent-teams"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: follow-ups routed to agent threads",
+          "note": "Subagents",
+          "href": "https://learn.chatgpt.com/docs/agent-configuration/subagents#orchestration-and-thread-controls"
+        },
+        {
+          "source": "LangChain Deep Agents",
+          "title": "LangChain Deep Agents: interrupt or enqueue a follow-up",
+          "note": "Async subagents",
+          "href": "https://docs.langchain.com/oss/python/deepagents/async-subagents"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "subagents",
+        "coordination"
+      ],
+      "project": "Split the July report between a drafter and a checker who message each other over one task list.",
+      "referenceLabel": "Phase 21 · Agent teams"
     },
     {
       "id": "planning",
