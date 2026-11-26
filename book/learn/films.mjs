@@ -3,6 +3,7 @@ import { ACTORS } from "./film-kit.mjs";
 import { film as messagesFilm } from "./film-messages.mjs";
 import { film as systemFilm } from "./film-system.mjs";
 import { film as loopFilm } from "./film-loop.mjs";
+import { film as retriesFilm } from "./film-retries.mjs";
 import { film as planningFilm } from "./film-planning.mjs";
 import { film as programFilm } from "./film-program.mjs";
 import { film as asyncFilm } from "./film-async.mjs";
@@ -23,6 +24,7 @@ export const films = Object.fromEntries(
     messages: messagesFilm,
     system: systemFilm,
     loop: loopFilm,
+    retries: retriesFilm,
     planning: planningFilm,
     program: programFilm,
     async: asyncFilm,

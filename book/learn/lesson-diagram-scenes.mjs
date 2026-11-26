@@ -53,7 +53,7 @@ function schedule(id, spec, cell) {
       <div class="diagram-time-guides" aria-hidden="true">
         <span class="diagram-time-cursor"></span>
       </div>
-      ${id === "subagents" ? `
+      ${id === "retries" ? spec.rows.map((_, index) => lane(index)).join("") : id === "subagents" ? `
         ${lane(0)}
         <div class="schedule-group">
           ${name("Two Children", "multi")}
@@ -153,6 +153,7 @@ function teamScene(_id, spec, _cell, item) {
 }
 
 const scenes = {
+  retries: schedule,
   subagents: schedule,
   swarm: schedule,
   async: schedule,

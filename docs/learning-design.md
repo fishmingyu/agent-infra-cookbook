@@ -447,6 +447,8 @@ Each lesson then exposes the relevant mechanism:
 - Agent loop: a sequence diagram with one band per request, activation bars,
   dotted replies and a whole-batch commit before each re-ask.
 - Streaming: incremental display versus complete-response execution release.
+- Retries: one request on a time axis, the Loop waiting, the Model Client sleeping and the Model API answering;
+  a 429 waits what its retry-after says, a 503 backs off, and a 400 reaches the loop after one attempt.
 - Sessions: a stored conversation that a new process reads back and sends before
   the new message; the app's process is drawn around the parts that run, and the
   Session store and the report stand outside it.
@@ -563,6 +565,7 @@ reader could not place before the lesson and would take for the whole of it.
 | Tools & Execution | A structured proposal is separate from handler execution |
 | The Agent Loop | Tool results feed another request; the final turn cannot execute pending calls |
 | Streaming | Display fragments do not establish a validated response or a completed effect |
+| Retries | A failure another try can fix is sent again after a wait; any other reaches the loop at once |
 | Hooks | Your code runs before a request, before a tool call and after it; what it changes lasts for that one |
 | Context Compaction | A smaller context view can coexist with the full stored history |
 | Structured Output | Validation and bounded repair precede publication of structured output |

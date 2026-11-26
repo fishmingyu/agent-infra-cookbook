@@ -50,6 +50,61 @@ const oneCall = (n, name, call, result) => {
 };
 
 export const lessonDiagrams = {
+  // examples/54_retries.py: the API answers the July receipts request with 429 and then 503, then the reply, and the
+  // loop's next request with 400. The waits are the client's own (agent/model/client.py): what retry-after says, and
+  // for the second retry 0.5 s doubled once, less up to a quarter at random, drawn at its longest. How long an attempt
+  // takes is the example's. The example names shorter waits, so it runs in about a second.
+  retries: {
+    title: "Sorting the July Receipts Through a 429 and a 503",
+    // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
+    footRule: true,
+    frameMs: 1750,
+    columns: 9,
+    ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"],
+    axis: "Example Time (s)",
+    rows: [row("Loop", "loop"), row("Model Client", "client"), row("Model API")],
+    cells: [
+      bar("loop-request-1", 0, 0, 7, "Request 1"),
+      bar("loop-request-2", 0, 7, 2, "Request 2"),
+      bar("wait-retry-after", 1, 1, 2, "Wait"),
+      bar("wait-backoff", 1, 4, 1, "Wait"),
+      // An attempt has no name: what the API answers is its status.
+      bar("attempt-1", 2, 0, 1, ""),
+      bar("attempt-2", 2, 3, 1, ""),
+      bar("attempt-3", 2, 5, 2, ""),
+      bar("attempt-4", 2, 7, 2, ""),
+    ],
+    stages: [
+      stage("Retry-After",
+        frame("The loop asks the model to sort the July receipts. The client sends **attempt 1**.", {
+          "loop-request-1": state("Waiting"), "attempt-1": state(""),
+        }, { time: 0 }),
+        frame("The API answers **429** with retry-after: 2. The client waits **exactly 2 s**, as the server asks.", {
+          "attempt-1": state("429", "bad"), "wait-retry-after": state("2 s"),
+        }, { time: 1, during: "**Attempt 1** goes to the API.", transfers: [move("attempt-1", "wait-retry-after", "retry-after: 2")] })),
+      stage("Backoff",
+        frame("The client sends **attempt 2**: the same request, byte for byte.", {
+          "wait-retry-after": state("2 s", "quiet"), "attempt-2": state(""),
+        }, { time: 3, during: "The client **waits 2 s**." }),
+        frame("A **503** names no wait, so the client backs off: **1 s** for the second retry, less up to a quarter at random.", {
+          "attempt-2": state("503", "bad"), "wait-backoff": state("≤1 s"),
+        }, { time: 4, during: "**Attempt 2** goes to the API.", transfers: [move("attempt-2", "wait-backoff", "503")] }),
+        frame("The client sends **attempt 3**. Two retries is its default limit, so this one is the last.", {
+          "wait-backoff": state("≤1 s", "quiet"), "attempt-3": state(""),
+        }, { time: 5, during: "The client **backs off**." })),
+      stage("Reply",
+        frame("Attempt 3 gets **the reply**. The loop gets one answer and never sees the two failures.", {
+          "attempt-3": state("200", "ok"), "loop-request-1": state("Reply", "ok"),
+        }, { time: 7, during: "The model **writes its reply**.", transfers: [move("attempt-3", "loop-request-1", "Reply")] })),
+      stage("Not Retried",
+        frame("The loop runs the reply’s tool call and sends **request 2**, which the client sends as attempt 1.", {
+          "loop-request-2": state("Waiting"), "attempt-4": state(""),
+        }, { time: 7 }),
+        frame("A **400** is not retried: the same request would get the same answer. **The error reaches the loop**, which stops the run.", {
+          "attempt-4": state("400", "bad"), "loop-request-2": state("Error", "bad"),
+        }, { time: 9, during: "**Attempt 1** of request 2 goes to the API.", transfers: [move("attempt-4", "loop-request-2", "400")] })),
+    ],
+  },
   subagents: {
     title: "Compare Two Licenses, With One Child or Two",
     // The figure ends in bare text, a time axis, so a line stands between it and the sentence.

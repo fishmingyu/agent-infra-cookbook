@@ -340,6 +340,178 @@
       "referenceLabel": "API reference · Streaming events"
     },
     {
+      "id": "retries",
+      "group": "basics",
+      "title": "Retries",
+      "short": "Retries",
+      "summary": "A failed request is **sent again** after a **wait**, when another try can succeed",
+      "resources": [
+        {
+          "kind": "specimen",
+          "title": "A 429, and what the client makes of it",
+          "parts": [
+            {
+              "label": "The API’s answer to attempt 1",
+              "code": "HTTP/1.1 429 Too Many Requests\ncontent-type: application/json\nretry-after: 2\n\n{\"error\": {\"code\": 429,\n  \"message\": \"Rate limited\"}}",
+              "language": "json"
+            },
+            {
+              "label": "What the client reads",
+              "mark": "client",
+              "lines": [
+                "**429**: a rate limit, worth another try.",
+                "**retry-after: 2**: wait 2 s. It is 120 s or less, so the client takes it."
+              ]
+            },
+            {
+              "label": "What the client does",
+              "mark": "client",
+              "lines": [
+                "Sleeps **exactly 2 s**, with no jitter.",
+                "Sends the same request again: **attempt 2 of 3**."
+              ]
+            }
+          ],
+          "layout": "handoff"
+        },
+        {
+          "kind": "comparison",
+          "title": "What the client sends again",
+          "columns": [
+            "What came back",
+            "Sent again?"
+          ],
+          "rows": [
+            [
+              "No connection, or no answer in time",
+              "**Yes**. Nothing came back, so another try may get through."
+            ],
+            [
+              "408, 409 or 429",
+              "**Yes**. A timeout, a conflict or a rate limit can pass."
+            ],
+            [
+              "500 or above",
+              "**Yes**. The server failed, not the request."
+            ],
+            [
+              "Any other 4xx, such as 400, 401, 403 or 404",
+              "**No**. The request, the key or the address is wrong, and stays wrong."
+            ],
+            [
+              "An x-should-retry header, true or false",
+              "**The header decides**, whatever the status."
+            ],
+            [
+              "A stream that has opened",
+              "**No**. Part of the reply may already be on the screen."
+            ]
+          ],
+          "rowTones": [
+            "ok",
+            "ok",
+            "ok",
+            "bad",
+            "",
+            "bad"
+          ],
+          "footer": [
+            "Limit",
+            "**2 retries** by default (max_retries), so 3 attempts. Then the last error is raised."
+          ]
+        },
+        {
+          "kind": "diagram"
+        }
+      ],
+      "minutes": 6,
+      "takeaway": "The client sends a request again only when **another try can succeed**, and at most **twice**. It waits what **retry-after** asks, or backs off from 0.5 s; an error it does not retry **reaches the loop** at once.",
+      "concepts": [
+        {
+          "title": "A wait it will not take",
+          "text": "This client **ignores a retry-after over 120 s** and backs off instead, so it asks again sooner than the server said. OpenAI’s guide treats the header as a minimum, and says to defer the work when the wait is too long."
+        },
+        {
+          "title": "A stream that has begun",
+          "text": "Once a stream has opened, this client **never sends it again**: its first words may be on the screen. Claude Code does not re-run a request once a text block or a tool call in it has completed."
+        },
+        {
+          "title": "A 429 that never passes",
+          "text": "A spend cap or a used-up quota answers **429 every time**. Two retries spend a few seconds, then the error reaches the loop."
+        }
+      ],
+      "source": "agent/model/client.py",
+      "code": [
+        "agent/model/client.py::_with_retries",
+        "agent/model/client.py::_should_retry",
+        "agent/model/client.py::_backoff"
+      ],
+      "codeSteps": {
+        "Retry-After": [
+          [
+            "delay = _backoff(error, retries)",
+            "_sleep(delay)"
+          ],
+          [
+            "after = _retry_after(error)",
+            "return after"
+          ]
+        ],
+        "Backoff": [
+          [
+            "delay = _backoff(error, retries)",
+            "_sleep(delay)"
+          ],
+          [
+            "delay = min(INITIAL_RETRY_DELAY",
+            "return delay * (1 - 0.25 * random())"
+          ]
+        ],
+        "Reply": [
+          "return dispatch(), receipt"
+        ],
+        "Not Retried": [
+          [
+            "if (not isinstance(error, (APIConnectionError, APIStatusError))",
+            "raise"
+          ],
+          [
+            "should = error.headers.get(\"x-should-retry\")",
+            "return error.status in (408, 409, 429) or error.status >= 500"
+          ]
+        ]
+      },
+      "doc": "docs/phase1-model.md",
+      "example": "uv run python -m examples.54_retries",
+      "reading": [
+        {
+          "source": "Claude API",
+          "title": "Claude API: which failures the SDK retries",
+          "note": "Claude API errors",
+          "href": "https://platform.claude.com/docs/en/api/errors#retries"
+        },
+        {
+          "source": "OpenAI API",
+          "title": "OpenAI API: honour Retry-After, then back off",
+          "note": "Rate limits",
+          "href": "https://developers.openai.com/api/docs/guides/rate-limits#retrying-with-exponential-backoff"
+        },
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: no retry after a tool call",
+          "note": "Error reference",
+          "href": "https://code.claude.com/docs/en/errors#automatic-retries"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "loop",
+        "stream"
+      ],
+      "project": "Let a rate limit on the July report’s requests pass inside the client, and a refused request stop the run.",
+      "referenceLabel": "Phase 1 · Talk to the model"
+    },
+    {
       "id": "output",
       "group": "basics",
       "title": "Structured Output",

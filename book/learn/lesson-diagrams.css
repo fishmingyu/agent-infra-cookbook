@@ -275,6 +275,32 @@
   border-right: 2px solid var(--bar-ink);
 }
 
+/* Retries: the Loop waits on one request while the Model Client sleeps between attempts and the Model API answers
+   each one. The client's sleeps are in its class's colour, as the home map draws the Model Client; an attempt is
+   neutral until its answer, a failure's colour for an error and a success's for the reply. A line parts the lanes,
+   and a bar keeps little room at its sides, since an attempt or a backoff is one second wide. */
+[data-lesson-diagram="retries"] .diagram-schedule { --name-width: 132px; }
+.diagram-name[data-part="client"] .part-mark { color: var(--fig-tool); }
+[data-lesson-diagram="retries"] .diagram-lane + .diagram-lane { padding-top: 8px; border-top: 1px solid var(--line); }
+[data-lesson-diagram="retries"] .schedule-bar { padding-inline: 3px; }
+[data-lesson-diagram="retries"] .schedule-bar[data-cell^="wait-"] {
+  --bar-fill: var(--fig-tool-pale);
+  --bar-active: var(--fig-tool-active);
+  --bar-ink: var(--fig-tool);
+}
+[data-lesson-diagram="retries"] .schedule-bar[data-cell^="attempt-"] { --bar-fill: var(--sunken); --bar-ink: var(--muted); }
+/* An attempt on its way has no answer to show yet; it keeps the plan's hairline while its fill grows. */
+[data-lesson-diagram="retries"] .schedule-bar[data-cell^="attempt-"][data-tone="active"] {
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+/* On a phone a second is some 35px: a one-second bar holds "Wait" over "≤1 s", or "429", with a pixel or two left. */
+@container (max-width: 560px) {
+  [data-lesson-diagram="retries"] .schedule-bar { margin-inline: 1px; padding-inline: 2px; }
+}
+[data-lesson-diagram="retries"] .schedule-bar[data-tone="bad"] { --bar-fill: var(--danger-pale); --bar-ink: var(--danger); }
+[data-lesson-diagram="retries"] .schedule-bar[data-tone="ok"] { --bar-fill: var(--ok-pale); --bar-ink: var(--ok); }
+
 /* Agent Teams: three members side by side, each its status, mailbox and Session, the rows level across the three,
    and the Board's task list under them. Hidden rows keep their room, so nothing moves as rows appear. */
 [data-lesson-diagram="teams"] .diagram-scene { min-width: 680px; }
