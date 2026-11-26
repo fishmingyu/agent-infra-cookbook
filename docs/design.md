@@ -23,7 +23,7 @@ upward or reaches into another module's private names.
 
 ```mermaid
 flowchart TD
-    CLI[cli: python -m agent] --> Ext[ext: subagents, swarms, evaluation, memory, async/durable tools, skills, plans, retrieval, programs, coordination, capabilities, budgets]
+    CLI[cli: python -m agent] --> Ext[ext: subagents, swarms, handoffs, evaluation, memory, async/durable tools, skills, plans, retrieval, programs, coordination, capabilities, budgets]
     CLI --> MCP[mcp: stdio and HTTP servers]
     Ext --> Runtime[runtime: Agent]
     Runtime --> Loop[loop]
@@ -52,7 +52,7 @@ and a session's `checkpoint`), and the runtime learns about subagents only throu
 | Context | Validated conversation storage, immutable branch ancestry, source-bound handoffs, and the model view with summaries of older turns | [context/](../agent/context/) |
 | Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events; the `Request` that hooks change and the tool calls they refuse or rewrite | [loop.py](../agent/loop.py) |
 | Runtime | What stays the same between runs, and per run the loop, its session and context control | [runtime.py](../agent/runtime.py) |
-| Extensions | Background subagents and tools, and template swarms over the subagents; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals, owned descendants, model steps and native decision results; verified swarm dispatch, worker coordination, capabilities, budgets, request/response evidence, durable trace carriers and workspace checkpoints | [ext/](../agent/ext/) |
+| Extensions | Background subagents and tools, and template swarms over the subagents; role handoffs over one conversation; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals, owned descendants, model steps and native decision results; verified swarm dispatch, worker coordination, capabilities, budgets, request/response evidence, durable trace carriers and workspace checkpoints | [ext/](../agent/ext/) |
 | Presentation | Assembling an agent from options, terminal input, commands and event rendering | [cli.py](../agent/cli.py) |
 
 Tool handlers contain task-specific behavior. The loop calls the registry without
@@ -333,6 +333,7 @@ transaction, and neither replays a failed audit write automatically.
 | Add a sandbox backend | Subclass `Sandbox` and implement `wrap()`, and `stop_command()` if killing the host process group does not stop a command | Confine writes and network as the `Policy` says; set `isolated` only if it does, and `filters_domains` only if it routes `Policy.domains` through the proxy |
 | Evaluate an agent | A task file, `load_tasks()` and `run_eval()`, with `fixture=` for scripted trials | Name the source in the report; a fixture run tests the harness, not a model |
 | Use tools from MCP servers | `StdioServer`, `HttpServer` or `McpServers.from_file()`, then `tools()` and `resource_tools()` into the registry, and `update()` in a hook; `oauth=` for a server that needs a sign-in | Set timeouts per server; mark a server trusted only if its annotations may decide approval; `close()` when done |
+| Pass the conversation between roles | `Role` entries in `Handoffs(roles, start=...)`, connected as `Agent(tools=handoffs.tools(), extensions=[handoffs])` | One active role in extension state, changed only by its transfer tool and visible after the whole batch is stored; the role's section and tools replace the last one's over the same history; the first transfer of a batch counts; bound transfers per user request with `max_handoffs` |
 | Delegate to other agents | `Subagent` entries in `Subagents`, connected as `Agent(tools=[*tools, *subagents.tools()], inbox=subagents.finished)` | Give each child what it needs in its task; make shared tools safe to call from several threads; pass `approve` to ask about children's calls from the parent's thread; `close()` when done |
 | Run one task over a list of items | [`Swarm(subagents)`](reference/agent-swarm.md), its `tools()` beside the subagent tools, with `inbox=subagents.finished` | Check the template and items before any child starts; share `max_running` with every other child; collect each child with `wait()` so no notice repeats it; return one bounded row per item, in item order; cancel the rest on a timeout or a cancelled run |
 | Overlap tools with inference | `AsyncTools(tools)`, its `tools()` in the parent registry and `finished` as `Agent.inbox` | Preserve original approval and guards before dispatch; consume task receipts and completion notices separately; filter completions, respect dependencies and close the pool; no native token interruption |

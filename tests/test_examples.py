@@ -568,3 +568,24 @@ def test_agent_swarm_example_runs_three_clerks_at_a_time_and_keeps_item_order(ca
         "notices after the table: 0\n"
         "model requests: parent 2, clerks 12, at most 3 at a time\n"
     )
+
+
+def test_handoffs_example_passes_one_history_between_roles_with_their_own_prompts_and_tools(capsys):
+    from importlib import import_module
+    import_module('examples.52_handoffs').main()
+    policy = 'read_policy, transfer_to_triage, transfer_to_writer'
+    writer = 'read_draft, add_to_draft, transfer_to_policy'
+    answer = ('It was rejected under the expense policy: hotel refunds need an itemized receipt, '
+              'and a card statement is not one.')
+    assert capsys.readouterr().out.splitlines() == [
+        'you: Why was my hotel refund rejected?',
+        '  request 1  triage  2 messages  tools: transfer_to_policy, transfer_to_writer',
+        '             calls transfer_to_policy',
+        f'  request 2  policy  4 messages  tools: {policy}', '             calls read_policy',
+        f'  request 3  policy  6 messages  tools: {policy}',
+        f'answer: {answer}', 'active role: policy',
+        'you: Add it to the July report',
+        f'  request 4  policy  8 messages  tools: {policy}', '             calls transfer_to_writer',
+        f'  request 5  writer  10 messages  tools: {writer}', '             calls add_to_draft',
+        f'  request 6  writer  12 messages  tools: {writer}',
+        'answer: Added it to the July report.', 'active role: writer', f'July report: {answer}']

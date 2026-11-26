@@ -119,6 +119,7 @@ the [learning path and reference map](docs/learning-path.md): nine stages,
 | [17. Decision models](docs/phase17-decisions.md) | Validate native decisions, preserve results across restart, share admission and explore calibration. | `26_decisions`, `30_decision_budget`, `35_decision_results` |
 | [18. Coding workspace](docs/phase18-workspace.md) | Read ranges, search and edit by exact replacement inside one workspace; save each file before its first change and restore it. | `50_workspace` |
 | [19. Agent swarm](docs/phase19-agent-swarm.md) | Run one task over a list of items, a few children at a time within the subagents' bound, and get one table of answers in item order. | `51_agent_swarm` |
+| [20. Handoffs](docs/phase20-handoffs.md) | Pass one conversation between roles: a transfer tool changes the prompt section and tools from the next request, kept in extension state | `52_handoffs` |
 
 For the next mechanisms, read the [Pi / DSH gap audit](docs/frontier-harnesses.md)
 and [agent swarm design](docs/agent-swarms.md). They distinguish implemented
@@ -136,6 +137,7 @@ to demonstrate durable admission and uncertain-effect recovery.
 server, preserving usage when cancellation or validation withholds a decision.
 `50_workspace` is always offline and runs real tests with `run_command` in a temporary workspace.
 `51_agent_swarm` is always offline and runs six scripted clerks, three at a time, in threads.
+`52_handoffs` is always offline and passes one session between three scripted roles.
 
 ## How the code is organized
 
@@ -148,7 +150,7 @@ agent/
   context/    what the model sees: session storage, compaction
   loop.py     one run: request, run the tool calls, feed the results back
   runtime.py  Agent: the loop, with a session and context control
-  ext/        built on the runtime: subagents, swarms, evaluation, memory, async and durable
+  ext/        built on the runtime: subagents, swarms, handoffs, evaluation, memory, async and durable
               tools, skills, plans, retrieval, programs, coordination, capabilities, budgets,
               workspace checkpoints, and recovery: responses, model steps, phases, scheduling,
               summary jobs
