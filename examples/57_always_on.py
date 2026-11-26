@@ -2,7 +2,7 @@
 
 No one types. The July report assistant runs under AlwaysOn with an hourly schedule. The 09:00 tick wakes it: it
 starts a reader on the overnight receipts and sleeps again. At 09:20 the reader finishes, which wakes the assistant
-with the reader's report, and it files the receipts. While it files them, at 09:21, a receipt arrives through a
+with the reader's report, and it files the receipts. While it files them, at 09:30, a receipt arrives through a
 webhook: that event waits for the next turn, which starts as soon as this one ends. The 10:00 tick finds nothing
 new. Each turn is printed with what woke it. Scripted replies stand in for the models, and a clock the example moves
 stands in for the hours, so the run takes a fraction of a second and prints the same lines every time.
@@ -59,7 +59,7 @@ def main():
     def file_receipt(vendor: str, category: str, amount: float) -> str:
         report.append((vendor, category, amount))
         if vendor == OVERNIGHT[0][0]:  # a receipt comes in while the assistant files the first one
-            clock.at(9 + 21 / 60)
+            clock.at(9 + 30 / 60)
             runner.put("receipts", "Receipt from {}: {} {:.2f} EUR.".format(*WEBHOOK))
             print(f"  {hhmm(clock())} a receipt arrives by webhook; it waits for the next turn")
         return f"filed {vendor} under {category}"

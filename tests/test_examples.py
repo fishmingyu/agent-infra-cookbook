@@ -754,7 +754,7 @@ def test_always_on_example_wakes_on_a_tick_a_finished_child_and_a_receipt_that_w
         '  turn 1, woken by schedule: A reader is on the overnight receipts.',
         '  idle; the reader is running',
         '09:20 the reader finishes',
-        '  09:21 a receipt arrives by webhook; it waits for the next turn',
+        '  09:30 a receipt arrives by webhook; it waits for the next turn',
         '  turn 2, woken by child: Filed 3 receipts.',
         '  turn 3, woken by receipts: Filed 1 receipt.',
         '  idle; events waiting: 0',
@@ -762,4 +762,4 @@ def test_always_on_example_wakes_on_a_tick_a_finished_child_and_a_receipt_that_w
         '  turn 4, woken by schedule: Nothing new since the last check.',
         'July report: travel 521.50 EUR, meals 38.50 EUR (4 receipts)',
         # The child's wake carries no text of its own: its report reached the session through the inbox.
-        'wakes stored in the session: schedule at 09:00, receipts at 09:21, schedule at 10:00']
+        'wakes stored in the session: schedule at 09:00, receipts at 09:30, schedule at 10:00']
