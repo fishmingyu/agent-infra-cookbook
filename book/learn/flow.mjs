@@ -2862,6 +2862,7 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
       el.querySelector('[data-tw="frame-next"]').disabled = position() === duration;
       const input = el.querySelector('input[type="range"]');
       input.value = timelinePosition(plan, position());
+      input.style.setProperty("--fill", `${input.value / input.max * 100}%`);
       input.setAttribute("aria-valuetext",
         `${stages[stage].name}: ${state.caption} ${position() + 1} of ${duration + 1}`);
     } else {

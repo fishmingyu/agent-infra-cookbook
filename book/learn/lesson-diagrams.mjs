@@ -127,6 +127,7 @@ export function mountLessonDiagram(root, id) {
     stageNodes.forEach((node, index) => node.setAttribute("aria-current", index === stage ? "step" : "false"));
     for (const node of marks) node.classList.toggle("is-current", Number(node.dataset.timeMark ?? node.dataset.timeGuide) === stage);
     input.value = timelinePosition(plan, position);
+    input.style.setProperty("--fill", `${input.value / input.max * 100}%`);
     input.setAttribute("aria-valuetext", `${plan.stages[stage].name}, frame ${frame + 1} of ${plan.stages[stage].frames}`);
     timecode(el, position, plan.end);
     previous.disabled = position === 0;

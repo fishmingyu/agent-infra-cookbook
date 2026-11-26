@@ -116,13 +116,11 @@
   --raise: 0 0 0 1px var(--line); /* a card's edge: a hairline all round, and no shadow */
   /* A small readout inside a card: a shade under the card. */
   --chip: var(--sunken);
-  /* The stage, where a figure runs: a cool ground a step under the page, its edge, the dots of its grid and the glow
-     of what runs now. The dark theme sets its own. */
-  --stage: #f3f6f9;
-  --stage-edge: #d3dbe3;
-  --stage-dot: rgb(53 77 101 / 0.16);
-  --glow: rgb(0 102 158 / 0.3);
-  --bezel: rgb(255 255 255 / 0.85); /* the light caught by a chrome bar's top edge */
+  /* The stage, where a figure runs, drawn as a card is in shadcn/ui: its border, the faintest shadow under it, and
+     the muted fill a track of tabs or a slider stands on. The dark theme sets its own. */
+  --stage: #eef1f5;
+  --stage-edge: #dde3ea;
+  --shadow-xs: 0 1px 2px rgb(16 24 40 / 0.06);
 
   --header-height: 64px;
   --sidebar-width: 264px;
@@ -176,11 +174,8 @@
   --raise: 0 0 0 1px var(--line);
   /* The sunken fill would read as a hole in a dark card; the paper is the shade under it. */
   --chip: var(--paper);
-  /* The stage on the dark page: a ground a step under the paper, an edge a step over the line, brighter dots and a
-     stronger glow, so it stands apart from the page as clearly as in the light theme. */
-  --stage: #0a0d11;
-  --stage-edge: #2f3842;
-  --stage-dot: rgb(160 180 200 / 0.14);
-  --glow: rgb(79 160 219 / 0.6);
-  --bezel: rgb(255 255 255 / 0.05);
+  /* On the dark page the muted fill stands a step over the surface, as shadcn/ui's dark theme sets it. */
+  --stage: #232a33;
+  --stage-edge: #2b323b;
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
 }
