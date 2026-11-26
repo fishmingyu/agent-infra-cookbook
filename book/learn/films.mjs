@@ -9,7 +9,10 @@ import { film as asyncFilm } from "./film-async.mjs";
 import { film as durableFilm } from "./film-durable.mjs";
 import { film as approvalsFilm } from "./film-approvals.mjs";
 import { film as subagentsFilm } from "./film-subagents.mjs";
+import { film as swarmFilm } from "./film-swarm.mjs";
+import { film as handoffsFilm } from "./film-handoffs.mjs";
 import { film as coordinationFilm } from "./film-coordination.mjs";
+import { film as teamsFilm } from "./film-teams.mjs";
 import { film as evalFilm } from "./film-eval.mjs";
 import { film as trajectoryFilm } from "./film-trajectory.mjs";
 
@@ -26,7 +29,10 @@ export const films = Object.fromEntries(
     durable: durableFilm,
     approvals: approvalsFilm,
     subagents: subagentsFilm,
+    swarm: swarmFilm,
+    handoffs: handoffsFilm,
     coordination: coordinationFilm,
+    teams: teamsFilm,
     eval: evalFilm,
     trajectory: trajectoryFilm,
   }).filter(([, spec]) => spec),
