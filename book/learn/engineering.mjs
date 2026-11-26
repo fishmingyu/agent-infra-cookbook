@@ -381,7 +381,7 @@ export const STAGE_CHANGES = {
   "self-improvement": { line: "Changes the agent proposes to itself, kept only when a fixed evaluator says so.", adds: [],
     changes: [["interface", "a held-out eval decides which proposed change is kept"],
       ["context", "the prompt and the skills rewritten from scored runs"],
-      ["tools", "the agent's own tool, changed in a copy and scored in a sandbox"]] },
+      ["sandbox", "a candidate's code, or a copy of the agent's own tool, run with the grader out of reach"]] },
 };
 // The name each part of the home map carries.
 export const MAP_PARTS = { interface: "Interface", multi: "Multi-Agent", loop: "Loop", context: "Context",
@@ -463,8 +463,11 @@ function architecture(lessons = [], stage = null, done = new Set()) {
     if (asked.length) record("badges", id);
     const badges = asked
       .map((q, i) => {
+        // Split tabs stand in two groups, from the left corner and up to the right one, so the lines that meet the
+        // part's middle pass between them and the right corner keeps room for the mark of a change.
+        const left = Math.ceil(asked.length / 2);
         const bx = tabs === "split"
-          ? x + i * (w - TAB.w) / Math.max(1, asked.length - 1)
+          ? (i < left ? x + i * TAB.step : x + w - 16 - TAB.w - (asked.length - 1 - i) * TAB.step)
           : tabs === "left" ? x + inset + i * TAB.step : x + w - inset - (asked.length - i) * TAB.step + TAB.step - TAB.w;
         record("labels", { x: bx, y: y - 9, w: TAB.w, h: 18, text: q.n, owner: id });
         // A tab is filled once the reader has completed every lesson it opens.
@@ -538,6 +541,7 @@ function architecture(lessons = [], stage = null, done = new Set()) {
   const bottom = runtime.y + runtime.h;
   const over = 24; // a smaller part sits this far above the part it belongs to
   const SMALL = 112; // the width of every smaller part; a line to one meets it at its middle
+  const GATE = 176; // the sandbox's width, which holds five tabs and a change mark
   const stub = (x) => wire([[x, row.a], [x, row.a - over]], "", { arrow: false });
   return {
     title: "One loop, and what it reaches.",
@@ -617,21 +621,22 @@ function architecture(lessons = [], stage = null, done = new Set()) {
         questions: PART_LESSONS.tools,
       }),
       part("mcp", col.R, row.b, "MCP Client", "", { family: "reach", lesson: "mcp", questions: PART_LESSONS.mcp }),
-      // Smaller parts sit above the part they belong to; the sandbox sits on the line it checks.
+      // Smaller parts sit above the part they belong to; the sandbox sits on the line it checks, wide enough for the
+      // five lessons its tabs name and the mark of a change beside them.
       part("hooks", col.L + W - SMALL, row.a - over - 40, "Hooks", "", {
         family: "yours", lesson: "hooks", questions: PART_LESSONS.hooks, minor: true, w: SMALL, h: 40,
       }),
       part("memory", col.M + W - SMALL, row.a - over - 44, "Memory", "", {
         kind: "store", family: "data", lesson: "memory", questions: PART_LESSONS.memory, minor: true, w: SMALL, h: 44,
       }),
-      part("sandbox", mid.M - SMALL / 2, bottom - gate / 2, "Sandbox", "", {
+      part("sandbox", mid.M - GATE / 2, bottom - gate / 2, "Sandbox", "", {
         family: "reach",
         minor: true,
         edge: "Agent runtime",
         lesson: "sandbox",
         questions: PART_LESSONS.sandbox,
         tabs: "split",
-        w: SMALL,
+        w: GATE,
         h: gate,
       }),
       part("provider", col.L, row.out, "Model API", "", { kind: "external", family: "outside", h: 48 }),

@@ -43,7 +43,8 @@ test("the course is one line: the next lesson is the next in order, deep dives i
   // then its deep dives.
   assert.equal(nextLesson(lessons, lesson("planning")).id, "durable");
   assert.equal(nextLesson(lessons, lesson("approvals")).id, "steering");
-  assert.equal(nextLesson(lessons, lesson("steering")).id, "workspace");
+  assert.equal(nextLesson(lessons, lesson("steering")).id, "always-on");
+  assert.equal(nextLesson(lessons, lesson("always-on")).id, "workspace");
   assert.equal(nextLesson(lessons, lesson("testloop")).id, "commands");
   assert.equal(nextLesson(lessons, lesson("checkpoints")).id, "layers");
   assert.equal(nextLesson(lessons, lesson("layers")).id, "eval");
@@ -65,7 +66,7 @@ test("progress counts every lesson, and saved ids survive reordering", () => {
   const progress = { completed: ["messages", "memory", "durable", "messages", "old-id"], last: "retrieval", path: "core" };
   const before = structuredClone(progress);
   // A route saved by an earlier version changes nothing: deep dives count, and resume goes to the last lesson open.
-  assert.deepEqual(pathProgress(lessons, progress), { completed: 3, total: 41,
+  assert.deepEqual(pathProgress(lessons, progress), { completed: 3, total: 49,
     minutes: lessons.reduce((total, item) => total + item.minutes, 0) });
   assert.equal(resumeLesson(lessons, progress).id, "retrieval");
   assert.deepEqual(progress, before);
@@ -138,7 +139,7 @@ test("the parts of a unit share its number and leave the later numbers alone", (
 test("the introduction counts once in progress, including saved completions", () => {
   const pages = [curriculum.introduction, ...curriculum.lessons];
   const fresh = { completed: [] };
-  assert.equal(pathProgress(pages, fresh).total, 42);
+  assert.equal(pathProgress(pages, fresh).total, 50);
   assert.equal(pathProgress(pages, fresh).completed, 0);
   assert.equal(resumeLesson(pages, fresh).id, "request");
   const sent = { ...fresh, introDone: true };
@@ -148,13 +149,13 @@ test("the introduction counts once in progress, including saved completions", ()
   const saved = { ...sent, completed: ["messages", "messages", "memory", "request"] };
   assert.equal(pathProgress(pages, saved).completed, 3);
   const allDone = { ...sent, completed: curriculum.lessons.map(lesson => lesson.id) };
-  assert.equal(pathProgress(pages, allDone).completed, 42);
+  assert.equal(pathProgress(pages, allDone).completed, 50);
   assert.equal(resumeLesson(pages, allDone), undefined);
 });
 
-test("the nine stages have earlier prerequisites and every core prerequisite is a core lesson", () => {
+test("the ten stages have earlier prerequisites and every core prerequisite is a core lesson", () => {
   const { lessons, groups } = curriculum;
-  assert.equal(groups.length, 9);
+  assert.equal(groups.length, 10);
   assert.equal(curriculum.introduction.group, groups[0].id);
   assert.deepEqual(
     [...new Set(lessons.map((lesson) => lesson.group))],

@@ -5205,7 +5205,7 @@
           "tried.append(proposal)"
         ]
       },
-      "doc": "docs/phase22-prompts-and-skills.md",
+      "doc": "docs/phase23-prompts-and-skills.md",
       "example": "uv run python -m examples.60_optimize_prompt",
       "reading": [
         {
@@ -5227,7 +5227,7 @@
         "eval"
       ],
       "project": "Let the report assistant rewrite its instructions for totals from the report checks it failed, and keep a rewrite only when held-out report tasks do not get worse.",
-      "referenceLabel": "Phase 22 · Prompts and skills from experience"
+      "referenceLabel": "Phase 23 · Prompts and skills from experience"
     },
     {
       "id": "experience",
@@ -5332,7 +5332,7 @@
           "return Admission(skill.name, False, f\"held-out tasks did worse"
         ]
       },
-      "doc": "docs/phase22-prompts-and-skills.md",
+      "doc": "docs/phase23-prompts-and-skills.md",
       "example": "uv run python -m examples.61_skills_from_experience",
       "reading": [
         {
@@ -5360,7 +5360,7 @@
         "trajectory"
       ],
       "project": "Let the report assistant keep a skill for the monthly report it got right, and keep out one that only fits July.",
-      "referenceLabel": "Phase 22 · Prompts and skills from experience"
+      "referenceLabel": "Phase 23 · Prompts and skills from experience"
     },
     {
       "id": "evolve",
@@ -6063,7 +6063,7 @@
           ]
         ]
       },
-      "doc": "docs/phase22-evolve-programs.md",
+      "doc": "docs/phase24-evolve-programs.md",
       "example": "uv run python -m examples.62_evolve_program",
       "reading": [
         {
@@ -6091,7 +6091,7 @@
         "sandbox"
       ],
       "project": "Let the assistant evolve the rule that packs July’s receipt scans into 10 MB uploads, and keep a rule only when the hidden grader scores it better.",
-      "referenceLabel": "Phase 22 · Evolve programs"
+      "referenceLabel": "Phase 24 · Evolve programs and tools"
     },
     {
       "id": "self-edit",
@@ -6229,7 +6229,7 @@
           ]
         ]
       },
-      "doc": "docs/phase22-evolve-programs.md",
+      "doc": "docs/phase24-evolve-programs.md",
       "example": "uv run python -m examples.63_self_edit",
       "reading": [
         {
@@ -6257,7 +6257,7 @@
         "budget"
       ],
       "project": "Let the assistant improve its own read_amount tool for July’s receipts, and keep a change only when a grader it cannot write says it reads more lines right.",
-      "referenceLabel": "Phase 22 · Self-editing"
+      "referenceLabel": "Phase 24 · Evolve programs and tools"
     }
   ],
   "introduction": {
