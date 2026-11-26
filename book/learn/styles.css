@@ -1438,7 +1438,8 @@ details.nav-group:not([open]) {
 }
 .keep a,
 .lead-text a,
-.lead-note a {
+.lead-note a,
+.resource-table a {
   color: var(--accent-ink);
   text-decoration: underline;
   text-underline-offset: 3px;

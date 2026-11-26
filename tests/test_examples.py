@@ -682,6 +682,7 @@ def test_prompt_cache_example_reads_each_unchanged_start_from_the_cache_and_the_
 
 def test_search_index_example_finds_each_answer_by_words_by_meaning_and_by_context(capsys):
     from importlib import import_module
+    from pathlib import Path
     import_module('examples.58_search_index').main()
     lines = capsys.readouterr().out.splitlines()
     assert lines[:4] == [
@@ -708,3 +709,11 @@ def test_search_index_example_finds_each_answer_by_words_by_meaning_and_by_conte
         '  Do I need approval before booking travel?             1          1          1          1',
         '  Is a card statement enough?                           1          1          1          1',
         '  found first                                         3/5        3/5        4/5        5/5']
+    # Search Indexes shows this table, rank for rank.
+    curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
+    lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'indexes')
+    table = next(block for block in lesson['resources'] if block['title'] == 'Where each index ranks the answer')
+    ordinal = {'1': '1st', '2': '2nd', '3': '3rd', '-': 'not found'}
+    assert [[cell.strip('*') for cell in row[1:]] for row in table['rows']] == [
+        [ordinal[rank] for rank in line.split()[-4:]] for line in lines[-6:-1]]
+    assert table['footer'][1:] == [count.replace('/', ' of ') for count in lines[-1].split()[-4:]]

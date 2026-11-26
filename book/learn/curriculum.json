@@ -1276,6 +1276,242 @@
       "referenceLabel": "Phase 11 · Retrieval memory"
     },
     {
+      "id": "indexes",
+      "group": "context",
+      "title": "Search Indexes",
+      "short": "Search Indexes",
+      "summary": "Score a chunk by its **words** or its **meaning**, and index it with its **context**",
+      "resources": [
+        {
+          "kind": "specimen",
+          "title": "Three scores for one chunk",
+          "parts": [
+            {
+              "label": "A question and its answer",
+              "lines": [
+                "Is a cab to the airport covered?",
+                "Taxis are covered when no train runs."
+              ]
+            },
+            {
+              "label": "BM25: the words they share",
+              "lines": [
+                "One word in common: **covered**",
+                "Score **1.74**, ranked **3rd**, behind chunks that share a, to and is"
+              ]
+            },
+            {
+              "label": "Vectors: the angle between meanings",
+              "lines": [
+                "Question: **taxi** 1, flight 1",
+                "Chunk: **taxi** 1, train 1",
+                "Cosine **0.50**, ranked **1st**"
+              ]
+            },
+            {
+              "label": "Hybrid: 1 / (60 + rank), added",
+              "lines": [
+                "BM25's 3rd: 1/63",
+                "The vectors' 1st: 1/61",
+                "Sum **0.0323**, ranked **1st**"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "specimen",
+          "title": "One chunk, without and with its context",
+          "parts": [
+            {
+              "label": "As cut from the handbook",
+              "lines": [
+                "It must be filed within 30 days.",
+                "Asked “How long do I have to file a mileage claim?”, it shares no word, and its vector is all zeros: **no index finds it**"
+              ]
+            },
+            {
+              "label": "With the context a model wrote for it",
+              "lines": [
+                "**The Mileage section of the July expense handbook: the deadline for a mileage claim.**",
+                "It must be filed within 30 days.",
+                "BM25 and the vectors both rank it **1st**"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "Where each index ranks the answer",
+          "columns": [
+            "Question",
+            "BM25",
+            "Vectors",
+            "Hybrid",
+            "Contextual hybrid"
+          ],
+          "rows": [
+            [
+              "Is a cab to the airport covered?",
+              "3rd",
+              "**1st**",
+              "**1st**",
+              "**1st**"
+            ],
+            [
+              "What goes under code 6420?",
+              "**1st**",
+              "2nd",
+              "**1st**",
+              "**1st**"
+            ],
+            [
+              "How long do I have to file a mileage claim?",
+              "not found",
+              "not found",
+              "not found",
+              "**1st**"
+            ],
+            [
+              "Do I need approval before booking travel?",
+              "**1st**",
+              "**1st**",
+              "**1st**",
+              "**1st**"
+            ],
+            [
+              "Is a card statement enough?",
+              "**1st**",
+              "**1st**",
+              "**1st**",
+              "**1st**"
+            ]
+          ],
+          "footer": [
+            "Answered first",
+            "3 of 5",
+            "3 of 5",
+            "4 of 5",
+            "5 of 5"
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "What Anthropic measured",
+          "columns": [
+            "Index",
+            "Answer missing from the top 20",
+            "Fewer misses than embeddings"
+          ],
+          "rows": [
+            [
+              "Embeddings",
+              "5.7%",
+              "the baseline"
+            ],
+            [
+              "Contextual embeddings",
+              "3.7%",
+              "35%"
+            ],
+            [
+              "Contextual embeddings and contextual BM25",
+              "2.9%",
+              "49%"
+            ],
+            [
+              "Both, then a reranker takes the top 150 to 20",
+              "1.9%",
+              "67%"
+            ]
+          ],
+          "footer": [
+            "Source",
+            "Anthropic, [Introducing Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval), 2024: codebases, fiction and papers, contexts written by Claude 3 Haiku"
+          ]
+        }
+      ],
+      "minutes": 7,
+      "takeaway": "An index turns a question and a chunk into a score: **BM25** by the words they share, **vectors** by their meaning. **Hybrid** search adds the two rankings, and a chunk indexed with **its context** is found by what its own text leaves out.",
+      "concepts": [
+        {
+          "title": "Your embedder",
+          "text": "The runtime takes the embedder as **a function**: Claude has no embedding model, and an embeddings API is not a chat request. The example's is a table of phrases, **not a model**."
+        },
+        {
+          "title": "Context, once",
+          "text": "A chunk's context is **one request**, made when the document is indexed. The document comes first in each, so a provider reads it **from its cache**: Anthropic put the cost at $1.02 per million document tokens."
+        },
+        {
+          "title": "Or no index",
+          "text": "Under about **200,000 tokens**, some 500 pages, Anthropic's advice is to skip retrieval and send the whole knowledge base, read from the cache."
+        }
+      ],
+      "source": "agent/ext/indexes.py",
+      "code": [
+        "agent/ext/indexes.py::Chunk.indexed",
+        "agent/ext/indexes.py::BM25Index.scores",
+        "agent/ext/indexes.py::VectorIndex.scores",
+        "agent/ext/indexes.py::fuse",
+        "agent/ext/indexes.py::contextualize"
+      ],
+      "codeSteps": {
+        "Write contexts": [
+          [
+            "prompt = CONTEXT_PROMPT.format(",
+            "written.append(replace(chunk"
+          ]
+        ],
+        "Other words": [
+          [
+            "asked = _vector(self.embed(query)",
+            "return [cosine(asked, vector)"
+          ]
+        ],
+        "An exact code": [
+          "idf = math.log(1 + (len(self.chunks)",
+          "entry[\"score\"] += 1 / (k + rank)"
+        ],
+        "A chunk alone": [
+          "return f\"{self.context}\\n{self.text}\""
+        ],
+        "Plain questions": [
+          [
+            "for word in set(words(query)):",
+            "scores[index] += idf * frequency"
+          ]
+        ]
+      },
+      "doc": "docs/phase11-retrieval.md",
+      "example": "uv run python -m examples.58_search_index",
+      "reading": [
+        {
+          "source": "Anthropic",
+          "title": "Anthropic: a context written for each chunk",
+          "note": "Introducing Contextual Retrieval",
+          "href": "https://www.anthropic.com/news/contextual-retrieval"
+        },
+        {
+          "source": "OpenAI API",
+          "title": "OpenAI API: vectors and keywords fused by rank",
+          "note": "Retrieval",
+          "href": "https://developers.openai.com/api/docs/guides/retrieval#ranking"
+        },
+        {
+          "source": "Claude API",
+          "title": "Claude API: embeddings from another provider",
+          "note": "Embeddings",
+          "href": "https://platform.claude.com/docs/en/build-with-claude/embeddings#how-to-get-embeddings-with-anthropic"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "caching",
+        "retrieval"
+      ],
+      "project": "Find the July report's answers in the expense handbook by their words, by their meaning and by the context each chunk was indexed with.",
+      "referenceLabel": "Phase 11 · Retrieval memory"
+    },
+    {
       "id": "memory",
       "unit": "Long-Term Memory",
       "group": "context",

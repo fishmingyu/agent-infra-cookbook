@@ -22,7 +22,8 @@ function comparison(block) {
     <thead><tr>${headings}</tr></thead>
     <tbody>${block.rows.map((cells, i) => row(cells, block.rowTones?.[i])).join("")}</tbody>
     ${block.footer ? `<tfoot><tr><th scope="row">${emphasis(block.footer[0])}</th>
-      <td colspan="${block.columns.length - 1}">${emphasis(block.footer[1])}</td></tr></tfoot>` : ""}</table></div></section>`;
+      ${block.footer.length > 2 ? block.footer.slice(1).map(cell => `<td>${emphasis(cell)}</td>`).join("")
+        : `<td colspan="${block.columns.length - 1}">${emphasis(block.footer[1])}</td>`}</tr></tfoot>` : ""}</table></div></section>`;
 }
 
 function specimen(block) {

@@ -230,7 +230,7 @@
 .sf-side::before { inset: 0 auto 0 -24.5px; border-left: 1px solid var(--line); }
 .sf-side::after { inset: -24.5px 0 auto; border-top: 1px solid var(--line); }
 .sf-side > .sf-map { justify-self: start; margin-inline: 0; }
-.sf-side h4 { margin: 0; font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink); }
+.sf-side > h4 { margin: 0; font: 600 var(--text-sm) / 1.3 var(--sans); color: var(--ink); }
 /* Parts stood as the home map stands them, with the arrows between neighbours and a name on each arrow's outer
    side. Every part in such a picture is one width. */
 .sf-map { position: relative; margin: 6px 8px; }

@@ -298,6 +298,7 @@ const ORDER = [
   "caching",
   "branches",
   "retrieval",
+  "indexes",
   "memory",
   "revisions",
   "hooks",
@@ -341,7 +342,7 @@ export const PART_LESSONS = {
   tools: ["tools", "safety", "capabilities", "discovery", "program", "async", "workspace", "checkpoints"],
   mcp: ["mcp"],
   hooks: ["hooks"],
-  memory: ["retrieval", "memory", "revisions"],
+  memory: ["retrieval", "memory", "revisions", "indexes"],
   sandbox: ["sandbox", "commands"],
 };
 // What each stage of the course adds to the runtime and what it changes in a part already there, by the curriculum's

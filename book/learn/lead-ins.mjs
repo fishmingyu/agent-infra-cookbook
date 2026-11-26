@@ -386,13 +386,38 @@ const LEAD = {
     ],
     after: [
       {
-        title: "BM25 or embeddings",
-        sub: "Two ways to score a passage",
-        text: "This runtime scores with **BM25**. Many systems use **embeddings**, or both.",
-        figure: table(["", "BM25", "Embedding search"],
-          ["Compares", "the words of the question and the passage", "their meaning, as two vectors"],
-          ["“paid leave” finds", "passages that contain those words", "those, and ones that say it another way"],
-          ["“holidays” finds", "nothing here: no passage has the word", "the passage about paid leave"]),
+        title: "BM25",
+        sub: "How the search scores a passage",
+        text: "The search is **BM25** over an **inverted index**, which lists for each word the passages that hold it. [Search Indexes](#/lesson/indexes/0) scores by meaning and context too.",
+        figure: table(["A passage's score", "BM25"],
+          ["Rises with", "each word of the question it holds, less for every repeat"],
+          ["Rises more for", "a rare word: one that few passages hold"],
+          ["Falls with", "its length, against the average passage"],
+          ["Is 0 for “holidays”", "since no passage holds the word, though one is about paid leave"]),
+      },
+    ],
+  },
+  // The handbook and the questions of examples/58_search_index.py, with the chunk that answers each marked.
+  indexes: {
+    before: [
+      {
+        title: "Search index",
+        sub: "What a search reads before any question",
+        text: "A **search index** holds a document's **chunks**, here the 12 sentences of the July expense handbook, and gives each one a **score** for a question.",
+        figure: sides(
+          ["The document, each answer marked", doc("handbook.md", "# Travel", "Book trains in standard class.",
+            ["Taxis are covered when no train runs.", "listed"],
+            ["Travel over 500 EUR needs approval before booking.", "listed"], "# Meals",
+            "Meals on a trip are covered up to 40 EUR a day.", ["Client dinners go under category code 6420.", "listed"],
+            "Team lunches and drinks go under category code 6410.", "# Training",
+            "Conference fees for staff abroad go under category code 7120.", "Courses need approval from your manager.",
+            "# Mileage", "Claim mileage for a private car at 0.30 EUR per kilometre.",
+            ["It must be filed within 30 days.", "listed"], "# Receipts", "Every expense needs an itemized receipt.",
+            ["A card statement is not a receipt.", "listed"])],
+          // A question wraps, as a line of the file does, so none is cut on a phone.
+          ["The questions", `<div class="sf-doc">${["Is a cab to the airport covered?", "What goes under code 6420?",
+            "How long do I have to file a mileage claim?", "Do I need approval before booking travel?",
+            "Is a card statement enough?"].map((question) => `<span>${escape(question)}</span>`).join("")}</div>`]),
       },
     ],
   },
