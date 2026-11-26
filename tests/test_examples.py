@@ -763,3 +763,17 @@ def test_always_on_example_wakes_on_a_tick_a_finished_child_and_a_receipt_that_w
         'July report: travel 521.50 EUR, meals 38.50 EUR (4 receipts)',
         # The child's wake carries no text of its own: its report reached the session through the inbox.
         'wakes stored in the session: schedule at 09:00, receipts at 09:30, schedule at 10:00']
+
+
+def test_workspace_layers_example_discards_a_wrong_fix_and_commits_the_right_one(capsys):
+    runpy.run_module("examples.59_workspace_layers", run_name="__main__")
+    lines = capsys.readouterr().out.splitlines()
+    # Each run leaves the workspace's report as it was until the person chooses: the first is dropped, the second
+    # written down.
+    shown = ("run ", "diff:", "  -", "  +", "discarded", "committed", "in the workspace")
+    assert [line for line in lines if line.startswith(shown) and not line.startswith("  ->")] == [
+        "run 1", "in the workspace: total,,695", "diff: july_report.csv modified", "  -Ada,travel,310",
+        "discarded: july_report.csv", "in the workspace: total,,695",
+        "run 2", "in the workspace: total,,695", "diff: july_report.csv modified", "  -total,,695",
+        "  +total,,1005", "committed: july_report.csv", "in the workspace: total,,1005"]
+    assert "  -> Edited july_report.csv: from line 5, 1 line replaced by 1 line." in lines
