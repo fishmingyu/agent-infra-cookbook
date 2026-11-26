@@ -621,3 +621,29 @@ def test_handoffs_example_passes_one_history_between_roles_with_their_own_prompt
         f'  request 5  writer  10 messages  tools: {writer}', '             calls add_to_draft',
         f'  request 6  writer  12 messages  tools: {writer}',
         'answer: Added it to the July report.', 'active role: writer', f'July report: {answer}']
+
+
+def test_retries_example_waits_what_retry_after_says_backs_off_from_a_503_and_passes_a_400_on(capsys):
+    import re
+    runpy.run_module("examples.54_retries", run_name="__main__")
+    lines = capsys.readouterr().out.splitlines()
+    # The second retry backs off 1 s less up to a quarter at random, so its wait is read from the output; the server
+    # measures each wait, a little longer than the client's sleep.
+    planned = re.fullmatch(r"  client: HTTP 503: The model is overloaded; retrying in (\d\.\d)s \(2/2\)", lines[4])
+    waited = re.fullmatch(r"  request 1, attempt 3 after (\d\.\d) s: 200 OK", lines[5])
+    assert planned and 0.8 <= float(planned[1]) <= 1.0
+    assert waited and 0.7 <= float(waited[1]) <= 1.3
+    assert re.fullmatch(r"  request 1, attempt 2 after 0\.[23] s: 503 Service Unavailable", lines[3])
+    assert lines[:3] + lines[6:] == [
+        "you: Sort the July receipts by category.",
+        "  request 1, attempt 1: 429 Too Many Requests, retry-after-ms: 200",
+        "  client: HTTP 429: Rate limit exceeded; retrying in 0.2s (1/2)",
+        "  loop: read_receipts(month='July') -> 3 receipts",
+        "  request 2, attempt 1: 400 Bad Request",
+        "stopped: HTTP 400: Invalid request",
+        "history: user, assistant, tool",
+        "you: Total the July travel receipts.",
+        "  request 3, attempt 1: 503 Service Unavailable, x-should-retry: false",
+        "stopped: HTTP 503: The model is down for maintenance",
+        "history: user",
+    ]
