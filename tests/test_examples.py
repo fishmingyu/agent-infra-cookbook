@@ -678,3 +678,33 @@ def test_prompt_cache_example_reads_each_unchanged_start_from_the_cache_and_the_
     figure = next(block for block in lesson['resources'] if block['kind'] == 'context')
     notes = [note for group in figure['groups'] for _, _, note in group['rows']]
     assert notes == [f'{words[-2]} of {words[-4]}' for words in drawn]
+
+
+def test_search_index_example_finds_each_answer_by_words_by_meaning_and_by_context(capsys):
+    from importlib import import_module
+    import_module('examples.58_search_index').main()
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[:4] == [
+        'handbook.md: 12 chunks, 96 words',
+        'contexts: 12 requests, each starting with the whole handbook; 257 words with them',
+        '  handbook.md:17  It must be filed within 30 days.',
+        '  context: The Mileage section of the July expense handbook: the deadline for a mileage claim.']
+    # BM25 ranks the taxi chunk third behind chunks sharing "a" and "to"; the vectors find it; fused, it is first.
+    assert lines[5:12] == [
+        'Is a cab to the airport covered?',
+        '  answer: handbook.md:3  Taxis are covered when no train runs.',
+        '  vectors: question taxi 1, flight 1; answer taxi 1, train 1',
+        '  bm25        handbook.md:7 4.74  handbook.md:21 4.15  handbook.md:3 1.74',
+        '  vectors     handbook.md:3 0.50',
+        '  hybrid      handbook.md:3 0.0323 (bm25 3, vectors 1)  handbook.md:7 0.0164 (bm25 1)  '
+        'handbook.md:21 0.0161 (bm25 2)',
+        '  contextual  handbook.md:3 0.0325 (bm25 2, vectors 1)  handbook.md:7 0.0164 (bm25 1)  '
+        'handbook.md:21 0.0159 (bm25 3)']
+    assert lines[-7:] == [
+        '                                                     bm25    vectors     hybrid contextual',
+        '  Is a cab to the airport covered?                      3          1          1          1',
+        '  What goes under code 6420?                            1          2          1          1',
+        '  How long do I have to file a mileage claim?           -          -          -          1',
+        '  Do I need approval before booking travel?             1          1          1          1',
+        '  Is a card statement enough?                           1          1          1          1',
+        '  found first                                         3/5        3/5        4/5        5/5']

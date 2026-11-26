@@ -110,7 +110,7 @@ the [learning path and reference map](docs/learning-path.md): nine stages,
 | [8. Durable execution](docs/phase8-durable.md) | Journal tools, retain owned descendants, preserve model/context decisions, wait for tasks and publish source-bound summaries | `16_durable`, `31_task_phases`, `38_interactive_inputs`, `39_child_tree`, `41_model_steps`, `43_phase_scheduler`, `44_compaction_jobs`, `45_automatic_summaries`, `46_dependency_waits` |
 | [9. Skills & discovery](docs/phase9-skills.md) | Discover relevant context on demand, then intersect it with current authority. | `17_skills` |
 | [10. Plans & verification](docs/phase10-planning.md) | Verification releases dependencies; a revision invalidates only the affected subgraph. | `18_planning` |
-| [11. Retrieval memory](docs/phase11-retrieval.md) | Select current scoped evidence before ranking; expiry and deletion do not resurrect history. | `19_retrieval`, `49_documents` |
+| [11. Retrieval memory](docs/phase11-retrieval.md) | Select current scoped evidence before ranking; expiry and deletion do not resurrect history. | `19_retrieval`, `49_documents`, `58_search_index` |
 | [12. Programmatic tools](docs/phase12-programmatic.md) | Move explicit orchestration and data reduction into bounded code while retaining tool policy. | `20_programmatic` |
 | [13. Durable approvals](docs/phase13-approvals.md) | Persist the pending decision and bind it to the exact operation it authorizes. | `21_approvals` |
 | [14. Agent coordination](docs/phase14-coordination.md) | Dispatch verified dependent work through persistent worker slots. | `22_coordination`, `27_swarm_scheduling`, `34_swarm_dispatch` |
@@ -142,6 +142,7 @@ server, preserving usage when cancellation or validation withholds a decision.
 `53_agent_team` is always offline and runs a lead and two teammates in threads over a temporary Board.
 `54_retries` is always offline and sends its requests to a local HTTP server that answers a 429, a 503 and a 400.
 `55_prompt_cache` is always offline; its scripted provider reports what a prefix cache would read in each request.
+`58_search_index` is always offline; a table of concepts written by hand stands in for an embedding model.
 
 ## How the code is organized
 
