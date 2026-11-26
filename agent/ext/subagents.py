@@ -194,6 +194,10 @@ class Subagents:
                 self._deliver(child)
             return child.report()
 
+    def stop(self, id: str) -> None:
+        """Ask a child to stop, without waiting for it or reporting it: `finished()` reports it as usual."""
+        self._child(id).cancel.set()
+
     def running(self) -> list[str]:
         """The ids of the children still running."""
         with self._lock:
@@ -203,6 +207,10 @@ class Subagents:
         """The ids of the children not yet reported to the parent, running or stopped."""
         with self._lock:
             return [child.id for child in self._children.values() if not child.reported]
+
+    def specs(self) -> list[Subagent]:
+        """The subagents the parent may start, in the order they were given."""
+        return list(self._specs.values())
 
     def cancel_all(self, wait: float | None = 1) -> list[str]:
         """Cancel every running child and wait up to `wait` seconds for each, or until it stops when

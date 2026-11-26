@@ -93,7 +93,7 @@ request and inspect its JSON body, response and SSE events; a scripted model ans
 
 This table follows implementation phases. For a guided first read, start with
 the [learning path and reference map](docs/learning-path.md): nine stages,
-19 core lessons (an introduction and 18 questions) and 16 optional deep dives.
+20 core lessons (an introduction and 19 questions) and 18 optional deep dives.
 
 | Phase | What you build | Example |
 | --- | --- | --- |
@@ -118,6 +118,9 @@ the [learning path and reference map](docs/learning-path.md): nine stages,
 | [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade outcomes, share allowances, retain model responses, reconstruct requests and trace cold workers and retries | `24_trajectory`, `29_shared_budget`, `33_request_evidence`, `36_tracing`, `40_response_records` |
 | [17. Decision models](docs/phase17-decisions.md) | Validate native decisions, preserve results across restart, share admission and explore calibration. | `26_decisions`, `30_decision_budget`, `35_decision_results` |
 | [18. Coding workspace](docs/phase18-workspace.md) | Read ranges, search and edit by exact replacement inside one workspace; save each file before its first change and restore it. | `50_workspace` |
+| [19. Agent swarm](docs/phase19-agent-swarm.md) | Run one task over a list of items, a few children at a time within the subagents' bound, and get one table of answers in item order. | `51_agent_swarm` |
+| [20. Handoffs](docs/phase20-handoffs.md) | Pass one conversation between roles: a transfer tool changes the prompt section and tools from the next request, kept in extension state | `52_handoffs` |
+| [21. Agent teams](docs/phase21-agent-teams.md) | A lead and named teammates that keep their Sessions, get mail the host delivers before their next request and share one task list. | `53_agent_team` |
 
 For the next mechanisms, read the [Pi / DSH gap audit](docs/frontier-harnesses.md)
 and [agent swarm design](docs/agent-swarms.md). They distinguish implemented
@@ -134,6 +137,9 @@ to demonstrate durable admission and uncertain-effect recovery.
 `30_decision_budget` is always offline and sends native requests to a local HTTP
 server, preserving usage when cancellation or validation withholds a decision.
 `50_workspace` is always offline and runs real tests with `run_command` in a temporary workspace.
+`51_agent_swarm` is always offline and runs six scripted clerks, three at a time, in threads.
+`52_handoffs` is always offline and passes one session between three scripted roles.
+`53_agent_team` is always offline and runs a lead and two teammates in threads over a temporary Board.
 
 ## How the code is organized
 
@@ -146,9 +152,10 @@ agent/
   context/    what the model sees: session storage, compaction
   loop.py     one run: request, run the tool calls, feed the results back
   runtime.py  Agent: the loop, with a session and context control
-  ext/        built on the runtime: subagents, evaluation, memory, async and durable tools,
-              skills, plans, retrieval, programs, coordination, capabilities, budgets, workspace
-              checkpoints, and recovery: responses, model steps, phases, scheduling, summary jobs
+  ext/        built on the runtime: subagents, swarms, handoffs, evaluation, memory, async and durable
+              tools, skills, plans, retrieval, programs, coordination, teams, capabilities, budgets,
+              workspace checkpoints, and recovery: responses, model steps, phases, scheduling,
+              summary jobs
   cli.py      python -m agent
 ```
 
@@ -167,11 +174,11 @@ Boundaries section says what it leaves out.
 
 ## Learn interactively
 
-The Agent Lab organizes 35 lessons into nine stages: the basic agent,
+The Agent Lab organizes 38 lessons into nine stages: the basic agent,
 context and memory, extending the agent, safety and permissions, tools at scale, multi-agent,
-long-running work, coding agents and evaluation. The course begins with Talk to an LLM and has 19 core lessons and 16 optional deep dives, in one order. Each question
-names the next question. Swarms, recovery records, native decisions
-and request evidence have docs and examples but no lesson; the
+long-running work, coding agents and evaluation. The course begins with Talk to an LLM and has 20 core lessons and 18 optional deep dives, in one order. Each question
+names the next question. Durable swarm scheduling, recovery records, native
+decisions and request evidence have docs and examples but no lesson; the
 [learning path](docs/learning-path.md#runtime-the-course-does-not-teach) lists them.
 
 Follow one report assistant as a shared design exercise: each lesson shows one

@@ -23,7 +23,7 @@ upward or reaches into another module's private names.
 
 ```mermaid
 flowchart TD
-    CLI[cli: python -m agent] --> Ext[ext: subagents, evaluation, memory, async/durable tools, skills, plans, retrieval, programs, coordination, capabilities, budgets]
+    CLI[cli: python -m agent] --> Ext[ext: subagents, swarms, handoffs, evaluation, memory, async/durable tools, skills, plans, retrieval, programs, coordination, teams, capabilities, budgets]
     CLI --> MCP[mcp: stdio and HTTP servers]
     Ext --> Runtime[runtime: Agent]
     Runtime --> Loop[loop]
@@ -52,7 +52,7 @@ and a session's `checkpoint`), and the runtime learns about subagents only throu
 | Context | Validated conversation storage, immutable branch ancestry, source-bound handoffs, and the model view with summaries of older turns | [context/](../agent/context/) |
 | Loop | One run: model requests, stop rules, sequential tool batches, recording and progress events; the `Request` that hooks change and the tool calls they refuse or rewrite | [loop.py](../agent/loop.py) |
 | Runtime | What stays the same between runs, and per run the loop, its session and context control | [runtime.py](../agent/runtime.py) |
-| Extensions | Background subagents and tools; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals, owned descendants, model steps and native decision results; verified swarm dispatch, worker coordination, capabilities, budgets, request/response evidence, durable trace carriers and workspace checkpoints | [ext/](../agent/ext/) |
+| Extensions | Background subagents and tools, and template swarms over the subagents; role handoffs over one conversation; versioned evaluation; memory and discovery; verified plans and programs; durable approvals, phases, child/input journals, owned descendants, model steps and native decision results; verified swarm dispatch, worker coordination, agent teams, capabilities, budgets, request/response evidence, durable trace carriers and workspace checkpoints | [ext/](../agent/ext/) |
 | Presentation | Assembling an agent from options, terminal input, commands and event rendering | [cli.py](../agent/cli.py) |
 
 Tool handlers contain task-specific behavior. The loop calls the registry without
@@ -219,6 +219,16 @@ The Board alone verifies and releases dependencies. Cancellation/expiry do not
 free slots; started work needs explicit recovery after its owner stops. Replay
 intersects enclosing task, frozen dispatch and original/current child consent.
 
+The [agent team](reference/agent-team.md) composes the same Board with one
+thread and one in-memory Session per teammate. The host binds every sender and
+owner; mail reaches a member through the loop's `inbox` before its next request,
+or starts an idle member's next run with `Agent.resume`, and is acknowledged only
+when the recipient's Session holds its typed `notice` record. A message is never
+an approval: teammates' calls are asked from the lead's thread. The team adds
+tools through a request hook and `registry.with_tools()`, and the loop and
+runtime are unchanged. Its threads and Sessions do not survive a restart; the
+child journal and child tree are the durable path.
+
 ## Three views of one run
 
 The [decision-result journal](reference/decision-results.md) owns immutable
@@ -333,7 +343,10 @@ transaction, and neither replays a failed audit write automatically.
 | Add a sandbox backend | Subclass `Sandbox` and implement `wrap()`, and `stop_command()` if killing the host process group does not stop a command | Confine writes and network as the `Policy` says; set `isolated` only if it does, and `filters_domains` only if it routes `Policy.domains` through the proxy |
 | Evaluate an agent | A task file, `load_tasks()` and `run_eval()`, with `fixture=` for scripted trials | Name the source in the report; a fixture run tests the harness, not a model |
 | Use tools from MCP servers | `StdioServer`, `HttpServer` or `McpServers.from_file()`, then `tools()` and `resource_tools()` into the registry, and `update()` in a hook; `oauth=` for a server that needs a sign-in | Set timeouts per server; mark a server trusted only if its annotations may decide approval; `close()` when done |
+| Pass the conversation between roles | `Role` entries in `Handoffs(roles, start=...)`, connected as `Agent(tools=handoffs.tools(), extensions=[handoffs])` | One active role in extension state, changed only by its transfer tool and visible after the whole batch is stored; the role's section and tools replace the last one's over the same history; the first transfer of a batch counts; bound transfers per user request with `max_handoffs` |
 | Delegate to other agents | `Subagent` entries in `Subagents`, connected as `Agent(tools=[*tools, *subagents.tools()], inbox=subagents.finished)` | Give each child what it needs in its task; make shared tools safe to call from several threads; pass `approve` to ask about children's calls from the parent's thread; `close()` when done |
+| Run one task over a list of items | [`Swarm(subagents)`](reference/agent-swarm.md), its `tools()` beside the subagent tools, with `inbox=subagents.finished` | Check the template and items before any child starts; share `max_running` with every other child; collect each child with `wait()` so no notice repeats it; return one bounded row per item, in item order; cancel the rest on a timeout or a cancelled run |
+| Run a lead with named teammates | `Team(board, [Subagent(...)])`, `team.tools()` in the lead's tools and `team.run(lead, prompt, session=...)` | Name members from the Board's workers; deliver mail through each member's inbox before a request and acknowledge it once its Session holds it; ask teammates' approvals from the lead's thread; `close()` when done; nothing survives a restart |
 | Overlap tools with inference | `AsyncTools(tools)`, its `tools()` in the parent registry and `finished` as `Agent.inbox` | Preserve original approval and guards before dispatch; consume task receipts and completion notices separately; filter completions, respect dependencies and close the pool; no native token interruption |
 | Recover durable tools | `DurableSession.submit(request_id, prompt)`, then `resume(agent)` | Journal intent and checked results; reuse cached output, retry only replay-safe attempts; preserve input admission and whole history atomically; one owner, no external exactly-once guarantee |
 | Associate model results with an interrupted input | `ModelJournal.activate_child(...)`, then explicit `recover_child(...)` after stopping the owner | Bind actual Session, full-history point and purpose; freeze body/route/policy; retain bounded physical identities and existing observers; hold unknown work without resolving spend or tool authority |
@@ -346,7 +359,7 @@ transaction, and neither replays a failed audit write automatically.
 | Preserve native decision results | `DecisionJournal`, `DecisionDefinition` and native complete-body capture | Freeze input/taxonomy; save raw response before observers; recover under a revision fence without replaying known outputs; keep usage reconciliation and tool authority separate |
 | Persist a child's accepted work and results | `ChildJournal`, `ChildDefinition`, bounded host dispatch, `inbox(parent_session)` | Stable membership, ordered inputs and one active input per child; conservative recovery and revisioned outcomes; acknowledge outbox ids after durable parent storage |
 | Trace cold workers and physical attempts | `TraceJournal`, `TraceHook` and a wrapped `on_attempt` observer | Save parent carriers before new child admission; bind retries to one logical series; keep shared-work links distinct; trace recovery never replays work or settles budgets |
-| Dispatch verified dependent work | `Swarm` over `Board` and `ChildJournal` | Persistent slot capacity, recoverable claim/admission/publication receipts and exact child inputs; join before release, intersect replay consent and keep unknown effects blocked |
+| Dispatch verified dependent work | `swarm_dispatch.Swarm` over `Board` and `ChildJournal` | Persistent slot capacity, recoverable claim/admission/publication receipts and exact child inputs; join before release, intersect replay consent and keep unknown effects blocked |
 | Change startup settings | Pass constructor arguments or `Agent.from_files()` overrides | Explicit values replace defaults; file loading is opt-in |
 
 The current transport speaks Chat Completions. Supporting another native protocol

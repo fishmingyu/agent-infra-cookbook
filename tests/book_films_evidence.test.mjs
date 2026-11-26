@@ -1,4 +1,5 @@
-// The collaboration and evidence films keep the contracts of agent/ext/subagents.py, coordination.py and evals.py.
+// The collaboration and evidence films keep the contracts of agent/ext/subagents.py, swarm.py, handoffs.py,
+// coordination.py, team.py and evals.py.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { events } from "../book/learn/films.mjs";
@@ -196,4 +197,70 @@ test("the trajectory film keeps the failed call on the record and never passes a
   const raised = down.findIndex((e) => e.label.startsWith("observe() → ConnectionError"));
   assert.equal(down[raised - 1].counter.value, "passed");
   assert.equal(down[raised + 1].counter.value, "error");
+});
+
+test("the swarm film fills at most max_running slots, keeps the table in item order and makes a failure one row", () => {
+  const finish = {};
+  for (const maxRunning of [1, 3, 6]) {
+    const run = events("swarm", { maxRunning }).events;
+    for (const e of run) {
+      const busy = e.bars.slots.filter((s) => s.pending).length;
+      assert.ok(busy <= maxRunning, `${maxRunning}: ${e.label} has ${busy} clerks running`);
+      // From the first clerk on, the table keeps one place per item, in item order, whatever order they finish in.
+      if (e.kind === "child" || e.bars.table.length) assert.deepEqual(labels(e.bars.table).map((label) => label.split(" · ")[0]),
+        ["travel", "meals", "software", "hardware", "training", "office"]);
+    }
+    // Clerks start in item order, and the hardware clerk's failure is its row, not the end of the swarm.
+    const started = run.filter((e) => e.kind === "child" && e.status === "running").map((e) => e.label.split(" start ")[1]);
+    assert.deepEqual(started, ["travel", "meals", "software", "hardware", "training", "office"]);
+    const end = run.at(-1).bars.table;
+    assert.equal(end.find((s) => s.label.startsWith("hardware")).actor, "error");
+    assert.equal(end.filter((s) => s.actor === "tool").length, 5);
+    finish[maxRunning] = run.at(-1).counter.value;
+  }
+  // Elapsed time is the longest lane: every item one after another, the first slot's two, or the slowest alone.
+  assert.deepEqual(finish, { 1: "t = 18", 3: "t = 7", 6: "t = 5" });
+});
+
+test("the handoffs film changes the role at the end of the batch, counts the first transfer and keeps the history", () => {
+  for (const batch of ["one", "two"]) {
+    const run = events("handoffs", { batch }).events;
+    // The history only grows: each request carries every message before it, after the role's section.
+    const history = run.map((e) => e.bars.request.slice(2).map((s) => s.label));
+    history.forEach((messages, i) => i && assert.deepEqual(messages.slice(0, history[i - 1].length), history[i - 1]));
+    // A transfer is hatched until its batch is recorded; the next request is the new role's.
+    const transfer = run.findIndex((e) => e.tool === "transfer_to_policy");
+    assert.ok(run[transfer].bars.role[0].pending && run[transfer].bars.role[0].label === "active: triage");
+    const next = run.findIndex((e, i) => i > transfer && e.label.startsWith("request #"));
+    assert.match(run[next].label, /^request #2 · policy/);
+    assert.equal(run[next].bars.request[1].label, "policy section, tools");
+    // The next question starts with the role the session stored.
+    assert.match(run.find((e) => e.label.startsWith("request #4")).label, /· policy ·/);
+  }
+  const refused = events("handoffs", { batch: "two" }).events.find((e) => e.tool === "transfer_to_writer");
+  assert.equal(refused.status, "error");
+  assert.match(refused.label, /policy took over earlier in this batch/);
+});
+
+test("the teams film delivers mail before a busy teammate's next request and lets it wake an idle one", () => {
+  const busy = events("teams", { checker: "busy" }).events;
+  const sent = busy.findIndex((e) => e.tool === "send_message");
+  const returned = busy.findIndex((e) => e.label.startsWith("read_receipts() →"));
+  const delivered = busy.findIndex((e) => e.label.startsWith("inbox → [Team message] from drafter"));
+  // The message waits in the mailbox while the call runs, and enters only between the batch and the next request.
+  assert.ok(sent < returned && returned < delivered);
+  for (const e of busy.slice(sent, delivered)) assert.equal(e.bars.mailbox.length, 1, e.label);
+  assert.equal(busy[delivered].bars.mailbox.length, 0);
+  assert.match(busy[delivered + 1].label, /^request → checker/);
+  const idle = events("teams", { checker: "idle" }).events;
+  const woke = idle.findIndex((e) => e.label.startsWith("wake: notice stored"));
+  assert.equal(idle[woke - 1].counter.value, "checker waiting");
+  assert.equal(idle[woke].counter.value, "checker running");
+  // Either way the lead hears each run that ended, with its answer, and a claim before T3's needs is refused.
+  for (const run of [busy, idle]) {
+    assert.equal(run.find((e) => e.label.startsWith('claim_task("T3")')).status, "error");
+    assert.ok(run.some((e) => e.label.startsWith("[Teammate idle] drafter: Drafted")));
+    assert.match(run.at(-1).counter.detail, /^T1 completed · T2 completed · T3 pending$/);
+  }
+  assert.deepEqual(labels(idle.at(-1).bars.lead), ["checker idle", "drafter idle"]);
 });

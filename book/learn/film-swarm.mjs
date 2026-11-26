@@ -1,0 +1,140 @@
+import { child, plural, recorder } from "./film-kit.mjs";
+
+const SWARM_CODE = [
+  "def run(self, agent, task, items):  # run_swarm",
+  "    self._check(agent, task, items)",
+  "    while waiting and running() < max_running:",
+  '        spawn(agent, task.replace("{item}", item))',
+  "    # ...until every child it started stopped",
+  "    for index, id in started.items():",
+  "        results[index] = _result(wait(id))",
+  '    return "\\n".join(_row(n, item, result) ...)',
+];
+
+// examples/51_agent_swarm.py: six July categories, in item order. A clerk takes `time` units; the hardware receipts
+// are unreadable scans, so that clerk runs out of turns and fails.
+const ITEMS = [
+  { item: "travel", time: 3, answer: "898.20 EUR" },
+  { item: "meals", time: 2, answer: "171.60 EUR" },
+  { item: "software", time: 5, answer: "178.00 EUR" },
+  { item: "hardware", time: 2, error: "MaxTurnsExceeded" },
+  { item: "training", time: 4, answer: "450.00 EUR" },
+  { item: "office", time: 2, answer: "103.45 EUR" },
+];
+
+function swarmFilm({ maxRunning = 3 } = {}) {
+  let t = 0;
+  let requests = 0;
+  const waiting = ITEMS.map((_, index) => index);
+  const running = new Map(); // item index -> the time it ends
+  const done = new Set();
+  const slots = [];
+  const table = ITEMS.map(({ item }) => null);
+  const f = recorder(() => ({
+    value: `t = ${t}`,
+    label: "illustrative time units",
+    detail: `${running.size} of ${maxRunning} running · ${plural(done.size, "row")} done`,
+  }));
+  f.bars.table = [];
+  f.bars.slots = slots;
+  // The table keeps a place for every item, in item order, whatever order the clerks finish in.
+  const drawTable = () => {
+    f.bars.table.splice(0, f.bars.table.length, ...ITEMS.map(({ item, error }, index) => !table[index]
+      ? f.segment("reserve", item, 1)
+      : f.segment(error ? "error" : "tool", `${item} · ${table[index]}`, 1)));
+  };
+  // Each slot is a clerk at work, hatched until it stops, or a free slot.
+  const drawSlots = () => {
+    const busy = [...running.keys()].map((index) => f.segment("tool", ITEMS[index].item, 1, { pending: true }));
+    slots.splice(0, slots.length, ...busy, ...Array.from({ length: maxRunning - busy.length }, () => f.segment("reserve", "free", 1)));
+  };
+  const start = (note) => {
+    while (waiting.length && running.size < maxRunning) {
+      const index = waiting.shift();
+      running.set(index, t + ITEMS[index].time);
+      drawSlots();
+      f.event("runtime", `${running.size - 1} running < ${maxRunning} → start ${ITEMS[index].item}`, note(index), {
+        ...child("running"),
+        tag: "spawn",
+        line: 3,
+      });
+    }
+  };
+  const finish = (index) => {
+    t = running.get(index);
+    running.delete(index);
+    done.add(index);
+    const { item, answer, error } = ITEMS[index];
+    table[index] = error ? "error" : answer;
+    drawSlots();
+    drawTable();
+    if (error) {
+      f.event("error", `${item}: ${error}, 2 turns`, "Its receipts are unreadable scans. The clerk read them twice and ran out of turns: an error, not a crash.", {
+        ...child("error"),
+        tag: "clerk",
+      });
+    } else {
+      f.event("tool", `${item} completed at t=${t} · ${answer}`, index === 1
+        ? "Meals started with travel but finished first. Its row waits in second place."
+        : "Its answer takes its item's place in the table, not the next free one.", { ...child("completed"), tag: "clerk" });
+    }
+  };
+
+  f.phase("You ask", "Six categories, one job each, and no job needs another's answer.");
+  f.event("you", "Total our July expenses by category.", "One question over six independent piles of receipts.", { seen: true });
+  requests += 1;
+  f.event("loop", "request #1 → parent · run_swarm offered", "The parent model writes the task once and lists the items.");
+  f.event("model", 'tool_calls · run_swarm("clerk", task, 6 items)', "One call. The task holds {item} once, where each category goes.", {
+    tag: "parent",
+    line: 0,
+  });
+  f.event("runtime", "{item} once · 6 distinct items · checked", "The model's arguments are checked before any clerk starts; a mistake here starts none.", {
+    tag: "check",
+    line: 1,
+  });
+
+  drawTable();
+  drawSlots();
+  f.phase("Fill the slots", `At most ${plural(maxRunning, "clerk")} at once, counting any child the parent started itself.`);
+  start((index) => index === 0
+    ? "Each clerk is a child with an empty Session. Its task is the template with travel in it."
+    : waiting.length || running.size === maxRunning ? "Another slot, another item, in item order." : "The last free slot.");
+
+  f.phase("A slot frees", maxRunning >= ITEMS.length
+    ? "Every item had a slot from the start, so elapsed time is the slowest clerk's."
+    : "A stopped clerk frees its slot, and the next waiting item takes it.");
+  while (running.size) {
+    const [index] = [...running.entries()].sort(([a, x], [b, y]) => x - y || a - b)[0];
+    finish(index);
+    start(() => ITEMS[index].error
+      ? "The failed clerk's slot is free like any other. The swarm goes on."
+      : "The freed slot goes to the next item that waits.");
+  }
+
+  f.phase("One table", `Elapsed time is the longest lane, t=${t}. Cost is every clerk's 2 requests: 12, however many ran at once.`);
+  f.event("runtime", `wait(id) × 6 · ${plural(ITEMS.length, "row")} in item order`, "Each child is collected here, so no notice will report it again before the next request.", {
+    tag: "swarm",
+    line: 5,
+  });
+  f.event("tool", "[4] hardware: error: MaxTurnsExceeded", "A failed clerk is one row of the result. The call itself succeeds.", { line: 6 });
+  f.event("session", "commit · assistant + 1 result", "The table is one tool result in the parent's history, six short rows.", { size: "+2 msgs" });
+  requests += 1;
+  f.event("loop", `request #${requests} → parent · 4 messages`, "The parent reads the table, not the receipts.");
+  f.event("model", "5 categories total 1801.25 EUR; hardware failed.", `The answer at t=${t}: 2 parent requests and 12 clerk requests.`, {
+    tag: "parent",
+    seen: true,
+  });
+  return { id: "swarm", code: SWARM_CODE, phases: f.phases };
+}
+
+export const film = {
+  title: "Six categories, one table",
+  source: "agent/ext/swarm.py",
+  bars: [
+    { key: "table", label: "table · one row per item", capacity: 6, unit: "row" },
+    { key: "slots", label: "slots · clerks at work", capacity: 6, unit: "slot" },
+  ],
+  controls: [{ key: "maxRunning", label: "max_running", options: [1, 3, 6].map((n) => ({ value: n, label: String(n) })) }],
+  defaults: { maxRunning: 3 },
+  build: swarmFilm,
+};

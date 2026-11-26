@@ -123,6 +123,23 @@ Each phase doc's Boundaries section says what it leaves out.
 - [x] [Workspace checkpoints](docs/reference/workspace.md#checkpoints): a copy of each file before its first change, kept outside the workspace, and restore
 - [ ] Saving what commands change, and checkpoints shared by several processes
 
+## [Phase 19: Agent swarm](docs/phase19-agent-swarm.md)
+
+- [x] [Template fan-out](docs/reference/agent-swarm.md): one task over a list of items through `Subagents`, within their one `max_running` bound, joined into one bounded table in item order
+- [ ] Retrying the items that failed, and a swarm that survives a process restart
+
+## [Phase 20: Handoffs](docs/phase20-handoffs.md)
+
+- [x] [Role handoffs](docs/reference/handoffs.md): one conversation passed between roles by `transfer_to_<name>` tools, the active role kept in extension state from the next request, through resume and compaction
+- [ ] A handoff that also hands over a filtered or summarized history, as the Agents SDK's input filters do
+
+## [Phase 21: Agent teams](docs/phase21-agent-teams.md)
+
+- [x] A lead and named teammates over one Board: teammate Sessions kept between runs, host-bound senders and a flat team
+- [x] Mail delivered as notices before a member's next request, or as the input of an idle member's next run, and acknowledged once its Session holds it
+- [x] Idle notices with each run's answer, `max_teammates` and `max_running`, approvals from the lead's thread, shutdown after the current run
+- [ ] Teams that survive a restart, interrupting a running teammate, and evaluating a team against one agent with the same budget
+
 ## Frontier harness and swarm work
 
 The [evidence-based gap matrix](docs/frontier-harnesses.md) compares pinned Pi,

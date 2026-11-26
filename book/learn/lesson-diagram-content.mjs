@@ -9,6 +9,12 @@ const frame = (caption, changes = {}, { during, links = [], time, transfers = []
   ({ caption, during, changes, links, time, transfers, sequence, hold });
 const state = (status, tone = "active", detail) => ({ status, tone, detail });
 const move = (from, to, text) => ({ from, to, text });
+// Agent Teams: a member of the team, a piece of mail in a member's mailbox, an entry in a member's Session, and a
+// task on the Board's list.
+const member = (id, title, part, detail = "") => ({ ...cell(id, title, detail), kind: "member", part });
+const mail = (id, owner, title, text) => ({ ...cell(id, title, text), kind: "mail", member: owner });
+const entry = (id, owner, role, title, text = "") => ({ ...cell(id, title, text), kind: "entry", member: owner, role });
+const task = (id, title, what, needs = "") => ({ ...cell(id, title), kind: "task", what, needs });
 
 // The team in Programmatic Tools, as members() and expense() return it in examples/20_programmatic.py.
 export const programMembers = [["ada", 310], ["bo", 275], ["cy", 420]];
@@ -98,6 +104,59 @@ export const lessonDiagrams = {
         frame("The same comparison ends at **5 instead of 7**. Overlapping the reads saved two units.", {
           "parallel-compare": state("Ends at 5", "ok"),
         }, { time: 5, during: "**Comparing the licenses**" })),
+    ],
+  },
+  // examples/51_agent_swarm.py: one run_swarm call over six July categories, three clerks at a time. The clerks
+  // start and finish in the example's order; the hardware receipts are unreadable and that clerk fails.
+  swarm: {
+    title: "Six July Categories, Three Clerks at a Time",
+    // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
+    footRule: true,
+    frameMs: 1750,
+    columns: 9,
+    ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"],
+    axis: "Time Units",
+    rows: [row("Parent", "loop"), row("Slot 1"), row("Slot 2"), row("Slot 3")],
+    cells: [
+      bar("parent-wait", 0, 0, 7, "Waiting for the table"),
+      bar("parent-join", 0, 7, 2, "Answer"),
+      bar("travel", 1, 0, 3, "Travel"),
+      bar("training", 1, 3, 4, "Training"),
+      bar("meals", 2, 0, 2, "Meals"),
+      bar("hardware", 2, 2, 2, "Hardware"),
+      bar("office", 2, 4, 2, "Office"),
+      bar("software", 3, 0, 5, "Software"),
+    ],
+    stages: [
+      stage("Start Three",
+        frame("The parent calls **run_swarm** once, with six categories. Three clerks start; **three wait** for a slot.", {
+          "parent-wait": state("run_swarm · 6 items", "quiet"),
+          travel: state("Reading"), meals: state("Reading"), software: state("Reading"),
+        }, { time: 0 })),
+      stage("A Slot Frees",
+        frame("Meals is done at 2, and **hardware takes its slot**. No more than three clerks run at once.", {
+          meals: state("171.60 EUR", "ok"), hardware: state("Reading"),
+        }, { time: 2, during: "**Three clerks** read their receipts." }),
+        frame("Travel is done at 3, so **training starts** in the first slot.", {
+          travel: state("898.20 EUR", "ok"), training: state("Reading"),
+        }, { time: 3, during: "**Three clerks** read their receipts." })),
+      stage("A Failure Is a Row",
+        frame("The hardware scans are unreadable, and its clerk runs out of turns. **Its row is an error**; office takes the slot.", {
+          hardware: state("Unreadable", "bad"), office: state("Reading"),
+        }, { time: 4, during: "The hardware clerk reads **its scans** again." }),
+        frame("Software and office finish by 6. The failure **stopped no other clerk**.", {
+          software: state("178.00 EUR", "ok"), office: state("103.45 EUR", "ok"),
+        }, { time: 6, during: "**Three clerks** read their receipts." }),
+        frame("Training is done at 7. **The first slot ran longest**: travel, then training.", {
+          training: state("450.00 EUR", "ok"),
+        }, { time: 7, during: "**Training** reads on alone." })),
+      stage("Join",
+        frame("Every clerk has stopped, so the parent gets **one table of six rows**, in item order.", {
+          "parent-wait": state("6 rows", "ok"), "parent-join": state("Reading"),
+        }, { time: 7, transfers: [move("training", "parent-join", "Table · 6 rows")] }),
+        frame("Five totals and one error. Elapsed time is **the longest lane**; cost is all 12 clerk requests and the parent’s 2.", {
+          "parent-join": state("5 of 6 totals", "ok"),
+        }, { time: 9, during: "The parent **reads the table**." })),
     ],
   },
   planning: {
@@ -235,6 +294,65 @@ export const lessonDiagrams = {
         frame("With the page in its input, the model **asks for the PDF** while the contact lookup runs.", {
           "request-4": state("Proposes PDF", "ok"),
         }, { time: 10 })),
+    ],
+  },
+  // examples/53_agent_team.py: a lead, a drafter and a checker over one Board. The drafter's note reaches the checker
+  // while the checker is in a tool call, so it waits in the checker's mailbox until the checker's next request.
+  teams: {
+    title: "The July Report, Drafted and Checked by a Team",
+    cells: [
+      member("lead", "Lead", "loop"),
+      member("drafter", "Drafter", "multi", "Not added yet"),
+      member("checker", "Checker", "multi", "Not added yet"),
+      mail("lead-mail", "lead", "[Teammate idle] drafter", "Drafted travel (840) and meals (210)."),
+      mail("checker-mail", "checker", "from: drafter", "travel total includes the refund"),
+      entry("lead-task", "lead", "user", "Prepare the July report"),
+      entry("drafter-task", "drafter", "user", "Draft T1 and T2"),
+      entry("checker-task", "checker", "user", "Check T3, the totals"),
+      entry("checker-note", "checker", "notice", "[Team message] from drafter", "travel total includes the refund"),
+      task("t1", "T1", "Draft the travel section"),
+      task("t2", "T2", "Draft the meals section"),
+      task("t3", "T3", "Check the report totals", "needs T1, T2"),
+    ],
+    stages: [
+      stage("Tasks",
+        frame("The lead creates **three tasks** on the Board. T3 needs T1 and T2, so no one can claim it yet.", {
+          lead: state("Running", "active", "create_task × 3"), "lead-task": shown(),
+          t1: state("Pending", "quiet", "revision 0"), t2: state("Pending", "quiet", "revision 0"),
+          t3: state("Pending", "quiet", "revision 0"),
+        }, { sequence: true, transfers: [move("lead", "t1", "create_task"), move("lead", "t2", "create_task"),
+          move("lead", "t3", "create_task")] }),
+        frame("It adds a **drafter** and a **checker**. Each starts on its task in **a Session of its own**.", {
+          lead: state("Waiting for mail", "quiet", ""),
+          drafter: state("Running", "active", "board_tasks"), checker: state("Running", "active", "board_tasks"),
+          "drafter-task": shown(), "checker-task": shown(),
+        }, { transfers: [move("lead", "drafter-task", "add_teammate"), move("lead", "checker-task", "add_teammate")] })),
+      stage("Claim",
+        frame("The drafter claims **T1** at revision 0. The Board records the owner, at revision 1.", {
+          drafter: state("Running", "active", "claim_task T1"), t1: state("Running", "active", "drafter · revision 1"),
+        }, { transfers: [move("drafter", "t1", "claim at revision 0")] }),
+        frame("It claims **T2** the same way. T3 still waits for both.", {
+          drafter: state("Running", "active", "claim_task T2"), t2: state("Running", "active", "drafter · revision 1"),
+        }, { transfers: [move("drafter", "t2", "claim at revision 0")] })),
+      stage("Mail",
+        frame("The drafter writes to the checker, which is **in a tool call**. The message **waits in its mailbox**.", {
+          drafter: state("Running", "active", "send_message"), checker: state("Running", "active", "read_receipts()"),
+          "checker-mail": state("", "active"),
+        }, { transfers: [move("drafter", "checker-mail", "send_message")] })),
+      stage("Delivery",
+        frame("The call returns. **Before the checker’s next request**, the message enters its Session as a notice.", {
+          checker: state("Running", "active", ""), "checker-mail": state("", "idle"),
+          "checker-note": state("", "ok"),
+        }, { transfers: [move("checker-mail", "checker-note", "notice")] })),
+      stage("Idle",
+        frame("The drafter publishes **T1 and T2**. Each task completes in the same step as its section.", {
+          drafter: state("Running", "active", "publish_task × 2"),
+          t1: state("Completed", "ok", "drafter · revision 2"), t2: state("Completed", "ok", "drafter · revision 2"),
+        }, { transfers: [move("drafter", "t1", "publish"), move("drafter", "t2", "publish")] }),
+        frame("The drafter’s run ends. It goes **idle**, and the lead’s mailbox gets a notice with **its last answer**.", {
+          drafter: state("Idle", "quiet", ""), "lead-mail": state("", "active"),
+          lead: state("Mail arrived", "active", ""),
+        }, { transfers: [move("drafter", "lead-mail", "idle notice")] })),
     ],
   },
 };

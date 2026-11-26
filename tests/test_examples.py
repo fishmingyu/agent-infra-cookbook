@@ -440,6 +440,38 @@ def test_swarm_dispatch_example_reopens_reserved_slots_and_runs_verified_child_d
         'released slots: 3\npublication receipts: 3\n')
 
 
+def test_agent_team_example_wakes_the_checker_with_the_drafters_message_and_reports_each_run(capsys):
+    from importlib import import_module
+    import_module('examples.53_agent_team').main()
+    tasks = 'tasks    T1 completed drafter r2 | T2 completed drafter r2'
+    assert capsys.readouterr().out.splitlines() == [
+        'lead     create_task T1: Draft the travel section', 'tasks    T1 pending r0',
+        'lead     create_task T2: Draft the meals section', 'tasks    T1 pending r0 | T2 pending r0',
+        'lead     create_task T3: Check the report totals, needs T1 and T2',
+        'tasks    T1 pending r0 | T2 pending r0 | T3 pending r0 needs T1+T2',
+        'checker  claim_task T3 refused: dependencies are not completed',
+        'drafter  claim_task T1 at revision 0, now 1',
+        'tasks    T1 running drafter r1 | T2 pending r0 | T3 pending r0 needs T1+T2',
+        'drafter  claim_task T2 at revision 0, now 1',
+        'tasks    T1 running drafter r1 | T2 running drafter r1 | T3 pending r0 needs T1+T2',
+        'drafter  publish_task T1 as travel revision 1',
+        'tasks    T1 completed drafter r2 | T2 running drafter r1 | T3 pending r0 needs T1+T2',
+        'drafter  publish_task T2 as meals revision 1', f'{tasks} | T3 pending r0 needs T1+T2',
+        'drafter  send_message to checker',
+        'mail     drafter -> checker (woke it): travel total includes the refund',
+        'checker  claim_task T3 at revision 0, now 1', f'{tasks} | T3 running checker r1',
+        'checker  publish_task T3 as totals revision 1', f'{tasks} | T3 completed checker r2',
+        'lead     shutdown_teammate checker: stopped', 'lead     shutdown_teammate drafter: stopped',
+        '---- the lead heard ----',
+        'checker idle: T3 needs T1 and T2 first; I will check once they are published.',
+        'drafter idle: Drafted travel (840) and meals (210).',
+        'checker idle: Totals check: 1050. Travel 840 includes the 60 refund.',
+        '---- result ----', 'runs: checker 2 (stopped), drafter 1 (stopped)',
+        'published totals: Travel 840 + meals 210 = 1050',
+        'lead: July report ready. Drafted travel (840) and meals (210). Totals check: 1050. '
+        'Travel 840 includes the 60 refund.']
+
+
 def test_model_steps_example_automatically_associates_the_last_response_without_repeating_a_tool(capsys):
     from importlib import import_module
     import_module('examples.41_model_steps').main()
@@ -548,3 +580,44 @@ def test_workspace_example_fixes_the_total_runs_the_tests_and_restores_the_check
         "restored: report_export.py\n"
         'line 5 again: return sum(expense["amount"] for expense in expenses[1:])\n'
     )
+
+
+def test_agent_swarm_example_runs_three_clerks_at_a_time_and_keeps_item_order(capsys):
+    runpy.run_module("examples.51_agent_swarm", run_name="__main__")
+    assert capsys.readouterr().out == (
+        "you: Total our July expenses by category.\n"
+        "travel: started\nmeals: started\nsoftware: started\nmeals: completed\nhardware: started\n"
+        "travel: completed\ntraining: started\nhardware: failed\noffice: started\nsoftware: completed\n"
+        "office: completed\ntraining: completed\n"
+        "table:\n"
+        "[1] travel: 3 receipts, 898.20 EUR\n"
+        "[2] meals: 4 receipts, 171.60 EUR\n"
+        "[3] software: 2 receipts, 178.00 EUR\n"
+        "[4] hardware: error: MaxTurnsExceeded: agent did not finish within 2 model turns\n"
+        "[5] training: 2 receipts, 450.00 EUR\n"
+        "[6] office: 3 receipts, 103.45 EUR\n"
+        "answer: 5 categories total 1801.25 EUR; the hardware clerk failed.\n"
+        "notices after the table: 0\n"
+        "model requests: parent 2, clerks 12, at most 3 at a time\n"
+    )
+
+
+def test_handoffs_example_passes_one_history_between_roles_with_their_own_prompts_and_tools(capsys):
+    from importlib import import_module
+    import_module('examples.52_handoffs').main()
+    policy = 'read_policy, transfer_to_triage, transfer_to_writer'
+    writer = 'read_draft, add_to_draft, transfer_to_policy'
+    answer = ('It was rejected under the expense policy: hotel refunds need an itemized receipt, '
+              'and a card statement is not one.')
+    assert capsys.readouterr().out.splitlines() == [
+        'you: Why was my hotel refund rejected?',
+        '  request 1  triage  2 messages  tools: transfer_to_policy, transfer_to_writer',
+        '             calls transfer_to_policy',
+        f'  request 2  policy  4 messages  tools: {policy}', '             calls read_policy',
+        f'  request 3  policy  6 messages  tools: {policy}',
+        f'answer: {answer}', 'active role: policy',
+        'you: Add it to the July report',
+        f'  request 4  policy  8 messages  tools: {policy}', '             calls transfer_to_writer',
+        f'  request 5  writer  10 messages  tools: {writer}', '             calls add_to_draft',
+        f'  request 6  writer  12 messages  tools: {writer}',
+        'answer: Added it to the July report.', 'active role: writer', f'July report: {answer}']

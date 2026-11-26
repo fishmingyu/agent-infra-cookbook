@@ -13,7 +13,7 @@ import pytest
 from agent import Agent, ScriptedClient, Tool
 from agent.ext.children import ChildDefinition, ChildJournal
 from agent.ext.coordination import Board
-from agent.ext.swarm import Swarm
+from agent.ext.swarm_dispatch import Swarm
 from examples._offline import sequence_chat
 
 
@@ -250,7 +250,7 @@ from pathlib import Path
 from agent import Agent, ScriptedClient
 from agent.ext.children import ChildDefinition, ChildJournal
 from agent.ext.coordination import Board
-from agent.ext.swarm import Swarm
+from agent.ext.swarm_dispatch import Swarm
 from examples._offline import sequence_chat
 root, boundary = Path(sys.argv[1]), sys.argv[2]
 def respond(**request):
