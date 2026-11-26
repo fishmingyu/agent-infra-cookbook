@@ -32,7 +32,7 @@ def test_the_book_builds_with_the_standard_library_and_every_local_link_resolves
     # The book is the course: no reference chapters, source pages or search index of its own.
     assert not any((out / name).exists() for name in ("reference.html", "docs", "source", "search-index.json"))
     assert sorted(path.name for path in (out / "learn").glob("*.html")) == \
-        ["request.html", "session-layout-demos.html", "timeline-demos.html"]
+        ["ai-elements.html", "request.html", "session-layout-demos.html", "timeline-demos.html"]
     # Each question carries the code it shows, read from this checkout, and an index for language models lists them.
     built = json.loads((out / "learn" / "curriculum.json").read_text(encoding="utf-8"))
     assert all(lesson["snippets"] for lesson in [built["introduction"], *built["lessons"]])
