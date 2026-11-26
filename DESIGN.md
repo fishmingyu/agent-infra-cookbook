@@ -320,9 +320,10 @@ in the configuration column. Status uses text as well as semantic colour.
   system outside the runtime is `sunken`. The lesson's part has its class's full colour for its outline and a
   deeper ground at the moment it acts, and a thing it stops turns `danger`. No line is drawn across the lesson's
   part: a line stops at one edge and goes on from the other, and the part carries no numbers. The part is wide
-  enough to hold the thing it handles, which stops inside it and never over its name. A line's name stands on the
-  line, above its left end, never inside a part; a gap a thing waits in is wide enough for the name and the thing
-  side by side. A thing a part holds is drawn inside that part: what has arrived is never left on the line it
+  enough to hold the thing it handles, which stops inside it and never over its name. A line's name stands at its
+  left end, never inside a part, clear of the line by more than half a pill: above it, or below the lower line of a
+  pair, so a thing resting on a line never covers a name. A thing on its way rests in the part it goes to, never on a
+  line shorter than itself. A thing a part holds is drawn inside that part: what has arrived is never left on the line it
   came by. A part that hangs on another stands close beside it, with a gap between them, and parts of one rank are one width. Lanes to
   one part are 64 apart, a thing waiting between two parts clears both, and what a part adds to a thing is `ok`. Where a lesson is about which of several places a piece of text is in, the figure is
   those places side by side with no lines at all: the same piece moves, or a copy of it does while the original

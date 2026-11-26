@@ -1676,8 +1676,9 @@ const approvals = {
 // against the revision the draft started from, and closes the task in the same step; a draft from an older
 // revision is refused, and its worker keeps both the draft and the task.
 const BOARD = { ada: [20, 20, 250, 130], bo: [20, 166, 250, 130], board: [370, 20, 300, 276], report: [744, 20, 276, 276] };
-const SHEET = { ada: [145, 104], bo: [145, 250], owner: [520, 72], other: [520, 106], check: [520, 200],
-  revision: [882, 72], intro: [882, 120], appendix: [882, 154] };
+// A draft on its way rests at the board's intake, never on a line: a line keeps its name readable at its left end.
+const SHEET = { ada: [145, 104], bo: [145, 250], owner: [520, 72], other: [520, 106], intake: [520, 152],
+  check: [520, 200], revision: [882, 72], intro: [882, 120], appendix: [882, 154], latest: [882, 200], read: [145, 212] };
 const coordination = {
   title: "Shared Publication",
   timeline: true,
@@ -1727,7 +1728,7 @@ const coordination = {
       frames: [
         { caption: "Ada and Bo claim separate sections of an empty report.", ...startHidden({ adaDraft: SHEET.ada,
           boDraft: SHEET.bo, boNew: SHEET.bo, adaDone: SHEET.owner, boDone: SHEET.other, refused: SHEET.check,
-          rev1: SHEET.revision, rev2: SHEET.revision, intro: SHEET.intro, appendix: SHEET.appendix, latest: [707, 176] }),
+          rev1: SHEET.revision, rev2: SHEET.revision, intro: SHEET.intro, appendix: SHEET.appendix, latest: SHEET.latest }),
           owners: { at: SHEET.owner, show: true, is: "" }, other: { at: SHEET.other, show: true, is: "" },
           rev: { at: SHEET.revision, show: true, is: "" } },
         { caption: "Each writes a draft from revision 0.", adaDraft: { show: true }, boDraft: { show: true } },
@@ -1736,7 +1737,7 @@ const coordination = {
     {
       name: "Publish",
       frames: [
-        { caption: "Ada submits her draft.", adaDraft: { at: [320, 72] }, active: ["ada-submit"] },
+        { caption: "Ada submits her draft.", adaDraft: { at: SHEET.intake }, active: ["ada-submit"] },
         { caption: "The report is still at revision 0, so the board publishes it.", adaDraft: { at: SHEET.check },
           active: [], gate: "board" },
         { caption: "The report and Ada’s task change in one step.", adaDraft: { show: false }, owners: { show: false },
@@ -1748,7 +1749,7 @@ const coordination = {
       name: "Old revision",
       tag: "problem",
       frames: [
-        { caption: "Bo submits a draft that starts from revision 0.", boDraft: { at: [320, 218] }, active: ["bo-submit"] },
+        { caption: "Bo submits a draft that starts from revision 0.", boDraft: { at: SHEET.intake }, active: ["bo-submit"] },
         { caption: "The report is at revision 1, so the board refuses it.", boDraft: { at: SHEET.check, is: "is-stopped" },
           active: [], gate: "board" },
         { caption: "Bo keeps the draft and the task. Nothing is lost.", boDraft: { at: SHEET.bo, is: "" },
@@ -1761,7 +1762,7 @@ const coordination = {
       frames: [
         { caption: "Bo reads revision 1 and adds the appendix to it.", refused: { show: false }, latest: { show: true },
           active: ["latest"] },
-        { latest: { at: [320, 250] }, active: ["bo-back"] },
+        { latest: { at: SHEET.read }, active: ["bo-back"] },
         { caption: "Bo’s new draft starts from revision 1.", latest: { show: false }, boDraft: { show: false },
           boNew: { show: true }, active: [] },
         { caption: "Bo submits it, and the revisions match.", boNew: { at: SHEET.check }, active: ["bo-submit"], gate: "board" },
@@ -2557,6 +2558,13 @@ const cut = (lane, boxes) => {
   return pieces.map(([a, b], i) =>
     ({ ...lane, from: lane.from < lane.to ? a : b, to: lane.from < lane.to ? b : a, label: i === longest ? lane.label : "" }));
 };
+// How far a line's name stands from its line: half a pill and a little more, so a pill resting on the line clears it.
+const NAME_CLEAR = 15;
+// A line is the lower of a pair when another line over the same stretch runs close above it.
+const lowerOfPair = (lane, lanes) => lanes.some((other) => other !== lane && other.y !== undefined
+  && other.y < lane.y && lane.y - other.y < 50
+  && Math.min(Math.max(other.from, other.to), Math.max(lane.from, lane.to))
+    > Math.max(Math.min(other.from, other.to), Math.min(lane.from, lane.to)));
 const lanesOf = (scene) => {
   const [first, second] = scene.parts;
   const [left, right] = [first ? first.box[0] + first.box[2] : 0, second ? second.box[0] : 0];
@@ -2726,10 +2734,13 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
           `<text class="flow-edge-label${still ? " is-still" : ""}" data-edge-label="${edge}"${of ? ` data-of="${of}"` : ""}
             x="${x}" y="${y}" text-anchor="middle">${escape(label)}</text>`).join("")}</svg>${packets}
       ${scene.wires ? lanes.filter((lane) => lane.label && lane.y !== undefined).map((lane) =>
-        // A line's name stands on the line, at its left end, where nothing that travels the line comes to rest, or
-        // where `nameAt` says, as past the outline of a process the line leaves.
-        `<span class="flow-wire-name"${lane.id ? ` data-wire="${lane.id}"` : ""}${lane.of ? ` data-of="${lane.of}"` : ""}
-          style="left:${lane.nameAt ?? Math.min(lane.from, lane.to) + 8}px;top:${lane.y - 6}px">${escape(lane.label)}</span>`).join("") : ""}
+        // A line's name stands at its left end, or where `nameAt` says, as past the outline of a process the line
+        // leaves. It stands clear of the line by more than half a pill, so a thing that rests on the line never
+        // covers it: above the line, or below it for the lower line of a pair, so a pair's names stand outside it.
+        `<span class="flow-wire-name${lowerOfPair(lane, lanes) ? " is-below" : ""}"${lane.id ? ` data-wire="${lane.id}"` : ""}${
+          lane.of ? ` data-of="${lane.of}"` : ""}
+          style="left:${lane.nameAt ?? Math.min(lane.from, lane.to) + 8}px;top:${
+            lane.y + (lowerOfPair(lane, lanes) ? NAME_CLEAR : -NAME_CLEAR)}px">${escape(lane.label)}</span>`).join("") : ""}
       ${scene.gates.map(({ id: gate, n, at: [x, y], of }) =>
         `<span class="flow-gate flow-n" data-gate="${gate}"${of ? ` data-of="${of}"` : ""} style="left:${x}px;top:${y}px">${
           n}</span>`).join("")}

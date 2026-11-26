@@ -617,13 +617,14 @@
 .flow-line.is-empty { padding-left: 10px; font-family: var(--sans); color: var(--muted); }
 /* A tool as a list names it: its name in code, wide enough for the longest, then what it does. */
 .flow.has-detail .flow-line.is-tool .flow-source { flex: 0 0 144px; text-align: left; font-family: var(--mono); color: var(--ink); }
-/* A line's name stands on the line at its left end, above it. On the line a place is on, the name takes the
-   line's colour. */
+/* A line's name stands at its left end, clear of the line by more than half a pill: above it, or below it for the
+   lower line of a pair. On the line a place is on, the name takes the line's colour. */
 .flow-wire-name {
   position: absolute; transform: translateY(-100%); white-space: nowrap; font: 400 var(--text-xs) / 1 var(--sans);
   color: var(--muted); transition: opacity 200ms ease-out, color 200ms ease-out;
 }
 /* An active line is told by its colour: weight never signals state. */
+.flow-wire-name.is-below { transform: none; }
 .flow-wire-name.is-active { color: var(--accent-ink); }
 .flow-wire-name.is-off { opacity: 0.3; }
 .flow-wire-name.is-gone { opacity: 0; }
