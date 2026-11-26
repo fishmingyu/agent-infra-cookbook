@@ -1290,6 +1290,9 @@
       "summary": "Score a chunk by its **words** or its **meaning**, and index it with its **context**",
       "resources": [
         {
+          "kind": "search"
+        },
+        {
           "kind": "specimen",
           "title": "Three scores for one chunk",
           "parts": [
@@ -1485,6 +1488,31 @@
           [
             "for word in set(words(query)):",
             "scores[index] += idf * frequency"
+          ]
+        ],
+        "BM25": [
+          [
+            "for word in set(words(query)):",
+            "scores[index] += idf * frequency"
+          ]
+        ],
+        "Vectors": [
+          [
+            "asked = _vector(self.embed(query)",
+            "return [cosine(asked, vector)"
+          ]
+        ],
+        "Hybrid": [
+          [
+            "for rank in range(1, max(map(len",
+            "entry[\"ranks\"][name] = rank"
+          ]
+        ],
+        "Contextual": [
+          "return f\"{self.context}\\n{self.text}\"",
+          [
+            "for rank in range(1, max(map(len",
+            "entry[\"ranks\"][name] = rank"
           ]
         ]
       },

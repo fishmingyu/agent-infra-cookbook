@@ -712,7 +712,7 @@ def test_search_index_example_finds_each_answer_by_words_by_meaning_and_by_conte
     # Search Indexes shows this table, rank for rank.
     curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
     lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'indexes')
-    table = next(block for block in lesson['resources'] if block['title'] == 'Where each index ranks the answer')
+    table = next(block for block in lesson['resources'] if block.get('title') == 'Where each index ranks the answer')
     ordinal = {'1': '1st', '2': '2nd', '3': '3rd', '-': 'not found'}
     assert [[cell.strip('*') for cell in row[1:]] for row in table['rows']] == [
         [ordinal[rank] for rank in line.split()[-4:]] for line in lines[-6:-1]]
