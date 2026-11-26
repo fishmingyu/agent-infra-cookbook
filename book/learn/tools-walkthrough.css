@@ -717,7 +717,7 @@
 .tw-py { flex: none; color: var(--accent-ink); }
 /* The cards arrive one after another, each from the function under it. */
 .tw-card { opacity: 0; animation: tw-register 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards; animation-delay: calc(500ms + var(--i) * 450ms); }
-@keyframes tw-register { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+@keyframes tw-register { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .tw-card { animation: none; opacity: 1; } }
 /* A stage with no line over or under its panes: the panes take that room, so the controls do not move, and what
    the panes hold stands in the middle of it. */

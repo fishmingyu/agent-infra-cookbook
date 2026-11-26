@@ -87,7 +87,10 @@
 .resource-terms dl > div:first-child { padding-top: 0; }
 .resource-terms dl > div:last-child { padding-bottom: 0; }
 .resource-terms dl > div + div { border-top: 1px solid var(--line); }
-.resource-terms .lead-figure { padding: 18px 22px; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise); outline: 1px solid transparent; }
+/* Terms are words on the page, between two rules. */
+.resource-terms .lead-figure { padding: 0; border-block: 1px solid var(--line); }
+.resource-terms dl > div:first-child { padding-top: 10px; }
+.resource-terms dl > div:last-child { padding-bottom: 10px; }
 .resource-terms dt { font-weight: 600; }
 .resource-terms dd { margin: 0; }
 .resource-pair {
@@ -111,12 +114,9 @@
   .resource-specimen[data-layout] .resource-part:first-child { display: block; }
   .resource-terms dl > div, .resource-pair .resource-terms dl > div { grid-template-columns: 1fr; gap: 2px; }
 }
-/* Requests to scale, as the compaction lesson draws them. A block made of several figures is one card; a line parts
-   its groups, which have no box of their own. */
-.resource-context {
-  display: grid; gap: 14px; padding: 20px 24px;
-  border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--raise); outline: 1px solid transparent;
-}
+/* Requests to scale, as the compaction lesson draws them: a still figure on the page, with no frame. A line parts its
+   groups, which have no box of their own. */
+.resource-context { display: grid; gap: 14px; }
 .resource-context .sf-groups > .sf-group { padding: 0; border: 0; border-radius: 0; }
 .resource-context .sf-groups > .sf-group + .sf-group { padding-top: 16px; border-top: 1px solid var(--line); }
 .resource-context > h2 { margin: 0; }

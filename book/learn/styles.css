@@ -642,13 +642,10 @@ summary {
   font-weight: 600;
   color: var(--ink);
 }
+/* The notes are words on the page: rows between rules, with no frame. */
 .keep-notes {
   margin: 20px 0 0;
-  padding: 4px 22px;
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  box-shadow: var(--raise);
-  outline: 1px solid transparent;
+  border-top: 1px solid var(--line);
 }
 .keep-notes > div {
   display: grid;
@@ -658,7 +655,7 @@ summary {
   border-bottom: 1px solid var(--line);
 }
 .keep-notes > div:last-child {
-  border-bottom: 0;
+  border-bottom: 1px solid var(--line);
 }
 .keep-notes dt {
   font-size: var(--text-sm);

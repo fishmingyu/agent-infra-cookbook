@@ -245,11 +245,12 @@ follows it on narrow screens.
 
 ## Elevation & Depth
 
-Two levels. A still figure stands on the page with no frame. A card is raised: a figure that is played or operated
-(a control in it, or a round trip, a stream or a flow line that keeps playing), a film, a workbench, a table, a list of
-terms, a block of words, and a specimen that depicts a thing (a slip, a handoff, a program). Every card is raised the
-same way: `surface`, `--radius-card`, and `--raise`, a `line` hairline all round, so its left edge lines up with the
-text's, and a soft shadow that falls to the right and below only, deeper in dark. Nothing in a card is a second card:
+Two levels, and no shadows on the page. Words and still figures stand on the page with no frame: a request to scale,
+a table, a list of terms, the notes of the idea to keep. A card is what the reader operates or what a figure depicts as
+an object: a figure that is played or operated (a control in it, or a round trip, a stream or a flow line that keeps
+playing), a film, a workbench, the Code and Run card, and a specimen that depicts a thing (a slip, a handoff, a
+program). Every card has the same edge: `surface`, `--radius-card`, and `--raise`, a `line` hairline all round, so its
+left edge lines up with the text's. Nothing in a card is a second card:
 its items are parted by `line` hairlines, and a small readout in it is a `--chip` fill (`sunken` in light, `paper` in
 dark, since `sunken` would read as a hole in a dark card). Dialogs cast their own shadow.
 
@@ -280,8 +281,18 @@ in the configuration column. Status uses text as well as semantic colour.
   done. An asterisk after the name marks a deep dive, as in the sidebar.
 - **Panels:** a played figure, a film or a lesson's own panel is one card, with its sections divided by rules. Never a
   card inside it. A card's edge
-  is the `--raise` shadow, with a transparent outline that forced colours draw in its place.
+  is the `--raise` hairline, with a transparent outline that forced colours draw in its place.
 - **Films:** a lesson's run, played event by event in one box. See "Films" below.
+- **Code and Run:** under a lesson's figures and above the idea to keep, one card with two tabs, the selected one
+  underlined in `accent`. Code shows the source the build read for the question, in `mono` on a `--chip` fill with
+  its file's line numbers in `faint`, the file linked to those lines and a Copy button; about 22 lines show and a
+  longer snippet scrolls inside its box. Run shows the example's docstring, a `uv` or `python3` switch and the
+  command with Copy. Both panels share one cell, so switching tabs moves nothing under the card.
+- **The heading's buttons:** after the lesson's part, three square buttons as tall as it, outlined in
+  `line-strong`: Copy as Markdown, then the previous and next lessons. A missing neighbour is drawn faint and does
+  nothing. On a phone the part and the buttons take a row under the title.
+- **A schedule at rest:** a bar the clock has not reached stands as the plan, a `line-strong` hairline and its name
+  in `faint`, so a time figure shows its whole schedule before Play; the bar takes its fill when the clock reaches it.
 - **Walkthroughs and flow figures:** a few numbered stages in one card, and no setting to choose. The
   Tools walkthrough shows two panes per stage, with Previous, Play and Next under them. Its first stage shows no
   code: Tools with a card for each tool (its name, what it is for, its parameters, each in a box of its own colour,
@@ -333,8 +344,9 @@ in the configuration column. Status uses text as well as semantic colour.
   with or without one line beside it (`sm`, `muted`), a sentence or two of reading text that marks the new word, and a still
   figure with no frame, as wide as the lesson's figure. In it only a part of the runtime keeps an outline: a bar's window, a card, a chip and a row are fills. A still figure uses the flow figures' marks, class
   colours and message rows: a request to scale against its window, a few parts and the arrows between them, a file
-  as text, a table that sets things side by side. A table is a card under its heading, with its column names at 600
-  and no band behind them, in every lesson; so is a list of terms. A picture of a few parts is a small figure, as wide
+  as text, a table that sets things side by side. A table stands on the page under its heading, with its column names
+  at 600 and no band behind them, a rule over each row and one under the last, in every lesson; a list of terms stands
+  between two rules. A picture of a few parts is a small figure, as wide
   as the parts and no wider. Where a played figure comes first and a sentence hands over to what follows, a hairline
   parts the two. Three or more parts stand as a block, in rows and columns, and not strung along one
   line; they are one width, and the block is laid out to look well, not to copy where the home map puts them.
@@ -372,8 +384,8 @@ in the configuration column. Status uses text as well as semantic colour.
   "now": a column for each day, a row for each key, a save as a bar from the day it is made to the day something
   ends it, and under it what a search finds on that day and why. It has no Play.
 - **The idea to keep:** a section heading (`lg`), the idea as one paragraph of reading text, then its notes as
-  rows of two columns on a card: a short name (`sm`, 600) and one line beside it (`sm`, `muted`), with a rule
-  between rows and the same padding above and below each. Both lesson forms use the same renderer. Role examples inside a
+  rows of two columns on the page: a short name (`sm`, 600) and one line beside it (`sm`, `muted`), with a rule
+  over each row and under the last, and the same padding above and below each. Both lesson forms use the same renderer. Role examples inside a
   note inherit its small text size; links keep the book's accent and underline. Notes are never stacked paragraphs.
   A lesson marked `"opens": "idea"` shows that paragraph above its figure, with no heading, and only the notes
   under the figure: Hooks does, since nothing before its figure says what a hook is. A lesson in the newer form has
