@@ -64,6 +64,11 @@ function schedule(id, spec, cell) {
         <div class="schedule-group">
           ${name("Clerks", "multi")}
           ${spec.rows.slice(1).map((_, index) => lane(index + 1)).join("")}
+        </div>` : id === "steering" ? `
+        ${lane(0)}${lane(1)}
+        <div class="schedule-group">
+          ${name("You", "interface")}
+          ${lane(2)}${lane(3)}
         </div>` : `
         ${lane(0)}
         <div class="schedule-group">
@@ -158,6 +163,7 @@ const scenes = {
   swarm: schedule,
   async: schedule,
   teams: teamScene,
+  steering: schedule,
   planning: (_id, _spec, cell) => `<div class="diagram-plan">
     <div class="plan-inputs">
       ${name("Quarter Coverage", "loop")}

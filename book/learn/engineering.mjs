@@ -317,6 +317,7 @@ const ORDER = [
   "planning",
   "durable",
   "approvals",
+  "steering",
   "workspace",
   "testloop",
   "commands",
@@ -332,7 +333,7 @@ const ORDER = [
 export const PART_LESSONS = {
   interface: ["eval", "trajectory", "tracing"],
   multi: ["subagents", "swarm", "handoffs", "coordination", "teams"],
-  loop: ["loop", "planning", "testloop"],
+  loop: ["loop", "planning", "testloop", "steering"],
   context: ["system", "compaction", "skills", "caching"],
   session: ["messages", "sessions", "branches", "durable", "approvals"],
   client: ["request", "stream", "output", "budget", "retries"],

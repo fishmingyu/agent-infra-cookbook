@@ -300,6 +300,30 @@
 }
 [data-lesson-diagram="retries"] .schedule-bar[data-tone="bad"] { --bar-fill: var(--danger-pale); --bar-ink: var(--danger); }
 [data-lesson-diagram="retries"] .schedule-bar[data-tone="ok"] { --bar-fill: var(--ok-pale); --bar-ink: var(--ok); }
+/* Steering: the model's requests in the accent, the tools' calls in their colour, as in Async tools. What you typed
+   is its words over a thin dashed line in your colour, from when you typed it to the request that takes it. */
+[data-lesson-diagram="steering"] .diagram-schedule { --name-width: 132px; }
+.diagram-name[data-part="interface"] .part-mark { color: var(--fig-you); }
+[data-lesson-diagram="steering"] .schedule-bar[data-cell^="read-"] {
+  --bar-fill: var(--fig-tool-pale);
+  --bar-active: var(--fig-tool-active);
+  --bar-ink: var(--fig-tool);
+}
+[data-lesson-diagram="steering"] .schedule-bar[data-cell^="read-"][data-tone="active"] {
+  --status-ink: var(--fig-tool-on-active);
+}
+[data-lesson-diagram="steering"] .schedule-queue {
+  --bar-fill: transparent;
+  --bar-ink: var(--fig-you);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-inline: 0;
+  padding-left: 5px;
+}
+[data-lesson-diagram="steering"] .schedule-queue .diagram-name { font-weight: 400; }
+[data-lesson-diagram="steering"] .schedule-queue:not([aria-hidden="true"]) .schedule-elapsed { border-top-color: var(--fig-you); }
+
 
 /* Agent Teams: three members side by side, each its status, mailbox and Session, the rows level across the three,
    and the Board's task list under them. Hidden rows keep their room, so nothing moves as rows appear. */

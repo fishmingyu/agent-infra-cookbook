@@ -3354,6 +3354,257 @@
       "referenceLabel": "Phase 13 · Durable approvals"
     },
     {
+      "id": "steering",
+      "group": "long-running",
+      "title": "Steering",
+      "short": "Steering",
+      "summary": "What you type while the agent works joins at the **next request**, or waits for **the answer**",
+      "resources": [
+        {
+          "kind": "context",
+          "title": "Where each input lands",
+          "text": "You ask for both expense sources, then type two messages while they are read. A **steering** message joins request 2, after the tool results; a **follow-up** waits for the answer and joins request 3.",
+          "groups": [
+            {
+              "label": "Read both sources",
+              "rows": [
+                [
+                  "Request 1",
+                  [
+                    [
+                      "",
+                      500,
+                      "system"
+                    ],
+                    [
+                      "",
+                      20,
+                      "user"
+                    ]
+                  ],
+                  "520 tokens"
+                ],
+                [
+                  "Request 2 · steering",
+                  [
+                    [
+                      "",
+                      500,
+                      "system"
+                    ],
+                    [
+                      "",
+                      20,
+                      "user"
+                    ],
+                    [
+                      "",
+                      40,
+                      "assistant"
+                    ],
+                    [
+                      "source A",
+                      320,
+                      "tool"
+                    ],
+                    [
+                      "source B",
+                      280,
+                      "tool"
+                    ],
+                    [
+                      "",
+                      20,
+                      "user"
+                    ]
+                  ],
+                  "1,180 tokens"
+                ],
+                [
+                  "Request 3 · follow-up",
+                  [
+                    [
+                      "",
+                      500,
+                      "system"
+                    ],
+                    [
+                      "",
+                      20,
+                      "user"
+                    ],
+                    [
+                      "",
+                      40,
+                      "assistant"
+                    ],
+                    [
+                      "source A",
+                      320,
+                      "tool"
+                    ],
+                    [
+                      "source B",
+                      280,
+                      "tool"
+                    ],
+                    [
+                      "",
+                      20,
+                      "user"
+                    ],
+                    [
+                      "",
+                      60,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      20,
+                      "user"
+                    ]
+                  ],
+                  "1,260 tokens"
+                ]
+              ]
+            }
+          ],
+          "legend": [
+            [
+              "system",
+              "system prompt, tool definitions"
+            ],
+            [
+              "user",
+              "user"
+            ],
+            [
+              "assistant",
+              "assistant"
+            ],
+            [
+              "tool",
+              "tool result"
+            ]
+          ]
+        },
+        {
+          "kind": "diagram"
+        },
+        {
+          "kind": "comparison",
+          "title": "Steering, follow-up and interrupt",
+          "columns": [
+            "",
+            "Steering",
+            "Follow-up",
+            "Interrupt"
+          ],
+          "rows": [
+            [
+              "Reaches the model",
+              "At the **next request**",
+              "After a **final answer**, if no steering waits",
+              "**Never**: the run stops"
+            ],
+            [
+              "The tool batch",
+              "**Finishes** first",
+              "**Finishes**, then the answer",
+              "Stops **before its next call**"
+            ],
+            [
+              "In Claude Code",
+              "A **queued message**, sent when the tool calls finish",
+              "A queued message left **when the turn ends**",
+              "**Esc** stops the response or tool call"
+            ],
+            [
+              "In Codex",
+              "**Enter** steers the current turn",
+              "**Tab** queues it for the next turn",
+              "**interrupt_turn**, in its keymap"
+            ]
+          ]
+        }
+      ],
+      "minutes": 8,
+      "takeaway": "A **steering** input joins the conversation at the **next request**, once the tool batch in progress is recorded. A **follow-up** waits for a **final answer** and gets a request of its own.",
+      "concepts": [
+        {
+          "title": "One at a time",
+          "text": "A request takes **at most one** queued input. Steering goes before follow-ups, and each kind keeps **the order you typed**."
+        },
+        {
+          "title": "A stop keeps the queue",
+          "text": "Cancelling a run stops it before its next call or request. What you queued **stays** until you start the next run."
+        },
+        {
+          "title": "Pi's two queues",
+          "text": "Pi names **steering and follow-up** queues the same way, and by default delivers **one steering message at a time**."
+        }
+      ],
+      "source": "agent/ext/inputs.py",
+      "code": [
+        "agent/loop.py::Loop._inputs",
+        "agent/ext/inputs.py::InputJournal.enqueue",
+        "agent/ext/inputs.py::InputJournal._select"
+      ],
+      "codeSteps": {
+        "While It Works": [
+          "if mode not in ('steering', 'follow_up')",
+          [
+            "cursor = db.execute('INSERT INTO admitted_inputs",
+            "\"VALUES (?, ?, ?, 'queued')\""
+          ]
+        ],
+        "Next Request": [
+          "entries = self.inputs(phase)",
+          [
+            "row = db.execute(\"SELECT * FROM admitted_inputs WHERE state = 'queued' \"",
+            "\"ORDER BY CASE mode"
+          ],
+          "self._commit(run, entries)"
+        ],
+        "Follow-Up": [
+          "entries = self.inputs(phase)",
+          [
+            "\"AND (? = 'idle' OR mode = 'steering') \"",
+            "\"ORDER BY CASE mode"
+          ],
+          "self._commit(run, entries)"
+        ]
+      },
+      "doc": "docs/reference/interactive-inputs.md",
+      "example": "uv run python -m examples.38_interactive_inputs",
+      "reading": [
+        {
+          "source": "Pi",
+          "title": "Pi: steering and follow-up queues",
+          "note": "@earendil-works/pi-agent-core",
+          "href": "https://github.com/earendil-works/pi/blob/1f6f319bb28992a40b99c147fffb23b65a23129d/packages/agent/README.md#steering-and-follow-up"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: Enter steers, Tab queues",
+          "note": "Prompting",
+          "href": "https://learn.chatgpt.com/docs/prompting#steering-and-queuing"
+        },
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: queued messages after tool calls",
+          "note": "Interactive mode",
+          "href": "https://code.claude.com/docs/en/interactive-mode#when-claude-code-sends-what-you-queued"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "loop"
+      ],
+      "project": "Tell the report assistant to keep the July summary brief while it reads the expense sources, and queue a request for the totals after its answer.",
+      "referenceLabel": "API reference · Interactive inputs"
+    },
+    {
       "id": "workspace",
       "group": "coding",
       "title": "Workspace Tools",

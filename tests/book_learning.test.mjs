@@ -36,7 +36,8 @@ test("the course is one line: the next lesson is the next in order, deep dives i
   // Long-running work's deep dives follow Planning; Coding Agents comes before Evaluation: its two core lessons,
   // then its deep dives.
   assert.equal(nextLesson(lessons, lesson("planning")).id, "durable");
-  assert.equal(nextLesson(lessons, lesson("approvals")).id, "workspace");
+  assert.equal(nextLesson(lessons, lesson("approvals")).id, "steering");
+  assert.equal(nextLesson(lessons, lesson("steering")).id, "workspace");
   assert.equal(nextLesson(lessons, lesson("testloop")).id, "commands");
   assert.equal(nextLesson(lessons, lesson("checkpoints")).id, "eval");
   assert.equal(nextLesson(lessons, lessons.at(-1)), undefined);

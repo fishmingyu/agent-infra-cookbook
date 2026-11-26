@@ -10,6 +10,7 @@ import { film as programFilm } from "./film-program.mjs";
 import { film as asyncFilm } from "./film-async.mjs";
 import { film as durableFilm } from "./film-durable.mjs";
 import { film as approvalsFilm } from "./film-approvals.mjs";
+import { film as steeringFilm } from "./film-steering.mjs";
 import { film as subagentsFilm } from "./film-subagents.mjs";
 import { film as swarmFilm } from "./film-swarm.mjs";
 import { film as handoffsFilm } from "./film-handoffs.mjs";
@@ -32,6 +33,7 @@ export const films = Object.fromEntries(
     async: asyncFilm,
     durable: durableFilm,
     approvals: approvalsFilm,
+    steering: steeringFilm,
     subagents: subagentsFilm,
     swarm: swarmFilm,
     handoffs: handoffsFilm,

@@ -410,4 +410,60 @@ export const lessonDiagrams = {
         }, { transfers: [move("drafter", "lead-mail", "idle notice")] })),
     ],
   },
+  // examples/38_interactive_inputs.py: request 1 asks for read_a and read_b, one batch. While read_a runs the user
+  // steers and queues a follow-up. The steering waits until the batch is recorded and joins request 2; the follow-up
+  // waits for request 2's final answer and gets request 3. Each request takes at most one queued input.
+  steering: {
+    title: "Two Inputs Typed While the Expense Sources Are Read",
+    // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
+    footRule: true,
+    frameMs: 1750,
+    columns: 13,
+    ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"],
+    axis: "Time Units",
+    rows: [row("Model"), row("Tools", "tools"), row("Steering"), row("Follow-Up")],
+    cells: [
+      bar("request-1", 0, 0, 2, "Request 1"),
+      bar("request-2", 0, 7, 3, "Request 2"),
+      bar("request-3", 0, 10, 3, "Request 3"),
+      bar("read-a", 1, 2, 3, "read_a"),
+      bar("read-b", 1, 5, 2, "read_b"),
+      // What you typed waits on a thin dashed line, from when you typed it to the request that takes it.
+      { ...bar("steer", 2, 3, 4, "“Keep the answer brief”"), waiting: true },
+      { ...bar("follow", 3, 4, 6, "“Summarize the answer”"), waiting: true },
+    ],
+    stages: [
+      stage("While It Works",
+        frame("You ask the assistant to read **both July expense sources**.", {
+          "request-1": state("Choosing calls"),
+        }, { time: 0 }),
+        frame("Request 1 asks for **read_a and read_b**, which run as one batch.", {
+          "request-1": state("2 calls", "ok"), "read-a": state("Running"),
+        }, { time: 2, during: "The model **chooses its calls**." }),
+        frame("While read_a runs you steer, and **your message waits**.", {
+          steer: state("Queued", "quiet"),
+        }, { time: 3, during: "**read_a** reads source A." }),
+        frame("You also queue **a follow-up**, which waits as well.", {
+          follow: state("Queued", "quiet"),
+        }, { time: 4, during: "**read_a** reads source A." })),
+      stage("Next Request",
+        frame("read_a is done but **the batch is not**: read_b runs, and nothing interrupts it.", {
+          "read-a": state("Done", "ok"), "read-b": state("Running"),
+        }, { time: 5, during: "**read_a** finishes." }),
+        frame("The batch is recorded, so **the steering joins request 2**; the follow-up still waits.", {
+          "read-a": state("Recorded", "ok"), "read-b": state("Recorded", "ok"), steer: state("Delivered", "ok"),
+          "request-2": state("+ steering"),
+        }, { time: 7, during: "**read_b** reads source B.", transfers: [move("steer", "request-2", "Keep the answer brief")] }),
+        frame("Request 2 ends in **a final answer**, kept brief as you asked.", {
+          "request-2": state("Answered", "ok"),
+        }, { time: 10, during: "The model **writes its answer**." })),
+      stage("Follow-Up",
+        frame("No steering waits, so **the follow-up** gets a request of its own.", {
+          follow: state("Delivered", "ok"), "request-3": state("+ follow-up"),
+        }, { time: 10, transfers: [move("follow", "request-3", "Summarize the answer")] }),
+        frame("Request 3 answers the follow-up, and with **nothing queued** the run ends.", {
+          "request-3": state("Summary", "ok"),
+        }, { time: 13, during: "The model **summarizes its answer**." })),
+    ],
+  },
 };
