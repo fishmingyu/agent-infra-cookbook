@@ -1954,7 +1954,8 @@ const budget = {
           active: ["p-usage"], metrics: { admit: "admitted" } },
         { caption: "The parent records them. The 160 it did not use are free again.", pUsage: { show: false },
           pSettle: { show: true }, active: [] },
-        { pSettle: { at: ledgerRow(1) }, active: ["p-record"] },
+        // The settlement takes the hold's row: the hold gives way as it arrives, so neither covers the other.
+        { pSettle: { at: ledgerRow(1) }, pHeld: { show: false }, active: ["p-record"] },
         { pSettle: { show: false }, pHeld: { show: false }, pSpent: { show: true, is: "is-landed" }, active: [],
           metrics: { held: "0", spent: "340" } },
         { caption: "Now 340 spent and 600 more fit, so the child is admitted.", cReserve: { at: SPEND.child, show: true },
@@ -1974,7 +1975,7 @@ const budget = {
           lost: { show: true, is: "is-stopped" }, active: ["c-usage"] },
         { caption: "The child records that it does not know what the request cost.", lost: { show: false },
           unknown: { show: true }, active: [] },
-        { unknown: { at: ledgerRow(2) }, active: ["c-record"] },
+        { unknown: { at: ledgerRow(2) }, cHeld: { show: false }, active: ["c-record"] },
         { unknown: { show: false }, cHeld: { show: false }, cUnknown: { show: true }, active: [],
           metrics: { admit: ["stopped", "bad"] } },
         { caption: "The parent asks for 50, which would fit, and is refused.", pAgain: { show: true } },
@@ -2126,9 +2127,12 @@ const tracing = {
 // Workspace tools (agent/tools/files.py, examples/50_workspace.py). The model finds the line it needs with a
 // search, reads two lines around it, and changes the file by naming text that occurs once and its replacement.
 // Old text that occurs twice changes nothing; the model is told how often it occurs, and names more of the line.
-const WS = { files: [20, 20, 330, 276], tools: [430, 20, 200, 276], context: [710, 20, 310, 276] };
-const fileRow = (n) => [185, 64 + n * 40];
-const toolName = (n) => [530, 148 + n * 34];
+// A call or a result rests in Tools, wide enough to hold the longest, while the line it travels lights: never on a
+// line between parts that stand closer than it is long.
+const WS = { files: [20, 20, 300, 276], tools: [400, 20, 250, 276], context: [710, 20, 310, 276] };
+const fileRow = (n) => [170, 64 + n * 40];
+const toolName = (n) => [525, 148 + n * 34];
+const wsInTools = (n = 0) => [525, 78 + n * 32];
 const ctxRow = (n) => [865, 64 + n * 40];
 const wsPill = (text, tone = "") => `<span class="flow-pill${tone ? ` ${tone}` : ""}">${text}</span>`;
 const workspace = {
@@ -2149,11 +2153,11 @@ const workspace = {
   focus: [],
   gates: [],
   lanes: [
-    { id: "call", label: "call", y: 64, from: 710, to: 630 },
-    { id: "result", label: "result", y: 100, from: 630, to: 710 },
-    { id: "read", label: "read", y: 64, from: 430, to: 350 },
-    { id: "lines", label: "lines", y: 100, from: 350, to: 430 },
-    { id: "write", label: "write", y: 236, from: 430, to: 350 },
+    { id: "call", label: "call", y: 64, from: 710, to: 650 },
+    { id: "result", label: "result", y: 100, from: 650, to: 710 },
+    { id: "read", label: "read", y: 64, from: 400, to: 320 },
+    { id: "lines", label: "lines", y: 100, from: 320, to: 400 },
+    { id: "write", label: "write", y: 236, from: 400, to: 320 },
   ],
   things: {
     head: wsPill("400 lines", "is-there"),
@@ -2181,14 +2185,14 @@ const workspace = {
       name: "Search",
       frames: [
         { caption: "The user asks for the report total to be fixed.",
-          ...startHidden({ l5new: fileRow(2), askSearch: [670, 64], found: [390, 100], askRead: [670, 64],
-            got4: [390, 100], got5: [390, 100], askEdit: [670, 64], twice: [390, 236], askEdit2: [670, 64],
-            edited: [390, 236] }),
+          ...startHidden({ l5new: fileRow(2), askSearch: wsInTools(), found: wsInTools(), askRead: wsInTools(),
+            got4: wsInTools(), got5: wsInTools(1), askEdit: wsInTools(), twice: wsInTools(), askEdit2: wsInTools(),
+            edited: wsInTools() }),
           ...Object.fromEntries([["head", fileRow(0)], ["l4", fileRow(1)], ["l5", fileRow(2)], ["l212", fileRow(4)],
             ["search", toolName(0)], ["readTool", toolName(1)], ["editTool", toolName(2)],
             ["writeTool", toolName(3)], ["task", ctxRow(0)]].map(([key, at]) => [key, { at, show: true, is: "" }])) },
         { caption: "The model searches the workspace for def total.", askSearch: { show: true }, active: ["call"] },
-        { askSearch: { at: [390, 64] }, active: ["read"] },
+        { active: ["read"] },
         { caption: "One line matches, and only that line comes back.", askSearch: { show: false },
           found: { show: true }, active: ["lines"] },
         { found: { at: ctxRow(1) }, active: ["result"], metrics: { seen: "1 of 400" } },
@@ -2198,7 +2202,7 @@ const workspace = {
       name: "Read two lines",
       frames: [
         { caption: "It reads two lines, from line 4.", askRead: { show: true }, active: ["call"] },
-        { askRead: { at: [390, 64] }, active: ["read"] },
+        { active: ["read"] },
         { caption: "The two lines come back, each with its number.", askRead: { show: false },
           got4: { show: true }, got5: { show: true }, active: ["lines"] },
         { got4: { at: ctxRow(2) }, got5: { at: ctxRow(3) }, active: ["result"], metrics: { seen: "3 of 400" } },
@@ -2209,7 +2213,7 @@ const workspace = {
       tag: "problem",
       frames: [
         { caption: "It asks to replace expenses[1:] with expenses.", askEdit: { show: true }, active: ["call"] },
-        { askEdit: { at: [390, 236] }, active: ["write"] },
+        { active: ["write"] },
         { caption: "That text is on line 5 and on line 212, so nothing is written.",
           askEdit: { is: "is-stopped" }, l212: { is: "is-breach" }, active: [], metrics: { changed: ["0", "warn"] } },
         { caption: "The model is told how many times it occurs.", askEdit: { show: false }, twice: { show: true },
@@ -2222,7 +2226,7 @@ const workspace = {
       tag: "fix",
       frames: [
         { caption: "It names all of line 5, which occurs once.", askEdit2: { show: true }, active: ["call"] },
-        { askEdit2: { at: [390, 236] }, active: ["write"] },
+        { active: ["write"] },
         { caption: "Line 5 changes, and no other line does.", askEdit2: { show: false }, l5: { show: false },
           l5new: { show: true, is: "is-landed" }, active: [], metrics: { changed: ["1", "ok"] } },
         { caption: "The model is told which lines changed.", edited: { show: true }, active: ["write"] },
@@ -2493,7 +2497,7 @@ const checkpoints = {
       frames: [
         { caption: "The user asks for the total to be fixed. Checkpoint 1 opens.",
           ...startHidden({ edit1: fileState(0), edit2: fileState(0), back: fileState(0), notes: fileState(1),
-            ask1: atTool, ask2: atTool, ask3: atTool, copy: snapRow(0), none: snapRow(1), put: [330, 240] }),
+            ask1: atTool, ask2: atTool, ask3: atTool, copy: snapRow(0), none: snapRow(1), put: [580, 250] }),
           found: { at: fileState(0), show: true, is: "" }, metrics: { open: "1" } },
       ],
     },

@@ -338,7 +338,8 @@ in the configuration column. Status uses text as well as semantic colour.
   enough to hold the thing it handles, which stops inside it and never over its name. A line's name stands at its
   left end, never inside a part, clear of the line by more than half a pill: above it, or below the lower line of a
   pair, so a thing resting on a line never covers a name. A thing on its way rests in the part it goes to, never on a
-  line shorter than itself. A thing a part holds is drawn inside that part: what has arrived is never left on the line it
+  line shorter than itself, and never over another thing: a hold gives way as the settlement that replaces it
+  arrives. A thing a part holds is drawn inside that part: what has arrived is never left on the line it
   came by. A part that hangs on another stands close beside it, with a gap between them, and parts of one rank are one width. Lanes to
   one part are 64 apart, a thing waiting between two parts clears both, and what a part adds to a thing is `ok`. Where a lesson is about which of several places a piece of text is in, the figure is
   those places side by side with no lines at all: the same piece moves, or a copy of it does while the original
