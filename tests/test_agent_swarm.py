@@ -250,3 +250,26 @@ def test_a_child_that_could_start_a_swarm_is_refused():
 def test_settings_that_would_refuse_or_time_out_every_call_are_refused(option):
     with pytest.raises(ValueError):
         Swarm(workers(lambda messages, **kwargs: reply("x")), **option)
+
+
+@pytest.mark.parametrize("failure", [RuntimeError("the prompt failed"), KeyboardInterrupt()])
+def test_an_answer_a_child_finished_before_the_swarm_was_interrupted_reaches_the_parent_as_a_notice(failure):
+    # Child "a" completes; child "b" asks for approval, and asking raises. No row is built, so neither child is
+    # reported by the swarm: finished() brings a's answer, once, and b's stop.
+    def respond(messages, **_):
+        if task_of(messages) == "Do a":
+            return reply("A done")
+        return reply("B done") if messages[-1]["role"] == "tool" else reply(calls=[("pay", {})])
+    def approve(child, call):
+        time.sleep(0.3)  # child a has completed by now
+        raise failure
+    subagents = workers(respond, [Tool("pay", "Pay", {}, lambda: "paid", needs_approval=True)], approve=approve)
+    with pytest.raises(type(failure)):
+        Swarm(subagents).run("worker", "Do {item}", ["a", "b"])
+    deadline = time.monotonic() + 5
+    while subagents.running() and time.monotonic() < deadline:
+        time.sleep(0.02)
+    notices = subagents.finished()
+    assert len(notices) == 2 and any("A done" in notice["content"] for notice in notices)
+    assert subagents.finished() == []
+

@@ -278,3 +278,26 @@ def test_a_tool_two_roles_share_is_registered_once_and_offered_to_both():
     assert handoffs.tools() == [read]
     assert [request["tools"] for request in client.requests] == [["read_policy", "transfer_to_writer"],
                                                                 ["read_policy", "transfer_to_policy"]]
+
+
+@pytest.mark.parametrize("consent", [False, True])
+def test_a_transfer_that_started_without_a_saved_result_runs_again_only_with_replay_consent(tmp_path, consent):
+    # The process dies after the transfer started and before its result was stored. Without consent the call is
+    # answered as interrupted and the role stays; with the transfer names in replay_safe it runs again.
+    from agent.ext.durable import DurableSession
+    path = tmp_path / "durable.sqlite"
+    names = [f"transfer_to_{name}" for name in ("triage", "policy", "writer")] if consent else []
+    class Crash(DurableSession):
+        def record(self, call, message):
+            if call["function"]["name"].startswith("transfer_to_"):
+                raise OSError("process died")
+            return super().record(call, message)
+    with Crash(path, replay_safe=names) as session:
+        session.submit("r", "Why was my hotel refund rejected?")
+        with pytest.raises(OSError):
+            session.resume(agent(scripted(reply("transfer_to_policy"))))
+    with DurableSession(path, replay_safe=names) as session:
+        result = session.resume(agent(scripted(reply(text="answer"))))
+    assert result.extension_state["handoffs"]["active"] == ("policy" if consent else "triage")
+    answered = [message["content"] for message in result.messages if message["role"] == "tool"][-1]
+    assert ("Interrupted" in answered) is not consent

@@ -80,32 +80,34 @@ class Swarm:
         child that completed or failed while it was being cancelled keeps its result. Each row is cut from its
         middle to an equal share of RESULT_BYTES. A child is reported here, so `finished()` does not report
         it again; one still running a second after its cancel is reported later by a notice, as any child is.
-        Ctrl+C, or an exception from `approve`, cancels the children still running and propagates.
+        Ctrl+C, or an exception from `approve`, asks the children still running to stop and propagates; no
+        child is reported here then, so `finished()` brings each one's answer to the parent as a notice.
         """
         self._check(agent, task, items)
         results: list[str | None] = [None] * len(items)
-        waiting, live = list(range(len(items))), {}  # items not started yet; item index -> id of a running child
+        waiting, started = list(range(len(items))), {}  # items not started yet; item index -> its child's id
         deadline, stop = time.monotonic() + self.timeout, None
         try:
             while True:
                 self.subagents.ask_pending()  # the children's questions are asked from this thread
-                for index, id in list(live.items()):
-                    report = self.subagents.wait(id, timeout=0)  # a stopped child is reported here, once
-                    if report["status"] in STOPPED:
-                        results[index] = _result(report, "cancelled")
-                        del live[index]
-                if not waiting and not live:
+                if not waiting and not set(self.subagents.running()) & set(started.values()):
                     break
                 stop = "cancelled" if cancel_requested() else "timed out" if time.monotonic() >= deadline else None
                 if stop is not None:
                     break
                 while waiting and len(self.subagents.running()) < self.subagents.max_running:
                     index = waiting.pop(0)
-                    live[index] = self.subagents.spawn(agent, task.replace(PLACEHOLDER, items[index]))["id"]
+                    started[index] = self.subagents.spawn(agent, task.replace(PLACEHOLDER, items[index]))["id"]
                 time.sleep(POLL)
-        finally:
-            for index, id in live.items():  # stopped early: cancel the children still running
-                results[index] = _result(self.subagents.cancel(id), stop or "cancelled")
+        except BaseException:
+            for id in started.values():  # reported later by finished(), so no answer is lost
+                self.subagents.stop(id)
+            raise
+        # Only now is each child reported, once, in its row: a stopped one as it ended, a running one cancelled.
+        for index, id in started.items():
+            report = (self.subagents.cancel(id) if id in self.subagents.running()
+                      else self.subagents.wait(id, timeout=0))
+            results[index] = _result(report, stop or "cancelled")
         share = RESULT_BYTES // len(items) - 1  # one row's bytes; the rest are the newlines between rows
         return "\n".join(_row(number, item, result if result is not None else f"error: {stop}", share)
                          for number, (item, result) in enumerate(zip(items, results), 1))

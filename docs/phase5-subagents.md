@@ -121,8 +121,9 @@ finishes first, which can take up to the client's timeout, 120 seconds by
 default; until the child stops, its status reads `cancelling`, and an answer
 that request brings still counts, as `completed`. The CLI's exit waits five
 seconds for each child and then leaves it: its thread ends with the process.
-`cancel_all()` leaves the children to be reported as usual, so the parent learns
-they were cancelled; `running()` lists those still running, and `unreported()`
+`stop(id)` asks one child to stop without waiting for it, and `cancel_all()`
+every running child; both leave the children to be reported as usual, so the
+parent learns they were cancelled; `running()` lists those still running, and `unreported()`
 those not yet reported, running or stopped.
 
 Ctrl+C reaches only the main thread: it stops the parent's current request, and

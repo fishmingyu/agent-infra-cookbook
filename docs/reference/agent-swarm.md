@@ -78,7 +78,7 @@ written; the task is not a format string.
 | Every child stopped | none | the table |
 | `timeout` passed | `error: timed out` | the table |
 | The parent's run was cancelled | `error: cancelled` | the table; the loop then raises `Cancelled` before the next request, with the table in `error.run` |
-| An exception, such as Ctrl+C or one from `approve` | | `run()` raises it; the registry returns an `Exception` to the model as the call's error, and a `KeyboardInterrupt` stops the run with the call recorded as interrupted |
+| An exception, such as Ctrl+C or one from `approve` | none: no table is built | `run()` asks the children still running to stop and raises it; the registry returns an `Exception` to the model as the call's error, and a `KeyboardInterrupt` stops the run with the call recorded as interrupted. No child is reported by the swarm then, so `finished()` brings each child's answer or stop to the parent as a notice, once |
 
 A child that completed or failed while it was being cancelled keeps its answer
 or error. A child that some other code cancelled, such as `cancel_all()`, has
