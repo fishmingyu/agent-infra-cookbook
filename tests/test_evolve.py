@@ -252,6 +252,17 @@ def test_a_token_ledger_stops_the_search_before_the_request_that_would_not_fit(t
         search.run()
 
 
+def test_a_search_s_ledger_wraps_the_client_s_own_observer_and_never_replaces_it(tmp_path):
+    evaluator, stages, seed = search_parts(tmp_path)
+    client, _ = answering(diff("    return x", "    return x * 2"), diff("    return x", "    return x + x"))
+    outer = TokenLedger(tmp_path / "outer.db", "project", 100_000)
+    client = client.with_observer(lambda _: outer.observer("app"))
+    ledger = TokenLedger(tmp_path / "tokens.db", "evolution", 100_000)
+    children = Search(client, "scripted", seed, evaluator, stages, show, parents=1).run(ledger=ledger, steps=2)
+    # Both allowances settle the same two requests: the search's and the application's around it.
+    assert ledger.snapshot()["spent"] == outer.snapshot()["spent"] == sum(c.tokens for c in children) == 240
+
+
 def test_propose_reads_the_answer_and_its_tokens():
     client, _ = answering("<<<<<<< SEARCH\na\n=======\nb\n>>>>>>> REPLACE\n")
     assert propose(client, "scripted", [{"role": "user", "content": "go"}], max_tokens=10) == (

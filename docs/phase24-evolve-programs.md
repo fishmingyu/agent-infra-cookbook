@@ -107,7 +107,9 @@ sandbox, and graded by code that never trusts what the child says about itself.
 cannot reserve the next request. Each request reserves its estimated tokens
 before it is sent and settles what its usage reports, so two searches given
 equal allowances are compared at equal tokens, and example 63 gives each
-generation an allowance of its own.
+generation an allowance of its own. The ledger wraps any observer the client
+already has, such as a ledger, request journal or trace around the whole
+application, so those still see every request the search sends.
 
 ## The grader decides
 

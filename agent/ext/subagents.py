@@ -80,6 +80,7 @@ class _Child:
     sent: int = 0  # messages that joined its history
     open: bool = True  # it takes messages; closed once its run has answered and is ending
     unread: list = field(default_factory=list)  # messages its run ended without reading
+    taken: list = field(default_factory=list)  # (request id, text) of each message handed to its loop
 
     def shown(self) -> str:
         """Its status as the parent sees it: a running child asked to stop is cancelling, and one with a
@@ -367,7 +368,11 @@ class Subagents:
             ran = getattr(failure, "run", None)
         with self._lock:
             child.status, child.answer, child.error = status, answer, error
-            child.open, child.unread, child.queued = False, child.queued, []
+            # A message the loop took but did not store, as when a cancel lands between the two, was not read.
+            stored = {item.get("request_id") for item in (ran.messages if ran is not None else [])
+                      if item.get("role") == "input"}
+            lost = [text for request_id, text in child.taken if request_id not in stored]
+            child.open, child.unread, child.queued = False, lost + child.queued, []
             if ran is not None:
                 child.turns = ran.turns
                 child.usage, child.compaction_usage = list(ran.usage), list(ran.compaction_usage)
@@ -393,6 +398,7 @@ class Subagents:
                 text = child.queued.pop(0)
                 child.sent += 1
                 number = child.sent
+                child.taken.append((f"{child.id}-message-{number}", text))
             return [{"role": "input", "content": text, "mode": "steering", "journal_id": self._journal,
                      "input_id": number, "request_id": f"{child.id}-message-{number}"}]
         return inputs
@@ -441,13 +447,15 @@ class Subagents:
 
 
 def _notice(child: _Child) -> dict:
-    """The parent's notification for a stopped child. It bypasses the tool registry, so its answer and
-    error are bounded as a tool result would be, and lone surrogates, which no UTF-8 text can hold,
-    are replaced; the record keeps the originals."""
+    """The parent's notification for a stopped child. It bypasses the tool registry, so its answer, its
+    error and each message it did not read are bounded as a tool result would be, and lone surrogates, which
+    no UTF-8 text can hold, are replaced; the record keeps the originals."""
     report = child.report()
     for key in ("answer", "error"):
         if report.get(key) is not None:
             report[key] = _fitted(_valid(report[key]))
+    if report.get("unread"):
+        report["unread"] = [_fitted(_valid(text)) for text in report["unread"]]
     return notice(NOTIFICATION + json.dumps(report, ensure_ascii=False))
 
 

@@ -29,6 +29,7 @@ from typing import Callable
 
 from agent.errors import TokenBudgetExceeded
 from agent.ext.budget import TokenLedger, usage_tokens
+from agent.model.attempts import observer_series
 from agent.model.extract import extract_response
 from agent.tools.shell.command import run as run_command
 from agent.tools.shell.sandbox import Policy, Sandbox
@@ -248,6 +249,61 @@ def propose(client, model: str, messages: list[dict], *, max_tokens: int) -> tup
     return response["content"] or "", usage_tokens(response["usage"])[0] or 0
 
 
+def _paired(first, second):
+    """One attempt observer from two: `first` admits an attempt before `second`, and each receipt call goes to both.
+    The client's own observer is `second`, so a search's ledger wraps it and never replaces it; with none, `first`."""
+    if second is None:
+        return first
+
+    class Paired:
+        def __call__(self, body):
+            one = first(body)
+            try:
+                two = second(body)
+            except BaseException:
+                try:
+                    one.record(None, complete=False)
+                except BaseException:
+                    pass
+                raise
+            return _Receipts((one, two))
+
+        def new_series(self):
+            return _paired(observer_series(first), observer_series(second))
+
+    return Paired()
+
+
+class _Receipts:
+    """Two attempt receipts as one: a call goes to each receipt that has the method, and the first error is raised
+    after both have been called."""
+
+    METHODS = ("record", "observe", "finish", "outcome", "response", "line")
+
+    def __init__(self, receipts):
+        self.receipts = [receipt for receipt in receipts if receipt is not None]
+
+    @property
+    def id(self):
+        return next((receipt.id for receipt in self.receipts if getattr(receipt, "id", None) is not None), None)
+
+    def __getattr__(self, name):
+        calls = [getattr(receipt, name) for receipt in self.receipts if hasattr(receipt, name)]
+        if name not in self.METHODS or not calls:
+            raise AttributeError(name)
+
+        def call(*args, **kwargs):
+            failure = None
+            for each in calls:
+                try:
+                    each(*args, **kwargs)
+                except BaseException as error:
+                    failure = failure or error
+            if failure is not None:
+                raise failure
+        return call
+
+
 def write_lineage(path: Path, candidate: Candidate) -> None:
     """Append `candidate` as one JSON line: with its parent and diff, any version can be read, rebuilt or undone."""
     with open(path, "a", encoding="utf-8") as file:
@@ -317,7 +373,8 @@ class Search:
         """
         if ledger is None and steps is None:
             raise ValueError("give a ledger, a number of steps or both, or the search never stops")
-        client = self.client.with_observer(lambda _: ledger.observer(self.prefix)) if ledger else self.client
+        client = self.client.with_observer(lambda current: _paired(ledger.observer(self.prefix), current)) \
+            if ledger else self.client
         made = []
         while steps is None or len(made) < steps:
             try:

@@ -677,3 +677,59 @@ def test_list_shows_every_child_in_order_with_its_status_and_the_start_of_its_ta
     assert listed[1]["status"] in ("cancelling", "cancelled") and listed[1]["task"] == "x" * 120 + "..."
     release.set()
     subagents.close()
+
+
+def test_a_message_the_loop_took_but_never_stored_is_reported_unread(monkeypatch):
+    # A cancel that lands after the child's inputs() hands a message over and before the loop stores it: the
+    # message reached no history, so the report lists it as unread rather than lose it.
+    answering, release = threading.Event(), threading.Event()
+
+    def respond(messages, **kwargs):
+        answering.set()
+        release.wait(5)
+        return reply("23.00 EUR.")
+
+    subagents = Subagents([Subagent("general", "d", Agent(model="child", tools=[]))], client=ScriptedClient(respond))
+    handed = Subagents._inputs
+
+    def racing(self, child):
+        inner = handed(self, child)
+
+        def inputs(phase):
+            entries = inner(phase)
+            if entries:
+                child.cancel.set()
+            return entries
+        return inputs
+
+    monkeypatch.setattr(Subagents, "_inputs", racing)
+    subagents.spawn("general", "Read the taxi receipt.")
+    assert answering.wait(5)
+    assert subagents.send("agent-1", "Also give its date.")["queued"] == 1
+    release.set()
+    report = subagents.wait("agent-1", timeout=5)
+    assert report["status"] == "completed" and report["unread"] == ["Also give its date."]
+    assert [item["role"] for item in subagents.delivered[0]["messages"]] == ["user", "assistant"]
+
+
+def test_the_notice_cleans_a_message_the_child_never_read(tmp_path):
+    from agent.context.session import SQLiteSession
+
+    asking, release = threading.Event(), threading.Event()
+
+    def respond(messages, **kwargs):
+        asking.set()
+        release.wait(5)
+        return reply("done")
+
+    subagents = Subagents([Subagent("general", "d", Agent(model="c", tools=[]))], max_turns=1,
+                          client=ScriptedClient(respond))
+    subagents.spawn("general", "T")
+    assert asking.wait(5)
+    subagents.send("agent-1", json.loads('"fix \\ud800 this"'))  # escaped by the model's JSON arguments
+    release.set()
+    subagents._children["agent-1"].thread.join(5)
+    [entry] = subagents.finished()
+    assert "fix \ufffd this" in entry["content"]
+    session = SQLiteSession(tmp_path / "parent.db")
+    session.add_items([{"role": "user", "content": "go"}, entry])  # stores, where a lone surrogate would not
