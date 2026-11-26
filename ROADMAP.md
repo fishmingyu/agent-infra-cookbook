@@ -123,6 +123,11 @@ Each phase doc's Boundaries section says what it leaves out.
 - [x] [Workspace checkpoints](docs/reference/workspace.md#checkpoints): a copy of each file before its first change, kept outside the workspace, and restore
 - [ ] Saving what commands change, and checkpoints shared by several processes
 
+## [Phase 19: Agent swarm](docs/phase19-agent-swarm.md)
+
+- [x] [Template fan-out](docs/reference/agent-swarm.md): one task over a list of items through `Subagents`, within their one `max_running` bound, joined into one bounded table in item order
+- [ ] Retrying the items that failed, and a swarm that survives a process restart
+
 ## Frontier harness and swarm work
 
 The [evidence-based gap matrix](docs/frontier-harnesses.md) compares pinned Pi,

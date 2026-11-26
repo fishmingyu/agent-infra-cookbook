@@ -58,6 +58,9 @@ for each, or until each stops when `None`, and returns the records of children
 that stopped without being reported; a child still running stays unreported, so
 its record can be collected later. Call it when the parent is done. One
 `Subagents` serves one parent agent: a report goes to whichever asks first.
+`specs()` returns the `Subagent` entries in the order given. To run one task
+over a list of items through these children, a few at a time, and get one table
+back, add a [swarm](phase19-agent-swarm.md).
 
 ## What the parent model gets
 

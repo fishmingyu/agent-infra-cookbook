@@ -1,6 +1,6 @@
 # When does an agent swarm help?
 
-Revision: **2026-11-04**. A swarm combines task decomposition, bounded concurrent
+Revision: **2026-11-25**. A swarm combines task decomposition, bounded concurrent
 workers, communication and a way to accept or reject their work. Worker count
 alone says little about its usefulness.
 
@@ -27,14 +27,31 @@ reports task-dependent gains and regressions across multiple topologies. It is
 evidence to test architecture/task alignment, not a universal threshold for
 when to spawn a worker.
 
-## Four mechanisms that are often called swarm
+## Two things called a swarm
 
-| Pattern | Who coordinates? | Good question to ask | Main failure to test |
-| --- | --- | --- | --- |
-| Independent fan-out | Host runs isolated attempts and chooses/grades outcomes | Can several independent attempts improve coverage? | Correlated errors; multiplying cost without adding evidence |
-| Lead and specialists | Lead delegates bounded subtasks and synthesizes | Can independent investigations return concise, sourced findings? | Lead becomes a bottleneck; duplicate searches; unverified summaries |
-| Shared-board workers | Scheduler admits ready tasks; workers claim and publish | Can workers progress without overwriting one another? | Stale owner, dead claim, dependency release before verification |
-| Learned orchestration | A trained controller chooses decomposition and allocation | Does training improve outcome per time or cost under fixed limits? | Treating more spawning as success; serial collapse; reward gaming |
+The word names two designs that are close to opposites.
+
+**Decentralized handoff.** One agent is active at a time. It passes control by
+calling a transfer tool, and the next agent goes on over the same conversation
+with its own instructions and tools.
+[OpenAI Swarm](https://github.com/openai/swarm/blob/6af0b4caf37dca4526dfd98e9fbd8ce36e7eeb22/swarm/core.py#L280-L286)
+introduced the name; the Agents SDK's handoffs, LangGraph Swarm, AutoGen's
+[`Swarm` team](https://github.com/microsoft/autogen/blob/8390985108cb1e3881f5f7297765758d8ad2540c/python/docs/src/user-guide/agentchat-user-guide/swarm.ipynb)
+and ADK's `transfer_to_agent` follow the same idea. Nothing runs in parallel; as
+[LangChain puts it](https://docs.langchain.com/oss/python/langchain/multi-agent),
+"Handoffs executes sequentially". A handoff changes who answers, not how long
+the work takes.
+
+**Parallel workers.** Several agents work at once, each in a context of its
+own, and their results are joined. Four mechanisms differ in who decides what
+runs:
+
+| Mechanism | Who decides what runs | How results are joined | Main failure to test | In this cookbook |
+| --- | --- | --- | --- | --- |
+| Template fan-out | One call or script: the same task for each item | One table or list, in item order | Correlated errors; cost multiplied by the items without more evidence | [Phase 19: `run_swarm`](phase19-agent-swarm.md) |
+| Orchestrator-worker | A lead model, call by call, writing each worker's task | The lead reads each result and synthesizes | The lead becomes the bottleneck; duplicate searches; unverified summaries | [Phase 5: subagents](phase5-subagents.md) |
+| Teams | A lead and members, over a shared task list and messages | Completing a task releases its dependents | Stale owner, dead claim, dependency released before verification | The [Board](phase14-coordination.md) and [swarm dispatch](reference/swarm-dispatch.md), without messages between workers |
+| Learned orchestration | A trained controller chooses decomposition and allocation | The controller, from the workers' outputs | Treating more spawning as success; serial collapse; reward gaming | none: a scripted `spawn()` is not a trained policy |
 
 [Anthropic's research system](https://www.anthropic.com/research/multi-agent-research-system)
 is a primary example of a lead with parallel researchers. Its engineering
@@ -48,9 +65,39 @@ reproduce that training. The [current Swarm help page](https://www.kimi.com/en/h
 describes a later K2.6 product; keep the historical K2.5 mechanism and current
 product limits separate. No upstream throughput claim is attributed to this cookbook.
 
+### How the harnesses implement them
+
+Read on 2026-11-25, at the commits linked; Claude Code and Cursor are closed
+source, so their rows cite their documentation. A dash means the source read
+documents no such feature.
+
+| System | Handoff | Template fan-out | Orchestrator-worker | Team |
+| --- | --- | --- | --- | --- |
+| Claude Code | — | [workflows](https://code.claude.com/docs/en/workflows): a script's `pipeline(items, fn)`, 16 agents at once by default | [`Agent`](https://code.claude.com/docs/en/sub-agents): in the background by default, 20 at once, up to three levels deep | [agent teams](https://code.claude.com/docs/en/agent-teams): a mailbox per agent and a shared task list whose claims are locked |
+| Codex CLI, [9e51c74](https://github.com/openai/codex/blob/9e51c745e2943abf8ab5cc7fc241a907672042f0/codex-rs/core/src/tools/handlers/multi_agents_spec.rs) | — | — | `spawn_agent`, `wait_agent` and a mailbox per thread; three children by default, which may start their own | an experimental [message board](https://github.com/openai/codex/blob/9e51c745e2943abf8ab5cc7fc241a907672042f0/codex-rs/ext/agent-message-board/README.md), off by default |
+| Gemini CLI, [60f8082](https://github.com/google-gemini/gemini-cli/blob/60f8082b14ffa7f10b608270232f3f57b5abbec8/docs/core/subagents.md) | — | — | `invoke_agent`; a subagent cannot call subagents | — |
+| OpenCode, [2820f6a](https://github.com/sst/opencode/blob/2820f6a9a5c1b1a53a95686592ee0aac8e2a6463/packages/core/src/tool/plugin/subagent.ts) | — | code mode's [`agent()`](https://github.com/sst/opencode/blob/2820f6a9a5c1b1a53a95686592ee0aac8e2a6463/packages/core/src/codemode/agents.ts): 16 at once, 100 a script | `subagent`: a background child session, one level deep | — |
+| Kimi Code, [14affd1](https://github.com/MoonshotAI/kimi-code/blob/14affd12d5147b7dc13ed1f0437a149d773e4f9a/docs/en/reference/tools.md) | — | `AgentSwarm(prompt_template, items)`: up to 128 a call, one aggregated report | `Agent`, in the foreground or background | [Tower](https://github.com/MoonshotAI/kimi-code/blob/14affd12d5147b7dc13ed1f0437a149d773e4f9a/docs/en/guides/tower.md): missions, each with a worktree, a review and a merge |
+| Cursor | — | — | the [Task tool](https://cursor.com/docs/subagents): two levels, optionally in a worktree or a cloud VM | — |
+| DeepSeek Harness, [4b399c3](https://github.com/deepseek-ai/deepseek-harness/blob/4b399c39a6d1479cd84ca591b4d7c88e24d38a96/packages/team/agent-team/README.md) | — | — | `subagent` or `subagent_fork`, eight active per tree | Teams: `team_task_*` with compare-and-set revisions over the subagent tree |
+| Pi, [db79712](https://github.com/earendil-works/pi/blob/db79712854e5154f48f10564c3f235abadfcefdc/packages/coding-agent/examples/extensions/subagent/README.md) | — | the example extension's parallel mode: 8 tasks, 4 at once, a `pi` process each | the same extension's single mode | — |
+| OpenAI Agents SDK, [6afdd47](https://github.com/openai/openai-agents-python/blob/6afdd47b4fab14d61e0e6f7c002e6ec9b36fcd71/src/agents/handoffs/__init__.py#L224-L240) | `transfer_to_<agent>`; of several in one response, the first wins | `asyncio.gather` in your own code, as its [guide](https://github.com/openai/openai-agents-python/blob/6afdd47b4fab14d61e0e6f7c002e6ec9b36fcd71/docs/multi_agent.md) shows | [`Agent.as_tool`](https://github.com/openai/openai-agents-python/blob/6afdd47b4fab14d61e0e6f7c002e6ec9b36fcd71/src/agents/agent.py#L646-L707) | — |
+| LangGraph Swarm, [8956b13](https://github.com/langchain-ai/langgraph-swarm-py/blob/8956b138bbb475b00c98d040176dbb8da667c612/langgraph_swarm/handoff.py#L43-L96) | `Command(goto=…, graph=PARENT)`, with `active_agent` kept in state | — | — | — |
+| Google ADK, [03725e8](https://github.com/google/adk-python/blob/03725e8c67ca27b2c07569797a0c18e867e0b217/src/google/adk/tools/transfer_to_agent_tool.py#L49-L118) | `transfer_to_agent`, with an enum of the agents it may reach | [`_ParallelWorker`](https://github.com/google/adk-python/blob/03725e8c67ca27b2c07569797a0c18e867e0b217/src/google/adk/workflow/_parallel_worker.py#L69-L85): a node per item of its input | `AgentTool`, or a sub-agent in `single_turn` mode | — |
+
+In each parallel mechanism a worker is a model loop with a context window of
+its own, started from a task its parent writes. Copying the parent's history
+instead is an option in Claude Code and DeepSeek Harness, and the default of
+Codex's current tools. The [template fan-out of Phase 19](phase19-agent-swarm.md)
+builds the smallest of these mechanisms on the cookbook's subagents.
+
 ## Which control-plane contracts already exist?
 
-[Swarm](reference/swarm-dispatch.md) connects the verified Board DAG to persistent
+[Agent swarm](phase19-agent-swarm.md) is the in-memory end: `run_swarm` starts
+one child per item through `Subagents`, within their one `max_running` bound,
+and returns one table in item order. Nothing about it survives a restart.
+
+[Swarm dispatch](reference/swarm-dispatch.md) connects the verified Board DAG to persistent
 ChildJournal inputs. It reserves capacity, records the exact Board claim and
 child input, retains activation outcomes and publishes only through independent
 verification. A lost publication return can be reconciled from its receipt.
@@ -151,6 +198,7 @@ decomposition quality, learned orchestration or a real speedup. See
 ## Run the current building blocks
 
 ```bash
+uv run python -m examples.51_agent_swarm
 uv run python -m examples.27_swarm_scheduling
 uv run python -m examples.34_swarm_dispatch
 uv run python -m examples.43_phase_scheduler
