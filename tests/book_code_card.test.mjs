@@ -76,11 +76,12 @@ test("a docstring of three lines or more folds under its first line; a shorter o
 test("a stage's lines are named under the code, every stage's words laid in one cell", () => {
   assert.equal(linesLabel([[86, 86], [98, 100]]), "lines 86, 98–100");
   assert.equal(linesLabel([[12, 12]]), "line 12");
-  const markup = codeCardMarkup({ ...lesson, steps: { Spawn: [[155, 155]], Elsewhere: [[900, 901]] } });
-  assert.match(markup, /data-steps="\{&quot;Spawn&quot;:\[\[155,155\]\]/);
+  // A range names its snippet: Elsewhere marks line 155 of a second snippet, which this card does not have here.
+  const markup = codeCardMarkup({ ...lesson, steps: { Spawn: [[0, 155, 155]], Elsewhere: [[1, 155, 156]] } });
+  assert.match(markup, /data-steps="\{&quot;Spawn&quot;:\[\[0,155,155\]\]/);
   assert.match(markup, /data-code-now="Spawn" aria-hidden="true"><i><\/i>Spawn · line 155</);
-  // A stage whose lines lie in another snippet names none here.
   assert.doesNotMatch(markup, /data-code-now="Elsewhere"/);
+  assert.match(markup, /class="code-snippet" data-snippet="0"/);
 });
 
 test("every stage a lesson marks code for is a stage its figure plays", () => {

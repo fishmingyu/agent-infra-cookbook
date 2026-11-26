@@ -473,7 +473,7 @@
         "Not Retried": [
           [
             "if (not isinstance(error, (APIConnectionError, APIStatusError))",
-            "raise"
+            3
           ],
           [
             "should = error.headers.get(\"x-should-retry\")",
@@ -601,10 +601,9 @@
           ]
         ],
         "App closes": [
-          "os.replace(temporary, path)",
           [
-            "finally:",
-            "temporary.unlink(missing_ok=True)"
+            "os.replace(temporary, path)",
+            4
           ]
         ]
       },
@@ -1171,7 +1170,7 @@
         "Start again": [
           [
             "if part != other:",
-            "break"
+            2
           ]
         ]
       },

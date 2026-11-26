@@ -70,17 +70,26 @@ def snippet(reference: str) -> dict:
     return {"file": file, "name": name, "line": first, "text": text}
 
 
+# An anchor shorter than this, such as `raise` or `break`, is likely to be held by another line after a change.
+SHORTEST_ANCHOR = 11
+
+
 def code_steps(steps: dict, snippets: list[dict]) -> dict:
-    """Each figure stage's lines in the snippets: {stage: [[first, last], ...]}, numbered as in their files.
+    """Each figure stage's lines in the snippets: {stage: [[snippet, first, last], ...]}, numbered as in their files.
 
-    `steps` maps a stage's name to anchors. An anchor is a piece of text that one line of the snippets holds, or a
-    pair of them that marks the lines from the first to the second. Raises ValueError for an anchor that no line or
-    more than one line holds, so a change to the code cannot move a mark onto the wrong line unnoticed.
+    `steps` maps a stage's name to anchors. An anchor is a piece of text that one line of the snippets holds; a pair
+    of them marks the lines from the first to the second, and a piece of text with a count marks that many lines from
+    the one that holds it. A range stays inside one snippet. Raises ValueError for an anchor that no line or more than
+    one line holds, one shorter than SHORTEST_ANCHOR, a pair split between snippets or out of order, and a count that
+    runs past its snippet, so a change to the code stops the build rather than leave a mark on a line it did not mean.
     """
-    lines = [(item["line"] + index, text) for item in snippets for index, text in enumerate(item["text"].splitlines())]
+    lines = [(index, item["line"] + number, text) for index, item in enumerate(snippets)
+             for number, text in enumerate(item["text"].splitlines())]
 
-    def find(anchor: str) -> int:
-        found = [number for number, text in lines if anchor in text]
+    def find(anchor: str) -> tuple[int, int]:
+        if len(anchor.strip()) < SHORTEST_ANCHOR:
+            raise ValueError(f"{anchor!r} is too short to name one line")
+        found = [(index, number) for index, number, text in lines if anchor in text]
         if len(found) != 1:
             raise ValueError(f"{len(found)} lines hold {anchor!r}")
         return found[0]
@@ -89,10 +98,22 @@ def code_steps(steps: dict, snippets: list[dict]) -> dict:
     for stage, anchors in steps.items():
         ranges = []
         for anchor in anchors:
-            first, last = (find(anchor), find(anchor)) if isinstance(anchor, str) else map(find, anchor)
-            if last < first:
-                raise ValueError(f"{stage}: {anchor[1]!r} comes before {anchor[0]!r}")
-            ranges.append([first, last])
+            if isinstance(anchor, str):
+                index, first = find(anchor)
+                last = first
+            elif isinstance(anchor[1], int):
+                index, first = find(anchor[0])
+                last = first + anchor[1] - 1
+                item = snippets[index]
+                if anchor[1] < 1 or last >= item["line"] + len(item["text"].splitlines()):
+                    raise ValueError(f"{stage}: {anchor[1]} lines from {anchor[0]!r} run past its snippet")
+            else:
+                (index, first), (other, last) = find(anchor[0]), find(anchor[1])
+                if other != index:
+                    raise ValueError(f"{stage}: {anchor[0]!r} and {anchor[1]!r} are in different snippets")
+                if last < first:
+                    raise ValueError(f"{stage}: {anchor[1]!r} comes before {anchor[0]!r}")
+            ranges.append([index, first, last])
         resolved[stage] = ranges
     return resolved
 

@@ -81,7 +81,7 @@ export const linesLabel = (ranges) => {
     first === last ? first : `${first}–${last}`).join(", ")}`;
 };
 
-function snippetMarkup({ file, name, line, text }, steps = {}) {
+function snippetMarkup({ file, name, line, text }, steps = {}, index = 0) {
   const count = text.split("\n").length;
   const fold = docstringFold(text);
   const hidden = fold ? fold[1] - fold[0] : 0;
@@ -94,13 +94,14 @@ function snippetMarkup({ file, name, line, text }, steps = {}) {
       `<span data-text="${hidden} more lines"></span><span data-text="fold"></span></button>`].join("") : "";
     return `<span class="code-line" data-line="${line + index}"${folded ? " data-folded" : ""}>${markup}${control}</span>`;
   });
-  // What each stage marks here, every variant laid in one cell so the caption keeps its width from stage to stage.
-  const own = Object.entries(steps).map(([stage, ranges]) =>
-    [stage, ranges.filter(([first, last]) => first >= line && last < line + count)]).filter(([, ranges]) => ranges.length);
+  // What each stage marks in this snippet, every variant laid in one cell so the caption keeps its width from stage to
+  // stage. A range names its snippet, so two snippets whose line numbers overlap never share a mark.
+  const own = Object.entries(steps).map(([stage, ranges]) => [stage, ranges.filter(([snippet]) => snippet === index)
+    .map(([, first, last]) => [first, last])]).filter(([, ranges]) => ranges.length);
   const now = own.length ? `<span class="code-now" aria-live="polite">${own.map(([stage, ranges]) =>
     `<span data-code-now="${escape(stage)}" aria-hidden="true"><i></i>${escape(stage)} · ${linesLabel(ranges)}</span>`)
     .join("")}</span>` : "";
-  return `<figure class="code-snippet${fold ? " is-folded" : ""}">
+  return `<figure class="code-snippet${fold ? " is-folded" : ""}" data-snippet="${index}">
     <figcaption class="code-file">
       <a href="${escape(onGitHub(file))}#L${line}-L${line + count - 1}" rel="noopener">${escape(file)}${EXTERNAL}</a>
       <code>${escape(name)}</code>${now}${copyButton(`Copy ${name}`)}
@@ -127,7 +128,7 @@ export function codeCardMarkup(lesson, runner = "uv") {
     <div class="code-panels">
       ${snippets.length ? `<div class="code-panel" role="tabpanel" id="code-panel-code-${id}"
         aria-labelledby="code-tab-code-${id}" data-code-panel="code">${
-        snippets.map((item) => snippetMarkup(item, lesson.steps)).join("")}</div>` : ""}
+        snippets.map((item, index) => snippetMarkup(item, lesson.steps, index)).join("")}</div>` : ""}
       ${lesson.example ? `<div class="code-panel" role="tabpanel" id="code-panel-run-${id}"
         aria-labelledby="code-tab-run-${id}" data-code-panel="run" ${snippets.length ? 'aria-hidden="true" inert' : ""}>
         ${lesson.exampleAbout ? `<p class="code-about">${escape(lesson.exampleAbout)}</p>` : ""}
@@ -146,7 +147,11 @@ export function codeCardMarkup(lesson, runner = "uv") {
 
 // Tabs switch in place: both panels share one cell, so the card keeps the taller one's height and nothing under it
 // moves. Copy writes the code or the command to the clipboard, and selects it where the clipboard is refused.
+let following = null;
+
 export function mountCodeCard(root) {
+  following?.abort();
+  following = null;
   const card = root.querySelector(".code-card");
   if (!card) return;
   const runner = readRunner();
@@ -203,8 +208,9 @@ export function mountCodeCard(root) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const steps = JSON.parse(card.dataset.steps || "{}");
   const mark = (stage, scroll) => {
-    const ranges = steps[stage] ?? [];
     for (const snippet of card.querySelectorAll(".code-snippet")) {
+      const ranges = (steps[stage] ?? []).filter(([index]) => index === Number(snippet.dataset.snippet))
+        .map(([, from, to]) => [from, to]);
       let first = null;
       for (const line of snippet.querySelectorAll(".code-line")) {
         const number = Number(line.dataset.line);
@@ -228,7 +234,9 @@ export function mountCodeCard(root) {
   };
   const figure = root.querySelector("[data-figure-stage]");
   if (figure) mark(figure.dataset.figureStage, false);
-  root.addEventListener("figure-stage", (event) => mark(event.detail.name, true));
+  // The page is drawn again on every route, and `root` outlives it: the previous card's listener goes with it.
+  following = new AbortController();
+  root.addEventListener("figure-stage", (event) => mark(event.detail.name, true), { signal: following.signal });
   card.querySelector(".code-tabs").addEventListener("keydown", (event) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     const tabs = [...card.querySelectorAll("[data-code-tab]")];
