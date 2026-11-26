@@ -1,4 +1,4 @@
-import { plural, recorder } from "./film-kit.mjs";
+import { call, plural, recorder } from "./film-kit.mjs";
 
 const LOOP_CODE = [
   "while True:",
@@ -8,7 +8,8 @@ const LOOP_CODE = [
   "    messages.extend(run_calls(response))",
 ];
 
-// One task per option. The same five lines and the same two tools run each of them; only the replies differ.
+// One task per option. The same five lines and the same two tools run each of them; only the replies differ. A call
+// is its tool, what the model wrote and what the tool returned.
 const TASKS = {
   hello: {
     ask: "Say hello.",
@@ -19,8 +20,8 @@ const TASKS = {
     turns: [
       {
         calls: [
-          ['read_file("a.txt")', '"milk"'],
-          ['read_file("b.txt")', '"eggs"'],
+          ["read_file", 'read_file("a.txt")', '"milk"'],
+          ["read_file", 'read_file("b.txt")', '"eggs"'],
         ],
         note: "Neither read needs the other, so one reply asks for both. Nothing has run yet.",
       },
@@ -32,11 +33,11 @@ const TASKS = {
     turns: [
       {
         say: "OK.",
-        calls: [['read_file("notes.txt")', '"hi Ada"']],
+        calls: [["read_file", 'read_file("notes.txt")', '"hi Ada"']],
         note: "The model cannot ask for the write yet: it has not seen the text.",
       },
       {
-        calls: [['write_file("copy.txt", "hi Ada")', '"saved"']],
+        calls: [["write_file", 'write_file("copy.txt", "hi Ada")', '"saved"']],
         note: "The model read the file in the request. Only now does it know what to write.",
       },
       { calls: [], answer: "Copied.", note: "The model read the result of the write in the request and has nothing left to ask for." },
@@ -82,7 +83,7 @@ function loopFilm({ task = "copy" } = {}) {
       // One line for each part of the reply: its text, then its tool calls.
       done
         ? `content: "${turn.answer}"\nno tool calls`
-        : `${turn.say ? `content: "${turn.say}"\n` : ""}tool_calls: ${turn.calls.map(([call]) => call).join(", ")}`,
+        : `${turn.say ? `content: "${turn.say}"\n` : ""}tool_calls: ${turn.calls.map(([, asked]) => asked).join(", ")}`,
       turn.note,
       { line: 1, ...(done ? { size: "+1 msg" } : {}) },
     );
@@ -100,10 +101,11 @@ function loopFilm({ task = "copy" } = {}) {
       });
       break;
     }
-    for (const [call, result] of turn.calls) {
+    for (const [tool, asked, result] of turn.calls) {
       ran += 1;
       history.push(f.segment("tool", String(result), 1, { pending: true }));
-      f.event("tool", `${call} → ${result}`, "The program runs the function. The result waits with the reply until the whole batch is in.", {
+      f.event("tool", `${asked} → ${result}`, "The program runs the function. The result waits with the reply until the whole batch is in.", {
+        ...call(tool),
         line: 4,
       });
     }
@@ -122,7 +124,7 @@ export const film = {
   source: "agent/loop.py",
   // As the two films before it: one line of head, the setting at its right, the bar named at its left.
   lean: true,
-  bars: [{ key: "history", label: "Next request", capacity: 6, unit: "message" }],
+  bars: [{ key: "history", label: "Next request", capacity: 6, unit: "message", context: true }],
   controls: [
     {
       key: "task",

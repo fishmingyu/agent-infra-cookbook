@@ -1,4 +1,4 @@
-import { recorder } from "./film-kit.mjs";
+import { approval, call, recorder } from "./film-kit.mjs";
 
 // The player draws the code once, so it is the same under every setting.
 const APPROVALS_CODE = [
@@ -67,6 +67,7 @@ function approvalsFilm({ decision = "approved" } = {}) {
     line: 6,
   });
   f.event("runtime", "pending_approvals → [a1 · record_order order-41]", "The host shows Kim what can be decided. Only call_1 has a request: the run stopped there.", {
+    ...approval("waiting"),
     tag: "host",
     seen: true,
   });
@@ -83,6 +84,7 @@ function approvalsFilm({ decision = "approved" } = {}) {
   f.event("runtime", 'DurableSession("work.sqlite") · a1 still pending', "Opening reads state and runs nothing. The decision survived the restart, and no attempt was spent.");
   if (decision === "pending") {
     f.event("you", "resolve(a1, …) · not called yet", "Kim has not answered. Nothing else can resolve a1: it is not an agent tool.", {
+      ...approval("waiting"),
       tag: "review",
       line: 7,
       skipped: true,
@@ -104,6 +106,7 @@ function approvalsFilm({ decision = "approved" } = {}) {
   a1.label = `a1 · order-41 · ${a1.state} by kim`;
   if (!approved) a1.actor = "error";
   f.event("you", `resolve(a1, approved=${approved ? "True" : "False"}, actor="kim")`, "A host call, not an agent tool. Kim's identity is kept, and a conflicting second decision would raise.", {
+    ...approval(a1.state),
     tag: "review",
     seen: true,
     line: 7,
@@ -128,7 +131,12 @@ function approvalsFilm({ decision = "approved" } = {}) {
     delete first.pending;
     first.label = "call_1 · ran";
     orders = 1;
-    f.event("tool", 'record_order("order-41") · committed', "The handler runs once, after the decision that names it.", { tag: "backend", line: 5, size: "+1 order" });
+    f.event("tool", 'record_order("order-41") · committed', "The handler runs once, after the decision that names it.", {
+      ...call("record_order"),
+      tag: "backend",
+      line: 5,
+      size: "+1 order",
+    });
     f.event("session", 'record(call_1, {"recorded": true})', "The result is saved before call_2 starts, so a later resume reuses it instead of running it again.", {
       tag: "journal",
     });
@@ -136,8 +144,8 @@ function approvalsFilm({ decision = "approved" } = {}) {
     f.event("session", 'claim(call_1) · decision "rejected"', "claim() reads the decision before it charges an attempt.", { tag: "journal", line: 2 });
     f.event("error", 'Rejected · "the recorded approval was rejected"', "Recorded as call_1's result. The handler never runs, whatever an approver would say now.", { line: 2 });
     f.event("tool", 'record_order("order-41") · never runs', "No attempt, no effect. The rejection lives in the journal, not in the worker.", {
+      ...call("record_order", { skipped: true }),
       line: 2,
-      skipped: true,
     });
   }
 

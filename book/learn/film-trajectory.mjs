@@ -1,4 +1,4 @@
-import { plural, recorder } from "./film-kit.mjs";
+import { call, plural, recorder } from "./film-kit.mjs";
 
 const TRAJECTORY_CODE = [
   "agent = Agent(hooks=[Budget(1000), Trace()])",
@@ -63,6 +63,7 @@ function trajectoryFilm({ grading = "backend" } = {}) {
     size: "+180",
   });
   f.event("error", "save_file → OSError: read-only file system", "The tool fails, and its result says so. The model will see the error in its next request.", {
+    ...call("save_file", { status: "error" }),
     line: 1,
   });
   evidence.push(f.segment("error", "save failed", 1, { audit: true }));

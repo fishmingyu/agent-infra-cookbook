@@ -1,4 +1,4 @@
-import { plural, recorder } from "./film-kit.mjs";
+import { call, child as child_, plural, recorder } from "./film-kit.mjs";
 
 const SUBAGENTS_CODE = [
   "def spawn(agent, task):  # the spawn_agent tool",
@@ -53,20 +53,20 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
     if (t > 0) lane.push(f.segment("reserve", "not started", t));
     lane.push(f.segment("tool", child.read, child.time, { pending: true }));
     ends[child.id] = t + child.time;
-    f.event("runtime", `${running.size - 1} running < ${maxRunning} → start ${child.id}`, note, { tag: "spawn", line: 2 });
+    f.event("runtime", `${running.size - 1} running < ${maxRunning} → start ${child.id}`, note, { ...child_("running"), tag: "spawn", line: 2 });
   };
   const finish = (child, note) => {
     t = ends[child.id];
     running.delete(child.id);
     delete lanes[child.id].at(-1).pending;
-    f.event("tool", `completed at t=${t} · ${child.answer}`, note, { tag: chip(child.id) });
+    f.event("tool", `completed at t=${t} · ${child.answer}`, note, { ...child_("completed"), tag: chip(child.id) });
   };
   // The parent's lane shows its wait from the moment it asks.
   const waitFor = (child) => parent.push(f.segment("reserve", `wait ${child.id}`, ends[child.id] - t, { pending: true }));
   const delivered = (child, note) => {
     delete parent.at(-1).pending;
     reported.add(child.id);
-    f.event("runtime", `wait_agent → ${child.id} completed · reported`, note, { tag: "wait", line: 4 });
+    f.event("runtime", `wait_agent → ${child.id} completed · reported`, note, { ...call("wait_agent"), tag: "wait", line: 4 });
   };
 
   f.phase("You ask", "The parent's model decides how to split the work. The reads are independent; the comparison needs both.");
@@ -86,6 +86,7 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
     });
     spawn(a, "A thread with an empty session: the child sees its task and none of the parent's history.");
     f.event("error", "ValueError: 1 subagents are already running", "Refused before any thread starts. The model reads: wait for or cancel one first.", {
+      ...call("spawn_agent", { status: "error" }),
       tag: "spawn",
       line: 1,
     });
@@ -124,9 +125,9 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
     commit(2, 'Both results read {"status": "running"}. The batch is recorded while the children work.');
     if (maxRunning > 2) {
       f.event("runtime", "spawn the comparison now · it has no inputs", "Two slots are free, but the comparison needs both answers. No slot can start it before t=3.", {
+        ...child_("skipped", { skipped: true }),
         tag: "spawn",
         line: 0,
-        skipped: true,
       });
     }
 
