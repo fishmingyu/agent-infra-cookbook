@@ -863,3 +863,9 @@ details[open] > summary .is-folder-open {
     padding-left: 12px;
   }
 }
+
+/* A title that is a call alone stays on one line and ends in an ellipsis where it does not fit, as a transcript shows
+   it; the whole call stands under it in Parameters. */
+.ae-title > code:only-child {
+  display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; overflow-wrap: normal;
+}
