@@ -167,13 +167,14 @@ test("the nine stages have earlier prerequisites and every core prerequisite is 
 // What each prediction row means in a simulation result, so the stored answers cannot drift from the labs.
 test("every lesson names one to three pages from other agents: whose it is, its point, and the page", () => {
   // openai.com is there for one article: the provider's own account of constrained decoding, which the lesson
-  // on structured output plays and no agent's documentation explains.
+  // on structured output plays and no agent's documentation explains. www.anthropic.com is there for one too: its
+  // account of the layers of agent memory, which the lesson on saved facts places its list among.
   const hosts = ["code.claude.com", "learn.chatgpt.com", "docs.langchain.com", "opencode.ai", "earendil.com", "x.com",
-    "developers.openai.com", "platform.claude.com", "openai.com"];
+    "developers.openai.com", "platform.claude.com", "openai.com", "www.anthropic.com"];
   // Each source has a mark, kept in the repository as logo-<name>.svg.
   const marks = { "Claude Code": "claude", "Claude Agent SDK": "claude", Codex: "openai", Pi: "pi",
     "DeepSeek Harness": "deepseek", OpenCode: "opencode", LangChain: "langchain", "LangChain Deep Agents": "langchain",
-    LangGraph: "langgraph", "Claude API": "claude", "OpenAI API": "openai" };
+    LangGraph: "langgraph", "Claude API": "claude", "OpenAI API": "openai", Anthropic: "claude" };
   const app = readFileSync(new URL("../book/learn/app.mjs", import.meta.url), "utf8");
   for (const [source, mark] of Object.entries(marks)) {
     assert.ok(existsSync(new URL(`../book/learn/logo-${mark}.svg`, import.meta.url)), mark);

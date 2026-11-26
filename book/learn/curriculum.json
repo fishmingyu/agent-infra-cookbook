@@ -547,11 +547,22 @@
       "summary": "Keep chosen facts across conversations.",
       "minutes": 5,
       "takeaway": "A session remembers **one conversation**. **Memory** carries the facts you chose into every later one, **listed as it starts**.",
-      "concepts": [],
+      "concepts": [
+        {
+          "title": "One of four layers",
+          "text": "Anthropic stacks transcripts, notes, linked pages and **a small context every session loads**. This list is that top layer, so it stays short."
+        }
+      ],
       "source": "agent/ext/memory.py",
       "doc": "docs/phase6-context-engineering.md",
       "example": "uv run python -m examples.14_memory",
       "reading": [
+        {
+          "source": "Anthropic",
+          "title": "Anthropic: four layers of agent memory",
+          "note": "The components of agent memory",
+          "href": "https://www.anthropic.com/research/components-of-agent-memory"
+        },
         {
           "source": "Claude Code",
           "title": "Claude Code: instruction files and auto memory",
@@ -563,12 +574,6 @@
           "title": "Codex: memories generated from earlier chats",
           "note": "Memories",
           "href": "https://learn.chatgpt.com/docs/customization/memories"
-        },
-        {
-          "source": "LangChain",
-          "title": "LangChain: memory read and written by tools",
-          "note": "Long-term memory",
-          "href": "https://docs.langchain.com/oss/python/langchain/long-term-memory"
         }
       ],
       "path": "deep-dive",

@@ -258,6 +258,49 @@ or a tool result could plant one. `Memory(..., needs_approval=True)` makes each
 save ask first, as `python -m agent --memory memory.json` does. The file is
 plain JSON: read it, and edit it when the agent is not running.
 
+## Where saved facts sit among memory's layers
+
+Anthropic's [The components of agent memory](https://www.anthropic.com/research/components-of-agent-memory)
+(November 2026) counts as memory what an agent learns from experience and keeps
+between sessions, as context it can read later. A change to the model's weights,
+what it learns within one conversation and a
+[compaction](phase4-context.md#compact-a-long-conversation) summary that replaces
+older turns are not memory in that sense. The article arranges memory in four
+layers, from the record of each session up to what the next one starts with:
+
+| Layer | What it holds | In this runtime |
+| --- | --- | --- |
+| Transcripts | every session's log, which the agent can search | each conversation's history, kept in a [session](phase4-context.md#save-and-reopen) |
+| Memory notes | what the model judged worth keeping, written as it works | the facts `remember` saves |
+| Representations, such as a wiki | linked pages on one subject, built from notes and sources | none; [retrieval](phase11-retrieval.md) searches the documents your code indexes |
+| Injected context | a few notes loaded into every session | the list the hook sends before the conversation |
+
+`Memory` keeps the second and the last layer as one: every saved fact is listed.
+That is why a scope holds at most 50 facts of 500 characters. The article gives
+the reasons the top layer has to stay small: what it injects is paid for on
+every request, a wrong note is carried into every session, and a note that is
+loaded is not always acted on. As it notes, Claude Code's auto memory loads only
+the first 200 lines or 25 KB of `MEMORY.md`, an index of what is kept elsewhere.
+
+Who decides what is worth keeping? The article compares fixed rules with the
+model's own judgment. For its stronger models, saying that a memory folder was
+there worked better than a rule to record only failures, which lowered what
+memory added; a weaker model gained most when told to read its memory and to
+test what it had written. `remember`'s description says what a fact is for, a
+preference, a decision or a name worth knowing later, and leaves the choice to
+the model.
+
+The article's other mechanism is **dreaming**: a pass between sessions that
+reads the transcripts, corrects the notes against them, merges duplicates,
+builds linked pages and keeps the injected layer small, moving details down to
+a page and leaving a link. In its Pokémon run, a wrong note about where a
+Pokémon Center was sent the agent round the same loop until a dreaming pass,
+checking the note against the transcript, corrected it. This runtime has no
+such pass. It would be your code, run while no agent uses the memory file:
+read the stored sessions, then rewrite the file, which is plain JSON.
+[Compaction jobs](reference/compaction-jobs.md) are a different thing: they
+summarize one conversation's older turns for that same conversation.
+
 ## Transient and persistent
 
 | Changes | Last for | Made by |

@@ -438,6 +438,7 @@ const LOGO = {
   LangChain: "langchain",
   "LangChain Deep Agents": "langchain",
   LangGraph: "langgraph",
+  Anthropic: "claude",
 };
 
 // One thing to go on to: its title is the link, and one line under it says what it is. A page from another agent
