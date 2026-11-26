@@ -281,6 +281,7 @@ export function mountPlayer(root) {
     const end = where.at === run.events.length - 1;
     toggle.innerHTML = glyph(player.playing ? "pause" : end ? "replay" : "play");
     toggle.setAttribute("aria-label", player.playing ? "Pause" : end ? "Play again" : "Play");
+    el.dataset.playing = String(Boolean(player.playing));
   }
 
   function pause() {

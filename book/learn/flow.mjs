@@ -1,5 +1,5 @@
 import {
-  mountTimelineGuides, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek,
+  mountTimelineGuides, timecode, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek,
 } from "./timeline.mjs";
 import { sessionLayout } from "./session-layouts.mjs";
 import { mark as partMark } from "./marks.mjs";
@@ -2859,6 +2859,8 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
     }
     const ended = timeline ? stage === last && frame === stages[last].frames - 1 : frame === stages[stage].frames - 1;
     el.querySelector('[data-tw="play"]').textContent = (timeline ? through : running) ? "Pause" : ended ? "Replay" : "Play";
+    el.dataset.playing = String(timeline ? through : running);
+    if (timeline) timecode(el, position(), duration);
   }
 
   function stop() { clearTimeout(timer); through = false; running = false; }

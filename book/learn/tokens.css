@@ -127,7 +127,10 @@
   -webkit-font-smoothing: antialiased;
 }
 
-:root[data-theme="dark"] {
+/* The stage: every figure the reader plays or operates, and the code card, is an instrument panel in the dark palette
+   in either theme, so the page reads and the stage runs. The page's own dark theme is the same palette. */
+:root[data-theme="dark"],
+:is(.walkthrough, .player, .stream-replay-card, .so-figure, .rq-workbench, .code-card) {
   color-scheme: dark;
   --paper: #101419;
   --surface: #171c22;
@@ -169,4 +172,9 @@
   --raise: 0 0 0 1px var(--line);
   /* The sunken fill would read as a hole in a dark card; the paper is the shade under it. */
   --chip: var(--paper);
+  /* The stage's ground, a step under the dark surface, its edge, the dots of its grid and the glow of what runs. */
+  --stage: #0d1116;
+  --stage-edge: #232a32;
+  --stage-dot: rgb(160 180 200 / 0.13);
+  --glow: rgb(79 160 219 / 0.55);
 }

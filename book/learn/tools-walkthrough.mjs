@@ -193,6 +193,7 @@ export function mountToolsWalkthrough(root) {
     el.querySelector('[data-tw="back"]').disabled = stage === 0;
     nextButton.innerHTML = stage === 2 ? `Run read_file ${arrow}` : stage === 3 ? `Start again ${arrow}` : `Next ${arrow}`;
     playButton.textContent = playing ? "Pause" : stage === 3 ? "Replay" : "Play";
+    el.dataset.playing = String(Boolean(playing));
   }
 
   function pause() { clearTimeout(timer); playing = false; }

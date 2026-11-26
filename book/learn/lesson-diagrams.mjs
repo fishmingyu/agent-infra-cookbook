@@ -2,7 +2,8 @@ import { lessonDiagrams } from "./lesson-diagram-content.mjs";
 import { mountDiagramMotion } from "./lesson-diagram-motion.mjs";
 import { lessonDiagramScene } from "./lesson-diagram-scenes.mjs";
 import { emphasis } from "./text.mjs";
-import { mountTimelineGuides, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek } from "./timeline.mjs";
+import { mountTimelineGuides, timecode, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek }
+  from "./timeline.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g, char =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -127,6 +128,7 @@ export function mountLessonDiagram(root, id) {
     for (const node of marks) node.classList.toggle("is-current", Number(node.dataset.timeMark ?? node.dataset.timeGuide) === stage);
     input.value = timelinePosition(plan, position);
     input.setAttribute("aria-valuetext", `${plan.stages[stage].name}, frame ${frame + 1} of ${plan.stages[stage].frames}`);
+    timecode(el, position, plan.end);
     previous.disabled = position === 0;
     next.disabled = position === plan.end;
     paintPlay();
@@ -134,6 +136,7 @@ export function mountLessonDiagram(root, id) {
 
   function paintPlay() {
     play.textContent = timer !== null ? "Pause" : finished ? "Replay" : "Play";
+    el.dataset.playing = String(timer !== null);
   }
 
   function seek(to, animate = false) {

@@ -1,0 +1,51 @@
+/* The stage. What the reader plays or operates runs on an instrument panel: the dark palette in either theme (tokens.css
+   and scenes.css give these roots its tokens), on a ground a step under the dark surface with a dot grid. What is
+   running glows in the accent, the clock reads in mono, and a light by Play says the run is going. The page around it
+   stays the quiet reading surface. */
+:is(.walkthrough, .player, .stream-replay-card, .so-figure, .rq-workbench, .code-card) {
+  color: var(--ink);
+  background-color: var(--stage);
+  box-shadow: 0 0 0 1px var(--stage-edge);
+}
+/* A card inside the stage, a part of the runtime or a tool, stands on the dark surface over the ground. */
+:is(.diagram-scene, .flow-viewport, .player-log-box, .tw-panes, .so-figure, .stream-replay-split) {
+  background-image: radial-gradient(circle at 1px 1px, var(--stage-dot) 1px, transparent 1.4px);
+  background-size: 18px 18px;
+}
+
+/* What runs now glows: the bar the clock is in, the cursor, a part in use, the current stage and the current line. */
+.schedule-bar[data-tone="active"] .schedule-elapsed {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--bar-ink) 70%, transparent), 0 0 18px -3px var(--glow);
+}
+.diagram-time-cursor { width: 2px; box-shadow: 0 0 10px 1px var(--glow); }
+.diagram-paths [data-link].is-current { filter: drop-shadow(0 0 4px var(--glow)); }
+.flow-part.is-active { box-shadow: 0 0 0 1px var(--accent), 0 0 22px -4px var(--glow); }
+.flow-time-mark.is-current,
+.flow-checkpoints [aria-current="step"] b { box-shadow: 0 0 12px 1px var(--glow); }
+.player-line.is-current { text-shadow: 0 0 12px var(--glow); }
+.tw-card.is-picked, .tw-fn.is-picked { box-shadow: 0 0 0 2px var(--accent), 0 0 20px -4px var(--glow); }
+.player-progress > i { box-shadow: 0 0 10px var(--glow); }
+
+/* The clock: the frame the run stands on and the last, in mono, beside the transport. */
+.flow-timecode {
+  min-width: 4.5ch; padding: 0 2px 0 8px; color: var(--accent-ink);
+  font: 600 var(--text-xs) / 1 var(--mono); letter-spacing: 0.02em; text-align: right;
+}
+.flow-timecode span { color: var(--faint); font-weight: 400; }
+
+/* The light: Play glows while the run goes, and its glow breathes where motion is allowed. */
+[data-playing="true"] [data-tw="play"],
+[data-playing="true"] [data-p="toggle"] {
+  box-shadow: 0 0 0 1px var(--accent), 0 0 18px -2px var(--glow);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-playing="true"] :is([data-tw="play"], [data-p="toggle"]) { animation: stage-breathe 1.6s ease-in-out infinite; }
+  @keyframes stage-breathe {
+    50% { box-shadow: 0 0 0 1px var(--accent), 0 0 6px -2px var(--glow); }
+  }
+}
+
+/* Forced colours draw the stage's edge as a line, since its box-shadow is dropped. */
+@media (forced-colors: active) {
+  :is(.walkthrough, .player, .stream-replay-card, .so-figure, .rq-workbench, .code-card) { outline: 1px solid CanvasText; }
+}

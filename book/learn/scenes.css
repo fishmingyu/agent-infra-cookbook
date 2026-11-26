@@ -1,5 +1,6 @@
 /* Figure colours read the page's tokens; the home map's own stylesheet falls back to the light values. */
-:root {
+:root,
+:is(.walkthrough, .player, .stream-replay-card, .so-figure, .rq-workbench, .code-card) {
   --fig-bg: var(--surface);
   --fig-ink: var(--ink);
   --fig-muted: var(--muted);
@@ -48,7 +49,8 @@
 /* On the dark surface a 9% tint is still near black, so a part's hue would show in its outline alone. The dark theme
    mixes more of the colour into the fill and the outline. Blue takes less in its fill than violet, so the two stand
    apart; its outline takes more, since the dark theme's blue is a step darker than the other hues. */
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+:is(.walkthrough, .player, .stream-replay-card, .so-figure, .rq-workbench, .code-card) {
   --fig-you-pale: color-mix(in srgb, var(--actor-you) 20%, var(--surface));
   --fig-you-line: color-mix(in srgb, var(--actor-you) 56%, var(--surface));
   --fig-you-active: color-mix(in srgb, var(--actor-you) 28%, var(--surface));
