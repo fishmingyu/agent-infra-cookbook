@@ -17,5 +17,4 @@ export const emphasis = (value) =>
 export const plain = (value) =>
   String(value ?? "")
     .replace(/\*\*/g, "")
-    .replace(LESSON_LINK, "$1")
-    .replace(PAGE_LINK, "$1");
+    .replace(LESSON_LINK, "$1");
