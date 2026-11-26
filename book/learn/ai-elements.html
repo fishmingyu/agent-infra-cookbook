@@ -1,0 +1,1062 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI elements — The Agent Lab</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="preload" href="./lab-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./lab-mono.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./tokens.css">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./elements.css">
+  <link rel="stylesheet" href="./ai-elements.css">
+  <script>
+    try {
+      if (JSON.parse(localStorage.getItem('agent-lab-theme-v1')) === 'dark')
+        document.documentElement.dataset.theme = 'dark';
+    } catch {}
+  </script>
+</head>
+<body>
+  <!-- The icons are Lucide's, drawn from elements.mjs: ai-elements.mjs puts their sprite here. -->
+
+  <main class="ae-page">
+    <header class="ae-heading">
+      <h1>AI elements</h1>
+      <div class="ae-heading-actions">
+        <button class="ae-theme" type="button" data-theme-toggle aria-label="Switch to dark theme">
+          <svg class="ae-icon is-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+          <svg class="ae-icon is-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+        </button>
+        <a href="../index.html">Back to the book</a>
+      </div>
+    </header>
+    <p class="ae-lead">The forms of shadcn/ui’s <a href="https://ui.shadcn.com/docs/components">AI Elements</a>, drawn
+      again in the book’s colours, type and icons, so a figure can show the shapes a reader would build in an app. Each
+      stands in its main states, on the run that drafts the July expense report. The page sends nothing.</p>
+    <ul class="ae-index" aria-label="Elements">
+      <li><a href="#tool">Tool</a></li>
+      <li><a href="#confirmation">Confirmation</a></li>
+      <li><a href="#context">Context</a></li>
+      <li><a href="#reasoning">Reasoning</a></li>
+      <li><a href="#plan">Plan</a></li>
+      <li><a href="#queue">Queue</a></li>
+      <li><a href="#subagent">Subagent</a></li>
+      <li><a href="#checkpoint">Checkpoint</a></li>
+      <li><a href="#terminal">Terminal</a></li>
+      <li><a href="#test-results">Test results</a></li>
+      <li><a href="#sources">Sources</a></li>
+      <li><a href="#file-tree">File tree</a></li>
+    </ul>
+
+    <!-- Tool -->
+    <section class="ae-section" id="tool" aria-labelledby="tool-title">
+      <h2 id="tool-title">Tool</h2>
+      <p class="ae-for">For <a href="../index.html#/lesson/tools/0">Tools &amp; Execution</a> and
+        <a href="../index.html#/lesson/loop/0">The Agent Loop</a>: each call the model asks for is one line, with its
+        arguments and its result folded under it.</p>
+      <div class="ae-stage">
+        <div class="ae-state">
+          <p class="ae-state-name">Pending</p>
+          <div class="ae-specimen">
+            <details class="ae-tool">
+              <summary class="ae-line">
+                <svg class="ae-icon is-tool" aria-hidden="true"><use href="#i-file-pen-line"/></svg>
+                <span class="ae-title"><code>write_file("report.md", …)</code></span>
+                <span class="ae-end"><span class="ae-status">Pending</span></span>
+                <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+              </summary>
+              <div class="ae-body">
+                <div class="ae-field">
+                  <p class="ae-label">Parameters</p>
+<pre class="ae-code" data-code="json" tabindex="0">{
+  "path": "report.md",
+  "content": "# July expenses\n\nNet total: €2,018.40, from 23 rows with one refund.\n\n| Category | Amount |\n| --- | ---: |\n| Travel | €1,256.50 |\n| Meals | €386.50 |\n| Software | €299.00 |\n| Office | €76.40 |\n"
+}</pre>
+                </div>
+                <p class="ae-note">It runs after <code>search_files</code> returns: the loop runs a response’s calls in order.</p>
+              </div>
+            </details>
+          </div>
+        </div>
+        <div class="ae-state">
+          <p class="ae-state-name">Running</p>
+          <div class="ae-specimen">
+            <details class="ae-tool">
+              <summary class="ae-line">
+                <svg class="ae-icon is-tool" aria-hidden="true"><use href="#i-search"/></svg>
+                <span class="ae-title"><code>search_files("refund")</code></span>
+                <span class="ae-end"><span class="ae-meta">0.4 s</span><span class="ae-status" data-tone="run"><span class="ae-pulse"></span>Running</span></span>
+                <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+              </summary>
+              <div class="ae-body">
+                <div class="ae-field">
+                  <p class="ae-label">Parameters</p>
+<pre class="ae-code" data-code="json" tabindex="0">{
+  "pattern": "refund"
+}</pre>
+                </div>
+                <div class="ae-field">
+                  <p class="ae-label">Result</p>
+                  <p class="ae-text is-faint">Not returned yet.</p>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+        <div class="ae-state">
+          <p class="ae-state-name">Completed</p>
+          <div class="ae-specimen">
+            <details class="ae-tool" open>
+              <summary class="ae-line">
+                <svg class="ae-icon is-tool" aria-hidden="true"><use href="#i-file-text"/></svg>
+                <span class="ae-title"><code>read_file("expenses/july.csv")</code></span>
+                <span class="ae-end"><span class="ae-meta">24 lines</span><span class="ae-status" data-tone="ok">Completed</span></span>
+                <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+              </summary>
+              <div class="ae-body">
+                <div class="ae-field">
+                  <p class="ae-label">Parameters</p>
+<pre class="ae-code" data-code="json" tabindex="0">{
+  "path": "expenses/july.csv"
+}</pre>
+                </div>
+                <div class="ae-field">
+                  <p class="ae-label">Result</p>
+<pre class="ae-code" tabindex="0">1	date,merchant,category,amount
+2	2026-07-01,GitHub,software,21.00
+3	2026-07-01,Figma,software,45.00
+4	2026-07-02,Rail Europe,travel,214.00
+5	2026-07-03,Taxi Lisboa,travel,38.50
+6	2026-07-03,Hotel Alfama,travel,612.00
+7	2026-07-03,Time Out Market,meals,32.40
+8	2026-07-05,Cervejaria Ramiro,meals,96.00
+9	2026-07-07,Staples,office,23.90
+10	2026-07-08,TAP Air Portugal,travel,389.00
+11	2026-07-09,Pret A Manger,meals,14.60
+12	2026-07-10,Mercado da Ribeira,meals,128.00
+13	2026-07-11,JetBrains,software,149.00
+14	2026-07-14,Amazon,office,34.50
+15	2026-07-15,Uber,travel,24.80
+16	2026-07-16,Café Nicola,meals,18.90
+17	2026-07-19,Hotel Alfama refund,travel,-180.00
+18	2026-07-21,CTT post office,office,9.60
+19	2026-07-22,Taxi Lisboa,travel,41.20
+20	2026-07-23,Pastéis de Belém,meals,11.20
+21	2026-07-24,Deutsche Bahn,travel,117.00
+22	2026-07-28,OpenRouter,software,84.00
+23	2026-07-29,Bairro do Avillez,meals,85.40
+24	2026-07-30,Copy shop,office,8.40</pre>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+        <div class="ae-state">
+          <p class="ae-state-name">Error</p>
+          <div class="ae-specimen">
+            <details class="ae-tool" open>
+              <summary class="ae-line">
+                <svg class="ae-icon is-tool" aria-hidden="true"><use href="#i-file-text"/></svg>
+                <span class="ae-title"><code>read_file("expenses/july_final.csv")</code></span>
+                <span class="ae-end"><span class="ae-status" data-tone="bad">Error</span></span>
+                <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+              </summary>
+              <div class="ae-body">
+                <div class="ae-field">
+                  <p class="ae-label">Parameters</p>
+<pre class="ae-code" data-code="json" tabindex="0">{
+  "path": "expenses/july_final.csv"
+}</pre>
+                </div>
+                <div class="ae-field">
+                  <p class="ae-label">Result, sent to the model</p>
+<pre class="ae-code is-error is-wrap" tabindex="0">{"error": {"type": "FileNotFoundError", "message": "expenses/july_final.csv is not a file in the workspace"}}</pre>
+                </div>
+                <p class="ae-note">The run goes on: the model reads the error and can ask for another file.</p>
+              </div>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Confirmation -->
+    <section class="ae-section" id="confirmation" aria-labelledby="confirmation-title">
+      <h2 id="confirmation-title">Confirmation</h2>
+      <p class="ae-for">For <a href="../index.html#/lesson/safety/0">Approval</a>: one exact call is put to the user as
+        text, and runs only if they say yes. The buttons work; each state can be asked again.</p>
+      <div class="ae-stage">
+        <div class="ae-state">
+          <p class="ae-state-name">Requested</p>
+          <div class="ae-specimen">
+            <div class="ae-confirm" data-state="requested">
+              <div class="ae-confirm-head">
+                <span class="ae-swap">
+                  <svg class="ae-icon is-warn" data-when="requested" aria-hidden="true"><use href="#i-shield-alert"/></svg>
+                  <svg class="ae-icon is-ok" data-when="approved" aria-hidden="true"><use href="#i-shield-check"/></svg>
+                  <svg class="ae-icon is-bad" data-when="rejected" aria-hidden="true"><use href="#i-shield-x"/></svg>
+                </span>
+                <p class="ae-confirm-title">Run this command?</p>
+                <span class="ae-swap" aria-live="polite">
+                  <span class="ae-status" data-tone="warn" data-when="requested">Waiting for you</span>
+                  <span class="ae-status" data-tone="ok" data-when="approved">Approved</span>
+                  <span class="ae-status" data-tone="bad" data-when="rejected">Rejected</span>
+                </span>
+              </div>
+<pre class="ae-code is-wrap">run_command(command="uv run python -m report.export report.md --to ~/Shared/finance/july.pdf")</pre>
+              <div class="ae-swap is-block ae-confirm-foot">
+                <div class="ae-actions" data-when="requested">
+                  <button class="button secondary" type="button" data-answer="rejected">Reject</button>
+                  <button class="button primary" type="button" data-answer="approved">Approve</button>
+                </div>
+                <p data-when="approved">The command starts. You saw its text, not what it writes.
+                  <button class="ae-link-button" type="button" data-answer="requested">Ask again</button></p>
+                <p data-when="rejected">It never starts, and the model gets <code>{"error": {"type": "Rejected", "message": "rejected by user"}}</code>.
+                  <button class="ae-link-button" type="button" data-answer="requested">Ask again</button></p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ae-state">
+          <p class="ae-state-name">Approved</p>
+          <div class="ae-specimen">
+            <div class="ae-confirm" data-state="approved">
+              <div class="ae-confirm-head">
+                <span class="ae-swap">
+                  <svg class="ae-icon is-warn" data-when="requested" aria-hidden="true"><use href="#i-shield-alert"/></svg>
+                  <svg class="ae-icon is-ok" data-when="approved" aria-hidden="true"><use href="#i-shield-check"/></svg>
+                  <svg class="ae-icon is-bad" data-when="rejected" aria-hidden="true"><use href="#i-shield-x"/></svg>
+                </span>
+                <p class="ae-confirm-title">Run this command?</p>
+                <span class="ae-swap" aria-live="polite">
+                  <span class="ae-status" data-tone="warn" data-when="requested">Waiting for you</span>
+                  <span class="ae-status" data-tone="ok" data-when="approved">Approved</span>
+                  <span class="ae-status" data-tone="bad" data-when="rejected">Rejected</span>
+                </span>
+              </div>
+<pre class="ae-code is-wrap">run_command(command="wc -l expenses/july.csv")</pre>
+              <div class="ae-swap is-block ae-confirm-foot">
+                <div class="ae-actions" data-when="requested">
+                  <button class="button secondary" type="button" data-answer="rejected">Reject</button>
+                  <button class="button primary" type="button" data-answer="approved">Approve</button>
+                </div>
+                <p data-when="approved">The command starts. You saw its text, not what it writes.
+                  <button class="ae-link-button" type="button" data-answer="requested">Ask again</button></p>
+                <p data-when="rejected">It never starts, and the model gets <code>{"error": {"type": "Rejected", "message": "rejected by user"}}</code>.
+                  <button class="ae-link-button" type="button" data-answer="requested">Ask again</button></p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ae-state">
+          <p class="ae-state-name">Rejected</p>
+          <div class="ae-specimen">
+            <div class="ae-confirm" data-state="rejected">
+              <div class="ae-confirm-head">
+                <span class="ae-swap">
+                  <svg class="ae-icon is-warn" data-when="requested" aria-hidden="true"><use href="#i-shield-alert"/></svg>
+                  <svg class="ae-icon is-ok" data-when="approved" aria-hidden="true"><use href="#i-shield-check"/></svg>
+                  <svg class="ae-icon is-bad" data-when="rejected" aria-hidden="true"><use href="#i-shield-x"/></svg>
+                </span>
+                <p class="ae-confirm-title">Run this command?</p>
+                <span class="ae-swap" aria-live="polite">
+                  <span class="ae-status" data-tone="warn" data-when="requested">Waiting for you</span>
+                  <span class="ae-status" data-tone="ok" data-when="approved">Approved</span>
+                  <span class="ae-status" data-tone="bad" data-when="rejected">Rejected</span>
+                </span>
+              </div>
+<pre class="ae-code is-wrap">run_command(command="rm -rf expenses/archive")</pre>
+              <div class="ae-swap is-block ae-confirm-foot">
+                <div class="ae-actions" data-when="requested">
+                  <button class="button secondary" type="button" data-answer="rejected">Reject</button>
+                  <button class="button primary" type="button" data-answer="approved">Approve</button>
+                </div>
+                <p data-when="approved">The command starts. You saw its text, not what it writes.
+                  <button class="ae-link-button" type="button" data-answer="requested">Ask again</button></p>
+                <p data-when="rejected">It never starts, and the model gets <code>{"error": {"type": "Rejected", "message": "rejected by user"}}</code>.
+                  <button class="ae-link-button" type="button" data-answer="requested">Ask again</button></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Context -->
+    <section class="ae-section" id="context" aria-labelledby="context-title">
+      <h2 id="context-title">Context</h2>
+      <p class="ae-for">For <a href="../index.html#/lesson/compaction/0">Context Compaction</a>: how much of a 128,000
+        token window the next request fills and with what, before and after older turns are summarised.</p>
+      <div class="ae-stage">
+        <div class="ae-state">
+          <p class="ae-state-name">Closed</p>
+          <div class="ae-specimen">
+            <button class="ae-pill" type="button" aria-expanded="false" aria-controls="context-closed">
+              <svg class="ae-icon is-session" aria-hidden="true"><use href="#i-scan-text"/></svg><span><b>33%</b> context</span>
+            </button>
+            <div class="ae-context" id="context-closed" hidden>
+              <div class="ae-context-head"><p>Next request</p><span class="ae-usage"><span class="ae-usage-count">42,180 / 128,000 tokens</span><b class="ae-usage-share">33%</b></span></div>
+              <div class="ae-meter" role="img" aria-label="33% of the window used">
+                <span class="is-system" style="--share: 0.0306"></span><span class="is-messages" style="--share: 0.0769"></span><span class="is-results" style="--share: 0.2220"></span>
+              </div>
+              <div class="ae-legend">
+                <i class="is-system"></i><span>System prompt and tools</span><span class="is-number">3,912</span><span class="is-number">3%</span>
+                <i class="is-messages"></i><span>Messages</span><span class="is-number">9,846</span><span class="is-number">8%</span>
+                <i class="is-results"></i><span>Tool results</span><span class="is-number">28,422</span><span class="is-number">22%</span>
+                <i class="is-free"></i><span>Free</span><span class="is-number">85,820</span><span class="is-number">67%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ae-state">
+          <p class="ae-state-name">Open</p>
+          <div class="ae-specimen">
+            <button class="ae-pill" type="button" aria-expanded="true" aria-controls="context-open">
+              <svg class="ae-icon is-session" aria-hidden="true"><use href="#i-scan-text"/></svg><span><b>33%</b> context</span>
+            </button>
+            <div class="ae-context" id="context-open">
+              <div class="ae-context-head"><p>Next request</p><span class="ae-usage"><span class="ae-usage-count">42,180 / 128,000 tokens</span><b class="ae-usage-share">33%</b></span></div>
+              <div class="ae-meter" role="img" aria-label="33% of the window used">
+                <span class="is-system" style="--share: 0.0306"></span><span class="is-messages" style="--share: 0.0769"></span><span class="is-results" style="--share: 0.2220"></span>
+              </div>
+              <div class="ae-legend">
+                <i class="is-system"></i><span>System prompt and tools</span><span class="is-number">3,912</span><span class="is-number">3%</span>
+                <i class="is-messages"></i><span>Messages</span><span class="is-number">9,846</span><span class="is-number">8%</span>
+                <i class="is-results"></i><span>Tool results</span><span class="is-number">28,422</span><span class="is-number">22%</span>
+                <i class="is-free"></i><span>Free</span><span class="is-number">85,820</span><span class="is-number">67%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ae-state">
+          <p class="ae-state-name">Near the limit</p>
+          <div class="ae-specimen">
+            <button class="ae-pill is-warn" type="button" aria-expanded="true" aria-controls="context-full">
+              <svg class="ae-icon is-session" aria-hidden="true"><use href="#i-scan-text"/></svg><span><b>92%</b> context</span>
+            </button>
+            <div class="ae-context" id="context-full">
+              <div class="ae-context-head"><p>Next request</p><span class="ae-usage is-warn"><span class="ae-usage-count">117,940 / 128,000 tokens</span><b class="ae-usage-share">92%</b></span></div>
+              <div class="ae-meter" role="img" aria-label="92% of the window used">
+                <span class="is-system" style="--share: 0.0306"></span><span class="is-messages" style="--share: 0.1899"></span><span class="is-results" style="--share: 0.7009"></span>
+              </div>
+              <div class="ae-legend">
+                <i class="is-system"></i><span>System prompt and tools</span><span class="is-number">3,912</span><span class="is-number">3%</span>
+                <i class="is-messages"></i><span>Messages</span><span class="is-number">24,310</span><span class="is-number">19%</span>
+                <i class="is-results"></i><span>Tool results</span><span class="is-number">89,718</span><span class="is-number">70%</span>
+                <i class="is-free"></i><span>Free</span><span class="is-number">10,060</span><span class="is-number">8%</span>
+              </div>
+              <div class="ae-context-foot">
+                <span class="ae-status" data-tone="warn">Near the limit</span>
+                <p>Too little room is left for the reply: older turns are summarised before the request is sent.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ae-state">
+          <p class="ae-state-name">After compaction</p>
+          <div class="ae-specimen">
+            <button class="ae-pill" type="button" aria-expanded="true" aria-controls="context-compacted">
+              <svg class="ae-icon is-session" aria-hidden="true"><use href="#i-scan-text"/></svg><span><b>17%</b> context</span>
+            </button>
+            <div class="ae-context" id="context-compacted">
+              <div class="ae-context-head"><p>Next request</p><span class="ae-usage"><span class="ae-usage-count">21,350 / 128,000 tokens</span><b class="ae-usage-share">17%</b></span></div>
+              <div class="ae-meter" role="img" aria-label="17% of the window used">
+                <span class="is-summary" style="--share: 0.0144"></span><span class="is-system" style="--share: 0.0306"></span><span class="is-messages" style="--share: 0.0485"></span><span class="is-results" style="--share: 0.0734"></span>
+              </div>
+              <div class="ae-legend">
+                <i class="is-summary"></i><span>Summary of older turns</span><span class="is-number">1,840</span><span class="is-number">1%</span>
+                <i class="is-system"></i><span>System prompt and tools</span><span class="is-number">3,912</span><span class="is-number">3%</span>
+                <i class="is-messages"></i><span>Messages kept</span><span class="is-number">6,204</span><span class="is-number">5%</span>
+                <i class="is-results"></i><span>Tool results kept</span><span class="is-number">9,394</span><span class="is-number">7%</span>
+                <i class="is-free"></i><span>Free</span><span class="is-number">106,650</span><span class="is-number">83%</span>
+              </div>
+              <div class="ae-context-foot">
+                <span class="ae-status" data-tone="ok">Compacted</span>
+                <p>The request is smaller; the session still keeps every message.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Reasoning -->
+    <section class="ae-section" id="reasoning" aria-labelledby="reasoning-title">
+      <h2 id="reasoning-title">Reasoning</h2>
+      <p class="ae-for">For <a href="../index.html#/lesson/stream/0">Streaming</a>: the model’s thinking shows as it
+        arrives and folds when the response ends; a call in the same response waits for that end.</p>
+      <div class="ae-stage">
+        <div class="ae-state">
+          <p class="ae-state-name">Streaming</p>
+          <div class="ae-specimen">
+            <details class="ae-reasoning" open>
+              <summary class="ae-line">
+                <svg class="ae-icon is-model" aria-hidden="true"><use href="#i-brain"/></svg>
+                <span class="ae-title">Thinking</span>
+                <span class="ae-end"><span class="ae-meta">4 s</span><span class="ae-status" data-tone="run"><span class="ae-pulse"></span>Streaming</span></span>
+                <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+              </summary>
+              <div class="ae-body">
+                <p class="ae-thought">The CSV has 23 rows, and one of them is negative: a Hotel Alfama refund of
+                  €180.00 on 19 July. The policy nets a refund against the trip it came from, so<span class="ae-caret"></span></p>
+              </div>
+            </details>
+            <div class="ae-line">
+              <svg class="ae-icon is-tool" aria-hidden="true"><use href="#i-file-text"/></svg>
+              <span class="ae-title"><code>read_file("policy/travel.md")</code></span>
+              <span class="ae-end"><span class="ae-status">Waits for the response to end</span></span>
+            </div>
+          </div>
+        </div>
+        <div class="ae-state">
+          <p class="ae-state-name">Done</p>
+          <div class="ae-specimen">
+            <details class="ae-reasoning">
+              <summary class="ae-line">
+                <svg class="ae-icon is-model" aria-hidden="true"><use href="#i-brain"/></svg>
+                <span class="ae-title">Thought for 6 seconds</span>
+                <span class="ae-end"></span>
+                <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+              </summary>
+              <div class="ae-body">
+                <p class="ae-thought">The CSV has 23 rows, and one of them is negative: a Hotel Alfama refund of
+                  €180.00 on 19 July. The policy nets a refund against the trip it came from, so the Lisbon hotel
+                  counts as €432.00 and travel comes to €1,256.50.</p>
+                <p class="ae-thought">Before I write the report I should read the policy’s section on refunds, so I
+                  can quote it.</p>
+              </div>
+            </details>
+            <div class="ae-line">
+              <svg class="ae-icon is-tool" aria-hidden="true"><use href="#i-file-text"/></svg>
+              <span class="ae-title"><code>read_file("policy/travel.md")</code></span>
+              <span class="ae-end"><span class="ae-status" data-tone="run"><span class="ae-pulse"></span>Running</span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Plan -->
+    <section class="ae-section" id="plan" aria-labelledby="plan-title">
+      <h2 id="plan-title">Plan</h2>
+      <p class="ae-for">For <a href="../index.html#/lesson/planning/0">Plans &amp; Verification</a>: the plan the app
+        supplies, where the run is in it, and the check each finished step’s result passed.</p>
+      <div class="ae-stage">
+        <div class="ae-state">
+          <p class="ae-state-name">Two steps done</p>
+          <div class="ae-specimen">
+            <details class="ae-plan" open>
+              <summary class="ae-line">
+                <svg class="ae-icon is-runtime" aria-hidden="true"><use href="#i-list-todo"/></svg>
+                <span class="ae-title">Plan: the July expense report</span>
+                <span class="ae-end"><span class="ae-meta">2 of 5 done</span></span>
+                <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+              </summary>
+              <ol class="ae-steps ae-body">
+                <li class="ae-step" data-step="done">
+                  <svg class="ae-icon is-ok" aria-hidden="true"><use href="#i-circle-check"/></svg>
+                  <div>
+                    <p class="ae-step-title">Read <code>expenses/july.csv</code></p>
+                    <p class="ae-step-check">Check: 23 rows, every amount a number. <span class="is-ok">Passed</span></p>
+                  </div>
+                  <span class="ae-step-state is-ok">Done</span>
+                </li>
+                <li class="ae-step" data-step="done">
+                  <svg class="ae-icon is-ok" aria-hidden="true"><use href="#i-circle-check"/></svg>
+                  <div>
+                    <p class="ae-step-title">Find the refunds</p>
+                    <p class="ae-step-check">Check: each match names a row of the CSV. <span class="is-ok">Passed</span></p>
+                  </div>
+                  <span class="ae-step-state is-ok">Done</span>
+                </li>
+                <li class="ae-step" data-step="current" aria-current="step">
+                  <svg class="ae-icon is-run" aria-hidden="true"><use href="#i-circle-dot"/></svg>
+                  <div>
+                    <p class="ae-step-title">Net each refund against its trip</p>
+                    <p class="ae-step-check">Check: travel falls by exactly €180.00.</p>
+                  </div>
+                  <span class="ae-step-state is-run">Current</span>
+                </li>
+                <li class="ae-step" data-step="pending">
+                  <svg class="ae-icon is-faint" aria-hidden="true"><use href="#i-circle"/></svg>
+                  <div>
+                    <p class="ae-step-title">Total each category</p>
+                  </div>
+                  <span class="ae-step-state">Pending</span>
+                </li>
+                <li class="ae-step" data-step="pending">
+                  <svg class="ae-icon is-faint" aria-hidden="true"><use href="#i-circle"/></svg>
+                  <div>
+                    <p class="ae-step-title">Write <code>report.md</code></p>
+                    <p class="ae-step-check">Check: the categories add up to the net total.</p>
+                  </div>
+                  <span class="ae-step-state">Pending</span>
+                </li>
+              </ol>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Queue / Task -->
+    <section class="ae-section" id="queue" aria-labelledby="queue-title">
+      <h2 id="queue-title">Queue and task</h2>
+      <p class="ae-for">For Agent Swarm (planned) and <a href="../index.html#/lesson/coordination/0">Agent
+        Coordination</a>: the board’s tasks, who owns each, and whether it is queued, running, done or failed.</p>
+      <div class="ae-stage">
+        <div class="ae-state">
+          <p class="ae-state-name">A board, mid-run</p>
+          <div class="ae-specimen">
+            <details class="ae-group" open>
+              <summary class="ae-line">
+                <svg class="ae-icon is-runtime" aria-hidden="true"><use href="#i-list-todo"/></svg>
+                <span class="ae-title">To do</span>
+                <span class="ae-end"><span class="ae-meta">3 tasks</span></span>
+                <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+              </summary>
+              <ul class="ae-tasks ae-body">
+                <li class="ae-task">
+                  <svg class="ae-icon is-run" aria-hidden="true"><use href="#i-loader-circle"/></svg>
+                  <div>
+                    <p class="ae-task-title">Net the Alfama refund against the Lisbon trip</p>
+                    <p class="ae-task-owner">Worker B, started 12 s ago</p>
+                  </div>
+                  <span class="ae-status" data-tone="run"><span class="ae-pulse"></span>Running</span>
+                </li>
+                <li class="ae-task">
+                  <svg class="ae-icon is-faint" aria-hidden="true"><use href="#i-circle-dashed"/></svg>
+                  <div>
+                    <p class="ae-task-title">Check the receipts against the travel policy</p>
+                    <p class="ae-task-owner">No owner yet</p>
+                  </div>
+                  <span class="ae-status">Queued</span>
+                </li>
+                <li class="ae-task">
+                  <svg class="ae-icon is-bad" aria-hidden="true"><use href="#i-circle-x"/></svg>
+                  <div>
+                    <p class="ae-task-title">Convert the two USD receipts to EUR</p>
+                    <p class="ae-task-owner">Worker C: no rate for 2026-07-19</p>
+                  </div>
+                  <span class="ae-status" data-tone="bad">Failed</span>
+                </li>
+              </ul>
+            </details>
+            <details class="ae-group" open>
+              <summary class="ae-line">
+                <svg class="ae-icon is-runtime" aria-hidden="true"><use href="#i-list-checks"/></svg>
+                <span class="ae-title">Completed</span>
+                <span class="ae-end"><span class="ae-meta">2 tasks</span></span>
+                <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+              </summary>
+              <ul class="ae-tasks ae-body">
+                <li class="ae-task">
+                  <svg class="ae-icon is-ok" aria-hidden="true"><use href="#i-circle-check"/></svg>
+                  <div>
+                    <p class="ae-task-title">Total the travel costs</p>
+                    <p class="ae-task-owner">Worker A, revision 3 of <code>report.md</code></p>
+                  </div>
+                  <span class="ae-status" data-tone="ok">Done</span>
+                </li>
+                <li class="ae-task">
+                  <svg class="ae-icon is-ok" aria-hidden="true"><use href="#i-circle-check"/></svg>
+                  <div>
+                    <p class="ae-task-title">Total meals, software and office</p>
+                    <p class="ae-task-owner">Worker A, revision 4 of <code>report.md</code></p>
+                  </div>
+                  <span class="ae-status" data-tone="ok">Done</span>
+                </li>
+              </ul>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Subagent -->
+    <section class="ae-section" id="subagent" aria-labelledby="subagent-title">
+      <h2 id="subagent-title">Subagent</h2>
+      <p class="ae-for">For <a href="../index.html#/lesson/subagents/0">Subagents</a>: a child run inside its parent’s:
+        the task it was sent, its own calls folded, and the answer it sends back.</p>
+      <div class="ae-stage">
+        <div class="ae-state">
+          <p class="ae-state-name">Running</p>
+          <div class="ae-specimen">
+            <details class="ae-subagent" open>
+              <summary class="ae-line">
+                <svg class="ae-icon is-model" aria-hidden="true"><use href="#i-network"/></svg>
+                <span class="ae-title">Subagent: find the refunds</span>
+                <span class="ae-end"><span class="ae-meta">9 s</span><span class="ae-status" data-tone="run"><span class="ae-pulse"></span>Running</span></span>
+                <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+              </summary>
+              <div class="ae-body">
+                <div class="ae-field">
+                  <p class="ae-label">Task from the parent</p>
+                  <p class="ae-text">List every refund in July with its date, merchant and amount.</p>
+                </div>
+                <div class="ae-calls">
+                  <div class="ae-line">
+                    <svg class="ae-icon is-tool" aria-hidden="true"><use href="#i-search"/></svg>
+                    <span class="ae-title"><code>search_files("refund")</code></span>
+                    <span class="ae-end"><span class="ae-status" data-tone="ok">Completed</span></span>
+                  </div>
+                  <div class="ae-line">
+                    <svg class="ae-icon is-tool" aria-hidden="true"><use href="#i-file-text"/></svg>
+                    <span class="ae-title"><code>read_file("expenses/july.csv")</code></span>
+                    <span class="ae-end"><span class="ae-status" data-tone="run"><span class="ae-pulse"></span>Running</span></span>
+                  </div>
+                </div>
+                <div class="ae-field">
+                  <p class="ae-label">Answer to the parent</p>
+                  <p class="ae-text is-faint">None yet. The parent waits for it.</p>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+        <div class="ae-state">
+          <p class="ae-state-name">Completed</p>
+          <div class="ae-specimen">
+            <details class="ae-subagent" open>
+              <summary class="ae-line">
+                <svg class="ae-icon is-model" aria-hidden="true"><use href="#i-network"/></svg>
+                <span class="ae-title">Subagent: check the receipts against the policy</span>
+                <span class="ae-end"><span class="ae-meta">38 s</span><span class="ae-status" data-tone="ok">Completed</span></span>
+                <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+              </summary>
+              <div class="ae-body">
+                <div class="ae-field">
+                  <p class="ae-label">Task from the parent</p>
+                  <p class="ae-text">Check each July expense against <code>policy/travel.md</code> and list the rows
+                    that break a rule, with the rule.</p>
+                  <ul class="ae-tags" aria-label="What it had">
+                    <li class="ae-tag">Its own session</li>
+                    <li class="ae-tag"><code>read_file</code></li>
+                    <li class="ae-tag"><code>search_files</code></li>
+                  </ul>
+                </div>
+                <details class="ae-calls">
+                  <summary class="ae-line">
+                    <svg class="ae-icon is-tool" aria-hidden="true"><use href="#i-list-checks"/></svg>
+                    <span class="ae-title">4 tool calls</span>
+                    <span class="ae-end"><span class="ae-meta">all completed</span></span>
+                    <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+                  </summary>
+                  <div class="ae-body">
+                    <div class="ae-line">
+                      <svg class="ae-icon is-tool" aria-hidden="true"><use href="#i-file-text"/></svg>
+                      <span class="ae-title"><code>read_file("policy/travel.md")</code></span>
+                      <span class="ae-end"><span class="ae-status" data-tone="ok">Completed</span></span>
+                    </div>
+                    <div class="ae-line">
+                      <svg class="ae-icon is-tool" aria-hidden="true"><use href="#i-file-text"/></svg>
+                      <span class="ae-title"><code>read_file("expenses/july.csv")</code></span>
+                      <span class="ae-end"><span class="ae-status" data-tone="ok">Completed</span></span>
+                    </div>
+                    <div class="ae-line">
+                      <svg class="ae-icon is-tool" aria-hidden="true"><use href="#i-search"/></svg>
+                      <span class="ae-title"><code>search_files("Ramiro", "receipts/")</code></span>
+                      <span class="ae-end"><span class="ae-status" data-tone="ok">Completed</span></span>
+                    </div>
+                    <div class="ae-line">
+                      <svg class="ae-icon is-tool" aria-hidden="true"><use href="#i-search"/></svg>
+                      <span class="ae-title"><code>search_files("Taxi Lisboa", "receipts/")</code></span>
+                      <span class="ae-end"><span class="ae-status" data-tone="ok">Completed</span></span>
+                    </div>
+                  </div>
+                </details>
+                <div class="ae-field">
+                  <p class="ae-label">Answer to the parent</p>
+                  <p class="ae-text">Two rows break a rule. 5 July, Cervejaria Ramiro, €96.00: over the €60.00 dinner
+                    limit (section 2). 22 July, Taxi Lisboa, €41.20: no receipt, which section 5 asks for over €25.00.</p>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Checkpoint -->
+    <section class="ae-section" id="checkpoint" aria-labelledby="checkpoint-title">
+      <h2 id="checkpoint-title">Checkpoint</h2>
+      <p class="ae-for">For <a href="../index.html#/lesson/checkpoints/0">Checkpoints</a> and
+        <a href="../index.html#/lesson/branches/0">Branches</a>: a marker between two turns that says what it saved,
+        with the action that puts it back. Restore works here.</p>
+      <div class="ae-stage">
+        <div class="ae-state">
+          <p class="ae-state-name">Saved</p>
+          <div class="ae-specimen">
+            <div class="ae-turns">
+              <div class="ae-msg"><span class="ae-role is-assistant">assistant</span><p>Wrote <code>report.md</code>
+                with the totals by category.</p></div>
+              <div class="ae-marker" data-state="saved">
+                <div class="ae-marker-body">
+                  <svg class="ae-icon" aria-hidden="true"><use href="#i-history"/></svg>
+                  <strong>Checkpoint 2</strong>
+                  <span class="ae-swap" aria-live="polite">
+                    <span class="ae-marker-did" data-when="saved"><span>saved <code>report.md</code>; <code>notes.md</code> is new</span>
+                      <button class="button secondary ae-small" type="button" data-answer="restored">
+                        <svg class="ae-icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg>Restore</button></span>
+                    <span class="ae-marker-did" data-when="restored"><span class="ae-status" data-tone="ok">Restored</span>
+                      <span><code>report.md</code> put back, <code>notes.md</code> deleted</span>
+                      <button class="ae-link-button" type="button" data-answer="saved">Reset</button></span>
+                  </span>
+                </div>
+              </div>
+              <div class="ae-msg"><span class="ae-role is-user">user</span><p>Use the net totals, with the refund
+                taken off.</p></div>
+              <div class="ae-msg"><span class="ae-role is-assistant">assistant</span><p>Edited <code>report.md</code>:
+                travel is now €1,256.50. Kept my working in <code>notes.md</code>.</p></div>
+            </div>
+          </div>
+        </div>
+        <div class="ae-state">
+          <p class="ae-state-name">Restored</p>
+          <div class="ae-specimen">
+            <div class="ae-turns">
+              <div class="ae-msg"><span class="ae-role is-assistant">assistant</span><p>Wrote <code>report.md</code>
+                with the totals by category.</p></div>
+              <div class="ae-marker" data-state="restored">
+                <div class="ae-marker-body">
+                  <svg class="ae-icon" aria-hidden="true"><use href="#i-history"/></svg>
+                  <strong>Checkpoint 2</strong>
+                  <span class="ae-swap" aria-live="polite">
+                    <span class="ae-marker-did" data-when="saved"><span>saved <code>report.md</code>; <code>notes.md</code> is new</span>
+                      <button class="button secondary ae-small" type="button" data-answer="restored">
+                        <svg class="ae-icon" aria-hidden="true"><use href="#i-rotate-ccw"/></svg>Restore</button></span>
+                    <span class="ae-marker-did" data-when="restored"><span class="ae-status" data-tone="ok">Restored</span>
+                      <span><code>report.md</code> put back, <code>notes.md</code> deleted</span>
+                      <button class="ae-link-button" type="button" data-answer="saved">Reset</button></span>
+                  </span>
+                </div>
+              </div>
+              <div class="ae-msg"><span class="ae-role is-user">user</span><p>Use the net totals, with the refund
+                taken off.</p></div>
+              <div class="ae-msg"><span class="ae-role is-assistant">assistant</span><p>Edited <code>report.md</code>:
+                travel is now €1,256.50. Kept my working in <code>notes.md</code>.</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Terminal -->
+    <section class="ae-section" id="terminal" aria-labelledby="terminal-title">
+      <h2 id="terminal-title">Terminal</h2>
+      <p class="ae-for">For <a href="../index.html#/lesson/commands/0">Commands &amp; Tests</a>: one command in the
+        sandbox, its output as it comes, and how it ended: an exit code, or the time limit.</p>
+      <div class="ae-stage">
+        <div class="ae-state">
+          <p class="ae-state-name">Running</p>
+          <div class="ae-specimen">
+            <details class="ae-terminal" open>
+              <summary class="ae-line">
+                <svg class="ae-icon is-tool" aria-hidden="true"><use href="#i-terminal"/></svg>
+                <span class="ae-title"><code>uv run pytest -q</code></span>
+                <span class="ae-end"><span class="ae-meta">0.3 s</span><span class="ae-status" data-tone="run"><span class="ae-pulse"></span>Running</span></span>
+                <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+              </summary>
+              <div class="ae-body">
+<pre class="ae-code" tabindex="0">.....F<span class="ae-caret"></span></pre>
+              </div>
+            </details>
+          </div>
+        </div>
+        <div class="ae-state">
+          <p class="ae-state-name">Exit code 0</p>
+          <div class="ae-specimen">
+            <details class="ae-terminal" open>
+              <summary class="ae-line">
+                <svg class="ae-icon is-tool" aria-hidden="true"><use href="#i-terminal"/></svg>
+                <span class="ae-title"><code>wc -l expenses/july.csv</code></span>
+                <span class="ae-end"><span class="ae-meta">0.01 s</span><span class="ae-status" data-tone="ok">Exit code 0</span></span>
+                <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+              </summary>
+              <div class="ae-body">
+<pre class="ae-code" tabindex="0">24 expenses/july.csv</pre>
+              </div>
+            </details>
+          </div>
+        </div>
+        <div class="ae-state">
+          <p class="ae-state-name">Exit code 1</p>
+          <div class="ae-specimen">
+            <details class="ae-terminal" open>
+              <summary class="ae-line">
+                <svg class="ae-icon is-tool" aria-hidden="true"><use href="#i-terminal"/></svg>
+                <span class="ae-title"><code>uv run pytest -q</code></span>
+                <span class="ae-end"><span class="ae-meta">0.9 s</span><span class="ae-status" data-tone="bad">Exit code 1</span></span>
+                <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+              </summary>
+              <div class="ae-body">
+<pre class="ae-code" tabindex="0">.....F....ss                                                             [100%]
+=================================== FAILURES ===================================
+____________________________ test_refund_is_netted _____________________________
+
+    def test_refund_is_netted():
+        rows = load_rows("tests/data/july.csv")
+&gt;       assert total(rows) == 2018.40
+<span class="is-bad">E       assert 2198.4 == 2018.4</span>
+<span class="is-bad">E        +  where 2198.4 = total([...])</span>
+
+tests/test_totals.py:31: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_totals.py::test_refund_is_netted - assert 2198.4 == 2018.4
+1 failed, 9 passed, 2 skipped in 0.41s</pre>
+              </div>
+            </details>
+          </div>
+        </div>
+        <div class="ae-state">
+          <p class="ae-state-name">Timed out</p>
+          <div class="ae-specimen">
+            <details class="ae-terminal" open>
+              <summary class="ae-line">
+                <svg class="ae-icon is-tool" aria-hidden="true"><use href="#i-terminal"/></svg>
+                <span class="ae-title"><code>uv run python scripts/fetch_rates.py --month 2026-07</code></span>
+                <span class="ae-end"><span class="ae-meta">10 s</span><span class="ae-status" data-tone="bad">Timed out</span></span>
+                <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+              </summary>
+              <div class="ae-body">
+<pre class="ae-code" tabindex="0">fetching EUR/USD for 2026-07-01 ... 1.0812
+fetching EUR/USD for 2026-07-02 ... 1.0797
+fetching EUR/USD for 2026-07-03 ... 1.0803
+<span class="ae-elided">[... 48210 bytes omitted ...]</span>
+retrying 2026-07-19 (attempt 1182) ...
+retrying 2026-07-19 (attempt 1183) ...</pre>
+                <p class="ae-note">Killed at the 10 s limit, with no exit code. Long output keeps its start and end.</p>
+              </div>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Test results -->
+    <section class="ae-section" id="test-results" aria-labelledby="test-results-title">
+      <h2 id="test-results-title">Test results</h2>
+      <p class="ae-for">For <a href="../index.html#/lesson/testloop/0">Edit, Test, Fix</a>: a run’s counts in words, a
+        suite for each file, and the one failure opened on what it names.</p>
+      <div class="ae-stage">
+        <div class="ae-state">
+          <p class="ae-state-name">One failure</p>
+          <div class="ae-specimen">
+            <details class="ae-tests" open>
+              <summary class="ae-line">
+                <svg class="ae-icon is-tool" aria-hidden="true"><use href="#i-flask-conical"/></svg>
+                <span class="ae-title">Ran 12 tests</span>
+                <span class="ae-end"><span class="ae-counts"><span class="is-ok">9 passed</span><span class="is-bad">1 failed</span><span class="is-faint">2 skipped</span></span></span>
+                <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+              </summary>
+              <div class="ae-body">
+                <div class="ae-tally" role="img" aria-label="9 passed, 1 failed, 2 skipped">
+                  <span class="is-pass" style="--share: 0.75"></span><span class="is-fail" style="--share: 0.0833"></span><span class="is-skip" style="--share: 0.1667"></span>
+                </div>
+                <details class="ae-suite">
+                  <summary class="ae-line">
+                    <svg class="ae-icon" aria-hidden="true"><use href="#i-file-code"/></svg>
+                    <span class="ae-title"><code>tests/test_parse.py</code></span>
+                    <span class="ae-end"><span class="ae-result is-ok">4 passed</span></span>
+                    <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+                  </summary>
+                  <div class="ae-body">
+                    <div class="ae-line"><svg class="ae-icon is-ok" aria-hidden="true"><use href="#i-check"/></svg><span class="ae-title"><code>test_reads_the_header</code></span><span class="ae-end"><span class="ae-result is-ok">passed</span></span></div>
+                    <div class="ae-line"><svg class="ae-icon is-ok" aria-hidden="true"><use href="#i-check"/></svg><span class="ae-title"><code>test_amounts_are_decimals</code></span><span class="ae-end"><span class="ae-result is-ok">passed</span></span></div>
+                    <div class="ae-line"><svg class="ae-icon is-ok" aria-hidden="true"><use href="#i-check"/></svg><span class="ae-title"><code>test_dates_are_in_july</code></span><span class="ae-end"><span class="ae-result is-ok">passed</span></span></div>
+                    <div class="ae-line"><svg class="ae-icon is-ok" aria-hidden="true"><use href="#i-check"/></svg><span class="ae-title"><code>test_a_bad_row_names_its_line</code></span><span class="ae-end"><span class="ae-result is-ok">passed</span></span></div>
+                  </div>
+                </details>
+                <details class="ae-suite" open>
+                  <summary class="ae-line">
+                    <svg class="ae-icon is-bad" aria-hidden="true"><use href="#i-file-code"/></svg>
+                    <span class="ae-title"><code>tests/test_totals.py</code></span>
+                    <span class="ae-end"><span class="ae-result is-bad">1 failed</span><span class="ae-result is-ok">4 passed</span></span>
+                    <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+                  </summary>
+                  <div class="ae-body">
+                    <div class="ae-line"><svg class="ae-icon is-ok" aria-hidden="true"><use href="#i-check"/></svg><span class="ae-title"><code>test_sums_by_category</code></span><span class="ae-end"><span class="ae-result is-ok">passed</span></span></div>
+                    <details class="ae-test" open>
+                      <summary class="ae-line">
+                        <svg class="ae-icon is-bad" aria-hidden="true"><use href="#i-x"/></svg>
+                        <span class="ae-title"><code>test_refund_is_netted</code></span>
+                        <span class="ae-end"><span class="ae-result is-bad">failed</span></span>
+                        <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+                      </summary>
+                      <div class="ae-body">
+<pre class="ae-code" tabindex="0">    def test_refund_is_netted():
+        rows = load_rows("tests/data/july.csv")
+<span class="is-bad">&gt;       assert total(rows) == 2018.40
+E       assert 2198.4 == 2018.4
+E        +  where 2198.4 = total([...])</span>
+
+<span class="is-faint">tests/test_totals.py:31: AssertionError</span></pre>
+                      </div>
+                    </details>
+                    <div class="ae-line"><svg class="ae-icon is-ok" aria-hidden="true"><use href="#i-check"/></svg><span class="ae-title"><code>test_empty_month_is_zero</code></span><span class="ae-end"><span class="ae-result is-ok">passed</span></span></div>
+                    <div class="ae-line"><svg class="ae-icon is-ok" aria-hidden="true"><use href="#i-check"/></svg><span class="ae-title"><code>test_rounds_to_cents</code></span><span class="ae-end"><span class="ae-result is-ok">passed</span></span></div>
+                    <div class="ae-line"><svg class="ae-icon is-ok" aria-hidden="true"><use href="#i-check"/></svg><span class="ae-title"><code>test_categories_add_up</code></span><span class="ae-end"><span class="ae-result is-ok">passed</span></span></div>
+                  </div>
+                </details>
+                <details class="ae-suite">
+                  <summary class="ae-line">
+                    <svg class="ae-icon" aria-hidden="true"><use href="#i-file-code"/></svg>
+                    <span class="ae-title"><code>tests/test_export.py</code></span>
+                    <span class="ae-end"><span class="ae-result is-ok">1 passed</span><span class="ae-result">2 skipped</span></span>
+                    <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+                  </summary>
+                  <div class="ae-body">
+                    <div class="ae-line"><svg class="ae-icon is-ok" aria-hidden="true"><use href="#i-check"/></svg><span class="ae-title"><code>test_markdown_table</code></span><span class="ae-end"><span class="ae-result is-ok">passed</span></span></div>
+                    <div class="ae-line"><svg class="ae-icon is-faint" aria-hidden="true"><use href="#i-circle-minus"/></svg><span class="ae-title"><code>test_pdf_export</code> <span class="ae-meta">needs the pdf extra</span></span><span class="ae-end"><span class="ae-result">skipped</span></span></div>
+                    <div class="ae-line"><svg class="ae-icon is-faint" aria-hidden="true"><use href="#i-circle-minus"/></svg><span class="ae-title"><code>test_shared_folder_upload</code> <span class="ae-meta">no network in the sandbox</span></span><span class="ae-end"><span class="ae-result">skipped</span></span></div>
+                  </div>
+                </details>
+              </div>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sources and inline citation -->
+    <section class="ae-section" id="sources" aria-labelledby="sources-title">
+      <h2 id="sources-title">Sources and inline citation</h2>
+      <p class="ae-for">For <a href="../index.html#/lesson/retrieval/0">Retrieval</a>: the passages an answer was sent,
+        best first, each with its source; a citation stands in the sentence it supports and opens on its passage.</p>
+      <div class="ae-stage">
+        <div class="ae-state">
+          <p class="ae-state-name">Inline citation</p>
+          <div class="ae-specimen">
+            <p class="ae-answer">Yes. A refund is netted against the trip it came from<button class="ae-cite"
+                type="button" aria-expanded="true" aria-controls="cite-policy">travel.md</button>, and the Alfama
+              refund belongs to the Lisbon trip<button class="ae-cite" type="button" aria-expanded="false"
+                aria-controls="cite-notes">2026-07-lisbon.md</button>, so July’s travel total falls by €180.00 to
+              €1,256.50.</p>
+            <div class="ae-passage" id="cite-policy">
+              <p class="ae-passage-source"><code>policy/travel.md</code>, passage 4</p>
+              <p>A refund is netted against the trip it came from, in the month the trip was paid.</p>
+            </div>
+            <div class="ae-passage" id="cite-notes" hidden>
+              <p class="ae-passage-source"><code>notes/2026-07-lisbon.md</code>, passage 1</p>
+              <p>Hotel Alfama refunded one night after the room change on 19 July.</p>
+            </div>
+          </div>
+        </div>
+        <div class="ae-state">
+          <p class="ae-state-name">Sources</p>
+          <div class="ae-specimen">
+            <details class="ae-sources-list" open>
+              <summary class="ae-line">
+                <svg class="ae-icon is-session" aria-hidden="true"><use href="#i-search"/></svg>
+                <span class="ae-title">Sent 3 passages</span>
+                <span class="ae-end"><span class="ae-meta">best of 41</span></span>
+                <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+              </summary>
+              <ol class="ae-sources ae-body">
+                <li>
+                  <div>
+                    <p class="ae-passage-source"><code>policy/travel.md</code>, passage 4</p>
+                    <p>A refund is netted against the trip it came from, in the month the trip was paid.</p>
+                  </div>
+                  <span class="ae-meta">score 7.41</span>
+                </li>
+                <li>
+                  <div>
+                    <p class="ae-passage-source"><code>notes/2026-07-lisbon.md</code>, passage 1</p>
+                    <p>Hotel Alfama refunded one night after the room change on 19 July.</p>
+                  </div>
+                  <span class="ae-meta">score 3.12</span>
+                </li>
+                <li>
+                  <div>
+                    <p class="ae-passage-source"><code>policy/travel.md</code>, passage 2</p>
+                    <p>Hotels are paid up to €160.00 a night in Lisbon, Porto and Madrid.</p>
+                  </div>
+                  <span class="ae-meta">score 2.87</span>
+                </li>
+              </ol>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- File tree -->
+    <section class="ae-section" id="file-tree" aria-labelledby="file-tree-title">
+      <h2 id="file-tree-title">File tree</h2>
+      <p class="ae-for">For <a href="../index.html#/lesson/workspace/0">Workspace Tools</a>: the files a task touched,
+        in their folders, each marked read, changed or new.</p>
+      <div class="ae-stage">
+        <div class="ae-state">
+          <p class="ae-state-name">After the run</p>
+          <div class="ae-specimen">
+            <ul class="ae-tree" aria-label="Workspace">
+              <li>
+                <details open>
+                  <summary class="ae-tree-row">
+                    <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+                    <svg class="ae-icon is-folder" aria-hidden="true"><use href="#i-folder"/></svg>
+                    <svg class="ae-icon is-folder-open" aria-hidden="true"><use href="#i-folder-open"/></svg>
+                    <code>expenses</code>
+                  </summary>
+                  <ul>
+                    <li class="ae-tree-row"><svg class="ae-icon" aria-hidden="true"><use href="#i-file"/></svg><code>july.csv</code><span class="ae-did">read</span></li>
+                    <li class="ae-tree-row"><svg class="ae-icon" aria-hidden="true"><use href="#i-file"/></svg><code>june.csv</code></li>
+                  </ul>
+                </details>
+              </li>
+              <li>
+                <details open>
+                  <summary class="ae-tree-row">
+                    <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+                    <svg class="ae-icon is-folder" aria-hidden="true"><use href="#i-folder"/></svg>
+                    <svg class="ae-icon is-folder-open" aria-hidden="true"><use href="#i-folder-open"/></svg>
+                    <code>policy</code>
+                  </summary>
+                  <ul>
+                    <li class="ae-tree-row"><svg class="ae-icon" aria-hidden="true"><use href="#i-file-text"/></svg><code>travel.md</code><span class="ae-did">read, lines 1–40</span></li>
+                  </ul>
+                </details>
+              </li>
+              <li>
+                <details open>
+                  <summary class="ae-tree-row">
+                    <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+                    <svg class="ae-icon is-folder" aria-hidden="true"><use href="#i-folder"/></svg>
+                    <svg class="ae-icon is-folder-open" aria-hidden="true"><use href="#i-folder-open"/></svg>
+                    <code>src/report</code>
+                  </summary>
+                  <ul>
+                    <li class="ae-tree-row" aria-current="true"><svg class="ae-icon" aria-hidden="true"><use href="#i-file-code"/></svg><code>totals.py</code><span class="ae-did is-changed">changed, 3 lines</span></li>
+                    <li class="ae-tree-row"><svg class="ae-icon" aria-hidden="true"><use href="#i-file-code"/></svg><code>export.py</code></li>
+                  </ul>
+                </details>
+              </li>
+              <li>
+                <details>
+                  <summary class="ae-tree-row">
+                    <svg class="ae-icon ae-chevron" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+                    <svg class="ae-icon is-folder" aria-hidden="true"><use href="#i-folder"/></svg>
+                    <svg class="ae-icon is-folder-open" aria-hidden="true"><use href="#i-folder-open"/></svg>
+                    <code>tests</code>
+                  </summary>
+                  <ul>
+                    <li class="ae-tree-row"><svg class="ae-icon" aria-hidden="true"><use href="#i-file-code"/></svg><code>test_parse.py</code></li>
+                    <li class="ae-tree-row"><svg class="ae-icon" aria-hidden="true"><use href="#i-file-code"/></svg><code>test_totals.py</code><span class="ae-did">read</span></li>
+                    <li class="ae-tree-row"><svg class="ae-icon" aria-hidden="true"><use href="#i-file-code"/></svg><code>test_export.py</code></li>
+                  </ul>
+                </details>
+              </li>
+              <li class="ae-tree-row"><svg class="ae-icon" aria-hidden="true"><use href="#i-file-text"/></svg><code>notes.md</code><span class="ae-did is-ok">new</span></li>
+              <li class="ae-tree-row"><svg class="ae-icon" aria-hidden="true"><use href="#i-file-text"/></svg><code>report.md</code><span class="ae-did is-changed">changed</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./ai-elements.mjs"></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-import { recorder } from "./film-kit.mjs";
+import { call, recorder } from "./film-kit.mjs";
 
 // The loop in agent/loop.py with AsyncTools from agent/ext/async_tools.py as its tools and inbox.
 // The player draws the code once, so it covers both settings: without AsyncTools there is no inbox,
@@ -80,11 +80,14 @@ function asyncFilm({ tools = "async" } = {}) {
 
   if (!wrapped) {
     at(7);
-    f.event("tool", "read_html → page · 4 s", "execute(call) blocks. The handler runs in the loop's thread and the next call waits for it.", { line: 4 });
+    f.event("tool", "read_html → page · 4 s", "execute(call) blocks. The handler runs in the loop's thread and the next call waits for it.", {
+      ...call("read_html"),
+      line: 4,
+    });
     at(9);
-    f.event("tool", "read_xls → 2 rows · 2 s", "The sheet is ready at 9 s, but it travels with its batch, which is not done.", { line: 4 });
+    f.event("tool", "read_xls → 2 rows · 2 s", "The sheet is ready at 9 s, but it travels with its batch, which is not done.", { ...call("read_xls"), line: 4 });
     at(12);
-    f.event("tool", "read_style → font · 3 s", "The last call of the batch returns.", { line: 4 });
+    f.event("tool", "read_style → font · 3 s", "The last call of the batch returns.", { ...call("read_style"), line: 4 });
     f.event("session", "commit · assistant + 3 results", "All three results enter history at once. The model has idled for 9 s.", { line: 5, size: "+4 msgs" });
 
     f.phase("The batch is the barrier", "The rows were ready at 9 s, but nothing could use them before the whole batch returned at 12 s.");
@@ -92,15 +95,15 @@ function asyncFilm({ tools = "async" } = {}) {
     at(17);
     f.event("model", "tool_calls · fetch_contacts, save_pdf", "Both are possible now and both go in one response, decoded from 12 to 17 s.", { line: 2 });
     at(20);
-    f.event("tool", "fetch_contacts → 3 contacts", "The contacts come only after the page, the sheet and the style have all been read.", { line: 4 });
+    f.event("tool", "fetch_contacts → 3 contacts", "The contacts come only after the page, the sheet and the style have all been read.", { ...call("fetch_contacts"), line: 4 });
     at(21);
-    f.event("tool", "save_pdf → event.pdf", "Again one after the other, in the order the model wrote them.", { line: 4 });
+    f.event("tool", "save_pdf → event.pdf", "Again one after the other, in the order the model wrote them.", { ...call("save_pdf"), line: 4 });
 
     f.phase("Send and answer", "The same graph takes 24 s. The model decoded for 10 of them and waited on tools for the other 14.");
     at(22);
     f.event("model", "tool_calls · send(pdf, contacts, style)", "Request 3, once the batch with the PDF and the contacts is in history.", { line: 2 });
     at(23);
-    f.event("tool", "send → prepared for 3 contacts", "The last tool runs.", { line: 4 });
+    f.event("tool", "send → prepared for 3 contacts", "The last tool runs.", { ...call("send"), line: 4 });
     at(24);
     f.event("model", ANSWER, "Request 4 answers at 24 s.", { seen: true, line: 2 });
     return { id: "async", code: CODE, phases: f.phases };
@@ -108,6 +111,8 @@ function asyncFilm({ tools = "async" } = {}) {
 
   Object.assign(tasks, { html: "running", xls: "running", style: "running" });
   f.event("tool", '3 receipts · {"status": "running"}', "Each wrapped call starts a thread and returns {id, tool, status} at once. A receipt is not the page.", {
+    kind: "call",
+    status: "running",
     tag: "async",
     line: 4,
   });
@@ -122,8 +127,8 @@ function asyncFilm({ tools = "async" } = {}) {
   f.event("model", "tool_calls · wait_tasks(timeout=30)", "No result is visible yet, so the model waits instead of guessing.", { line: 2 });
   at(5);
   tasks.xls = "queued";
-  f.event("tool", "read_xls done · report queued in _ready", "The thread finishes and queues its report. Nothing enters history yet.", { tag: "worker", line: 6 });
-  f.event("tool", 'wait_tasks → {"ready": 1, "pending": 2}', "It returns as soon as one task is ready, with counts only. Its batch commits.", { tag: "wait", line: 7 });
+  f.event("tool", "read_xls done · report queued in _ready", "The thread finishes and queues its report. Nothing enters history yet.", { ...call("read_xls"), tag: "worker", line: 6 });
+  f.event("tool", 'wait_tasks → {"ready": 1, "pending": 2}', "It returns as soon as one task is ready, with counts only. Its batch commits.", { ...call("wait_tasks"), tag: "wait", line: 7 });
 
   f.phase("Decode while HTML runs", "The model decodes fetch_contacts while read_html still runs. Reports that finish mid-request wait for the next one.");
   tasks.xls = "delivered";
@@ -133,14 +138,15 @@ function asyncFilm({ tools = "async" } = {}) {
   });
   at(6);
   tasks.style = "queued";
-  f.event("tool", "read_style done · queued", "Request 3 is decoding. Its input was fixed when it was sent, so this report waits.", { tag: "worker", line: 6 });
+  f.event("tool", "read_style done · queued", "Request 3 is decoding. Its input was fixed when it was sent, so this report waits.", { ...call("read_style"), tag: "worker", line: 6 });
   at(7);
   tasks.html = "queued";
-  f.event("tool", "read_html done · queued", "The page is ready, but request 3 cannot see it. It waits in _ready for the next boundary.", { tag: "worker", line: 6 });
+  f.event("tool", "read_html done · queued", "The page is ready, but request 3 cannot see it. It waits in _ready for the next boundary.", { ...call("read_html"), tag: "worker", line: 6 });
   at(8);
   f.event("model", "tool_calls · fetch_contacts(rows=[…])", "Decoded from 5 to 8 s, while read_html ran. It uses the rows the inbox delivered.", { line: 2 });
   tasks.contacts = "running";
   f.event("tool", "receipt · fetch_contacts running", "Another background task. Its batch, the call and the receipt, commits at once.", {
+    ...call("fetch_contacts", { status: "running" }),
     tag: "async",
     line: 4,
     size: "+2 msgs",
@@ -153,9 +159,9 @@ function asyncFilm({ tools = "async" } = {}) {
   at(10);
   f.event("model", "tool_calls · save_pdf(html={…})", "The page is visible at last, so the summary can be written.", { line: 2 });
   at(11);
-  f.event("tool", "save_pdf → event.pdf", "Left unwrapped in this run, save_pdf runs inside its batch and returns its real result.", { tag: "plain", line: 4 });
+  f.event("tool", "save_pdf → event.pdf", "Left unwrapped in this run, save_pdf runs inside its batch and returns its real result.", { ...call("save_pdf"), tag: "plain", line: 4 });
   tasks.contacts = "queued";
-  f.event("tool", "fetch_contacts done · queued", "It ran from 8 to 11 s, beside the decoder and save_pdf.", { tag: "worker", line: 6 });
+  f.event("tool", "fetch_contacts done · queued", "It ran from 8 to 11 s, beside the decoder and save_pdf.", { ...call("fetch_contacts"), tag: "worker", line: 6 });
   tasks.contacts = "delivered";
   f.event("runtime", "request #5 · inbox → fetch_contacts", "The PDF, the contacts and the style are all in history now.", { line: 1, size: "+1 msg" });
 
@@ -163,7 +169,7 @@ function asyncFilm({ tools = "async" } = {}) {
   at(12);
   f.event("model", "tool_calls · send(pdf, contacts, style)", "send is proposed only once all three inputs are visible.", { line: 2 });
   at(13);
-  f.event("tool", "send → prepared for 3 contacts", "Unwrapped here, so its result returns in the batch.", { tag: "plain", line: 4 });
+  f.event("tool", "send → prepared for 3 contacts", "Unwrapped here, so its result returns in the batch.", { ...call("send"), tag: "plain", line: 4 });
   at(14);
   f.event("model", ANSWER, "Request 6 answers at 14 s. The model was idle for 3 of them.", { seen: true, line: 2 });
   return { id: "async", code: CODE, phases: f.phases };

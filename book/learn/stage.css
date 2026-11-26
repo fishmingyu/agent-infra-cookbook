@@ -1,0 +1,110 @@
+/* The stage: what the reader plays or operates, drawn as shadcn/ui draws a card. The scene stands on the surface
+   with a 1px border and the faintest shadow, even padding round it and nothing behind its title. Tabs are a muted
+   track with the chosen one raised on the surface; controls are 36px with 8px corners; the slider is a thin track
+   whose range fills in the accent, under a white thumb. */
+:is(.walkthrough, .player, .stream-replay-card, .so-figure, .rq-workbench, .code-card) {
+  color: var(--ink);
+  background-color: var(--surface);
+  box-shadow: 0 0 0 1px var(--stage-edge), var(--shadow-xs);
+}
+
+/* The title: set as a card's title, with no bar or rule behind it. */
+:is(.walkthrough > .tw-head, .player-head) { min-height: 0; padding: 18px 20px 6px; background: none; border: 0; }
+:is(.flow, .lesson-diagram) > .tw-head.is-ruled { padding-bottom: 6px; }
+:is(.flow, .lesson-diagram) > .tw-head.is-ruled::after { content: none; }
+:is(.walkthrough > .tw-head, .player-title) h2 { font: 600 var(--text-body) / 1.35 var(--sans); letter-spacing: -0.01em; }
+.player-head { align-items: center; }
+.player-bars { padding-top: 10px; }
+
+/* The footer: the transport under a hairline, on the surface. */
+:is(.walkthrough > .tw-controls, .player-controls) { padding: 12px 20px; background: none; border-top: 1px solid var(--line); }
+.lesson-diagram .flow-timeline { border-top-color: var(--line); }
+
+/* Buttons. Play is the one filled button; the steps are ghost icons. */
+.walkthrough > .tw-controls .flow-transport { gap: 4px; }
+.walkthrough .flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]),
+.player-controls .player-icon:not([data-p="toggle"]) {
+  width: 36px; height: 36px; min-height: 0; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; color: var(--ink);
+}
+.walkthrough .flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]):hover:not(:disabled),
+.player-controls .player-icon:not([data-p="toggle"]):hover { background: var(--stage); }
+.walkthrough .flow-transport [data-tw="play"], .player-controls .player-icon[data-p="toggle"] {
+  min-width: 72px; height: 36px; min-height: 0; padding: 0 16px; border-radius: 8px; box-shadow: var(--shadow-xs);
+  font: 500 var(--text-sm) / 1 var(--sans);
+}
+.player-controls .player-icon[data-p="toggle"] { min-width: 36px; width: 36px; padding: 0; }
+.walkthrough > .tw-controls .button { border-radius: 8px; }
+
+/* The slider: a 6px track on the muted fill, its range in the accent, a white thumb ringed in the accent. */
+.walkthrough .flow-scrubber input { appearance: none; -webkit-appearance: none; background: transparent; }
+.walkthrough .flow-scrubber input::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 3px;
+  background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--stage) var(--fill, 0%));
+}
+.walkthrough .flow-scrubber input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--stage); }
+.walkthrough .flow-scrubber input::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--accent); }
+.walkthrough .flow-scrubber input::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5px; border: 1.5px solid var(--accent);
+  border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-xs);
+}
+.walkthrough .flow-scrubber input::-moz-range-thumb {
+  width: 16px; height: 16px; border: 1.5px solid var(--accent); border-radius: 50%; background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+.walkthrough .flow-scrubber input:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.flow-time-mark { background: var(--surface); }
+.player-controls .player-progress::before, .player-controls .player-progress i { top: 8px; height: 6px; }
+.player-controls .player-progress::before { background: var(--stage); box-shadow: none; }
+
+/* Tabs: a muted track, 3px round its tabs, the chosen tab raised on the surface. */
+:is(.player-segmented, .code-card .code-tabs) {
+  display: inline-flex; gap: 0; padding: 3px; border: 0; border-radius: 10px; background: var(--stage);
+}
+.player-segmented button, .code-card .code-tabs [role="tab"] {
+  min-height: 28px; margin: 0; padding: 4px 12px; border: 0; border-radius: 7px; background: transparent;
+  color: var(--muted); font: 500 var(--text-sm) / 1.2 var(--sans);
+}
+.player-segmented button:hover, .code-card .code-tabs [role="tab"]:hover { color: var(--ink); background: transparent; }
+:is(.player-segmented button[aria-pressed="true"], .code-card .code-tabs [aria-selected="true"]) {
+  background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--stage-edge), var(--shadow-xs);
+}
+.code-card .code-tabs { margin: 14px 20px 0; width: max-content; }
+.code-card .code-panel { padding-top: 14px; }
+.tw-stages {
+  gap: 0; margin: 6px 20px 14px; padding: 3px; border: 0; border-radius: 10px; background: var(--stage);
+}
+.tw-stages button {
+  min-height: 34px; padding: 6px 12px; border: 0; border-radius: 7px; font: 500 var(--text-sm) / 1.3 var(--sans);
+}
+.tw-stages button:hover { background: transparent; color: var(--ink); }
+.tw-stages button[aria-current="step"] {
+  background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--stage-edge), var(--shadow-xs);
+}
+.tw-stages button[aria-current="step"] span { color: var(--accent-ink); }
+
+/* What runs now: the bar the clock is in and a part in use are ringed in the accent; nothing glows. */
+.schedule-bar[data-tone="active"] .schedule-elapsed { box-shadow: 0 0 0 1px color-mix(in srgb, var(--bar-ink) 55%, transparent); }
+.flow-part.is-active:not(.is-store, .is-frame) { box-shadow: 0 0 0 1px var(--accent); }
+/* The film's inspector stands on the muted fill, a step over the surface in dark as in light. */
+.player .player-panel { background: var(--stage); }
+
+/* The clock: the frame the run stands on and the last, in mono, beside the transport. */
+.flow-timecode {
+  min-width: 4.5ch; padding: 0 4px 0 8px; color: var(--muted);
+  font: 500 var(--text-xs) / 1 var(--mono); text-align: right;
+}
+.flow-timecode span { color: var(--faint); font-weight: 400; }
+
+/* A planned bar is opaque, so the time grid does not run through it. */
+.schedule-bar[data-reveal][aria-hidden="true"] .schedule-elapsed { background: var(--surface); }
+
+/* Forced colours draw the stage's edge as a line, since its box-shadow is dropped. */
+@media (forced-colors: active) {
+  :is(.walkthrough, .player, .stream-replay-card, .so-figure, .rq-workbench, .code-card) { outline: 1px solid CanvasText; }
+}
+
+/* A figure's readouts are muted cells, a step over the surface in either theme. */
+.flow-metric { background: var(--stage); }

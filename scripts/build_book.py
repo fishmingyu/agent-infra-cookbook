@@ -1,12 +1,14 @@
 """Build or serve the book: the Agent Lab, a course in the browser. Fail on a broken local link."""
 
 import argparse
+import ast
 from hashlib import sha256
 from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
 import shutil
+import textwrap
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,8 +25,14 @@ def build(out: Path = HTML) -> None:
         if path.is_file() and path.name != "index.html":
             shutil.copy2(path, out / "learn" / path.name)
     shutil.copy2(BOOK / "learn" / "index.html", out / "index.html")
-    # Version the interactive assets together so a rebuilt book cannot mix old and new modules.
-    assets = sorted(path for path in (BOOK / "learn").iterdir()
+    # Each question shows its code and the command that runs its example, read from this checkout.
+    course = with_code(json.loads((BOOK / "learn" / "curriculum.json").read_text(encoding="utf-8")))
+    (out / "learn" / "curriculum.json").write_text(json.dumps(course, indent=2, ensure_ascii=False) + "\n",
+                                                   encoding="utf-8")
+    (out / "llms.txt").write_text(llms_text(course), encoding="utf-8")
+    # Version the interactive assets together so a rebuilt book cannot mix old and new modules; the code a question
+    # shows is part of what is versioned.
+    assets = sorted(path for path in (out / "learn").iterdir()
                     if path.is_file() and path.suffix in (".mjs", ".css", ".html", ".json"))
     revision = sha256(Path(__file__).read_bytes() + b"".join(
         path.name.encode() + path.read_bytes() for path in assets)).hexdigest()[:12]
@@ -41,6 +49,68 @@ def build(out: Path = HTML) -> None:
             path.write_text(text, encoding="utf-8")
     print(f"Built the Agent Lab, revision {revision}.", flush=True)
     check(out)
+
+
+def snippet(reference: str) -> dict:
+    """The source of `file::Name` or `file::Class.method` in this checkout: {file, name, line, text}.
+
+    `line` is the first line's number in the file, its decorators included. Raises ValueError for a name the file
+    does not define at that place, and OSError or SyntaxError for a file that cannot be read as Python.
+    """
+    file, _, name = reference.partition("::")
+    source = (ROOT / file).read_text(encoding="utf-8")
+    node = ast.parse(source)
+    for part in name.split("."):
+        node = next((child for child in getattr(node, "body", []) if isinstance(
+            child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and child.name == part), None)
+        if node is None:
+            raise ValueError(f"{file} defines no {name}")
+    first = min([node.lineno, *(decorator.lineno for decorator in node.decorator_list)])
+    text = textwrap.dedent("\n".join(source.splitlines()[first - 1:node.end_lineno]))
+    return {"file": file, "name": name, "line": first, "text": text}
+
+
+def with_code(course: dict) -> dict:
+    """The course with each question's `snippets`, from its `code` references, and the docstring of its example."""
+    failures = []
+    for lesson in [course.get("introduction", {}), *course.get("lessons", [])]:
+        if "code" in lesson:
+            try:
+                lesson["snippets"] = [snippet(reference) for reference in lesson["code"]]
+            except (OSError, SyntaxError, ValueError) as error:
+                failures.append(f"learning question {lesson['id']}: {error}")
+        if "example" in lesson:
+            module = re.search(r"-m (examples\.\w+)", lesson["example"])[1]
+            path = ROOT / (module.replace(".", "/") + ".py")
+            if path.is_file():
+                about = ast.get_docstring(ast.parse(path.read_text(encoding="utf-8"))) or ""
+                lesson["exampleAbout"] = about.split("\n\n")[0].replace("\n", " ")
+    if failures:
+        raise ValueError("\n".join(failures))
+    return course
+
+
+REPOSITORY = "https://github.com/fishmingyu/agent-infra-cookbook/blob/main/"
+
+
+def llms_text(course: dict) -> str:
+    """An llms.txt index of the course, as llmstxt.org lays one out: by stage, each question with its line, its
+    chapter and its code."""
+    lines = ["# The Agent Lab", "",
+             "> A course that builds an agent runtime with Python's standard library, one question at a time.", ""]
+    lessons = [course["introduction"], *course["lessons"]] if course.get("introduction") else course.get("lessons", [])
+    for group in course.get("groups", []):
+        members = [lesson for lesson in lessons if lesson.get("group") == group["id"]]
+        if members:
+            lines += [f"## {group.get('label', group['id'])}", ""]
+        for lesson in members:
+            summary = re.sub(r"\*\*|\[([^\]]+)\]\([^)]+\)", lambda m: m[1] or "", lesson["summary"]).strip()
+            summary += "" if summary.endswith(("?", "!", ".")) else "."
+            lines.append(f"- [{lesson['title']}]({REPOSITORY}{lesson['doc']}): {summary} "
+                         f"Code: {REPOSITORY}{lesson['source']}")
+        if members:
+            lines.append("")
+    return "\n".join(lines)
 
 
 class Page(HTMLParser):

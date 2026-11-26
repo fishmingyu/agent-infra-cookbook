@@ -110,6 +110,9 @@
         }
       ],
       "source": "agent/model/client.py",
+      "code": [
+        "agent/model/client.py::chat_body"
+      ],
       "doc": "docs/phase1-model.md",
       "example": "uv run python -m examples.01_chat",
       "reading": [
@@ -148,6 +151,9 @@
       "takeaway": "The **system prompt** sets the general instructions and constraints for the conversation. The app **sends it at the front of every request**, so it holds across turns without being part of the conversation.",
       "concepts": [],
       "source": "agent/loop.py",
+      "code": [
+        "agent/loop.py::Request.chat_messages"
+      ],
       "doc": "docs/phase3-agent-loop.md",
       "example": "uv run python -m examples.47_system_prompt --offline",
       "reading": [
@@ -192,6 +198,9 @@
         }
       ],
       "source": "agent/tools/registry.py",
+      "code": [
+        "agent/tools/registry.py::Tool.definition"
+      ],
       "doc": "docs/phase2-tools.md",
       "example": "uv run python -m examples.03_tools --offline",
       "reading": [
@@ -240,6 +249,9 @@
         }
       ],
       "source": "agent/loop.py",
+      "code": [
+        "agent/loop.py::Loop._execute"
+      ],
       "doc": "docs/phase3-agent-loop.md",
       "example": "uv run python -m examples.04_agent_loop --offline",
       "reading": [
@@ -279,6 +291,9 @@
       "takeaway": "With streaming, the response **arrives in pieces**. The app can **show text as it arrives**, but it runs a tool call **only after the whole response has finished normally**.",
       "concepts": [],
       "source": "agent/model/stream.py",
+      "code": [
+        "agent/model/stream.py::iter_sse_data"
+      ],
       "doc": "docs/reference/agent-loop.md",
       "example": "uv run python -m examples.07_observe",
       "reading": [
@@ -335,6 +350,9 @@
         }
       ],
       "source": "agent/model/output.py",
+      "code": [
+        "agent/model/output.py::parse_output"
+      ],
       "doc": "docs/phase6-context-engineering.md",
       "example": "uv run python -m examples.13_output",
       "reading": [
@@ -383,6 +401,9 @@
         }
       ],
       "source": "agent/context/session.py",
+      "code": [
+        "agent/context/session.py::JSONSession.save"
+      ],
       "doc": "docs/phase4-context.md",
       "example": "uv run python -m examples.06_session --offline",
       "reading": [
@@ -422,6 +443,9 @@
       "takeaway": "When a conversation outgrows the window, **shrink what is sent, not what is stored**: older turns become a summary, and the session keeps every message.",
       "concepts": [],
       "source": "agent/context/compaction.py",
+      "code": [
+        "agent/context/compaction.py::split_point"
+      ],
       "doc": "docs/phase4-context.md",
       "example": "uv run python -m examples.07_observe",
       "reading": [
@@ -470,6 +494,9 @@
         }
       ],
       "source": "agent/context/branches.py",
+      "code": [
+        "agent/context/branches.py::BranchJournal.fork"
+      ],
       "doc": "docs/reference/branches.md",
       "example": "uv run python -m examples.37_branches",
       "reading": [
@@ -509,6 +536,9 @@
       "takeaway": "**Retrieval** saves documents as passages, **searches them for each question** by the words they share, and sends only the best few, **each with its source**.",
       "concepts": [],
       "source": "agent/ext/retrieval.py",
+      "code": [
+        "agent/ext/retrieval.py::Knowledge.search"
+      ],
       "doc": "docs/phase11-retrieval.md",
       "example": "uv run python -m examples.49_documents",
       "reading": [
@@ -549,6 +579,9 @@
       "takeaway": "A session remembers **one conversation**. **Memory** carries the facts you chose into every later one, **listed as it starts**.",
       "concepts": [],
       "source": "agent/ext/memory.py",
+      "code": [
+        "agent/ext/memory.py::Memory.remember"
+      ],
       "doc": "docs/phase6-context-engineering.md",
       "example": "uv run python -m examples.14_memory",
       "reading": [
@@ -589,6 +622,9 @@
       "takeaway": "In Memory, a fact is saved under a **key**. A new save **replaces** the old one, and when the newest expires or is deleted, **nothing older takes its place**.",
       "concepts": [],
       "source": "agent/ext/retrieval.py",
+      "code": [
+        "agent/ext/retrieval.py::Knowledge.put"
+      ],
       "doc": "docs/phase11-retrieval.md",
       "example": "uv run python -m examples.19_retrieval",
       "reading": [
@@ -633,6 +669,9 @@
         }
       ],
       "source": "agent/loop.py",
+      "code": [
+        "agent/loop.py::Hook"
+      ],
       "doc": "docs/phase6-context-engineering.md",
       "example": "uv run python -m examples.12_context",
       "reading": [
@@ -681,6 +720,9 @@
         }
       ],
       "source": "agent/ext/skills.py",
+      "code": [
+        "agent/ext/skills.py::Skill.read"
+      ],
       "doc": "docs/phase9-skills.md",
       "example": "uv run python -m examples.17_skills",
       "reading": [
@@ -726,6 +768,9 @@
         }
       ],
       "source": "agent/ext/skills.py",
+      "code": [
+        "agent/mcp/server.py::McpServer.call"
+      ],
       "doc": "docs/phase5-mcp.md",
       "example": "uv run python -m examples.25_mcp_discovery",
       "reading": [
@@ -776,6 +821,9 @@
         }
       ],
       "source": "agent/tools/registry.py",
+      "code": [
+        "agent/tools/registry.py::Tool._requires_approval"
+      ],
       "doc": "docs/phase5-safety.md",
       "example": "uv run python -m examples.08_safety",
       "reading": [
@@ -830,6 +878,9 @@
         }
       ],
       "source": "agent/ext/capabilities.py",
+      "code": [
+        "agent/ext/capabilities.py::Capabilities.allowed"
+      ],
       "doc": "docs/phase15-capabilities.md",
       "example": "uv run python -m examples.23_capabilities",
       "reading": [
@@ -886,6 +937,9 @@
       "doc": "docs/phase5-safety.md",
       "example": "uv run python -m examples.08_safety",
       "source": "agent/tools/shell/sandbox.py",
+      "code": [
+        "agent/tools/shell/sandbox.py::Bubblewrap.wrap"
+      ],
       "project": "Bound what the command that writes the report can reach.",
       "reading": [
         {
@@ -933,6 +987,9 @@
       ],
       "project": "Hold every reporting tool and offer a request only the ones its task finds.",
       "source": "agent/ext/skills.py",
+      "code": [
+        "agent/ext/skills.py::Catalog.find"
+      ],
       "doc": "docs/phase9-skills.md",
       "referenceLabel": "Phase 9 · Skills and discovery",
       "example": "uv run python -m examples.17_skills",
@@ -975,6 +1032,9 @@
         }
       ],
       "source": "agent/ext/program.py",
+      "code": [
+        "agent/ext/program.py::ProgramTools.run"
+      ],
       "doc": "docs/phase12-programmatic.md",
       "example": "uv run python -m examples.20_programmatic",
       "reading": [
@@ -1088,6 +1148,9 @@
         }
       ],
       "source": "agent/ext/async_tools.py",
+      "code": [
+        "agent/ext/async_tools.py::AsyncTools.tools"
+      ],
       "doc": "docs/phase7-async-tools.md",
       "example": "uv run python -m examples.15_async_tools",
       "reading": [
@@ -1321,6 +1384,9 @@
         }
       ],
       "source": "agent/ext/subagents.py",
+      "code": [
+        "agent/ext/subagents.py::Subagents.spawn"
+      ],
       "doc": "docs/phase5-subagents.md",
       "example": "uv run python -m examples.10_subagents",
       "reading": [
@@ -1396,6 +1462,9 @@
         }
       ],
       "source": "agent/ext/coordination.py",
+      "code": [
+        "agent/ext/coordination.py::Board.publish"
+      ],
       "doc": "docs/phase14-coordination.md",
       "example": "uv run python -m examples.22_coordination",
       "reading": [
@@ -1480,6 +1549,9 @@
         }
       ],
       "source": "agent/ext/planning.py",
+      "code": [
+        "agent/ext/planning.py::Plan.execute"
+      ],
       "doc": "docs/phase10-planning.md",
       "example": "uv run python -m examples.18_planning",
       "reading": [
@@ -1573,6 +1645,9 @@
         }
       ],
       "source": "agent/ext/durable.py",
+      "code": [
+        "agent/ext/durable.py::DurableSession.claim"
+      ],
       "doc": "docs/phase8-durable.md",
       "example": "uv run python -m examples.16_durable",
       "reading": [
@@ -1652,6 +1727,9 @@
         }
       ],
       "source": "agent/ext/durable.py",
+      "code": [
+        "agent/ext/durable.py::DurableSession.approve"
+      ],
       "doc": "docs/phase13-approvals.md",
       "example": "uv run python -m examples.21_approvals",
       "reading": [
@@ -1701,6 +1779,9 @@
         }
       ],
       "source": "agent/tools/files.py",
+      "code": [
+        "agent/tools/files.py::edit"
+      ],
       "doc": "docs/phase18-workspace.md",
       "example": "uv run python -m examples.50_workspace",
       "reading": [
@@ -1743,6 +1824,9 @@
         }
       ],
       "source": "examples/50_workspace.py",
+      "code": [
+        "examples/50_workspace.py::model"
+      ],
       "doc": "docs/phase18-workspace.md",
       "example": "uv run python -m examples.50_workspace",
       "reading": [
@@ -1786,6 +1870,9 @@
         }
       ],
       "source": "agent/tools/shell/command.py",
+      "code": [
+        "agent/tools/shell/command.py::run"
+      ],
       "doc": "docs/reference/safety.md",
       "example": "uv run python -m examples.08_safety",
       "reading": [
@@ -1829,6 +1916,9 @@
         }
       ],
       "source": "agent/ext/checkpoints.py",
+      "code": [
+        "agent/ext/checkpoints.py::Checkpoints.restore"
+      ],
       "doc": "docs/reference/workspace.md",
       "example": "uv run python -m examples.50_workspace",
       "reading": [
@@ -1962,6 +2052,9 @@
         }
       ],
       "source": "agent/ext/evals.py",
+      "code": [
+        "agent/ext/evals.py::check_answer"
+      ],
       "doc": "docs/phase5-evaluation.md",
       "example": "uv run python -m examples.09_eval --offline",
       "reading": [
@@ -2044,6 +2137,9 @@
         }
       ],
       "source": "agent/ext/evals.py",
+      "code": [
+        "agent/ext/evals.py::run_trial"
+      ],
       "doc": "docs/phase16-trajectory.md",
       "example": "uv run python -m examples.24_trajectory",
       "reading": [
@@ -2093,6 +2189,9 @@
         }
       ],
       "source": "agent/ext/budget.py",
+      "code": [
+        "agent/ext/budget.py::TokenLedger.reserve"
+      ],
       "doc": "docs/reference/shared-budget.md",
       "example": "uv run python -m examples.29_shared_budget",
       "reading": [
@@ -2136,6 +2235,9 @@
         }
       ],
       "source": "agent/ext/tracing.py",
+      "code": [
+        "agent/ext/tracing.py::TraceJournal.span"
+      ],
       "doc": "docs/reference/tracing.md",
       "example": "uv run python -m examples.36_tracing",
       "reading": [
@@ -2176,6 +2278,9 @@
     "minutes": 5,
     "doc": "docs/phase1-model.md",
     "source": "agent/model/client.py",
+    "code": [
+      "agent/model/client.py::chat"
+    ],
     "path": "introduction",
     "referenceLabel": "Phase 1 · Model requests",
     "example": "uv run python -m examples.01_chat",

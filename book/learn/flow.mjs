@@ -1,8 +1,9 @@
 import {
-  mountTimelineGuides, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek,
+  mountTimelineGuides, timecode, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek,
 } from "./timeline.mjs";
 import { sessionLayout } from "./session-layouts.mjs";
 import { mark as partMark } from "./marks.mjs";
+import { icon, toolIcon } from "./elements.mjs";
 
 // A flow figure: a few parts of the runtime, the lines between them, and the things that travel those lines.
 // It plays one run in stages. In each stage a thing moves, is changed or is stopped, so the reader sees what a
@@ -19,6 +20,10 @@ const escape = (value) => String(value).replace(/[&<>"']/g,
 const mark = (d) => `<svg class="flow-mark" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor"
   stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const MARK = { stop: mark("M3 3l6 6M9 3l-6 6"), done: mark("M2.5 6.5 5 9l4.5-5.5"), add: mark("M6 2.5v7M2.5 6h7") };
+// A tool call on its way, as a Tool line shows it: the icon of the tool it calls, then the call. A call that is stopped
+// shows the stop mark in the icon's place, so the pill keeps its width.
+const callPill = (tool, text, tone = "") =>
+  `<span class="flow-pill is-call${tone ? ` ${tone}` : ""}">${icon(toolIcon(tool), "flow-tool")}${text}</span>`;
 
 // A message in a request: its role chip, then a bar that stands for its text.
 const ROLE_ACTOR = { user: "you", assistant: "model", system: "runtime", tool: "tool" };
@@ -71,11 +76,11 @@ const hooks = {
     request: `<div class="flow-card">${message("system")}<span class="flow-added"><span class="flow-row">${MARK.add}Likes short answers.</span></span>
       ${message("user")}<span class="flow-row flow-later">${chip("assistant")}${chip("tool")}${chip("tool")}</span></div>`,
     // The model's reply: one message that carries two tool calls.
-    reply: `<div class="flow-card">${message("assistant")}<span class="flow-row"><span class="flow-pill">read config.env</span></span>
-      <span class="flow-row"><span class="flow-pill">write config.env</span></span></div>`,
+    reply: `<div class="flow-card">${message("assistant")}<span class="flow-row">${callPill("read_file", "read config.env")}</span>
+      <span class="flow-row">${callPill("write_file", "write config.env")}</span></div>`,
     // A tool call. The one the hook stops never passes the gate: it goes back to the loop as its own result.
-    write: `<span class="flow-pill">${MARK.stop}write config.env</span>`,
-    read: `<span class="flow-pill">read config.env</span>`,
+    write: callPill("write_file", `${MARK.stop}write config.env`),
+    read: callPill("read_file", "read config.env"),
     // A result. `.is-masked` hides the secret in it.
     result: `<span class="flow-pill is-result">API_KEY=<span class="flow-secret">sk-live-1234</span><span class="flow-masked">••••••</span></span>`,
   },
@@ -140,7 +145,8 @@ const hooks = {
 
 // A shell command a model proposes: the program on the first row, then one row for each path it would write.
 const command = (...rows) =>
-  `<div class="flow-card">${rows.map((row, i) => `<span class="flow-row">${i ? "" : MARK.stop}${row}</span>`).join("")}</div>`;
+  `<div class="flow-card is-call">${rows.map((row, i) => `<span class="flow-row">${
+    i ? "" : `${icon("terminal", "flow-tool")}${MARK.stop}`}${row}</span>`).join("")}</div>`;
 
 // A tool, as a registry lists it.
 const tool = (name) => `<span class="player-chip actor-tool">${name}</span>`;
@@ -425,7 +431,7 @@ const mcp = {
     // The server's tools, as the copies that travel to Tools.
     echo: tool("echo"),
     write: tool("write_file"),
-    call: `<span class="flow-pill">echo</span>`,
+    call: callPill("echo", "echo"),
     result: `<span class="flow-pill is-result">${MARK.done}echo</span>`,
   },
   stages: [
@@ -1475,14 +1481,14 @@ const durable = {
     saved: `<span class="flow-pill is-entry">${MARK.done}result: order 41</span>`,
     interrupted: `<span class="flow-pill is-notice">result: effect unknown</span>`,
     attempt2: record("attempt 2"),
-    write: `<span class="flow-pill">record order 41</span>`,
+    write: callPill("record_order", "record order 41"),
     first: `<span class="flow-pill is-there">order 41</span>`,
     memo: `<span class="flow-pill is-result">order 41 recorded</span>`,
     read: record("attempt 1, no result"),
     unknown: `<span class="flow-pill is-notice">effect unknown</span>`,
-    again: `<span class="flow-pill">record order 41</span>`,
+    again: callPill("record_order", "record order 41"),
     second: `<span class="flow-pill is-there">${MARK.stop}order 41</span>`,
-    keyed: `<span class="flow-pill">record order 41 · key order-41</span>`,
+    keyed: callPill("record_order", "record order 41 · key order-41"),
     known: `<span class="flow-pill is-result">already recorded: order 41</span>`,
   },
   stages: [
@@ -1604,7 +1610,7 @@ const approvals = {
     asked: `<span class="flow-pill is-there">order 41 to review</span>`,
     read: record("41: decision pending"),
     yes: `<span class="flow-say"><b class="when-yes">${MARK.done}approve</b></span>`,
-    write: `<span class="flow-pill">record order 41</span>`,
+    write: callPill("record_order", "record order 41"),
     order: `<span class="flow-pill is-there">order 41</span>`,
     result41: `<span class="flow-pill is-entry">${MARK.done}41: result saved</span>`,
     call99: record("record_order(99)"),
@@ -1676,8 +1682,9 @@ const approvals = {
 // against the revision the draft started from, and closes the task in the same step; a draft from an older
 // revision is refused, and its worker keeps both the draft and the task.
 const BOARD = { ada: [20, 20, 250, 130], bo: [20, 166, 250, 130], board: [370, 20, 300, 276], report: [744, 20, 276, 276] };
-const SHEET = { ada: [145, 104], bo: [145, 250], owner: [520, 72], other: [520, 106], check: [520, 200],
-  revision: [882, 72], intro: [882, 120], appendix: [882, 154] };
+// A draft on its way rests at the board's intake, never on a line: a line keeps its name readable at its left end.
+const SHEET = { ada: [145, 104], bo: [145, 250], owner: [520, 72], other: [520, 106], intake: [520, 152],
+  check: [520, 200], revision: [882, 72], intro: [882, 120], appendix: [882, 154], latest: [882, 200], read: [145, 212] };
 const coordination = {
   title: "Shared Publication",
   timeline: true,
@@ -1727,7 +1734,7 @@ const coordination = {
       frames: [
         { caption: "Ada and Bo claim separate sections of an empty report.", ...startHidden({ adaDraft: SHEET.ada,
           boDraft: SHEET.bo, boNew: SHEET.bo, adaDone: SHEET.owner, boDone: SHEET.other, refused: SHEET.check,
-          rev1: SHEET.revision, rev2: SHEET.revision, intro: SHEET.intro, appendix: SHEET.appendix, latest: [707, 176] }),
+          rev1: SHEET.revision, rev2: SHEET.revision, intro: SHEET.intro, appendix: SHEET.appendix, latest: SHEET.latest }),
           owners: { at: SHEET.owner, show: true, is: "" }, other: { at: SHEET.other, show: true, is: "" },
           rev: { at: SHEET.revision, show: true, is: "" } },
         { caption: "Each writes a draft from revision 0.", adaDraft: { show: true }, boDraft: { show: true } },
@@ -1736,7 +1743,7 @@ const coordination = {
     {
       name: "Publish",
       frames: [
-        { caption: "Ada submits her draft.", adaDraft: { at: [320, 72] }, active: ["ada-submit"] },
+        { caption: "Ada submits her draft.", adaDraft: { at: SHEET.intake }, active: ["ada-submit"] },
         { caption: "The report is still at revision 0, so the board publishes it.", adaDraft: { at: SHEET.check },
           active: [], gate: "board" },
         { caption: "The report and Ada’s task change in one step.", adaDraft: { show: false }, owners: { show: false },
@@ -1748,7 +1755,7 @@ const coordination = {
       name: "Old revision",
       tag: "problem",
       frames: [
-        { caption: "Bo submits a draft that starts from revision 0.", boDraft: { at: [320, 218] }, active: ["bo-submit"] },
+        { caption: "Bo submits a draft that starts from revision 0.", boDraft: { at: SHEET.intake }, active: ["bo-submit"] },
         { caption: "The report is at revision 1, so the board refuses it.", boDraft: { at: SHEET.check, is: "is-stopped" },
           active: [], gate: "board" },
         { caption: "Bo keeps the draft and the task. Nothing is lost.", boDraft: { at: SHEET.bo, is: "" },
@@ -1761,7 +1768,7 @@ const coordination = {
       frames: [
         { caption: "Bo reads revision 1 and adds the appendix to it.", refused: { show: false }, latest: { show: true },
           active: ["latest"] },
-        { latest: { at: [320, 250] }, active: ["bo-back"] },
+        { latest: { at: SHEET.read }, active: ["bo-back"] },
         { caption: "Bo’s new draft starts from revision 1.", latest: { show: false }, boDraft: { show: false },
           boNew: { show: true }, active: [] },
         { caption: "Bo submits it, and the revisions match.", boNew: { at: SHEET.check }, active: ["bo-submit"], gate: "board" },
@@ -1805,7 +1812,7 @@ const trajectory = {
   ],
   things: {
     task: `<span class="flow-pill is-there">save the Q3 report</span>`,
-    write: `<span class="flow-pill">write q3.md</span>`,
+    write: callPill("save_file", "write q3.md"),
     error: `<span class="flow-pill is-file">read-only file system</span>`,
     empty: `<span class="flow-idle">0 files</span>`,
     said: `<span class="flow-pill">“Saved.”</span>`,
@@ -1947,7 +1954,8 @@ const budget = {
           active: ["p-usage"], metrics: { admit: "admitted" } },
         { caption: "The parent records them. The 160 it did not use are free again.", pUsage: { show: false },
           pSettle: { show: true }, active: [] },
-        { pSettle: { at: ledgerRow(1) }, active: ["p-record"] },
+        // The settlement takes the hold's row: the hold gives way as it arrives, so neither covers the other.
+        { pSettle: { at: ledgerRow(1) }, pHeld: { show: false }, active: ["p-record"] },
         { pSettle: { show: false }, pHeld: { show: false }, pSpent: { show: true, is: "is-landed" }, active: [],
           metrics: { held: "0", spent: "340" } },
         { caption: "Now 340 spent and 600 more fit, so the child is admitted.", cReserve: { at: SPEND.child, show: true },
@@ -1967,7 +1975,7 @@ const budget = {
           lost: { show: true, is: "is-stopped" }, active: ["c-usage"] },
         { caption: "The child records that it does not know what the request cost.", lost: { show: false },
           unknown: { show: true }, active: [] },
-        { unknown: { at: ledgerRow(2) }, active: ["c-record"] },
+        { unknown: { at: ledgerRow(2) }, cHeld: { show: false }, active: ["c-record"] },
         { unknown: { show: false }, cHeld: { show: false }, cUnknown: { show: true }, active: [],
           metrics: { admit: ["stopped", "bad"] } },
         { caption: "The parent asks for 50, which would fit, and is refused.", pAgain: { show: true } },
@@ -2119,9 +2127,12 @@ const tracing = {
 // Workspace tools (agent/tools/files.py, examples/50_workspace.py). The model finds the line it needs with a
 // search, reads two lines around it, and changes the file by naming text that occurs once and its replacement.
 // Old text that occurs twice changes nothing; the model is told how often it occurs, and names more of the line.
-const WS = { files: [20, 20, 330, 276], tools: [430, 20, 200, 276], context: [710, 20, 310, 276] };
-const fileRow = (n) => [185, 64 + n * 40];
-const toolName = (n) => [530, 148 + n * 34];
+// A call or a result rests in Tools, wide enough to hold the longest, while the line it travels lights: never on a
+// line between parts that stand closer than it is long.
+const WS = { files: [20, 20, 300, 276], tools: [400, 20, 250, 276], context: [710, 20, 310, 276] };
+const fileRow = (n) => [170, 64 + n * 40];
+const toolName = (n) => [525, 148 + n * 34];
+const wsInTools = (n = 0) => [525, 78 + n * 32];
 const ctxRow = (n) => [865, 64 + n * 40];
 const wsPill = (text, tone = "") => `<span class="flow-pill${tone ? ` ${tone}` : ""}">${text}</span>`;
 const workspace = {
@@ -2142,11 +2153,11 @@ const workspace = {
   focus: [],
   gates: [],
   lanes: [
-    { id: "call", label: "call", y: 64, from: 710, to: 630 },
-    { id: "result", label: "result", y: 100, from: 630, to: 710 },
-    { id: "read", label: "read", y: 64, from: 430, to: 350 },
-    { id: "lines", label: "lines", y: 100, from: 350, to: 430 },
-    { id: "write", label: "write", y: 236, from: 430, to: 350 },
+    { id: "call", label: "call", y: 64, from: 710, to: 650 },
+    { id: "result", label: "result", y: 100, from: 650, to: 710 },
+    { id: "read", label: "read", y: 64, from: 400, to: 320 },
+    { id: "lines", label: "lines", y: 100, from: 320, to: 400 },
+    { id: "write", label: "write", y: 236, from: 400, to: 320 },
   ],
   things: {
     head: wsPill("400 lines", "is-there"),
@@ -2159,14 +2170,14 @@ const workspace = {
     editTool: wsPill("edit_file", "is-there"),
     writeTool: wsPill("write_file", "is-there"),
     task: wsPill("user: fix the report total", "is-there"),
-    askSearch: wsPill("search “def total”"),
+    askSearch: callPill("search_files", "search “def total”"),
     found: wsPill("report_export.py:4: def total(…)", "is-result"),
-    askRead: wsPill("read from line 4, 2 lines"),
+    askRead: callPill("read_file", "read from line 4, 2 lines"),
     got4: wsPill("4 · def total(expenses):", "is-result"),
     got5: wsPill("5 · return sum(… expenses[1:])", "is-result"),
-    askEdit: wsPill("replace “expenses[1:]”"),
+    askEdit: callPill("edit_file", "replace “expenses[1:]”"),
     twice: wsPill("occurs 2 times: add more of the line", "is-file"),
-    askEdit2: wsPill("replace line 5 whole"),
+    askEdit2: callPill("edit_file", "replace line 5 whole"),
     edited: wsPill("edited: line 5, 1 line replaced", "is-result"),
   },
   stages: [
@@ -2174,14 +2185,14 @@ const workspace = {
       name: "Search",
       frames: [
         { caption: "The user asks for the report total to be fixed.",
-          ...startHidden({ l5new: fileRow(2), askSearch: [670, 64], found: [390, 100], askRead: [670, 64],
-            got4: [390, 100], got5: [390, 100], askEdit: [670, 64], twice: [390, 236], askEdit2: [670, 64],
-            edited: [390, 236] }),
+          ...startHidden({ l5new: fileRow(2), askSearch: wsInTools(), found: wsInTools(), askRead: wsInTools(),
+            got4: wsInTools(), got5: wsInTools(1), askEdit: wsInTools(), twice: wsInTools(), askEdit2: wsInTools(),
+            edited: wsInTools() }),
           ...Object.fromEntries([["head", fileRow(0)], ["l4", fileRow(1)], ["l5", fileRow(2)], ["l212", fileRow(4)],
             ["search", toolName(0)], ["readTool", toolName(1)], ["editTool", toolName(2)],
             ["writeTool", toolName(3)], ["task", ctxRow(0)]].map(([key, at]) => [key, { at, show: true, is: "" }])) },
         { caption: "The model searches the workspace for def total.", askSearch: { show: true }, active: ["call"] },
-        { askSearch: { at: [390, 64] }, active: ["read"] },
+        { active: ["read"] },
         { caption: "One line matches, and only that line comes back.", askSearch: { show: false },
           found: { show: true }, active: ["lines"] },
         { found: { at: ctxRow(1) }, active: ["result"], metrics: { seen: "1 of 400" } },
@@ -2191,7 +2202,7 @@ const workspace = {
       name: "Read two lines",
       frames: [
         { caption: "It reads two lines, from line 4.", askRead: { show: true }, active: ["call"] },
-        { askRead: { at: [390, 64] }, active: ["read"] },
+        { active: ["read"] },
         { caption: "The two lines come back, each with its number.", askRead: { show: false },
           got4: { show: true }, got5: { show: true }, active: ["lines"] },
         { got4: { at: ctxRow(2) }, got5: { at: ctxRow(3) }, active: ["result"], metrics: { seen: "3 of 400" } },
@@ -2202,7 +2213,7 @@ const workspace = {
       tag: "problem",
       frames: [
         { caption: "It asks to replace expenses[1:] with expenses.", askEdit: { show: true }, active: ["call"] },
-        { askEdit: { at: [390, 236] }, active: ["write"] },
+        { active: ["write"] },
         { caption: "That text is on line 5 and on line 212, so nothing is written.",
           askEdit: { is: "is-stopped" }, l212: { is: "is-breach" }, active: [], metrics: { changed: ["0", "warn"] } },
         { caption: "The model is told how many times it occurs.", askEdit: { show: false }, twice: { show: true },
@@ -2215,7 +2226,7 @@ const workspace = {
       tag: "fix",
       frames: [
         { caption: "It names all of line 5, which occurs once.", askEdit2: { show: true }, active: ["call"] },
-        { askEdit2: { at: [390, 236] }, active: ["write"] },
+        { active: ["write"] },
         { caption: "Line 5 changes, and no other line does.", askEdit2: { show: false }, l5: { show: false },
           l5new: { show: true, is: "is-landed" }, active: [], metrics: { changed: ["1", "ok"] } },
         { caption: "The model is told which lines changed.", edited: { show: true }, active: ["write"] },
@@ -2265,14 +2276,14 @@ const testloop = {
     tests: wsPill("test: total,585", "is-there"),
     exportEdited: wsPill("export: changed"),
     totalFixed: wsPill(`${MARK.done}total: adds every expense`),
-    run1: wsPill("run the tests"),
+    run1: callPill("run_command", "run the tests"),
     running: wsPill("python3 -m unittest -q"),
     fail1: wsPill("exit 1 · total 275, not 585", "is-file"),
-    guess: wsPill("edit export"),
-    run2: wsPill("run the tests"),
+    guess: callPill("edit_file", "edit export"),
+    run2: callPill("run_command", "run the tests"),
     fail2: wsPill("exit 1 · total 275, not 585", "is-file"),
-    fix: wsPill("edit total, line 5"),
-    run3: wsPill("run the tests"),
+    fix: callPill("edit_file", "edit total, line 5"),
+    run3: callPill("run_command", "run the tests"),
     pass: wsPill(`${MARK.done}exit 0 · OK`, "is-result"),
     answer: wsPill("fixed: the total adds every expense"),
   },
@@ -2368,7 +2379,7 @@ const commands = {
     held: wsPill("code and tests", "is-there"),
     stdin: wsPill("standard input: empty", "is-there"),
     env: wsPill("no KEY, SECRET or TOKEN variables", "is-there"),
-    ask: wsPill("python3 -m unittest -q"),
+    ask: callPill("run_command", "python3 -m unittest -q"),
     failing: wsPill("1 test failed"),
     result1: wsPill("exit 1 · 900 bytes", "is-result"),
     noisy: wsPill("2 MB of log"),
@@ -2376,7 +2387,7 @@ const commands = {
     slow: wsPill("the full suite: 40 s"),
     killed: wsPill("killed at 10 s", "is-file"),
     result3: wsPill("timed out · what it printed", "is-file"),
-    ask4: wsPill("same command, timeout 60"),
+    ask4: callPill("run_command", "same command, timeout 60"),
     done: wsPill(`${MARK.done}passed after 40 s`),
     result4: wsPill("exit 0", "is-result"),
   },
@@ -2473,9 +2484,9 @@ const checkpoints = {
     edit2: wsPill("report_export.py · edits 1 and 2"),
     back: wsPill(`${MARK.done}report_export.py · as found`),
     notes: wsPill("notes.md · new"),
-    ask1: wsPill("edit report_export.py"),
-    ask2: wsPill("edit report_export.py again"),
-    ask3: wsPill("write notes.md"),
+    ask1: callPill("edit_file", "edit report_export.py"),
+    ask2: callPill("edit_file", "edit report_export.py again"),
+    ask3: callPill("write_file", "write notes.md"),
     copy: record("report_export.py · copy"),
     none: record("notes.md · did not exist"),
     put: wsPill("put back 1 file, delete 1"),
@@ -2486,7 +2497,7 @@ const checkpoints = {
       frames: [
         { caption: "The user asks for the total to be fixed. Checkpoint 1 opens.",
           ...startHidden({ edit1: fileState(0), edit2: fileState(0), back: fileState(0), notes: fileState(1),
-            ask1: atTool, ask2: atTool, ask3: atTool, copy: snapRow(0), none: snapRow(1), put: [330, 240] }),
+            ask1: atTool, ask2: atTool, ask3: atTool, copy: snapRow(0), none: snapRow(1), put: [580, 250] }),
           found: { at: fileState(0), show: true, is: "" }, metrics: { open: "1" } },
       ],
     },
@@ -2557,6 +2568,13 @@ const cut = (lane, boxes) => {
   return pieces.map(([a, b], i) =>
     ({ ...lane, from: lane.from < lane.to ? a : b, to: lane.from < lane.to ? b : a, label: i === longest ? lane.label : "" }));
 };
+// How far a line's name stands from its line: half a pill and a little more, so a pill resting on the line clears it.
+const NAME_CLEAR = 15;
+// A line is the lower of a pair when another line over the same stretch runs close above it.
+const lowerOfPair = (lane, lanes) => lanes.some((other) => other !== lane && other.y !== undefined
+  && other.y < lane.y && lane.y - other.y < 50
+  && Math.min(Math.max(other.from, other.to), Math.max(lane.from, lane.to))
+    > Math.max(Math.min(other.from, other.to), Math.min(lane.from, lane.to)));
 const lanesOf = (scene) => {
   const [first, second] = scene.parts;
   const [left, right] = [first ? first.box[0] + first.box[2] : 0, second ? second.box[0] : 0];
@@ -2726,10 +2744,13 @@ export function flowMarkup(id, { layout = id === "sessions" ? "overview" : undef
           `<text class="flow-edge-label${still ? " is-still" : ""}" data-edge-label="${edge}"${of ? ` data-of="${of}"` : ""}
             x="${x}" y="${y}" text-anchor="middle">${escape(label)}</text>`).join("")}</svg>${packets}
       ${scene.wires ? lanes.filter((lane) => lane.label && lane.y !== undefined).map((lane) =>
-        // A line's name stands on the line, at its left end, where nothing that travels the line comes to rest, or
-        // where `nameAt` says, as past the outline of a process the line leaves.
-        `<span class="flow-wire-name"${lane.id ? ` data-wire="${lane.id}"` : ""}${lane.of ? ` data-of="${lane.of}"` : ""}
-          style="left:${lane.nameAt ?? Math.min(lane.from, lane.to) + 8}px;top:${lane.y - 6}px">${escape(lane.label)}</span>`).join("") : ""}
+        // A line's name stands at its left end, or where `nameAt` says, as past the outline of a process the line
+        // leaves. It stands clear of the line by more than half a pill, so a thing that rests on the line never
+        // covers it: above the line, or below it for the lower line of a pair, so a pair's names stand outside it.
+        `<span class="flow-wire-name${lowerOfPair(lane, lanes) ? " is-below" : ""}"${lane.id ? ` data-wire="${lane.id}"` : ""}${
+          lane.of ? ` data-of="${lane.of}"` : ""}
+          style="left:${lane.nameAt ?? Math.min(lane.from, lane.to) + 8}px;top:${
+            lane.y + (lowerOfPair(lane, lanes) ? NAME_CLEAR : -NAME_CLEAR)}px">${escape(lane.label)}</span>`).join("") : ""}
       ${scene.gates.map(({ id: gate, n, at: [x, y], of }) =>
         `<span class="flow-gate flow-n" data-gate="${gate}"${of ? ` data-of="${of}"` : ""} style="left:${x}px;top:${y}px">${
           n}</span>`).join("")}
@@ -2851,6 +2872,7 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
       el.querySelector('[data-tw="frame-next"]').disabled = position() === duration;
       const input = el.querySelector('input[type="range"]');
       input.value = timelinePosition(plan, position());
+      input.style.setProperty("--fill", `${input.value / input.max * 100}%`);
       input.setAttribute("aria-valuetext",
         `${stages[stage].name}: ${state.caption} ${position() + 1} of ${duration + 1}`);
     } else {
@@ -2859,6 +2881,8 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
     }
     const ended = timeline ? stage === last && frame === stages[last].frames - 1 : frame === stages[stage].frames - 1;
     el.querySelector('[data-tw="play"]').textContent = (timeline ? through : running) ? "Pause" : ended ? "Replay" : "Play";
+    el.dataset.playing = String(timeline ? through : running);
+    if (timeline) timecode(el, position(), duration);
   }
 
   function stop() { clearTimeout(timer); through = false; running = false; }
