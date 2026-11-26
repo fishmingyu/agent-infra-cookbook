@@ -717,3 +717,49 @@ def test_search_index_example_finds_each_answer_by_words_by_meaning_and_by_conte
     assert [[cell.strip('*') for cell in row[1:]] for row in table['rows']] == [
         [ordinal[rank] for rank in line.split()[-4:]] for line in lines[-6:-1]]
     assert table['footer'][1:] == [count.replace('/', ' of ') for count in lines[-1].split()[-4:]]
+
+
+def test_async_subagents_example_answers_while_children_read_and_sends_one_a_correction(capsys):
+    from importlib import import_module
+    import_module('examples.56_async_subagents').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'you: Total the July travel and meals receipts.',
+        "  spawn_agent('Total the July travel receipts.') -> agent-1 running",
+        "  spawn_agent('Total the July meals receipts.') -> agent-2 running",
+        'assistant: Two readers are on travel and meals. I will add them up when they report.',
+        '  (the assistant is idle; agent-1 running, agent-2 running)',
+        '  (agent-2 completed: Meals: 210.00 EUR in 2 receipts.)',
+        'you: The hotel invoice was corrected to 250.00 EUR.',
+        # The meals report joins the request after your message; the correction goes to the reader still reading.
+        '  report before the request: agent-2 completed: Meals: 210.00 EUR in 2 receipts.',
+        '  list_agents() -> agent-1 running, agent-2 completed',
+        "  send_agent('The hotel invoice was corrected to 250.00 EUR; use that.') -> agent-1 running, 1 queued",
+        'assistant: Meals come to 210.00 EUR. I passed the corrected invoice to the travel reader.',
+        '  (agent-1 completed: Travel: 870.00 EUR in 2 receipts, with the corrected hotel invoice.)',
+        'you: What is the July total?',
+        '  report before the request: agent-1 completed: Travel: 870.00 EUR in 2 receipts, with the corrected hotel'
+        ' invoice.',
+        'assistant: The July total is 1,080.00 EUR: travel 870.00 EUR and meals 210.00 EUR.',
+        # The correction joined the reader's history after its tool result, as a steering input.
+        "travel reader's history: system, user, assistant, tool, input, assistant",
+        'assistant requests: 5, wait_agent calls: 0']
+
+
+def test_always_on_example_wakes_on_a_tick_a_finished_child_and_a_receipt_that_waits_for_the_next_turn(capsys):
+    from importlib import import_module
+    import_module('examples.57_always_on').main()
+    assert capsys.readouterr().out.splitlines() == [
+        '08:00 asleep; the first tick is at 09:00',
+        '09:00 the tick is due',
+        '  turn 1, woken by schedule: A reader is on the overnight receipts.',
+        '  idle; the reader is running',
+        '09:20 the reader finishes',
+        '  09:21 a receipt arrives by webhook; it waits for the next turn',
+        '  turn 2, woken by child: Filed 3 receipts.',
+        '  turn 3, woken by receipts: Filed 1 receipt.',
+        '  idle; events waiting: 0',
+        '10:00 the tick is due',
+        '  turn 4, woken by schedule: Nothing new since the last check.',
+        'July report: travel 521.50 EUR, meals 38.50 EUR (4 receipts)',
+        # The child's wake carries no text of its own: its report reached the session through the inbox.
+        'wakes stored in the session: schedule at 09:00, receipts at 09:21, schedule at 10:00']
