@@ -710,3 +710,65 @@
   .ss-bar { padding: 0 4px; }
   .ss-bar > span { display: none; }
 }
+
+/* Evolve a Program: the model's diffs, the sandbox's two runs of each child and the harness's archive and held-out
+   check, on one axis of steps. A run in the sandbox is in the tools' colour, as Agent Swarm draws its clerks' reads;
+   a refused run is a failure's. A bar is one step wide, so the scene keeps its room and scrolls on a phone. */
+
+[data-lesson-diagram="evolve"] .diagram-schedule { --name-width: 132px; }
+[data-lesson-diagram="evolve"] .schedule-bar { padding-inline: 4px; }
+[data-lesson-diagram="evolve"] .schedule-bar:is([data-cell^="smoke-"], [data-cell^="search-"], [data-cell="held"]) {
+  --bar-fill: var(--fig-tool-pale);
+  --bar-active: var(--fig-tool-active);
+  --bar-ink: var(--fig-tool);
+}
+[data-lesson-diagram="evolve"] .schedule-bar[data-tone="bad"] { --bar-fill: var(--danger-pale); --bar-ink: var(--danger); }
+[data-lesson-diagram="evolve"] [data-cell="best"] { --bar-fill: var(--sunken); --bar-ink: var(--muted); }
+
+/* An Agent That Edits Itself: the archive as a tree, a column for each diff from the seed and a row for each line of
+   descent. Each version holds its place from the start, unseen until its frame. A line runs from a version's right
+   edge to its child's left; a refused version, and the line to it, take a failure's colour. */
+[data-lesson-diagram="self-edit"] .diagram-scene { min-width: 720px; }
+[data-lesson-diagram="self-edit"] .diagram-scene > .diagram-name { margin-bottom: 14px; }
+.diagram-tree {
+  display: grid;
+  grid-template-columns: repeat(var(--depths), minmax(0, 1fr));
+  grid-auto-rows: minmax(62px, auto);
+  align-items: center;
+  gap: 14px 44px;
+}
+.tree-version {
+  --pill-ink: var(--muted);
+  --pill-fill: transparent;
+  --pill-edge: var(--line-strong);
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.tree-version[data-tone="ok"] { --pill-ink: var(--ok); --pill-fill: var(--ok-pale); --pill-edge: transparent; }
+.tree-version[data-tone="bad"] {
+  --pill-ink: var(--danger);
+  --pill-fill: var(--surface);
+  --pill-edge: transparent;
+  border-color: var(--danger);
+  background: var(--danger-pale);
+}
+.tree-version[data-reveal][aria-hidden="true"] { visibility: hidden; }
+.tree-id { color: var(--ink); font: 600 var(--text-sm) / 1.3 var(--sans); }
+.tree-version .diagram-status { grid-column: 2; grid-row: 1; justify-self: end; }
+.tree-version .diagram-detail { grid-column: 1 / -1; font-size: var(--text-xs); }
+.diagram-paths [data-link].is-unseen { visibility: hidden; }
+.diagram-paths [data-link].is-refused:not(.is-current) { stroke: var(--danger); }
+/* Eleven one-step columns leave a bar no room in a phone's column, so this figure keeps its width there, its names over
+   its bars, and scrolls. */
+[data-lesson-diagram="evolve"] .diagram-scene:has(.diagram-schedule) { min-width: 820px; }
+@container (max-width: 560px) {
+  [data-lesson-diagram="evolve"] .diagram-scene:has(.diagram-schedule) { min-width: 700px; }
+}

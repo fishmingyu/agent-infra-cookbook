@@ -333,6 +333,8 @@ const ORDER = [
   "tracing",
   "optimize",
   "experience",
+  "evolve",
+  "self-edit",
 ];
 
 // Which part of the runtime each lesson is about. The home map hangs a lesson's numbered tab on its part, and a
@@ -348,7 +350,7 @@ export const PART_LESSONS = {
   mcp: ["mcp"],
   hooks: ["hooks"],
   memory: ["retrieval", "memory", "revisions", "indexes"],
-  sandbox: ["sandbox", "commands", "isolation"],
+  sandbox: ["sandbox", "commands", "isolation", "evolve", "self-edit"],
 };
 // What each stage of the course adds to the runtime and what it changes in a part already there, by the curriculum's
 // group ids in course order. Every part on the home map, the systems outside included, is added by exactly one

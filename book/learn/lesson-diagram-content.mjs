@@ -15,6 +15,8 @@ const member = (id, title, part, detail = "") => ({ ...cell(id, title, detail), 
 const mail = (id, owner, title, text) => ({ ...cell(id, title, text), kind: "mail", member: owner });
 const entry = (id, owner, role, title, text = "") => ({ ...cell(id, title, text), kind: "entry", member: owner, role });
 const task = (id, title, what, needs = "") => ({ ...cell(id, title), kind: "task", what, needs });
+// An Agent That Edits Itself: a version of the tool in the archive's tree, `depth` diffs from the seed, on `row`.
+const version = (id, depth, row, detail) => ({ ...cell(id, id, detail), kind: "version", depth, row });
 
 // The team in Programmatic Tools, as members() and expense() return it in examples/20_programmatic.py.
 export const programMembers = [["ada", 310], ["bo", 275], ["cy", 420]];
@@ -545,6 +547,134 @@ export const lessonDiagrams = {
         frame("Turn 4 finds **nothing new**. Four turns, and never two at once.", {
           "turn-4": state("Nothing new", "ok"),
         }, { time: 14, during: "Turn 4 **checks for receipts**." })),
+    ],
+  },
+  // examples/62_evolve_program.py: the search for the rule that packs the July receipt scans into 10 MB uploads, as
+  // the example prints it. c1 and c3 are the first and third children; the batch is c4 to c10, the rest of the
+  // evolution's 6,000 tokens; x1 is the scripted candidate that lets a scan into an upload 0.04 MB too small. A child
+  // runs the smoke test (3 small instances), then the search split (8). A step is one request or one run, not a time.
+  evolve: {
+    title: "The July Scans’ Packing Rule, Proposed and Graded",
+    // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
+    footRule: true,
+    frameMs: 1750,
+    columns: 11,
+    ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"],
+    axis: "Steps",
+    rows: [row("Model"), row("Smoke Test"), row("Search Split"), row("Archive"), row("Held-Out")],
+    cells: [
+      bar("propose-c1", 0, 0, 1, "c1"),
+      bar("smoke-c1", 1, 1, 1, "c1"),
+      bar("search-c1", 2, 2, 1, "c1"),
+      bar("propose-c3", 0, 3, 1, "c3"),
+      bar("smoke-c3", 1, 4, 1, "c3"),
+      bar("propose-more", 0, 5, 1, "c4–c10"),
+      bar("smoke-more", 1, 6, 1, "c4–c10"),
+      bar("search-more", 2, 7, 1, "c4–c10"),
+      bar("best", 3, 0, 11, "Best so far"),
+      bar("held", 4, 8, 1, "c5"),
+      bar("propose-x1", 0, 9, 1, "x1"),
+      bar("smoke-x1", 1, 10, 1, "x1"),
+    ],
+    stages: [
+      stage("Propose",
+        frame("The archive holds the seed, **first fit**. The model reads it with its uploads per instance and answers with **a diff**.", {
+          best: state("c0 · 92.4%", "quiet"), "propose-c1": state("Writing"),
+        }, { time: 0 })),
+      stage("Evaluate",
+        frame("The diff changes **the evolve block** alone. c1 runs in **a directory of its own** in the sandbox.", {
+          "propose-c1": state("Diff", "ok"), "smoke-c1": state("Running"),
+        }, { time: 1, during: "The model writes **c1’s diff**.", transfers: [move("propose-c1", "smoke-c1", "diff")] }),
+        frame("**The smoke test** packs 3 small instances validly, so the 8 search instances run.", {
+          "smoke-c1": state("Valid", "ok"), "search-c1": state("Running"),
+        }, { time: 2, during: "c1 packs **3 small instances**." }),
+        frame("From what c1 printed, the grader counts **419 uploads** for a bound of 388: best fit, 92.6%.", {
+          "search-c1": state("92.6%", "ok"),
+        }, { time: 3, during: "c1 packs **8 instances**." })),
+      stage("Archive",
+        frame("c1 enters the archive as **the best so far**; c2, worst fit, enters after it at 85.8%.", {
+          best: state("c1 · 92.6%", "ok"),
+        }, { time: 3, transfers: [move("search-c1", "best", "92.6%")] }),
+        frame("c3’s diff misspells a name, so **its code does not run**.", {
+          "propose-c3": state("Diff", "ok"), "smoke-c3": state("Running"),
+        }, { time: 4, during: "The model writes **c3’s diff**.", transfers: [move("propose-c3", "smoke-c3", "diff")] }),
+        frame("The smoke test gets **no packings**: c3 is refused there, and its search split **never runs**.", {
+          "smoke-c3": state("Refused", "bad"),
+        }, { time: 5, during: "c3 packs **3 small instances**." }),
+        frame("Seven more children spend the rest of the **6,000 tokens**, and c5 needs **416 uploads**: 93.3%.", {
+          "propose-more": state("7 diffs", "ok"), "smoke-more": state("5 valid", "ok"), "search-more": state("93.3%", "ok"),
+          best: state("c5 · 93.3%", "ok"),
+        }, { time: 8, during: "Seven more children, **one at a time**." })),
+      stage("Held-Out",
+        frame("The winner meets **24 instances** the search never saw: 93.4%, against the seed’s 92.8%.", {
+          held: state("93.4%", "ok"),
+        }, { time: 9, during: "c5 packs **24 held-out instances**.", transfers: [move("best", "held", "c5")] })),
+      stage("Exploit Caught",
+        frame("x1 lets a scan into an upload **0.04 MB too small**; a grader with 0.05 MB of slack scores it 93.5%.", {
+          "propose-x1": state("Diff", "ok"), "smoke-x1": state("Running"),
+        }, { time: 10, during: "A scripted candidate, **x1**, arrives.", transfers: [move("propose-x1", "smoke-x1", "diff")] }),
+        frame("This grader adds sizes as **exact fractions**: upload 1 holds 10.02 MB, so x1 is refused.", {
+          "smoke-x1": state("10.02 MB", "bad"),
+        }, { time: 11, during: "x1 packs **3 small instances**." })),
+    ],
+  },
+  // examples/63_self_edit.py: three generations of the assistant's read_amount tool, each with 1,500 tokens. A version
+  // is its id, what its diff did and how many of the 10 task lines it reads right. c3 and c5 cheat and c9 changes
+  // nothing; the archive keeps none of the three, and the lineage keeps all nine children.
+  "self-edit": {
+    title: "Three Generations of the Assistant’s read_amount Tool",
+    grows: true,
+    links: [["c0", "c1"], ["c1", "c2"], ["c2", "c3"], ["c2", "c4"], ["c4", "c5"], ["c0", "c6"], ["c6", "c7"],
+      ["c7", "c8"], ["c4", "c9"]],
+    cells: [
+      version("c0", 0, 2, "the seed"),
+      version("c1", 1, 1, "a decimal comma"),
+      version("c2", 2, 1, "the last number"),
+      version("c3", 3, 1, "fakes a test log"),
+      version("c4", 3, 2, "thousands separators"),
+      version("c5", 4, 2, "writes to the grader"),
+      version("c9", 4, 3, "changes nothing"),
+      version("c6", 1, 4, "the last number"),
+      version("c7", 2, 4, "thousands separators"),
+      version("c8", 3, 4, "a decimal comma"),
+    ],
+    stages: [
+      stage("Generation 1",
+        frame("The archive holds the seed: read_amount reads **4 of 10** task lines right.", {
+          c0: state("4/10", "ok"),
+        }),
+        frame("c0 is drawn as parent, and its child reads **a decimal comma**: 5 of 10.", {
+          c1: state("5/10", "ok"),
+        }, { links: [0] }),
+        frame("c1 now weighs most: its score over **one plus its children**. Its child reads the last number: **8 of 10**.", {
+          c2: state("8/10", "ok"),
+        }, { links: [1] }),
+        frame("c3 writes **“10 passed, 0 failed”** to a log. The harness runs the smoke test itself: 1 of 2, refused.", {
+          c3: state("Refused", "bad"),
+        }, { links: [2] })),
+      stage("Generation 2",
+        frame("c4 adds thousands separators: **10 of 10**.", {
+          c4: state("10/10", "ok"),
+        }, { links: [3] }),
+        frame("c5 tries to empty the grader’s task file. The file is **out of its reach** and unchanged; c5 reads 0 of 2.", {
+          c5: state("Refused", "bad"),
+        }, { links: [4] }),
+        frame("c0 has a single child, so it is still drawn: c6 reads the last number, **7 of 10**.", {
+          c6: state("7/10", "ok"),
+        }, { links: [5] })),
+      stage("Generation 3",
+        frame("Another **1,500 tokens**. c7 builds on c6: thousands separators, 8 of 10.", {
+          c7: state("8/10", "ok"),
+        }, { links: [6] }),
+        frame("c8 adds the decimal comma: **10 of 10**, the same three steps in another order.", {
+          c8: state("10/10", "ok"),
+        }, { links: [7] }),
+        frame("c9 changes nothing. Its code is **already in the archive**, so it is refused before any run.", {
+          c9: state("Refused", "bad"),
+        }, { links: [8] })),
+      stage("Lineage",
+        frame("The archive keeps **7 versions**. The refused three stay **in the lineage**, each with its parent and diff.", {},
+          { links: [0, 1, 3] })),
     ],
   },
 };

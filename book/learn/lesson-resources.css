@@ -131,3 +131,5 @@
   .resource-context .sf-bar-note { grid-area: note; }
   .resource-context .sf-legend { padding-left: 0; }
 }
+/* A paper a table names is a link, as in a lesson's text. */
+.resource-table a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; }

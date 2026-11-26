@@ -87,14 +87,17 @@ export function mountTimelineGuides(root) {
     const crowded = stages.some((stage, index) => index > 0 &&
       stages[index - 1].getBoundingClientRect().right + 4 > stage.getBoundingClientRect().left);
     track.classList.toggle("is-stacked", crowded);
-    const cut = crowded && stages.some((stage) => {
-      const name = stage.querySelector("strong");
-      // A word wider than its button widens the name with it, so the name is measured against the button too.
+    // A name is cut when it wraps, runs past its button, is wider than the button's room, or runs into the next
+    // name: a word wider than its button widens the name with it, and five stages on a phone leave a long word no room.
+    const names = stages.map((stage) => stage.querySelector("strong"));
+    const cut = crowded && (stages.some((stage, index) => {
+      const name = names[index];
       const style = getComputedStyle(stage);
       const room = stage.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
       return name.scrollHeight > name.clientHeight + 1 || name.scrollWidth > name.clientWidth + 1
         || name.offsetWidth > room + 1;
-    });
+    }) || names.some((name, index) => index > 0 && names[index - 1].getBoundingClientRect().right + 2 >
+      name.getBoundingClientRect().left));
     track.classList.toggle("is-numbered", cut);
     for (const stage of stages) {
       if (cut) stage.title = stage.querySelector("strong").textContent;

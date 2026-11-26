@@ -118,6 +118,12 @@ export function mountLessonDiagram(root, id) {
     }
     linkNodes.forEach((node, index) => {
       const active = links.includes(index);
+      // In a figure that grows, a line stands only once both its ends do, and one to a refused end is a failure's.
+      const [, to] = diagram.links[index];
+      if (diagram.grows) {
+        node.classList.toggle("is-unseen", cells[to].tone === "idle");
+        node.classList.toggle("is-refused", cells[to].tone === "bad");
+      }
       node.classList.toggle("is-current", active);
       node.setAttribute("marker-end", `url(#lesson-diagram-${id}-${active ? "active" : "rest"})`);
     });

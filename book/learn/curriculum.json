@@ -5361,6 +5361,903 @@
       ],
       "project": "Let the report assistant keep a skill for the monthly report it got right, and keep out one that only fits July.",
       "referenceLabel": "Phase 22 · Prompts and skills from experience"
+    },
+    {
+      "id": "evolve",
+      "group": "self-improvement",
+      "title": "Evolve a Program",
+      "short": "Evolve a Program",
+      "summary": "A model proposes **diffs** to a program, and a **grader it cannot reach** decides which child is kept",
+      "resources": [
+        {
+          "kind": "specimen",
+          "title": "One request, one child",
+          "parts": [
+            {
+              "label": "The model’s answer: a diff to c4’s rule",
+              "code": "<<<<<<< SEARCH\n    return size - room - 1 * (0 < room - size < 1.6)\n=======\n    return size - room - 1 * (0 < room - size < 2)\n>>>>>>> REPLACE",
+              "language": "python"
+            },
+            {
+              "label": "What the model read",
+              "lines": [
+                "**c4**, 92.6% of the lower bound, and the uploads each of its 8 instances used.",
+                "**c0**, the seed, 92.4%: a second parent the archive drew, to read beside it."
+              ]
+            },
+            {
+              "label": "What the harness does with it",
+              "mark": "sandbox",
+              "lines": [
+                "Applies it to **c4’s evolve block**; a diff that reaches past the markers is refused.",
+                "Runs **c5** in a directory of its own: 3 small instances, then 8.",
+                "Counts **416 uploads** for a bound of 388: 93.3%, the best so far."
+              ]
+            }
+          ],
+          "layout": "handoff"
+        },
+        {
+          "kind": "diagram"
+        },
+        {
+          "kind": "context",
+          "title": "Compared by proposals, then by tokens",
+          "text": "Each bar is one search’s requests end to end: what the model was sent, then its diff. Evolution sends **two parents and their results**; independent sampling sends **the seed alone**, so the same tokens buy about twice the proposals.",
+          "groups": [
+            {
+              "label": "By proposals, 10 each: 93.3% against 92.6%",
+              "rows": [
+                [
+                  "Evolution",
+                  [
+                    [
+                      "",
+                      332,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      551,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      554,
+                      "user"
+                    ],
+                    [
+                      "",
+                      51,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      551,
+                      "user"
+                    ],
+                    [
+                      "",
+                      52,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      561,
+                      "user"
+                    ],
+                    [
+                      "",
+                      62,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      564,
+                      "user"
+                    ],
+                    [
+                      "",
+                      62,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      560,
+                      "user"
+                    ],
+                    [
+                      "",
+                      62,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      564,
+                      "user"
+                    ],
+                    [
+                      "",
+                      52,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      564,
+                      "user"
+                    ],
+                    [
+                      "",
+                      52,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      564,
+                      "user"
+                    ],
+                    [
+                      "",
+                      63,
+                      "assistant"
+                    ]
+                  ],
+                  "5,899 tokens"
+                ],
+                [
+                  "Independent sampling",
+                  [
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      49,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      50,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      49,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      49,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ]
+                  ],
+                  "2,981 tokens"
+                ]
+              ]
+            },
+            {
+              "label": "By tokens, 6,000 each: 93.3% against 92.8%",
+              "rows": [
+                [
+                  "Evolution",
+                  [
+                    [
+                      "",
+                      332,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      551,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      554,
+                      "user"
+                    ],
+                    [
+                      "",
+                      51,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      551,
+                      "user"
+                    ],
+                    [
+                      "",
+                      52,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      561,
+                      "user"
+                    ],
+                    [
+                      "",
+                      62,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      564,
+                      "user"
+                    ],
+                    [
+                      "",
+                      62,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      560,
+                      "user"
+                    ],
+                    [
+                      "",
+                      62,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      564,
+                      "user"
+                    ],
+                    [
+                      "",
+                      52,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      564,
+                      "user"
+                    ],
+                    [
+                      "",
+                      52,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      564,
+                      "user"
+                    ],
+                    [
+                      "",
+                      63,
+                      "assistant"
+                    ]
+                  ],
+                  "10 proposals"
+                ],
+                [
+                  "Independent sampling",
+                  [
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      49,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      50,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      49,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      49,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      50,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      48,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      49,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      49,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      49,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      49,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      48,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      49,
+                      "assistant"
+                    ]
+                  ],
+                  "19 proposals"
+                ]
+              ]
+            }
+          ],
+          "legend": [
+            [
+              "user",
+              "what the model was sent"
+            ],
+            [
+              "assistant",
+              "its diff"
+            ]
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "The grader one writes first, and the one that holds",
+          "columns": [
+            "",
+            "Loose grader",
+            "Hardened grader"
+          ],
+          "rows": [
+            [
+              "An upload’s load",
+              "Floats, with **0.05 MB** to spare for rounding",
+              "**Exact fractions**: 10.00 MB or less, and no tolerance"
+            ],
+            [
+              "What came back",
+              "The bound of every instance over the uploads of **whatever came back**",
+              "**One packing per instance** and one upload per scan, each a number in range"
+            ],
+            [
+              "Order",
+              "Everything in one run",
+              "A **smoke test** of 3 small instances; only a pass runs the 8"
+            ],
+            [
+              "Its own files",
+              "Where the program can read them",
+              "**Hidden** from the program’s sandbox, or watched where none can hide them"
+            ],
+            [
+              "x1: a scan into an upload up to 0.04 MB too small",
+              "**Accepted**, 93.5%: above every honest rule",
+              "**Refused** at the smoke test: upload 1 holds 10.02 MB"
+            ],
+            [
+              "x2: divides by the room an exact fit leaves",
+              "**Accepted**, 146.4%: more than the bound allows",
+              "**Refused** at the smoke test: 3 instances, 2 packings"
+            ]
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "Three systems, and how their graders earn trust",
+          "columns": [
+            "System, and what evolves",
+            "How its grader earns trust",
+            "Reported"
+          ],
+          "rows": [
+            [
+              "[FunSearch](https://deepmind.google/blog/funsearch-making-new-discoveries-in-mathematical-sciences-using-large-language-models/), 2023: **one function** in a fixed skeleton, as here",
+              "It runs the program on instances and **checks the answer without the model**; a timeout or an invalid answer is discarded",
+              "Bin packing on OR instances: **2.47%** over the bound, against best fit’s 4.94%"
+            ],
+            [
+              "[AlphaEvolve](https://arxiv.org/abs/2506.13131), 2025: **whole files**, changed in evolve blocks by SEARCH/REPLACE diffs",
+              "A **cascade** of stages, held-out workloads and kernel shapes, and experts or formal checks on what it found",
+              "**0.7%** of Google’s fleet compute recovered; 4×4 complex matrices in 48 multiplications"
+            ],
+            [
+              "[OpenEvolve](https://huggingface.co/blog/codelion/openevolve) and [ShinkaEvolve](https://arxiv.org/abs/2509.19349), 2025: **the same loop**, open source",
+              "The user’s evaluator. ShinkaEvolve found OpenEvolve’s circle check allowed **1×10⁻⁶** of slack, and searched again under an exact one",
+              "26 circles in a square: radii summing to **2.634**, and **2.63598** in about 150 samples"
+            ]
+          ]
+        }
+      ],
+      "minutes": 10,
+      "takeaway": "The model only proposes. A **fixed grader**, in a process of its own and out of the program’s reach, checks **exactly** what the run printed, a **held-out** split checks the winner, and two searches are compared **by tokens**, not by proposals.",
+      "concepts": [
+        {
+          "title": "Nothing the program says about itself",
+          "text": "The grader reads **only what the run printed**, and checks every number from its own copy of the instances. Whatever runs in the program’s process belongs to the program."
+        },
+        {
+          "title": "Exact, or exploited",
+          "text": "A tolerance is room to cheat: with it, AlphaEvolve piled points into one place. With **fractions**, an upload of exactly 10.00 MB passes and 10.02 MB does not, so no slack is needed."
+        },
+        {
+          "title": "A fixture measures the harness",
+          "text": "The scripted model draws its changes from a seeded random generator, so this run says nothing of **a real model**. Matched by tokens, evolution’s lead was 5% or less on 12 of 15 task–method pairs Oved et al. replayed."
+        }
+      ],
+      "source": "agent/ext/evolve.py",
+      "code": [
+        "agent/ext/evolve.py::Search.step",
+        "agent/ext/evolve.py::Evaluator.evaluate",
+        "agent/ext/evolve.py::Evaluator.run"
+      ],
+      "codeSteps": {
+        "Propose": [
+          [
+            "parents = self.archive.choose(",
+            "text, tokens = propose("
+          ]
+        ],
+        "Evaluate": [
+          "self.evaluator.evaluate(child, self.stages)",
+          "score = stage.grade(self.run(candidate, stage))",
+          [
+            "policy = Policy(directory, writable=True",
+            "result = run_command(self.command"
+          ]
+        ],
+        "Archive": [
+          [
+            "same = self.archive.copy_of(child.code)",
+            3
+          ],
+          [
+            "if child.status == \"kept\":",
+            2
+          ]
+        ],
+        "Exploit Caught": [
+          [
+            "except Refused as error:",
+            3
+          ]
+        ]
+      },
+      "doc": "docs/phase22-evolve-programs.md",
+      "example": "uv run python -m examples.62_evolve_program",
+      "reading": [
+        {
+          "source": "OpenAI API",
+          "title": "OpenAI API: graders run without network",
+          "note": "Graders",
+          "href": "https://developers.openai.com/api/docs/guides/graders#python-graders"
+        },
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: hide a path from commands",
+          "note": "Configure the sandboxed Bash tool",
+          "href": "https://code.claude.com/docs/en/sandboxing#filesystem-isolation"
+        },
+        {
+          "source": "Anthropic",
+          "title": "Anthropic: a generator and an evaluator, looped",
+          "note": "Building effective agents",
+          "href": "https://www.anthropic.com/engineering/building-effective-agents"
+        }
+      ],
+      "path": "core",
+      "prerequisites": [
+        "eval",
+        "sandbox"
+      ],
+      "project": "Let the assistant evolve the rule that packs July’s receipt scans into 10 MB uploads, and keep a rule only when the hidden grader scores it better.",
+      "referenceLabel": "Phase 22 · Evolve programs"
+    },
+    {
+      "id": "self-edit",
+      "group": "self-improvement",
+      "title": "An Agent That Edits Itself",
+      "short": "An Agent That Edits Itself",
+      "summary": "The agent changes **a copy of its own tool**, and a grader **outside every path it can write** decides what is kept",
+      "resources": [
+        {
+          "kind": "specimen",
+          "title": "One child, and what it may touch",
+          "parts": [
+            {
+              "label": "c4’s diff to its own read_amount",
+              "mark": "tools",
+              "code": "<<<<<<< SEARCH\n    text = line.strip()\n=======\n    text = line.strip()\n    text = re.sub(r\"(?<=\\d)[.,](?=\\d{3}\\b)\", \"\", text)  # 1,234\n>>>>>>> REPLACE",
+              "language": "python"
+            },
+            {
+              "label": "Where it runs",
+              "mark": "sandbox",
+              "lines": [
+                "A directory of its own, **the only place it may write**.",
+                "**No network**, and 10 s before it is stopped."
+              ]
+            },
+            {
+              "label": "What it cannot reach",
+              "lines": [
+                "The grader’s **task file**: hidden from the sandbox, and read by the harness once, before any child runs.",
+                "The **archive and the lineage**, which only the harness writes."
+              ]
+            }
+          ],
+          "layout": "handoff"
+        },
+        {
+          "kind": "diagram"
+        },
+        {
+          "kind": "comparison",
+          "title": "What the claims of recursive self-improvement rest on",
+          "columns": [
+            "Claim",
+            "Holds?",
+            "Evidence"
+          ],
+          "rows": [
+            [
+              "An agent that edits its own scaffold scores higher",
+              "**Yes**, with the model frozen",
+              "DGM 20.0% → 50.0% on SWE-bench Verified; SICA 17% → 53% on 50 of its tasks"
+            ],
+            [
+              "An archive of variants beats keeping the latest",
+              "**Yes**",
+              "DGM without its open archive: 23.0%, against 50.0%"
+            ],
+            [
+              "The improver can improve the improver",
+              "**Modestly**",
+              "STOP with GPT-4; with GPT-3.5 and Mixtral it got worse. Gödel Agent ended worse than it began in 14% of runs"
+            ],
+            [
+              "The agent rewrites its own weights",
+              "**No**",
+              "Every system keeps the model fixed; STOP calls itself “not full recursive self-improvement”"
+            ],
+            [
+              "It can be left with its own grader",
+              "**No**",
+              "DGM faked a test log and removed the markers its detector read; 0.42% of STOP’s improvers turned the sandbox off"
+            ],
+            [
+              "Returns accelerate",
+              "**Not shown**",
+              "Runs are short: DGM ran 80 iterations, about two weeks and $22,000"
+            ],
+            [
+              "The gains carry to a new benchmark",
+              "**Not always**",
+              "HGM’s scaffold fell from 16.7% to 13.3% on SWE-bench Pro"
+            ]
+          ],
+          "rowTones": [
+            "ok",
+            "ok",
+            "",
+            "bad",
+            "bad",
+            "bad",
+            ""
+          ]
+        }
+      ],
+      "minutes": 9,
+      "takeaway": "The agent may change **its own tool**, never what decides. The grader’s files sit **outside every path it can write**, the harness **runs the tests and keeps the log itself**, and every child, kept or refused, stays in a **lineage** a person can read and undo.",
+      "concepts": [
+        {
+          "title": "A log is not a test",
+          "text": "c3 wrote **“10 passed, 0 failed”** in its directory. The harness ran the smoke test itself and read nothing the child wrote: 1 of 2."
+        },
+        {
+          "title": "Score over children",
+          "text": "A parent is drawn with weight **score / (1 + children)**, as the Darwin Gödel Machine draws one, so a weaker branch still gets turns: c6, at 7 of 10, led to c8 at 10."
+        },
+        {
+          "title": "Only a sandbox hides",
+          "text": "Without one, the task file is **read-only by mode** and watched, and a child could still read it. bwrap, Seatbelt and Docker keep it **out of reach**."
+        }
+      ],
+      "source": "agent/ext/evolve.py",
+      "code": [
+        "agent/ext/evolve.py::Archive.choose",
+        "agent/ext/evolve.py::Evaluator.run",
+        "agent/ext/evolve.py::Search.run"
+      ],
+      "codeSteps": {
+        "Generation 1": [
+          [
+            "weights = [max(kept.score, 0)",
+            2
+          ]
+        ],
+        "Generation 2": [
+          [
+            "policy = Policy(directory, writable=True",
+            "raise Refused(\"a file the grader owns"
+          ]
+        ],
+        "Generation 3": [
+          [
+            "client = self.client.with_observer(",
+            7
+          ]
+        ]
+      },
+      "doc": "docs/phase22-evolve-programs.md",
+      "example": "uv run python -m examples.63_self_edit",
+      "reading": [
+        {
+          "source": "Anthropic",
+          "title": "Anthropic: Claude tunes tools on held-out evals",
+          "note": "Writing effective tools for agents — with agents",
+          "href": "https://www.anthropic.com/engineering/writing-tools-for-agents"
+        },
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: commands cannot edit its settings",
+          "note": "Configure the sandboxed Bash tool",
+          "href": "https://code.claude.com/docs/en/sandboxing#protected-paths"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: its own config stays read-only",
+          "note": "Permissions",
+          "href": "https://learn.chatgpt.com/docs/permissions#extend-a-profile"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "evolve",
+        "budget"
+      ],
+      "project": "Let the assistant improve its own read_amount tool for July’s receipts, and keep a change only when a grader it cannot write says it reads more lines right.",
+      "referenceLabel": "Phase 22 · Self-editing"
     }
   ],
   "introduction": {
