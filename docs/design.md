@@ -229,6 +229,13 @@ tools through a request hook and `registry.with_tools()`, and the loop and
 runtime are unchanged. Its threads and Sessions do not survive a restart; the
 child journal and child tree are the durable path.
 
+An [always-on runner](phase22-always-on.md) wakes one agent the way a message
+wakes an idle teammate: a schedule tick, an event code puts on it, or a
+finished child through `Subagents(on_finish=...)` stores a `notice` with a
+`wake` record and resumes the agent on its session, one run at a time. The loop
+and runtime are unchanged; the runner owns its queue and clock, and the session
+owns everything that survives.
+
 ## Three views of one run
 
 The [decision-result journal](reference/decision-results.md) owns immutable
@@ -344,7 +351,8 @@ transaction, and neither replays a failed audit write automatically.
 | Evaluate an agent | A task file, `load_tasks()` and `run_eval()`, with `fixture=` for scripted trials | Name the source in the report; a fixture run tests the harness, not a model |
 | Use tools from MCP servers | `StdioServer`, `HttpServer` or `McpServers.from_file()`, then `tools()` and `resource_tools()` into the registry, and `update()` in a hook; `oauth=` for a server that needs a sign-in | Set timeouts per server; mark a server trusted only if its annotations may decide approval; `close()` when done |
 | Pass the conversation between roles | `Role` entries in `Handoffs(roles, start=...)`, connected as `Agent(tools=handoffs.tools(), extensions=[handoffs])` | One active role in extension state, changed only by its transfer tool and visible after the whole batch is stored; the role's section and tools replace the last one's over the same history; the first transfer of a batch counts; bound transfers per user request with `max_handoffs` |
-| Delegate to other agents | `Subagent` entries in `Subagents`, connected as `Agent(tools=[*tools, *subagents.tools()], inbox=subagents.finished)` | Give each child what it needs in its task; make shared tools safe to call from several threads; pass `approve` to ask about children's calls from the parent's thread; `close()` when done |
+| Delegate to other agents | `Subagent` entries in `Subagents`, connected as `Agent(tools=[*tools, *subagents.tools()], inbox=subagents.finished)` | Give each child what it needs in its task; make shared tools safe to call from several threads; pass `approve` to ask about children's calls from the parent's thread; a message to a running child goes through its loop's `inputs`, before its next request; `on_finish` tells code outside the loop that a child stopped; `close()` when done |
+| Keep an agent running with no one at the keyboard | [`AlwaysOn(agent, session, task, every=...)`](phase22-always-on.md), `put()` from webhooks, watchers or `Subagents(on_finish=...)`, and `serve()` or `wait()`/`step()` | One run at a time; an event during a run waits for the next and joins it with the others waiting; store each wake as a `notice` with its `wake` record, and the inbox, before `Agent.resume`; nothing to store runs nothing; nothing is kept on disk, so durability comes from the session |
 | Run one task over a list of items | [`Swarm(subagents)`](reference/agent-swarm.md), its `tools()` beside the subagent tools, with `inbox=subagents.finished` | Check the template and items before any child starts; share `max_running` with every other child; collect each child with `wait()` so no notice repeats it; return one bounded row per item, in item order; cancel the rest on a timeout or a cancelled run |
 | Run a lead with named teammates | `Team(board, [Subagent(...)])`, `team.tools()` in the lead's tools and `team.run(lead, prompt, session=...)` | Name members from the Board's workers; deliver mail through each member's inbox before a request and acknowledge it once its Session holds it; ask teammates' approvals from the lead's thread; `close()` when done; nothing survives a restart |
 | Overlap tools with inference | `AsyncTools(tools)`, its `tools()` in the parent registry and `finished` as `Agent.inbox` | Preserve original approval and guards before dispatch; consume task receipts and completion notices separately; filter completions, respect dependencies and close the pool; no native token interruption |

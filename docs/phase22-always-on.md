@@ -1,0 +1,226 @@
+# Phase 22: Always-on agents
+
+An agent that keeps one conversation open with no one at the keyboard: it
+sleeps until a schedule or an event wakes it, runs one turn, and sleeps again.
+
+## The question
+
+The July report assistant should check for receipts every hour and file each
+receipt as it arrives, with no one typing. A reader it started finishes while
+it sleeps, and a receipt arrives through a webhook while it is filing. What
+wakes it, what does a turn see, and what happens to the receipt that arrives in
+the middle of a turn?
+
+Every run so far started because someone called `agent.run()`. In the
+[subagents](phase5-subagents.md#keep-working-while-a-child-runs) chapter a
+finished child's report waits in the inbox until the parent's next request, and
+an idle parent makes none. [Agent teams](phase21-agent-teams.md) wake an idle
+teammate when mail reaches it. `AlwaysOn` does the same for one agent and any
+source: a clock, a webhook, a file watcher or a finished child.
+
+## Run it offline
+
+After the [setup](../README.md#quickstart):
+
+```bash
+uv run python -m examples.57_always_on
+```
+
+Scripted replies stand in for the models, and a clock the example moves stands
+in for the hours, so the output is the same on every run:
+
+```text
+08:00 asleep; the first tick is at 09:00
+09:00 the tick is due
+  turn 1, woken by schedule: A reader is on the overnight receipts.
+  idle; the reader is running
+09:20 the reader finishes
+  09:30 a receipt arrives by webhook; it waits for the next turn
+  turn 2, woken by child: Filed 3 receipts.
+  turn 3, woken by receipts: Filed 1 receipt.
+  idle; events waiting: 0
+10:00 the tick is due
+  turn 4, woken by schedule: Nothing new since the last check.
+July report: travel 521.50 EUR, meals 38.50 EUR (4 receipts)
+wakes stored in the session: schedule at 09:00, receipts at 09:30, schedule at 10:00
+```
+
+The 09:00 tick wakes the assistant, which starts a reader and sleeps. The
+reader's end wakes it at 09:20 with the reader's report. While it files those
+receipts, a receipt arrives: that event waits, and turn 3 starts as soon as
+turn 2 ends. The scripted models show the mechanism, not how well a live model
+keeps a report.
+
+## Set it up
+
+```python
+import threading
+from agent import Agent, JSONSession
+from agent.ext.always_on import AlwaysOn
+from agent.ext.subagents import Subagent, Subagents
+
+subagents = Subagents([Subagent("reader", "reads the receipts that came in", reader)])
+agent = Agent(tools=[*tools, *subagents.tools()], inbox=subagents.finished)
+runner = AlwaysOn(agent, JSONSession(), "Keep the July expense report up to date.", every=3600)
+subagents.on_finish = lambda record: runner.put("child")  # the report is in the inbox
+threading.Thread(target=runner.serve, daemon=True).start()
+
+def on_receipt(receipt):  # a webhook handler, in the web server's thread
+    runner.put("receipts", f"Receipt from {receipt['vendor']}: {receipt['amount']} EUR.")
+...
+runner.stop()
+```
+
+`AlwaysOn(agent, session, task)` takes:
+
+| Argument | Default | Meaning |
+| --- | --- | --- |
+| `task` | required | The request every turn answers, stored once as the session's first user message |
+| `every` | `None` | Seconds between schedule ticks, by `clock`; none without it |
+| `tick` | "It is time for the scheduled check." | What a tick tells the agent |
+| `inbox` | the agent's own | Read as each run starts, and by the loop before each request |
+| `clock` | `time.monotonic` | The schedule's time; a test passes one it moves by hand |
+| `on_run` | `None` | Called with each run's record, from the thread that ran it |
+| `max_events` | 20 | The most events one turn takes |
+| other options | | Join every run, such as `client`, `max_turns`, `approve` or `context`; the session and cancel event are set here |
+
+A `task` that is empty, an `every` that is not a positive number and a
+`max_events` under one are refused, since each would fail without a word.
+
+## How it works
+
+### Three triggers
+
+- **A schedule.** With `every`, a tick is due `every` seconds after the runner
+  is made, and every `every` seconds after that. A tick that comes due while a
+  run goes on waits for it to end. Ticks missed meanwhile are not stacked: one
+  tick wakes the agent, and the next is the first one still ahead.
+- **An event.** `put(source, text)` wakes the agent from any thread. `text` is
+  what the agent is told, cut from its middle to the bytes a tool result may
+  hold, since it comes from outside the process. An event with no text says
+  only that the inbox has news, as a finished child's does.
+- **Stop.** `stop()` starts no more runs and wakes `serve()` so it returns; the
+  run in progress finishes. `stop(cancel=True)` also sets that run's cancel
+  event, so it stops before its next request or tool call. `stop()` returns
+  the events no run will take.
+
+### One run at a time
+
+A run is one `agent.resume()` on the session, a turn of as many requests as the
+agent needs. Runs never overlap: an event that arrives during a run waits for
+the next one, and that run is due as soon as this one ends. Every event waiting
+when a run starts joins it, at most `max_events`, in the order they arrived,
+after a tick that is due. A busy agent therefore answers three receipts in one
+turn, not in three. The loop's own [steering](reference/interactive-inputs.md)
+works differently: a steering input joins the *next request* of the run in
+progress. An event here is not someone changing the agent's direction; it is
+news, and it gets a turn of its own.
+
+### What a wake stores
+
+As a run starts, the runner stores, in one batch:
+
+1. the `task`, as a user message, if the session holds no request yet;
+2. a `notice` for each event with text, `[Wake] receipts: Receipt from ...`,
+   carrying a `wake` record of the run it woke, its source and when it arrived,
+   which code reads instead of the text;
+3. what the inbox returns, such as a finished child's `[Subagent finished]`
+   notice.
+
+Then it resumes the agent. A notice is not a request, so the whole life of the
+agent is one turn of the task, and [compaction](phase4-context.md#compact-a-long-conversation) repeats the
+task after a summary as it does for any long turn. A wake with nothing to store
+runs nothing and is recorded as `skipped`: a child that finished while the
+agent was running had its report read by that run's inbox, and its event, which
+waited, finds nothing left to tell. That is LangChain's rule for async
+subagents: a busy orchestrator checks its tasks before each model call, and a
+finished task wakes an idle one with a new run
+([Agents Are Going Async](https://www.langchain.com/blog/agents-are-going-async)).
+
+### Each run's record
+
+`runs` holds one record per wake, in order: `run`, `woke` (each event's
+`source`, `text` and `at`), `status` (`completed`, `failed`, `cancelled` or
+`skipped`), `answer`, `error`, `result` (the run's `AgentResult`, or the `Run`
+of an error that stopped it), `started` and `ended`. A failed run does not stop
+the runner: its record keeps the error, and the next wake resumes the session,
+which still holds what that run stored. A run that raises `KeyboardInterrupt`
+propagates.
+
+### Serve, or a loop of your own
+
+`serve()` is `while wait(): step()`, for a thread of its own. `wait(timeout)`
+sleeps until a run is due or `stop()` is called and returns whether one is;
+`step()` runs one turn if one is due and returns its record, or `None`. A host
+with a loop of its own, such as a web server's, calls them itself. The schedule
+follows `clock`, but `wait()` sleeps in real time, so a test or an example
+that moves its own clock calls `step()` after moving it, as example 57 does.
+`status` is `running`, `idle` or `stopped`, and `pending()` lists the events
+waiting.
+
+## Always-on and durable execution
+
+`AlwaysOn` keeps nothing on disk. Its queue, its next tick and its records live
+in the process. What it runs is a normal session run, so it combines with
+[durable execution](phase8-durable.md) through the session:
+
+- Give it a `DurableSession` and every turn's tool calls are journaled before
+  they run, as phase 8 describes. A wake's notices are a complete batch, stored
+  before the turn's first request.
+- After a crash, the session may hold an unfinished tool batch. A runner made
+  on such a session refuses it: a wake stored now would stand in front of the
+  batch. Finish it first with `agent.resume(session)`, which repeats only
+  replay-safe calls and reports the rest as `Interrupted`, then make a new
+  runner on the same session. Its first turn sees the whole history, so the
+  task is not stored twice.
+- An event put but not yet stored is lost with the process. A source that must
+  not lose one keeps it until the run that stored it has its record in
+  `on_run`, or admits it to a journal of its own first, as the
+  [input journal](reference/interactive-inputs.md) admits user input.
+- A schedule that must outlive the process is a durable task's deadline:
+  `Continue(until=...)` stores it and `next_wake()` reads it after a restart
+  (see [task phases](reference/task-phases.md)), and the host puts an event on
+  the runner when it passes. The runner is the clock in the process; the
+  journal is what remembers.
+
+## Without a person at the keyboard elsewhere
+
+These pages were read on 2026-11-26:
+
+- Claude Code's [`/loop` and session tasks](https://code.claude.com/docs/en/scheduled-tasks)
+  fire "between your turns": a prompt due while Claude is busy waits until the
+  current turn ends, and a task missed during a long request fires once, not
+  once per missed interval. Its [cloud scheduled tasks](https://code.claude.com/docs/en/routines)
+  run on a schedule, an API call or a GitHub event, and each run is a new
+  session.
+- Codex's [scheduled tasks](https://learn.chatgpt.com/docs/automations?surface=app)
+  either return to the same chat with its context or start a new chat each
+  run, can be started by Gmail, Slack or GitHub events, and "may combine"
+  several events that arrive close together into one run.
+- LangSmith Agent Server [cron jobs](https://docs.langchain.com/langsmith/cron-jobs)
+  run on one thread or start a new thread each time. A run sent to a thread
+  that is busy follows its [double texting](https://docs.langchain.com/langsmith/double-texting)
+  strategy: `enqueue` by default, or `reject`, `interrupt` or `rollback`.
+- OpenCode [in GitHub Actions](https://opencode.ai/docs/github/) runs on a
+  comment, an issue, a pull request or a cron schedule; a scheduled run needs a
+  prompt, since no comment gives one.
+
+`AlwaysOn` keeps one session, as a task attached to a chat or a cron on one
+thread does, and treats a run that comes due during another as `enqueue` does,
+joining the events that waited into one turn.
+
+## Boundaries
+
+- One process, one runner per session. Two runners on one session would store
+  wakes in each other's runs.
+- A run in progress cannot be stopped mid-request: `stop(cancel=True)` stops it
+  at its next request or tool call, as any cancel does.
+- No person answers approvals. Pass `approve=` to decide calls that need it;
+  without it they are rejected, as in an evaluation.
+- The runner reads the inbox only as a run starts and lets the loop read it
+  during the run. It does not watch anything itself: a file watcher, a webhook
+  or a child's `on_finish` must call `put()`.
+
+Read [always_on.py](../agent/ext/always_on.py) for the implementation,
+[57_always_on.py](../examples/57_always_on.py) for the example and
+[test_always_on.py](../tests/test_always_on.py) for the contract.
