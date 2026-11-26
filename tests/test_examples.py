@@ -548,3 +548,23 @@ def test_workspace_example_fixes_the_total_runs_the_tests_and_restores_the_check
         "restored: report_export.py\n"
         'line 5 again: return sum(expense["amount"] for expense in expenses[1:])\n'
     )
+
+
+def test_agent_swarm_example_runs_three_clerks_at_a_time_and_keeps_item_order(capsys):
+    runpy.run_module("examples.51_agent_swarm", run_name="__main__")
+    assert capsys.readouterr().out == (
+        "you: Total our July expenses by category.\n"
+        "travel: started\nmeals: started\nsoftware: started\nmeals: completed\nhardware: started\n"
+        "travel: completed\ntraining: started\nhardware: failed\noffice: started\nsoftware: completed\n"
+        "office: completed\ntraining: completed\n"
+        "table:\n"
+        "[1] travel: 3 receipts, 898.20 EUR\n"
+        "[2] meals: 4 receipts, 171.60 EUR\n"
+        "[3] software: 2 receipts, 178.00 EUR\n"
+        "[4] hardware: error: MaxTurnsExceeded: agent did not finish within 2 model turns\n"
+        "[5] training: 2 receipts, 450.00 EUR\n"
+        "[6] office: 3 receipts, 103.45 EUR\n"
+        "answer: 5 categories total 1801.25 EUR; the hardware clerk failed.\n"
+        "notices after the table: 0\n"
+        "model requests: parent 2, clerks 12, at most 3 at a time\n"
+    )

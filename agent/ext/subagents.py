@@ -204,6 +204,10 @@ class Subagents:
         with self._lock:
             return [child.id for child in self._children.values() if not child.reported]
 
+    def specs(self) -> list[Subagent]:
+        """The subagents the parent may start, in the order they were given."""
+        return list(self._specs.values())
+
     def cancel_all(self, wait: float | None = 1) -> list[str]:
         """Cancel every running child and wait up to `wait` seconds for each, or until it stops when
         None; return their ids.
