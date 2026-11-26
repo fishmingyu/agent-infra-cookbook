@@ -97,7 +97,7 @@ the [learning path and reference map](docs/learning-path.md): nine stages,
 
 | Phase | What you build | Example |
 | --- | --- | --- |
-| [1. Talk to the model](docs/phase1-model.md) | HTTP requests, response parsing and streaming | `01_chat`, `02_stream` |
+| [1. Talk to the model](docs/phase1-model.md) | HTTP requests, response parsing, streaming and retries | `01_chat`, `02_stream`, `54_retries` |
 | [2. Tools](docs/phase2-tools.md) | Function schemas and tool execution | `03_tools` |
 | [3. Agent loop](docs/phase3-agent-loop.md) | Tool feedback, stop conditions and streaming | `04_agent_loop`, `05_web_tools`, `47_system_prompt` |
 | [4. Context](docs/phase4-context.md) | Keep sessions, fork histories, adopt source-bound handoffs and resume saved summary decisions | `06_session`, `37_branches`, `42_context_recovery` |
@@ -105,7 +105,7 @@ the [learning path and reference map](docs/learning-path.md): nine stages,
 | [5. Evaluation](docs/phase5-evaluation.md) | Versioned tasks, repeated trials, pass rates and usage | `09_eval` |
 | [5. Subagents](docs/phase5-subagents.md) | Background delegation; persistent child/input identity, activation outcomes and parent delivery | `10_subagents`, `32_durable_children` |
 | [5. MCP client](docs/phase5-mcp.md) | MCP connections, lifecycle and on-demand tool-schema loading | `11_mcp`, `25_mcp_discovery` |
-| [6. Context engineering](docs/phase6-context-engineering.md) | Route before assembly, compact before final checks, and restore typed extension state; hooks, output and memory | `12_context`, `13_output`, `14_memory`, `48_request_pipeline` |
+| [6. Context engineering](docs/phase6-context-engineering.md) | Route before assembly, compact before final checks, and restore typed extension state; hooks, output and memory | `12_context`, `13_output`, `14_memory`, `48_request_pipeline`, `55_prompt_cache` |
 | [7. Asynchronous tools](docs/phase7-async-tools.md) | Background execution, first-completion waiting and request-boundary result delivery | `15_async_tools` |
 | [8. Durable execution](docs/phase8-durable.md) | Journal tools, retain owned descendants, preserve model/context decisions, wait for tasks and publish source-bound summaries | `16_durable`, `31_task_phases`, `38_interactive_inputs`, `39_child_tree`, `41_model_steps`, `43_phase_scheduler`, `44_compaction_jobs`, `45_automatic_summaries`, `46_dependency_waits` |
 | [9. Skills & discovery](docs/phase9-skills.md) | Discover relevant context on demand, then intersect it with current authority. | `17_skills` |
@@ -140,6 +140,8 @@ server, preserving usage when cancellation or validation withholds a decision.
 `51_agent_swarm` is always offline and runs six scripted clerks, three at a time, in threads.
 `52_handoffs` is always offline and passes one session between three scripted roles.
 `53_agent_team` is always offline and runs a lead and two teammates in threads over a temporary Board.
+`54_retries` is always offline and sends its requests to a local HTTP server that answers a 429, a 503 and a 400.
+`55_prompt_cache` is always offline; its scripted provider reports what a prefix cache would read in each request.
 
 ## How the code is organized
 

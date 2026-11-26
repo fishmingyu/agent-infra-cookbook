@@ -152,8 +152,11 @@ tool definitions before it are cached, in every request. After a compaction the
 cache covers the tools and the system prompt, and the summary and the turn it
 keeps are read again once. The summary request itself comes mostly from the
 cache: with `summarize_with_prefix=True` the runtime builds it with
-[`prefix_summary_request`](../agent/context/compaction.py), which resends the
-last request as it went out and puts the instruction after it.
+[`prefix_summary_request`](../agent/context/compaction.py): it resends the
+last request as it went out, up to the first message the summary keeps, adds what
+was stored since, and puts the instruction after it. That is why the summary
+request (1,788 tokens) is shorter than the request before it (2,112): it stops
+where the kept turn begins.
 
 Put what changes at the end. [Claude Code](https://code.claude.com/docs/en/prompt-caching#how-the-cache-is-organized)
 keeps its stable layers first and sends what changed as text in the next

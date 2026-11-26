@@ -459,7 +459,7 @@ Each lesson then exposes the relevant mechanism:
 - Agent loop: a sequence diagram with one band per request, activation bars,
   dotted replies and a whole-batch commit before each re-ask.
 - Streaming: incremental display versus complete-response execution release.
-- Retries: one request on a time axis, the Loop waiting, the Model Client sleeping and the Model API answering;
+- Retries: two requests on a time axis, the Loop waiting, the Model Client sleeping and the Model API answering;
   a 429 waits what its retry-after says, a 503 backs off, and a 400 reaches the loop after one attempt.
 - Sessions: a stored conversation that a new process reads back and sends before
   the new message; the app's process is drawn around the parts that run, and the
@@ -557,7 +557,7 @@ event explains its consequence. Each lesson offers the detailed event film and i
 
 | Lesson | What stays on the page | What playback adds |
 | --- | --- | --- |
-| 06 · Retries | A 429 and what the client makes of it; what is sent again and what is not | One request through a 429, a 503 and a 400 on a time axis: the client waits as told, backs off, and passes the 400 to the loop. |
+| 06 · Retries | A 429 and what the client makes of it; what is sent again and what is not | A request through a 429 and a 503 to its reply, then a second request's 400, on a time axis: the client waits as told, backs off, and passes the 400 to the loop. |
 | 10 · Prompt caching | Three conversations' requests on one scale, the part read from the cache outlined; a system prompt with and without a clock; what a change costs | The optional Run trace plays the requests as the cache reads them, with the time or a compaction as its setting. |
 | 20 · Programmatic tools | One call at a time beside one program: three members' amounts and each side's request count | The data follows each approach into Context, on the page. |
 | 21 · Async tools | Inputs for the announcement and when different callers can use a result | A clock shows a finished read waiting while the model is already generating. |

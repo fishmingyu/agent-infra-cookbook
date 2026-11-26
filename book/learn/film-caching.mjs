@@ -104,12 +104,12 @@ function cachingFilm({ change = "history" } = {}) {
 
   if (change === "history") {
     f.phase("Compact", "The summary request repeats the request it replaces, so the cache covers all but the instruction.");
-    // The prefix form resends request 3 up to the turn the marker keeps, then the instruction.
+    // The prefix form resends request 4, the run's last, up to the turn the marker keeps, then the instruction.
     request.splice(6, request.length - 6, f.segment("you", "instruction", SIZE.instruction));
     last = SUMMARY;
     mark(SUMMARY[1]);
     f.event("runtime", `summary request · ${n(SUMMARY[0])} tokens · ${n(SUMMARY[1])} cached`,
-      "Request 3 as it went out, up to the turn it keeps, then the instruction: only the instruction is new.", { line: 6 });
+      "Request 4 as it went out, up to the turn it keeps, then the instruction: only the instruction is new.", { line: 6 });
     f.event("model", "summary: travel 1,416.40 EUR over 9 receipts", "The summary keeps the travel total. The receipts are left out.");
     request.splice(2, request.length - 2, f.segment("session", "summary", SIZE.summary),
       f.segment("you", "question", SIZE.meals), f.segment("model", "call", SIZE.mealsCall),

@@ -127,11 +127,14 @@ The build also reads each question's `code`, a list of `file::Name` or
 `file::Class.method` references, and writes the source of each, with its first
 line's number, into the built `curriculum.json` as `snippets`; a name the file
 does not define stops the build. A question's `codeSteps` maps a stage of its
-figure, by name, to anchors: a piece of text one line of the snippets holds, or
-a pair of them that marks the lines from the first to the second. `code_steps`
-writes them as `steps`, line ranges numbered as in the files, and an anchor that
-no line or more than one line holds stops the build, so a change to the code
-cannot move a mark onto the wrong line. A stage the code does not run has no
+figure, by name, to anchors: a piece of text one line of the snippets holds, a
+pair of them that marks the lines from the first to the second, or a piece of
+text and a count that marks that many lines from it. `code_steps` writes them as
+`steps`, each range `[snippet, first, last]` inside one snippet and numbered as
+in its file, so two snippets whose numbers overlap never share a mark. An anchor
+that no line or more than one line holds, one under 11 characters, a pair split
+between snippets or out of order, and a count past its snippet stop the build: a
+change to the code fails it rather than leave a mark where it was not meant. A stage the code does not run has no
 entry; `tests/book_code_card.test.mjs` checks that every stage named is one the
 figure plays. The Agent Loop lesson has none, since its film's task changes what
 each of its requests runs. It adds `exampleAbout`, the first paragraph of
