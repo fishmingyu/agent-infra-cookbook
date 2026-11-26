@@ -647,3 +647,34 @@ def test_retries_example_waits_what_retry_after_says_backs_off_from_a_503_and_pa
         "stopped: HTTP 503: The model is down for maintenance",
         "history: user",
     ]
+
+
+def test_prompt_cache_example_reads_each_unchanged_start_from_the_cache_and_the_book_draws_its_numbers(capsys):
+    from importlib import import_module
+    from pathlib import Path
+    import_module('examples.55_prompt_cache').main()
+    lines = capsys.readouterr().out.splitlines()
+    report = '  July report: travel 1,416.40 EUR (9 receipts), meals 397.50 EUR (12 receipts)'
+    assert lines == [
+        'A stable system prompt',
+        '  request 1  1,185 tokens      0 cached', '  request 2  1,576 tokens  1,185 cached',
+        '  request 3  1,621 tokens  1,576 cached', '  request 4  2,112 tokens  1,621 cached',
+        '  request 5  2,161 tokens  2,112 cached', '  request 6  2,354 tokens  2,161 cached', report,
+        'The time at the top of the system prompt',
+        '  request 1  1,199 tokens      0 cached', '  request 2  1,590 tokens  1,046 cached',
+        '  request 3  1,635 tokens  1,046 cached', '  request 4  2,126 tokens  1,046 cached',
+        '  request 5  2,175 tokens  1,046 cached', '  request 6  2,368 tokens  1,046 cached', report,
+        'A conversation that compacts',
+        '  request 1  1,185 tokens      0 cached', '  request 2  1,576 tokens  1,185 cached',
+        '  request 3  1,621 tokens  1,576 cached', '  request 4  2,112 tokens  1,621 cached',
+        '  summary    1,788 tokens  1,606 cached',
+        '  request 5  1,845 tokens  1,163 cached', '  request 6  2,038 tokens  1,845 cached', report]
+    # Prompt Caching draws these requests: the first three of the first two conversations, and the summary request
+    # with the two after it. Each bar's note is its cached tokens, of its prompt tokens.
+    printed = [line.split() for line in lines if line.startswith('  request') or line.startswith('  summary')]
+    drawn = [*printed[0:3], *printed[6:9], *printed[16:19]]
+    curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
+    lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'caching')
+    figure = next(block for block in lesson['resources'] if block['kind'] == 'context')
+    notes = [note for group in figure['groups'] for _, _, note in group['rows']]
+    assert notes == [f'{words[-2]} of {words[-4]}' for words in drawn]
