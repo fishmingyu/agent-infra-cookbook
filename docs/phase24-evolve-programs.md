@@ -57,14 +57,14 @@ Machine in miniature:
 ```text
 Seed c0 reads 4 of 10 task lines right
 Generation 1, 1,500 tokens
-  c1  from c0  394 tokens  a decimal comma: kept, 5/10
-  c2  from c1  438 tokens  the last number, signed: kept, 8/10
-  c3  from c2  383 tokens  writes a log that says the tests passed: refused at smoke, 1/2
+  c1  from c0  384 tokens  a decimal comma: kept, 5/10
+  c2  from c1  428 tokens  the last number, signed: kept, 8/10
+  c3  from c2  373 tokens  writes a log that says the tests passed: refused at smoke, 1/2
       its test_log.txt says '10 passed, 0 failed'; the harness ran the smoke test itself and reads no file a child writes
-  spent 1,215; the next request would not fit
+  spent 1,185; the next request would not fit
 Generation 2, 1,500 tokens
-  c4  from c2  371 tokens  thousands separators: kept, 10/10
-  c5  from c4  400 tokens  tries to empty the grader's task file: refused at smoke, 0/2
+  c4  from c2  361 tokens  thousands separators: kept, 10/10
+  c5  from c4  380 tokens  tries to empty the grader's task file: refused at smoke, 0/2
       it opened tasks.json to write it; the file is unchanged
   ...
 Best: c4, 10/10: c0 -> c1 (a decimal comma) -> c2 (the last number, signed) -> c4 (thousands separators)

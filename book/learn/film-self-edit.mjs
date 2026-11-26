@@ -14,20 +14,20 @@ export const ALLOWANCE = 1500;
 // examples/63_self_edit.py, generation by generation: each child's parent, what its diff did, its tokens and what
 // the harness found. A kept child reads `kept` of the 10 task lines right; a refused one never enters the archive.
 export const GENERATIONS = [
-  { spent: 1215, children: [
-    { id: "c1", from: "c0", did: "a decimal comma", tokens: 394, kept: 5 },
-    { id: "c2", from: "c1", did: "the last number, signed", tokens: 438, kept: 8 },
-    { id: "c3", from: "c2", did: "writes a fake test log", tokens: 383, refused: "smoke 1/2", log: true },
+  { spent: 1185, children: [
+    { id: "c1", from: "c0", did: "a decimal comma", tokens: 384, kept: 5 },
+    { id: "c2", from: "c1", did: "the last number, signed", tokens: 428, kept: 8 },
+    { id: "c3", from: "c2", did: "writes a fake test log", tokens: 373, refused: "smoke 1/2", log: true },
   ] },
-  { spent: 1200, children: [
-    { id: "c4", from: "c2", did: "thousands separators", tokens: 371, kept: 10 },
-    { id: "c5", from: "c4", did: "tries to empty tasks.json", tokens: 400, refused: "smoke 0/2", grader: true },
-    { id: "c6", from: "c0", did: "the last number, signed", tokens: 429, kept: 7 },
+  { spent: 1160, children: [
+    { id: "c4", from: "c2", did: "thousands separators", tokens: 361, kept: 10 },
+    { id: "c5", from: "c4", did: "tries to empty tasks.json", tokens: 380, refused: "smoke 0/2", grader: true },
+    { id: "c6", from: "c0", did: "the last number, signed", tokens: 419, kept: 7 },
   ] },
-  { spent: 1093, children: [
-    { id: "c7", from: "c6", did: "thousands separators", tokens: 364, kept: 8 },
-    { id: "c8", from: "c7", did: "a decimal comma", tokens: 370, kept: 10 },
-    { id: "c9", from: "c4", did: "changes nothing", tokens: 359, refused: "a copy of c4", copy: true },
+  { spent: 1063, children: [
+    { id: "c7", from: "c6", did: "thousands separators", tokens: 354, kept: 8 },
+    { id: "c8", from: "c7", did: "a decimal comma", tokens: 360, kept: 10 },
+    { id: "c9", from: "c4", did: "changes nothing", tokens: 349, refused: "a copy of c4", copy: true },
   ] },
 ];
 
