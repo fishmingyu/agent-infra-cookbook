@@ -119,7 +119,7 @@ learning order preserves saved completions and direct links.
 
 ## Runtime the course does not teach
 
-The lessons cover one agent, the runs it starts and the checks around them. Four areas of `agent/ext/` go
+The lessons cover one agent, the runs it starts and the checks around them. Five areas of `agent/ext/` go
 further. Each has its docs and offline examples, and no lesson; read them after the stages they build on.
 
 | Area | Modules | Read | Builds on |
@@ -128,3 +128,4 @@ further. Each has its docs and offline examples, and no lesson; read them after 
 | Recovery records | `responses`, `model_steps`, `model_control`, `inputs`, `compaction_jobs`, `background` | [Response records](reference/response-records.md), [model steps](reference/model-steps.md), [interactive inputs](reference/interactive-inputs.md), [compaction jobs](reference/compaction-jobs.md), [automatic summaries](reference/automatic-durable-summaries.md), [context recovery](reference/context-recovery.md) | Durable Execution |
 | Native decisions | `decisions`, `decision_journal` | [Phase 17 · Decisions](phase17-decisions.md), [decisions](reference/decisions.md), [decision results](reference/decision-results.md) | Structured Output, Shared Budget |
 | Request evidence | `requests` | [Request evidence](reference/request-evidence.md), [request pipeline](reference/request-pipeline.md) | Tracing |
+| Agent teams | `team` | [Phase 21 · Agent teams](phase21-agent-teams.md), [agent team](reference/agent-team.md) | Subagents, Coordination |

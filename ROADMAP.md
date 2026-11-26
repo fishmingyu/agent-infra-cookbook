@@ -123,6 +123,13 @@ Each phase doc's Boundaries section says what it leaves out.
 - [x] [Workspace checkpoints](docs/reference/workspace.md#checkpoints): a copy of each file before its first change, kept outside the workspace, and restore
 - [ ] Saving what commands change, and checkpoints shared by several processes
 
+## [Phase 21: Agent teams](docs/phase21-agent-teams.md)
+
+- [x] A lead and named teammates over one Board: teammate Sessions kept between runs, host-bound senders and a flat team
+- [x] Mail delivered as notices before a member's next request, or as the input of an idle member's next run, and acknowledged once its Session holds it
+- [x] Idle notices with each run's answer, `max_teammates` and `max_running`, approvals from the lead's thread, shutdown after the current run
+- [ ] Teams that survive a restart, interrupting a running teammate, and evaluating a team against one agent with the same budget
+
 ## Frontier harness and swarm work
 
 The [evidence-based gap matrix](docs/frontier-harnesses.md) compares pinned Pi,
