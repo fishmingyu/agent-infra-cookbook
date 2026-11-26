@@ -90,6 +90,40 @@ test("parallel work still waits for the last input and background results wait f
   assert.equal(finalFrame("async").page.status, "Delivered");
 });
 
+test("a parent that does not wait answers you while its child reads, and the report joins its next request", () => {
+  const diagram = lessonDiagrams.subagents;
+  const frames = diagram.stages.flatMap(stage => stage.frames);
+  const first = frames.indexOf(diagram.stages.at(-1).frames[0]);
+  const states = frames.map((_, index) => lessonDiagramState("subagents", index)).slice(first);
+  const cell = id => diagram.cells.find(item => item.id === id);
+  const end = id => cell(id).column + cell(id).span;
+  assert.equal(diagram.stages.at(-1).name, "Keep Talking");
+  // The three stages before it keep their parent, which waits for both results.
+  assert.deepEqual(diagram.stages.map(stage => stage.name), ["Serial Reads", "Parallel Reads", "Comparison", "Keep Talking"]);
+  // The parent answers you while the child still reads: its bars overlap the read, and it never shows as waiting.
+  assert.ok(cell("talk-answer").column < end("talk-b") && end("talk-answer") <= end("talk-b"));
+  const answering = states.find(state => state.cells["talk-answer"].status === "Answering");
+  assert.equal(answering.cells["talk-b"].status, "Reading");
+  // The report waits on its line from the child's end to the parent's next request, which takes it.
+  assert.ok(cell("talk-report").waiting);
+  assert.equal(cell("talk-report").column, end("talk-b"));
+  assert.equal(end("talk-report"), cell("talk-next").column);
+  const delivered = states.findIndex(state => state.cells["talk-report"].status === "Delivered");
+  assert.deepEqual(states[delivered].transfers.map(({ from, to }) => [from, to]), [["talk-report", "talk-next"]]);
+  assert.equal(states[delivered].time, cell("talk-next").column);
+  for (const state of states.slice(0, delivered)) assert.equal(state.cells["talk-next"].tone, "idle");
+  // The runtime's loop reads the inbox before every request, and spawn_agent returns before the child has done anything.
+  const loop = readFileSync(new URL("../agent/loop.py", import.meta.url), "utf8");
+  const turn = loop.slice(loop.indexOf("for turn in range(1, self.max_turns + 1):"));
+  assert.ok(turn.indexOf("self._commit(run, self.inbox())") < turn.indexOf("response = yield from self._respond(run, request)"));
+  const subagents = readFileSync(new URL("../agent/ext/subagents.py", import.meta.url), "utf8");
+  const spawn = subagents.slice(subagents.indexOf("    def spawn("), subagents.indexOf("    def wait("));
+  assert.ok(spawn.indexOf("child.thread.start()") < spawn.indexOf('return {"id": child.id, "status": "running"}'));
+  // The lesson's code card marks the lines that stage runs.
+  const lesson = lessons.find(item => item.id === "subagents");
+  assert.deepEqual(Object.keys(lesson.codeSteps), ["Serial Reads", "Parallel Reads", "Keep Talking"]);
+});
+
 test("a plan waits for the second check", () => {
   const initialCheck = lessonDiagramState("planning", 2).cells;
   assert.equal(initialCheck["source-a"].coverage, 2 / 3);

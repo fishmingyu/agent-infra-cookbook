@@ -252,8 +252,30 @@
 }
 [data-lesson-diagram="subagents"] .diagram-scene:is([data-stage="1"], [data-stage="2"]) .diagram-time-cursor {
   top: 64px;
+  bottom: auto;
+  height: 191px;
 }
-[data-lesson-diagram="subagents"] .diagram-time-guides { bottom: 34px; }
+/* Keep Talking plays on the group under the saved units, with a clock of its own. */
+[data-lesson-diagram="subagents"] .diagram-scene[data-stage="3"] .diagram-time-cursor { top: 303px; }
+/* In a narrow column each lane's name stands over its bars, so each group starts lower. */
+@container (max-width: 560px) {
+  [data-lesson-diagram="subagents"] .diagram-scene[data-stage="0"] .diagram-time-cursor { height: 69px; }
+  [data-lesson-diagram="subagents"] .diagram-scene:is([data-stage="1"], [data-stage="2"]) .diagram-time-cursor {
+    top: 83px;
+    height: 249px;
+  }
+  [data-lesson-diagram="subagents"] .diagram-scene[data-stage="3"] .diagram-time-cursor { top: 380px; }
+}
+[data-lesson-diagram="subagents"] .diagram-time-guides { bottom: 4px; }
+[data-lesson-diagram="subagents"] .schedule-difference > span { background: var(--surface); }
+/* The report waits on a thin dashed line, named in the plain weight, as a queued result is in Async tools. */
+[data-lesson-diagram="subagents"] .schedule-queue {
+  --bar-fill: transparent;
+  --bar-ink: var(--wire);
+  margin-inline: 0;
+  padding-left: 5px;
+}
+[data-lesson-diagram="subagents"] .schedule-queue .diagram-name { color: var(--muted); font-weight: 400; }
 [data-lesson-diagram="subagents"] [data-cell="serial-compare"][data-tone="ok"] .schedule-elapsed,
 [data-lesson-diagram="subagents"] [data-cell="parallel-compare"][data-tone="ok"] .schedule-elapsed {
   border-right: 2px solid var(--bar-ink);
@@ -323,6 +345,42 @@
 }
 [data-lesson-diagram="steering"] .schedule-queue .diagram-name { font-weight: 400; }
 [data-lesson-diagram="steering"] .schedule-queue:not([aria-hidden="true"]) .schedule-elapsed { border-top-color: var(--fig-you); }
+
+/* Always-On Agents: the agent's turns in the accent and its sleep in the plain fill a wait has, the reader in the
+   tools' colour as a child is in Subagents, and what wakes it in your colour, as what you typed is in Steering: a tick
+   or an event is a short bar, and an event that waits for a turn is its name over a thin dashed line. */
+[data-lesson-diagram="always-on"] .diagram-schedule { --name-width: 132px; }
+[data-lesson-diagram="always-on"] .schedule-bar[data-cell^="asleep-"] { --bar-fill: var(--sunken); --bar-ink: var(--muted); }
+[data-lesson-diagram="always-on"] .schedule-bar[data-cell="reader"] {
+  --bar-fill: var(--fig-tool-pale);
+  --bar-active: var(--fig-tool-active);
+  --bar-ink: var(--fig-tool);
+}
+[data-lesson-diagram="always-on"] .schedule-bar[data-cell="reader"][data-tone="active"] { --status-ink: var(--fig-tool-on-active); }
+[data-lesson-diagram="always-on"] .schedule-group .schedule-bar {
+  --bar-fill: var(--fig-you-pale);
+  --bar-active: var(--fig-you-active);
+  --bar-ink: var(--fig-you);
+  padding-inline: 3px;
+}
+[data-lesson-diagram="always-on"] .schedule-queue {
+  --bar-fill: transparent;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-inline: 0;
+  padding-left: 5px;
+}
+[data-lesson-diagram="always-on"] .schedule-queue .diagram-name { font-weight: 400; }
+/* On a phone ten minutes are some 45px, too few for a time: the axis names every twenty minutes, from its left edge.
+   A turn there is its name and its fill, and the sentence under the figure says how it ended. */
+@container (max-width: 560px) {
+  [data-lesson-diagram="always-on"] [data-diagram-tick]:nth-child(4n + 3) { visibility: hidden; }
+  [data-lesson-diagram="always-on"] [data-diagram-tick="0"] { transform: none; }
+  [data-lesson-diagram="always-on"] .schedule-bar { margin-inline: 1px; padding-inline: 2px; }
+  [data-lesson-diagram="always-on"] .schedule-bar[data-cell^="turn-"] .diagram-status { visibility: hidden; }
+}
+[data-lesson-diagram="always-on"] .schedule-queue:not([aria-hidden="true"]) .schedule-elapsed { border-top-color: var(--fig-you); }
 
 
 /* Agent Teams: three members side by side, each its status, mailbox and Session, the rows level across the three,

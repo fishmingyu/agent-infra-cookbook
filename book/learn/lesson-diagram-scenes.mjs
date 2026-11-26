@@ -59,7 +59,11 @@ function schedule(id, spec, cell) {
           ${name("Two Children", "multi")}
           ${lane(1)}${lane(2)}${lane(3)}
         </div>
-        <div class="schedule-difference" aria-hidden="true"><span>2 units saved</span></div>` : id === "swarm" ? `
+        <div class="schedule-difference" aria-hidden="true"><span>2 units saved</span></div>
+        <div class="schedule-group">
+          ${name("Without Waiting", "multi")}
+          ${lane(4)}${lane(5)}
+        </div>` : id === "swarm" ? `
         ${lane(0)}
         <div class="schedule-group">
           ${name("Clerks", "multi")}
@@ -68,6 +72,11 @@ function schedule(id, spec, cell) {
         ${lane(0)}${lane(1)}
         <div class="schedule-group">
           ${name("You", "interface")}
+          ${lane(2)}${lane(3)}
+        </div>` : id === "always-on" ? `
+        ${lane(0)}${lane(1)}
+        <div class="schedule-group">
+          ${name("Wakes", "interface")}
           ${lane(2)}${lane(3)}
         </div>` : `
         ${lane(0)}
@@ -164,6 +173,7 @@ const scenes = {
   async: schedule,
   teams: teamScene,
   steering: schedule,
+  "always-on": schedule,
   planning: (_id, _spec, cell) => `<div class="diagram-plan">
     <div class="plan-inputs">
       ${name("Quarter Coverage", "loop")}

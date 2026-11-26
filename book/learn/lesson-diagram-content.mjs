@@ -118,6 +118,8 @@ export const lessonDiagrams = {
       row("First Child"),
       row("Second Child"),
       row("Parent", "loop"),
+      row("Child"),
+      row("Parent", "loop"),
     ],
     cells: [
       bar("serial-a", 0, 0, 2, "Read httpx"),
@@ -127,6 +129,12 @@ export const lessonDiagrams = {
       bar("parallel-b", 2, 0, 3, "Read requests"),
       bar("parent-wait", 3, 0, 3, "Waiting for results"),
       bar("parallel-compare", 3, 3, 2, "Compare"),
+      // examples/56_async_subagents.py: a parent that never calls wait_agent. It answers you while the child reads;
+      // the child's report waits on a dashed line until the parent's next request, which your next message starts.
+      bar("talk-b", 4, 0, 3, "Read requests"),
+      { ...bar("talk-report", 4, 3, 1, "Report"), waiting: true },
+      bar("talk-answer", 5, 0, 3, "Answer you"),
+      bar("talk-next", 5, 4, 2, "Next request"),
     ],
     stages: [
       stage("Serial Reads",
@@ -159,6 +167,22 @@ export const lessonDiagrams = {
         frame("The same comparison ends at **5 instead of 7**. Overlapping the reads saved two units.", {
           "parallel-compare": state("Ends at 5", "ok"),
         }, { time: 5, during: "**Comparing the licenses**" })),
+      stage("Keep Talking",
+        frame("Without wait_agent, **spawn_agent returns at once**: the parent starts a child and tells you so.", {
+          "talk-answer": state("Child started"), "talk-b": state("Reading"),
+        }, { time: 0 }),
+        frame("You ask how it is going. **check_agent answers at once**, and the parent replies while the child reads.", {
+          "talk-answer": state("Answering"),
+        }, { time: 1, during: "The parent **tells you** the child has started." }),
+        frame("The child finishes while the parent is idle. **Its report waits** for the parent's next request.", {
+          "talk-answer": state("Answered", "ok"), "talk-b": state("Apache-2.0", "ok"), "talk-report": state("Queued", "quiet"),
+        }, { time: 3, during: "The parent **answers you**; the child reads." }),
+        frame("You write again. **The report joins that request**, after your message.", {
+          "talk-report": state("Delivered", "ok"), "talk-next": state("+ report"),
+        }, { time: 4, during: "**No request** runs the parent.", transfers: [move("talk-report", "talk-next", "Report")] }),
+        frame("The parent **never blocked**. Nothing ran it from 3 to 4, so the report waited for your message.", {
+          "talk-next": state("Apache-2.0", "ok"),
+        }, { time: 6, during: "The parent **reads the report**." })),
     ],
   },
   // examples/51_agent_swarm.py: one run_swarm call over six July categories, three clerks at a time. The clerks
@@ -464,6 +488,63 @@ export const lessonDiagrams = {
         frame("Request 3 answers the follow-up, and with **nothing queued** the run ends.", {
           "request-3": state("Summary", "ok"),
         }, { time: 13, during: "The model **summarizes its answer**." })),
+    ],
+  },
+  // examples/57_always_on.py: the report assistant under AlwaysOn, with an hourly schedule. The 09:00 tick starts turn 1,
+  // which starts a reader; the reader's end wakes turn 2; a receipt that arrives during turn 2 waits and starts turn 3;
+  // the 10:00 tick starts turn 4. A column is five minutes. Runs never overlap.
+  "always-on": {
+    title: "The Report Assistant Wakes Four Times, One Turn at a Time",
+    // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
+    footRule: true,
+    frameMs: 1750,
+    columns: 14,
+    ticks: ["09:00", "", "09:10", "", "09:20", "", "09:30", "", "09:40", "", "09:50", "", "10:00", "", "10:10"],
+    axis: "Time",
+    rows: [row("Agent", "loop"), row("Reader", "multi"), row("Schedule"), row("Events")],
+    cells: [
+      bar("turn-1", 0, 0, 2, "Turn 1"),
+      bar("asleep-1", 0, 2, 2, "Asleep"),
+      bar("turn-2", 0, 4, 4, "Turn 2"),
+      bar("turn-3", 0, 8, 2, "Turn 3"),
+      bar("asleep-2", 0, 10, 2, "Asleep"),
+      bar("turn-4", 0, 12, 2, "Turn 4"),
+      bar("reader", 1, 1, 3, "Read receipts"),
+      bar("tick-1", 2, 0, 1, "Tick"),
+      bar("tick-2", 2, 12, 1, "Tick"),
+      bar("child-done", 3, 4, 1, "Child"),
+      // An event that arrives during a run waits on a thin dashed line until the run after it takes it.
+      { ...bar("receipt", 3, 6, 2, "Receipt"), waiting: true },
+    ],
+    stages: [
+      stage("Tick",
+        frame("At 09:00 **the schedule’s tick** wakes the agent. Turn 1 starts with the task and a wake notice.", {
+          "tick-1": state("", "ok"), "turn-1": state("Running"),
+        }, { time: 0, transfers: [move("tick-1", "turn-1", "Tick")] }),
+        frame("Turn 1 starts **a reader** and ends. Nothing is due, so **the agent sleeps**.", {
+          "turn-1": state("Reader started", "ok"), reader: state("Reading"), "asleep-1": state("", "quiet"),
+        }, { time: 2, during: "Turn 1 **starts a reader**." })),
+      stage("Child Done",
+        frame("At 09:20 the reader finishes. **Its event wakes the agent**, and its report comes through the inbox.", {
+          reader: state("3 receipts", "ok"), "child-done": state("", "ok"), "turn-2": state("Running"),
+        }, { time: 4, during: "The agent **sleeps** while the reader reads.", transfers: [move("reader", "turn-2", "Report")] })),
+      stage("Mid-Run Event",
+        frame("At 09:30 a receipt arrives **while turn 2 runs**. Its event **waits**: nothing interrupts the turn.", {
+          receipt: state("Waiting", "quiet"),
+        }, { time: 6, during: "Turn 2 **files three receipts**." }),
+        frame("Turn 2 ends, and **turn 3 starts at once** with the receipt that waited.", {
+          "turn-2": state("Filed 3", "ok"), receipt: state("Delivered", "ok"), "turn-3": state("Running"),
+        }, { time: 8, during: "Turn 2 **files three receipts**.", transfers: [move("receipt", "turn-3", "Receipt")] })),
+      stage("Next Tick",
+        frame("Turn 3 files the receipt. **Nothing waits**, so the agent sleeps until 10:00.", {
+          "turn-3": state("Filed 1", "ok"), "asleep-2": state("", "quiet"),
+        }, { time: 10, during: "Turn 3 **files the receipt**." }),
+        frame("At 10:00 **the next tick** wakes it, on the same session.", {
+          "tick-2": state("", "ok"), "turn-4": state("Running"),
+        }, { time: 12, during: "The agent **sleeps**.", transfers: [move("tick-2", "turn-4", "Tick")] }),
+        frame("Turn 4 finds **nothing new**. Four turns, and never two at once.", {
+          "turn-4": state("Nothing new", "ok"),
+        }, { time: 14, during: "Turn 4 **checks for receipts**." })),
     ],
   },
 };

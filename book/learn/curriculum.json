@@ -2523,6 +2523,32 @@
         },
         {
           "kind": "diagram"
+        },
+        {
+          "kind": "comparison",
+          "title": "Anthropic’s research lead and this runtime",
+          "columns": [
+            "",
+            "Anthropic’s research system",
+            "This runtime"
+          ],
+          "rows": [
+            [
+              "How many children",
+              "**1 agent** for a simple fact, **2–4** for a comparison, **more than 10** for complex research",
+              "As many as the parent starts, **max_running** at a time"
+            ],
+            [
+              "While they run",
+              "The lead **waits for the whole set**",
+              "The parent **may wait or go on**; a report joins its next request"
+            ],
+            [
+              "Changing a child’s course",
+              "The lead **cannot steer** a subagent at work",
+              "**send_agent**, read before the child’s next request"
+            ]
+          ]
         }
       ],
       "minutes": 6,
@@ -2535,11 +2561,18 @@
         {
           "title": "Collecting answers",
           "text": "The parent can **wait for a specific child**. Other finished answers arrive before the parent’s next request."
+        },
+        {
+          "title": "Not waiting",
+          "text": "The parent can **check**, **message** or **list** its children and answer you meanwhile. A report it has not collected joins **its next request**."
         }
       ],
       "source": "agent/ext/subagents.py",
       "code": [
-        "agent/ext/subagents.py::Subagents.spawn"
+        "agent/ext/subagents.py::Subagents.spawn",
+        "agent/ext/subagents.py::Subagents.check",
+        "agent/ext/subagents.py::Subagents.send",
+        "agent/ext/subagents.py::Subagents.finished"
       ],
       "codeSteps": {
         "Serial Reads": [
@@ -2557,6 +2590,11 @@
             "child.thread = threading.Thread(",
             "child.thread.start()"
           ]
+        ],
+        "Keep Talking": [
+          "return {\"id\": child.id, \"status\": \"running\"}",
+          "def check(self, id: str) -> dict:",
+          "notices = [_notice(child) for child in ready]"
         ]
       },
       "doc": "docs/phase5-subagents.md",
@@ -3874,6 +3912,159 @@
       ],
       "project": "Tell the report assistant to keep the July summary brief while it reads the expense sources, and queue a request for the totals after its answer.",
       "referenceLabel": "API reference · Interactive inputs"
+    },
+    {
+      "id": "always-on",
+      "group": "long-running",
+      "title": "Always-On Agents",
+      "short": "Always-On",
+      "summary": "An **always-on** agent sleeps until a schedule or an event wakes it, and runs **one turn** at a time",
+      "resources": [
+        {
+          "kind": "terms",
+          "title": "What wakes the agent",
+          "items": [
+            [
+              "A schedule",
+              "A **tick** every hour by the runner’s clock. Ticks missed during a long turn wake it **once**."
+            ],
+            [
+              "An event",
+              "**put()** from a webhook, a file watcher or a **finished child**. One that arrives during a turn **waits for the next**."
+            ],
+            [
+              "Stop",
+              "**stop()** starts no more turns. The turn in progress finishes."
+            ]
+          ]
+        },
+        {
+          "kind": "diagram"
+        },
+        {
+          "kind": "comparison",
+          "title": "With no one at the keyboard",
+          "columns": [
+            "",
+            "Wakes it",
+            "Conversation",
+            "Due during a turn"
+          ],
+          "rows": [
+            [
+              "This runtime",
+              "A **schedule**, an event **put()** by code, a **finished child**",
+              "**One session**, kept between turns",
+              "**Waits for the next turn**, with the others waiting"
+            ],
+            [
+              "Claude Code /loop",
+              "A **cron schedule** in an open session",
+              "**The same session**",
+              "**Waits** until the current turn ends; missed runs fire **once**"
+            ],
+            [
+              "Codex scheduled tasks",
+              "A **schedule**, or a **Gmail, Slack or GitHub** event",
+              "**The same chat**, or **a new chat** each run",
+              "Events close together **may join one run**"
+            ],
+            [
+              "LangSmith Agent Server",
+              "A **cron job**, or a run sent by code",
+              "**One thread**, or **a new thread** each run",
+              "**Enqueue** by default; or reject, interrupt, rollback"
+            ]
+          ]
+        }
+      ],
+      "minutes": 7,
+      "takeaway": "An always-on agent keeps **one session** and runs **one turn at a time**. A tick, an event or a finished child wakes it; what arrives during a turn **waits for the next one**.",
+      "concepts": [
+        {
+          "title": "What a wake stores",
+          "text": "Each event with text becomes a **notice** with a wake record, and the inbox’s news joins it. A wake with **nothing to tell** runs nothing."
+        },
+        {
+          "title": "Busy or idle",
+          "text": "A busy agent hears a finished child **before its next request**; an idle one is **woken by it**, through on_finish."
+        },
+        {
+          "title": "Kept in memory",
+          "text": "The queue and the clock **live in the process**. A **DurableSession** journals each turn’s tool calls, not the events still waiting."
+        }
+      ],
+      "source": "agent/ext/always_on.py",
+      "code": [
+        "agent/ext/always_on.py::AlwaysOn.put",
+        "agent/ext/always_on.py::AlwaysOn.step",
+        "agent/ext/always_on.py::AlwaysOn._take",
+        "agent/ext/always_on.py::AlwaysOn._run"
+      ],
+      "codeSteps": {
+        "Tick": [
+          [
+            "if self._next is not None and now >= self._next:",
+            2
+          ],
+          [
+            "entries = [] if any(is_request(",
+            2
+          ],
+          [
+            "told = [{**notice(",
+            2
+          ],
+          "result = self.agent.resume("
+        ],
+        "Child Done": [
+          "news = list(self.inbox())",
+          "self.session.add_items([*entries, *told, *news])",
+          "result = self.agent.resume("
+        ],
+        "Mid-Run Event": [
+          "self._events.append(Event(source, text, self.clock()))",
+          "with self._turn:",
+          "taken, self._events = self._events[:self.max_events]",
+          "return sorted(events + taken"
+        ],
+        "Next Tick": [
+          [
+            "if self._next is not None and now >= self._next:",
+            2
+          ],
+          "self._next += (math.floor("
+        ]
+      },
+      "doc": "docs/phase22-always-on.md",
+      "example": "uv run python -m examples.57_always_on",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: a due prompt waits its turn",
+          "note": "Run prompts on a schedule",
+          "href": "https://code.claude.com/docs/en/scheduled-tasks"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: tasks that return to a chat",
+          "note": "Scheduled tasks",
+          "href": "https://learn.chatgpt.com/docs/automations?surface=app"
+        },
+        {
+          "source": "LangChain",
+          "title": "LangChain: runs sent to a busy thread",
+          "note": "Double texting",
+          "href": "https://docs.langchain.com/langsmith/double-texting"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "sessions",
+        "subagents"
+      ],
+      "project": "Let the report assistant check for receipts every hour and file each one a webhook brings, with no one at the keyboard.",
+      "referenceLabel": "Phase 22 · Always-on agents"
     },
     {
       "id": "workspace",

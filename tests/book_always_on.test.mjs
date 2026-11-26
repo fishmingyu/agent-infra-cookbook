@@ -1,0 +1,169 @@
+// The Always-On Agents lesson keeps the contract of agent/ext/always_on.py: one run at a time; an event that arrives
+// during a run waits for the next one, which takes every event waiting; each run records what woke it. Its figure and
+// its film are checked here against the runner's code and against example 57 run for real.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { events, films } from "../book/learn/films.mjs";
+import { lessonDiagrams } from "../book/learn/lesson-diagram-content.mjs";
+import { lessonDiagramMarkup, lessonDiagramState } from "../book/learn/lesson-diagrams.mjs";
+import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
+import { MARKS } from "../book/learn/marks.mjs";
+import { PART_LESSONS } from "../book/learn/engineering.mjs";
+
+const root = new URL("../", import.meta.url);
+const read = (path) => readFileSync(new URL(path, root), "utf8");
+const course = JSON.parse(read("book/learn/curriculum.json"));
+const lesson = course.lessons.find((item) => item.id === "always-on");
+const diagram = lessonDiagrams["always-on"];
+const frames = diagram.stages.flatMap((stage) => stage.frames);
+const states = frames.map((_, index) => lessonDiagramState("always-on", index));
+const cell = (id) => diagram.cells.find((item) => item.id === id);
+const end = (id) => cell(id).column + cell(id).span;
+const turns = diagram.cells.filter((item) => item.id.startsWith("turn-"));
+// A column is five minutes from 09:00.
+const clock = (column) => {
+  const minutes = 9 * 60 + column * 5;
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+};
+
+function python(args) {
+  try {
+    return execFileSync(process.env.PYTHON ?? "python3", args, { cwd: root, encoding: "utf8", timeout: 30000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+test("the runner takes a run's events under the turn lock, and put() never waits for a run", () => {
+  const source = read("agent/ext/always_on.py");
+  const method = (name) => source.slice(source.indexOf(`    def ${name}(`), source.indexOf("\n    def ", source.indexOf(`    def ${name}(`) + 1));
+  // One run at a time: a step holds the turn lock while it takes its events and runs them.
+  const step = method("step");
+  assert.ok(step.indexOf("with self._turn:") < step.indexOf("events = self._take()"));
+  assert.ok(step.indexOf("events = self._take()") < step.indexOf("return self._run(events)"));
+  // put() only queues under the condition: an event that arrives during a run waits for the next step.
+  const put = method("put");
+  assert.ok(put.includes("self._events.append(") && !put.includes("_turn") && !put.includes("_run("));
+  // A run takes every event waiting, up to max_events, after a tick that is due; missed ticks are not stacked.
+  const take = method("_take");
+  assert.match(take, /taken, self\._events = self\._events\[:self\.max_events\], self\._events\[self\.max_events:\]/);
+  assert.match(take, /self\._next \+= \(math\.floor\(\(now - self\._next\) \/ self\.every\) \+ 1\) \* self\.every/);
+  // What woke it is stored in the session as a notice with a wake record, and kept in the run's record.
+  const run = method("_run");
+  assert.match(run, /"woke": \[\{"source": e\.source, "text": e\.text, "at": e\.at\} for e in events\]/);
+  assert.match(run, /KEY: \{"run": number, "source": event\.source, "at": event\.at\}/);
+  assert.ok(run.indexOf("self.session.add_items(") < run.indexOf("self.agent.resume("));
+});
+
+test("the figure never runs two turns at once, and each turn starts where something woke it", () => {
+  const sorted = [...turns].sort((a, b) => a.column - b.column);
+  assert.deepEqual(sorted.map((item) => item.id), ["turn-1", "turn-2", "turn-3", "turn-4"]);
+  sorted.slice(1).forEach((turn, i) => assert.ok(turn.column >= end(sorted[i].id), `${turn.id} overlaps`));
+  assert.ok(turns.every((item) => item.row === 0), "one lane for the agent");
+  // What woke each turn: the 09:00 tick, the reader's end, the receipt that waited, the 10:00 tick.
+  assert.equal(cell("turn-1").column, cell("tick-1").column);
+  assert.equal(cell("turn-2").column, end("reader"));
+  assert.equal(cell("turn-2").column, cell("child-done").column);
+  assert.equal(cell("turn-3").column, end("receipt"));
+  assert.equal(cell("turn-4").column, cell("tick-2").column);
+  const wakers = { "turn-1": "tick-1", "turn-2": "reader", "turn-3": "receipt", "turn-4": "tick-2" };
+  for (const [turn, waker] of Object.entries(wakers)) {
+    const index = states.findIndex((state) => state.cells[turn].tone !== "idle");
+    assert.deepEqual(states[index].transfers.map(({ from, to }) => [from, to]), [[waker, turn]], turn);
+    assert.equal(states[index].time, cell(turn).column, `${turn} starts when it is woken`);
+  }
+  // The agent sleeps between turns: a gap holds an asleep bar, never a turn.
+  for (const id of ["asleep-1", "asleep-2"]) assert.ok(turns.every((turn) => end(turn.id) <= cell(id).column
+    || turn.column >= end(id)), id);
+});
+
+test("the receipt that arrives during turn 2 waits, and only the next turn takes it", () => {
+  // It arrives inside turn 2 and waits on its dashed line until turn 2 ends, where turn 3 starts.
+  assert.ok(cell("receipt").waiting);
+  assert.ok(cell("receipt").column > cell("turn-2").column && cell("receipt").column < end("turn-2"));
+  assert.equal(end("receipt"), end("turn-2"));
+  const arrived = states.findIndex((state) => state.cells.receipt.tone !== "idle");
+  const delivered = states.findIndex((state) => state.cells.receipt.status === "Delivered");
+  assert.ok(arrived >= 0 && delivered > arrived);
+  for (const state of states.slice(arrived, delivered)) {
+    assert.equal(state.cells.receipt.status, "Waiting");
+    assert.equal(state.cells["turn-2"].status, "Running", "turn 2 is never interrupted");
+    assert.equal(state.cells["turn-3"].tone, "idle");
+  }
+  // It is delivered in the frame turn 2 ends, into turn 3 and no other.
+  assert.equal(states[delivered].cells["turn-2"].tone, "ok");
+  assert.equal(states[delivered].time, end("turn-2"));
+  assert.deepEqual(states[delivered].transfers.map(({ from, to }) => [from, to]), [["receipt", "turn-3"]]);
+  // No frame shows two turns running.
+  for (const state of states) assert.ok(turns.filter((turn) => state.cells[turn.id].status === "Running").length <= 1);
+});
+
+test("the figure plays example 57: its wakes, their times and the turns they start",
+  { skip: python(["--version"]) === null }, () => {
+    const printed = python(["-m", "examples.57_always_on"]);
+    const woke = [...printed.matchAll(/turn \d, woken by (\w+):/g)].map((match) => match[1]);
+    assert.deepEqual(woke, ["schedule", "child", "receipts", "schedule"]);
+    assert.equal(turns.length, woke.length);
+    assert.match(printed, new RegExp(`^${clock(cell("child-done").column)} the reader finishes$`, "m"));
+    assert.match(printed, new RegExp(`^  ${clock(cell("receipt").column)} a receipt arrives by webhook`, "m"));
+    assert.match(printed, new RegExp(`^${clock(cell("tick-2").column)} the tick is due$`, "m"));
+    // A child's event has no text: only the tick and the receipt are stored as wake notices.
+    assert.match(printed, /wakes stored in the session: schedule at 09:00, receipts at 09:30, schedule at 10:00/);
+  });
+
+test("the film runs one turn at a time, and the receipt waits only when it arrives during a turn", () => {
+  for (const arrival of ["during", "asleep"]) {
+    const run = events("always-on", { arrival }).events;
+    const starts = run.flatMap((event, index) => event.label.includes(" step() → turn ") ? [index] : []);
+    assert.equal(starts.length, 4, arrival);
+    // A turn ends with the model's answer, and the next turn starts only after it.
+    starts.slice(1).forEach((start, i) => {
+      const between = run.slice(starts[i], start);
+      assert.ok(between.some((event) => event.actor === "model" && event.seen), `${arrival}: turn ${i + 1} answered`);
+    });
+    const put = run.findIndex((event) => event.label.startsWith('put("receipts"'));
+    const taken = starts[2];
+    if (arrival === "during") {
+      // It arrives inside turn 2, sits in the queue through turn 2's last request, and turn 3 takes it.
+      assert.ok(starts[1] < put && put < taken);
+      for (const event of run.slice(put, taken)) assert.equal(event.bars.queue.length, 1, event.label);
+      assert.ok(run.slice(put, taken).some((event) => event.label.startsWith("request #")), "turn 2 goes on");
+    } else {
+      assert.equal(put, taken - 1, "asleep, it wakes the agent at once");
+    }
+    assert.equal(run[taken].bars.queue.length, 0, `${arrival}: the turn takes every event waiting`);
+    assert.match(run[taken].label, /woken by receipts$/);
+  }
+});
+
+test("the lesson stands after Steering on the course, on the Interface, with a film, figure and table", () => {
+  const ids = course.lessons.map((item) => item.id);
+  assert.equal(ids[ids.indexOf("steering") + 1], "always-on");
+  assert.ok(PART_LESSONS.interface.includes("always-on"));
+  assert.ok("always-on" in films);
+  assert.deepEqual(diagram.stages.map((stage) => stage.name), Object.keys(lesson.codeSteps));
+  // The checks the course runs on every lesson with resources and every lesson diagram.
+  const markup = lessonResourcesMarkup(lesson);
+  assert.match(markup, /<table/);
+  assert.match(markup, /<dl>/);
+  assert.match(markup, /data-lesson-diagram="always-on"/);
+  assert.doesNotMatch(markup, /\*\*/);
+  assert.match(lesson.summary, /\*\*.+\*\*/);
+  assert.match(lesson.takeaway, /\*\*.+\*\*/);
+  assert.ok(lesson.concepts.every((item) => /\*\*.+\*\*/.test(item.text)));
+  const figure = lessonDiagramMarkup("always-on");
+  assert.match(figure, /class="flow-scrubber"/);
+  assert.match(figure, /class="part-mark"/);
+  for (const { part } of diagram.rows) if (part) assert.ok(MARKS[part], part);
+  const targets = new Set(diagram.cells.map((item) => item.id));
+  for (const frame of frames) {
+    assert.match(frame.caption, /\*\*.+\*\*/);
+    for (const id of Object.keys(frame.changes)) assert.ok(targets.has(id), id);
+    assert.ok(frame.time >= 0 && frame.time <= diagram.columns);
+    for (const { from, to } of frame.transfers) assert.ok(targets.has(from) && targets.has(to));
+  }
+  assert.equal(diagram.ticks.length, diagram.columns + 1);
+});

@@ -79,7 +79,7 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
   const [a, b] = READS;
   if (maxRunning === 1) {
     f.phase("One slot", "max_running caps the children running at once. The second spawn fails as a tool error the model can read.");
-    request("The parent's tools are spawn_agent, wait_agent and cancel_agent.");
+    request("Among the parent's tools are spawn_agent and wait_agent.");
     f.event("model", "tool_calls · spawn_agent ×2", "Two reads in one response. Each task names its source, since a child sees only its task.", {
       tag: "parent",
       line: 0,
@@ -115,7 +115,7 @@ function subagentsFilm({ maxRunning = 2 } = {}) {
     commit(1, "Both answers are now in the parent's history.");
   } else {
     f.phase("Spawn both", "spawn_agent returns at once with an id. Both children work while the parent's run goes on.");
-    request("The parent's tools are spawn_agent, wait_agent and cancel_agent.");
+    request("Among the parent's tools are spawn_agent and wait_agent.");
     f.event("model", "tool_calls · spawn_agent ×2", "Two reads in one response. Each task names its source, since a child sees only its task.", {
       tag: "parent",
       line: 0,
