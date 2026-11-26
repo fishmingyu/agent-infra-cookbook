@@ -2,7 +2,7 @@ import { lessonDiagrams } from "./lesson-diagram-content.mjs";
 import { mountDiagramMotion } from "./lesson-diagram-motion.mjs";
 import { lessonDiagramScene } from "./lesson-diagram-scenes.mjs";
 import { emphasis } from "./text.mjs";
-import { mountTimelineGuides, timecode, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek }
+import { announceStage, mountTimelineGuides, timecode, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek }
   from "./timeline.mjs";
 
 const escape = value => String(value).replace(/[&<>"']/g, char =>
@@ -103,6 +103,7 @@ export function mountLessonDiagram(root, id) {
     const { cells, links, time } = current;
     canvas.dataset.frame = position;
     canvas.dataset.stage = stage;
+    announceStage(el, plan.stages[stage].name);
     for (const [key, cell] of cellNodes) {
       const { status, tone, detail, elapsed, coverage } = cells[key];
       cell.dataset.tone = tone;

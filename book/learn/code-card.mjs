@@ -29,20 +29,83 @@ function readRunner() {
   }
 }
 
+// A folded docstring opens under its first line, or folds again.
+function unfold(snippet, open) {
+  snippet.classList.toggle("is-folded", !open);
+  snippet.querySelector("[data-code-fold]")?.setAttribute("aria-expanded", String(open));
+}
+
 const copyButton = (label) =>
   `<button type="button" class="code-copy" data-code-copy aria-label="${escape(label)}">${COPY}<span>Copy</span>
   </button>`;
 
-function snippetMarkup({ file, name, line, text }) {
+// The highlighted code cut into lines. A span that runs over a line's end, as a docstring's does, is closed there
+// and opened again on the next line, so each line stands alone.
+export function codeLines(markup) {
+  const lines = [""];
+  const open = [];
+  for (const [token] of markup.matchAll(/<span[^>]*>|<\/span>|[^<]+/g)) {
+    if (token === "</span>") open.pop();
+    else if (token.startsWith("<span")) open.push(token);
+    const [first, ...rest] = token.startsWith("<") ? [token] : token.split("\n");
+    lines[lines.length - 1] += first;
+    for (const text of rest) {
+      lines[lines.length - 1] += "</span>".repeat(open.length);
+      lines.push(open.join("") + text);
+    }
+  }
+  return lines;
+}
+
+// The docstring of the definition a snippet opens with, as [first, last], indexes of its lines, when it runs over
+// three lines or more; its first line stays in view and the rest fold under it. Null for a shorter one or none.
+export function docstringFold(text) {
+  const lines = text.split("\n");
+  const opens = lines.findIndex((line) => /^\s*(async def|def|class)\b/.test(line));
+  if (opens < 0) return null;
+  // A signature may run over several lines; the body starts after the one that ends in a colon.
+  let body = opens;
+  while (body < lines.length && !/:\s*(#.*)?$/.test(lines[body])) body += 1;
+  const first = body + 1;
+  const quote = lines[first]?.trim().match(/^[rbuRBU]?("""|\'\'\')/)?.[1];
+  if (!quote) return null;
+  if (lines[first].trim().slice(lines[first].trim().indexOf(quote) + 3).includes(quote)) return null;
+  const last = lines.findIndex((line, index) => index > first && line.includes(quote));
+  return last - first >= 2 ? [first, last] : null;
+}
+
+// The lines a stage marks, as the course says them: "lines 92–97", "line 12", "lines 3–5, 9".
+export const linesLabel = (ranges) => {
+  const count = ranges.reduce((sum, [first, last]) => sum + last - first + 1, 0);
+  return `${count === 1 ? "line" : "lines"} ${ranges.map(([first, last]) =>
+    first === last ? first : `${first}–${last}`).join(", ")}`;
+};
+
+function snippetMarkup({ file, name, line, text }, steps = {}) {
   const count = text.split("\n").length;
-  const numbers = Array.from({ length: count }, (_, index) => line + index).join("\n");
-  return `<figure class="code-snippet">
+  const fold = docstringFold(text);
+  const hidden = fold ? fold[1] - fold[0] : 0;
+  const lines = codeLines(highlightPython(text)).map((markup, index) => {
+    const folded = fold && index > fold[0] && index <= fold[1];
+    // The control's words are drawn by CSS from its data, so copying the code never copies them. Inside <pre> any
+    // space between its tags would show, so there is none.
+    const control = fold && index === fold[0] ? [`<button type="button" class="code-fold" data-code-fold`,
+      ` aria-expanded="false" aria-label="Show the docstring's other ${hidden} lines">`,
+      `<span data-text="${hidden} more lines"></span><span data-text="fold"></span></button>`].join("") : "";
+    return `<span class="code-line" data-line="${line + index}"${folded ? " data-folded" : ""}>${markup}${control}</span>`;
+  });
+  // What each stage marks here, every variant laid in one cell so the caption keeps its width from stage to stage.
+  const own = Object.entries(steps).map(([stage, ranges]) =>
+    [stage, ranges.filter(([first, last]) => first >= line && last < line + count)]).filter(([, ranges]) => ranges.length);
+  const now = own.length ? `<span class="code-now" aria-live="polite">${own.map(([stage, ranges]) =>
+    `<span data-code-now="${escape(stage)}" aria-hidden="true"><i></i>${escape(stage)} · ${linesLabel(ranges)}</span>`)
+    .join("")}</span>` : "";
+  return `<figure class="code-snippet${fold ? " is-folded" : ""}">
     <figcaption class="code-file">
       <a href="${escape(onGitHub(file))}#L${line}-L${line + count - 1}" rel="noopener">${escape(file)}${EXTERNAL}</a>
-      <code>${escape(name)}</code>${copyButton(`Copy ${name}`)}
+      <code>${escape(name)}</code>${now}${copyButton(`Copy ${name}`)}
     </figcaption>
-    <pre class="code-block"><span class="code-lines" aria-hidden="true">${numbers}</span><code>${
-      highlightPython(text)}</code></pre>
+    <pre class="code-block"><code>${lines.join("")}</code></pre>
   </figure>`;
 }
 
@@ -56,14 +119,15 @@ export function codeCardMarkup(lesson, runner = "uv") {
   const tab = (name, label, selected) => `<button type="button" role="tab" id="code-tab-${name}-${id}"
     aria-controls="code-panel-${name}-${id}" aria-selected="${selected}" tabindex="${selected ? 0 : -1}"
     data-code-tab="${name}">${label}</button>`;
-  return `<section class="code-card" aria-label="The code behind this lesson">
+  const steps = lesson.steps ? ` data-steps="${escape(JSON.stringify(lesson.steps))}"` : "";
+  return `<section class="code-card" aria-label="The code behind this lesson"${steps}>
     <div class="code-tabs" role="tablist" aria-label="Code or run">
       ${snippets.length ? tab("code", "Code", true) : ""}${lesson.example ? tab("run", "Run", !snippets.length) : ""}
     </div>
     <div class="code-panels">
       ${snippets.length ? `<div class="code-panel" role="tabpanel" id="code-panel-code-${id}"
         aria-labelledby="code-tab-code-${id}" data-code-panel="code">${
-        snippets.map(snippetMarkup).join("")}</div>` : ""}
+        snippets.map((item) => snippetMarkup(item, lesson.steps)).join("")}</div>` : ""}
       ${lesson.example ? `<div class="code-panel" role="tabpanel" id="code-panel-run-${id}"
         aria-labelledby="code-tab-run-${id}" data-code-panel="run" ${snippets.length ? 'aria-hidden="true" inert' : ""}>
         ${lesson.exampleAbout ? `<p class="code-about">${escape(lesson.exampleAbout)}</p>` : ""}
@@ -116,18 +180,55 @@ export function mountCodeCard(root) {
     if (tab) select(tab.dataset.codeTab);
     const choice = event.target.closest("[data-code-runner]");
     if (choice) run(choice.dataset.codeRunner);
+    const fold = event.target.closest("[data-code-fold]");
+    if (fold) unfold(fold.closest(".code-snippet"), fold.getAttribute("aria-expanded") !== "true");
     const copy = event.target.closest("[data-code-copy]");
     if (copy) {
       const source = copy.closest(".code-snippet")?.querySelector("pre code")
         ?? copy.parentElement.querySelector("code");
+      // A snippet's lines are blocks with no line break between them, so its text is put together line by line.
+      const text = source.querySelector(".code-line")
+        ? [...source.querySelectorAll(".code-line")].map((line) => line.textContent).join("\n") : source.textContent;
       const done = () => {
         copy.innerHTML = `${DONE}<span>Copied</span>`;
         setTimeout(() => { copy.innerHTML = `${COPY}<span>Copy</span>`; }, 1600);
       };
-      navigator.clipboard?.writeText(source.textContent).then(done, () => getSelection().selectAllChildren(source))
+      navigator.clipboard?.writeText(text).then(done, () => getSelection().selectAllChildren(source))
         ?? getSelection().selectAllChildren(source);
     }
   });
+  // The figure above says which stage it shows; the lines that stage runs are marked, and the code's own box scrolls
+  // to them when they are out of its view. The page itself never moves. A stage the lesson names no lines for, or a
+  // Run trace's phase, leaves nothing marked.
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const steps = JSON.parse(card.dataset.steps || "{}");
+  const mark = (stage, scroll) => {
+    const ranges = steps[stage] ?? [];
+    for (const snippet of card.querySelectorAll(".code-snippet")) {
+      let first = null;
+      for (const line of snippet.querySelectorAll(".code-line")) {
+        const number = Number(line.dataset.line);
+        const on = ranges.some(([from, to]) => number >= from && number <= to);
+        line.classList.toggle("is-step", on);
+        if (on) first ??= line;
+      }
+      for (const label of snippet.querySelectorAll("[data-code-now]")) {
+        const on = label.dataset.codeNow === stage;
+        label.setAttribute("aria-hidden", String(!on));
+      }
+      if (!first) continue;
+      if (first.hasAttribute("data-folded")) unfold(snippet, true);
+      const block = snippet.querySelector(".code-block");
+      const last = [...snippet.querySelectorAll(".code-line.is-step")].at(-1);
+      const top = first.offsetTop, bottom = last.offsetTop + last.offsetHeight;
+      const shown = top >= block.scrollTop && bottom <= block.scrollTop + block.clientHeight;
+      if (scroll && !shown)
+        block.scrollTo({ top: Math.max(0, top - block.clientHeight / 4), behavior: reduced ? "instant" : "smooth" });
+    }
+  };
+  const figure = root.querySelector("[data-figure-stage]");
+  if (figure) mark(figure.dataset.figureStage, false);
+  root.addEventListener("figure-stage", (event) => mark(event.detail.name, true));
   card.querySelector(".code-tabs").addEventListener("keydown", (event) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     const tabs = [...card.querySelectorAll("[data-code-tab]")];

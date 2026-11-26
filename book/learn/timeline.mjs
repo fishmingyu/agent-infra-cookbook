@@ -124,3 +124,11 @@ export function mountTimelineGuides(root) {
     watch.disconnect();
   };
 }
+
+// A figure says which of its stages it shows, by name, so that the code card under it can mark the lines that stage
+// runs. It says so again only when the stage changes; `data-figure-stage` keeps the latest for a card mounted later.
+export function announceStage(el, name) {
+  if (!name || el.dataset.figureStage === name) return;
+  el.dataset.figureStage = name;
+  el.dispatchEvent(new CustomEvent("figure-stage", { bubbles: true, detail: { name } }));
+}

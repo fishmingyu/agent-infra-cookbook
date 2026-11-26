@@ -70,13 +70,43 @@ def snippet(reference: str) -> dict:
     return {"file": file, "name": name, "line": first, "text": text}
 
 
+def code_steps(steps: dict, snippets: list[dict]) -> dict:
+    """Each figure stage's lines in the snippets: {stage: [[first, last], ...]}, numbered as in their files.
+
+    `steps` maps a stage's name to anchors. An anchor is a piece of text that one line of the snippets holds, or a
+    pair of them that marks the lines from the first to the second. Raises ValueError for an anchor that no line or
+    more than one line holds, so a change to the code cannot move a mark onto the wrong line unnoticed.
+    """
+    lines = [(item["line"] + index, text) for item in snippets for index, text in enumerate(item["text"].splitlines())]
+
+    def find(anchor: str) -> int:
+        found = [number for number, text in lines if anchor in text]
+        if len(found) != 1:
+            raise ValueError(f"{len(found)} lines hold {anchor!r}")
+        return found[0]
+
+    resolved = {}
+    for stage, anchors in steps.items():
+        ranges = []
+        for anchor in anchors:
+            first, last = (find(anchor), find(anchor)) if isinstance(anchor, str) else map(find, anchor)
+            if last < first:
+                raise ValueError(f"{stage}: {anchor[1]!r} comes before {anchor[0]!r}")
+            ranges.append([first, last])
+        resolved[stage] = ranges
+    return resolved
+
+
 def with_code(course: dict) -> dict:
-    """The course with each question's `snippets`, from its `code` references, and the docstring of its example."""
+    """The course with each question's `snippets`, from its `code` references, the lines each stage of its figure
+    runs (`steps`, from `codeSteps`) and the docstring of its example."""
     failures = []
     for lesson in [course.get("introduction", {}), *course.get("lessons", [])]:
         if "code" in lesson:
             try:
                 lesson["snippets"] = [snippet(reference) for reference in lesson["code"]]
+                if "codeSteps" in lesson:
+                    lesson["steps"] = code_steps(lesson["codeSteps"], lesson["snippets"])
             except (OSError, SyntaxError, ValueError) as error:
                 failures.append(f"learning question {lesson['id']}: {error}")
         if "example" in lesson:

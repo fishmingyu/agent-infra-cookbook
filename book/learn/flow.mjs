@@ -1,4 +1,5 @@
 import {
+  announceStage,
   mountTimelineGuides, timecode, timelineFrame, timelineMarkup, timelinePlan, timelinePosition, timelineSeek,
 } from "./timeline.mjs";
 import { sessionLayout } from "./session-layouts.mjs";
@@ -2793,6 +2794,7 @@ export function mountFlow(root, id, { layout = id === "sessions" ? "overview" : 
   // `moving` lets the things travel to their new places; without it they are set there at once.
   function paint(moving) {
     const state = stateFor(scene, stage, frame);
+    announceStage(el, stages[stage].name);
     el.querySelector(".flow-stage").classList.toggle("is-moving", moving);
     el.classList.toggle("is-playing", through);
     for (const [key, { at: [x, y], show, is, set }] of Object.entries(state.things)) {

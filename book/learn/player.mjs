@@ -3,6 +3,7 @@ import { eventKind } from "./film-kit.mjs";
 import { ACTORS, events, films } from "./films.mjs";
 import { highlightPython } from "./highlight.mjs";
 import { onGitHub } from "./learning-path.mjs";
+import { announceStage } from "./timeline.mjs";
 
 // The player has a fixed size. Playback changes what is inside it and never its outer box,
 // so the page around it does not move. Its place in the film survives a re-render of the page.
@@ -245,6 +246,7 @@ export function mountPlayer(root) {
     where.at = Math.max(-1, Math.min(at, run.events.length - 1));
     const event = run.events[where.at];
     const preview = where.at < 0 && !trace;
+    announceStage(el, run.phases[event?.phase ?? 0]?.title);
     for (const row of log.querySelectorAll(".player-row")) {
       const index = Number(row.dataset.at);
       row.hidden = !preview && index > where.at;

@@ -404,6 +404,22 @@
       "code": [
         "agent/context/session.py::JSONSession.save"
       ],
+      "codeSteps": {
+        "Save results": [
+          "text = json.dumps(",
+          [
+            "with NamedTemporaryFile(",
+            "os.replace(temporary, path)"
+          ]
+        ],
+        "App closes": [
+          "os.replace(temporary, path)",
+          [
+            "finally:",
+            "temporary.unlink(missing_ok=True)"
+          ]
+        ]
+      },
       "doc": "docs/phase4-context.md",
       "example": "uv run python -m examples.06_session --offline",
       "reading": [
@@ -1632,6 +1648,31 @@
       "code": [
         "agent/ext/swarm.py::Swarm.run"
       ],
+      "codeSteps": {
+        "Start Three": [
+          "self._check(agent, task, items)",
+          [
+            "while waiting and len(self.subagents.running())",
+            "started[index] = self.subagents.spawn("
+          ]
+        ],
+        "A Slot Frees": [
+          [
+            "if not waiting and not set(self.subagents.running())",
+            "time.sleep(POLL)"
+          ]
+        ],
+        "A Failure Is a Row": [
+          "results[index] = _result(report",
+          "return \"\\n\".join(_row("
+        ],
+        "Join": [
+          [
+            "# Only now is each child reported",
+            "for number, (item, result) in enumerate("
+          ]
+        ]
+      },
       "doc": "docs/phase19-agent-swarm.md",
       "example": "uv run python -m examples.51_agent_swarm",
       "reading": [

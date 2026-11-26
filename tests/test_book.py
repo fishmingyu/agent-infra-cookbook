@@ -79,6 +79,22 @@ def test_a_code_reference_the_file_does_not_define_fails_the_build():
         build_book.with_code({"lessons": [{"id": "x", "code": ["agent/loop.py::gone"]}]})
 
 
+def test_a_stage_marks_the_lines_its_anchors_name_and_an_unclear_anchor_fails_the_build():
+    snippets = [{"line": 10, "text": "def f(items):\n    for item in items:\n        yield item\n    return None"}]
+    assert build_book.code_steps({"Loop": [["for item", "yield item"]], "End": ["return None"]}, snippets) == {
+        "Loop": [[11, 12]], "End": [[13, 13]]}
+    with pytest.raises(ValueError, match="2 lines hold 'items'"):
+        build_book.code_steps({"Loop": ["items"]}, snippets)
+    with pytest.raises(ValueError, match="0 lines hold 'gone'"):
+        build_book.code_steps({"Loop": ["gone"]}, snippets)
+    with pytest.raises(ValueError, match="'for item' comes before 'return None'"):
+        build_book.code_steps({"Loop": [["return None", "for item"]]}, snippets)
+    # Every lesson's anchors hold in this checkout.
+    course = build_book.with_code(json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8")))
+    assert all(lesson["steps"].keys() == lesson["codeSteps"].keys()
+               for lesson in course["lessons"] if "codeSteps" in lesson)
+
+
 def lesson_numbers(pages: list[dict]) -> dict[str, str]:
     """Each lesson id and the number the course shows for it, as learning-path.mjs numbers them.
 
