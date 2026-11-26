@@ -4,12 +4,13 @@ For the walkthrough, start with [Phase 18: Coding workspace](../phase18-workspac
 
 ## File tools
 
-`file_tools(workspace, *, writable=True, before_write=None, hidden=())` in
+`file_tools(workspace, *, writable=True, before_write=None, hidden=(), layer=None)` in
 [files.py](../../agent/tools/files.py) returns `Tool`s for one workspace
 directory, which must exist. `hidden` holds absolute paths that no tool reads,
 searches or changes, such as a sandbox `Policy`'s `deny_read`. A `ValueError`
 names a workspace that is not a directory or a hidden path that is not
-absolute.
+absolute. `layer` keeps the tools' writes out of the workspace; see
+[Layers](#layers).
 
 | Tool | Arguments | Returns |
 | --- | --- | --- |
@@ -182,9 +183,98 @@ left. Checkpoint `n` stays and stays open. A restore stopped at any point can be
 run again with the same result, because the checkpoints it leaves are the
 older ones.
 
+## Layers
+
+`file_tools(..., layer=...)` puts a layer between the tools and the workspace's
+bytes. Every path is checked against the workspace exactly as without one; the
+layer decides only where the bytes are:
+
+| Called | With | Returns |
+| --- | --- | --- |
+| `layer.source(file)` | the absolute workspace path a read, an edit or a search's start resolved to | the path to read it from, or `None` when the layer deleted it |
+| `layer.write(file, data)` | the path an edit or a write is about to write, after `before_write`, and its new bytes | nothing: it keeps them in place of the file |
+| `layer.files(start)` | a search's start | the workspace paths of the files the layer holds under it |
+
+A search reads the workspace's files through `source`, leaves out those it
+returns `None` for, then reads the files only the layer holds, in name order.
+
+`Overlay(workspace, store)` in [overlay.py](../../agent/ext/overlay.py) is the
+layer this runtime has. `store` must be outside the workspace and must not
+contain it. One process owns a store; its threads, and any number of `Overlay`
+objects on that store, may call the methods at once: they take turns on one lock
+per resolved store path and share one manifest.
+
+| Method | Does |
+| --- | --- |
+| `source(file)` | the copy in the upper layer when the manifest names one, `None` for a deleted file, else `file` |
+| `write(file, data)` | writes the copy, then names the file in the manifest, with the SHA-256 of the workspace's file the first time (`null` when there is none); `ValueError` when the upper layer holds a directory there |
+| `files(start)` | the files the upper layer holds at or under `start` |
+| `delete(path)` | resolves `path` as the tools do, then leaves a whiteout for a workspace file, or drops a file only the layer held from the manifest; `FileNotFoundError` when neither has it |
+| `diff()` | `[{"path", "change"}]` in path order, `change` being `"added"`, `"modified"` or `"deleted"`; a copy with the workspace file's bytes is no change |
+| `commit()` | writes each copy down and removes each deleted file, empties the layer and returns the paths this call wrote or removed; `ValueError` or `PermissionError`, before anything is written, for a change that fails the commit checks |
+| `discard()` | empties the layer and returns the paths it changed; the workspace is not touched |
+
+### Store layout
+
+```text
+store/
+  layer.json      {"base": {"july_report.csv": "9f2c...", "drafts/summary.md": null}, "deleted": ["notes.md"]}
+  upper/july_report.csv
+  upper/drafts/summary.md
+```
+
+`base` names every file the layer has written or deleted, with the digest its
+workspace file had the first time. A copy under `upper/` counts only while
+`base` names it. `write` puts the copy in place first and then replaces the
+manifest whole, through a temporary file, so a write that fails, or a crash,
+leaves the layer as it was before it: a deleted file stays deleted. `commit()`
+and `discard()` empty the manifest first, then rename `upper/` to `.trash-` and
+a random hex and delete it. Writes, commits and discards hold the store's lock
+throughout, so an edit never lands between a commit's check and its clearing.
+The first `Overlay` on a store in a process reads the manifest, and every write
+keeps it in memory too; an `Overlay` in a new process sees the layer an earlier
+one left.
+
+A name is the file's path in the workspace, links resolved. On a file system
+that ignores case, a spelling in another case of a name the manifest has, which
+names the same file, is taken as that name, so `Report.csv` reads the copy
+`report.csv` has.
+
+### Commit checks
+
+The manifest is a file the runtime reads back, and the workspace may have
+changed since the layer copied a file: a command, the person or another program
+can write it. Before writing anything, `commit()` checks every change:
+
+- A name must be a relative path without `..`, and no part of it may be a link
+  now.
+- The workspace's file must hold what it held when the layer first wrote or
+  deleted it, or already hold the copy, or, for a deletion, be gone. Anything
+  else refuses the commit with `ValueError`, so a change made under the layer
+  after its first write is never overwritten unseen. A change made between an
+  edit's read and its first write is the race the tools have without a layer.
+- A copy must pass `check_writable`. A deletion must find a regular file or
+  nothing there, and must not be `protected_path`.
+
+Then each copy replaces its file through `replace_file` and each deleted file is
+removed. A commit stopped part way can be run again: what it already wrote
+holds its copy, is no longer a change, and is not in the paths the second call
+returns.
+
+### What a layer does not cover
+
+`run_command` runs in the workspace itself. A command reads the workspace's
+files, not the layer's copies, and its writes land at once, in no `diff()`, and
+no `discard()` undoes them. Commands would see the merged view only if the
+sandbox mounted it with overlayfs, as bubblewrap's `--overlay-src` and
+`--overlay` options do from release 0.11, with whiteouts in the kernel's form,
+a character device, rather than this manifest's list. This runtime does not.
+
 ## Example and tests
 
-[50_workspace.py](../../examples/50_workspace.py) runs the whole path offline.
-[test_files.py](../../tests/test_files.py) and
-[test_checkpoints.py](../../tests/test_checkpoints.py) pin the tools and the
-checkpoints through their public interfaces.
+[50_workspace.py](../../examples/50_workspace.py) runs the whole path offline,
+and [59_workspace_layers.py](../../examples/59_workspace_layers.py) the same
+tools over a layer. [test_files.py](../../tests/test_files.py),
+[test_checkpoints.py](../../tests/test_checkpoints.py) and
+[test_overlay.py](../../tests/test_overlay.py) pin the tools, the checkpoints
+and the layer through their public interfaces.

@@ -108,6 +108,53 @@ The CLI offers `run_command` too: `--sandbox`, `--workspace`, `--write`,
 `--network`, `--allow-domain` and `--docker-image` configure it, and it asks
 `Approve tool N? [y/N]` before a call that needs approval.
 
+## Isolation levels
+
+A sandbox keeps a command off part of the host. What it still shares with the
+host is what a way out has to break, and the less it shares, the more it costs
+to start and run:
+
+| Level | Shares with the host | In this runtime |
+| --- | --- | --- |
+| Process sandbox | the kernel, and every file it does not hide | `Bubblewrap`, `Seatbelt` |
+| Container | the kernel; its files come from an image and its mounts | `Docker` |
+| User-space kernel, such as gVisor | few system calls: gVisor answers most itself | none |
+| MicroVM, such as Firecracker | the hypervisor; it runs a kernel of its own | none |
+| Remote machine | nothing on your machine but what you send it | none |
+
+Under both of this runtime's Linux sandboxes, `uname -r` prints the host's
+kernel release: a command is a process of the host's kernel, and a bug in that
+kernel is a way out of either. The two differ in files and the network.
+[Bubblewrap](../agent/tools/shell/sandbox.py) mounts the host's root read-only,
+so `cat ~/.aws/credentials` reads Kim's keys unless `deny_read` hides them, and
+with `domains` its proxy refuses every other host by name. The
+[Docker](../agent/tools/shell/sandbox.py) backend sees only its image and the
+workspace, so the file is not there, but it has no allowlist: the network is on
+for every host or off for all. The Isolation Levels lesson plays both.
+
+The
+[Agent SDK's deployment guide](https://code.claude.com/docs/en/agent-sdk/secure-deployment#isolation-technologies)
+rates sandbox-runtime, containers, gVisor and VMs by isolation, overhead and
+complexity: gVisor's file-heavy work can run 10 to 200 times slower, and
+Firecracker boots a microVM in under 125 ms.
+[Docker Sandboxes](https://www.docker.com/products/docker-sandboxes/) runs Claude
+Code or Codex in a microVM with its own kernel and its own Docker Engine, under a
+network policy that denies every host but those it allows.
+
+Where a credential lives matters as much as the level.
+[command.py](../agent/tools/shell/command.py) gives no command a variable whose
+name holds `KEY`, `SECRET` or `TOKEN`, so a key in the environment never reaches
+one. A command that needs a key can still be given none: in the guide's proxy
+pattern, a proxy on the host adds the key to requests for one allowed host, and
+the command never holds it. [proxy.py](../agent/tools/shell/proxy.py) does not
+do that. For HTTPS it sees `CONNECT host:443` and then an encrypted tunnel, so
+to add a header it would have to end TLS with a certificate authority the
+sandbox trusts. For plain HTTP it could, but the key would then cross the
+network in clear text. Docker Sandboxes keeps "the real secret" on the host, and
+[Claude Code on the web](https://www.anthropic.com/engineering/claude-code-sandboxing)
+gives git a scoped credential that a proxy checks before it attaches the real
+token.
+
 ## Boundaries
 
 - Approval shows a call as the model sent it. It is only as careful as the
