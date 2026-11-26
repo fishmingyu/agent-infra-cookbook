@@ -178,7 +178,7 @@ test("every lesson names one to three pages from other agents: whose it is, its 
   const hosts = ["code.claude.com", "learn.chatgpt.com", "docs.langchain.com", "opencode.ai", "earendil.com", "x.com",
     "developers.openai.com", "platform.claude.com", "openai.com", "openai.github.io", "www.anthropic.com"];
   // Each source has a mark, kept in the repository as logo-<name>.svg.
-  const marks = { "Claude Code": "claude", "Claude Agent SDK": "claude", "Claude Research": "claude", Codex: "openai",
+  const marks = { "Claude Code": "claude", "Claude Agent SDK": "claude", Anthropic: "claude", Codex: "openai",
     "OpenAI Agents SDK": "openai", Pi: "pi",
     "DeepSeek Harness": "deepseek", OpenCode: "opencode", LangChain: "langchain", "LangChain Deep Agents": "langchain",
     LangGraph: "langgraph", "Claude API": "claude", "OpenAI API": "openai" };

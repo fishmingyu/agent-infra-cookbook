@@ -450,7 +450,7 @@ function lessonPage(lesson) {
 const LOGO = {
   "Claude Code": "claude",
   "Claude Agent SDK": "claude",
-  "Claude Research": "claude",
+  Anthropic: "claude",
   Codex: "openai",
   "OpenAI Agents SDK": "openai",
   "Claude API": "claude",

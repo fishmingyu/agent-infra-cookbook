@@ -1648,8 +1648,8 @@
           "href": "https://learn.chatgpt.com/docs/agent-configuration/subagents#triggering-subagent-workflows"
         },
         {
-          "source": "Claude Research",
-          "title": "Claude Research: parallel subagents, 15× the tokens",
+          "source": "Anthropic",
+          "title": "Anthropic: parallel subagents, 15× the tokens",
           "note": "How we built our multi-agent research system",
           "href": "https://www.anthropic.com/research/multi-agent-research-system"
         }
