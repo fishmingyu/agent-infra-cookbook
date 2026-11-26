@@ -120,6 +120,7 @@ the [learning path and reference map](docs/learning-path.md): nine stages,
 | [18. Coding workspace](docs/phase18-workspace.md) | Read ranges, search and edit by exact replacement inside one workspace; save each file before its first change and restore it. | `50_workspace` |
 | [19. Agent swarm](docs/phase19-agent-swarm.md) | Run one task over a list of items, a few children at a time within the subagents' bound, and get one table of answers in item order. | `51_agent_swarm` |
 | [20. Handoffs](docs/phase20-handoffs.md) | Pass one conversation between roles: a transfer tool changes the prompt section and tools from the next request, kept in extension state | `52_handoffs` |
+| [21. Agent teams](docs/phase21-agent-teams.md) | A lead and named teammates that keep their Sessions, get mail the host delivers before their next request and share one task list. | `53_agent_team` |
 
 For the next mechanisms, read the [Pi / DSH gap audit](docs/frontier-harnesses.md)
 and [agent swarm design](docs/agent-swarms.md). They distinguish implemented
@@ -138,6 +139,7 @@ server, preserving usage when cancellation or validation withholds a decision.
 `50_workspace` is always offline and runs real tests with `run_command` in a temporary workspace.
 `51_agent_swarm` is always offline and runs six scripted clerks, three at a time, in threads.
 `52_handoffs` is always offline and passes one session between three scripted roles.
+`53_agent_team` is always offline and runs a lead and two teammates in threads over a temporary Board.
 
 ## How the code is organized
 
@@ -151,7 +153,7 @@ agent/
   loop.py     one run: request, run the tool calls, feed the results back
   runtime.py  Agent: the loop, with a session and context control
   ext/        built on the runtime: subagents, swarms, handoffs, evaluation, memory, async and durable
-              tools, skills, plans, retrieval, programs, coordination, capabilities, budgets,
+              tools, skills, plans, retrieval, programs, coordination, teams, capabilities, budgets,
               workspace checkpoints, and recovery: responses, model steps, phases, scheduling,
               summary jobs
   cli.py      python -m agent
@@ -175,8 +177,8 @@ Boundaries section says what it leaves out.
 The Agent Lab organizes 35 lessons into nine stages: the basic agent,
 context and memory, extending the agent, safety and permissions, tools at scale, multi-agent,
 long-running work, coding agents and evaluation. The course begins with Talk to an LLM and has 19 core lessons and 16 optional deep dives, in one order. Each question
-names the next question. Swarms, recovery records, native decisions
-and request evidence have docs and examples but no lesson; the
+names the next question. Swarms, recovery records, native decisions,
+request evidence and agent teams have docs and examples but no lesson; the
 [learning path](docs/learning-path.md#runtime-the-course-does-not-teach) lists them.
 
 Follow one report assistant as a shared design exercise: each lesson shows one

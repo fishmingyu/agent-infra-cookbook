@@ -133,6 +133,13 @@ Each phase doc's Boundaries section says what it leaves out.
 - [x] [Role handoffs](docs/reference/handoffs.md): one conversation passed between roles by `transfer_to_<name>` tools, the active role kept in extension state from the next request, through resume and compaction
 - [ ] A handoff that also hands over a filtered or summarized history, as the Agents SDK's input filters do
 
+## [Phase 21: Agent teams](docs/phase21-agent-teams.md)
+
+- [x] A lead and named teammates over one Board: teammate Sessions kept between runs, host-bound senders and a flat team
+- [x] Mail delivered as notices before a member's next request, or as the input of an idle member's next run, and acknowledged once its Session holds it
+- [x] Idle notices with each run's answer, `max_teammates` and `max_running`, approvals from the lead's thread, shutdown after the current run
+- [ ] Teams that survive a restart, interrupting a running teammate, and evaluating a team against one agent with the same budget
+
 ## Frontier harness and swarm work
 
 The [evidence-based gap matrix](docs/frontier-harnesses.md) compares pinned Pi,
