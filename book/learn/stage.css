@@ -1,55 +1,92 @@
-/* The stage. What the reader plays or operates runs on an instrument panel in the page's own theme: a cool ground a
-   step under the page with a dot grid and a firmer edge, so it stands apart from the reading surface in light and dark
-   alike. What is running glows in the accent, the clock reads in mono, and a light by Play says the run is going. */
+/* The stage. What the reader plays or operates is drawn as an instrument's window in the page's own theme: the scene
+   on the surface, framed by chrome, a title bar over it and the transport under it on the stage colour, parted from
+   the scene by a firmer edge. A light before the title says whether the run is going; what runs now glows in the
+   accent; the clock reads in mono. */
 :is(.walkthrough, .player, .stream-replay-card, .so-figure, .rq-workbench, .code-card) {
   color: var(--ink);
-  background-color: var(--stage);
+  background-color: var(--surface);
   box-shadow: 0 0 0 1px var(--stage-edge);
 }
-/* Under a scene, dots on an 18px pitch: the ground of an instrument, not of a page. A part or a card in the scene
-   stands on the surface over them. */
-:is(.diagram-scene, .flow-viewport, .player-log-box, .tw-panes, .so-figure, .stream-replay-split) {
-  background-image: radial-gradient(circle at 1px 1px, var(--stage-dot) 1px, transparent 1.4px);
-  background-size: 18px 18px;
+
+/* The chrome. Every figure's title is set one size, in the bar, as a window names what it shows. */
+:is(.walkthrough > .tw-head, .player-head) {
+  min-height: 0; padding: 12px 20px; background: var(--stage); border-bottom: 1px solid var(--stage-edge);
+  box-shadow: inset 0 1px 0 var(--bezel);
+}
+:is(.flow, .lesson-diagram) > .tw-head.is-ruled::after { content: none; }
+:is(.walkthrough > .tw-head, .player-title) h2 { font: 600 var(--text-sm) / 1.4 var(--sans); letter-spacing: 0; }
+.player-head { align-items: center; }
+.player-bars { padding-top: 14px; }
+:is(.walkthrough > .tw-controls, .player-controls) { background: var(--stage); border-top-color: var(--stage-edge); }
+.lesson-diagram .flow-timeline { border-top-color: var(--stage-edge); }
+.code-card .code-tabs { background: var(--stage); border-bottom-color: var(--stage-edge); box-shadow: inset 0 1px 0 var(--bezel); }
+:is(.walkthrough > .tw-controls, .player-controls) { box-shadow: inset 0 1px 0 var(--bezel); }
+
+/* The light: a small lamp before the title, at rest a ring, lit and glowing while the run goes. Play says it in words. */
+:is(.walkthrough > .tw-head, .player-title) h2::before {
+  content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 10px 1px 0; vertical-align: middle;
+  border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--wire);
+}
+:is([data-playing="true"] > .tw-head, .player[data-playing="true"] .player-title) h2::before {
+  background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent), 0 0 10px var(--glow);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is([data-playing="true"] > .tw-head, .player[data-playing="true"] .player-title) h2::before {
+    animation: stage-lamp 1.6s ease-in-out infinite;
+  }
+  @keyframes stage-lamp { 50% { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent), 0 0 4px var(--glow); } }
 }
 
-/* What runs now glows: the bar the clock is in, the cursor, a part in use, the current stage and the current line. */
-.schedule-bar[data-tone="active"] .schedule-elapsed {
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--bar-ink) 70%, transparent), 0 0 18px -3px var(--glow);
+/* The transport is one set of media controls in every figure: borderless step buttons on the bar, one compact Play
+   in the accent, the clock, then the track. */
+.walkthrough > .tw-controls .flow-transport { gap: 2px; }
+.walkthrough .flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]),
+.player-controls .player-icon:not([data-p="toggle"]) {
+  width: 36px; height: 36px; min-height: 0; padding: 0; border-color: transparent; background: transparent; color: var(--ink);
 }
-.diagram-time-cursor { width: 2px; box-shadow: 0 0 10px 1px var(--glow); }
-.diagram-paths [data-link].is-current { filter: drop-shadow(0 0 4px var(--glow)); }
-.flow-part.is-active { box-shadow: 0 0 0 1px var(--accent), 0 0 22px -4px var(--glow); }
-.flow-time-mark.is-current,
-.flow-checkpoints [aria-current="step"] b { box-shadow: 0 0 12px 1px var(--glow); }
-.player-line.is-current { text-shadow: 0 0 12px var(--glow); }
-.tw-card.is-picked, .tw-fn.is-picked { box-shadow: 0 0 0 2px var(--accent), 0 0 20px -4px var(--glow); }
-.player-progress > i { box-shadow: 0 0 10px var(--glow); }
+.walkthrough .flow-transport :is([data-tw="frame-back"], [data-tw="frame-next"]):hover:not(:disabled),
+.player-controls .player-icon:not([data-p="toggle"]):hover { background: var(--hover); }
+.walkthrough .flow-transport [data-tw="play"], .player-controls .player-icon[data-p="toggle"] {
+  min-width: 64px; height: 36px; min-height: 0; margin-inline: 4px; padding: 0 14px; border-radius: var(--radius);
+  font: 600 var(--text-xs) / 1 var(--sans); letter-spacing: 0.01em;
+}
+.player-controls .player-icon[data-p="toggle"] { min-width: 36px; width: 36px; padding: 0; }
+/* The track: a thin line on the bar and a round thumb in the accent. */
+.walkthrough .flow-scrubber input { appearance: none; -webkit-appearance: none; background: transparent; }
+.walkthrough .flow-scrubber input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--line-strong); }
+.walkthrough .flow-scrubber input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--line-strong); }
+.walkthrough .flow-scrubber input::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border: 0; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent), 0 0 10px var(--glow);
+}
+.walkthrough .flow-scrubber input::-moz-range-thumb {
+  width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent), 0 0 10px var(--glow);
+}
+.player-controls .player-progress::before, .player-controls .player-progress i { top: 9px; height: 4px; }
+.player-controls .player-progress::before { background: var(--line-strong); box-shadow: none; }
+
+/* A planned bar is opaque, so the time grid does not run through it. */
+.schedule-bar[data-reveal][aria-hidden="true"] .schedule-elapsed { background: var(--surface); }
+
+/* What runs now glows: the bar the clock is in, the cursor, a part in use, the current stage and the picked tool. */
+.schedule-bar[data-tone="active"] .schedule-elapsed {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--bar-ink) 60%, transparent), 0 0 14px -4px var(--glow);
+}
+.diagram-time-cursor { width: 2px; box-shadow: 0 0 8px var(--glow); }
+.flow-part.is-active { box-shadow: 0 0 0 1px var(--accent), 0 0 16px -4px var(--glow); }
+.flow-time-mark.is-current, .flow-checkpoints [aria-current="step"] b { box-shadow: 0 0 10px var(--glow); }
+.tw-card.is-picked, .tw-fn.is-picked { box-shadow: 0 0 0 2px var(--accent), 0 0 16px -4px var(--glow); }
+.player-controls .player-progress i { box-shadow: 0 0 8px var(--glow); }
 
 /* The clock: the frame the run stands on and the last, in mono, beside the transport. */
 .flow-timecode {
-  min-width: 4.5ch; padding: 0 2px 0 8px; color: var(--accent-ink);
+  min-width: 4.5ch; padding: 0 2px 0 8px; color: var(--ink);
   font: 600 var(--text-xs) / 1 var(--mono); letter-spacing: 0.02em; text-align: right;
 }
 .flow-timecode span { color: var(--faint); font-weight: 400; }
-
-/* The light: Play glows while the run goes, and its glow breathes where motion is allowed. */
-[data-playing="true"] [data-tw="play"],
-[data-playing="true"] [data-p="toggle"] {
-  box-shadow: 0 0 0 1px var(--accent), 0 0 18px -2px var(--glow);
-}
-@media (prefers-reduced-motion: no-preference) {
-  [data-playing="true"] :is([data-tw="play"], [data-p="toggle"]) { animation: stage-breathe 1.6s ease-in-out infinite; }
-  @keyframes stage-breathe {
-    50% { box-shadow: 0 0 0 1px var(--accent), 0 0 6px -2px var(--glow); }
-  }
-}
 
 /* Forced colours draw the stage's edge as a line, since its box-shadow is dropped. */
 @media (forced-colors: active) {
   :is(.walkthrough, .player, .stream-replay-card, .so-figure, .rq-workbench, .code-card) { outline: 1px solid CanvasText; }
 }
-
-/* On the stage the chip fill is the ground's own shade, so code and commands stand on the surface with a hairline. */
-.code-card :is(.code-block, .code-command, .code-runners) { background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
-.code-card .code-runners [aria-checked="true"] { background: var(--stage); }

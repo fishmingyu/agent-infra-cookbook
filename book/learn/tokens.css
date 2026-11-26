@@ -122,6 +122,7 @@
   --stage-edge: #d3dbe3;
   --stage-dot: rgb(53 77 101 / 0.16);
   --glow: rgb(0 102 158 / 0.3);
+  --bezel: rgb(255 255 255 / 0.85); /* the light caught by a chrome bar's top edge */
 
   --header-height: 64px;
   --sidebar-width: 264px;
@@ -181,4 +182,5 @@
   --stage-edge: #2f3842;
   --stage-dot: rgb(160 180 200 / 0.14);
   --glow: rgb(79 160 219 / 0.6);
+  --bezel: rgb(255 255 255 / 0.05);
 }

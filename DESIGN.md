@@ -250,14 +250,16 @@ a table, a list of terms, the notes of the idea to keep. A card is what the read
 an object: a figure that is played or operated (a control in it, or a round trip, a stream or a flow line that keeps
 playing), a film, a workbench, the Code and Run card, and a specimen that depicts a thing (a slip, a handoff, a
 program). Every card has the same edge: `surface`, `--radius-card`, and `--raise`, a `line` hairline all round, so its
-left edge lines up with the text's. A card the reader plays or operates, and the Code and Run card, is a **stage**: it
-follows the page's theme on a ground of its own, `--stage`: a cool grey a step under the white page in light, a black a
-step under the paper in dark, with a dot grid on an 18px pitch under its scene and a firmer `--stage-edge` hairline,
-so it stands apart from the reading surface as clearly in either theme. Code and commands in it stand on `surface`.
-What runs now glows in `--glow`: the bar the clock is in, the time cursor, a part in use, the current stage's mark, the
-current line, the picked tool. The frame counter beside the transport reads the frame and the last in `mono`, and Play
-glows while the run goes, breathing only where motion is allowed. The reader can tell at a glance what to read and what
-runs. Nothing in a card is a second card:
+left edge lines up with the text's. A card the reader plays or operates, and the Code and Run card, is a **stage**, drawn as an instrument's window in
+the page's own theme. Its scene stands on `surface`; a title bar over it and the transport under it are its chrome, on
+`--stage` (a cool grey in light, a black a step under the paper in dark) with a `--bezel` highlight on their top edge,
+parted from the scene and framed by the firmer `--stage-edge`. Every stage's title is set one size (`sm`, 600) in its
+bar, after a small lamp: a ring at rest, lit in the accent with a `--glow` while the run goes, breathing only where
+motion is allowed; Play says it in words. The transport is the same in every figure: borderless step buttons, one
+compact Play in the accent, a frame counter in `mono` (the frame and the last), and a thin track with a round thumb.
+What runs now glows: the bar the clock is in, the time cursor, a part in use, the current stage's mark, the picked
+tool. A planned bar is opaque, so the time grid does not run through it. No texture or grid lies under a scene.
+Nothing in a card is a second card:
 its items are parted by `line` hairlines, and a small readout in it is a `--chip` fill (`sunken` in light, `paper` in
 dark, since `sunken` would read as a hole in a dark card). Dialogs cast their own shadow.
 
