@@ -72,6 +72,109 @@ def child_tree_chat(role, requests):
                                         'finish_reason': 'tool_calls' if message.get('tool_calls') else 'stop'}]})
     return answer
 
+
+def team_chats():
+    """Authored lead, drafter and checker replies for the agent team; each decides from what its conversation holds.
+
+    The totals come from the actual expense tool results, the revisions from the actual Board results, and the
+    lead's answer from the idle notices it was delivered, so a reply never assumes a step that did not happen.
+    """
+    from agent.ext.team import IDLE, MESSAGE
+
+    def reply(messages, content=None, calls=()):
+        message = {'role': 'assistant', 'content': content}
+        if calls:
+            message['tool_calls'] = [{'id': f'{name}-{len(messages)}-{i}', 'type': 'function', 'function': {
+                'name': name, 'arguments': json.dumps(arguments)}} for i, (name, arguments) in enumerate(calls)]
+        return json.dumps({'model': 'offline', 'choices': [
+            {'message': message, 'finish_reason': 'tool_calls' if calls else 'stop'}]})
+
+    def done(messages):
+        """Each call in the conversation as (name, arguments, decoded result), in order."""
+        results = {m['tool_call_id']: json.loads(m['content']) for m in messages if m['role'] == 'tool'}
+        return [(call['function']['name'], json.loads(call['function']['arguments']), results[call['id']])
+                for m in messages if m['role'] == 'assistant' for call in m.get('tool_calls') or []]
+
+    def totals(calls):
+        return {arguments['category']: sum(row['amount'] for row in result)
+                for name, arguments, result in calls if name == 'expenses'}
+
+    def lead(messages, **options):
+        calls = done(messages)
+        names = [name for name, _, _ in calls]
+        heard = [json.loads(m['content'].removeprefix(IDLE)) for m in messages
+                 if m['role'] == 'user' and m['content'].startswith(IDLE)]
+        if 'create_task' not in names:
+            return reply(messages, calls=[
+                ('create_task', {'description': 'Draft the travel section'}),
+                ('create_task', {'description': 'Draft the meals section'}),
+                ('create_task', {'description': 'Check the report totals', 'needs': ['T1', 'T2']})])
+        if 'add_teammate' not in names:
+            return reply(messages, calls=[
+                ('add_teammate', {'name': 'checker', 'agent': 'auditor',
+                                  'task': 'Check the totals in T3 once T1 and T2 are published.'}),
+                ('add_teammate', {'name': 'drafter', 'agent': 'writer',
+                                  'task': 'Draft T1 (travel) and T2 (meals) from the expense records, publish '
+                                          'each, then tell checker what to watch for.'})])
+        checked = [report for report in heard if report['name'] == 'checker' and 'Totals' in report['answer']]
+        if checked and 'shutdown_teammate' not in names:
+            return reply(messages, calls=[('shutdown_teammate', {'name': 'checker'}),
+                                          ('shutdown_teammate', {'name': 'drafter'})])
+        if 'shutdown_teammate' in names:
+            drafted = next(report['answer'] for report in heard if report['name'] == 'drafter')
+            return reply(messages, f"July report ready. {drafted} {checked[-1]['answer']}")
+        return reply(messages, 'Waiting for the team.')
+
+    def drafter(messages, **options):
+        calls = done(messages)
+        names = [name for name, _, _ in calls]
+        if 'claim_task' not in names:
+            return reply(messages, calls=[('claim_task', {'id': 'T1', 'revision': 0}),
+                                          ('claim_task', {'id': 'T2', 'revision': 0})])
+        if 'expenses' not in names:
+            return reply(messages, calls=[('expenses', {'category': 'travel'}), ('expenses', {'category': 'meals'})])
+        spent = totals(calls)
+        if 'publish_task' not in names:
+            claimed = {arguments['id']: result['revision'] for name, arguments, result in calls if name == 'claim_task'}
+            return reply(messages, calls=[
+                ('publish_task', {'id': task, 'revision': claimed[task], 'name': category, 'base_revision': 0,
+                                  'content': f'{category.capitalize()}: {spent[category]}'})
+                for task, category in (('T1', 'travel'), ('T2', 'meals'))])
+        if 'send_message' not in names:
+            return reply(messages, calls=[('send_message', {'to': 'checker',
+                                                            'text': 'travel total includes the refund'})])
+        return reply(messages, f"Drafted travel ({spent['travel']}) and meals ({spent['meals']}).")
+
+    def checker(messages, **options):
+        calls = done(messages)
+        names = [name for name, _, _ in calls]
+        told = any(m['role'] == 'user' and m['content'].startswith(MESSAGE) for m in messages)
+        if not told:
+            if 'claim_task' not in names:
+                return reply(messages, calls=[('claim_task', {'id': 'T3', 'revision': 0})])
+            return reply(messages, 'T3 needs T1 and T2 first; I will check once they are published.')
+        if 'board_tasks' not in names:
+            return reply(messages, calls=[('board_tasks', {})])
+        claimed = [result for name, _, result in calls if name == 'claim_task' and 'error' not in result]
+        if not claimed:
+            tasks = next(result for name, _, result in reversed(calls) if name == 'board_tasks')
+            revision = next(task['revision'] for task in tasks if task['id'] == 'T3')
+            return reply(messages, calls=[('claim_task', {'id': 'T3', 'revision': revision})])
+        if 'expenses' not in names:
+            return reply(messages, calls=[('expenses', {'category': 'travel'}), ('expenses', {'category': 'meals'})])
+        spent = totals(calls)
+        total = spent['travel'] + spent['meals']
+        if 'publish_task' not in names:
+            return reply(messages, calls=[('publish_task', {
+                'id': 'T3', 'revision': claimed[-1]['revision'], 'name': 'totals', 'base_revision': 0,
+                'content': f"Travel {spent['travel']} + meals {spent['meals']} = {total}"})])
+        refund = -sum(row['amount'] for name, arguments, result in calls if name == 'expenses'
+                      for row in result if row['amount'] < 0)
+        return reply(messages, f"Totals check: {total}. Travel {spent['travel']} includes the {refund} refund.")
+
+    return lead, drafter, checker
+
+
 def model_step_chat(messages, **kwargs):
     """Measure once, then answer from the real tool result, including interrupted-effect feedback."""
     if messages[-1]['role'] == 'tool':
