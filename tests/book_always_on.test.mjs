@@ -55,7 +55,9 @@ test("the runner takes a run's events under the turn lock, and put() never waits
   const run = method("_run");
   assert.match(run, /"woke": \[\{"source": e\.source, "text": e\.text, "at": e\.at\} for e in events\]/);
   assert.match(run, /KEY: \{"run": number, "source": event\.source, "at": event\.at\}/);
-  assert.ok(run.indexOf("self.session.add_items(") < run.indexOf("self.agent.resume("));
+  // A batch a turn left unfinished is finished first; the wake's notices are stored before the turn they start.
+  assert.ok(run.indexOf("self.session.pending()") < run.indexOf("self.session.add_items("));
+  assert.ok(run.indexOf("self.session.add_items(") < run.lastIndexOf("self.agent.resume("));
 });
 
 test("the figure never runs two turns at once, and each turn starts where something woke it", () => {
