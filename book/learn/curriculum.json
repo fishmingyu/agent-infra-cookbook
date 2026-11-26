@@ -2071,6 +2071,151 @@
       "referenceLabel": "Phase 15 · Injection and authority"
     },
     {
+      "id": "isolation",
+      "group": "safety",
+      "title": "Isolation Levels",
+      "short": "Isolation Levels",
+      "summary": "A sandbox shares **part of the host**; the less it shares, the **more a way out needs**",
+      "resources": [
+        {
+          "kind": "comparison",
+          "title": "What each level shares with the host",
+          "columns": [
+            "Level",
+            "Shares with the host, and so a way out",
+            "What it costs"
+          ],
+          "rows": [
+            [
+              "Process sandbox: bubblewrap, Seatbelt",
+              "The **kernel**, and every file it does not hide: a kernel bug or a readable file is a way out",
+              "Milliseconds to start"
+            ],
+            [
+              "Container: Docker",
+              "The **kernel**, and of the files only its image and its mounts: a kernel bug is a way out",
+              "A container to start, then each command in it"
+            ],
+            [
+              "User-space kernel: gVisor",
+              "Few **system calls**: gVisor answers most itself, so a way out needs a bug in gVisor first",
+              "Slower system calls; file-heavy work up to 200 times slower"
+            ],
+            [
+              "MicroVM: Firecracker, Docker Sandboxes",
+              "The **hypervisor**: it runs a kernel of its own, so a way out needs a bug in the hypervisor",
+              "A boot, under 125 ms for Firecracker"
+            ],
+            [
+              "Remote machine: a cloud sandbox",
+              "**Nothing** on your machine: a way out reaches the provider's machine and what you sent it",
+              "A network trip per call, and machine time paid for"
+            ]
+          ],
+          "footer": [
+            "This runtime",
+            "**Bubblewrap** and **Seatbelt** are process sandboxes and **Docker** is a container. It has no gVisor, microVM or remote backend."
+          ]
+        },
+        {
+          "kind": "specimen",
+          "title": "Where the rates service's key lives",
+          "parts": [
+            {
+              "label": "In the sandbox's environment",
+              "lines": [
+                "The command reads **RATES_API_KEY** like any other variable.",
+                "A page's order can send it to any host the network reaches."
+              ]
+            },
+            {
+              "label": "On the host, in a proxy",
+              "lines": [
+                "The command sends its request **without a key**.",
+                "The proxy adds it for **rates.example.org** alone; the command never sees it."
+              ]
+            },
+            {
+              "label": "In this runtime",
+              "lines": [
+                "Commands get **no variable** whose name holds KEY, SECRET or TOKEN.",
+                "The proxy checks the **host name** and adds no key."
+              ]
+            }
+          ]
+        }
+      ],
+      "minutes": 7,
+      "takeaway": "A sandbox is as strong as what it **shares with the host**. A process sandbox and a container share the **kernel**, a microVM only the **hypervisor**, a remote machine **nothing** of yours. A key the command never holds is one it cannot leak.",
+      "concepts": [
+        {
+          "title": "Allowed hosts still carry data",
+          "text": "An allowlist names **hosts**, not what goes to them: a key a command has read can leave in a request to an allowed one."
+        },
+        {
+          "title": "A key over HTTPS",
+          "text": "Over HTTPS a proxy sees **CONNECT and a host name**. To add a key it must end TLS with a certificate authority the sandbox trusts, which this one does not."
+        },
+        {
+          "title": "Hide what stays readable",
+          "text": "bubblewrap and Seatbelt leave the host's files **readable**: name a home directory's keys in **deny_read**, or use Docker, which sees only its image and the workspace."
+        }
+      ],
+      "source": "agent/tools/shell/sandbox.py",
+      "code": [
+        "agent/tools/shell/command.py::command_env",
+        "agent/tools/shell/sandbox.py::Bubblewrap.wrap",
+        "agent/tools/shell/sandbox.py::Docker._start"
+      ],
+      "codeSteps": {
+        "The page's order": [
+          "if not any(word in name.upper() for word in SECRET_WORDS)"
+        ],
+        "The kernel": [
+          "args += [\"--unshare-user\", \"--unshare-pid\", \"--unshare-ipc\"]",
+          "args = [self.binary, \"run\", \"-d\", \"--rm\", \"--init\""
+        ],
+        "The files": [
+          "\"--ro-bind\", \"/\", \"/\", \"--dev\", \"/dev\"",
+          "\"-v\", f\"{workspace}:{workspace}\""
+        ],
+        "The network": [
+          "socket_path = self._proxy_for(policy).unix_path()",
+          "args.append(\"--unshare-net\")",
+          "args += [\"--network\", \"none\"]"
+        ]
+      },
+      "doc": "docs/phase5-safety.md",
+      "example": "uv run python -m examples.08_safety",
+      "reading": [
+        {
+          "source": "Claude Agent SDK",
+          "title": "Claude Agent SDK: isolation strength against its cost",
+          "note": "Securely deploying AI agents",
+          "href": "https://code.claude.com/docs/en/agent-sdk/secure-deployment#isolation-technologies"
+        },
+        {
+          "source": "Anthropic",
+          "title": "Anthropic: git credentials kept outside the sandbox",
+          "note": "Beyond permission prompts: making Claude Code more secure and autonomous",
+          "href": "https://www.anthropic.com/engineering/claude-code-sandboxing#claude-code-on-the-web-running-claude-code-securely-in-the-cloud"
+        },
+        {
+          "source": "OpenAI API",
+          "title": "OpenAI API: from a local container to hosted",
+          "note": "Sandbox Agents",
+          "href": "https://developers.openai.com/api/docs/guides/agents/sandboxes#sandbox-providers"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "sandbox",
+        "injection"
+      ],
+      "project": "Run the July report's commands where Kim's AWS keys are out of reach, and keep the rates service's key on the host.",
+      "referenceLabel": "Phase 5 · Sandbox and safety"
+    },
+    {
       "id": "discovery",
       "group": "tools-at-scale",
       "title": "Tool Search",
@@ -4326,6 +4471,196 @@
       ],
       "project": "Let the person undo every change the assistant made to its export code since their last message.",
       "referenceLabel": "API reference · Workspace and checkpoints"
+    },
+    {
+      "id": "layers",
+      "group": "coding",
+      "title": "Workspace Layers",
+      "short": "Workspace Layers",
+      "summary": "The file tools change **copies in a layer**; the workspace changes only on a **commit**",
+      "resources": [
+        {
+          "kind": "specimen",
+          "title": "One edit, two layers",
+          "parts": [
+            {
+              "label": "The workspace: july_report.csv",
+              "code": "member,category,amount\nAda,travel,310\nBo,meals,275\nKim,software,420\ntotal,,695"
+            },
+            {
+              "label": "The upper layer: its copy",
+              "code": "member,category,amount\nAda,travel,310\nBo,meals,275\nKim,software,420\ntotal,,1005"
+            },
+            {
+              "label": "What diff() lists",
+              "lines": [
+                "**july_report.csv** modified",
+                "-total,,695",
+                "+total,,1005"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "terms",
+          "title": "The words of a layer",
+          "items": [
+            [
+              "Lower layer",
+              "The workspace itself. The tools **read through** to it and never write it."
+            ],
+            [
+              "Upper layer",
+              "A directory **outside the workspace** holding a copy of each file the tools wrote, at the same path."
+            ],
+            [
+              "Whiteout",
+              "A note that a file was **deleted**: reads find nothing there, and a commit removes it."
+            ],
+            [
+              "Commit",
+              "Writes each copy **down** into the workspace, after checking the workspace's file did not change since."
+            ]
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "Ways to keep an agent's changes apart",
+          "columns": [
+            "Way: who uses it",
+            "What it covers",
+            "What it costs"
+          ],
+          "rows": [
+            [
+              "Copy each file before it changes: checkpoints here, Claude Code",
+              "Files the **file tools** change",
+              "A command's writes are not saved"
+            ],
+            [
+              "An upper layer: this lesson, overlayfs, container images, AgentFS",
+              "Files the **file tools** change, shown as a diff first",
+              "Commands see the workspace, unless the sandbox mounts the layer"
+            ],
+            [
+              "A shadow git repository: Cline",
+              "**Every file** after each tool use, a command's changes too",
+              "A second repository, written at every step"
+            ],
+            [
+              "A commit for each edit: Aider",
+              "Each edit, in the project's **own history**",
+              "That history fills with the agent's commits"
+            ],
+            [
+              "A worktree for each session: Claude Code, Codex, Cursor",
+              "A **whole checkout**, commands included",
+              "A fresh checkout to set up: dependencies, .env"
+            ],
+            [
+              "A copy-on-write file system: btrfs snapshots, reflink copies",
+              "The **whole tree** at once, sharing what has not changed",
+              "Only on a file system that has it"
+            ],
+            [
+              "Files in the agent's state: LangChain Deep Agents",
+              "Files that **never reach the disk**",
+              "No shell command sees them"
+            ],
+            [
+              "A machine snapshot: Firecracker, E2B, Modal",
+              "Disk, memory and **running processes**",
+              "A VM or a hosted sandbox to run in"
+            ],
+            [
+              "A remote environment: Codex cloud",
+              "Nothing local, until you **open a pull request**",
+              "An environment to set up, with its own copy of the repository"
+            ]
+          ]
+        }
+      ],
+      "minutes": 7,
+      "takeaway": "The file tools write to an **upper layer** outside the workspace and read through it, so the workspace stays as it was. **diff()** shows what would change; **commit()** writes it down and **discard()** drops it.",
+      "concepts": [
+        {
+          "title": "Commands are not covered",
+          "text": "run_command runs in the **workspace itself**: it reads no layer, and its writes land at once. A sandbox could mount the merged view with **overlayfs**; this one does not."
+        },
+        {
+          "title": "A commit checks first",
+          "text": "A file the workspace changed **after the layer copied it** refuses the whole commit, so no edit is overwritten unseen."
+        },
+        {
+          "title": "Pick by what it covers",
+          "text": "Checkpoints and layers cover the **file tools**. A worktree, a snapshot or a remote machine also covers **commands**, for a copy of its own."
+        }
+      ],
+      "source": "agent/ext/overlay.py",
+      "code": [
+        "agent/ext/overlay.py::Overlay.source",
+        "agent/ext/overlay.py::Overlay.write",
+        "agent/ext/overlay.py::Overlay.discard",
+        "agent/ext/overlay.py::Overlay.commit"
+      ],
+      "codeSteps": {
+        "Run 1: a wrong fix": [
+          "return copy if held and copy.exists() else file",
+          [
+            "base.setdefault(name, _digest(self.workspace / name))",
+            3
+          ]
+        ],
+        "Discard": [
+          [
+            "dropped = [entry[\"path\"] for entry in self._changes()]",
+            3
+          ]
+        ],
+        "Run 2: the total line": [
+          "return copy if held and copy.exists() else file",
+          [
+            "base.setdefault(name, _digest(self.workspace / name))",
+            3
+          ]
+        ],
+        "Commit": [
+          "if _digest(target) not in (",
+          [
+            "for target, copy in plan:",
+            6
+          ]
+        ]
+      },
+      "doc": "docs/phase18-workspace.md",
+      "example": "uv run python -m examples.59_workspace_layers",
+      "reading": [
+        {
+          "source": "Claude Agent SDK",
+          "title": "Claude Agent SDK: an overlay to apply or discard",
+          "note": "Securely deploying AI agents",
+          "href": "https://code.claude.com/docs/en/agent-sdk/secure-deployment#writable-locations"
+        },
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: a worktree for each session",
+          "note": "Run parallel sessions with worktrees",
+          "href": "https://code.claude.com/docs/en/worktrees"
+        },
+        {
+          "source": "LangChain Deep Agents",
+          "title": "LangChain Deep Agents: files kept in agent state",
+          "note": "Backends",
+          "href": "https://docs.langchain.com/oss/python/deepagents/backends#statebackend"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "workspace",
+        "checkpoints"
+      ],
+      "project": "Let Kim read the diff of the assistant's change to the July report before any of it reaches the report on disk.",
+      "referenceLabel": "Phase 18 · Coding workspace"
     },
     {
       "id": "eval",

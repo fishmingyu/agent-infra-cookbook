@@ -27,10 +27,11 @@ test("the course is one line: the next lesson is the next in order, deep dives i
   assert.equal(nextLesson(lessons, lesson("loop")).id, "stream");
   assert.equal(nextLesson(lessons, lesson("stream")).id, "retries");
   assert.equal(nextLesson(lessons, lesson("retries")).id, "output");
-  // Safety ends on Prompt Injection, after the Safety Controls unit. Tools at Scale has only deep dives; they
-  // stand between Prompt Injection and subagents.
+  // Safety's core ends on Prompt Injection, after the Safety Controls unit, and its deep dive, Isolation Levels,
+  // follows. Tools at Scale has only deep dives; they stand between Safety and subagents.
   assert.equal(nextLesson(lessons, lesson("sandbox")).id, "injection");
-  assert.equal(nextLesson(lessons, lesson("injection")).id, "discovery");
+  assert.equal(nextLesson(lessons, lesson("injection")).id, "isolation");
+  assert.equal(nextLesson(lessons, lesson("isolation")).id, "discovery");
   assert.equal(nextLesson(lessons, lesson("async")).id, "subagents");
   // Multi-Agent: its two core lessons, Subagents and Agent Swarm, then its deep dives.
   assert.equal(nextLesson(lessons, lesson("subagents")).id, "swarm");
@@ -44,7 +45,8 @@ test("the course is one line: the next lesson is the next in order, deep dives i
   assert.equal(nextLesson(lessons, lesson("approvals")).id, "steering");
   assert.equal(nextLesson(lessons, lesson("steering")).id, "workspace");
   assert.equal(nextLesson(lessons, lesson("testloop")).id, "commands");
-  assert.equal(nextLesson(lessons, lesson("checkpoints")).id, "eval");
+  assert.equal(nextLesson(lessons, lesson("checkpoints")).id, "layers");
+  assert.equal(nextLesson(lessons, lesson("layers")).id, "eval");
   assert.equal(nextLesson(lessons, lessons.at(-1)), undefined);
 });
 

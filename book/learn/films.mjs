@@ -20,6 +20,8 @@ import { film as coordinationFilm } from "./film-coordination.mjs";
 import { film as teamsFilm } from "./film-teams.mjs";
 import { film as evalFilm } from "./film-eval.mjs";
 import { film as trajectoryFilm } from "./film-trajectory.mjs";
+import { film as isolationFilm } from "./film-isolation.mjs";
+import { film as layersFilm } from "./film-layers.mjs";
 
 export { ACTORS };
 
@@ -45,6 +47,8 @@ export const films = Object.fromEntries(
     teams: teamsFilm,
     eval: evalFilm,
     trajectory: trajectoryFilm,
+    isolation: isolationFilm,
+    layers: layersFilm,
   }).filter(([, spec]) => spec),
 );
 

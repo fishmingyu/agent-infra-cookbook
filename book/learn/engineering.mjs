@@ -308,6 +308,7 @@ const ORDER = [
   "capabilities",
   "sandbox",
   "injection",
+  "isolation",
   "discovery",
   "program",
   "async",
@@ -325,6 +326,7 @@ const ORDER = [
   "testloop",
   "commands",
   "checkpoints",
+  "layers",
   "eval",
   "trajectory",
   "budget",
@@ -340,11 +342,11 @@ export const PART_LESSONS = {
   context: ["system", "compaction", "skills", "caching", "injection"],
   session: ["messages", "sessions", "branches", "durable", "approvals"],
   client: ["request", "stream", "output", "budget", "retries"],
-  tools: ["tools", "safety", "capabilities", "discovery", "program", "async", "workspace", "checkpoints"],
+  tools: ["tools", "safety", "capabilities", "discovery", "program", "async", "workspace", "checkpoints", "layers"],
   mcp: ["mcp"],
   hooks: ["hooks"],
   memory: ["retrieval", "memory", "revisions", "indexes"],
-  sandbox: ["sandbox", "commands"],
+  sandbox: ["sandbox", "commands", "isolation"],
 };
 // What each stage of the course adds to the runtime and what it changes in a part already there, by the curriculum's
 // group ids in course order. Every part on the home map, the systems outside included, is added by exactly one
@@ -597,10 +599,13 @@ function architecture(lessons = [], stage = null, done = new Set()) {
         lesson: "stream",
         questions: PART_LESSONS.client,
       }),
+      // Eight tabs are wider than the part: they start at its left corner, and the last stands past its right one,
+      // clear of the names on the line to the MCP Client.
       part("tools", col.M, row.b, "Tools", "", {
         family: "reach",
         lesson: "tools",
         tabs: "left",
+        inset: 0,
         questions: PART_LESSONS.tools,
       }),
       part("mcp", col.R, row.b, "MCP Client", "", { family: "reach", lesson: "mcp", questions: PART_LESSONS.mcp }),
