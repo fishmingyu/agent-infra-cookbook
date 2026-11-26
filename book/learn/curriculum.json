@@ -113,6 +113,14 @@
       "code": [
         "agent/model/client.py::chat_body"
       ],
+      "codeSteps": {
+        "Turn 1": [
+          "return {**params, \"model\": model, \"messages\": messages"
+        ],
+        "Turn 2 · the request": [
+          "return {**params, \"model\": model, \"messages\": messages"
+        ]
+      },
       "doc": "docs/phase1-model.md",
       "example": "uv run python -m examples.01_chat",
       "reading": [
@@ -154,6 +162,14 @@
       "code": [
         "agent/loop.py::Request.chat_messages"
       ],
+      "codeSteps": {
+        "Turn 1": [
+          "[{\"role\": \"system\", \"content\": self.system}, *self.messages]"
+        ],
+        "Turn 2 · the request": [
+          "[{\"role\": \"system\", \"content\": self.system}, *self.messages]"
+        ]
+      },
       "doc": "docs/phase3-agent-loop.md",
       "example": "uv run python -m examples.47_system_prompt --offline",
       "reading": [
@@ -462,6 +478,18 @@
       "code": [
         "agent/context/compaction.py::split_point"
       ],
+      "codeSteps": {
+        "Compact": [
+          [
+            "for index in range(len(view) - 1, -1, -1):",
+            "fitting = [i for i in users if tail[i] <= keep_tokens]"
+          ],
+          [
+            "if fitting:",
+            "split = fitting[0]"
+          ]
+        ]
+      },
       "doc": "docs/phase4-context.md",
       "example": "uv run python -m examples.07_observe",
       "reading": [
@@ -513,6 +541,14 @@
       "code": [
         "agent/context/branches.py::BranchJournal.fork"
       ],
+      "codeSteps": {
+        "Fork": [
+          [
+            "id = uuid4().hex",
+            "return BranchSession(self, branch)"
+          ]
+        ]
+      },
       "doc": "docs/reference/branches.md",
       "example": "uv run python -m examples.37_branches",
       "reading": [
@@ -555,6 +591,16 @@
       "code": [
         "agent/ext/retrieval.py::Knowledge.search"
       ],
+      "codeSteps": {
+        "Search": [
+          "rows = self._db.execute(",
+          [
+            "for row, words in zip(rows, documents):",
+            "score += idf * frequency"
+          ],
+          "return sorted(ranked"
+        ]
+      },
       "doc": "docs/phase11-retrieval.md",
       "example": "uv run python -m examples.49_documents",
       "reading": [
@@ -596,8 +642,23 @@
       "concepts": [],
       "source": "agent/ext/memory.py",
       "code": [
-        "agent/ext/memory.py::Memory.remember"
+        "agent/ext/memory.py::Memory.remember",
+        "agent/ext/memory.py::_ShowFacts.before_request"
       ],
+      "codeSteps": {
+        "Save a fact": [
+          [
+            "fact = {\"id\": self._next_id",
+            "self._write({**scopes, scope: [*facts, fact]})"
+          ]
+        ],
+        "New conversation": [
+          [
+            "listed = _listing(self.memory",
+            "return replace(request, messages=[listed, *request.messages])"
+          ]
+        ]
+      },
       "doc": "docs/phase6-context-engineering.md",
       "example": "uv run python -m examples.14_memory",
       "reading": [
@@ -688,6 +749,17 @@
       "code": [
         "agent/loop.py::Hook"
       ],
+      "codeSteps": {
+        "Before a request": [
+          "def before_request(self, request: Request) -> Request:"
+        ],
+        "Before a tool call": [
+          "def before_tool("
+        ],
+        "After a tool call": [
+          "def after_tool("
+        ]
+      },
       "doc": "docs/phase6-context-engineering.md",
       "example": "uv run python -m examples.12_context",
       "reading": [
@@ -737,8 +809,25 @@
       ],
       "source": "agent/ext/skills.py",
       "code": [
-        "agent/ext/skills.py::Skill.read"
+        "agent/ext/skills.py::Skill.read",
+        "agent/ext/skills.py::Catalog.listing"
       ],
+      "codeSteps": {
+        "List skills": [
+          [
+            "if self.skills:",
+            "for s in self.skills.values()"
+          ]
+        ],
+        "Read a skill": [
+          "target = (self.directory / path).resolve()",
+          [
+            "with target.open(\"rb\") as file:",
+            "content = file.read(MAX_FILE + 1)"
+          ],
+          "return content.decode(\"utf-8-sig\")"
+        ]
+      },
       "doc": "docs/phase9-skills.md",
       "example": "uv run python -m examples.17_skills",
       "reading": [
@@ -787,6 +876,15 @@
       "code": [
         "agent/mcp/server.py::McpServer.call"
       ],
+      "codeSteps": {
+        "Call": [
+          [
+            "result = self._answered(\"tools/call\"",
+            "text = result_text(result)"
+          ],
+          "return text"
+        ]
+      },
       "doc": "docs/phase5-mcp.md",
       "example": "uv run python -m examples.25_mcp_discovery",
       "reading": [
@@ -840,6 +938,14 @@
       "code": [
         "agent/tools/registry.py::Tool._requires_approval"
       ],
+      "codeSteps": {
+        "Refuse": [
+          [
+            "if isinstance(self.needs_approval, bool):",
+            "return bool(self.needs_approval(arguments))"
+          ]
+        ]
+      },
       "doc": "docs/phase5-safety.md",
       "example": "uv run python -m examples.08_safety",
       "reading": [
@@ -897,6 +1003,23 @@
       "code": [
         "agent/ext/capabilities.py::Capabilities.allowed"
       ],
+      "codeSteps": {
+        "Set permissions": [
+          [
+            "identity = self.identity(context)",
+            "rule = self.rules.get(identity, {}).get(name)"
+          ]
+        ],
+        "Refuse": [
+          [
+            "if rule is None:",
+            "return rule(arguments, context) is True"
+          ]
+        ],
+        "Pass": [
+          "return rule(arguments, context) is True"
+        ]
+      },
       "doc": "docs/phase15-capabilities.md",
       "example": "uv run python -m examples.23_capabilities",
       "reading": [
@@ -956,6 +1079,17 @@
       "code": [
         "agent/tools/shell/sandbox.py::Bubblewrap.wrap"
       ],
+      "codeSteps": {
+        "Start the command": [
+          "args = [self.binary, \"--new-session\"",
+          "args += [\"--unshare-user\"",
+          "return args + [\"--as-pid-1\""
+        ],
+        "Limit its writes": [
+          "\"--ro-bind\", \"/\", \"/\"",
+          "args += [\"--bind\" if policy.writable else \"--ro-bind\""
+        ]
+      },
       "project": "Bound what the command that writes the report can reach.",
       "reading": [
         {
@@ -1004,8 +1138,31 @@
       "project": "Hold every reporting tool and offer a request only the ones its task finds.",
       "source": "agent/ext/skills.py",
       "code": [
-        "agent/ext/skills.py::Catalog.find"
+        "agent/ext/skills.py::Catalog.find",
+        "agent/ext/skills.py::_Offered.resolve"
       ],
+      "codeSteps": {
+        "Search": [
+          "for tool in self.candidates:",
+          [
+            "words = set(re.findall(",
+            "score = len(terms & words)"
+          ],
+          "found = [tool for _, _, tool in sorted(ranked)",
+          [
+            "receipt = {\"activated\"",
+            "for tool in found]}"
+          ]
+        ],
+        "Call what was found": [
+          [
+            "arguments = json.loads(call[\"function\"][\"arguments\"])",
+            "name, inner = arguments[\"name\"]"
+          ],
+          "if not isinstance(name, str) or name in CONTROLS",
+          "return {\"id\": call[\"id\"], \"type\": \"function\""
+        ]
+      },
       "doc": "docs/phase9-skills.md",
       "referenceLabel": "Phase 9 · Skills and discovery",
       "example": "uv run python -m examples.17_skills",
@@ -1051,6 +1208,17 @@
       "code": [
         "agent/ext/program.py::ProgramTools.run"
       ],
+      "codeSteps": {
+        "One Program": [
+          "tree = ast.parse(code, mode='exec')",
+          [
+            "for node in ast.walk(tree):",
+            "raise ValueError(f'unsupported syntax"
+          ],
+          "state.block(tree.body)",
+          "return {'result': state.values['result'], 'calls': state.calls}"
+        ]
+      },
       "doc": "docs/phase12-programmatic.md",
       "example": "uv run python -m examples.20_programmatic",
       "reading": [
@@ -1165,8 +1333,21 @@
       ],
       "source": "agent/ext/async_tools.py",
       "code": [
-        "agent/ext/async_tools.py::AsyncTools.tools"
+        "agent/ext/async_tools.py::AsyncTools.tools",
+        "agent/ext/async_tools.py::AsyncTools.finished"
       ],
+      "codeSteps": {
+        "File Reads": [
+          [
+            "wrapped = [Tool(tool.name",
+            "), tool.parameters, partial(self._start, tool)"
+          ],
+          "Tool(\"wait_tasks\""
+        ],
+        "Next Request": [
+          "return [notice(NOTIFICATION + json.dumps(report"
+        ]
+      },
       "doc": "docs/phase7-async-tools.md",
       "example": "uv run python -m examples.15_async_tools",
       "reading": [
@@ -1403,6 +1584,24 @@
       "code": [
         "agent/ext/subagents.py::Subagents.spawn"
       ],
+      "codeSteps": {
+        "Serial Reads": [
+          [
+            "running = sum(child.status == \"running\"",
+            "raise ValueError(f\"{running} subagents are already running"
+          ]
+        ],
+        "Parallel Reads": [
+          [
+            "child = _Child(",
+            "self._children[child.id] = child"
+          ],
+          [
+            "child.thread = threading.Thread(",
+            "child.thread.start()"
+          ]
+        ]
+      },
       "doc": "docs/phase5-subagents.md",
       "example": "uv run python -m examples.10_subagents",
       "reading": [
@@ -1892,6 +2091,26 @@
       "code": [
         "agent/ext/handoffs.py::Handoffs.transfer"
       ],
+      "codeSteps": {
+        "Triage first": [
+          [
+            "return Tool(PREFIX + target",
+            "NO_ARGUMENTS, transfer)"
+          ]
+        ],
+        "Hand it on": [
+          [
+            "run_context().request(\"handoffs.transfer\"",
+            "return {\"from\": active, \"to\": target}"
+          ]
+        ],
+        "The next question": [
+          [
+            "run_context().request(\"handoffs.transfer\"",
+            "return {\"from\": active, \"to\": target}"
+          ]
+        ]
+      },
       "doc": "docs/phase20-handoffs.md",
       "example": "uv run python -m examples.52_handoffs",
       "reading": [
@@ -1964,6 +2183,32 @@
       "code": [
         "agent/ext/coordination.py::Board.publish"
       ],
+      "codeSteps": {
+        "Publish": [
+          "self._db.execute('BEGIN IMMEDIATE')",
+          [
+            "current = self._db.execute('SELECT revision",
+            "if (current[0] if current else 0) != base_revision:"
+          ],
+          [
+            "self._db.execute('INSERT INTO board_artifacts",
+            "UPDATE board_tasks SET status = 'completed'"
+          ]
+        ],
+        "Old revision": [
+          [
+            "if (current[0] if current else 0) != base_revision:",
+            "raise ValueError('artifact conflict"
+          ]
+        ],
+        "Start again": [
+          "if (current[0] if current else 0) != base_revision:",
+          [
+            "self._db.execute('INSERT INTO board_artifacts",
+            "'SET revision = excluded.revision"
+          ]
+        ]
+      },
       "doc": "docs/phase14-coordination.md",
       "example": "uv run python -m examples.22_coordination",
       "reading": [
@@ -2017,8 +2262,30 @@
       ],
       "source": "agent/ext/team.py",
       "code": [
-        "agent/ext/team.py::Team.send"
+        "agent/ext/team.py::Team.send",
+        "agent/ext/team.py::Team._entry"
       ],
+      "codeSteps": {
+        "Mail": [
+          "sent = self.board.send(sender, to, text)"
+        ],
+        "Delivery": [
+          [
+            "MESSAGE + json.dumps(",
+            "\"kind\": kind}}"
+          ]
+        ],
+        "Idle": [
+          [
+            "kind = self._kind(mail)",
+            "content = (IDLE + mail[\"text\"]"
+          ],
+          [
+            "return {**notice(content)",
+            "\"kind\": kind}}"
+          ]
+        ]
+      },
       "doc": "docs/phase21-agent-teams.md",
       "example": "uv run python -m examples.53_agent_team",
       "reading": [
@@ -2106,6 +2373,31 @@
       "code": [
         "agent/ext/planning.py::Plan.execute"
       ],
+      "codeSteps": {
+        "Date Checks": [
+          [
+            "execution = self.registry.perform(",
+            "cancel=run_cancel(), context=run_context())"
+          ],
+          [
+            "usable = execution.failed is False",
+            "verified = usable and self.verify("
+          ],
+          "self.states[id] = {\"status\": \"verified\" if verified else \"failed\""
+        ],
+        "Refresh": [
+          [
+            "if state['status'] != 'pending':",
+            "raise ValueError(\"revise a failed step before another attempt\")"
+          ]
+        ],
+        "Comparison": [
+          [
+            "if any(self.states[n]['status'] != 'verified' for n in step.needs):",
+            "raise ValueError(\"dependencies are not verified\")"
+          ]
+        ]
+      },
       "doc": "docs/phase10-planning.md",
       "example": "uv run python -m examples.18_planning",
       "reading": [
@@ -2202,6 +2494,28 @@
       "code": [
         "agent/ext/durable.py::DurableSession.claim"
       ],
+      "codeSteps": {
+        "Write the order": [
+          [
+            "with self._db:",
+            "return None"
+          ]
+        ],
+        "Resume": [
+          "= self._call(call)",
+          [
+            "elif attempts and not (safe",
+            "\"error\": {\"type\": reason[0]"
+          ]
+        ],
+        "Repeat, no key": [
+          "elif attempts and not (safe",
+          [
+            "with self._db:",
+            "return None"
+          ]
+        ]
+      },
       "doc": "docs/phase8-durable.md",
       "example": "uv run python -m examples.16_durable",
       "reading": [
@@ -2284,6 +2598,45 @@
       "code": [
         "agent/ext/durable.py::DurableSession.approve"
       ],
+      "codeSteps": {
+        "Ask": [
+          [
+            "self._db.execute('INSERT INTO durable_approvals",
+            "(uuid.uuid4().hex, batch_id"
+          ],
+          "raise Paused("
+        ],
+        "Worker stops": [
+          [
+            "SET attempts = attempts - 1",
+            "raise Paused("
+          ]
+        ],
+        "Resume": [
+          [
+            "approval = self._db.execute(",
+            "(batch_id, call['id'])).fetchone()"
+          ],
+          "if approval[1] != 'pending':",
+          "raise Paused("
+        ],
+        "Decide": [
+          [
+            "if approval[1] != 'pending':",
+            "return approval[1] == 'approved'"
+          ]
+        ],
+        "A second call": [
+          [
+            "approval = self._db.execute(",
+            "(batch_id, call['id'])).fetchone()"
+          ],
+          [
+            "self._db.execute('INSERT INTO durable_approvals",
+            "(uuid.uuid4().hex, batch_id"
+          ]
+        ]
+      },
       "doc": "docs/phase13-approvals.md",
       "example": "uv run python -m examples.21_approvals",
       "reading": [
@@ -2336,6 +2689,17 @@
       "code": [
         "agent/tools/files.py::edit"
       ],
+      "codeSteps": {
+        "Not unique": [
+          "old_text, new_text = _the_one(text, old_text, new_text, path)"
+        ],
+        "Unique": [
+          [
+            "line = text.count(",
+            "return f\"Edited {path}"
+          ]
+        ]
+      },
       "doc": "docs/phase18-workspace.md",
       "example": "uv run python -m examples.50_workspace",
       "reading": [
@@ -2381,6 +2745,14 @@
       "code": [
         "examples/50_workspace.py::model"
       ],
+      "codeSteps": {
+        "Read, then fix": [
+          [
+            "passed = json.loads(messages[-1][\"content\"])",
+            "+ (\"and the tests pass.\" if passed"
+          ]
+        ]
+      },
       "doc": "docs/phase18-workspace.md",
       "example": "uv run python -m examples.50_workspace",
       "reading": [
@@ -2427,6 +2799,37 @@
       "code": [
         "agent/tools/shell/command.py::run"
       ],
+      "codeSteps": {
+        "Start": [
+          "argv = sandbox.wrap([\"/bin/sh\", \"-c\", command]",
+          [
+            "process = subprocess.Popen(",
+            "start_new_session=True)"
+          ],
+          [
+            "return {\"exit_code\"",
+            "\"stdout\": stdout.text()"
+          ]
+        ],
+        "Long output": [
+          "stdout, stderr = _Capture(process.stdout), _Capture(process.stderr)",
+          "\"stdout\": stdout.text()"
+        ],
+        "Too slow": [
+          "expired = _wait(process, timeout)",
+          "_kill_group(process)",
+          [
+            "return {\"exit_code\": None if expired",
+            "\"timed_out\": expired}"
+          ]
+        ],
+        "A longer limit": [
+          [
+            "if type(timeout) not in (int, float)",
+            "raise ValueError(f\"timeout must be a number of seconds"
+          ]
+        ]
+      },
       "doc": "docs/reference/safety.md",
       "example": "uv run python -m examples.08_safety",
       "reading": [
@@ -2471,8 +2874,36 @@
       ],
       "source": "agent/ext/checkpoints.py",
       "code": [
-        "agent/ext/checkpoints.py::Checkpoints.restore"
+        "agent/ext/checkpoints.py::Checkpoints.restore",
+        "agent/ext/checkpoints.py::Checkpoints.save"
       ],
+      "codeSteps": {
+        "Save, then write": [
+          [
+            "if file.exists():",
+            "self._write(number, manifest)"
+          ]
+        ],
+        "A new file": [
+          "copy = None",
+          [
+            "manifest[\"files\"][name] = copy",
+            "self._write(number, manifest)"
+          ]
+        ],
+        "A broken edit": [
+          [
+            "if name in manifest[\"files\"]:",
+            "return  # the first copy"
+          ]
+        ],
+        "Restore": [
+          [
+            "for target, source in self._plan(entries):",
+            "target.unlink()"
+          ]
+        ]
+      },
       "doc": "docs/reference/workspace.md",
       "example": "uv run python -m examples.50_workspace",
       "reading": [
@@ -2609,6 +3040,17 @@
       "code": [
         "agent/ext/evals.py::check_answer"
       ],
+      "codeSteps": {
+        "Trials 1 and 2": [
+          [
+            "ok = text == wanted",
+            "failed.append("
+          ]
+        ],
+        "Trials 3 and 4": [
+          "ok = text == wanted"
+        ]
+      },
       "doc": "docs/phase5-evaluation.md",
       "example": "uv run python -m examples.09_eval --offline",
       "reading": [
@@ -2694,6 +3136,20 @@
       "code": [
         "agent/ext/evals.py::run_trial"
       ],
+      "codeSteps": {
+        "Answer": [
+          [
+            "record.failed_checks = check_answer(result.content, task.expect)",
+            "record.outcome = \"failed\" if record.failed_checks else \"passed\""
+          ]
+        ],
+        "Inspect": [
+          [
+            "if observe is not None:",
+            "if record.failed_checks and record.outcome == \"passed\":"
+          ]
+        ]
+      },
       "doc": "docs/phase16-trajectory.md",
       "example": "uv run python -m examples.24_trajectory",
       "reading": [
@@ -2746,6 +3202,27 @@
       "code": [
         "agent/ext/budget.py::TokenLedger.reserve"
       ],
+      "codeSteps": {
+        "Reserve": [
+          "state = self._snapshot(connection)",
+          [
+            "connection.execute('INSERT INTO token_attempts '",
+            "'reserve before dispatch')"
+          ]
+        ],
+        "No room": [
+          [
+            "if tokens > state['available'] or state['overrun']:",
+            "f\"cannot reserve {tokens}"
+          ]
+        ],
+        "Cost unknown": [
+          [
+            "if state['uncertain']:",
+            "raise ConfigError("
+          ]
+        ]
+      },
       "doc": "docs/reference/shared-budget.md",
       "example": "uv run python -m examples.29_shared_budget",
       "reading": [
@@ -2792,6 +3269,23 @@
       "code": [
         "agent/ext/tracing.py::TraceJournal.span"
       ],
+      "codeSteps": {
+        "Save first": [
+          [
+            "span = self.start(name, **options)",
+            "token = _CURRENT.set(span.context)"
+          ]
+        ],
+        "Attempts": [
+          [
+            "except BaseException as error:",
+            "span.finish(state, {'error_type'"
+          ]
+        ],
+        "Start again": [
+          "span.finish('ok')"
+        ]
+      },
       "doc": "docs/reference/tracing.md",
       "example": "uv run python -m examples.36_tracing",
       "reading": [
