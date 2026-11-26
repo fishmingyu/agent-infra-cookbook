@@ -3,7 +3,7 @@
 A draft is written into a staging directory that no Catalog reads. admit() replays held-out tasks without and
 with it, refuses it on any task that does worse, then asks `approve` as a run asks before a tool that needs
 approval; only then is it moved into the root that installed() reads for a Catalog. See
-docs/phase22-prompts-and-skills.md.
+docs/phase23-prompts-and-skills.md.
 """
 
 from dataclasses import dataclass, field

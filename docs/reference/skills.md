@@ -42,7 +42,7 @@ writes the reply, checked as `Skill.load` checks a skill, to `staging/<name>/SKI
 with the draft added, refuses the draft if any task does worse or cannot be scored, and otherwise asks `approve`
 with a call to `admit_skill` carrying the skill's text, under the registry's rule for a tool that needs approval.
 Only an approved draft moves into `root`; `installed(root)` loads what a `Catalog` should read. See
-[Phase 22](../phase22-prompts-and-skills.md).
+[Phase 23](../phase23-prompts-and-skills.md).
 
 ## Failure and lifetime
 

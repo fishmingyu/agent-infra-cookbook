@@ -1,4 +1,4 @@
-# Phase 22: Evolve programs, and the agent's own code
+# Phase 24: Evolve programs, and the agent's own code
 
 A model proposes a change to a program, or to one of the agent's own tools; the
 child runs in a sandbox, and a grader the child cannot reach decides whether it is

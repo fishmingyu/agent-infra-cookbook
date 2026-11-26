@@ -92,8 +92,8 @@ request and inspect its JSON body, response and SSE events; a scripted model ans
 [local book setup](book/README.md) to build and serve it.
 
 This table follows implementation phases. For a guided first read, start with
-the [learning path and reference map](docs/learning-path.md): nine stages,
-21 core lessons (an introduction and 20 questions) and 21 optional deep dives.
+the [learning path and reference map](docs/learning-path.md): ten stages,
+23 core lessons (an introduction and 22 questions) and 27 optional deep dives.
 
 | Phase | What you build | Example |
 | --- | --- | --- |
@@ -103,7 +103,7 @@ the [learning path and reference map](docs/learning-path.md): nine stages,
 | [4. Context](docs/phase4-context.md) | Keep sessions, fork histories, adopt source-bound handoffs and resume saved summary decisions | `06_session`, `37_branches`, `42_context_recovery` |
 | [5. Sandbox & safety](docs/phase5-safety.md) | Tool approval, address checks and sandboxed commands | `08_safety` |
 | [5. Evaluation](docs/phase5-evaluation.md) | Versioned tasks, repeated trials, pass rates and usage | `09_eval` |
-| [5. Subagents](docs/phase5-subagents.md) | Background delegation; persistent child/input identity, activation outcomes and parent delivery | `10_subagents`, `32_durable_children` |
+| [5. Subagents](docs/phase5-subagents.md) | Background delegation; persistent child/input identity, activation outcomes and parent delivery | `10_subagents`, `32_durable_children`, `56_async_subagents` |
 | [5. MCP client](docs/phase5-mcp.md) | MCP connections, lifecycle and on-demand tool-schema loading | `11_mcp`, `25_mcp_discovery` |
 | [6. Context engineering](docs/phase6-context-engineering.md) | Route before assembly, compact before final checks, and restore typed extension state; hooks, output and memory | `12_context`, `13_output`, `14_memory`, `48_request_pipeline`, `55_prompt_cache` |
 | [7. Asynchronous tools](docs/phase7-async-tools.md) | Background execution, first-completion waiting and request-boundary result delivery | `15_async_tools` |
@@ -117,10 +117,13 @@ the [learning path and reference map](docs/learning-path.md): nine stages,
 | [15. Injection & authority](docs/phase15-capabilities.md) | Track untrusted data and enforce trusted identity and argument capabilities at execution. | `23_capabilities` |
 | [16. Outcomes & resource evidence](docs/phase16-trajectory.md) | Grade outcomes, share allowances, retain model responses, reconstruct requests and trace cold workers and retries | `24_trajectory`, `29_shared_budget`, `33_request_evidence`, `36_tracing`, `40_response_records` |
 | [17. Decision models](docs/phase17-decisions.md) | Validate native decisions, preserve results across restart, share admission and explore calibration. | `26_decisions`, `30_decision_budget`, `35_decision_results` |
-| [18. Coding workspace](docs/phase18-workspace.md) | Read ranges, search and edit by exact replacement inside one workspace; save each file before its first change and restore it. | `50_workspace` |
+| [18. Coding workspace](docs/phase18-workspace.md) | Read ranges, search and edit by exact replacement inside one workspace; save each file before its first change and restore it, or keep every change in a layer until a commit. | `50_workspace`, `59_workspace_layers` |
 | [19. Agent swarm](docs/phase19-agent-swarm.md) | Run one task over a list of items, a few children at a time within the subagents' bound, and get one table of answers in item order. | `51_agent_swarm` |
 | [20. Handoffs](docs/phase20-handoffs.md) | Pass one conversation between roles: a transfer tool changes the prompt section and tools from the next request, kept in extension state | `52_handoffs` |
 | [21. Agent teams](docs/phase21-agent-teams.md) | A lead and named teammates that keep their Sessions, get mail the host delivers before their next request and share one task list. | `53_agent_team` |
+| [22. Always-on agents](docs/phase22-always-on.md) | Keep one conversation open with no one at the keyboard: a schedule, an event or a finished child wakes one turn at a time. | `57_always_on` |
+| [23. Prompts and skills from experience](docs/phase23-prompts-and-skills.md) | Propose a system prompt from failed runs and a skill from a graded one; keep each only when a held-out check does not fall. | `60_optimize_prompt`, `61_skills_from_experience` |
+| [24. Evolve programs and tools](docs/phase24-evolve-programs.md) | Evolve a function, or a copy of the agent's own tool, against a grader it cannot reach, and compare the search with sampling at the same token cost. | `62_evolve_program`, `63_self_edit` |
 
 For the next mechanisms, read the [Pi / DSH gap audit](docs/frontier-harnesses.md)
 and [agent swarm design](docs/agent-swarms.md). They distinguish implemented
@@ -142,7 +145,11 @@ server, preserving usage when cancellation or validation withholds a decision.
 `53_agent_team` is always offline and runs a lead and two teammates in threads over a temporary Board.
 `54_retries` is always offline and sends its requests to a local HTTP server that answers a 429, a 503 and a 400.
 `55_prompt_cache` is always offline; its scripted provider reports what a prefix cache would read in each request.
+`56_async_subagents` and `57_always_on` are always offline; their children and wakes run in threads with an injected clock.
 `58_search_index` is always offline; a table of concepts written by hand stands in for an embedding model.
+`59_workspace_layers` is always offline and keeps the file tools' changes in a layer outside a temporary workspace.
+`60_optimize_prompt` and `61_skills_from_experience` are always offline; a scripted model follows an instruction only when the prompt or a skill holds it.
+`62_evolve_program` and `63_self_edit` are always offline and grade each candidate in a subprocess of its own.
 
 ## How the code is organized
 
@@ -156,8 +163,9 @@ agent/
   loop.py     one run: request, run the tool calls, feed the results back
   runtime.py  Agent: the loop, with a session and context control
   ext/        built on the runtime: subagents, swarms, handoffs, evaluation, memory, async and durable
-              tools, skills, plans, retrieval, programs, coordination, teams, capabilities, budgets,
-              workspace checkpoints, and recovery: responses, model steps, phases, scheduling,
+              tools, skills, plans, retrieval and search indexes, programs, coordination, teams,
+              capabilities, budgets, workspace checkpoints and layers, always-on agents, self-improvement
+              (prompts, skills, evolved code), and recovery: responses, model steps, phases, scheduling,
               summary jobs
   cli.py      python -m agent
 ```
@@ -177,9 +185,9 @@ Boundaries section says what it leaves out.
 
 ## Learn interactively
 
-The Agent Lab organizes 42 lessons into nine stages: the basic agent,
+The Agent Lab organizes 50 lessons into ten stages: the basic agent,
 context and memory, extending the agent, safety and permissions, tools at scale, multi-agent,
-long-running work, coding agents and evaluation. The course begins with Talk to an LLM and has 21 core lessons and 21 optional deep dives, in one order. Each question
+long-running work, coding agents, evaluation and self-improvement. The course begins with Talk to an LLM and has 23 core lessons and 27 optional deep dives, in one order. Each question
 names the next question. Durable swarm scheduling, recovery records, native
 decisions and request evidence have docs and examples but no lesson; the
 [learning path](docs/learning-path.md#runtime-the-course-does-not-teach) lists them.

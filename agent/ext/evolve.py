@@ -13,7 +13,7 @@ it. Only a child every stage scores enters the archive; every child, kept or ref
     search.archive.best()
 
 The grader, its stages and what each refuses belong to the caller: it knows what a right answer is. Run nothing a
-model wrote outside a sandbox you trust; see docs/phase22-evolve-programs.md for what each backend guarantees.
+model wrote outside a sandbox you trust; see docs/phase24-evolve-programs.md for what each backend guarantees.
 """
 
 import hashlib

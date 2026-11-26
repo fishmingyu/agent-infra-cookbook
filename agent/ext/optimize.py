@@ -1,6 +1,6 @@
 """Propose a better system prompt from failed trials, and keep it only when a fixed evaluation says so.
 
-See docs/phase22-prompts-and-skills.md for the loop, the gate and the lineage.
+See docs/phase23-prompts-and-skills.md for the loop, the gate and the lineage.
 """
 
 from dataclasses import asdict, dataclass, field, replace

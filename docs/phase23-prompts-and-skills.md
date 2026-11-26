@@ -1,4 +1,4 @@
-# Phase 22: Prompts and skills from experience
+# Phase 23: Prompts and skills from experience
 
 Let the agent propose a better system prompt and new skills from its own runs, and keep a change only when a fixed
 evaluation says it helps and does not hurt.
