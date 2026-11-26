@@ -458,6 +458,18 @@
 .flow-pill.is-there { border-color: var(--line-strong); color: var(--muted); }
 /* A write that landed where it should not have: written, and marked as the harm it is. */
 .is-breach .flow-pill { border-color: var(--danger); background: var(--danger-pale); color: var(--danger); }
+/* A task, a prompt's line or a draft that a check decides: its two marks share one cell and keep their room while
+   neither shows, so a result changes colour and moves no text. Not yet decided, it is quiet; under test, accent. */
+.flow-marks { display: grid; }
+.flow-marked .flow-marks > .flow-mark { display: block; grid-area: 1 / 1; visibility: hidden; }
+.is-landed .flow-marked .flow-marks > .flow-mark:first-child,
+.is-stopped .flow-marked .flow-marks > .flow-mark:last-child { visibility: visible; }
+.flow-thing:not(.is-landed, .is-stopped, .is-trying) .flow-marked { border-color: var(--line-strong); color: var(--muted); }
+.flow-thing:not(.is-landed, .is-stopped, .is-trying) .flow-marked.is-prompt { border-color: var(--fig-store-line); color: var(--ink); }
+.is-trying .flow-marked { border-color: var(--accent); background: var(--accent-pale); color: var(--accent-ink); }
+.flow-marked.is-prompt { width: 340px; }
+.flow-marked.is-task { width: 156px; }
+.flow-marked.is-row { width: 216px; }
 /* Approval, Permissions and Sandbox share one picture: Tools is named at its top right, over the tool it holds,
    which stands beside its gates. */
 .flow:is([data-flow="safety"], [data-flow="capabilities"], [data-flow="sandbox"], [data-flow="injection"]) [data-part="tools"] {

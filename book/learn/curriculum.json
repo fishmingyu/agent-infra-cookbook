@@ -63,6 +63,13 @@
       "description": "Check the environment, repeated outcomes, the resources runs actually report and what each run did.",
       "milestone": "The assistant’s success is checked against the saved report and its execution evidence.",
       "checkpoint": "Grade the saved artifact independently of a “Saved” answer and inspect the next-request budget."
+    },
+    {
+      "id": "self-improvement",
+      "label": "Self-Improvement",
+      "description": "Let the agent propose changes to its prompt, its skills, a program and its own code, and keep only what a fixed evaluator it cannot reach says is better.",
+      "milestone": "The assistant rewrites its own July report instructions, and a held-out check keeps out a change that only passed the tasks it was tuned on.",
+      "checkpoint": "Name what may change, what decides, why the evaluator stays out of the agent's reach, and what a held-out split catches."
     }
   ],
   "lessons": [
@@ -5049,6 +5056,311 @@
       ],
       "project": "Find, after a crash, which report worker was doing what and for whom.",
       "referenceLabel": "API reference · Cross-process traces"
+    },
+    {
+      "id": "optimize",
+      "group": "self-improvement",
+      "title": "Optimize the Prompt",
+      "short": "Optimize the Prompt",
+      "summary": "The agent rewrites its **system prompt** from failed trials, and a **held-out split** decides which rewrite it keeps",
+      "resources": [
+        {
+          "kind": "terms",
+          "title": "What may change, and what decides",
+          "items": [
+            [
+              "What may change",
+              "The **system prompt**, a line at a time, proposed by the model from the trials it failed."
+            ],
+            [
+              "Search split",
+              "Three arithmetic tasks. The reflection reads their **failed trials**, with the checks they failed."
+            ],
+            [
+              "Held-out split",
+              "Two more tasks. Their score decides too, but the reflection **never reads** them."
+            ],
+            [
+              "The rule",
+              "Keep a rewrite only if the search split **rises** and the held-out split **does not fall**."
+            ]
+          ]
+        },
+        {
+          "kind": "flow"
+        },
+        {
+          "kind": "specimen",
+          "title": "The lineage after two rounds",
+          "parts": [
+            {
+              "label": "lineage.jsonl, without each line’s prompt, reason and scores",
+              "code": "{\"id\": 0, \"parent\": null, \"search\": 0.33, \"held_out\": 0.5, \"accepted\": true}\n{\"id\": 1, \"parent\": 0, \"search\": 0.67, \"held_out\": 1.0, \"accepted\": true}\n{\"id\": 2, \"parent\": 1, \"search\": 1.0, \"held_out\": 0.5, \"accepted\": false}",
+              "language": "json"
+            },
+            {
+              "label": "To undo a change",
+              "lines": [
+                "Every line keeps its **prompt** and the candidate it came **from**, rejected ones too.",
+                "Set the agent’s prompt to an earlier line’s: **candidate 0** undoes the multiply rule."
+              ]
+            },
+            {
+              "label": "To see why one was rejected",
+              "lines": [
+                "Its **reason** names both splits: search 0.67 → 1.00 rose; held-out 1.00 → **0.50 fell**."
+              ]
+            }
+          ],
+          "layout": "handoff"
+        },
+        {
+          "kind": "comparison",
+          "title": "How others keep a prompt change",
+          "columns": [
+            "",
+            "What changes",
+            "What decides",
+            "What is kept"
+          ],
+          "rows": [
+            [
+              "This runtime",
+              "The **system prompt**",
+              "The search split **rises** and the held-out split **does not fall**",
+              "**Every candidate**, kept or not, as a line of the lineage"
+            ],
+            [
+              "Claude Code’s skill-creator",
+              "A skill’s **description**",
+              "A **60/40** split of the queries, each run **3 times**, for at most **5** rounds",
+              "The description with the best **held-out** score, not the best train score"
+            ],
+            [
+              "OpenAI’s self-evolving agent cookbook",
+              "The agent’s **prompt**",
+              "Four graders: **75%** of them pass, or their mean is **0.85**; at most **3** tries",
+              "Each **prompt version**, which revert_to_version rolls back"
+            ]
+          ]
+        }
+      ],
+      "minutes": 8,
+      "takeaway": "Let the model **propose** a new prompt from what failed, and let a **fixed evaluation** decide: keep it only if the tasks it was tuned on **improve** and the **held-out** tasks do not get worse. Write **every candidate** to the lineage, so a change can be read and undone.",
+      "concepts": [
+        {
+          "title": "A rise can be memorized",
+          "text": "A rewrite that copies an expected answer into the prompt passes the task it came from. Only tasks the reflection **never read** show it."
+        },
+        {
+          "title": "The same rule at scale",
+          "text": "[GEPA](https://arxiv.org/abs/2507.19457) keeps a rewrite only once its minibatch improves, then scores it on a **held-out** set; [MIPROv2](https://dspy.ai/current/api/optimizers/MIPROv2/) checks its best on a **validation** set."
+        },
+        {
+          "title": "A fixture tests the harness",
+          "text": "The scripted model follows a rule only when the prompt holds it, so this run checks **the loop and the gate**, not a model."
+        }
+      ],
+      "source": "agent/ext/optimize.py",
+      "code": [
+        "agent/ext/optimize.py::optimize",
+        "agent/ext/optimize.py::_gate"
+      ],
+      "codeSteps": {
+        "Run": [
+          "found, kept = score(original)",
+          [
+            "found = run_eval(agent, search, **options)",
+            "kept = run_eval(agent, held_out, **options)"
+          ],
+          "_append(lineage, current)"
+        ],
+        "Reflect": [
+          "proposal = _propose(agent, client, current.prompt, failures, tried)"
+        ],
+        "Gate": [
+          "found, kept = score(proposal)",
+          "accepted, reason = _gate(candidate, current, bool(held_out))",
+          [
+            "if candidate.search is None or current.search is None",
+            2
+          ]
+        ],
+        "Keep": [
+          "return True, f\"{search} rose; {held_out} did not fall\"",
+          [
+            "if accepted:",
+            2
+          ]
+        ],
+        "Overfit": [
+          "proposal = _propose(agent, client, current.prompt, failures, tried)",
+          "found, kept = score(proposal)"
+        ],
+        "Reject": [
+          [
+            "if candidate.held_out is None or current.held_out is None",
+            2
+          ],
+          "tried.append(proposal)"
+        ]
+      },
+      "doc": "docs/phase22-prompts-and-skills.md",
+      "example": "uv run python -m examples.60_optimize_prompt",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: held-out score picks the description",
+          "note": "Skill Creator",
+          "href": "https://github.com/anthropics/skills/blob/b0cbd3df1533b396d281a6886d5132f623393a9c/skills/skill-creator/SKILL.md"
+        },
+        {
+          "source": "OpenAI API",
+          "title": "OpenAI API: graders gate each prompt version",
+          "note": "Self-Evolving Agents: A Cookbook for Autonomous Agent Retraining",
+          "href": "https://developers.openai.com/cookbook/examples/partners/self_evolving_agents/autonomous_agent_retraining"
+        }
+      ],
+      "path": "core",
+      "prerequisites": [
+        "system",
+        "eval"
+      ],
+      "project": "Let the report assistant rewrite its instructions for totals from the report checks it failed, and keep a rewrite only when held-out report tasks do not get worse.",
+      "referenceLabel": "Phase 22 · Prompts and skills from experience"
+    },
+    {
+      "id": "experience",
+      "group": "self-improvement",
+      "title": "Skills From Experience",
+      "short": "Skills From Experience",
+      "summary": "A skill drafted from a run joins the catalog only after **held-out replays** and **a person’s approval**",
+      "resources": [
+        {
+          "kind": "specimen",
+          "title": "A draft from the July report run",
+          "parts": [
+            {
+              "label": "staging/monthly-report/SKILL.md",
+              "code": "---\nname: monthly-report\ndescription: A month's expense report, with a total per category.\n---\n1. Call list_receipts with the month the task names.\n2. List each receipt.\n3. Add a \"Total <category>: <sum>\" line per category.\n4. Save it to the path the task names with save_file.\n5. Answer \"Saved.\" only after save_file succeeds."
+            },
+            {
+              "label": "What the drafter read",
+              "lines": [
+                "The July report trial: its task, its answer, its messages and the **folder**, which held reports/july.md."
+              ]
+            },
+            {
+              "label": "What it never read",
+              "lines": [
+                "The June trial. It answered “Saved.” to a folder that **refused the write**, so it failed."
+              ]
+            }
+          ],
+          "layout": "handoff"
+        },
+        {
+          "kind": "flow"
+        },
+        {
+          "kind": "terms",
+          "title": "What keeps a bad skill out",
+          "items": [
+            [
+              "A grader on the world",
+              "A run’s own “Saved.” drafts nothing. The **folder** must hold the report."
+            ],
+            [
+              "Held-out replays",
+              "Each held-out task runs **without and with** the draft. One that does worse refuses it."
+            ],
+            [
+              "A person",
+              "Only then is **approval** asked, with the skill’s text, under the rule a run has for a tool that needs it."
+            ],
+            [
+              "Staging",
+              "A draft waits in a folder **no Catalog reads**, and a refused one stays there."
+            ]
+          ]
+        }
+      ],
+      "minutes": 8,
+      "takeaway": "Draft a skill only from a run **the world confirms**, keep it in **staging**, and move it to the folder the Catalog reads only after **no held-out task does worse** with it and **a person approves**.",
+      "concepts": [
+        {
+          "title": "Self-written skills often do not help",
+          "text": "In [SkillsBench](https://arxiv.org/html/2602.12670v1), curated skills raised pass rates by **16.2 points**; skills the models wrote for themselves changed them by **−1.3**."
+        },
+        {
+          "title": "Verify, then add",
+          "text": "[Voyager](https://arxiv.org/abs/2305.16291) adds a program to its skill library only once **self-verification** says the task is done. Here the folder decides, not the model."
+        }
+      ],
+      "source": "agent/ext/experience.py",
+      "code": [
+        "agent/ext/experience.py::draft_skill",
+        "agent/ext/experience.py::admit"
+      ],
+      "codeSteps": {
+        "Grade": [
+          [
+            "if trial.outcome != \"passed\" or trial.environment is None or grade(trial):",
+            2
+          ]
+        ],
+        "Draft": [
+          "text = (drafter.run(json.dumps(run",
+          [
+            "directory.mkdir(parents=True)",
+            "return Skill.load(directory)"
+          ]
+        ],
+        "Replay": [
+          "before = {task.task: task.pass_at(1) for task in run_eval(build(current)",
+          "after = {task.task: task.pass_at(1) for task in run_eval(build([*current, skill])"
+        ],
+        "Approve": [
+          "execution = ToolRegistry([tool]).perform(call, approve)",
+          "shutil.move(str(skill.directory), str(root / name))"
+        ],
+        "Regress": [
+          "after = {task.task: task.pass_at(1) for task in run_eval(build([*current, skill])",
+          "worse = [name for name in after if"
+        ],
+        "Refuse": [
+          "return Admission(skill.name, False, f\"held-out tasks did worse"
+        ]
+      },
+      "doc": "docs/phase22-prompts-and-skills.md",
+      "example": "uv run python -m examples.61_skills_from_experience",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: /verify records what worked",
+          "note": "Extend Claude with skills",
+          "href": "https://code.claude.com/docs/en/skills#run-and-verify-your-app"
+        },
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: a skill against a baseline",
+          "note": "Extend Claude with skills",
+          "href": "https://code.claude.com/docs/en/skills#evaluate-and-iterate-on-a-skill"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: memories kept from idle chats",
+          "note": "Memories",
+          "href": "https://learn.chatgpt.com/docs/customization/memories?surface=app"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "skills",
+        "trajectory"
+      ],
+      "project": "Let the report assistant keep a skill for the monthly report it got right, and keep out one that only fits July.",
+      "referenceLabel": "Phase 22 · Prompts and skills from experience"
     }
   ],
   "introduction": {

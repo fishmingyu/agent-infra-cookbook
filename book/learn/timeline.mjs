@@ -89,7 +89,11 @@ export function mountTimelineGuides(root) {
     track.classList.toggle("is-stacked", crowded);
     const cut = crowded && stages.some((stage) => {
       const name = stage.querySelector("strong");
-      return name.scrollHeight > name.clientHeight + 1 || name.scrollWidth > name.clientWidth + 1;
+      // A word wider than its button widens the name with it, so the name is measured against the button too.
+      const style = getComputedStyle(stage);
+      const room = stage.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      return name.scrollHeight > name.clientHeight + 1 || name.scrollWidth > name.clientWidth + 1
+        || name.offsetWidth > room + 1;
     });
     track.classList.toggle("is-numbered", cut);
     for (const stage of stages) {

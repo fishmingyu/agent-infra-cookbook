@@ -22,6 +22,8 @@ import { film as evalFilm } from "./film-eval.mjs";
 import { film as trajectoryFilm } from "./film-trajectory.mjs";
 import { film as isolationFilm } from "./film-isolation.mjs";
 import { film as layersFilm } from "./film-layers.mjs";
+import { film as optimizeFilm } from "./film-optimize.mjs";
+import { film as experienceFilm } from "./film-experience.mjs";
 
 export { ACTORS };
 
@@ -49,6 +51,8 @@ export const films = Object.fromEntries(
     trajectory: trajectoryFilm,
     isolation: isolationFilm,
     layers: layersFilm,
+    optimize: optimizeFilm,
+    experience: experienceFilm,
   }).filter(([, spec]) => spec),
 );
 

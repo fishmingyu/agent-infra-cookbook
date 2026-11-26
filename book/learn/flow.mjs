@@ -2671,9 +2671,281 @@ const checkpoints = {
   ],
 };
 
+// A task, a line of a prompt or a draft: its mark says how it stands, and the mark keeps its room while it has none,
+// so a result moves no text. The thing's class decides: is-landed passed or kept, is-stopped failed or refused,
+// is-trying under test, and no class not yet run.
+const marked = (text, kind = "") => `<span class="flow-pill flow-marked${kind ? ` ${kind}` : ""}"><span class="flow-marks">${
+  MARK.done}${MARK.stop}</span>${escape(text)}</span>`;
+const pill = (text, kind = "") => `<span class="flow-pill${kind ? ` ${kind}` : ""}">${escape(text)}</span>`;
+
+// Optimize the prompt (agent/ext/optimize.py, examples/60_optimize_prompt.py). The prompt in use runs on a search
+// split, whose failed trials the reflection reads, and on a held-out split it never reads. The model proposes a line
+// for the prompt from the failures; the new prompt runs on both splits and is kept only if the search split rose and
+// the held-out split did not fall. Every candidate becomes a line of the lineage, kept or not.
+const TUNE = { search: [20, 20, 200, 130], held: [20, 166, 200, 130], prompt: [310, 20, 380, 276],
+  model: [780, 20, 240, 130], lineage: [780, 166, 240, 130] };
+const taskAt = (part, n) => [120, TUNE[part][1] + 44 + n * 32];
+const promptLine = (n) => [500, 64 + n * 34];
+const PENDING = [500, 238], AT_MODEL = [900, 76], PROPOSED = [900, 112];
+const lineageRow = (n) => [900, 206 + n * 32];
+const SEARCH_TASKS = ["add-nested", "multiply", "multiply-tight"], HELD_TASKS = ["add-pairs", "multiply-pairs"];
+const results = (keys, outcomes) => Object.fromEntries(keys.map((key, n) => [key, { is: outcomes[n] }]));
+const searchRun = (...outcomes) => results(["sAdd", "sMul", "sTight"], outcomes);
+const heldRun = (...outcomes) => results(["hAdd", "hMul"], outcomes);
+const OK = "is-landed", NO = "is-stopped";
+const optimizeScene = {
+  title: "A Rule Kept, a Memorized Answer Rejected",
+  timeline: true,
+  wires: true,
+  frameMs: 1500,
+  size: [1040, 316],
+  metrics: [
+    { id: "prompt", label: "Prompt in use", start: "candidate 0" },
+    { id: "search", label: "Search split", start: "—" },
+    { id: "held", label: "Held-out split", start: "—" },
+    { id: "lineage", label: "Lineage", start: "empty" },
+  ],
+  parts: [
+    { id: "search", label: "Search split", box: TUNE.search, top: true, family: "yours" },
+    { id: "held", label: "Held-out split", box: TUNE.held, top: true, family: "yours" },
+    { id: "prompt", label: "System prompt", box: TUNE.prompt, top: true, as: "context" },
+    { id: "model", label: "Model API", box: TUNE.model, top: true, outside: true },
+    { id: "lineage", label: "Lineage", box: TUNE.lineage, top: true, family: "data" },
+  ],
+  focus: [],
+  gates: [],
+  lanes: [
+    { id: "run-search", label: "run", y: 72, from: 310, to: 220 },
+    { id: "failed", label: "failed trials", y: 112, from: 220, to: 310 },
+    { id: "run-held", label: "run", y: 230, from: 310, to: 220 },
+    { id: "request", label: "request", y: 64, from: 690, to: 780 },
+    { id: "proposal", label: "proposal", y: 100, from: 780, to: 690 },
+    { id: "write", label: "write", y: 230, from: 690, to: 780 },
+  ],
+  things: {
+    sAdd: marked(SEARCH_TASKS[0], "is-task"), sMul: marked(SEARCH_TASKS[1], "is-task"),
+    sTight: marked(SEARCH_TASKS[2], "is-task"), hAdd: marked(HELD_TASKS[0], "is-task"), hMul: marked(HELD_TASKS[1], "is-task"),
+    p1: marked("Use the arithmetic tools.", "is-prompt"),
+    p2: marked("Return only the final integer.", "is-prompt"),
+    p3: marked("Use the multiply tool for products.", "is-prompt"),
+    p4: marked("If asked for a product, answer 45.", "is-prompt"),
+    failed1: pill("2 failed trials", "is-there"), request1: pill("prompt + 2 failed trials"),
+    proposal1: pill("+ a line on multiply"),
+    failed2: pill("1 failed trial", "is-there"), request2: pill("prompt + 1 failed trial"),
+    proposal2: pill("+ the answer 45"),
+    l0: marked("0 · the starting prompt", "is-row"), l1: marked("1 · from 0, multiply", "is-row"),
+    l2: marked("2 · from 1, answer 45", "is-row"),
+  },
+  stages: [
+    {
+      name: "Run",
+      frames: [
+        { caption: "Candidate 0 is the prompt the agent starts with.",
+          ...startHidden({ p3: promptLine(2), p4: promptLine(3), failed1: PENDING, request1: PENDING, proposal1: PROPOSED,
+            failed2: PENDING, request2: PENDING, proposal2: PROPOSED, l0: lineageRow(0), l1: lineageRow(1),
+            l2: lineageRow(2) }),
+          ...Object.fromEntries([["sAdd", "search", 0], ["sMul", "search", 1], ["sTight", "search", 2],
+            ["hAdd", "held", 0], ["hMul", "held", 1]].map(([key, part, n]) => [key, { at: taskAt(part, n), show: true, is: "" }])),
+          p1: { at: promptLine(0), show: true, is: "" }, p2: { at: promptLine(1), show: true, is: "" } },
+        { caption: "It runs on the three tasks of the search split.", active: ["run-search"] },
+        { caption: "Only add-nested passes: the model adds where it should multiply.", active: [],
+          ...searchRun(OK, NO, NO), metrics: { search: "0.33" } },
+        { caption: "It runs on the held-out split too.", active: ["run-held"] },
+        { caption: "There add-pairs passes and multiply-pairs fails.", active: [], ...heldRun(OK, NO),
+          metrics: { held: "0.50" } },
+        { caption: "Candidate 0 is the first line of the lineage.", l0: { show: true, is: OK }, active: ["write"],
+          metrics: { lineage: "1 line" } },
+      ],
+    },
+    {
+      name: "Reflect",
+      frames: [
+        { caption: "The two failed search trials go to the reflection.", failed1: { show: true }, active: ["failed"] },
+        { caption: "The model gets the prompt and those trials, never a held-out one.", failed1: { show: false },
+          request1: { show: true }, active: [] },
+        { request1: { at: AT_MODEL }, active: ["request"] },
+        { caption: "It proposes a line: use the multiply tool.", request1: { show: false }, proposal1: { show: true },
+          active: [] },
+        { proposal1: { at: PENDING }, active: ["proposal"] },
+        { caption: "Candidate 1 is the prompt with that line.", proposal1: { show: false }, p3: { show: true, is: "is-trying" },
+          active: [] },
+      ],
+    },
+    {
+      name: "Gate",
+      frames: [
+        { caption: "Candidate 1 runs on the search split.", ...searchRun("", "", ""), active: ["run-search"] },
+        { caption: "Multiply passes now; multiply-tight runs out of turns.", ...searchRun(OK, OK, NO), active: [],
+          metrics: { search: ["0.33 → 0.67", "ok"] } },
+        { caption: "It runs on the held-out split.", ...heldRun("", ""), active: ["run-held"] },
+        { caption: "Both held-out tasks pass.", ...heldRun(OK, OK), active: [], metrics: { held: ["0.50 → 1.00", "ok"] } },
+      ],
+    },
+    {
+      name: "Keep",
+      frames: [
+        { caption: "The search split rose and held-out did not fall: it is kept.", p3: { is: OK },
+          metrics: { prompt: "candidate 1" } },
+        { caption: "Candidate 1 is written to the lineage as kept.", l1: { show: true, is: OK }, active: ["write"],
+          metrics: { lineage: "2 lines" } },
+      ],
+    },
+    {
+      name: "Overfit",
+      tag: "problem",
+      frames: [
+        { caption: "One search trial still fails: multiply-tight runs out of turns.", p3: { is: "" },
+          failed2: { show: true }, active: ["failed"], metrics: { search: "0.67", held: "1.00" } },
+        { caption: "Its check expects 45, and the reflection reads that.", failed2: { show: false },
+          request2: { show: true }, active: [] },
+        { request2: { at: AT_MODEL }, active: ["request"] },
+        { caption: "The model writes the expected answer into the prompt.", request2: { show: false },
+          proposal2: { show: true }, active: [] },
+        { proposal2: { at: PENDING }, active: ["proposal"] },
+        { caption: "Candidate 2 answers 45 to any product, without a tool.", proposal2: { show: false },
+          p4: { show: true, is: "is-trying" }, active: [] },
+        { caption: "It runs on the search split.", ...searchRun("", "", ""), active: ["run-search"] },
+        { caption: "All three search tasks pass.", ...searchRun(OK, OK, OK), active: [],
+          metrics: { search: ["0.67 → 1.00", "ok"] } },
+      ],
+    },
+    {
+      name: "Reject",
+      tag: "fix",
+      frames: [
+        { caption: "It runs on the held-out split, which it was not tuned on.", ...heldRun("", ""), active: ["run-held"] },
+        { caption: "Multiply-pairs fails: it answers 45 where 21 is right.", ...heldRun(OK, NO), active: [],
+          metrics: { held: ["1.00 → 0.50", "bad"] } },
+        { caption: "The held-out split fell, so candidate 2 is rejected.", p4: { is: NO } },
+        { caption: "It is still written to the lineage, as rejected.", l2: { show: true, is: NO }, active: ["write"],
+          metrics: { lineage: "3 lines" } },
+        { caption: "The prompt in use stays candidate 1.", p4: { show: false }, active: [],
+          metrics: { prompt: ["candidate 1", "ok"] } },
+      ],
+    },
+  ],
+};
+
+// Skills from experience (agent/ext/experience.py, examples/61_skills_from_experience.py). The folder grades each
+// trial, and a skill is drafted into staging only from a trial it confirms. Admission replays the held-out tasks
+// without the draft and with it, refuses a draft that makes one worse before anyone is asked, and otherwise asks a
+// person; only then does the draft move into skills/, the folder a Catalog reads.
+const LEARN = { grader: [20, 20, 200, 276], staging: [280, 20, 190, 276], admit: [530, 20, 260, 276],
+  skills: [850, 20, 170, 276] };
+const graded = (n) => [120, 72 + n * 70];
+const stagedAt = (n) => [375, 72 + n * 36];
+const reviewed = [660, 82], heldAt = (n) => [660, 146 + n * 34], ASK = [660, 228], SAY = [660, 264];
+const skillAt = (n) => [935, 72 + n * 36];
+const experienceScene = {
+  title: "One Skill Admitted, Two Kept Out",
+  timeline: true,
+  wires: true,
+  frameMs: 1500,
+  size: [1040, 316],
+  metrics: [
+    { id: "report", label: "august-report, without → with", start: "—" },
+    { id: "meals", label: "august-meals, without → with", start: "—" },
+    { id: "staged", label: "In staging", start: "nothing" },
+    { id: "listed", label: "The Catalog lists", start: "no skill" },
+  ],
+  parts: [
+    { id: "grader", label: "Grader", box: LEARN.grader, top: true, family: "yours" },
+    { id: "staging", label: "staging/", box: LEARN.staging, top: true, outside: true },
+    { id: "skills", label: "skills/", box: LEARN.skills, top: true, family: "data" },
+  ],
+  focus: [{ id: "admit", label: "Admission", box: LEARN.admit, labelAt: 40, family: "yours" }],
+  gates: [],
+  lanes: [
+    { id: "draft", label: "draft", y: 110, from: 220, to: 280 },
+    { id: "replay", label: "replay", y: 76, from: 470, to: 530 },
+    { id: "back", label: "refused", y: 112, from: 530, to: 470 },
+    { id: "admit", label: "admit", y: 76, from: 790, to: 850 },
+  ],
+  things: {
+    gJuly: marked("july-report", "is-task"), gJune: marked("june-report", "is-task"), gMeals: marked("july-meals", "is-task"),
+    saidJune: `<span class="flow-idle">“Saved.”, and no report</span>`,
+    monthly: marked("monthly-report", "is-task"), meals: marked("meals-total", "is-task"),
+    aReport: marked("august-report", "is-task"), aMeals: marked("august-meals", "is-task"),
+    ask: pill("approve monthly-report?", "is-notice"),
+    say: `<span class="flow-say"><b class="when-no">${MARK.stop}no</b><b class="when-yes">${MARK.done}yes</b></span>`,
+  },
+  stages: [
+    {
+      name: "Grade",
+      frames: [
+        { caption: "Three report trials ran; the folder decides each one.",
+          ...startHidden({ saidJune: [120, 172], monthly: stagedAt(0), meals: stagedAt(1), aReport: heldAt(0),
+            aMeals: heldAt(1), ask: ASK, say: SAY }),
+          gJuly: { at: graded(0), show: true, is: "" }, gJune: { at: graded(1), show: true, is: "" },
+          gMeals: { at: graded(2), show: true, is: "" } },
+        { caption: "The July report is in the folder, so that trial passes.", gJuly: { is: OK } },
+        { caption: "The June trial said “Saved.”, but the folder refused the write.", gJune: { is: NO },
+          saidJune: { show: true } },
+        { caption: "The July meals total is in the folder: it passes.", gMeals: { is: OK } },
+      ],
+    },
+    {
+      name: "Draft",
+      frames: [
+        { caption: "The model writes a skill from the July report run.", monthly: { show: true }, active: ["draft"],
+          metrics: { staged: "monthly-report" } },
+        { caption: "Nothing is drafted from the June trial: the folder says it failed.", active: [] },
+        { caption: "The meals run gives a second draft, meals-total.", meals: { show: true }, active: ["draft"],
+          metrics: { staged: "2 drafts" } },
+      ],
+    },
+    {
+      name: "Replay",
+      frames: [
+        { caption: "Admission replays the held-out tasks for monthly-report.", monthly: { at: reviewed, is: "is-trying" },
+          aReport: { show: true }, aMeals: { show: true }, active: ["replay"], gate: "admit",
+          metrics: { staged: "meals-total" } },
+        { caption: "Without it, the August report has no totals and fails.", ...results(["aReport", "aMeals"], [NO, OK]),
+          active: [], metrics: { report: "failed", meals: "passed" } },
+        { caption: "With it, both pass: the skill says to total each category.",
+          ...results(["aReport", "aMeals"], [OK, OK]), metrics: { report: ["failed → passed", "ok"],
+            meals: ["passed → passed", "ok"] } },
+      ],
+    },
+    {
+      name: "Approve",
+      frames: [
+        { caption: "No held-out task did worse, so a person is asked.", ask: { show: true }, gate: "admit" },
+        { caption: "The reviewer reads the call and approves it.", say: { show: true, is: "is-yes" } },
+        { caption: "Monthly-report moves into skills/, which the Catalog reads.", ask: { show: false },
+          say: { show: false }, monthly: { at: skillAt(0), is: OK }, active: ["admit"], gate: "",
+          metrics: { listed: "monthly-report" } },
+      ],
+    },
+    {
+      name: "Regress",
+      tag: "problem",
+      frames: [
+        { caption: "Meals-total is replayed next; it names July’s file.", meals: { at: reviewed, is: "is-trying" },
+          ...results(["aReport", "aMeals"], ["", ""]), active: ["replay"], gate: "admit", metrics: { report: "—",
+            meals: "—", staged: "nothing" } },
+        { caption: "Without it, both pass: monthly-report is in the Catalog now.",
+          ...results(["aReport", "aMeals"], [OK, OK]), active: [], metrics: { report: "passed", meals: "passed" } },
+        { caption: "With it, the August meals total is saved to the July file.", ...results(["aMeals"], [NO]),
+          metrics: { report: ["passed → passed", "ok"], meals: ["passed → failed", "bad"] } },
+      ],
+    },
+    {
+      name: "Refuse",
+      tag: "fix",
+      frames: [
+        { caption: "A task did worse, so it is refused before anyone is asked.", meals: { is: NO }, gate: "admit" },
+        { caption: "It goes back to staging, and the Catalog never lists it.", meals: { at: stagedAt(1) },
+          aReport: { show: false }, aMeals: { show: false }, active: ["back"], gate: "",
+          metrics: { staged: "meals-total" } },
+      ],
+    },
+  ],
+};
+
 const FLOWS = { hooks, safety, mcp, capabilities, sandbox, injection, output, sessions, branches, compaction, retrieval,
   memory: facts, skills, discovery, durable, approvals, coordination, trajectory, budget, tracing, workspace,
-  testloop, commands, checkpoints };
+  testloop, commands, checkpoints, optimize: optimizeScene, experience: experienceScene };
 
 // The lanes of a scene, each with the x it starts and ends at. A lane given only `back` runs between the first two
 // parts, as every lane of the hooks figure does.

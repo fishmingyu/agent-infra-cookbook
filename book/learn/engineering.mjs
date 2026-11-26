@@ -331,15 +331,17 @@ const ORDER = [
   "trajectory",
   "budget",
   "tracing",
+  "optimize",
+  "experience",
 ];
 
 // Which part of the runtime each lesson is about. The home map hangs a lesson's numbered tab on its part, and a
 // lesson's page names that part at its top, as a link back to the map.
 export const PART_LESSONS = {
-  interface: ["eval", "trajectory", "tracing", "always-on"],
+  interface: ["eval", "trajectory", "tracing", "always-on", "optimize"],
   multi: ["subagents", "swarm", "handoffs", "coordination", "teams"],
   loop: ["loop", "planning", "testloop", "steering"],
-  context: ["system", "compaction", "skills", "caching", "injection"],
+  context: ["system", "compaction", "skills", "caching", "injection", "experience"],
   session: ["messages", "sessions", "branches", "durable", "approvals"],
   client: ["request", "stream", "output", "budget", "retries"],
   tools: ["tools", "safety", "capabilities", "discovery", "program", "async", "workspace", "checkpoints", "layers"],
@@ -374,6 +376,10 @@ export const STAGE_CHANGES = {
   evaluation: { line: "Many runs from outside, scored by what they did.", adds: [],
     changes: [["interface", "trials, graders, a score and a trace of each run"],
       ["client", "each request reserved in an allowance shared by every run"]] },
+  "self-improvement": { line: "Changes the agent proposes to itself, kept only when a fixed evaluator says so.", adds: [],
+    changes: [["interface", "a held-out eval decides which proposed change is kept"],
+      ["context", "the prompt and the skills rewritten from scored runs"],
+      ["tools", "the agent's own tool, changed in a copy and scored in a sandbox"]] },
 };
 // The name each part of the home map carries.
 export const MAP_PARTS = { interface: "Interface", multi: "Multi-Agent", loop: "Loop", context: "Context",
