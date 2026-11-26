@@ -10,16 +10,16 @@ draft, requests approval and checks the saved result. Each lesson isolates
 one mechanism. The report assistant is a shared design exercise; the lessons and
 standalone Python examples do not assemble or run that complete application.
 
-The interactive learning page is the book's entry point. It is one course of 38 lessons, read in order, with
+The interactive learning page is the book's entry point. It is one course of 42 lessons, read in order, with
 two kinds of lesson:
 
-- **Core lessons:** 20 lessons (one introduction and 19 questions), about 140 minutes of estimated activity.
+- **Core lessons:** 21 lessons (one introduction and 20 questions), about 150 minutes of estimated activity.
   They are enough to understand an agent with a stored session, a managed context, extensions,
-  controlled effects, delegated work and work fanned out over many items, verified plans, changes tested in a
+  controlled effects that an injected order cannot widen, delegated work and work fanned out over many items, verified plans, changes tested in a
   workspace and outcome checks.
-- **Optional deep dives:** 18 lessons, marked with an asterisk, on
-  streaming, structured output, branches, memory, tool search, tool programs, async tools, handoffs,
-  coordination, agent teams, recovery, commands, checkpoints, a shared token budget and tracing. A reader may
+- **Optional deep dives:** 21 lessons, marked with an asterisk, on
+  streaming, retries, structured output, prompt caching, branches, memory, tool search, tool programs, async tools,
+  handoffs, coordination, agent teams, recovery, steering, commands, checkpoints, a shared token budget and tracing. A reader may
   skip any of them.
 
 The course starts with **Talk to an LLM**, an introduction for composing a request to a scripted model and inspecting it.
@@ -84,38 +84,42 @@ owning guide.
 | 03. Tools & Execution | Core | [Phase 2 · Tool execution](phase2-tools.md) |
 | 04. The Agent Loop | Core | [Phase 3 · Agent loop](phase3-agent-loop.md) |
 | 05. Streaming | Deep dive | [API reference · Streaming events](reference/agent-loop.md) |
-| 06. Structured Output | Deep dive | [Phase 6 · Structured output](phase6-context-engineering.md) |
-| 07. Sessions | Core | [Phase 4 · Context and sessions](phase4-context.md) |
-| 08. Context Compaction | Core | [Phase 4 · Context and sessions](phase4-context.md) |
-| 09. Branches | Deep dive | [API reference · Context branches](reference/branches.md) |
-| 10. Retrieval | Deep dive | [Phase 11 · Retrieval memory](phase11-retrieval.md) |
-| 11-a. Saved Facts | Deep dive | [Phase 6 · Long-term memory](phase6-context-engineering.md) |
-| 11-b. Updates & Expiry | Deep dive | [Phase 11 · Retrieval memory](phase11-retrieval.md) |
-| 12. Hooks | Core | [Phase 6 · Context engineering](phase6-context-engineering.md) |
-| 13. Skills | Core | [Phase 9 · Skills and discovery](phase9-skills.md) |
-| 14. Model Context Protocol | Core | [Phase 5 · MCP client](phase5-mcp.md) |
-| 15-a. Approval | Core | [Phase 5 · Sandbox and safety](phase5-safety.md) |
-| 15-b. Permissions | Core | [Phase 15 · Injection and authority](phase15-capabilities.md) |
-| 15-c. Sandbox | Core | [Phase 5 · Sandbox and safety](phase5-safety.md) |
-| 16. Tool Search | Deep dive | [Phase 9 · Skills and discovery](phase9-skills.md) |
-| 17. Programmatic Tools | Deep dive | [Phase 12 · Programmatic tools](phase12-programmatic.md) |
-| 18. Async Tools | Deep dive | [Phase 7 · Asynchronous tools](phase7-async-tools.md) |
-| 19. Subagents | Core | [Phase 5 · Subagents](phase5-subagents.md) |
-| 20. Agent Swarm | Core | [Phase 19 · Agent swarm](phase19-agent-swarm.md) |
-| 21. Handoffs | Deep dive | [Phase 20 · Handoffs](phase20-handoffs.md) |
-| 22. Agent Coordination | Deep dive | [Phase 14 · Agent coordination](phase14-coordination.md) |
-| 23. Agent Teams | Deep dive | [Phase 21 · Agent teams](phase21-agent-teams.md) |
-| 24. Plans & Verification | Core | [Phase 10 · Plans and verification](phase10-planning.md) |
-| 25. Durable Execution | Deep dive | [Phase 8 · Durable execution](phase8-durable.md) |
-| 26. Durable Approvals | Deep dive | [Phase 13 · Durable approvals](phase13-approvals.md) |
-| 27. Workspace Tools | Core | [Phase 18 · Coding workspace](phase18-workspace.md) |
-| 28. Edit, Test, Fix | Core | [Phase 18 · Coding workspace](phase18-workspace.md) |
-| 29. Commands & Tests | Deep dive | [API reference · Sandbox and commands](reference/safety.md) |
-| 30. Checkpoints | Deep dive | [API reference · Workspace and checkpoints](reference/workspace.md) |
-| 31. Evaluation | Core | [Phase 5 · Evaluation](phase5-evaluation.md) |
-| 32. Outcomes | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
-| 33. Shared Budget | Deep dive | [API reference · Shared model budget](reference/shared-budget.md) |
-| 34. Tracing | Deep dive | [API reference · Cross-process traces](reference/tracing.md) |
+| 06. Retries | Deep dive | [Phase 1 · Model requests](phase1-model.md) |
+| 07. Structured Output | Deep dive | [Phase 6 · Structured output](phase6-context-engineering.md) |
+| 08. Sessions | Core | [Phase 4 · Context and sessions](phase4-context.md) |
+| 09. Context Compaction | Core | [Phase 4 · Context and sessions](phase4-context.md) |
+| 10. Prompt Caching | Deep dive | [Phase 6 · Context engineering](phase6-context-engineering.md) |
+| 11. Branches | Deep dive | [API reference · Context branches](reference/branches.md) |
+| 12. Retrieval | Deep dive | [Phase 11 · Retrieval memory](phase11-retrieval.md) |
+| 13-a. Saved Facts | Deep dive | [Phase 6 · Long-term memory](phase6-context-engineering.md) |
+| 13-b. Updates & Expiry | Deep dive | [Phase 11 · Retrieval memory](phase11-retrieval.md) |
+| 14. Hooks | Core | [Phase 6 · Context engineering](phase6-context-engineering.md) |
+| 15. Skills | Core | [Phase 9 · Skills and discovery](phase9-skills.md) |
+| 16. Model Context Protocol | Core | [Phase 5 · MCP client](phase5-mcp.md) |
+| 17-a. Approval | Core | [Phase 5 · Sandbox and safety](phase5-safety.md) |
+| 17-b. Permissions | Core | [Phase 15 · Injection and authority](phase15-capabilities.md) |
+| 17-c. Sandbox | Core | [Phase 5 · Sandbox and safety](phase5-safety.md) |
+| 18. Prompt Injection | Core | [Phase 15 · Injection and authority](phase15-capabilities.md) |
+| 19. Tool Search | Deep dive | [Phase 9 · Skills and discovery](phase9-skills.md) |
+| 20. Programmatic Tools | Deep dive | [Phase 12 · Programmatic tools](phase12-programmatic.md) |
+| 21. Async Tools | Deep dive | [Phase 7 · Asynchronous tools](phase7-async-tools.md) |
+| 22. Subagents | Core | [Phase 5 · Subagents](phase5-subagents.md) |
+| 23. Agent Swarm | Core | [Phase 19 · Agent swarm](phase19-agent-swarm.md) |
+| 24. Handoffs | Deep dive | [Phase 20 · Handoffs](phase20-handoffs.md) |
+| 25. Agent Coordination | Deep dive | [Phase 14 · Agent coordination](phase14-coordination.md) |
+| 26. Agent Teams | Deep dive | [Phase 21 · Agent teams](phase21-agent-teams.md) |
+| 27. Plans & Verification | Core | [Phase 10 · Plans and verification](phase10-planning.md) |
+| 28. Durable Execution | Deep dive | [Phase 8 · Durable execution](phase8-durable.md) |
+| 29. Durable Approvals | Deep dive | [Phase 13 · Durable approvals](phase13-approvals.md) |
+| 30. Steering | Deep dive | [API reference · Interactive inputs](reference/interactive-inputs.md) |
+| 31. Workspace Tools | Core | [Phase 18 · Coding workspace](phase18-workspace.md) |
+| 32. Edit, Test, Fix | Core | [Phase 18 · Coding workspace](phase18-workspace.md) |
+| 33. Commands & Tests | Deep dive | [API reference · Sandbox and commands](reference/safety.md) |
+| 34. Checkpoints | Deep dive | [API reference · Workspace and checkpoints](reference/workspace.md) |
+| 35. Evaluation | Core | [Phase 5 · Evaluation](phase5-evaluation.md) |
+| 36. Outcomes | Core | [Phase 16 · Outcomes and resource evidence](phase16-trajectory.md) |
+| 37. Shared Budget | Deep dive | [API reference · Shared model budget](reference/shared-budget.md) |
+| 38. Tracing | Deep dive | [API reference · Cross-process traces](reference/tracing.md) |
 
 Use the guides and `docs/reference/` to look up APIs, boundaries and the real Python
 source. Use [the local setup](../book/README.md) to build and open the interactive course.
@@ -130,6 +134,6 @@ further. Each has its docs and offline examples, and no lesson; read them after 
 | Area | Modules | Read | Builds on |
 | --- | --- | --- | --- |
 | Durable swarms and scheduling | `swarm_dispatch`, `scheduler`, `task_graph`, `tasks`, `task_children`, `children`, `child_tree` | [When a swarm helps](agent-swarms.md), [swarm scheduling](reference/swarm-scheduling.md), [swarm dispatch](reference/swarm-dispatch.md), [durable children](reference/children.md), [child trees](reference/child-tree.md), [task phases](reference/task-phases.md), [phase scheduler](reference/phase-scheduler.md), [dependency waits](reference/dependency-waits.md) | Agent Swarm, Long-Running Work |
-| Recovery records | `responses`, `model_steps`, `model_control`, `inputs`, `compaction_jobs`, `background` | [Response records](reference/response-records.md), [model steps](reference/model-steps.md), [interactive inputs](reference/interactive-inputs.md), [compaction jobs](reference/compaction-jobs.md), [automatic summaries](reference/automatic-durable-summaries.md), [context recovery](reference/context-recovery.md) | Durable Execution |
+| Recovery records | `responses`, `model_steps`, `model_control`, `compaction_jobs`, `background` | [Response records](reference/response-records.md), [model steps](reference/model-steps.md), [compaction jobs](reference/compaction-jobs.md), [automatic summaries](reference/automatic-durable-summaries.md), [context recovery](reference/context-recovery.md) | Durable Execution |
 | Native decisions | `decisions`, `decision_journal` | [Phase 17 · Decisions](phase17-decisions.md), [decisions](reference/decisions.md), [decision results](reference/decision-results.md) | Structured Output, Shared Budget |
 | Request evidence | `requests` | [Request evidence](reference/request-evidence.md), [request pipeline](reference/request-pipeline.md) | Tracing |

@@ -92,7 +92,7 @@ test("a completed lesson fills its tab, a stage counts its completed lessons, an
     .matchAll(/<a class="e-badge is-done"[^>]*aria-label="Lesson (\d+)/g)].map(([, n]) => n);
   assert.deepEqual(tab(["tools"]), ["03"]);
   assert.deepEqual(tab(["memory"]), []);
-  assert.deepEqual(tab(["memory", "revisions"]), ["11"]);
+  assert.deepEqual(tab(["memory", "revisions"]), ["13"]);
   const map = renderRuntimeMap(pages, { groups: curriculum.groups, done: new Set(["tools", "memory"]) });
   assert.match(map, /Basic Agent <span class="map-stage-count">1\/\d+<span class="sr-only"> completed/);
   assert.match(map, /Context and Memory <span class="map-stage-count">1\/\d+</);

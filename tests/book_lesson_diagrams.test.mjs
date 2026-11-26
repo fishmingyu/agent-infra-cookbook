@@ -11,10 +11,10 @@ const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", 
 const lessons = [course.introduction, ...course.lessons];
 const finalFrame = id => lessonDiagramState(id, Infinity).cells;
 
-test("lessons 17–26, 31 and 32 provide static reading material and render the selected demonstrations", () => {
+test("lessons 06, 10, 20–30, 35 and 36 provide static reading material and render the selected demonstrations", () => {
   const readings = lessons.filter(lesson => lesson.resources);
   assert.deepEqual(readings.map(lesson => lessonNumber(lessons, lesson)),
-    ["17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "31", "32"]);
+    ["06", "10", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "35", "36"]);
   for (const lesson of readings) {
     const markup = lessonResourcesMarkup(lesson);
     // A lesson whose figure says it all has nothing static beside it.
@@ -45,7 +45,7 @@ test("lessons 17–26, 31 and 32 provide static reading material and render the 
 test("each animated mechanism uses the shared timeline, module marks and a focused caption", () => {
   const entries = Object.entries(lessonDiagrams);
   assert.deepEqual(entries.map(([id]) => lessonNumber(lessons, lessons.find(lesson => lesson.id === id))),
-    ["19", "20", "24", "17", "18", "23"]);
+    ["06", "22", "23", "27", "20", "21", "26", "30"]);
   for (const [id, diagram] of entries) {
     const markup = lessonDiagramMarkup(id);
     assert.match(markup, /class="flow-scrubber"/);

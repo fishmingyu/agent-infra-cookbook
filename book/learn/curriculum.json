@@ -509,7 +509,7 @@
         "stream"
       ],
       "project": "Let a rate limit on the July report’s requests pass inside the client, and a refused request stop the run.",
-      "referenceLabel": "Phase 1 · Talk to the model"
+      "referenceLabel": "Phase 1 · Model requests"
     },
     {
       "id": "output",

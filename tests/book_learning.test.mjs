@@ -20,10 +20,13 @@ const { MARKS } = await import("../book/learn/marks.mjs");
 test("the course is one line: the next lesson is the next in order, deep dives included", () => {
   const lessons = curriculum.lessons;
   const lesson = (id) => lessons.find((item) => item.id === id);
-  // A stage's deep dives come after its core lessons, so Branches follows Context Compaction.
+  // A stage's deep dives come after its core lessons, so Prompt Caching follows Context Compaction, and Branches it.
   assert.equal(nextLesson(lessons, lesson("sessions")).id, "compaction");
-  assert.equal(nextLesson(lessons, lesson("compaction")).id, "branches");
+  assert.equal(nextLesson(lessons, lesson("compaction")).id, "caching");
+  assert.equal(nextLesson(lessons, lesson("caching")).id, "branches");
   assert.equal(nextLesson(lessons, lesson("loop")).id, "stream");
+  assert.equal(nextLesson(lessons, lesson("stream")).id, "retries");
+  assert.equal(nextLesson(lessons, lesson("retries")).id, "output");
   // Safety ends on Prompt Injection, after the Safety Controls unit. Tools at Scale has only deep dives; they
   // stand between Prompt Injection and subagents.
   assert.equal(nextLesson(lessons, lesson("sandbox")).id, "injection");
@@ -60,7 +63,7 @@ test("progress counts every lesson, and saved ids survive reordering", () => {
   const progress = { completed: ["messages", "memory", "durable", "messages", "old-id"], last: "retrieval", path: "core" };
   const before = structuredClone(progress);
   // A route saved by an earlier version changes nothing: deep dives count, and resume goes to the last lesson open.
-  assert.deepEqual(pathProgress(lessons, progress), { completed: 3, total: 37,
+  assert.deepEqual(pathProgress(lessons, progress), { completed: 3, total: 41,
     minutes: lessons.reduce((total, item) => total + item.minutes, 0) });
   assert.equal(resumeLesson(lessons, progress).id, "retrieval");
   assert.deepEqual(progress, before);
@@ -105,11 +108,11 @@ test("the parts of a unit share its number and leave the later numbers alone", (
   assert.equal(nextLesson(pages, page("messages"), "core").id, "system");
   const map = renderRuntimeMap(pages);
   // On the map a tab carries the unit's number without a part's letter. The two parts of Messages hang on
-  // different parts of the runtime, so 02 stands twice; the two parts of Sessions hang on one, so 07 stands once.
+  // different parts of the runtime, so 02 stands twice; the two parts of Long-Term Memory hang on one, so 13 stands once.
   const tabs = [...map.matchAll(/class="e-text e-badge-text"[^>]*><tspan[^>]*>([^<]+)</g)].map((match) => match[1]);
   assert.ok(tabs.every((label) => /^\d\d$/.test(label)), tabs.join(" "));
-  assert.deepEqual(["02", "03", "07", "11"].map((label) => tabs.filter((tab) => tab === label).length), [2, 1, 1, 1]);
-  assert.ok(map.includes('aria-label="Lesson 07: Sessions"') && map.includes('href="#/lesson/sessions/0" aria-label="Lesson 07:'));
+  assert.deepEqual(["02", "03", "08", "13"].map((label) => tabs.filter((tab) => tab === label).length), [2, 1, 1, 1]);
+  assert.ok(map.includes('aria-label="Lesson 08: Sessions"') && map.includes('href="#/lesson/sessions/0" aria-label="Lesson 08:'));
   // The key under the map draws a tab as a pill with a number and calls it a lesson. The regions are named on the
   // map and the parts told apart by colour, so neither a runtime part nor an outside system is keyed.
   assert.ok(map.includes(">lesson<") && !map.includes("opens the question") && map.includes(">storage<"));
@@ -133,7 +136,7 @@ test("the parts of a unit share its number and leave the later numbers alone", (
 test("the introduction counts once in progress, including saved completions", () => {
   const pages = [curriculum.introduction, ...curriculum.lessons];
   const fresh = { completed: [] };
-  assert.equal(pathProgress(pages, fresh).total, 38);
+  assert.equal(pathProgress(pages, fresh).total, 42);
   assert.equal(pathProgress(pages, fresh).completed, 0);
   assert.equal(resumeLesson(pages, fresh).id, "request");
   const sent = { ...fresh, introDone: true };
@@ -143,7 +146,7 @@ test("the introduction counts once in progress, including saved completions", ()
   const saved = { ...sent, completed: ["messages", "messages", "memory", "request"] };
   assert.equal(pathProgress(pages, saved).completed, 3);
   const allDone = { ...sent, completed: curriculum.lessons.map(lesson => lesson.id) };
-  assert.equal(pathProgress(pages, allDone).completed, 38);
+  assert.equal(pathProgress(pages, allDone).completed, 42);
   assert.equal(resumeLesson(pages, allDone), undefined);
 });
 
@@ -563,7 +566,7 @@ test("sessions is one lesson before compaction and branches, retaining completio
   const pages = [curriculum.introduction, ...curriculum.lessons];
   const lesson = id => pages.find(item => item.id === id);
   assert.equal(lesson("resume"), undefined);
-  assert.deepEqual(["sessions", "compaction", "branches"].map(id => lessonNumber(pages, lesson(id))), ["07", "08", "09"]);
+  assert.deepEqual(["sessions", "compaction", "branches"].map(id => lessonNumber(pages, lesson(id))), ["08", "09", "11"]);
   assert.deepEqual(unitPages(pages, lesson("sessions")), []);
   const progress = migrateProgress({ ids: 2, completed: ["sessions", "resume"], last: "resume",
     notes: { sessions: "storage note", resume: "resume note" }, firstTry: { resume: true, sessions: false } });

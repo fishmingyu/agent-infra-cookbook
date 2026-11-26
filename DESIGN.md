@@ -486,7 +486,9 @@ takes the film's place.
   Context element does: at the bar's right in a lean film, in place of the total otherwise, and on a phone on the
   line of the bar's name.
 - **State you can see.** A bar shows what the run holds after the current event: the history the next request carries,
-  or a request filling its window. Something not yet recorded is hatched in its actor's colour. A bar drawn past its
+  or a request filling its window. Something not yet recorded is hatched in its actor's colour. What a provider read
+  from its cache keeps its colour as an outline round a pale fill of it, in films and in requests drawn to scale
+  alike, so it never reads as not yet recorded. A bar drawn past its
   window marks the excess in `danger`. A part too narrow for its name is named on the one line under its bar, with a
   swatch of its colour; the line keeps its height when empty.
 - **The line that ran.** The panel shows the lesson's code with the current line highlighted, then what the event did,
@@ -612,7 +614,7 @@ module marks from the home map. Use neutral surfaces for records and color the i
 Keep labels and values together when columns stack. In a table, the row and column headings must still identify
 the value without color.
 
-Lessons 17–26, 31 and 32 use these resources before or after playback, wherever the reader needs them. Where a lesson is
+Lessons 06, 10, 20–30, 35 and 36 use these resources before or after playback, wherever the reader needs them. Where a lesson is
 about which part holds what, its resource is a flow figure on the runtime's parts, as in lessons 1–16; where it is
 about what a request carries, it is requests drawn to one scale, in groups that set two ways of doing a task side by
 side, with no window when the window is not the subject. A diagram reserves
