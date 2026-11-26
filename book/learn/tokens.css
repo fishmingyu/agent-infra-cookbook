@@ -113,9 +113,14 @@
   /* A card: a figure that is played or operated, or a block of words. Its edge is a hairline all round, so its left edge
      lines up with the text's; its shadow falls to the right and below only. */
   --radius-card: 12px;
-  --raise: 0 0 0 1px var(--line), 6px 8px 16px -6px rgb(18 23 27 / 0.2);
+  --raise: 0 0 0 1px var(--line); /* a card's edge: a hairline all round, and no shadow */
   /* A small readout inside a card: a shade under the card. */
   --chip: var(--sunken);
+  /* The stage, where a figure runs, drawn as a card is in shadcn/ui: its border, the faintest shadow under it, and
+     the muted fill a track of tabs or a slider stands on. The dark theme sets its own. */
+  --stage: #eef1f5;
+  --stage-edge: #dde3ea;
+  --shadow-xs: 0 1px 2px rgb(16 24 40 / 0.06);
 
   --header-height: 64px;
   --sidebar-width: 264px;
@@ -166,7 +171,11 @@
   --actor-runtime-fill: #96a3b1;
   --actor-error: #ec8d81;
   --actor-error-fill: #dc9187;
-  --raise: 0 0 0 1px var(--line), 6px 8px 16px -6px rgb(0 0 0 / 0.55);
+  --raise: 0 0 0 1px var(--line);
   /* The sunken fill would read as a hole in a dark card; the paper is the shade under it. */
   --chip: var(--paper);
+  /* On the dark page the muted fill stands a step over the surface, as shadcn/ui's dark theme sets it. */
+  --stage: #232a33;
+  --stage-edge: #2b323b;
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
 }

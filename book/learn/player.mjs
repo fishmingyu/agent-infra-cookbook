@@ -1,3 +1,5 @@
+import { STATUS, icon, status, toolIcon } from "./elements.mjs";
+import { eventKind } from "./film-kit.mjs";
 import { ACTORS, events, films } from "./films.mjs";
 import { highlightPython } from "./highlight.mjs";
 import { onGitHub } from "./learning-path.mjs";
@@ -37,7 +39,20 @@ function place(id) {
 // The chip names the actor; an event's tag can name it more exactly, as "hook" or "sandbox", in the same colour.
 const chip = (actor, tag) => `<span class="player-chip actor-${actor}">${escape(tag || ACTORS[actor] || actor)}</span>`;
 
-function logMarkup(run, at, trace) {
+// A row takes the form of what its event is (eventKind in film-kit.mjs). A message, and a step the app or the runtime
+// takes, keep the actor's chip. A tool call is a Tool line: the tool's icon and who ran it, the call, and a status that
+// says how it ended. An approval is a Confirmation, a shield that says it was asked, granted or refused; a child run is
+// a Subagent line. Their icon and name stand in the chip's column, so every row's text starts at one edge.
+const SHIELD = { waiting: "shield-alert", approved: "shield-check", rejected: "shield-x" };
+const KIND_ICON = { call: (event) => toolIcon(event.tool), approval: (event) => SHIELD[event.status], child: () => "network" };
+// A Confirmation's shield takes the colour of where it stands, as its status does.
+const who = (event, kind) => KIND_ICON[kind]
+  ? `<span class="player-who actor-${event.actor}"${kind === "approval" ? ` data-tone="${STATUS[event.status][1]}"` : ""}>${
+    icon(KIND_ICON[kind](event))}${escape(event.tag || ACTORS[event.actor])}</span>`
+  : chip(event.actor, event.tag);
+
+// The rows of a run's log, each hidden until the run reaches it. `at` is the current event, -1 before the first.
+export function logMarkup(run, at, trace) {
   let phase = -1;
   return run.events
     .map((event, index) => {
@@ -48,17 +63,33 @@ function logMarkup(run, at, trace) {
         ? `<li class="player-phase" data-phase-reveal="${reveal}" ${reveal > at ? "hidden" : ""}>${escape(section.title)}</li>`
         : "";
       phase = event.phase;
-      return `${head}<li class="player-row actor-${event.actor}${event.skipped ? " is-skipped" : ""}${event.aside ? " is-aside" : ""}" data-at="${index}" ${
+      const kind = eventKind(event);
+      return `${head}<li class="player-row is-${kind} actor-${event.actor}${event.skipped ? " is-skipped" : ""}${event.aside ? " is-aside" : ""}" data-at="${index}" ${
         index > at ? "hidden" : ""
-      }><button type="button" data-p="jump" data-at="${index}" ${index === at ? 'aria-current="step"' : ""}>${chip(
-        event.actor,
-        event.tag,
-      )}<span class="player-label">${escape(event.label)}</span><span class="player-size">${escape(event.size || "")}</span>${
-        event.seen ? glyph("eye", "Shown to the user") : "<span></span>"
-      }</button></li>`;
+      }><button type="button" data-p="jump" data-at="${index}" ${index === at ? 'aria-current="step"' : ""}>${who(
+        event,
+        kind,
+      )}<span class="player-label">${escape(event.label)}</span><span class="player-size">${escape(event.size || "")}${
+        event.status ? status(event.status) : ""
+      }</span>${event.seen ? glyph("eye", "Shown to the user") : "<span></span>"}</button></li>`;
     })
     .join("");
 }
+
+// What a bar of the next request fills of its window, in the Context element's words: used / capacity and the share.
+export function usageMarkup(segments, bar) {
+  const used = segments.reduce((total, s) => total + s.size, 0);
+  const share = Math.round((used / bar.capacity) * 100);
+  const n = (value) => value.toLocaleString("en-US");
+  // The count is as wide as it can get, right-aligned, so a changing number never moves the words beside it.
+  const widest = `${n(bar.capacity)} / ${n(bar.capacity)} ${bar.unit}s`.length;
+  return `${icon("scan-text", "is-session")}<span class="ae-usage-count" style="min-width:${widest}ch">${n(used)} / ${
+    n(bar.capacity)} ${escape(bar.unit)}s</span><b class="ae-usage-share">${share}%</b>`;
+}
+const usageTone = (segments, bar) => {
+  const used = segments.reduce((total, s) => total + s.size, 0);
+  return used > bar.capacity ? "is-over" : used >= bar.capacity * 0.9 ? "is-warn" : "";
+};
 
 function codeMarkup(code) {
   return code.map((line, index) => `<span class="player-line" data-line="${index}">${
@@ -97,12 +128,15 @@ export function playerMarkup(id, { trace = false } = {}) {
       <div class="player-count" aria-live="off"${lean ? " hidden" : ""}><strong data-count-value></strong><span data-count-label></span><small data-count-detail></small></div>
     </header>
     <div class="player-bars">${spec.bars
-      .map(
-        (bar) =>
-          `<div class="player-bar${lean ? " is-side" : ""}" data-bar-row="${bar.key}">
-          <div class="player-bar-label"><span>${escape(bar.label)}</span><span data-bar-total="${bar.key}"${lean ? " hidden" : ""}></span></div>
-          <div class="player-track"><div class="player-segs" data-bar="${bar.key}"></div></div><div class="player-legend" data-bar-legend="${bar.key}"></div></div>`,
-      )
+      .map((bar) => {
+        // A bar that is the next request against its window reads out what it fills, as the Context element does:
+        // beside the bar in a lean film, in place of the total in any other.
+        const usage = bar.context ? `<span class="ae-usage player-usage" data-bar-usage="${bar.key}"></span>` : "";
+        return `<div class="player-bar${lean ? " is-side" : ""}${usage ? " has-usage" : ""}" data-bar-row="${bar.key}">
+          <div class="player-bar-label"><span>${escape(bar.label)}</span>${
+            usage && !lean ? usage : `<span data-bar-total="${bar.key}"${lean || usage ? " hidden" : ""}></span>`}</div>
+          <div class="player-track"><div class="player-segs" data-bar="${bar.key}"></div></div>${lean ? usage : ""}<div class="player-legend" data-bar-legend="${bar.key}"></div></div>`;
+      })
       .join("")}</div>
     <div class="player-body">
       <div class="player-log-box">
@@ -239,6 +273,13 @@ export function mountPlayer(root) {
       const unnamed = paintBar(el.querySelector(`[data-bar="${bar.key}"]`), segments, bar, animate && !reduced);
       paintLegend(el.querySelector(`[data-bar-legend="${bar.key}"]`), unnamed);
       const sum = segments.reduce((total, s) => total + s.size, 0);
+      if (bar.context) {
+        const usage = el.querySelector(`[data-bar-usage="${bar.key}"]`);
+        usage.innerHTML = usageMarkup(segments, bar);
+        usage.classList.remove("is-warn", "is-over");
+        if (usageTone(segments, bar)) usage.classList.add(usageTone(segments, bar));
+        continue;
+      }
       // A bar may say its own total, as a status bar counts states rather than adding sizes.
       el.querySelector(`[data-bar-total="${bar.key}"]`).textContent = bar.total
         ? bar.total(segments, event)
@@ -256,10 +297,12 @@ export function mountPlayer(root) {
     now.hidden = !event;
     if (event) {
       const label = `<code title="${escape(event.label)}">${escape(event.label)}</code>`;
-      const actor = chip(event.actor, event.tag);
+      // The panel names the event as its row does, and repeats a call's, an approval's or a child run's status.
+      const actor = who(event, eventKind(event));
+      const state = event.status ? status(event.status) : "";
       now.innerHTML = trace
-        ? `<p><span class="player-now-head">${actor}<strong>${label}</strong></span>${escape(event.note)}</p>`
-        : `<div class="player-now-head">${actor}${label}</div><p>${escape(event.note)}</p>`;
+        ? `<p><span class="player-now-head">${actor}<strong>${label}</strong>${state}</span>${escape(event.note)}</p>`
+        : `<div class="player-now-head">${actor}${label}${state}</div><p>${escape(event.note)}</p>`;
     } else now.innerHTML = "";
     const view = event?.view || run.initialView;
     if (view) {
@@ -281,6 +324,7 @@ export function mountPlayer(root) {
     const end = where.at === run.events.length - 1;
     toggle.innerHTML = glyph(player.playing ? "pause" : end ? "replay" : "play");
     toggle.setAttribute("aria-label", player.playing ? "Pause" : end ? "Play again" : "Play");
+    el.dataset.playing = String(Boolean(player.playing));
   }
 
   function pause() {

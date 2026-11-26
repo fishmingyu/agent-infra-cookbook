@@ -285,6 +285,10 @@
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
   flex: none; padding-bottom: 2px; white-space: normal; text-align: center;
 }
+/* The first mark stands at the track's start, where a centred name would reach past the figure's edge: its number stays
+   under the mark and its name starts there. */
+.flow-checkpoints.is-stacked button:first-of-type { align-items: flex-start; transform: translateX(-11.5px); }
+.flow-checkpoints.is-stacked button:first-of-type strong { text-align: left; }
 /* Where a name would still be cut, or one of its words is wider than its button, the numbers stand alone: each name
    is kept for a screen reader, and the current stage's name stands whole on one line under the numbers, centred
    under the track, or, where the track is narrower than the name, reaching left under the buttons beside it. */
@@ -412,6 +416,10 @@
   transition: background-color 180ms ease-out, border-color 180ms ease-out, color 180ms ease-out;
 }
 .flow-pill .flow-mark { display: none; }
+/* A tool call is drawn as a Tool line is (elements.css): the icon of its tool in the tool's colour, then the call. A
+   stopped call shows the stop mark in the icon's place, so it keeps its width. */
+:is(.flow-pill, .flow-card).is-call .flow-tool { width: 13px; height: 13px; color: var(--actor-tool); }
+.is-stopped :is(.flow-pill, .flow-card).is-call .flow-tool { display: none; }
 .flow-pill.is-result { border-color: var(--actor-tool); }
 .is-stopped .flow-pill { border-color: var(--danger); background: var(--danger-pale); color: var(--danger); }
 .is-stopped .flow-pill .flow-mark { display: block; }
@@ -613,13 +621,14 @@
 .flow-line.is-empty { padding-left: 10px; font-family: var(--sans); color: var(--muted); }
 /* A tool as a list names it: its name in code, wide enough for the longest, then what it does. */
 .flow.has-detail .flow-line.is-tool .flow-source { flex: 0 0 144px; text-align: left; font-family: var(--mono); color: var(--ink); }
-/* A line's name stands on the line at its left end, above it. On the line a place is on, the name takes the
-   line's colour. */
+/* A line's name stands at its left end, clear of the line by more than half a pill: above it, or below it for the
+   lower line of a pair. On the line a place is on, the name takes the line's colour. */
 .flow-wire-name {
   position: absolute; transform: translateY(-100%); white-space: nowrap; font: 400 var(--text-xs) / 1 var(--sans);
   color: var(--muted); transition: opacity 200ms ease-out, color 200ms ease-out;
 }
 /* An active line is told by its colour: weight never signals state. */
+.flow-wire-name.is-below { transform: none; }
 .flow-wire-name.is-active { color: var(--accent-ink); }
 .flow-wire-name.is-off { opacity: 0.3; }
 .flow-wire-name.is-gone { opacity: 0; }
@@ -713,7 +722,7 @@
 .tw-py { flex: none; color: var(--accent-ink); }
 /* The cards arrive one after another, each from the function under it. */
 .tw-card { opacity: 0; animation: tw-register 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards; animation-delay: calc(500ms + var(--i) * 450ms); }
-@keyframes tw-register { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+@keyframes tw-register { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .tw-card { animation: none; opacity: 1; } }
 /* A stage with no line over or under its panes: the panes take that room, so the controls do not move, and what
    the panes hold stands in the middle of it. */

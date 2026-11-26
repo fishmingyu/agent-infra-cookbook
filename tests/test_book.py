@@ -12,7 +12,7 @@ from scripts import build_book
 
 ROOT = Path(__file__).resolve().parents[1]
 LEARN = ROOT / "book" / "learn"
-SHEETS = ("styles.css", "scenes.css", "player.css")
+SHEETS = ("styles.css", "scenes.css", "player.css", "elements.css")
 
 
 def test_the_book_builds_with_the_standard_library_and_every_local_link_resolves(tmp_path):
@@ -32,7 +32,12 @@ def test_the_book_builds_with_the_standard_library_and_every_local_link_resolves
     # The book is the course: no reference chapters, source pages or search index of its own.
     assert not any((out / name).exists() for name in ("reference.html", "docs", "source", "search-index.json"))
     assert sorted(path.name for path in (out / "learn").glob("*.html")) == \
-        ["request.html", "session-layout-demos.html", "timeline-demos.html"]
+        ["ai-elements.html", "request.html", "session-layout-demos.html", "timeline-demos.html"]
+    # Each question carries the code it shows, read from this checkout, and an index for language models lists them.
+    built = json.loads((out / "learn" / "curriculum.json").read_text(encoding="utf-8"))
+    assert all(lesson["snippets"] for lesson in [built["introduction"], *built["lessons"]])
+    index = (out / "llms.txt").read_text(encoding="utf-8")
+    assert all(f"[{lesson['title']}](" in index for lesson in [built["introduction"], *built["lessons"]])
 
 
 def test_the_check_reports_missing_pages_and_anchors(tmp_path):
@@ -53,6 +58,25 @@ def test_learning_questions_link_to_an_existing_chapter_and_implementation():
         assert lesson["group"] in groups
         assert (ROOT / lesson["source"]).is_file(), lesson["source"]
         assert lesson["doc"].endswith(".md") and (ROOT / lesson["doc"]).is_file(), lesson["doc"]
+
+
+def test_each_question_shows_code_that_this_checkout_defines():
+    course = json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8"))
+    for lesson in [course["introduction"], *course["lessons"]]:
+        assert lesson["code"], lesson["id"]
+        for reference in lesson["code"]:
+            shown = build_book.snippet(reference)
+            name = reference.rpartition(".")[2] if "." in reference.partition("::")[2] else reference.partition("::")[2]
+            assert re.match(rf"(@.*\n)*(async def|def|class) {name}\b", shown["text"]), reference
+            source = (ROOT / shown["file"]).read_text(encoding="utf-8").splitlines()
+            assert source[shown["line"] - 1].strip() == shown["text"].splitlines()[0].strip(), reference
+
+
+def test_a_code_reference_the_file_does_not_define_fails_the_build():
+    with pytest.raises(ValueError, match="agent/loop.py defines no Loop.nowhere"):
+        build_book.snippet("agent/loop.py::Loop.nowhere")
+    with pytest.raises(ValueError, match="learning question x: agent/loop.py defines no gone"):
+        build_book.with_code({"lessons": [{"id": "x", "code": ["agent/loop.py::gone"]}]})
 
 
 def lesson_numbers(pages: list[dict]) -> dict[str, str]:

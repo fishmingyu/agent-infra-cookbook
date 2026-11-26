@@ -36,6 +36,13 @@ const stepIcon = next => `<svg width="16" height="16" viewBox="0 0 16 16" fill="
   stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="${next ? "M12 3v10M4 4l4 4-4 4" : "M4 3v10M12 4 8 8l4 4"}"/></svg>`;
 
+// The frame the figure stands on, and the last, as a clock reads: two digits each, so the readout keeps its width.
+const frameCount = (at, end) => `${String(at + 1).padStart(2, "0")}<span>/${String(end + 1).padStart(2, "0")}</span>`;
+export function timecode(root, at, end) {
+  const output = root.querySelector("[data-timecode]");
+  if (output) output.innerHTML = frameCount(at, end);
+}
+
 export function timelineMarkup(plan, currentStage = 0) {
   return `<footer class="tw-controls flow-timeline">
     <div class="flow-transport">
@@ -44,6 +51,7 @@ export function timelineMarkup(plan, currentStage = 0) {
       <button type="button" class="button primary" data-tw="play">Play</button>
       <button type="button" class="button secondary" data-tw="frame-next" aria-label="Next frame"
         title="Next frame">${stepIcon(true)}</button>
+      <output class="flow-timecode" data-timecode aria-hidden="true">${frameCount(0, plan.end ?? 0)}</output>
     </div>
     <div class="flow-scrubber">
       <svg class="flow-timeline-guides" aria-hidden="true">${plan.stages.map((_, index) =>
