@@ -143,7 +143,7 @@ test("an outcome check fails a trial whose answer passed its own check", () => {
   assert.deepEqual([metric(last, "outcome"), metric(last, "trial")], ["failed bad", "failed bad"]);
 });
 
-test("lessons 17 to 26, 31 and 32 show these figures in place of their diagrams, and subagents compare requests to scale", () => {
+test("lessons 06, 10, 20 to 30, 35 and 36 show these figures in place of their diagrams, and subagents compare requests to scale", () => {
   // The lessons without resources show their figure where a film would stand.
   for (const id of HOLDERS.filter((id) => lesson(id).resources)) {
     const markup = lessonResourcesMarkup(lesson(id));

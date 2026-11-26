@@ -81,6 +81,10 @@ const style = `
   .e-badge:hover rect,.e-badge:focus rect{stroke:var(--fig-accent,#00669e)}
   .e-badge:hover .e-badge-text,.e-badge:focus .e-badge-text{fill:var(--fig-accent-ink,#004f7b)}
   .e-badge-key{fill:var(--fig-node,#ffffff);stroke:var(--fig-stroke,#c3ccd5)}
+  .e-badge.is-done rect,.e-badge-key.is-done{fill:var(--fig-accent,#00669e);stroke:var(--fig-accent,#00669e)}
+  .e-badge.is-done .e-badge-text,.e-badge-key.is-done+.e-badge-text{fill:var(--fig-on-accent,#ffffff)}
+  .e-badge.is-done:hover rect,.e-badge.is-done:focus rect{fill:var(--fig-accent-ink,#004f7b);stroke:var(--fig-accent-ink,#004f7b)}
+  .e-badge.is-done:hover .e-badge-text,.e-badge.is-done:focus .e-badge-text{fill:var(--fig-on-accent,#ffffff)}
   .e-route{fill:none;stroke:var(--fig-line,#8794a1);stroke-width:1.2;stroke-linejoin:round;stroke-linecap:round}
   .e-route.is-active{stroke:var(--fig-accent,#00669e);stroke-width:2}.e-route.is-policy{stroke-dasharray:5 4}
   .e-route.is-reply{stroke-dasharray:1.5 4}.e-route.is-blocked{stroke:var(--fig-danger,#91362e);stroke-dasharray:4 4}
@@ -251,6 +255,10 @@ function legend(found, top, activeLabel = "observed path", width = WIDTH, key = 
   if (found.badges.length)
     items.push([`<rect class="e-badge-key" x="0" y="0" width="22" height="15" rx="7.5"/>${
       text(11, 11, "01", "e-badge-text", "middle")}`, "lesson"]);
+  // A lesson the reader has completed is keyed once one is: the same tab, filled.
+  if (found.done?.length)
+    items.push([`<rect class="e-badge-key is-done" x="0" y="0" width="22" height="15" rx="7.5"/>${
+      text(11, 11, "01", "e-badge-text", "middle")}`, "completed"]);
   // A figure that colours its parts keys each colour, on a row after the others.
   const first = items.length;
   for (const [colour, label] of key.colours || [])
@@ -283,11 +291,14 @@ const ORDER = [
   "tools",
   "loop",
   "stream",
+  "retries",
   "output",
   "sessions",
   "compaction",
+  "caching",
   "branches",
   "retrieval",
+  "indexes",
   "memory",
   "revisions",
   "hooks",
@@ -296,6 +307,8 @@ const ORDER = [
   "safety",
   "capabilities",
   "sandbox",
+  "injection",
+  "isolation",
   "discovery",
   "program",
   "async",
@@ -307,30 +320,37 @@ const ORDER = [
   "planning",
   "durable",
   "approvals",
+  "steering",
+  "always-on",
   "workspace",
   "testloop",
   "commands",
   "checkpoints",
+  "layers",
   "eval",
   "trajectory",
   "budget",
   "tracing",
+  "optimize",
+  "experience",
+  "evolve",
+  "self-edit",
 ];
 
 // Which part of the runtime each lesson is about. The home map hangs a lesson's numbered tab on its part, and a
 // lesson's page names that part at its top, as a link back to the map.
 export const PART_LESSONS = {
-  interface: ["eval", "trajectory", "tracing"],
+  interface: ["eval", "trajectory", "tracing", "always-on", "optimize"],
   multi: ["subagents", "swarm", "handoffs", "coordination", "teams"],
-  loop: ["loop", "planning", "testloop"],
-  context: ["system", "compaction", "skills"],
+  loop: ["loop", "planning", "testloop", "steering"],
+  context: ["system", "compaction", "skills", "caching", "injection", "experience"],
   session: ["messages", "sessions", "branches", "durable", "approvals"],
-  client: ["request", "stream", "output", "budget"],
-  tools: ["tools", "safety", "capabilities", "discovery", "program", "async", "workspace", "checkpoints"],
+  client: ["request", "stream", "output", "budget", "retries"],
+  tools: ["tools", "safety", "capabilities", "discovery", "program", "async", "workspace", "checkpoints", "layers"],
   mcp: ["mcp"],
   hooks: ["hooks"],
-  memory: ["retrieval", "memory", "revisions"],
-  sandbox: ["sandbox", "commands"],
+  memory: ["retrieval", "memory", "revisions", "indexes"],
+  sandbox: ["sandbox", "commands", "isolation", "evolve", "self-edit"],
 };
 // What each stage of the course adds to the runtime and what it changes in a part already there, by the curriculum's
 // group ids in course order. Every part on the home map, the systems outside included, is added by exactly one
@@ -340,21 +360,28 @@ export const STAGE_CHANGES = {
     adds: ["interface", "loop", "context", "session", "client", "tools", "provider", "world"], changes: [] },
   context: { line: "The conversation is saved and kept within one request, and chosen facts outlast it.",
     adds: ["memory"], changes: [["session", "saved outside the process; a restart reads it back"],
-      ["session", "branches from an earlier message"], ["context", "a summary is sent in place of old turns"]] },
+      ["session", "branches from an earlier message"], ["context", "a summary is sent in place of old turns"],
+      ["context", "the start of each request kept unchanged for the provider's cache"]] },
   extensions: { line: "Your code and other programs join the same loop.", adds: ["hooks", "mcp", "servers"],
     changes: [["context", "skills listed, their text loaded when asked"]] },
   safety: { line: "A call is decided before it runs, and bounded while it runs.", adds: ["sandbox"],
-    changes: [["tools", "approval and permissions decide before a call runs"]] },
+    changes: [["tools", "approval and permissions decide before a call runs"],
+      ["context", "an untrusted tool's text arrives labelled as data"]] },
   "tools-at-scale": { line: "No new part: more tools and more calls, with less in each request.", adds: [],
     changes: [["tools", "found by a search, called from a program, or run in the background"]] },
   "multi-agent": { line: "More runs of the same picture.", adds: ["multi"], changes: [] },
   "long-running": { line: "No new part: a run checks its steps and outlives a crash.", adds: [],
-    changes: [["loop", "plans with checks"], ["session", "a run journal for crash recovery and pending approvals"]] },
+    changes: [["loop", "plans with checks"], ["loop", "what you type joins the next request"],
+      ["session", "a run journal for crash recovery and pending approvals"]] },
   coding: { line: "No new part: the agent edits files and runs their tests in the sandbox.",
     adds: [], changes: [["world", "a workspace read by line ranges and changed by exact text"]] },
   evaluation: { line: "Many runs from outside, scored by what they did.", adds: [],
     changes: [["interface", "trials, graders, a score and a trace of each run"],
       ["client", "each request reserved in an allowance shared by every run"]] },
+  "self-improvement": { line: "Changes the agent proposes to itself, kept only when a fixed evaluator says so.", adds: [],
+    changes: [["interface", "a held-out eval decides which proposed change is kept"],
+      ["context", "the prompt and the skills rewritten from scored runs"],
+      ["sandbox", "a candidate's code, or a copy of the agent's own tool, run with the grader out of reach"]] },
 };
 // The name each part of the home map carries.
 export const MAP_PARTS = { interface: "Interface", multi: "Multi-Agent", loop: "Loop", context: "Context",
@@ -372,7 +399,7 @@ export const lessonPart = (lesson) => {
 // parts added up to that stage, in the places they have on the whole map, with only the lines between parts it
 // shows and the tabs of the lessons taught by then; a part the stage adds has an accent outline, one it changes a
 // mark at its corner. The first stage adds every part it shows, so it outlines none.
-function architecture(lessons = [], stage = null) {
+function architecture(lessons = [], stage = null, done = new Set()) {
   const ids = lessons.length ? lessons.map((l) => l.id) : ORDER;
   const reached = stage ? STAGES.slice(0, STAGES.indexOf(stage) + 1) : STAGES;
   const present = new Set(reached.flatMap((group) => STAGE_CHANGES[group].adds));
@@ -423,23 +450,32 @@ function architecture(lessons = [], stage = null) {
         const lesson = lessons[ids.indexOf(q)];
         const n = lessons.length ? lessonNumber(lessons, lesson) : String(ids.indexOf(q) + 1).padStart(2, "0");
         const unit = lessons.find((item) => item.id === (lesson?.parent || q))?.unit;
-        return { id: q, n: n.replace(/-[a-z]$/, ""), title: lesson?.short || lesson?.title || q, unit };
+        return { id: q, ids: [q], n: n.replace(/-[a-z]$/, ""), title: lesson?.short || lesson?.title || q, unit };
       })
       .reduce((tabs, tab) => {
         const same = tabs.find((item) => item.n === tab.n);
-        if (same) same.title = tab.unit || same.title;
-        else tabs.push(tab);
+        if (same) {
+          same.title = tab.unit || same.title;
+          same.ids.push(tab.id);
+        } else tabs.push(tab);
         return tabs;
       }, []);
     if (asked.length) record("badges", id);
     const badges = asked
       .map((q, i) => {
+        // Split tabs stand in two groups, from the left corner and up to the right one, so the lines that meet the
+        // part's middle pass between them and the right corner keeps room for the mark of a change.
+        const left = Math.ceil(asked.length / 2);
         const bx = tabs === "split"
-          ? x + i * (w - TAB.w) / Math.max(1, asked.length - 1)
+          ? (i < left ? x + i * TAB.step : x + w - 16 - TAB.w - (asked.length - 1 - i) * TAB.step)
           : tabs === "left" ? x + inset + i * TAB.step : x + w - inset - (asked.length - i) * TAB.step + TAB.step - TAB.w;
         record("labels", { x: bx, y: y - 9, w: TAB.w, h: 18, text: q.n, owner: id });
-        return `<a class="e-badge" href="${open(q.id)}" aria-label="Lesson ${esc(q.n)}: ${esc(q.title)}">
-        <title>Lesson ${esc(q.n)} · ${esc(q.title)}</title>
+        // A tab is filled once the reader has completed every lesson it opens.
+        const finished = q.ids.every((lesson) => done.has(lesson));
+        if (finished) record("done", q.n);
+        return `<a class="e-badge${finished ? " is-done" : ""}" href="${open(q.id)}" aria-label="Lesson ${esc(q.n)}: ${
+          esc(q.title)}${finished ? ", completed" : ""}">
+        <title>Lesson ${esc(q.n)} · ${esc(q.title)}${finished ? " · completed" : ""}</title>
         <rect x="${bx}" y="${y - 9}" width="${TAB.w}" height="18" rx="9"/>
         ${text(bx + TAB.w / 2, y + 4, q.n, "e-badge-text", "middle")}</a>`;
       })
@@ -505,6 +541,7 @@ function architecture(lessons = [], stage = null) {
   const bottom = runtime.y + runtime.h;
   const over = 24; // a smaller part sits this far above the part it belongs to
   const SMALL = 112; // the width of every smaller part; a line to one meets it at its middle
+  const GATE = 176; // the sandbox's width, which holds five tabs and a change mark
   const stub = (x) => wire([[x, row.a], [x, row.a - over]], "", { arrow: false });
   return {
     title: "One loop, and what it reaches.",
@@ -574,28 +611,32 @@ function architecture(lessons = [], stage = null) {
         lesson: "stream",
         questions: PART_LESSONS.client,
       }),
+      // Eight tabs are wider than the part: they start at its left corner, and the last stands past its right one,
+      // clear of the names on the line to the MCP Client.
       part("tools", col.M, row.b, "Tools", "", {
         family: "reach",
         lesson: "tools",
         tabs: "left",
+        inset: 0,
         questions: PART_LESSONS.tools,
       }),
       part("mcp", col.R, row.b, "MCP Client", "", { family: "reach", lesson: "mcp", questions: PART_LESSONS.mcp }),
-      // Smaller parts sit above the part they belong to; the sandbox sits on the line it checks.
+      // Smaller parts sit above the part they belong to; the sandbox sits on the line it checks, wide enough for the
+      // five lessons its tabs name and the mark of a change beside them.
       part("hooks", col.L + W - SMALL, row.a - over - 40, "Hooks", "", {
         family: "yours", lesson: "hooks", questions: PART_LESSONS.hooks, minor: true, w: SMALL, h: 40,
       }),
       part("memory", col.M + W - SMALL, row.a - over - 44, "Memory", "", {
         kind: "store", family: "data", lesson: "memory", questions: PART_LESSONS.memory, minor: true, w: SMALL, h: 44,
       }),
-      part("sandbox", mid.M - SMALL / 2, bottom - gate / 2, "Sandbox", "", {
+      part("sandbox", mid.M - GATE / 2, bottom - gate / 2, "Sandbox", "", {
         family: "reach",
         minor: true,
         edge: "Agent runtime",
         lesson: "sandbox",
         questions: PART_LESSONS.sandbox,
         tabs: "split",
-        w: SMALL,
+        w: GATE,
         h: gate,
       }),
       part("provider", col.L, row.out, "Model API", "", { kind: "external", family: "outside", h: 48 }),
@@ -673,9 +714,9 @@ function architecture(lessons = [], stage = null) {
 }
 
 export function engineeringSpec(model) {
-  layout = { boxes: [], labels: [], groups: [], notes: [], wires: [], badges: [] };
+  layout = { boxes: [], labels: [], groups: [], notes: [], wires: [], badges: [], done: [] };
   try {
-    const spec = architecture(model.lessons, model.stage);
+    const spec = architecture(model.lessons, model.stage, model.done);
     spec.top ??= TOP;
     spec.layout = layout;
     return spec;
@@ -736,11 +777,12 @@ export function stageLine(stage) {
 // is marked on the axis: every stage up to the one shown, or all of them for the whole runtime. The axis is as tall
 // as the map's ground: it is told how much of the figure lies over the ground, in it and under it. A block of
 // colour stands behind the item shown, at row `--at`: one for each stage from 0, then the whole runtime.
-export function renderRuntimeMap(lessons = [], { stage = null, groups = [] } = {}) {
+export function renderRuntimeMap(lessons = [], { stage = null, groups = [], done = new Set() } = {}) {
   const model = {
     id: "runtime",
     lessons,
     stage,
+    done,
     caption: "The loop calls the model and the tools; context decides what the model sees from the saved history.",
   };
   const stages = groups.filter((group) => group.id in STAGE_CHANGES);
@@ -753,15 +795,22 @@ export function renderRuntimeMap(lessons = [], { stage = null, groups = [] } = {
   const [, groundTop, ground] = art.match(/class="e-region is-ground" x="\S+" y="(\S+)" width="\S+" height="(\S+)"/).map(Number);
   // The axis ends on the whole runtime: a node after the last stage, reached only when the whole runtime is shown.
   const reached = shown + 1;
+  // How many of a stage's lessons the reader has completed, after its name; a finished stage's count is in green.
+  const count = (pages) => {
+    const finished = pages.filter((lesson) => done.has(lesson.id)).length;
+    return pages.length ? ` <span class="map-stage-count${finished === pages.length ? " is-done" : ""}">${
+      finished}/${pages.length}<span class="sr-only"> completed</span></span>` : "";
+  };
   const control = stages.length ? `<div class="map-stages" role="group" aria-label="Show the runtime after a stage"
       style="--over:${groundTop - top};--ground:${ground};--under:${total - ground - (groundTop - top)};--stages:${
         stages.length};--reached:${reached};--at:${shown};grid-template-rows:${groundTop - top}fr repeat(${stages.length + 1}, ${
         ground / (stages.length + 1)}fr) ${total - ground - (groundTop - top)}fr">
       ${stages.map((group, i) => `<button type="button"${i <= shown ? ' class="is-reached"' : ""} style="grid-row:${
         i + 2}" data-action="map-stage" data-stage="${esc(group.id)}"
-        aria-pressed="${stage === group.id}"><span class="map-stage-n">${i + 1}</span>${esc(group.label)}</button>`).join("")}
+        aria-pressed="${stage === group.id}"><span class="map-stage-n">${i + 1}</span>${esc(group.label)}${
+          count(lessons.filter((lesson) => lesson.group === group.id))}</button>`).join("")}
       <button type="button"${stage ? "" : ' class="is-reached"'} style="grid-row:${stages.length + 2}" data-action="map-stage" data-stage=""
-        aria-pressed="${!stage}"><span class="map-stage-n is-end" aria-hidden="true"></span>All</button>
+        aria-pressed="${!stage}"><span class="map-stage-n is-end" aria-hidden="true"></span>All${count(lessons)}</button>
       <span class="map-stage-box" aria-hidden="true"></span>
     </div>
     <div class="map-stage-line" style="padding-left:${((KEY_LEFT - left) / wide * 100).toFixed(2)}%"><p aria-live="polite" data-stage-line>${

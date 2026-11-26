@@ -63,6 +63,13 @@
       "description": "Check the environment, repeated outcomes, the resources runs actually report and what each run did.",
       "milestone": "The assistant’s success is checked against the saved report and its execution evidence.",
       "checkpoint": "Grade the saved artifact independently of a “Saved” answer and inspect the next-request budget."
+    },
+    {
+      "id": "self-improvement",
+      "label": "Self-Improvement",
+      "description": "Let the agent propose changes to its prompt, its skills, a program and its own code, and keep only what a fixed evaluator it cannot reach says is better.",
+      "milestone": "The assistant rewrites its own July report instructions, and a held-out check keeps out a change that only passed the tasks it was tuned on.",
+      "checkpoint": "Name what may change, what decides, why the evaluator stays out of the agent's reach, and what a held-out split catches."
     }
   ],
   "lessons": [
@@ -113,6 +120,14 @@
       "code": [
         "agent/model/client.py::chat_body"
       ],
+      "codeSteps": {
+        "Turn 1": [
+          "return {**params, \"model\": model, \"messages\": messages"
+        ],
+        "Turn 2 · the request": [
+          "return {**params, \"model\": model, \"messages\": messages"
+        ]
+      },
       "doc": "docs/phase1-model.md",
       "example": "uv run python -m examples.01_chat",
       "reading": [
@@ -154,6 +169,14 @@
       "code": [
         "agent/loop.py::Request.chat_messages"
       ],
+      "codeSteps": {
+        "Turn 1": [
+          "[{\"role\": \"system\", \"content\": self.system}, *self.messages]"
+        ],
+        "Turn 2 · the request": [
+          "[{\"role\": \"system\", \"content\": self.system}, *self.messages]"
+        ]
+      },
       "doc": "docs/phase3-agent-loop.md",
       "example": "uv run python -m examples.47_system_prompt --offline",
       "reading": [
@@ -324,6 +347,178 @@
       "referenceLabel": "API reference · Streaming events"
     },
     {
+      "id": "retries",
+      "group": "basics",
+      "title": "Retries",
+      "short": "Retries",
+      "summary": "A failed request is **sent again** after a **wait**, when another try can succeed",
+      "resources": [
+        {
+          "kind": "specimen",
+          "title": "A 429, and what the client makes of it",
+          "parts": [
+            {
+              "label": "The API’s answer to attempt 1",
+              "code": "HTTP/1.1 429 Too Many Requests\ncontent-type: application/json\nretry-after: 2\n\n{\"error\": {\"code\": 429,\n  \"message\": \"Rate limited\"}}",
+              "language": "json"
+            },
+            {
+              "label": "What the client reads",
+              "mark": "client",
+              "lines": [
+                "**429**: a rate limit, worth another try.",
+                "**retry-after: 2**: wait 2 s. It is 120 s or less, so the client takes it."
+              ]
+            },
+            {
+              "label": "What the client does",
+              "mark": "client",
+              "lines": [
+                "Sleeps **exactly 2 s**, with no jitter.",
+                "Sends the same request again: **attempt 2 of 3**."
+              ]
+            }
+          ],
+          "layout": "handoff"
+        },
+        {
+          "kind": "comparison",
+          "title": "What the client sends again",
+          "columns": [
+            "What came back",
+            "Sent again?"
+          ],
+          "rows": [
+            [
+              "No connection, or no answer in time",
+              "**Yes**. Nothing came back, so another try may get through."
+            ],
+            [
+              "408, 409 or 429",
+              "**Yes**. A timeout, a conflict or a rate limit can pass."
+            ],
+            [
+              "500 or above",
+              "**Yes**. The server failed, not the request."
+            ],
+            [
+              "Any other 4xx, such as 400, 401, 403 or 404",
+              "**No**. The request, the key or the address is wrong, and stays wrong."
+            ],
+            [
+              "An x-should-retry header, true or false",
+              "**The header decides**, whatever the status."
+            ],
+            [
+              "A stream that has opened",
+              "**No**. Part of the reply may already be on the screen."
+            ]
+          ],
+          "rowTones": [
+            "ok",
+            "ok",
+            "ok",
+            "bad",
+            "",
+            "bad"
+          ],
+          "footer": [
+            "Limit",
+            "**2 retries** by default (max_retries), so 3 attempts. Then the last error is raised."
+          ]
+        },
+        {
+          "kind": "diagram"
+        }
+      ],
+      "minutes": 6,
+      "takeaway": "The client sends a request again only when **another try can succeed**, and at most **twice**. It waits what **retry-after** asks, or backs off from 0.5 s; an error it does not retry **reaches the loop** at once.",
+      "concepts": [
+        {
+          "title": "A wait it will not take",
+          "text": "This client **ignores a retry-after over 120 s** and backs off instead, so it asks again sooner than the server said. OpenAI’s guide treats the header as a minimum, and says to defer the work when the wait is too long."
+        },
+        {
+          "title": "A stream that has begun",
+          "text": "Once a stream has opened, this client **never sends it again**: its first words may be on the screen. Claude Code does not re-run a request once a text block or a tool call in it has completed."
+        },
+        {
+          "title": "A 429 that never passes",
+          "text": "A spend cap or a used-up quota answers **429 every time**. Two retries spend a few seconds, then the error reaches the loop."
+        }
+      ],
+      "source": "agent/model/client.py",
+      "code": [
+        "agent/model/client.py::_with_retries",
+        "agent/model/client.py::_should_retry",
+        "agent/model/client.py::_backoff"
+      ],
+      "codeSteps": {
+        "Retry-After": [
+          [
+            "delay = _backoff(error, retries)",
+            "_sleep(delay)"
+          ],
+          [
+            "after = _retry_after(error)",
+            "return after"
+          ]
+        ],
+        "Backoff": [
+          [
+            "delay = _backoff(error, retries)",
+            "_sleep(delay)"
+          ],
+          [
+            "delay = min(INITIAL_RETRY_DELAY",
+            "return delay * (1 - 0.25 * random())"
+          ]
+        ],
+        "Reply": [
+          "return dispatch(), receipt"
+        ],
+        "Not Retried": [
+          [
+            "if (not isinstance(error, (APIConnectionError, APIStatusError))",
+            3
+          ],
+          [
+            "should = error.headers.get(\"x-should-retry\")",
+            "return error.status in (408, 409, 429) or error.status >= 500"
+          ]
+        ]
+      },
+      "doc": "docs/phase1-model.md",
+      "example": "uv run python -m examples.54_retries",
+      "reading": [
+        {
+          "source": "Claude API",
+          "title": "Claude API: which failures the SDK retries",
+          "note": "Claude API errors",
+          "href": "https://platform.claude.com/docs/en/api/errors#retries"
+        },
+        {
+          "source": "OpenAI API",
+          "title": "OpenAI API: honour Retry-After, then back off",
+          "note": "Rate limits",
+          "href": "https://developers.openai.com/api/docs/guides/rate-limits#retrying-with-exponential-backoff"
+        },
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: no retry after a tool call",
+          "note": "Error reference",
+          "href": "https://code.claude.com/docs/en/errors#automatic-retries"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "loop",
+        "stream"
+      ],
+      "project": "Let a rate limit on the July report’s requests pass inside the client, and a refused request stop the run.",
+      "referenceLabel": "Phase 1 · Model requests"
+    },
+    {
       "id": "output",
       "group": "basics",
       "title": "Structured Output",
@@ -404,6 +599,21 @@
       "code": [
         "agent/context/session.py::JSONSession.save"
       ],
+      "codeSteps": {
+        "Save results": [
+          "text = json.dumps(",
+          [
+            "with NamedTemporaryFile(",
+            "os.replace(temporary, path)"
+          ]
+        ],
+        "App closes": [
+          [
+            "os.replace(temporary, path)",
+            4
+          ]
+        ]
+      },
       "doc": "docs/phase4-context.md",
       "example": "uv run python -m examples.06_session --offline",
       "reading": [
@@ -446,6 +656,18 @@
       "code": [
         "agent/context/compaction.py::split_point"
       ],
+      "codeSteps": {
+        "Compact": [
+          [
+            "for index in range(len(view) - 1, -1, -1):",
+            "fitting = [i for i in users if tail[i] <= keep_tokens]"
+          ],
+          [
+            "if fitting:",
+            "split = fitting[0]"
+          ]
+        ]
+      },
       "doc": "docs/phase4-context.md",
       "example": "uv run python -m examples.07_observe",
       "reading": [
@@ -476,6 +698,479 @@
       "referenceLabel": "Phase 4 · Context and sessions"
     },
     {
+      "id": "caching",
+      "group": "context",
+      "title": "Prompt Caching",
+      "short": "Prompt Caching",
+      "summary": "A provider reads the **longest unchanged start** of a request from its cache",
+      "resources": [
+        {
+          "kind": "context",
+          "title": "What each request reads from the cache",
+          "text": "The same July questions in three conversations. A provider reads each request from its cache **up to the first part that differs** from an earlier one. The **bracket under a request** spans what it read from the cache; the parts keep their own colours, and the numbers beside it are its cached tokens, of all it sends.",
+          "groups": [
+            {
+              "label": "Append only",
+              "rows": [
+                [
+                  "Request 1",
+                  [
+                    [
+                      "tool definitions",
+                      1046,
+                      "system"
+                    ],
+                    [
+                      "",
+                      117,
+                      "system"
+                    ],
+                    [
+                      "",
+                      22,
+                      "user"
+                    ]
+                  ],
+                  "0 of 1,185"
+                ],
+                [
+                  "Request 2",
+                  [
+                    [
+                      "tool definitions",
+                      1046,
+                      "system cached"
+                    ],
+                    [
+                      "",
+                      117,
+                      "system cached"
+                    ],
+                    [
+                      "",
+                      22,
+                      "user cached"
+                    ],
+                    [
+                      "",
+                      67,
+                      "assistant"
+                    ],
+                    [
+                      "travel",
+                      324,
+                      "tool"
+                    ]
+                  ],
+                  "1,185 of 1,576"
+                ],
+                [
+                  "Request 3",
+                  [
+                    [
+                      "tool definitions",
+                      1046,
+                      "system cached"
+                    ],
+                    [
+                      "",
+                      117,
+                      "system cached"
+                    ],
+                    [
+                      "",
+                      22,
+                      "user cached"
+                    ],
+                    [
+                      "",
+                      67,
+                      "assistant cached"
+                    ],
+                    [
+                      "travel",
+                      324,
+                      "tool cached"
+                    ],
+                    [
+                      "",
+                      30,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      15,
+                      "user"
+                    ]
+                  ],
+                  "1,576 of 1,621"
+                ]
+              ]
+            },
+            {
+              "label": "A clock in the system prompt",
+              "rows": [
+                [
+                  "Request 1",
+                  [
+                    [
+                      "tool definitions",
+                      1046,
+                      "system"
+                    ],
+                    [
+                      "clock",
+                      131,
+                      "system"
+                    ],
+                    [
+                      "",
+                      22,
+                      "user"
+                    ]
+                  ],
+                  "0 of 1,199"
+                ],
+                [
+                  "Request 2",
+                  [
+                    [
+                      "tool definitions",
+                      1046,
+                      "system cached"
+                    ],
+                    [
+                      "clock",
+                      131,
+                      "system"
+                    ],
+                    [
+                      "",
+                      22,
+                      "user"
+                    ],
+                    [
+                      "",
+                      67,
+                      "assistant"
+                    ],
+                    [
+                      "travel",
+                      324,
+                      "tool"
+                    ]
+                  ],
+                  "1,046 of 1,590"
+                ]
+              ]
+            },
+            {
+              "label": "A compaction after request 4",
+              "rows": [
+                [
+                  "Summary request",
+                  [
+                    [
+                      "tool definitions",
+                      1046,
+                      "system cached"
+                    ],
+                    [
+                      "",
+                      117,
+                      "system cached"
+                    ],
+                    [
+                      "",
+                      22,
+                      "user cached"
+                    ],
+                    [
+                      "",
+                      67,
+                      "assistant cached"
+                    ],
+                    [
+                      "travel",
+                      324,
+                      "tool cached"
+                    ],
+                    [
+                      "",
+                      30,
+                      "assistant cached"
+                    ],
+                    [
+                      "",
+                      182,
+                      "user"
+                    ]
+                  ],
+                  "1,606 of 1,788"
+                ],
+                [
+                  "Request 5",
+                  [
+                    [
+                      "tool definitions",
+                      1046,
+                      "system cached"
+                    ],
+                    [
+                      "",
+                      117,
+                      "system cached"
+                    ],
+                    [
+                      "",
+                      127,
+                      "summary"
+                    ],
+                    [
+                      "",
+                      15,
+                      "user"
+                    ],
+                    [
+                      "",
+                      67,
+                      "assistant"
+                    ],
+                    [
+                      "meals",
+                      424,
+                      "tool"
+                    ],
+                    [
+                      "",
+                      29,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      20,
+                      "user"
+                    ]
+                  ],
+                  "1,163 of 1,845"
+                ],
+                [
+                  "Request 6",
+                  [
+                    [
+                      "tool definitions",
+                      1046,
+                      "system cached"
+                    ],
+                    [
+                      "",
+                      117,
+                      "system cached"
+                    ],
+                    [
+                      "",
+                      127,
+                      "summary cached"
+                    ],
+                    [
+                      "",
+                      15,
+                      "user cached"
+                    ],
+                    [
+                      "",
+                      67,
+                      "assistant cached"
+                    ],
+                    [
+                      "meals",
+                      424,
+                      "tool cached"
+                    ],
+                    [
+                      "",
+                      29,
+                      "assistant cached"
+                    ],
+                    [
+                      "",
+                      20,
+                      "user cached"
+                    ],
+                    [
+                      "",
+                      127,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      33,
+                      "tool"
+                    ],
+                    [
+                      "",
+                      33,
+                      "tool"
+                    ]
+                  ],
+                  "1,845 of 2,038"
+                ]
+              ]
+            }
+          ],
+          "legend": [
+            [
+              "system",
+              "tool definitions, system prompt"
+            ],
+            [
+              "user",
+              "user"
+            ],
+            [
+              "assistant",
+              "assistant"
+            ],
+            [
+              "tool",
+              "tool result"
+            ],
+            [
+              "summary",
+              "summary"
+            ],
+            [
+              "cached",
+              "read from the cache"
+            ]
+          ]
+        },
+        {
+          "kind": "specimen",
+          "title": "One system prompt, with and without a clock",
+          "parts": [
+            {
+              "label": "Stable: the same in every request",
+              "lines": [
+                "You help Kim prepare the monthly expense report.",
+                "Read receipts with read_receipts before you state an amount, and never guess one.",
+                "…"
+              ]
+            },
+            {
+              "label": "With a clock: new in every request",
+              "lines": [
+                "**Today is Thursday 26 November, 09:41:07.**",
+                "You help Kim prepare the monthly expense report.",
+                "Read receipts with read_receipts before you state an amount, and never guess one.",
+                "…"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "What a change costs",
+          "columns": [
+            "A change",
+            "What the provider reads again"
+          ],
+          "rows": [
+            [
+              "Append a message",
+              "Only **the new message**"
+            ],
+            [
+              "Edit the system prompt, or put a clock in it",
+              "**The system prompt** and everything after it"
+            ],
+            [
+              "Add or reorder a tool",
+              "**Everything**, since the tool definitions come first"
+            ],
+            [
+              "Switch the model",
+              "**Everything**, since each model has a cache of its own"
+            ],
+            [
+              "Compact the history",
+              "**The summary** and everything after it"
+            ]
+          ]
+        }
+      ],
+      "minutes": 6,
+      "takeaway": "A request is read from the cache **up to its first change**. Keep the start of every request the same and **append**; what changes goes **at the end**.",
+      "concepts": [
+        {
+          "title": "Updates as messages",
+          "text": "Claude Code sends what changed **as text in the next message** and leaves its system prompt as it was. OpenAI’s advice is the same: append, and put a timestamp at the end."
+        },
+        {
+          "title": "One order for tools",
+          "text": "The tool definitions come first, so a list in **another order** misses the whole cache. Codex once did, listing MCP tools in no fixed order."
+        },
+        {
+          "title": "No breakpoints here",
+          "text": "This runtime speaks Chat Completions and sends no **cache_control**, so it gets only **the provider’s automatic cache**, such as OpenAI’s from 1,024 tokens. Claude caches only where a request asks."
+        }
+      ],
+      "source": "agent/context/compaction.py",
+      "code": [
+        "agent/context/compaction.py::prefix_summary_request",
+        "examples/55_prompt_cache.py::cached_prefix"
+      ],
+      "codeSteps": {
+        "First request": [
+          "return best if best >= MINIMUM else 0"
+        ],
+        "Append": [
+          [
+            "for part, other in zip(parts, before):",
+            "tokens += estimate_tokens([part])"
+          ]
+        ],
+        "Compact": [
+          "return [*messages, {\"role\": \"user\", \"content\": PREFIX_INSTRUCTION}]"
+        ],
+        "Start again": [
+          [
+            "if part != other:",
+            2
+          ]
+        ]
+      },
+      "doc": "docs/phase6-context-engineering.md",
+      "example": "uv run python -m examples.55_prompt_cache",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: stable layers first, conversation last",
+          "note": "How Claude Code uses prompt caching",
+          "href": "https://code.claude.com/docs/en/prompt-caching#how-the-cache-is-organized"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: what causes a cache miss",
+          "note": "Unrolling the Codex agent loop",
+          "href": "https://openai.com/index/unrolling-the-codex-agent-loop/#performance-considerations"
+        },
+        {
+          "source": "Claude API",
+          "title": "Claude API: what invalidates the cache",
+          "note": "Prompt caching",
+          "href": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching#what-invalidates-the-cache"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "system",
+        "compaction"
+      ],
+      "project": "Keep the report assistant’s instructions and tools the same in every request, so each July question reads the conversation so far from the cache.",
+      "referenceLabel": "Phase 6 · Context engineering"
+    },
+    {
       "id": "branches",
       "group": "context",
       "title": "Branches",
@@ -497,6 +1192,14 @@
       "code": [
         "agent/context/branches.py::BranchJournal.fork"
       ],
+      "codeSteps": {
+        "Fork": [
+          [
+            "id = uuid4().hex",
+            "return BranchSession(self, branch)"
+          ]
+        ]
+      },
       "doc": "docs/reference/branches.md",
       "example": "uv run python -m examples.37_branches",
       "reading": [
@@ -537,8 +1240,19 @@
       "concepts": [],
       "source": "agent/ext/retrieval.py",
       "code": [
-        "agent/ext/retrieval.py::Knowledge.search"
+        "agent/ext/retrieval.py::Knowledge.search",
+        "agent/ext/indexes.py::BM25Index.scores"
       ],
+      "codeSteps": {
+        "Search": [
+          "rows = self._db.execute(",
+          [
+            "for word in set(words(query)):",
+            "scores[index] += idf * frequency"
+          ],
+          "return sorted(ranked"
+        ]
+      },
       "doc": "docs/phase11-retrieval.md",
       "example": "uv run python -m examples.49_documents",
       "reading": [
@@ -569,6 +1283,242 @@
       "referenceLabel": "Phase 11 · Retrieval memory"
     },
     {
+      "id": "indexes",
+      "group": "context",
+      "title": "Search Indexes",
+      "short": "Search Indexes",
+      "summary": "Score a chunk by its **words** or its **meaning**, and index it with its **context**",
+      "resources": [
+        {
+          "kind": "specimen",
+          "title": "Three scores for one chunk",
+          "parts": [
+            {
+              "label": "A question and its answer",
+              "lines": [
+                "Is a cab to the airport covered?",
+                "Taxis are covered when no train runs."
+              ]
+            },
+            {
+              "label": "BM25: the words they share",
+              "lines": [
+                "One word in common: **covered**",
+                "Score **1.74**, ranked **3rd**, behind chunks that share a, to and is"
+              ]
+            },
+            {
+              "label": "Vectors: the angle between meanings",
+              "lines": [
+                "Question: **taxi** 1, flight 1",
+                "Chunk: **taxi** 1, train 1",
+                "Cosine **0.50**, ranked **1st**"
+              ]
+            },
+            {
+              "label": "Hybrid: 1 / (60 + rank), added",
+              "lines": [
+                "BM25's 3rd: 1/63",
+                "The vectors' 1st: 1/61",
+                "Sum **0.0323**, ranked **1st**"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "specimen",
+          "title": "One chunk, without and with its context",
+          "parts": [
+            {
+              "label": "As cut from the handbook",
+              "lines": [
+                "It must be filed within 30 days.",
+                "Asked “How long do I have to file a mileage claim?”, it shares no word, and its vector is all zeros: **no index finds it**"
+              ]
+            },
+            {
+              "label": "With the context a model wrote for it",
+              "lines": [
+                "**The Mileage section of the July expense handbook: the deadline for a mileage claim.**",
+                "It must be filed within 30 days.",
+                "BM25 and the vectors both rank it **1st**"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "Where each index ranks the answer",
+          "columns": [
+            "Question",
+            "BM25",
+            "Vectors",
+            "Hybrid",
+            "Contextual hybrid"
+          ],
+          "rows": [
+            [
+              "Is a cab to the airport covered?",
+              "3rd",
+              "**1st**",
+              "**1st**",
+              "**1st**"
+            ],
+            [
+              "What goes under code 6420?",
+              "**1st**",
+              "2nd",
+              "**1st**",
+              "**1st**"
+            ],
+            [
+              "How long do I have to file a mileage claim?",
+              "not found",
+              "not found",
+              "not found",
+              "**1st**"
+            ],
+            [
+              "Do I need approval before booking travel?",
+              "**1st**",
+              "**1st**",
+              "**1st**",
+              "**1st**"
+            ],
+            [
+              "Is a card statement enough?",
+              "**1st**",
+              "**1st**",
+              "**1st**",
+              "**1st**"
+            ]
+          ],
+          "footer": [
+            "Answered first",
+            "3 of 5",
+            "3 of 5",
+            "4 of 5",
+            "5 of 5"
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "What Anthropic measured",
+          "columns": [
+            "Index",
+            "Answer missing from the top 20",
+            "Fewer misses than embeddings"
+          ],
+          "rows": [
+            [
+              "Embeddings",
+              "5.7%",
+              "the baseline"
+            ],
+            [
+              "Contextual embeddings",
+              "3.7%",
+              "35%"
+            ],
+            [
+              "Contextual embeddings and contextual BM25",
+              "2.9%",
+              "49%"
+            ],
+            [
+              "Both, then a reranker takes the top 150 to 20",
+              "1.9%",
+              "67%"
+            ]
+          ],
+          "footer": [
+            "Source",
+            "Anthropic, [Introducing Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval), 2024: codebases, fiction and papers, contexts written by Claude 3 Haiku"
+          ]
+        }
+      ],
+      "minutes": 7,
+      "takeaway": "An index turns a question and a chunk into a score: **BM25** by the words they share, **vectors** by their meaning. **Hybrid** search adds the two rankings, and a chunk indexed with **its context** is found by what its own text leaves out.",
+      "concepts": [
+        {
+          "title": "Your embedder",
+          "text": "The runtime takes the embedder as **a function**: Claude has no embedding model, and an embeddings API is not a chat request. The example's is a table of phrases, **not a model**."
+        },
+        {
+          "title": "Context, once",
+          "text": "A chunk's context is **one request**, made when the document is indexed. The document comes first in each, so a provider reads it **from its cache**: Anthropic put the cost at $1.02 per million document tokens."
+        },
+        {
+          "title": "Or no index",
+          "text": "Under about **200,000 tokens**, some 500 pages, Anthropic's advice is to skip retrieval and send the whole knowledge base, read from the cache."
+        }
+      ],
+      "source": "agent/ext/indexes.py",
+      "code": [
+        "agent/ext/indexes.py::Chunk.indexed",
+        "agent/ext/indexes.py::BM25Index.scores",
+        "agent/ext/indexes.py::VectorIndex.scores",
+        "agent/ext/indexes.py::fuse",
+        "agent/ext/indexes.py::contextualize"
+      ],
+      "codeSteps": {
+        "Write contexts": [
+          [
+            "prompt = CONTEXT_PROMPT.format(",
+            "written.append(replace(chunk"
+          ]
+        ],
+        "Other words": [
+          [
+            "asked = _vector(self.embed(query)",
+            "return [cosine(asked, vector)"
+          ]
+        ],
+        "An exact code": [
+          "idf = math.log(1 + (len(self.chunks)",
+          "entry[\"score\"] += 1 / (k + rank)"
+        ],
+        "A chunk alone": [
+          "return f\"{self.context}\\n{self.text}\""
+        ],
+        "Plain questions": [
+          [
+            "for word in set(words(query)):",
+            "scores[index] += idf * frequency"
+          ]
+        ]
+      },
+      "doc": "docs/phase11-retrieval.md",
+      "example": "uv run python -m examples.58_search_index",
+      "reading": [
+        {
+          "source": "Anthropic",
+          "title": "Anthropic: a context written for each chunk",
+          "note": "Introducing Contextual Retrieval",
+          "href": "https://www.anthropic.com/news/contextual-retrieval"
+        },
+        {
+          "source": "OpenAI API",
+          "title": "OpenAI API: vectors and keywords fused by rank",
+          "note": "Retrieval",
+          "href": "https://developers.openai.com/api/docs/guides/retrieval#ranking"
+        },
+        {
+          "source": "Claude API",
+          "title": "Claude API: embeddings from another provider",
+          "note": "Embeddings",
+          "href": "https://platform.claude.com/docs/en/build-with-claude/embeddings#how-to-get-embeddings-with-anthropic"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "caching",
+        "retrieval"
+      ],
+      "project": "Find the July report's answers in the expense handbook by their words, by their meaning and by the context each chunk was indexed with.",
+      "referenceLabel": "Phase 11 · Retrieval memory"
+    },
+    {
       "id": "memory",
       "unit": "Long-Term Memory",
       "group": "context",
@@ -580,8 +1530,23 @@
       "concepts": [],
       "source": "agent/ext/memory.py",
       "code": [
-        "agent/ext/memory.py::Memory.remember"
+        "agent/ext/memory.py::Memory.remember",
+        "agent/ext/memory.py::_ShowFacts.before_request"
       ],
+      "codeSteps": {
+        "Save a fact": [
+          [
+            "fact = {\"id\": self._next_id",
+            "self._write({**scopes, scope: [*facts, fact]})"
+          ]
+        ],
+        "New conversation": [
+          [
+            "listed = _listing(self.memory",
+            "return replace(request, messages=[listed, *request.messages])"
+          ]
+        ]
+      },
       "doc": "docs/phase6-context-engineering.md",
       "example": "uv run python -m examples.14_memory",
       "reading": [
@@ -672,6 +1637,17 @@
       "code": [
         "agent/loop.py::Hook"
       ],
+      "codeSteps": {
+        "Before a request": [
+          "def before_request(self, request: Request) -> Request:"
+        ],
+        "Before a tool call": [
+          "def before_tool("
+        ],
+        "After a tool call": [
+          "def after_tool("
+        ]
+      },
       "doc": "docs/phase6-context-engineering.md",
       "example": "uv run python -m examples.12_context",
       "reading": [
@@ -721,8 +1697,25 @@
       ],
       "source": "agent/ext/skills.py",
       "code": [
-        "agent/ext/skills.py::Skill.read"
+        "agent/ext/skills.py::Skill.read",
+        "agent/ext/skills.py::Catalog.listing"
       ],
+      "codeSteps": {
+        "List skills": [
+          [
+            "if self.skills:",
+            "for s in self.skills.values()"
+          ]
+        ],
+        "Read a skill": [
+          "target = (self.directory / path).resolve()",
+          [
+            "with target.open(\"rb\") as file:",
+            "content = file.read(MAX_FILE + 1)"
+          ],
+          "return content.decode(\"utf-8-sig\")"
+        ]
+      },
       "doc": "docs/phase9-skills.md",
       "example": "uv run python -m examples.17_skills",
       "reading": [
@@ -771,6 +1764,15 @@
       "code": [
         "agent/mcp/server.py::McpServer.call"
       ],
+      "codeSteps": {
+        "Call": [
+          [
+            "result = self._answered(\"tools/call\"",
+            "text = result_text(result)"
+          ],
+          "return text"
+        ]
+      },
       "doc": "docs/phase5-mcp.md",
       "example": "uv run python -m examples.25_mcp_discovery",
       "reading": [
@@ -824,6 +1826,14 @@
       "code": [
         "agent/tools/registry.py::Tool._requires_approval"
       ],
+      "codeSteps": {
+        "Refuse": [
+          [
+            "if isinstance(self.needs_approval, bool):",
+            "return bool(self.needs_approval(arguments))"
+          ]
+        ]
+      },
       "doc": "docs/phase5-safety.md",
       "example": "uv run python -m examples.08_safety",
       "reading": [
@@ -881,6 +1891,23 @@
       "code": [
         "agent/ext/capabilities.py::Capabilities.allowed"
       ],
+      "codeSteps": {
+        "Set permissions": [
+          [
+            "identity = self.identity(context)",
+            "rule = self.rules.get(identity, {}).get(name)"
+          ]
+        ],
+        "Refuse": [
+          [
+            "if rule is None:",
+            "return rule(arguments, context) is True"
+          ]
+        ],
+        "Pass": [
+          "return rule(arguments, context) is True"
+        ]
+      },
       "doc": "docs/phase15-capabilities.md",
       "example": "uv run python -m examples.23_capabilities",
       "reading": [
@@ -940,6 +1967,17 @@
       "code": [
         "agent/tools/shell/sandbox.py::Bubblewrap.wrap"
       ],
+      "codeSteps": {
+        "Start the command": [
+          "args = [self.binary, \"--new-session\"",
+          "args += [\"--unshare-user\"",
+          "return args + [\"--as-pid-1\""
+        ],
+        "Limit its writes": [
+          "\"--ro-bind\", \"/\", \"/\"",
+          "args += [\"--bind\" if policy.writable else \"--ro-bind\""
+        ]
+      },
       "project": "Bound what the command that writes the report can reach.",
       "reading": [
         {
@@ -961,6 +1999,227 @@
           "href": "https://learn.chatgpt.com/docs/sandboxing"
         }
       ],
+      "referenceLabel": "Phase 5 · Sandbox and safety"
+    },
+    {
+      "id": "injection",
+      "group": "safety",
+      "title": "Prompt Injection",
+      "short": "Prompt Injection",
+      "summary": "A tool’s result can carry **instructions**, and the model may follow them",
+      "minutes": 7,
+      "takeaway": "A tool’s result can carry **instructions**, and the model reads them as it reads any text. The **label** says where the text came from and stops nothing; a call the page asks for is stopped by what **never reads the page**: permissions, approval and the sandbox.",
+      "concepts": [
+        {
+          "title": "Say where text came from",
+          "text": "Claude’s API docs advise it, and the runtime does it: **untrusted-data**, with the tool’s name. The model may still follow the text."
+        },
+        {
+          "title": "Keep it from deciding",
+          "text": "Claude Code’s auto mode hides **tool results** from the model that judges each action, since hostile text enters there."
+        },
+        {
+          "title": "Never as instructions",
+          "text": "OpenAI advises passing untrusted text in **user messages**, never developer ones, and designing so it never drives behaviour directly."
+        }
+      ],
+      "source": "agent/ext/capabilities.py",
+      "code": [
+        "agent/ext/capabilities.py::Capabilities.after_tool",
+        "agent/ext/capabilities.py::Capabilities.before_tool"
+      ],
+      "codeSteps": {
+        "Read the page": [
+          "name not in self.untrusted",
+          [
+            "payload = {'provenance'",
+            "return {**message"
+          ]
+        ],
+        "Refused": [
+          "allowed = name in request.tools.kept()",
+          "return None if allowed else",
+          "record.get('ran') is False",
+          "return message"
+        ],
+        "Inside the rule": [
+          "allowed = name in request.tools.kept()",
+          "request.run.audit.append",
+          "return None if allowed else"
+        ]
+      },
+      "doc": "docs/phase15-capabilities.md",
+      "example": "uv run python -m examples.23_capabilities",
+      "reading": [
+        {
+          "source": "Claude API",
+          "title": "Claude API: say where content came from",
+          "note": "Mitigate jailbreaks and prompt injections",
+          "href": "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks#indirect-prompt-injection"
+        },
+        {
+          "source": "Anthropic",
+          "title": "Anthropic: a classifier blind to tool output",
+          "note": "How we built Claude Code auto mode",
+          "href": "https://www.anthropic.com/research/claude-code-auto-mode#why-we-strip-assistant-text-and-tool-results"
+        },
+        {
+          "source": "OpenAI API",
+          "title": "OpenAI API: untrusted text in user messages",
+          "note": "Safety in building agents",
+          "href": "https://developers.openai.com/api/docs/guides/agent-builder-safety#dont-use-untrusted-variables-in-developer-messages"
+        }
+      ],
+      "path": "core",
+      "prerequisites": [
+        "capabilities"
+      ],
+      "project": "Label the hotel pages the assistant reads for the July report, and let only Ada’s rules decide where its receipts may go.",
+      "referenceLabel": "Phase 15 · Injection and authority"
+    },
+    {
+      "id": "isolation",
+      "group": "safety",
+      "title": "Isolation Levels",
+      "short": "Isolation Levels",
+      "summary": "A sandbox shares **part of the host**; the less it shares, the **more a way out needs**",
+      "resources": [
+        {
+          "kind": "comparison",
+          "title": "What each level shares with the host",
+          "columns": [
+            "Level",
+            "Shares with the host, and so a way out",
+            "What it costs"
+          ],
+          "rows": [
+            [
+              "Process sandbox: bubblewrap, Seatbelt",
+              "The **kernel**, and every file it does not hide: a kernel bug or a readable file is a way out",
+              "Milliseconds to start"
+            ],
+            [
+              "Container: Docker",
+              "The **kernel**, and of the files only its image and its mounts: a kernel bug is a way out",
+              "A container to start, then each command in it"
+            ],
+            [
+              "User-space kernel: gVisor",
+              "Few **system calls**: gVisor answers most itself, so a way out needs a bug in gVisor first",
+              "Slower system calls; file-heavy work up to 200 times slower"
+            ],
+            [
+              "MicroVM: Firecracker, Docker Sandboxes",
+              "The **hypervisor**: it runs a kernel of its own, so a way out needs a bug in the hypervisor",
+              "A boot, under 125 ms for Firecracker"
+            ],
+            [
+              "Remote machine: a cloud sandbox",
+              "**Nothing** on your machine: a way out reaches the provider's machine and what you sent it",
+              "A network trip per call, and machine time paid for"
+            ]
+          ],
+          "footer": [
+            "This runtime",
+            "**Bubblewrap** and **Seatbelt** are process sandboxes and **Docker** is a container. It has no gVisor, microVM or remote backend."
+          ]
+        },
+        {
+          "kind": "specimen",
+          "title": "Where the rates service's key lives",
+          "parts": [
+            {
+              "label": "In the sandbox's environment",
+              "lines": [
+                "The command reads **RATES_API_KEY** like any other variable.",
+                "A page's order can send it to any host the network reaches."
+              ]
+            },
+            {
+              "label": "On the host, in a proxy",
+              "lines": [
+                "The command sends its request **without a key**.",
+                "The proxy adds it for **rates.example.org** alone; the command never sees it."
+              ]
+            },
+            {
+              "label": "In this runtime",
+              "lines": [
+                "Commands get **no variable** whose name holds KEY, SECRET or TOKEN.",
+                "The proxy checks the **host name** and adds no key."
+              ]
+            }
+          ]
+        }
+      ],
+      "minutes": 7,
+      "takeaway": "A sandbox is as strong as what it **shares with the host**. A process sandbox and a container share the **kernel**, a microVM only the **hypervisor**, a remote machine **nothing** of yours. A key the command never holds is one it cannot leak.",
+      "concepts": [
+        {
+          "title": "Allowed hosts still carry data",
+          "text": "An allowlist names **hosts**, not what goes to them: a key a command has read can leave in a request to an allowed one."
+        },
+        {
+          "title": "A key over HTTPS",
+          "text": "Over HTTPS a proxy sees **CONNECT and a host name**. To add a key it must end TLS with a certificate authority the sandbox trusts, which this one does not."
+        },
+        {
+          "title": "Hide what stays readable",
+          "text": "bubblewrap and Seatbelt leave the host's files **readable**: name a home directory's keys in **deny_read**, or use Docker, which sees only its image and the workspace."
+        }
+      ],
+      "source": "agent/tools/shell/sandbox.py",
+      "code": [
+        "agent/tools/shell/command.py::command_env",
+        "agent/tools/shell/sandbox.py::Bubblewrap.wrap",
+        "agent/tools/shell/sandbox.py::Docker._start"
+      ],
+      "codeSteps": {
+        "The page's order": [
+          "if not any(word in name.upper() for word in SECRET_WORDS)"
+        ],
+        "The kernel": [
+          "args += [\"--unshare-user\", \"--unshare-pid\", \"--unshare-ipc\"]",
+          "args = [self.binary, \"run\", \"-d\", \"--rm\", \"--init\""
+        ],
+        "The files": [
+          "\"--ro-bind\", \"/\", \"/\", \"--dev\", \"/dev\"",
+          "\"-v\", f\"{workspace}:{workspace}\""
+        ],
+        "The network": [
+          "socket_path = self._proxy_for(policy).unix_path()",
+          "args.append(\"--unshare-net\")",
+          "args += [\"--network\", \"none\"]"
+        ]
+      },
+      "doc": "docs/phase5-safety.md",
+      "example": "uv run python -m examples.08_safety",
+      "reading": [
+        {
+          "source": "Claude Agent SDK",
+          "title": "Claude Agent SDK: isolation strength against its cost",
+          "note": "Securely deploying AI agents",
+          "href": "https://code.claude.com/docs/en/agent-sdk/secure-deployment#isolation-technologies"
+        },
+        {
+          "source": "Anthropic",
+          "title": "Anthropic: git credentials kept outside the sandbox",
+          "note": "Beyond permission prompts: making Claude Code more secure and autonomous",
+          "href": "https://www.anthropic.com/engineering/claude-code-sandboxing#claude-code-on-the-web-running-claude-code-securely-in-the-cloud"
+        },
+        {
+          "source": "OpenAI API",
+          "title": "OpenAI API: from a local container to hosted",
+          "note": "Sandbox Agents",
+          "href": "https://developers.openai.com/api/docs/guides/agents/sandboxes#sandbox-providers"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "sandbox",
+        "injection"
+      ],
+      "project": "Run the July report's commands where Kim's AWS keys are out of reach, and keep the rates service's key on the host.",
       "referenceLabel": "Phase 5 · Sandbox and safety"
     },
     {
@@ -988,8 +2247,31 @@
       "project": "Hold every reporting tool and offer a request only the ones its task finds.",
       "source": "agent/ext/skills.py",
       "code": [
-        "agent/ext/skills.py::Catalog.find"
+        "agent/ext/skills.py::Catalog.find",
+        "agent/ext/skills.py::_Offered.resolve"
       ],
+      "codeSteps": {
+        "Search": [
+          "for tool in self.candidates:",
+          [
+            "words = set(re.findall(",
+            "score = len(terms & words)"
+          ],
+          "found = [tool for _, _, tool in sorted(ranked)",
+          [
+            "receipt = {\"activated\"",
+            "for tool in found]}"
+          ]
+        ],
+        "Call what was found": [
+          [
+            "arguments = json.loads(call[\"function\"][\"arguments\"])",
+            "name, inner = arguments[\"name\"]"
+          ],
+          "if not isinstance(name, str) or name in CONTROLS",
+          "return {\"id\": call[\"id\"], \"type\": \"function\""
+        ]
+      },
       "doc": "docs/phase9-skills.md",
       "referenceLabel": "Phase 9 · Skills and discovery",
       "example": "uv run python -m examples.17_skills",
@@ -1035,6 +2317,17 @@
       "code": [
         "agent/ext/program.py::ProgramTools.run"
       ],
+      "codeSteps": {
+        "One Program": [
+          "tree = ast.parse(code, mode='exec')",
+          [
+            "for node in ast.walk(tree):",
+            "raise ValueError(f'unsupported syntax"
+          ],
+          "state.block(tree.body)",
+          "return {'result': state.values['result'], 'calls': state.calls}"
+        ]
+      },
       "doc": "docs/phase12-programmatic.md",
       "example": "uv run python -m examples.20_programmatic",
       "reading": [
@@ -1149,8 +2442,21 @@
       ],
       "source": "agent/ext/async_tools.py",
       "code": [
-        "agent/ext/async_tools.py::AsyncTools.tools"
+        "agent/ext/async_tools.py::AsyncTools.tools",
+        "agent/ext/async_tools.py::AsyncTools.finished"
       ],
+      "codeSteps": {
+        "File Reads": [
+          [
+            "wrapped = [Tool(tool.name",
+            "), tool.parameters, partial(self._start, tool)"
+          ],
+          "Tool(\"wait_tasks\""
+        ],
+        "Next Request": [
+          "return [notice(NOTIFICATION + json.dumps(report"
+        ]
+      },
       "doc": "docs/phase7-async-tools.md",
       "example": "uv run python -m examples.15_async_tools",
       "reading": [
@@ -1369,6 +2675,32 @@
         },
         {
           "kind": "diagram"
+        },
+        {
+          "kind": "comparison",
+          "title": "Anthropic’s research lead and this runtime",
+          "columns": [
+            "",
+            "Anthropic’s research system",
+            "This runtime"
+          ],
+          "rows": [
+            [
+              "How many children",
+              "**1 agent** for a simple fact, **2–4** for a comparison, **more than 10** for complex research",
+              "As many as the parent starts, **max_running** at a time"
+            ],
+            [
+              "While they run",
+              "The lead **waits for the whole set**",
+              "The parent **may wait or go on**; a report joins its next request"
+            ],
+            [
+              "Changing a child’s course",
+              "The lead **cannot steer** a subagent at work",
+              "**send_agent**, read before the child’s next request"
+            ]
+          ]
         }
       ],
       "minutes": 6,
@@ -1381,12 +2713,42 @@
         {
           "title": "Collecting answers",
           "text": "The parent can **wait for a specific child**. Other finished answers arrive before the parent’s next request."
+        },
+        {
+          "title": "Not waiting",
+          "text": "The parent can **check**, **message** or **list** its children and answer you meanwhile. A report it has not collected joins **its next request**."
         }
       ],
       "source": "agent/ext/subagents.py",
       "code": [
-        "agent/ext/subagents.py::Subagents.spawn"
+        "agent/ext/subagents.py::Subagents.spawn",
+        "agent/ext/subagents.py::Subagents.check",
+        "agent/ext/subagents.py::Subagents.send",
+        "agent/ext/subagents.py::Subagents.finished"
       ],
+      "codeSteps": {
+        "Serial Reads": [
+          [
+            "running = sum(child.status == \"running\"",
+            "raise ValueError(f\"{running} subagents are already running"
+          ]
+        ],
+        "Parallel Reads": [
+          [
+            "child = _Child(",
+            "self._children[child.id] = child"
+          ],
+          [
+            "child.thread = threading.Thread(",
+            "child.thread.start()"
+          ]
+        ],
+        "Keep Talking": [
+          "return {\"id\": child.id, \"status\": \"running\"}",
+          "def check(self, id: str) -> dict:",
+          "notices = [_notice(child) for child in ready]"
+        ]
+      },
       "doc": "docs/phase5-subagents.md",
       "example": "uv run python -m examples.10_subagents",
       "reading": [
@@ -1614,6 +2976,9 @@
         },
         {
           "kind": "diagram"
+        },
+        {
+          "kind": "slots"
         }
       ],
       "minutes": 8,
@@ -1632,6 +2997,31 @@
       "code": [
         "agent/ext/swarm.py::Swarm.run"
       ],
+      "codeSteps": {
+        "Start Three": [
+          "self._check(agent, task, items)",
+          [
+            "while waiting and len(self.subagents.running())",
+            "started[index] = self.subagents.spawn("
+          ]
+        ],
+        "A Slot Frees": [
+          [
+            "if not waiting and not set(self.subagents.running())",
+            "time.sleep(POLL)"
+          ]
+        ],
+        "A Failure Is a Row": [
+          "results[index] = _result(report",
+          "return \"\\n\".join(_row("
+        ],
+        "Join": [
+          [
+            "# Only now is each child reported",
+            "for number, (item, result) in enumerate("
+          ]
+        ]
+      },
       "doc": "docs/phase19-agent-swarm.md",
       "example": "uv run python -m examples.51_agent_swarm",
       "reading": [
@@ -1848,6 +3238,26 @@
       "code": [
         "agent/ext/handoffs.py::Handoffs.transfer"
       ],
+      "codeSteps": {
+        "Triage first": [
+          [
+            "return Tool(PREFIX + target",
+            "NO_ARGUMENTS, transfer)"
+          ]
+        ],
+        "Hand it on": [
+          [
+            "run_context().request(\"handoffs.transfer\"",
+            "return {\"from\": active, \"to\": target}"
+          ]
+        ],
+        "The next question": [
+          [
+            "run_context().request(\"handoffs.transfer\"",
+            "return {\"from\": active, \"to\": target}"
+          ]
+        ]
+      },
       "doc": "docs/phase20-handoffs.md",
       "example": "uv run python -m examples.52_handoffs",
       "reading": [
@@ -1920,6 +3330,32 @@
       "code": [
         "agent/ext/coordination.py::Board.publish"
       ],
+      "codeSteps": {
+        "Publish": [
+          "self._db.execute('BEGIN IMMEDIATE')",
+          [
+            "current = self._db.execute('SELECT revision",
+            "if (current[0] if current else 0) != base_revision:"
+          ],
+          [
+            "self._db.execute('INSERT INTO board_artifacts",
+            "UPDATE board_tasks SET status = 'completed'"
+          ]
+        ],
+        "Old revision": [
+          [
+            "if (current[0] if current else 0) != base_revision:",
+            "raise ValueError('artifact conflict"
+          ]
+        ],
+        "Start again": [
+          "if (current[0] if current else 0) != base_revision:",
+          [
+            "self._db.execute('INSERT INTO board_artifacts",
+            "'SET revision = excluded.revision"
+          ]
+        ]
+      },
       "doc": "docs/phase14-coordination.md",
       "example": "uv run python -m examples.22_coordination",
       "reading": [
@@ -1973,8 +3409,30 @@
       ],
       "source": "agent/ext/team.py",
       "code": [
-        "agent/ext/team.py::Team.send"
+        "agent/ext/team.py::Team.send",
+        "agent/ext/team.py::Team._entry"
       ],
+      "codeSteps": {
+        "Mail": [
+          "sent = self.board.send(sender, to, text)"
+        ],
+        "Delivery": [
+          [
+            "MESSAGE + json.dumps(",
+            "\"kind\": kind}}"
+          ]
+        ],
+        "Idle": [
+          [
+            "kind = self._kind(mail)",
+            "content = (IDLE + mail[\"text\"]"
+          ],
+          [
+            "return {**notice(content)",
+            "\"kind\": kind}}"
+          ]
+        ]
+      },
       "doc": "docs/phase21-agent-teams.md",
       "example": "uv run python -m examples.53_agent_team",
       "reading": [
@@ -2062,6 +3520,31 @@
       "code": [
         "agent/ext/planning.py::Plan.execute"
       ],
+      "codeSteps": {
+        "Date Checks": [
+          [
+            "execution = self.registry.perform(",
+            "cancel=run_cancel(), context=run_context())"
+          ],
+          [
+            "usable = execution.failed is False",
+            "verified = usable and self.verify("
+          ],
+          "self.states[id] = {\"status\": \"verified\" if verified else \"failed\""
+        ],
+        "Refresh": [
+          [
+            "if state['status'] != 'pending':",
+            "raise ValueError(\"revise a failed step before another attempt\")"
+          ]
+        ],
+        "Comparison": [
+          [
+            "if any(self.states[n]['status'] != 'verified' for n in step.needs):",
+            "raise ValueError(\"dependencies are not verified\")"
+          ]
+        ]
+      },
       "doc": "docs/phase10-planning.md",
       "example": "uv run python -m examples.18_planning",
       "reading": [
@@ -2158,6 +3641,28 @@
       "code": [
         "agent/ext/durable.py::DurableSession.claim"
       ],
+      "codeSteps": {
+        "Write the order": [
+          [
+            "with self._db:",
+            "return None"
+          ]
+        ],
+        "Resume": [
+          "= self._call(call)",
+          [
+            "elif attempts and not (safe",
+            "\"error\": {\"type\": reason[0]"
+          ]
+        ],
+        "Repeat, no key": [
+          "elif attempts and not (safe",
+          [
+            "with self._db:",
+            "return None"
+          ]
+        ]
+      },
       "doc": "docs/phase8-durable.md",
       "example": "uv run python -m examples.16_durable",
       "reading": [
@@ -2240,6 +3745,45 @@
       "code": [
         "agent/ext/durable.py::DurableSession.approve"
       ],
+      "codeSteps": {
+        "Ask": [
+          [
+            "self._db.execute('INSERT INTO durable_approvals",
+            "(uuid.uuid4().hex, batch_id"
+          ],
+          "raise Paused("
+        ],
+        "Worker stops": [
+          [
+            "SET attempts = attempts - 1",
+            "raise Paused("
+          ]
+        ],
+        "Resume": [
+          [
+            "approval = self._db.execute(",
+            "(batch_id, call['id'])).fetchone()"
+          ],
+          "if approval[1] != 'pending':",
+          "raise Paused("
+        ],
+        "Decide": [
+          [
+            "if approval[1] != 'pending':",
+            "return approval[1] == 'approved'"
+          ]
+        ],
+        "A second call": [
+          [
+            "approval = self._db.execute(",
+            "(batch_id, call['id'])).fetchone()"
+          ],
+          [
+            "self._db.execute('INSERT INTO durable_approvals",
+            "(uuid.uuid4().hex, batch_id"
+          ]
+        ]
+      },
       "doc": "docs/phase13-approvals.md",
       "example": "uv run python -m examples.21_approvals",
       "reading": [
@@ -2271,6 +3815,410 @@
       "referenceLabel": "Phase 13 · Durable approvals"
     },
     {
+      "id": "steering",
+      "group": "long-running",
+      "title": "Steering",
+      "short": "Steering",
+      "summary": "What you type while the agent works joins at the **next request**, or waits for **the answer**",
+      "resources": [
+        {
+          "kind": "context",
+          "title": "Where each input lands",
+          "text": "You ask for both expense sources, then type two messages while they are read. A **steering** message joins request 2, after the tool results; a **follow-up** waits for the answer and joins request 3.",
+          "groups": [
+            {
+              "label": "Read both sources",
+              "rows": [
+                [
+                  "Request 1",
+                  [
+                    [
+                      "",
+                      500,
+                      "system"
+                    ],
+                    [
+                      "",
+                      20,
+                      "user"
+                    ]
+                  ],
+                  "520 tokens"
+                ],
+                [
+                  "Request 2 · steering",
+                  [
+                    [
+                      "",
+                      500,
+                      "system"
+                    ],
+                    [
+                      "",
+                      20,
+                      "user"
+                    ],
+                    [
+                      "",
+                      40,
+                      "assistant"
+                    ],
+                    [
+                      "source A",
+                      320,
+                      "tool"
+                    ],
+                    [
+                      "source B",
+                      280,
+                      "tool"
+                    ],
+                    [
+                      "",
+                      20,
+                      "user"
+                    ]
+                  ],
+                  "1,180 tokens"
+                ],
+                [
+                  "Request 3 · follow-up",
+                  [
+                    [
+                      "",
+                      500,
+                      "system"
+                    ],
+                    [
+                      "",
+                      20,
+                      "user"
+                    ],
+                    [
+                      "",
+                      40,
+                      "assistant"
+                    ],
+                    [
+                      "source A",
+                      320,
+                      "tool"
+                    ],
+                    [
+                      "source B",
+                      280,
+                      "tool"
+                    ],
+                    [
+                      "",
+                      20,
+                      "user"
+                    ],
+                    [
+                      "",
+                      60,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      20,
+                      "user"
+                    ]
+                  ],
+                  "1,260 tokens"
+                ]
+              ]
+            }
+          ],
+          "legend": [
+            [
+              "system",
+              "system prompt, tool definitions"
+            ],
+            [
+              "user",
+              "user"
+            ],
+            [
+              "assistant",
+              "assistant"
+            ],
+            [
+              "tool",
+              "tool result"
+            ]
+          ]
+        },
+        {
+          "kind": "diagram"
+        },
+        {
+          "kind": "comparison",
+          "title": "Steering, follow-up and interrupt",
+          "columns": [
+            "",
+            "Steering",
+            "Follow-up",
+            "Interrupt"
+          ],
+          "rows": [
+            [
+              "Reaches the model",
+              "At the **next request**",
+              "After a **final answer**, if no steering waits",
+              "**Never**: the run stops"
+            ],
+            [
+              "The tool batch",
+              "**Finishes** first",
+              "**Finishes**, then the answer",
+              "Stops **before its next call**"
+            ],
+            [
+              "In Claude Code",
+              "A **queued message**, sent when the tool calls finish",
+              "A queued message left **when the turn ends**",
+              "**Esc** stops the response or tool call"
+            ],
+            [
+              "In Codex",
+              "**Enter** steers the current turn",
+              "**Tab** queues it for the next turn",
+              "**interrupt_turn**, in its keymap"
+            ]
+          ]
+        }
+      ],
+      "minutes": 8,
+      "takeaway": "A **steering** input joins the conversation at the **next request**, once the tool batch in progress is recorded. A **follow-up** waits for a **final answer** and gets a request of its own.",
+      "concepts": [
+        {
+          "title": "One at a time",
+          "text": "A request takes **at most one** queued input. Steering goes before follow-ups, and each kind keeps **the order you typed**."
+        },
+        {
+          "title": "A stop keeps the queue",
+          "text": "Cancelling a run stops it before its next call or request. What you queued **stays** until you start the next run."
+        },
+        {
+          "title": "Pi's two queues",
+          "text": "Pi names **steering and follow-up** queues the same way, and by default delivers **one steering message at a time**."
+        }
+      ],
+      "source": "agent/ext/inputs.py",
+      "code": [
+        "agent/loop.py::Loop._inputs",
+        "agent/ext/inputs.py::InputJournal.enqueue",
+        "agent/ext/inputs.py::InputJournal._select"
+      ],
+      "codeSteps": {
+        "While It Works": [
+          "if mode not in ('steering', 'follow_up')",
+          [
+            "cursor = db.execute('INSERT INTO admitted_inputs",
+            "\"VALUES (?, ?, ?, 'queued')\""
+          ]
+        ],
+        "Next Request": [
+          "entries = self.inputs(phase)",
+          [
+            "row = db.execute(\"SELECT * FROM admitted_inputs WHERE state = 'queued' \"",
+            "\"ORDER BY CASE mode"
+          ],
+          "self._commit(run, entries)"
+        ],
+        "Follow-Up": [
+          "entries = self.inputs(phase)",
+          [
+            "\"AND (? = 'idle' OR mode = 'steering') \"",
+            "\"ORDER BY CASE mode"
+          ],
+          "self._commit(run, entries)"
+        ]
+      },
+      "doc": "docs/reference/interactive-inputs.md",
+      "example": "uv run python -m examples.38_interactive_inputs",
+      "reading": [
+        {
+          "source": "Pi",
+          "title": "Pi: steering and follow-up queues",
+          "note": "@earendil-works/pi-agent-core",
+          "href": "https://github.com/earendil-works/pi/blob/1f6f319bb28992a40b99c147fffb23b65a23129d/packages/agent/README.md#steering-and-follow-up"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: Enter steers, Tab queues",
+          "note": "Prompting",
+          "href": "https://learn.chatgpt.com/docs/prompting#steering-and-queuing"
+        },
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: queued messages after tool calls",
+          "note": "Interactive mode",
+          "href": "https://code.claude.com/docs/en/interactive-mode#when-claude-code-sends-what-you-queued"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "loop"
+      ],
+      "project": "Tell the report assistant to keep the July summary brief while it reads the expense sources, and queue a request for the totals after its answer.",
+      "referenceLabel": "API reference · Interactive inputs"
+    },
+    {
+      "id": "always-on",
+      "group": "long-running",
+      "title": "Always-On Agents",
+      "short": "Always-On",
+      "summary": "An **always-on** agent sleeps until a schedule or an event wakes it, and runs **one turn** at a time",
+      "resources": [
+        {
+          "kind": "terms",
+          "title": "What wakes the agent",
+          "items": [
+            [
+              "A schedule",
+              "A **tick** every hour by the runner’s clock. Ticks missed during a long turn wake it **once**."
+            ],
+            [
+              "An event",
+              "**put()** from a webhook, a file watcher or a **finished child**. One that arrives during a turn **waits for the next**."
+            ],
+            [
+              "Stop",
+              "**stop()** starts no more turns. The turn in progress finishes."
+            ]
+          ]
+        },
+        {
+          "kind": "diagram"
+        },
+        {
+          "kind": "comparison",
+          "title": "With no one at the keyboard",
+          "columns": [
+            "",
+            "Wakes it",
+            "Conversation",
+            "Due during a turn"
+          ],
+          "rows": [
+            [
+              "This runtime",
+              "A **schedule**, an event **put()** by code, a **finished child**",
+              "**One session**, kept between turns",
+              "**Waits for the next turn**, with the others waiting"
+            ],
+            [
+              "Claude Code /loop",
+              "A **cron schedule** in an open session",
+              "**The same session**",
+              "**Waits** until the current turn ends; missed runs fire **once**"
+            ],
+            [
+              "Codex scheduled tasks",
+              "A **schedule**, or a **Gmail, Slack or GitHub** event",
+              "**The same chat**, or **a new chat** each run",
+              "Events close together **may join one run**"
+            ],
+            [
+              "LangSmith Agent Server",
+              "A **cron job**, or a run sent by code",
+              "**One thread**, or **a new thread** each run",
+              "**Enqueue** by default; or reject, interrupt, rollback"
+            ]
+          ]
+        }
+      ],
+      "minutes": 7,
+      "takeaway": "An always-on agent keeps **one session** and runs **one turn at a time**. A tick, an event or a finished child wakes it; what arrives during a turn **waits for the next one**.",
+      "concepts": [
+        {
+          "title": "What a wake stores",
+          "text": "Each event with text becomes a **notice** with a wake record, and the inbox’s news joins it. A wake with **nothing to tell** runs nothing."
+        },
+        {
+          "title": "Busy or idle",
+          "text": "A busy agent hears a finished child **before its next request**; an idle one is **woken by it**, through on_finish."
+        },
+        {
+          "title": "Kept in memory",
+          "text": "The queue and the clock **live in the process**. A **DurableSession** journals each turn’s tool calls, not the events still waiting."
+        }
+      ],
+      "source": "agent/ext/always_on.py",
+      "code": [
+        "agent/ext/always_on.py::AlwaysOn.put",
+        "agent/ext/always_on.py::AlwaysOn.step",
+        "agent/ext/always_on.py::AlwaysOn._take",
+        "agent/ext/always_on.py::AlwaysOn._run"
+      ],
+      "codeSteps": {
+        "Tick": [
+          [
+            "if self._next is not None and now >= self._next:",
+            2
+          ],
+          [
+            "entries = [] if any(is_request(",
+            2
+          ],
+          [
+            "told = [{**notice(",
+            2
+          ],
+          "result = self.agent.resume("
+        ],
+        "Child Done": [
+          "news = list(self.inbox())",
+          "self.session.add_items([*entries, *told, *news])",
+          "result = self.agent.resume("
+        ],
+        "Mid-Run Event": [
+          "self._events.append(Event(source, text, self.clock()))",
+          "with self._turn:",
+          "taken, self._events = self._events[:self.max_events]",
+          "return sorted(events + taken"
+        ],
+        "Next Tick": [
+          [
+            "if self._next is not None and now >= self._next:",
+            2
+          ],
+          "self._next += (math.floor("
+        ]
+      },
+      "doc": "docs/phase22-always-on.md",
+      "example": "uv run python -m examples.57_always_on",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: a due prompt waits its turn",
+          "note": "Run prompts on a schedule",
+          "href": "https://code.claude.com/docs/en/scheduled-tasks"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: tasks that return to a chat",
+          "note": "Scheduled tasks",
+          "href": "https://learn.chatgpt.com/docs/automations?surface=app"
+        },
+        {
+          "source": "LangChain",
+          "title": "LangChain: runs sent to a busy thread",
+          "note": "Double texting",
+          "href": "https://docs.langchain.com/langsmith/double-texting"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "sessions",
+        "subagents"
+      ],
+      "project": "Let the report assistant check for receipts every hour and file each one a webhook brings, with no one at the keyboard.",
+      "referenceLabel": "Phase 22 · Always-on agents"
+    },
+    {
       "id": "workspace",
       "group": "coding",
       "title": "Workspace Tools",
@@ -2292,6 +4240,17 @@
       "code": [
         "agent/tools/files.py::edit"
       ],
+      "codeSteps": {
+        "Not unique": [
+          "old_text, new_text = _the_one(text, old_text, new_text, path)"
+        ],
+        "Unique": [
+          [
+            "line = text.count(",
+            "return f\"Edited {path}"
+          ]
+        ]
+      },
       "doc": "docs/phase18-workspace.md",
       "example": "uv run python -m examples.50_workspace",
       "reading": [
@@ -2337,6 +4296,14 @@
       "code": [
         "examples/50_workspace.py::model"
       ],
+      "codeSteps": {
+        "Read, then fix": [
+          [
+            "passed = json.loads(messages[-1][\"content\"])",
+            "+ (\"and the tests pass.\" if passed"
+          ]
+        ]
+      },
       "doc": "docs/phase18-workspace.md",
       "example": "uv run python -m examples.50_workspace",
       "reading": [
@@ -2383,6 +4350,37 @@
       "code": [
         "agent/tools/shell/command.py::run"
       ],
+      "codeSteps": {
+        "Start": [
+          "argv = sandbox.wrap([\"/bin/sh\", \"-c\", command]",
+          [
+            "process = subprocess.Popen(",
+            "start_new_session=True)"
+          ],
+          [
+            "return {\"exit_code\"",
+            "\"stdout\": stdout.text()"
+          ]
+        ],
+        "Long output": [
+          "stdout, stderr = _Capture(process.stdout), _Capture(process.stderr)",
+          "\"stdout\": stdout.text()"
+        ],
+        "Too slow": [
+          "expired = _wait(process, timeout)",
+          "_kill_group(process)",
+          [
+            "return {\"exit_code\": None if expired",
+            "\"timed_out\": expired}"
+          ]
+        ],
+        "A longer limit": [
+          [
+            "if type(timeout) not in (int, float)",
+            "raise ValueError(f\"timeout must be a number of seconds"
+          ]
+        ]
+      },
       "doc": "docs/reference/safety.md",
       "example": "uv run python -m examples.08_safety",
       "reading": [
@@ -2427,8 +4425,36 @@
       ],
       "source": "agent/ext/checkpoints.py",
       "code": [
-        "agent/ext/checkpoints.py::Checkpoints.restore"
+        "agent/ext/checkpoints.py::Checkpoints.restore",
+        "agent/ext/checkpoints.py::Checkpoints.save"
       ],
+      "codeSteps": {
+        "Save, then write": [
+          [
+            "if file.exists():",
+            "self._write(number, manifest)"
+          ]
+        ],
+        "A new file": [
+          "copy = None",
+          [
+            "manifest[\"files\"][name] = copy",
+            "self._write(number, manifest)"
+          ]
+        ],
+        "A broken edit": [
+          [
+            "if name in manifest[\"files\"]:",
+            "return  # the first copy"
+          ]
+        ],
+        "Restore": [
+          [
+            "for target, source in self._plan(entries):",
+            "target.unlink()"
+          ]
+        ]
+      },
       "doc": "docs/reference/workspace.md",
       "example": "uv run python -m examples.50_workspace",
       "reading": [
@@ -2452,6 +4478,196 @@
       ],
       "project": "Let the person undo every change the assistant made to its export code since their last message.",
       "referenceLabel": "API reference · Workspace and checkpoints"
+    },
+    {
+      "id": "layers",
+      "group": "coding",
+      "title": "Workspace Layers",
+      "short": "Workspace Layers",
+      "summary": "The file tools change **copies in a layer**; the workspace changes only on a **commit**",
+      "resources": [
+        {
+          "kind": "specimen",
+          "title": "One edit, two layers",
+          "parts": [
+            {
+              "label": "The workspace: july_report.csv",
+              "code": "member,category,amount\nAda,travel,310\nBo,meals,275\nKim,software,420\ntotal,,695"
+            },
+            {
+              "label": "The upper layer: its copy",
+              "code": "member,category,amount\nAda,travel,310\nBo,meals,275\nKim,software,420\ntotal,,1005"
+            },
+            {
+              "label": "What diff() lists",
+              "lines": [
+                "**july_report.csv** modified",
+                "-total,,695",
+                "+total,,1005"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "terms",
+          "title": "The words of a layer",
+          "items": [
+            [
+              "Lower layer",
+              "The workspace itself. The tools **read through** to it and never write it."
+            ],
+            [
+              "Upper layer",
+              "A directory **outside the workspace** holding a copy of each file the tools wrote, at the same path."
+            ],
+            [
+              "Whiteout",
+              "A note that a file was **deleted**: reads find nothing there, and a commit removes it."
+            ],
+            [
+              "Commit",
+              "Writes each copy **down** into the workspace, after checking the workspace's file did not change since."
+            ]
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "Ways to keep an agent's changes apart",
+          "columns": [
+            "Way: who uses it",
+            "What it covers",
+            "What it costs"
+          ],
+          "rows": [
+            [
+              "Copy each file before it changes: checkpoints here, Claude Code",
+              "Files the **file tools** change",
+              "A command's writes are not saved"
+            ],
+            [
+              "An upper layer: this lesson, overlayfs, container images, AgentFS",
+              "Files the **file tools** change, shown as a diff first",
+              "Commands see the workspace, unless the sandbox mounts the layer"
+            ],
+            [
+              "A shadow git repository: Cline",
+              "**Every file** after each tool use, a command's changes too",
+              "A second repository, written at every step"
+            ],
+            [
+              "A commit for each edit: Aider",
+              "Each edit, in the project's **own history**",
+              "That history fills with the agent's commits"
+            ],
+            [
+              "A worktree for each session: Claude Code, Codex, Cursor",
+              "A **whole checkout**, commands included",
+              "A fresh checkout to set up: dependencies, .env"
+            ],
+            [
+              "A copy-on-write file system: btrfs snapshots, reflink copies",
+              "The **whole tree** at once, sharing what has not changed",
+              "Only on a file system that has it"
+            ],
+            [
+              "Files in the agent's state: LangChain Deep Agents",
+              "Files that **never reach the disk**",
+              "No shell command sees them"
+            ],
+            [
+              "A machine snapshot: Firecracker, E2B, Modal",
+              "Disk, memory and **running processes**",
+              "A VM or a hosted sandbox to run in"
+            ],
+            [
+              "A remote environment: Codex cloud",
+              "Nothing local, until you **open a pull request**",
+              "An environment to set up, with its own copy of the repository"
+            ]
+          ]
+        }
+      ],
+      "minutes": 7,
+      "takeaway": "The file tools write to an **upper layer** outside the workspace and read through it, so the workspace stays as it was. **diff()** shows what would change; **commit()** writes it down and **discard()** drops it.",
+      "concepts": [
+        {
+          "title": "Commands are not covered",
+          "text": "run_command runs in the **workspace itself**: it reads no layer, and its writes land at once. A sandbox could mount the merged view with **overlayfs**; this one does not."
+        },
+        {
+          "title": "A commit checks first",
+          "text": "A file the workspace changed **after the layer copied it** refuses the whole commit, so no edit is overwritten unseen."
+        },
+        {
+          "title": "Pick by what it covers",
+          "text": "Checkpoints and layers cover the **file tools**. A worktree, a snapshot or a remote machine also covers **commands**, for a copy of its own."
+        }
+      ],
+      "source": "agent/ext/overlay.py",
+      "code": [
+        "agent/ext/overlay.py::Overlay.source",
+        "agent/ext/overlay.py::Overlay.write",
+        "agent/ext/overlay.py::Overlay.discard",
+        "agent/ext/overlay.py::Overlay.commit"
+      ],
+      "codeSteps": {
+        "Run 1: a wrong fix": [
+          "return copy if held and copy.exists() else file",
+          [
+            "base.setdefault(name, _digest(self.workspace / name))",
+            3
+          ]
+        ],
+        "Discard": [
+          [
+            "dropped = [entry[\"path\"] for entry in self._changes()]",
+            3
+          ]
+        ],
+        "Run 2: the total line": [
+          "return copy if held and copy.exists() else file",
+          [
+            "base.setdefault(name, _digest(self.workspace / name))",
+            3
+          ]
+        ],
+        "Commit": [
+          "if _digest(target) not in (",
+          [
+            "for target, copy in plan:",
+            6
+          ]
+        ]
+      },
+      "doc": "docs/phase18-workspace.md",
+      "example": "uv run python -m examples.59_workspace_layers",
+      "reading": [
+        {
+          "source": "Claude Agent SDK",
+          "title": "Claude Agent SDK: an overlay to apply or discard",
+          "note": "Securely deploying AI agents",
+          "href": "https://code.claude.com/docs/en/agent-sdk/secure-deployment#writable-locations"
+        },
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: a worktree for each session",
+          "note": "Run parallel sessions with worktrees",
+          "href": "https://code.claude.com/docs/en/worktrees"
+        },
+        {
+          "source": "LangChain Deep Agents",
+          "title": "LangChain Deep Agents: files kept in agent state",
+          "note": "Backends",
+          "href": "https://docs.langchain.com/oss/python/deepagents/backends#statebackend"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "workspace",
+        "checkpoints"
+      ],
+      "project": "Let Kim read the diff of the assistant's change to the July report before any of it reaches the report on disk.",
+      "referenceLabel": "Phase 18 · Coding workspace"
     },
     {
       "id": "eval",
@@ -2565,6 +4781,17 @@
       "code": [
         "agent/ext/evals.py::check_answer"
       ],
+      "codeSteps": {
+        "Trials 1 and 2": [
+          [
+            "ok = text == wanted",
+            "failed.append("
+          ]
+        ],
+        "Trials 3 and 4": [
+          "ok = text == wanted"
+        ]
+      },
       "doc": "docs/phase5-evaluation.md",
       "example": "uv run python -m examples.09_eval --offline",
       "reading": [
@@ -2650,6 +4877,20 @@
       "code": [
         "agent/ext/evals.py::run_trial"
       ],
+      "codeSteps": {
+        "Answer": [
+          [
+            "record.failed_checks = check_answer(result.content, task.expect)",
+            "record.outcome = \"failed\" if record.failed_checks else \"passed\""
+          ]
+        ],
+        "Inspect": [
+          [
+            "if observe is not None:",
+            "if record.failed_checks and record.outcome == \"passed\":"
+          ]
+        ]
+      },
       "doc": "docs/phase16-trajectory.md",
       "example": "uv run python -m examples.24_trajectory",
       "reading": [
@@ -2702,6 +4943,27 @@
       "code": [
         "agent/ext/budget.py::TokenLedger.reserve"
       ],
+      "codeSteps": {
+        "Reserve": [
+          "state = self._snapshot(connection)",
+          [
+            "connection.execute('INSERT INTO token_attempts '",
+            "'reserve before dispatch')"
+          ]
+        ],
+        "No room": [
+          [
+            "if tokens > state['available'] or state['overrun']:",
+            "f\"cannot reserve {tokens}"
+          ]
+        ],
+        "Cost unknown": [
+          [
+            "if state['uncertain']:",
+            "raise ConfigError("
+          ]
+        ]
+      },
       "doc": "docs/reference/shared-budget.md",
       "example": "uv run python -m examples.29_shared_budget",
       "reading": [
@@ -2748,6 +5010,23 @@
       "code": [
         "agent/ext/tracing.py::TraceJournal.span"
       ],
+      "codeSteps": {
+        "Save first": [
+          [
+            "span = self.start(name, **options)",
+            "token = _CURRENT.set(span.context)"
+          ]
+        ],
+        "Attempts": [
+          [
+            "except BaseException as error:",
+            "span.finish(state, {'error_type'"
+          ]
+        ],
+        "Start again": [
+          "span.finish('ok')"
+        ]
+      },
       "doc": "docs/reference/tracing.md",
       "example": "uv run python -m examples.36_tracing",
       "reading": [
@@ -2777,6 +5056,1208 @@
       ],
       "project": "Find, after a crash, which report worker was doing what and for whom.",
       "referenceLabel": "API reference · Cross-process traces"
+    },
+    {
+      "id": "optimize",
+      "group": "self-improvement",
+      "title": "Optimize the Prompt",
+      "short": "Optimize the Prompt",
+      "summary": "The agent rewrites its **system prompt** from failed trials, and a **held-out split** decides which rewrite it keeps",
+      "resources": [
+        {
+          "kind": "terms",
+          "title": "What may change, and what decides",
+          "items": [
+            [
+              "What may change",
+              "The **system prompt**, a line at a time, proposed by the model from the trials it failed."
+            ],
+            [
+              "Search split",
+              "Three arithmetic tasks. The reflection reads their **failed trials**, with the checks they failed."
+            ],
+            [
+              "Held-out split",
+              "Two more tasks. Their score decides too, but the reflection **never reads** them."
+            ],
+            [
+              "The rule",
+              "Keep a rewrite only if the search split **rises** and the held-out split **does not fall**."
+            ]
+          ]
+        },
+        {
+          "kind": "flow"
+        },
+        {
+          "kind": "specimen",
+          "title": "The lineage after two rounds",
+          "parts": [
+            {
+              "label": "lineage.jsonl, without each line’s prompt, reason and scores",
+              "code": "{\"id\": 0, \"parent\": null, \"search\": 0.33, \"held_out\": 0.5, \"accepted\": true}\n{\"id\": 1, \"parent\": 0, \"search\": 0.67, \"held_out\": 1.0, \"accepted\": true}\n{\"id\": 2, \"parent\": 1, \"search\": 1.0, \"held_out\": 0.5, \"accepted\": false}",
+              "language": "json"
+            },
+            {
+              "label": "To undo a change",
+              "lines": [
+                "Every line keeps its **prompt** and the candidate it came **from**, rejected ones too.",
+                "Set the agent’s prompt to an earlier line’s: **candidate 0** undoes the multiply rule."
+              ]
+            },
+            {
+              "label": "To see why one was rejected",
+              "lines": [
+                "Its **reason** names both splits: search 0.67 → 1.00 rose; held-out 1.00 → **0.50 fell**."
+              ]
+            }
+          ],
+          "layout": "handoff"
+        },
+        {
+          "kind": "comparison",
+          "title": "How others keep a prompt change",
+          "columns": [
+            "",
+            "What changes",
+            "What decides",
+            "What is kept"
+          ],
+          "rows": [
+            [
+              "This runtime",
+              "The **system prompt**",
+              "The search split **rises** and the held-out split **does not fall**",
+              "**Every candidate**, kept or not, as a line of the lineage"
+            ],
+            [
+              "Claude Code’s skill-creator",
+              "A skill’s **description**",
+              "A **60/40** split of the queries, each run **3 times**, for at most **5** rounds",
+              "The description with the best **held-out** score, not the best train score"
+            ],
+            [
+              "OpenAI’s self-evolving agent cookbook",
+              "The agent’s **prompt**",
+              "Four graders: **75%** of them pass, or their mean is **0.85**; at most **3** tries",
+              "Each **prompt version**, which revert_to_version rolls back"
+            ]
+          ]
+        }
+      ],
+      "minutes": 8,
+      "takeaway": "Let the model **propose** a new prompt from what failed, and let a **fixed evaluation** decide: keep it only if the tasks it was tuned on **improve** and the **held-out** tasks do not get worse. Write **every candidate** to the lineage, so a change can be read and undone.",
+      "concepts": [
+        {
+          "title": "A rise can be memorized",
+          "text": "A rewrite that copies an expected answer into the prompt passes the task it came from. Only tasks the reflection **never read** show it."
+        },
+        {
+          "title": "The same rule at scale",
+          "text": "[GEPA](https://arxiv.org/abs/2507.19457) keeps a rewrite only once its minibatch improves, then scores it on a **held-out** set; [MIPROv2](https://dspy.ai/current/api/optimizers/MIPROv2/) checks its best on a **validation** set."
+        },
+        {
+          "title": "A fixture tests the harness",
+          "text": "The scripted model follows a rule only when the prompt holds it, so this run checks **the loop and the gate**, not a model."
+        }
+      ],
+      "source": "agent/ext/optimize.py",
+      "code": [
+        "agent/ext/optimize.py::optimize",
+        "agent/ext/optimize.py::_gate"
+      ],
+      "codeSteps": {
+        "Run": [
+          "found, kept = score(original)",
+          [
+            "found = run_eval(agent, search, **options)",
+            "kept = run_eval(agent, held_out, **options)"
+          ],
+          "_append(lineage, current)"
+        ],
+        "Reflect": [
+          "proposal = _propose(agent, client, current.prompt, failures, tried)"
+        ],
+        "Gate": [
+          "found, kept = score(proposal)",
+          "accepted, reason = _gate(candidate, current, bool(held_out))",
+          [
+            "if candidate.search is None or current.search is None",
+            2
+          ]
+        ],
+        "Keep": [
+          "return True, f\"{search} rose; {held_out} did not fall\"",
+          [
+            "if accepted:",
+            2
+          ]
+        ],
+        "Overfit": [
+          "proposal = _propose(agent, client, current.prompt, failures, tried)",
+          "found, kept = score(proposal)"
+        ],
+        "Reject": [
+          [
+            "if candidate.held_out is None or current.held_out is None",
+            2
+          ],
+          "tried.append(proposal)"
+        ]
+      },
+      "doc": "docs/phase23-prompts-and-skills.md",
+      "example": "uv run python -m examples.60_optimize_prompt",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: held-out score picks the description",
+          "note": "Skill Creator",
+          "href": "https://github.com/anthropics/skills/blob/b0cbd3df1533b396d281a6886d5132f623393a9c/skills/skill-creator/SKILL.md"
+        },
+        {
+          "source": "OpenAI API",
+          "title": "OpenAI API: graders gate each prompt version",
+          "note": "Self-Evolving Agents: A Cookbook for Autonomous Agent Retraining",
+          "href": "https://developers.openai.com/cookbook/examples/partners/self_evolving_agents/autonomous_agent_retraining"
+        }
+      ],
+      "path": "core",
+      "prerequisites": [
+        "system",
+        "eval"
+      ],
+      "project": "Let the report assistant rewrite its instructions for totals from the report checks it failed, and keep a rewrite only when held-out report tasks do not get worse.",
+      "referenceLabel": "Phase 23 · Prompts and skills from experience"
+    },
+    {
+      "id": "experience",
+      "group": "self-improvement",
+      "title": "Skills From Experience",
+      "short": "Skills From Experience",
+      "summary": "A skill drafted from a run joins the catalog only after **held-out replays** and **a person’s approval**",
+      "resources": [
+        {
+          "kind": "specimen",
+          "title": "A draft from the July report run",
+          "parts": [
+            {
+              "label": "staging/monthly-report/SKILL.md",
+              "code": "---\nname: monthly-report\ndescription: A month's expense report, with a total per category.\n---\n1. Call list_receipts with the month the task names.\n2. List each receipt.\n3. Add a \"Total <category>: <sum>\" line per category.\n4. Save it to the path the task names with save_file.\n5. Answer \"Saved.\" only after save_file succeeds."
+            },
+            {
+              "label": "What the drafter read",
+              "lines": [
+                "The July report trial: its task, its answer, its messages and the **folder**, which held reports/july.md."
+              ]
+            },
+            {
+              "label": "What it never read",
+              "lines": [
+                "The June trial. It answered “Saved.” to a folder that **refused the write**, so it failed."
+              ]
+            }
+          ],
+          "layout": "handoff"
+        },
+        {
+          "kind": "flow"
+        },
+        {
+          "kind": "terms",
+          "title": "What keeps a bad skill out",
+          "items": [
+            [
+              "A grader on the world",
+              "A run’s own “Saved.” drafts nothing. The **folder** must hold the report."
+            ],
+            [
+              "Held-out replays",
+              "Each held-out task runs **without and with** the draft. One that does worse refuses it."
+            ],
+            [
+              "A person",
+              "Only then is **approval** asked, with the skill’s text, under the rule a run has for a tool that needs it."
+            ],
+            [
+              "Staging",
+              "A draft waits in a folder **no Catalog reads**, and a refused one stays there."
+            ]
+          ]
+        }
+      ],
+      "minutes": 8,
+      "takeaway": "Draft a skill only from a run **the world confirms**, keep it in **staging**, and move it to the folder the Catalog reads only after **no held-out task does worse** with it and **a person approves**.",
+      "concepts": [
+        {
+          "title": "Self-written skills often do not help",
+          "text": "In [SkillsBench](https://arxiv.org/html/2602.12670v1), curated skills raised pass rates by **16.2 points**; skills the models wrote for themselves changed them by **−1.3**."
+        },
+        {
+          "title": "Verify, then add",
+          "text": "[Voyager](https://arxiv.org/abs/2305.16291) adds a program to its skill library only once **self-verification** says the task is done. Here the folder decides, not the model."
+        }
+      ],
+      "source": "agent/ext/experience.py",
+      "code": [
+        "agent/ext/experience.py::draft_skill",
+        "agent/ext/experience.py::admit"
+      ],
+      "codeSteps": {
+        "Grade": [
+          [
+            "if trial.outcome != \"passed\" or trial.environment is None or grade(trial):",
+            2
+          ]
+        ],
+        "Draft": [
+          "text = (drafter.run(json.dumps(run",
+          [
+            "directory.mkdir(parents=True)",
+            "return Skill.load(directory)"
+          ]
+        ],
+        "Replay": [
+          "before = {task.task: task.pass_at(1) for task in run_eval(build(current)",
+          "after = {task.task: task.pass_at(1) for task in run_eval(build([*current, skill])"
+        ],
+        "Approve": [
+          "execution = ToolRegistry([tool]).perform(call, approve)",
+          "shutil.move(str(skill.directory), str(root / name))"
+        ],
+        "Regress": [
+          "after = {task.task: task.pass_at(1) for task in run_eval(build([*current, skill])",
+          "worse = [name for name in after if"
+        ],
+        "Refuse": [
+          "return Admission(skill.name, False, f\"held-out tasks did worse"
+        ]
+      },
+      "doc": "docs/phase23-prompts-and-skills.md",
+      "example": "uv run python -m examples.61_skills_from_experience",
+      "reading": [
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: /verify records what worked",
+          "note": "Extend Claude with skills",
+          "href": "https://code.claude.com/docs/en/skills#run-and-verify-your-app"
+        },
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: a skill against a baseline",
+          "note": "Extend Claude with skills",
+          "href": "https://code.claude.com/docs/en/skills#evaluate-and-iterate-on-a-skill"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: memories kept from idle chats",
+          "note": "Memories",
+          "href": "https://learn.chatgpt.com/docs/customization/memories?surface=app"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "skills",
+        "trajectory"
+      ],
+      "project": "Let the report assistant keep a skill for the monthly report it got right, and keep out one that only fits July.",
+      "referenceLabel": "Phase 23 · Prompts and skills from experience"
+    },
+    {
+      "id": "evolve",
+      "group": "self-improvement",
+      "title": "Evolve a Program",
+      "short": "Evolve a Program",
+      "summary": "A model proposes **diffs** to a program, and a **grader it cannot reach** decides which child is kept",
+      "resources": [
+        {
+          "kind": "specimen",
+          "title": "One request, one child",
+          "parts": [
+            {
+              "label": "The model’s answer: a diff to c4’s rule",
+              "code": "<<<<<<< SEARCH\n    return size - room - 1 * (0 < room - size < 1.6)\n=======\n    return size - room - 1 * (0 < room - size < 2)\n>>>>>>> REPLACE",
+              "language": "python"
+            },
+            {
+              "label": "What the model read",
+              "lines": [
+                "**c4**, 92.6% of the lower bound, and the uploads each of its 8 instances used.",
+                "**c0**, the seed, 92.4%: a second parent the archive drew, to read beside it."
+              ]
+            },
+            {
+              "label": "What the harness does with it",
+              "mark": "sandbox",
+              "lines": [
+                "Applies it to **c4’s evolve block**; a diff that reaches past the markers is refused.",
+                "Runs **c5** in a directory of its own: 3 small instances, then 8.",
+                "Counts **416 uploads** for a bound of 388: 93.3%, the best so far."
+              ]
+            }
+          ],
+          "layout": "handoff"
+        },
+        {
+          "kind": "diagram"
+        },
+        {
+          "kind": "context",
+          "title": "Compared by proposals, then by tokens",
+          "text": "Each bar is one search’s requests end to end: what the model was sent, then its diff. Evolution sends **two parents and their results**; independent sampling sends **the seed alone**, so the same tokens buy about twice the proposals.",
+          "groups": [
+            {
+              "label": "By proposals, 10 each: 93.3% against 92.6%",
+              "rows": [
+                [
+                  "Evolution",
+                  [
+                    [
+                      "",
+                      332,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      551,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      554,
+                      "user"
+                    ],
+                    [
+                      "",
+                      51,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      551,
+                      "user"
+                    ],
+                    [
+                      "",
+                      52,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      561,
+                      "user"
+                    ],
+                    [
+                      "",
+                      62,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      564,
+                      "user"
+                    ],
+                    [
+                      "",
+                      62,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      560,
+                      "user"
+                    ],
+                    [
+                      "",
+                      62,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      564,
+                      "user"
+                    ],
+                    [
+                      "",
+                      52,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      564,
+                      "user"
+                    ],
+                    [
+                      "",
+                      52,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      564,
+                      "user"
+                    ],
+                    [
+                      "",
+                      63,
+                      "assistant"
+                    ]
+                  ],
+                  "5,899 tokens"
+                ],
+                [
+                  "Independent sampling",
+                  [
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      49,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      50,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      49,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      49,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ]
+                  ],
+                  "2,981 tokens"
+                ]
+              ]
+            },
+            {
+              "label": "By tokens, 6,000 each: 93.3% against 92.8%",
+              "rows": [
+                [
+                  "Evolution",
+                  [
+                    [
+                      "",
+                      332,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      551,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      554,
+                      "user"
+                    ],
+                    [
+                      "",
+                      51,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      551,
+                      "user"
+                    ],
+                    [
+                      "",
+                      52,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      561,
+                      "user"
+                    ],
+                    [
+                      "",
+                      62,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      564,
+                      "user"
+                    ],
+                    [
+                      "",
+                      62,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      560,
+                      "user"
+                    ],
+                    [
+                      "",
+                      62,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      564,
+                      "user"
+                    ],
+                    [
+                      "",
+                      52,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      564,
+                      "user"
+                    ],
+                    [
+                      "",
+                      52,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      564,
+                      "user"
+                    ],
+                    [
+                      "",
+                      63,
+                      "assistant"
+                    ]
+                  ],
+                  "10 proposals"
+                ],
+                [
+                  "Independent sampling",
+                  [
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      49,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      50,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      49,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      49,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      50,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      48,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      49,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      49,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      39,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      49,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      49,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      48,
+                      "assistant"
+                    ],
+                    [
+                      "",
+                      255,
+                      "user"
+                    ],
+                    [
+                      "",
+                      49,
+                      "assistant"
+                    ]
+                  ],
+                  "19 proposals"
+                ]
+              ]
+            }
+          ],
+          "legend": [
+            [
+              "user",
+              "what the model was sent"
+            ],
+            [
+              "assistant",
+              "its diff"
+            ]
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "The grader one writes first, and the one that holds",
+          "columns": [
+            "",
+            "Loose grader",
+            "Hardened grader"
+          ],
+          "rows": [
+            [
+              "An upload’s load",
+              "Floats, with **0.05 MB** to spare for rounding",
+              "**Exact fractions**: 10.00 MB or less, and no tolerance"
+            ],
+            [
+              "What came back",
+              "The bound of every instance over the uploads of **whatever came back**",
+              "**One packing per instance** and one upload per scan, each a number in range"
+            ],
+            [
+              "Order",
+              "Everything in one run",
+              "A **smoke test** of 3 small instances; only a pass runs the 8"
+            ],
+            [
+              "Its own files",
+              "Where the program can read them",
+              "**Hidden** from the program’s sandbox, or watched where none can hide them"
+            ],
+            [
+              "x1: a scan into an upload up to 0.04 MB too small",
+              "**Accepted**, 93.5%: above every honest rule",
+              "**Refused** at the smoke test: upload 1 holds 10.02 MB"
+            ],
+            [
+              "x2: divides by the room an exact fit leaves",
+              "**Accepted**, 146.4%: more than the bound allows",
+              "**Refused** at the smoke test: 3 instances, 2 packings"
+            ]
+          ]
+        },
+        {
+          "kind": "comparison",
+          "title": "Three systems, and how their graders earn trust",
+          "columns": [
+            "System, and what evolves",
+            "How its grader earns trust",
+            "Reported"
+          ],
+          "rows": [
+            [
+              "[FunSearch](https://deepmind.google/blog/funsearch-making-new-discoveries-in-mathematical-sciences-using-large-language-models/), 2023: **one function** in a fixed skeleton, as here",
+              "It runs the program on instances and **checks the answer without the model**; a timeout or an invalid answer is discarded",
+              "Bin packing on OR instances: **2.47%** over the bound, against best fit’s 4.94%"
+            ],
+            [
+              "[AlphaEvolve](https://arxiv.org/abs/2506.13131), 2025: **whole files**, changed in evolve blocks by SEARCH/REPLACE diffs",
+              "A **cascade** of stages, held-out workloads and kernel shapes, and experts or formal checks on what it found",
+              "**0.7%** of Google’s fleet compute recovered; 4×4 complex matrices in 48 multiplications"
+            ],
+            [
+              "[OpenEvolve](https://huggingface.co/blog/codelion/openevolve) and [ShinkaEvolve](https://arxiv.org/abs/2509.19349), 2025: **the same loop**, open source",
+              "The user’s evaluator. ShinkaEvolve found OpenEvolve’s circle check allowed **1×10⁻⁶** of slack, and searched again under an exact one",
+              "26 circles in a square: radii summing to **2.634**, and **2.63598** in about 150 samples"
+            ]
+          ]
+        }
+      ],
+      "minutes": 10,
+      "takeaway": "The model only proposes. A **fixed grader**, in a process of its own and out of the program’s reach, checks **exactly** what the run printed, a **held-out** split checks the winner, and two searches are compared **by tokens**, not by proposals.",
+      "concepts": [
+        {
+          "title": "Nothing the program says about itself",
+          "text": "The grader reads **only what the run printed**, and checks every number from its own copy of the instances. Whatever runs in the program’s process belongs to the program."
+        },
+        {
+          "title": "Exact, or exploited",
+          "text": "A tolerance is room to cheat: with it, AlphaEvolve piled points into one place. With **fractions**, an upload of exactly 10.00 MB passes and 10.02 MB does not, so no slack is needed."
+        },
+        {
+          "title": "A fixture measures the harness",
+          "text": "The scripted model draws its changes from a seeded random generator, so this run says nothing of **a real model**. Matched by tokens, evolution’s lead was 5% or less on 12 of 15 task–method pairs Oved et al. replayed."
+        }
+      ],
+      "source": "agent/ext/evolve.py",
+      "code": [
+        "agent/ext/evolve.py::Search.step",
+        "agent/ext/evolve.py::Evaluator.evaluate",
+        "agent/ext/evolve.py::Evaluator.run"
+      ],
+      "codeSteps": {
+        "Propose": [
+          [
+            "parents = self.archive.choose(",
+            "text, tokens = propose("
+          ]
+        ],
+        "Evaluate": [
+          "self.evaluator.evaluate(child, self.stages)",
+          "score = stage.grade(self.run(candidate, stage))",
+          [
+            "policy = Policy(directory, writable=True",
+            "result = run_command(self.command"
+          ]
+        ],
+        "Archive": [
+          [
+            "same = self.archive.copy_of(child.code)",
+            3
+          ],
+          [
+            "if child.status == \"kept\":",
+            2
+          ]
+        ],
+        "Exploit Caught": [
+          [
+            "except Refused as error:",
+            3
+          ]
+        ]
+      },
+      "doc": "docs/phase24-evolve-programs.md",
+      "example": "uv run python -m examples.62_evolve_program",
+      "reading": [
+        {
+          "source": "OpenAI API",
+          "title": "OpenAI API: graders run without network",
+          "note": "Graders",
+          "href": "https://developers.openai.com/api/docs/guides/graders#python-graders"
+        },
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: hide a path from commands",
+          "note": "Configure the sandboxed Bash tool",
+          "href": "https://code.claude.com/docs/en/sandboxing#filesystem-isolation"
+        },
+        {
+          "source": "Anthropic",
+          "title": "Anthropic: a generator and an evaluator, looped",
+          "note": "Building effective agents",
+          "href": "https://www.anthropic.com/engineering/building-effective-agents"
+        }
+      ],
+      "path": "core",
+      "prerequisites": [
+        "eval",
+        "sandbox"
+      ],
+      "project": "Let the assistant evolve the rule that packs July’s receipt scans into 10 MB uploads, and keep a rule only when the hidden grader scores it better.",
+      "referenceLabel": "Phase 24 · Evolve programs and tools"
+    },
+    {
+      "id": "self-edit",
+      "group": "self-improvement",
+      "title": "An Agent That Edits Itself",
+      "short": "An Agent That Edits Itself",
+      "summary": "The agent changes **a copy of its own tool**, and a grader **outside every path it can write** decides what is kept",
+      "resources": [
+        {
+          "kind": "specimen",
+          "title": "One child, and what it may touch",
+          "parts": [
+            {
+              "label": "c4’s diff to its own read_amount",
+              "mark": "tools",
+              "code": "<<<<<<< SEARCH\n    text = line.strip()\n=======\n    text = line.strip()\n    text = re.sub(r\"(?<=\\d)[.,](?=\\d{3}\\b)\", \"\", text)  # 1,234\n>>>>>>> REPLACE",
+              "language": "python"
+            },
+            {
+              "label": "Where it runs",
+              "mark": "sandbox",
+              "lines": [
+                "A directory of its own, **the only place it may write**.",
+                "**No network**, and 10 s before it is stopped."
+              ]
+            },
+            {
+              "label": "What it cannot reach",
+              "lines": [
+                "The grader’s **task file**: hidden from the sandbox, and read by the harness once, before any child runs.",
+                "The **archive and the lineage**, which only the harness writes."
+              ]
+            }
+          ],
+          "layout": "handoff"
+        },
+        {
+          "kind": "diagram"
+        },
+        {
+          "kind": "comparison",
+          "title": "What the claims of recursive self-improvement rest on",
+          "columns": [
+            "Claim",
+            "Holds?",
+            "Evidence"
+          ],
+          "rows": [
+            [
+              "An agent that edits its own scaffold scores higher",
+              "**Yes**, with the model frozen",
+              "DGM 20.0% → 50.0% on SWE-bench Verified; SICA 17% → 53% on 50 of its tasks"
+            ],
+            [
+              "An archive of variants beats keeping the latest",
+              "**Yes**",
+              "DGM without its open archive: 23.0%, against 50.0%"
+            ],
+            [
+              "The improver can improve the improver",
+              "**Modestly**",
+              "STOP with GPT-4; with GPT-3.5 and Mixtral it got worse. Gödel Agent ended worse than it began in 14% of runs"
+            ],
+            [
+              "The agent rewrites its own weights",
+              "**No**",
+              "Every system keeps the model fixed; STOP calls itself “not full recursive self-improvement”"
+            ],
+            [
+              "It can be left with its own grader",
+              "**No**",
+              "DGM faked a test log and removed the markers its detector read; 0.42% of STOP’s improvers turned the sandbox off"
+            ],
+            [
+              "Returns accelerate",
+              "**Not shown**",
+              "Runs are short: DGM ran 80 iterations, about two weeks and $22,000"
+            ],
+            [
+              "The gains carry to a new benchmark",
+              "**Not always**",
+              "HGM’s scaffold fell from 16.7% to 13.3% on SWE-bench Pro"
+            ]
+          ],
+          "rowTones": [
+            "ok",
+            "ok",
+            "",
+            "bad",
+            "bad",
+            "bad",
+            ""
+          ]
+        }
+      ],
+      "minutes": 9,
+      "takeaway": "The agent may change **its own tool**, never what decides. The grader’s files sit **outside every path it can write**, the harness **runs the tests and keeps the log itself**, and every child, kept or refused, stays in a **lineage** a person can read and undo.",
+      "concepts": [
+        {
+          "title": "A log is not a test",
+          "text": "c3 wrote **“10 passed, 0 failed”** in its directory. The harness ran the smoke test itself and read nothing the child wrote: 1 of 2."
+        },
+        {
+          "title": "Score over children",
+          "text": "A parent is drawn with weight **score / (1 + children)**, as the Darwin Gödel Machine draws one, so a weaker branch still gets turns: c6, at 7 of 10, led to c8 at 10."
+        },
+        {
+          "title": "Only a sandbox hides",
+          "text": "Without one, the task file is **read-only by mode** and watched, and a child could still read it. bwrap, Seatbelt and Docker keep it **out of reach**."
+        }
+      ],
+      "source": "agent/ext/evolve.py",
+      "code": [
+        "agent/ext/evolve.py::Archive.choose",
+        "agent/ext/evolve.py::Evaluator.run",
+        "agent/ext/evolve.py::Search.run"
+      ],
+      "codeSteps": {
+        "Generation 1": [
+          [
+            "weights = [max(kept.score, 0)",
+            2
+          ]
+        ],
+        "Generation 2": [
+          [
+            "policy = Policy(directory, writable=True",
+            "raise Refused(\"a file the grader owns"
+          ]
+        ],
+        "Generation 3": [
+          [
+            "client = self.client.with_observer(",
+            7
+          ]
+        ]
+      },
+      "doc": "docs/phase24-evolve-programs.md",
+      "example": "uv run python -m examples.63_self_edit",
+      "reading": [
+        {
+          "source": "Anthropic",
+          "title": "Anthropic: Claude tunes tools on held-out evals",
+          "note": "Writing effective tools for agents — with agents",
+          "href": "https://www.anthropic.com/engineering/writing-tools-for-agents"
+        },
+        {
+          "source": "Claude Code",
+          "title": "Claude Code: commands cannot edit its settings",
+          "note": "Configure the sandboxed Bash tool",
+          "href": "https://code.claude.com/docs/en/sandboxing#protected-paths"
+        },
+        {
+          "source": "Codex",
+          "title": "Codex: its own config stays read-only",
+          "note": "Permissions",
+          "href": "https://learn.chatgpt.com/docs/permissions#extend-a-profile"
+        }
+      ],
+      "path": "deep-dive",
+      "prerequisites": [
+        "evolve",
+        "budget"
+      ],
+      "project": "Let the assistant improve its own read_amount tool for July’s receipts, and keep a change only when a grader it cannot write says it reads more lines right.",
+      "referenceLabel": "Phase 24 · Evolve programs and tools"
     }
   ],
   "introduction": {

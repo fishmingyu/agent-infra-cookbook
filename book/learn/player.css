@@ -283,6 +283,23 @@
   background: repeating-linear-gradient(135deg, var(--actor-fill) 0 2px, transparent 2px 4px);
   box-shadow: inset 0 0 0 1px var(--actor);
 }
+/* What a request read from its provider's cache, as Prompt Caching plays it: a bracket under the track from its start
+   to the end of the cached run, in the accent, as the still figure draws it. The parts keep their own colours. */
+.player-track.has-cache {
+  margin-bottom: 12px;
+}
+.player-track.has-cache::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: calc(100% + 4px);
+  width: var(--cached);
+  height: 7px;
+  border: 1.5px solid var(--accent);
+  border-top: 0;
+  border-radius: 0 0 3px 3px;
+  transition: width 360ms ease-out;
+}
 
 .player-seen {
   display: flex;
@@ -635,6 +652,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .player-seg,
+  .player-track.has-cache::after,
   .player-progress i {
     transition: none;
   }

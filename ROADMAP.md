@@ -140,6 +140,24 @@ Each phase doc's Boundaries section says what it leaves out.
 - [x] Idle notices with each run's answer, `max_teammates` and `max_running`, approvals from the lead's thread, shutdown after the current run
 - [ ] Teams that survive a restart, interrupting a running teammate, and evaluating a team against one agent with the same budget
 
+## [Phase 22: Always-on agents](docs/phase22-always-on.md)
+
+- [x] `AlwaysOn`: one conversation woken by a schedule, an event put on it or a finished child, one run at a time, events that arrive during a run taken by the next one
+- [x] A parent that need not wait: `check_agent`, `send_agent` and `list_agents` beside `spawn_agent` and `wait_agent`
+- [ ] Wakes that survive a restart, and interrupting a child rather than queueing a message to it
+
+## [Phase 23: Prompts and skills from experience](docs/phase23-prompts-and-skills.md)
+
+- [x] `optimize()`: a system prompt proposed from failed search trials, kept only when the search split rises and the held-out split does not fall, with every candidate in a lineage
+- [x] `draft_skill()` and `admit()`: a skill drafted only from a graded success, admitted after a held-out replay with no regression and an approval
+- [ ] A playbook updated by itemized edits, and memory that records where each fact came from
+
+## [Phase 24: Evolve programs and tools](docs/phase24-evolve-programs.md)
+
+- [x] `Search`, `Archive` and `Evaluator`: diffs to a marked block, graded in stages in a sandbox with the grader out of reach, compared with independent sampling at the same token budget
+- [x] A copy of the agent's own tool evolved the same way; a fake test log or an edit to the grader is refused
+- [ ] Islands and novelty in the archive, and evaluation spread over several processes
+
 ## Frontier harness and swarm work
 
 The [evidence-based gap matrix](docs/frontier-harnesses.md) compares pinned Pi,

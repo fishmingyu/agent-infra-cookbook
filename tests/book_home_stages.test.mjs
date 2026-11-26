@@ -58,7 +58,7 @@ test("the map at a stage shows the parts, lines and tabs up to it, in the places
   // A line to a part not yet drawn is not drawn either: Loop to Tools is the only "execute" before Extensions,
   // which adds Tools to the MCP Client and the MCP Client to its servers.
   const executes = (stage) => (lines(stage).match(/>execute</g) || []).length;
-  assert.deepEqual(stages.map(executes), [1, 1, 3, 3, 3, 3, 3, 3, 3]);
+  assert.deepEqual(stages.map(executes), [1, 1, 3, 3, 3, 3, 3, 3, 3, 3]);
   // The key under the map is the same at every stage, so choosing one never moves it.
   const key = (stage) => renderRuntimeMap(pages, { stage }).match(/class="e-text e-legend"[^>]*><tspan[^>]*>[^<]+</g).join("");
   for (const stage of stages) assert.equal(key(stage), key(null), stage);
@@ -71,8 +71,11 @@ test("the stage control names every stage, presses the one shown, and the line u
   // The axis runs through the stages and ends on the whole runtime, which is shown until a stage is chosen.
   assert.deepEqual(buttons.map(([stage]) => stage), [...stages, ""]);
   assert.deepEqual(buttons.map(([, pressed]) => pressed), [...stages.map(() => "false"), "true"]);
+  // Each name is followed by how many of its lessons the reader has completed: none, on a first visit.
+  const count = (group) => pages.filter((page) => !group || page.group === group.id).length;
   assert.deepEqual(buttons.map(([, , label]) => label),
-    [...curriculum.groups.map((group, i) => `${i + 1}${group.label}`), "All"]);
+    [...curriculum.groups.map((group, i) => `${i + 1}${group.label} 0/${count(group)} completed`),
+      `All 0/${pages.length} completed`]);
   const safety = renderRuntimeMap(pages, { groups: curriculum.groups, stage: "safety" });
   assert.ok(safety.includes('data-stage="safety"\n        aria-pressed="true"') || /data-stage="safety"\s+aria-pressed="true"/.test(safety));
   // The line is the stage's sentence alone: what it adds and changes is marked on the map, and the whole runtime
@@ -81,6 +84,24 @@ test("the stage control names every stage, presses the one shown, and the line u
   assert.ok(stageLine("long-running").startsWith("No new part"));
   assert.equal(stageLine(null), "");
   for (const stage of stages) assert.ok(/^[A-Z].{20,90}\.$/.test(stageLine(stage)) && !stageLine(stage).includes("<"), stage);
+});
+
+test("a completed lesson fills its tab, a stage counts its completed lessons, and the key names a filled tab", () => {
+  // The two parts of Long-Term Memory hang on Memory and share its tab, which fills only when both are done.
+  const tab = (done) => [...renderRuntimeMap(pages, { groups: curriculum.groups, done: new Set(done) })
+    .matchAll(/<a class="e-badge is-done"[^>]*aria-label="Lesson (\d+)/g)].map(([, n]) => n);
+  assert.deepEqual(tab(["tools"]), ["03"]);
+  assert.deepEqual(tab(["memory"]), []);
+  assert.deepEqual(tab(["memory", "revisions"]), ["14"]);
+  const map = renderRuntimeMap(pages, { groups: curriculum.groups, done: new Set(["tools", "memory"]) });
+  assert.match(map, /Basic Agent <span class="map-stage-count">1\/\d+<span class="sr-only"> completed/);
+  assert.match(map, /Context and Memory <span class="map-stage-count">1\/\d+</);
+  assert.match(map, /Legend: [^<]*lesson, completed,/);
+  assert.doesNotMatch(renderRuntimeMap(pages, { groups: curriculum.groups }), /lesson, completed|class="e-badge is-done"/);
+  // A stage whose every lesson is done is counted in green.
+  const basics = pages.filter((page) => page.group === "basics").map((page) => page.id);
+  assert.match(renderRuntimeMap(pages, { groups: curriculum.groups, done: new Set(basics) }),
+    /Basic Agent <span class="map-stage-count is-done">/);
 });
 
 test("the map at every stage keeps text inside its parts and labels clear of one another", () => {

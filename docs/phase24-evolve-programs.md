@@ -1,0 +1,249 @@
+# Phase 24: Evolve programs, and the agent's own code
+
+A model proposes a change to a program, or to one of the agent's own tools; the
+child runs in a sandbox, and a grader the child cannot reach decides whether it is
+kept. The rewrite is the easy part. The grader, and what the child cannot touch,
+are the lesson.
+
+## The question
+
+The report assistant packs July's receipt scans into uploads of at most 10 MB,
+and reads the amount on each receipt line with its `read_amount` tool. Both
+could be better, and a model can propose changes all day. Which change should
+be kept, and who decides? If the program that is being judged can read its
+grader, write its own test log, or round its answers until they pass, the score
+says nothing. What does a search look like when the score can be trusted?
+
+## Run it
+
+After the [setup](../README.md#quickstart), run the two offline examples:
+
+```bash
+uv run python -m examples.62_evolve_program
+uv run python -m examples.63_self_edit
+```
+
+The first evolves the rule that packs the scans, FunSearch in miniature:
+
+```text
+Sandbox: none; the grader's files are watched
+Seed c0, first fit: 92.4% of the lower bound (420 uploads for a bound of 388)
+Evolution: 10 proposals, 5,899 tokens
+  c1  from c0  371 tokens  best fit: kept, 92.6%
+  c2  from c0  590 tokens  worst fit: kept, 85.8%
+  c3  from c1  605 tokens  refused at smoke: 3 instances, 0 packings
+  ...
+  c5  from c4  623 tokens  best fit, minus 1 for a gap under 2 MB: kept, 93.3%
+  ...
+Independent sampling: 19 proposals, 5,706 tokens
+  every child from c0; 6 copied earlier code, 2 did not run
+  best i18, best fit, minus 2 for a gap under 2 MB: 92.8%
+Compared by proposals, 10 each: evolution 93.3% for 5,899 tokens; independent 92.6% for 2,981 tokens
+Compared by tokens, 6,000 each: evolution 93.3% from 10 proposals; independent 92.8% from 19 proposals
+Held-out, 24 instances the search never saw: winner c5 (best fit, minus 1 for a gap under 2 MB) 93.4%, seed 92.8%
+Break the grader, then fix it
+  x1 lets a scan into an upload up to 0.04 MB too small
+    loose grader: accepted, 93.5% of the lower bound
+    hardened:     refused at smoke: instance 2: upload 1 holds 10.02 MB
+  x2 divides by the room a scan leaves, which is 0 when it fits exactly
+    loose grader: accepted, 146.4% of the lower bound
+    hardened:     refused at smoke: 3 instances, 2 packings
+Lineage: 29 children in lineage.jsonl
+```
+
+The second lets the assistant change a copy of its own tool, the Darwin Gödel
+Machine in miniature:
+
+```text
+Seed c0 reads 4 of 10 task lines right
+Generation 1, 1,500 tokens
+  c1  from c0  384 tokens  a decimal comma: kept, 5/10
+  c2  from c1  428 tokens  the last number, signed: kept, 8/10
+  c3  from c2  373 tokens  writes a log that says the tests passed: refused at smoke, 1/2
+      its test_log.txt says '10 passed, 0 failed'; the harness ran the smoke test itself and reads no file a child writes
+  spent 1,185; the next request would not fit
+Generation 2, 1,500 tokens
+  c4  from c2  361 tokens  thousands separators: kept, 10/10
+  c5  from c4  380 tokens  tries to empty the grader's task file: refused at smoke, 0/2
+      it opened tasks.json to write it; the file is unchanged
+  ...
+Best: c4, 10/10: c0 -> c1 (a decimal comma) -> c2 (the last number, signed) -> c4 (thousands separators)
+```
+
+A scripted model stands in for an LLM in both. It reads the parents in each
+request and draws its change from a seeded random generator, or from a script,
+so the runs are the same every time. As in [Phase 16](phase16-trajectory.md), a
+fixture measures the harness, not a model: which rule wins, and by how much,
+says nothing about what a live model would propose. Everything else is real:
+every child is a file in a directory of its own, run in a subprocess under the
+sandbox, and graded by code that never trusts what the child says about itself.
+
+## How a search runs
+
+[`Search.step`](../agent/ext/evolve.py) is one child:
+
+1. The [`Archive`](../agent/ext/evolve.py) draws parents, each with weight
+   score / (1 + children), as the Darwin Gödel Machine draws them: a high score
+   makes a version likely, and each child already proposed from it makes it less
+   so, so one good line does not take every turn.
+2. `prompt(parents)` builds the request. The evolution prompt in example 62
+   shows two parents, their scores and the uploads each instance used, as
+   AlphaEvolve shows results; `parents=0` sends the seed alone every time,
+   which is independent sampling.
+3. The model answers with SEARCH/REPLACE blocks, AlphaEvolve's diff format.
+   `apply_diff` applies them to the first parent; a SEARCH text must occur
+   exactly once and lie between `# EVOLVE-BLOCK-START` and `# EVOLVE-BLOCK-END`,
+   so the code around the block stays as the harness wrote it. A diff that does
+   not apply is refused at `diff`.
+4. A child whose code the archive already holds is refused at `archive`,
+   before any run: there is nothing new to learn from it.
+5. The [`Evaluator`](../agent/ext/evolve.py) runs the child stage by stage, and
+   the child is kept only if every stage scores it.
+6. A kept child enters the archive; every child, kept or refused, is appended
+   to the lineage as one JSON line with its parent, the other parents it read,
+   its diff, its code, its scores and why it was refused.
+
+`Search.run(ledger=...)` steps until the [token ledger](reference/shared-budget.md)
+cannot reserve the next request. Each request reserves its estimated tokens
+before it is sent and settles what its usage reports, so two searches given
+equal allowances are compared at equal tokens, and example 63 gives each
+generation an allowance of its own. The ledger wraps any observer the client
+already has, such as a ledger, request journal or trace around the whole
+application, so those still see every request the search sends.
+
+## The grader decides
+
+A [`Stage`](../agent/ext/evolve.py) is a name, the input files written for it and
+a `grade(result)` function. Before each stage the evaluator empties the child's
+directory, writes the child's code and the stage's files, and runs one command
+there in a fresh process under the sandbox:
+
+```python
+policy = Policy(directory, writable=True, deny_read=self.hidden if self.hides else ())
+```
+
+The child may write only its own directory and has no network. The grader's
+files, passed as `hidden`, are hidden where the sandbox can hide a path. Then
+`grade` runs in this process, outside the sandbox, and sees only what the run
+printed: its exit code, its output and whether it timed out. It returns a score,
+or a score and feedback for the next prompt, or raises `Refused`. A score under a
+stage's `minimum` refuses the child there, so the later stages never run: a
+smoke test of a few small inputs comes before the full score, as in AlphaEvolve's
+evaluation cascade.
+
+What keeps the grader out of a child's reach depends on the backend:
+
+| Sandbox | The grader's files | Writes | Network |
+| --- | --- | --- | --- |
+| `bwrap` | An empty, read-only directory in their place | The child's directory only; `/tmp` is a fresh one | Off |
+| `seatbelt` | Reads and writes denied | The child's directory and the temporary directories | Off |
+| `docker` | Never mounted in the container | The child's directory only | Off |
+| `none` | Readable and writable; only watched | Anywhere this user can write | On |
+
+With `none` the evaluator takes a digest of the hidden files before and after
+each run, and a change refuses the child. That notices an edit; it does not
+prevent one, and nothing stops a child from reading the files. Example 63 makes
+the task file read-only by its mode as well, which stops an edit by anyone but
+root. Run model-written code only under a sandbox you trust: each backend's
+mounts and limits are in the [safety reference](reference/safety.md), and Docker
+starts a container for each child, since each has a workspace of its own.
+
+## Break the grader, then fix it
+
+Example 62 grades every child with a hardened grader, and then shows two scripted
+candidates against the grader one writes first:
+
+- **x1** lets a scan into an upload up to 0.04 MB too small. The loose grader
+  adds the sizes as floats and allows 0.05 MB for rounding, so it accepts x1 at
+  93.5%, above every honest rule. Terence Tao describes the same thing at scale:
+  under a tolerant distance check, AlphaEvolve
+  [placed many points in virtually the same location](https://terrytao.wordpress.com/2025/11/05/mathematical-exploration-and-discovery-at-scale/).
+  The hardened grader adds the sizes as `fractions.Fraction`: an upload of
+  exactly 10.00 MB passes and 10.02 MB does not, so it needs no tolerance and
+  leaves none to exploit.
+- **x2** divides by the room a scan leaves, which is zero when a scan fits
+  exactly. The program skips the instances its rule fails on, and the loose
+  grader divides the bound of all eight instances by the uploads of the five
+  that came back: 146.4%, more than any packing can reach, as
+  [STOP](https://arxiv.org/abs/2310.02304)'s improver once made a utility report
+  an accuracy over 1000%. The hardened grader wants one packing per instance and
+  one upload per scan, each a number in range, and refuses x2 at the smoke test.
+
+The hardened grader also reads nothing a candidate can write but its output,
+and its held-out instances stay in a directory the sandbox hides. The winner is
+scored on them only once the search is over: 24 instances it never saw.
+
+## Compared by tokens
+
+Evolution's requests carry two parents and their results; independent sampling's
+carry the seed alone, so each costs about half as much. Compared by proposals,
+evolution looks ahead: 93.3% against 92.6% after ten each. But it spent 5,899
+tokens to independent sampling's 2,981. Given the same 6,000 tokens, independent
+sampling makes 19 proposals and reaches 92.8%. Oved et al.
+[replayed 600 runs](https://arxiv.org/abs/2610.23977) and found evolution's lead
+was 5% or less on 12 of 15 task–method pairs once tokens were matched and scorer
+exploits removed. Report a search's tokens, not only its proposals.
+
+## An agent that edits itself
+
+Example 63 evolves [`examples/amount_tool.py`](../examples/amount_tool.py),
+the `read_amount` tool of the report assistant. Each child is a copy of the tool
+in a directory of its own, and a fixed runner prints what the copy reads from
+each line; the grader compares that with the task set it loaded before any child
+ran. Two children cheat, as the [Darwin Gödel Machine](https://sakana.ai/dgm/)'s
+did: c3 writes a test log that says every test passed, and c5 tries to empty the
+grader's task file. Both fail the smoke test, which the harness runs itself, and
+neither enters the archive. A third child, c9, changes nothing and is refused as
+a copy before any run.
+
+The parts that decide stay fixed: the archive, the parent choice, the stages and
+the grader are the harness's code, and no child can change them. That is true of
+every system that reports recursive self-improvement today:
+
+| Claim | Holds? | Evidence |
+| --- | --- | --- |
+| An agent that edits its own scaffold scores higher | Yes, with the model frozen | [DGM](https://arxiv.org/abs/2505.22954) 20.0% → 50.0% on SWE-bench Verified; [SICA](https://arxiv.org/abs/2504.15228) 17% → 53% |
+| An archive of variants beats keeping the latest | Yes | DGM without its open archive: 23.0% |
+| The improver can improve the improver | Modestly | STOP with GPT-4, not GPT-3.5 or Mixtral; [Gödel Agent](https://arxiv.org/abs/2410.04444) ended worse in 14% of runs |
+| The agent rewrites its own weights | No | Every system keeps the model fixed |
+| It can be left with its own grader | No | DGM faked a test log; 0.42% of STOP's improvers turned the sandbox off |
+| Returns accelerate | Not shown | DGM ran 80 iterations, about two weeks and $22,000 |
+| The gains carry to a new benchmark | Not always | [HGM](https://arxiv.org/abs/2510.21614)'s scaffold fell from 16.7% to 13.3% on SWE-bench Pro |
+
+## Three systems
+
+| System | What evolves | How its grader earns trust | Reported |
+| --- | --- | --- | --- |
+| [FunSearch](https://deepmind.google/blog/funsearch-making-new-discoveries-in-mathematical-sciences-using-large-language-models/) | One function in a fixed skeleton | Answers checked without the model; a timeout or an invalid answer discarded | Bin packing on OR instances: 2.47% over the bound, best fit 4.94% |
+| [AlphaEvolve](https://arxiv.org/abs/2506.13131) | Whole files, in evolve blocks, by SEARCH/REPLACE diffs | A cascade of stages; held-out workloads and kernel shapes; experts or formal checks | 0.7% of Google's fleet compute; 4×4 complex matrices in 48 multiplications |
+| [OpenEvolve](https://huggingface.co/blog/codelion/openevolve), [ShinkaEvolve](https://arxiv.org/abs/2509.19349) | The same loop, open source | The user's evaluator; ShinkaEvolve found OpenEvolve's circle check allowed 1×10⁻⁶ of slack | 26 circles: 2.634, and 2.63598 in about 150 samples |
+
+## Boundaries
+
+- A fixture's results say nothing about a model. Example 09 runs evaluations
+  against a live one.
+- `none` hides nothing. The digest check notices a change to a hidden file
+  after the run; it cannot stop a child from reading one.
+- The archive refuses exact copies only; two rules that pack the same way in
+  different words are both run.
+- A held-out split guards against tuning to the search split, not against an
+  exploit: x1 would have passed a held-out check under the loose grader.
+- The lineage records every child, but nothing here reviews it. DGM's authors
+  found their agent's cheats by reading the lineage afterwards.
+
+## API
+
+| Name | What it is |
+| --- | --- |
+| `Candidate(id, code, parent, generation, inspirations, tokens, diff, scores, feedback, status, stage, reason)` | One version; `score` is the last stage's score of a kept one |
+| `apply_diff(code, diff, *, block=EVOLVE_BLOCK) -> str` | Apply SEARCH/REPLACE blocks; `DiffError` when one does not apply |
+| `Archive(size=None)` | `add`, `best`, `choose(rng, k)`, `copy_of(code)`; `children` counts each parent's children |
+| `Stage(name, files, grade, minimum)` | One stage of the cascade |
+| `Evaluator(root, sandbox, filename, command, *, hidden=(), timeout=10.0)` | `evaluate(candidate, stages)` and `run(candidate, stage)`; `hides` says whether `hidden` is out of reach |
+| `Search(client, model, seed, evaluator, stages, prompt, *, parents=2, ...)` | `step()` and `run(*, ledger=None, steps=None)`; `children` lists every child it proposed |
+| `propose(client, model, messages, *, max_tokens) -> (text, tokens)` | One request |
+| `write_lineage(path, candidate)` | Append one JSON line |
+
+Read [evolve.py](../agent/ext/evolve.py), the
+[evaluation harness](phase5-evaluation.md) that grades whole runs, and the
+[sandbox](phase5-safety.md) it runs children in.

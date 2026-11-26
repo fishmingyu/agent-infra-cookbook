@@ -53,17 +53,40 @@ function schedule(id, spec, cell) {
       <div class="diagram-time-guides" aria-hidden="true">
         <span class="diagram-time-cursor"></span>
       </div>
-      ${id === "subagents" ? `
+      ${id === "retries" ? spec.rows.map((_, index) => lane(index)).join("") : id === "subagents" ? `
         ${lane(0)}
         <div class="schedule-group">
           ${name("Two Children", "multi")}
           ${lane(1)}${lane(2)}${lane(3)}
         </div>
-        <div class="schedule-difference" aria-hidden="true"><span>2 units saved</span></div>` : id === "swarm" ? `
+        <div class="schedule-difference" aria-hidden="true"><span>2 units saved</span></div>
+        <div class="schedule-group">
+          ${name("Without Waiting", "multi")}
+          ${lane(4)}${lane(5)}
+        </div>` : id === "swarm" ? `
         ${lane(0)}
         <div class="schedule-group">
           ${name("Clerks", "multi")}
           ${spec.rows.slice(1).map((_, index) => lane(index + 1)).join("")}
+        </div>` : id === "evolve" ? `
+        ${lane(0)}
+        <div class="schedule-group">
+          ${name("Sandbox", "sandbox")}
+          ${lane(1)}${lane(2)}
+        </div>
+        <div class="schedule-group">
+          ${name("Harness")}
+          ${lane(3)}${lane(4)}
+        </div>` : id === "steering" ? `
+        ${lane(0)}${lane(1)}
+        <div class="schedule-group">
+          ${name("You", "interface")}
+          ${lane(2)}${lane(3)}
+        </div>` : id === "always-on" ? `
+        ${lane(0)}${lane(1)}
+        <div class="schedule-group">
+          ${name("Wakes", "interface")}
+          ${lane(2)}${lane(3)}
         </div>` : `
         ${lane(0)}
         <div class="schedule-group">
@@ -152,11 +175,27 @@ function teamScene(_id, spec, _cell, item) {
   </div>`;
 }
 
+// An Agent That Edits Itself: the archive as a tree that grows, a version per node, each a step right of its parent.
+// A version stands where it will stand from the start, unseen until its frame, so nothing moves as the tree grows.
+function versionTree(_id, spec, _cell, item) {
+  const node = def => {
+    const [, state] = item(def.id);
+    return `<div class="tree-version" ${revealed(def, state)} style="grid-column:${def.depth + 1};grid-row:${def.row}">
+      <span class="tree-id">${escape(def.title)}</span>${changing(def.detail, state.status)}</div>`;
+  };
+  const depth = Math.max(...spec.cells.map(c => c.depth)) + 1;
+  return `${name("Tools · read_amount", "tools")}<div class="diagram-tree" style="--depths:${depth}">${
+    spec.cells.map(c => node(c)).join("")}</div>`;
+}
+
 const scenes = {
+  retries: schedule,
   subagents: schedule,
   swarm: schedule,
   async: schedule,
   teams: teamScene,
+  steering: schedule,
+  "always-on": schedule,
   planning: (_id, _spec, cell) => `<div class="diagram-plan">
     <div class="plan-inputs">
       ${name("Quarter Coverage", "loop")}
@@ -165,6 +204,8 @@ const scenes = {
     ${cell("compare", { variant: "plan-comparison" })}
   </div>`,
   program: programScene,
+  evolve: schedule,
+  "self-edit": versionTree,
 };
 
 export function lessonDiagramScene(id, spec, state, stage) {

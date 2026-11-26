@@ -6,13 +6,14 @@ const escape = (value) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
 
-// Lesson text marks its few key phrases as **phrase** and a link to another lesson as [text](#/lesson/id/0);
-// everything else is escaped.
-const LESSON_LINK = /\[([^\]]+)\]\((#\/[^)\s]+)\)/g;
+// Lesson text marks its few key phrases as **phrase**, a link to another lesson as [text](#/lesson/id/0) and a
+// source on the web as [text](https://...); everything else is escaped.
+const LESSON_LINK = /\[([^\]]+)\]\(((#\/|https:\/\/)[^)\s]+)\)/g;
 export const emphasis = (value) =>
   escape(value)
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(LESSON_LINK, '<a href="$2">$1</a>');
+    .replace(LESSON_LINK, (_, text, href, kind) =>
+      kind === "#/" ? `<a href="${href}">${text}</a>` : `<a href="${href}" rel="noopener">${text}</a>`);
 export const plain = (value) =>
   String(value ?? "")
     .replace(/\*\*/g, "")

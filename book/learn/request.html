@@ -28,20 +28,20 @@
       <fieldset class="rq-input"><legend class="rq-input-heading"><span>Input</span>
           <span class="rq-label-with-help"><label for="message">User message</label><span class="rq-hint">
           <button type="button" class="rq-help-trigger" aria-label="Explain user message" aria-describedby="message-help">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor"/><path d="M8 7v4m0-7v1" stroke="currentColor" stroke-width="1.3"/></svg></button>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>
           <span id="message-help" class="rq-tooltip" role="tooltip">The task or question sent as the user message. The scripted model has a reply for each one. Each send starts fresh, without earlier replies.</span></span></span></legend>
-        <select id="message" aria-describedby="message-help" required></select>
+        <span class="rq-select"><select id="message" aria-describedby="message-help" required></select></span>
       </fieldset>
       <fieldset class="rq-options"><legend>Request options</legend>
         <div class="rq-option"><div class="rq-toggle-row"><span class="rq-label-with-help"><label for="stream">Stream response <code>stream</code></label><span class="rq-hint">
           <button type="button" class="rq-help-trigger" aria-label="Explain streaming" aria-describedby="stream-help">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor"/><path d="M8 7v4m0-7v1" stroke="currentColor" stroke-width="1.3"/></svg></button>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>
           <span id="stream-help" class="rq-tooltip" role="tooltip">On: show reply text as it arrives. Off: wait for the full response, then display it at once.</span></span></span>
           <input id="stream" type="checkbox" role="switch" aria-describedby="stream-help" checked></div></div>
         <div class="rq-option"><div class="rq-toggle-row rq-limit-row">
           <span class="rq-label-with-help"><label for="limit-on" title="max_tokens">Output limit <code>max_tokens</code></label><span class="rq-hint">
           <button type="button" class="rq-help-trigger" aria-label="Explain output limit" aria-describedby="limit-help">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor"/><path d="M8 7v4m0-7v1" stroke="currentColor" stroke-width="1.3"/></svg></button>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>
           <span id="limit-help" class="rq-tooltip" role="tooltip">Cap generated tokens, not words. A low cap can cut the reply short; off lets the provider choose its default.</span></span></span>
           <div id="limit-fields" class="rq-inline rq-limit-value"><label for="limit" class="sr-only">Output limit in tokens</label>
             <input id="limit" aria-describedby="limit-help" type="number" min="1" max="32768" step="1"><span>tokens</span></div>
@@ -49,12 +49,12 @@
           </div>
           <div class="rq-option"><div class="rq-toggle-row"><span class="rq-label-with-help"><label for="json">JSON object mode</label><span class="rq-hint">
           <button type="button" class="rq-help-trigger" aria-label="Explain JSON mode" aria-describedby="json-help">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor"/><path d="M8 7v4m0-7v1" stroke="currentColor" stroke-width="1.3"/></svg></button>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>
           <span id="json-help" class="rq-tooltip" role="tooltip">Requires the word JSON in the user message, e.g. “Return a JSON object.” This does not enforce a schema.</span></span></span><input id="json" type="checkbox" role="switch" aria-describedby="json-help"></div><p id="json-warning" class="rq-error" role="alert" hidden></p>
             </div>
         <div class="rq-option"><div class="rq-toggle-row"><span class="rq-label-with-help"><label for="temperature-on">Temperature</label><span class="rq-hint">
           <button type="button" class="rq-help-trigger" aria-label="Explain temperature" aria-describedby="temperature-help">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor"/><path d="M8 7v4m0-7v1" stroke="currentColor" stroke-width="1.3"/></svg></button>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>
           <span id="temperature-help" class="rq-tooltip" role="tooltip">Lower values favor likely next tokens; higher values allow more variation. Off uses the model’s default. The scripted replies do not change with it.</span></span></span>
           <input id="temperature-on" type="checkbox" role="switch" aria-describedby="temperature-help"></div>
 
@@ -62,19 +62,19 @@
         <details class="rq-advanced"><summary>More options <span>top_p, tools, stop</span></summary>
           <div class="rq-option"><div class="rq-toggle-row"><span class="rq-label-with-help"><label for="top-p-on">Nucleus sampling <code>top_p</code></label><span class="rq-hint">
           <button type="button" class="rq-help-trigger" aria-label="Explain top p" aria-describedby="top-p-help">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor"/><path d="M8 7v4m0-7v1" stroke="currentColor" stroke-width="1.3"/></svg></button>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>
           <span id="top-p-help" class="rq-tooltip" role="tooltip">Sample from tokens whose combined probability reaches p. Lower values narrow the choices; 1 keeps them all. The scripted replies do not change with it.</span></span></span><input id="top-p-on" type="checkbox" role="switch" aria-describedby="top-p-help"></div>
 
             <div id="top-p-fields" class="rq-inline" hidden><label for="top-p">Value</label><input id="top-p" aria-describedby="top-p-help" type="number" min="0" max="1" step="0.05"></div></div>
           <div class="rq-option"><div class="rq-toggle-row"><span class="rq-label-with-help"><label for="tools-on">Tool definitions</label><span class="rq-hint">
           <button type="button" class="rq-help-trigger" aria-label="Explain tool definitions" aria-describedby="tools-help">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor"/><path d="M8 7v4m0-7v1" stroke="currentColor" stroke-width="1.3"/></svg></button>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>
           <span id="tools-help" class="rq-tooltip" role="tooltip">Describe functions the model may ask to call, including their arguments. This page displays calls without running them.</span></span></span><input id="tools-on" type="checkbox" role="switch" aria-describedby="tools-help"></div>
 
             <div id="tools-fields" hidden><label for="tools" class="sr-only">Tool definitions JSON</label><textarea id="tools" rows="8" aria-describedby="tools-help" spellcheck="false" class="rq-code-input" readonly></textarea></div></div>
           <div class="rq-option"><div class="rq-toggle-row"><span class="rq-label-with-help"><label for="stop-on">Stop sequences</label><span class="rq-hint">
           <button type="button" class="rq-help-trigger" aria-label="Explain stop sequences" aria-describedby="stop-help">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor"/><path d="M8 7v4m0-7v1" stroke="currentColor" stroke-width="1.3"/></svg></button>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>
           <span id="stop-help" class="rq-tooltip" role="tooltip">Stop generation when one of these text sequences appears. The matching sequence is excluded from the reply.</span></span></span><input id="stop-on" type="checkbox" role="switch" aria-describedby="stop-help"></div>
 
             <div id="stop-fields" hidden><label for="stop" class="sr-only">Stop sequences, one per line</label><textarea id="stop" rows="2" aria-describedby="stop-help"></textarea><p class="rq-help">One sequence per line, up to four.</p></div></div>

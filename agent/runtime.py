@@ -99,7 +99,8 @@ class Agent:
         session may not outlive them, compact as without it.
 
         With `summarize_with_prefix`, an automatic summary resends the run's last
-        request with the instruction after it, so that a provider that caches
+        request up to the first message the summary keeps, with what was stored
+        since and the instruction after it, so that a provider that caches
         prompt prefixes reads most of it from its cache; it falls back to a
         transcript when that does not fit or the reply is no summary. Without a
         prefix cache, it sends more than a transcript. With both options, the

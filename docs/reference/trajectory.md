@@ -53,6 +53,14 @@ For durable parent/child/retry relationships, compose [TraceJournal and TraceHoo
 The existing `Trace()` remains the request-preparation fingerprint hook; a matching
 fingerprint neither identifies a distributed trace nor measures provider cache hits.
 
+## Prompt optimization
+
+[optimize.py](../../agent/ext/optimize.py) runs `run_eval` with the same `prepare`, `observe` and `grade` to score
+a system prompt on a search split and a held-out split. `optimize(agent, search, held_out, lineage=...)` asks the
+model for a new prompt from the failed search trials only, keeps it only if every task is scored, the search pass
+rate rises and the held-out pass rate does not fall, and appends every candidate to a JSONL lineage that
+`read_lineage(path)` reads back as `Candidate` records. See [Phase 23](../phase23-prompts-and-skills.md).
+
 ## Failure and lifetime
 
 No provider cache control, cache-hit inference, exact tokenizer, hard spending ceiling or automatic environment reset is implied.

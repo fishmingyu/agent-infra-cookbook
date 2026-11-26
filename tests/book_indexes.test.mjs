@@ -1,0 +1,187 @@
+// Search Indexes shows what examples/58_search_index.py prints: how BM25, vectors and their fusion score one chunk,
+// where each of four indexes ranks the answers to five July questions, and what a chunk's context adds. The figure's
+// and the film's numbers are checked here against the example run for real, and against the formulas of
+// agent/ext/indexes.py: reciprocal rank fusion adds 1 / (60 + rank), and a vector's score is its cosine.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { CONTEXT, HANDBOOK, HITS, QUESTIONS, answerRank, parseHit } from "../book/learn/film-indexes.mjs";
+import { events } from "../book/learn/films.mjs";
+import { leadSections } from "../book/learn/lead-ins.mjs";
+import { lessonResourcesMarkup } from "../book/learn/lesson-resources.mjs";
+import { plain } from "../book/learn/text.mjs";
+
+const root = new URL("../", import.meta.url);
+const read = (path) => readFileSync(new URL(path, root), "utf8");
+const course = JSON.parse(read("book/learn/curriculum.json"));
+const lesson = course.lessons.find((item) => item.id === "indexes");
+const resource = (title) => lesson.resources.find((block) => block.title === title);
+const part = (block, label) => block.parts.find((item) => item.label.startsWith(label)).lines.map(plain);
+const INDEXES = ["bm25", "vectors", "hybrid", "contextual"];
+const ORDINAL = { 1: "1st", 2: "2nd", 3: "3rd" };
+const ARTICLE = "https://www.anthropic.com/news/contextual-retrieval";
+
+// The examples run offline with the standard library; python3 is skipped only where it is missing.
+function python(args) {
+  try {
+    return execFileSync(process.env.PYTHON ?? "python3", args, { cwd: root, encoding: "utf8", timeout: 30000 });
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+// The example's output, read back: the handbook's size, the context it shows, and for each question its answer,
+// the toy vectors and each index's hits; then where each index ranks each answer.
+function run() {
+  const out = python(["-m", "examples.58_search_index"]);
+  if (out === null) return null;
+  const lines = out.split("\n");
+  const [, chunks, words] = lines[0].match(/^handbook\.md: (\d+) chunks, (\d+) words$/);
+  const [, requests, withContexts] = lines[1].match(/^contexts: (\d+) requests, .*; (\d+) words with them$/);
+  const [, id, text] = lines[2].match(/^ {2}(\S+) {2}(.+)$/);
+  const context = lines[3].replace(/^ {2}context: /, "");
+  const questions = [];
+  for (let at = 5; lines[at]?.endsWith("?"); at += 8) {
+    const hits = Object.fromEntries(lines.slice(at + 3, at + 7).map((line) => {
+      const [, name, rest] = line.match(/^ {2}(\S+) +(.*)$/);
+      return [name, rest.split(/ {2}(?=handbook)/)];
+    }));
+    const [, answer, answerText] = lines[at + 1].match(/^ {2}answer: (\S+) {2}(.+)$/);
+    const [, asked, chunk] = lines[at + 2].match(/^ {2}vectors: question (.+); answer (.+)$/);
+    questions.push({ question: lines[at], answer, answerText, vectors: { asked, chunk }, hits });
+  }
+  const table = lines.slice(lines.indexOf("where each index ranks the answer") + 2);
+  const ranks = table.slice(0, questions.length).map((line) => line.trim().split(/\s+/).slice(-4));
+  const found = table[questions.length].trim().split(/\s+/).slice(-4);
+  return { chunks: +chunks, words: +words, requests: +requests, withContexts: +withContexts, id, text, context,
+    questions, ranks, found };
+}
+const printed = run();
+
+test("the film and the page hold what the example prints", { skip: printed === null && "python3 is missing" }, () => {
+  assert.deepEqual([HANDBOOK.chunks, HANDBOOK.words, HANDBOOK.withContexts],
+    [printed.chunks, printed.words, printed.withContexts]);
+  assert.equal(printed.requests, printed.chunks, "one request writes each chunk's context");
+  assert.deepEqual(CONTEXT, { id: printed.id, text: printed.text, context: printed.context });
+  assert.deepEqual(QUESTIONS.map(([question, answer, text]) => [question, answer, text]),
+    printed.questions.map(({ question, answer, answerText }) => [question, answer, answerText]));
+  for (const index of INDEXES) assert.deepEqual(HITS[index], printed.questions.map(({ hits }) => hits[index]), index);
+  // The table on the page is the table the example prints, and so is the count under it.
+  const table = resource("Where each index ranks the answer");
+  assert.deepEqual(table.columns.slice(1), ["BM25", "Vectors", "Hybrid", "Contextual hybrid"]);
+  assert.deepEqual(table.rows.map(([question]) => question), QUESTIONS.map(([question]) => question));
+  assert.deepEqual(table.rows.map((row) => row.slice(1).map(plain)),
+    printed.ranks.map((row) => row.map((rank) => ORDINAL[rank] ?? "not found")));
+  assert.deepEqual(table.footer.slice(1), printed.found.map((count) => count.replace("/", " of ")));
+  // The scores of the first section are the example's for the cab question and the taxi chunk.
+  const [cab] = printed.questions;
+  const scores = resource("Three scores for one chunk");
+  assert.deepEqual(part(scores, "A question"), [cab.question, cab.answerText]);
+  const bm25 = parseHit(cab.hits.bm25[answerRank("bm25", 0) - 1]);
+  const ranked = ORDINAL[answerRank("bm25", 0)];
+  assert.match(part(scores, "BM25").join(" "), new RegExp(`Score ${bm25.score}, ranked ${ranked}`));
+  assert.deepEqual(part(scores, "Vectors").slice(0, 2),
+    [`Question: ${cab.vectors.asked}`, `Chunk: ${cab.vectors.chunk}`]);
+  // The second section's context is the one the example's model wrote, in front of the chunk's own text.
+  const [, with_] = resource("One chunk, without and with its context").parts;
+  assert.deepEqual(with_.lines.slice(0, 2).map(plain), [printed.context, printed.text]);
+  assert.match(printed.questions[2].hits.contextual[0], /^handbook\.md:17 \S+ \(bm25 1, vectors 1\)$/);
+  // The document and the questions above them are the example's, with each answer marked where it stands.
+  const [opening] = leadSections("indexes");
+  const source = read("examples/58_search_index.py");
+  const handbook = source.match(/HANDBOOK = """([\s\S]*?)"""/)[1].split("\n").filter(Boolean);
+  const file = opening.figure.match(/<div class="sf-doc">[\s\S]*?<\/div>/)[0];
+  const drawn = [...file.matchAll(/<span( class="is-listed")?>([^<]*)<\/span>/g)];
+  assert.deepEqual(drawn.map(([, , line]) => line.replace("&#39;", "'")), handbook);
+  assert.deepEqual(drawn.filter(([, listed]) => listed).map(([, , line]) => line).sort(),
+    QUESTIONS.map(([, , text]) => text).sort());
+  const asked = opening.figure.slice(opening.figure.indexOf(file) + file.length);
+  assert.deepEqual([...asked.matchAll(/<span>([^<]+)<\/span>/g)].map(([, text]) => text),
+    QUESTIONS.map(([question]) => question));
+});
+
+test("a score is what the runtime's formulas give: a cosine, and 1 / (60 + rank) for each ranking", () => {
+  const scores = resource("Three scores for one chunk");
+  // The vectors are named by their concepts; the cosine of the two is the score the page gives.
+  const vector = (line) => Object.fromEntries(line.replace(/^\w+: /, "").split(", ").map((pair) => {
+    const [name, value] = pair.split(" ");
+    return [name, Number(value)];
+  }));
+  const [asked, chunk, result] = part(scores, "Vectors");
+  const [a, b] = [vector(asked), vector(chunk)];
+  const norm = (v) => Math.sqrt(Object.values(v).reduce((sum, x) => sum + x * x, 0));
+  const dot = Object.keys(a).reduce((sum, name) => sum + a[name] * (b[name] ?? 0), 0);
+  assert.equal(result, `Cosine ${(dot / norm(a) / norm(b)).toFixed(2)}, ranked 1st`);
+  assert.equal(parseHit(HITS.vectors[0][0]).score, (dot / norm(a) / norm(b)).toFixed(2));
+  // The fused score adds one term for each ranking the chunk is in, at the ranks BM25 and the vectors gave it.
+  const [fromBm25, fromVectors, sum] = part(scores, "Hybrid");
+  const [, bm25Rank, vectorRank] = HITS.hybrid[0][0].match(/\(bm25 (\d), vectors (\d)\)$/).map(Number);
+  assert.equal(bm25Rank, answerRank("bm25", 0));
+  assert.equal(vectorRank, answerRank("vectors", 0));
+  assert.deepEqual([fromBm25, fromVectors], [`BM25's ${ORDINAL[bm25Rank]}: 1/${60 + bm25Rank}`,
+    `The vectors' ${ORDINAL[vectorRank]}: 1/${60 + vectorRank}`]);
+  const fused = (1 / (60 + bm25Rank) + 1 / (60 + vectorRank)).toFixed(4);
+  assert.equal(sum, `Sum ${fused}, ranked 1st`);
+  assert.equal(parseHit(HITS.hybrid[0][0]).score, fused);
+  // Every fused hit the film holds adds up the same way.
+  for (const index of ["hybrid", "contextual"])
+    for (const hits of HITS[index])
+      for (const hit of hits) {
+        const terms = [...hit.matchAll(/(?:bm25|vectors) (\d)/g)].map(([, rank]) => 1 / (60 + Number(rank)));
+        assert.equal(parseHit(hit).score, terms.reduce((total, term) => total + term, 0).toFixed(4), hit);
+      }
+});
+
+test("the film plays each index's run: what it finds first, and how many answers it finds", () => {
+  for (const index of INDEXES) {
+    const { events: run } = events("indexes", { index });
+    const searches = run.filter((event) => event.kind === "call");
+    assert.equal(searches.length, 5, index);
+    searches.forEach((event, number) => {
+      const top = parseHit(HITS[index][number][0]);
+      assert.ok(event.label.startsWith(`${top.id} first, ${top.score}\n`), event.label);
+      const rank = answerRank(index, number);
+      const where = rank === 1 ? "the answer" : rank ? `the answer ${ORDINAL[rank]}` : "the answer missing";
+      assert.ok(event.label.endsWith(`\n${where}`), event.label);
+    });
+    // The count and the bar of answers found first agree with the table on the page.
+    const found = HITS[index].filter((_, number) => answerRank(index, number) === 1).length;
+    const table = resource("Where each index ranks the answer");
+    assert.equal(table.footer[INDEXES.indexOf(index) + 1], `${found} of 5`);
+    assert.equal(run.at(-1).counter.value, `${found} of 5 found`);
+    assert.deepEqual(run.at(-1).bars.found.map((segment) => segment.actor === "tool"),
+      HITS[index].map((_, number) => answerRank(index, number) === 1));
+    // Only the contextual index asks the model, once a chunk, before any question, and reads the contexts in front
+    // of the chunks: the bar of what the index reads grows by them, and the chunks' own words stay as they were.
+    const contexts = run.filter((event) => event.actor === "model");
+    const question = run.findIndex((event) => event.actor === "you");
+    const index_ = run.at(-1).bars.index;
+    if (index === "contextual") {
+      assert.ok(contexts.length && run.indexOf(contexts.at(-1)) < question);
+      assert.deepEqual(index_.map((segment) => [segment.label, segment.size]),
+        [["contexts", HANDBOOK.withContexts - HANDBOOK.words], ["chunks", HANDBOOK.words]]);
+    } else {
+      assert.equal(contexts.length, 0);
+      assert.deepEqual(index_.map((segment) => [segment.label, segment.size]), [["chunks", HANDBOOK.words]]);
+    }
+  }
+  // The deadline chunk is found first by the contextual index alone.
+  assert.deepEqual(INDEXES.map((index) => answerRank(index, 2)), [0, 0, 0, 1]);
+});
+
+test("Anthropic's numbers are marked as Anthropic's and linked, and the reductions follow from the rates", () => {
+  const table = resource("What Anthropic measured");
+  const rates = table.rows.map(([, rate]) => parseFloat(rate));
+  assert.deepEqual(rates, [5.7, 3.7, 2.9, 1.9]);
+  assert.deepEqual(table.rows.slice(1).map(([, , fewer]) => fewer),
+    rates.slice(1).map((rate) => `${Math.round((1 - rate / rates[0]) * 100)}%`));
+  assert.ok(table.title.includes("Anthropic") && table.footer[1].startsWith("Anthropic, "));
+  const link = `<a href="${ARTICLE}" rel="noopener">Introducing Contextual Retrieval</a>`;
+  assert.ok(lessonResourcesMarkup(lesson).includes(link));
+  assert.ok(lesson.reading.some((item) => item.href === ARTICLE && item.source === "Anthropic"));
+  // The notes say what the page's tables leave out: the one-time cost, and when to send everything instead.
+  const notes = lesson.concepts.map((concept) => plain(concept.text)).join(" ");
+  assert.ok(notes.includes("$1.02 per million document tokens") && notes.includes("200,000 tokens"));
+});

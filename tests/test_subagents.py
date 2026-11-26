@@ -567,3 +567,169 @@ def test_cancelling_a_child_interrupts_its_request_hook():
     subagents.spawn("general", "Go.")
     assert started.wait(5)
     assert subagents.cancel("agent-1")["status"] == "cancelled"
+
+
+# Not waiting: the parent checks a child, sends it a message and lists its children while they run.
+
+def held(started, release, result="ok"):
+    """A tool that says it started and returns `result` once released."""
+    def hold():
+        started.set()
+        release.wait(5)
+        return result
+    return Tool("hold", "Hold", {}, hold)
+
+
+def test_the_parent_has_six_tools():
+    assert [tool.name for tool in team().tools()] == [
+        "spawn_agent", "wait_agent", "check_agent", "send_agent", "list_agents", "cancel_agent"]
+
+
+def test_check_returns_at_once_and_a_stopped_child_checked_is_not_reported_again():
+    started, release, finished = threading.Event(), threading.Event(), threading.Event()
+    subagents = team([held(started, release)], finished,
+                     client=ScriptedClient(scripted(reply(calls=[("hold", {})]), reply("found it"))))
+    subagents.spawn("general", "Read the receipts.")
+    assert subagents.check("agent-1") == {"id": "agent-1", "agent": "general", "status": "running"}
+    release.set()
+    assert finished.wait(5)
+    assert subagents.check("agent-1")["answer"] == "found it"
+    assert subagents.finished() == [] and len(subagents.delivered) == 1
+
+
+def test_a_child_whose_call_waits_for_approval_shows_as_waiting():
+    waiting = threading.Event()
+    subagents = team([asks([])], client=ScriptedClient(scripted(reply(calls=[("delete", {})]), reply("done"))),
+                     approve=lambda id, call: True, on_ask=lambda id, call: waiting.set())
+    subagents.spawn("general", "Delete it.")
+    assert waiting.wait(5)
+    assert subagents.check("agent-1")["status"] == "waiting"
+    assert subagents.statuses() == [{"id": "agent-1", "agent": "general", "status": "waiting", "task": "Delete it."}]
+    assert subagents.wait("agent-1", timeout=5)["status"] == "completed"  # waiting for it asks the question
+
+
+def test_a_message_joins_the_childs_history_before_its_next_request_after_the_batch():
+    started, release = threading.Event(), threading.Event()
+    child = scripted(reply(calls=[("hold", {})]), reply("23.00 EUR, July 3."))
+    subagents = team([held(started, release, "taxi 23.00")], client=ScriptedClient(child))
+    subagents.spawn("general", "Read the taxi receipt.")
+    assert started.wait(5)
+    assert subagents.send("agent-1", "Give the date too.") == {"id": "agent-1", "status": "running", "queued": 1}
+    release.set()
+    assert subagents.wait("agent-1", timeout=5)["answer"] == "23.00 EUR, July 3."
+    second = child.requests[1]
+    assert [m["role"] for m in second[-3:]] == ["assistant", "tool", "user"]  # the batch is recorded whole first
+    assert second[-1]["content"] == "Give the date too."
+    stored = subagents.delivered[0]["messages"]
+    assert [m["role"] for m in stored] == ["user", "assistant", "tool", "input", "assistant"]
+    assert stored[3]["mode"] == "steering"
+
+
+def test_a_message_sent_while_the_child_answers_gets_an_answer_of_its_own():
+    answering, release = threading.Event(), threading.Event()
+    replies = iter([reply("23.00 EUR."), reply("July 3.")])
+    def respond(messages, **kwargs):
+        if len(messages) == 1:  # the task's last request is in flight when the parent writes
+            answering.set()
+            release.wait(5)
+        return next(replies)
+    subagents = team(client=ScriptedClient(respond))
+    subagents.spawn("general", "Read the taxi receipt.")
+    assert answering.wait(5)
+    subagents.send("agent-1", "And its date?")
+    release.set()
+    report = subagents.wait("agent-1", timeout=5)
+    assert report["answer"] == "July 3." and "unread" not in report
+
+
+def test_a_stopped_child_takes_no_message_and_one_its_run_never_read_is_reported():
+    subagents = team(client=ScriptedClient(scripted(reply("done"))))
+    subagents.spawn("general", "T")
+    subagents.wait("agent-1", timeout=5)
+    with pytest.raises(ValueError, match="agent-1 is completed and takes no more messages"):
+        subagents.send("agent-1", "One more thing.")
+    with pytest.raises(ValueError, match="nonempty"):
+        subagents.send("agent-1", " ")
+    # A child that reaches max_turns stops before a next request could carry the message.
+    asking, release = threading.Event(), threading.Event()
+    def respond(messages, **kwargs):
+        asking.set()
+        release.wait(5)
+        return reply(calls=[("missing", {})])
+    last = team(max_turns=1, client=ScriptedClient(respond))
+    last.spawn("general", "T")
+    assert asking.wait(5)
+    last.send("agent-1", "Also the date.")
+    release.set()
+    report = last.wait("agent-1", timeout=5)
+    assert report["status"] == "failed" and report["unread"] == ["Also the date."]
+
+
+def test_list_shows_every_child_in_order_with_its_status_and_the_start_of_its_task():
+    started, release = threading.Event(), threading.Event()
+    subagents = team([held(started, release)], client=ScriptedClient(
+        lambda messages, **kwargs: reply("done") if len(messages) > 1 else reply(calls=[("hold", {})])))
+    subagents.spawn("general", "Read the hotel receipt.")
+    subagents.spawn("general", "x" * 200)
+    subagents.stop("agent-2")
+    listed = subagents.statuses()
+    assert [listed[0][key] for key in ("id", "status", "task")] == ["agent-1", "running", "Read the hotel receipt."]
+    assert listed[1]["status"] in ("cancelling", "cancelled") and listed[1]["task"] == "x" * 120 + "..."
+    release.set()
+    subagents.close()
+
+
+def test_a_message_the_loop_took_but_never_stored_is_reported_unread(monkeypatch):
+    # A cancel that lands after the child's inputs() hands a message over and before the loop stores it: the
+    # message reached no history, so the report lists it as unread rather than lose it.
+    answering, release = threading.Event(), threading.Event()
+
+    def respond(messages, **kwargs):
+        answering.set()
+        release.wait(5)
+        return reply("23.00 EUR.")
+
+    subagents = Subagents([Subagent("general", "d", Agent(model="child", tools=[]))], client=ScriptedClient(respond))
+    handed = Subagents._inputs
+
+    def racing(self, child):
+        inner = handed(self, child)
+
+        def inputs(phase):
+            entries = inner(phase)
+            if entries:
+                child.cancel.set()
+            return entries
+        return inputs
+
+    monkeypatch.setattr(Subagents, "_inputs", racing)
+    subagents.spawn("general", "Read the taxi receipt.")
+    assert answering.wait(5)
+    assert subagents.send("agent-1", "Also give its date.")["queued"] == 1
+    release.set()
+    report = subagents.wait("agent-1", timeout=5)
+    assert report["status"] == "completed" and report["unread"] == ["Also give its date."]
+    assert [item["role"] for item in subagents.delivered[0]["messages"]] == ["user", "assistant"]
+
+
+def test_the_notice_cleans_a_message_the_child_never_read(tmp_path):
+    from agent.context.session import SQLiteSession
+
+    asking, release = threading.Event(), threading.Event()
+
+    def respond(messages, **kwargs):
+        asking.set()
+        release.wait(5)
+        return reply("done")
+
+    subagents = Subagents([Subagent("general", "d", Agent(model="c", tools=[]))], max_turns=1,
+                          client=ScriptedClient(respond))
+    subagents.spawn("general", "T")
+    assert asking.wait(5)
+    subagents.send("agent-1", json.loads('"fix \\ud800 this"'))  # escaped by the model's JSON arguments
+    release.set()
+    subagents._children["agent-1"].thread.join(5)
+    [entry] = subagents.finished()
+    assert "fix \ufffd this" in entry["content"]
+    session = SQLiteSession(tmp_path / "parent.db")
+    session.add_items([{"role": "user", "content": "go"}, entry])  # stores, where a lone surrogate would not

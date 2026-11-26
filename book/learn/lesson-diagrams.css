@@ -252,8 +252,30 @@
 }
 [data-lesson-diagram="subagents"] .diagram-scene:is([data-stage="1"], [data-stage="2"]) .diagram-time-cursor {
   top: 64px;
+  bottom: auto;
+  height: 191px;
 }
-[data-lesson-diagram="subagents"] .diagram-time-guides { bottom: 34px; }
+/* Keep Talking plays on the group under the saved units, with a clock of its own. */
+[data-lesson-diagram="subagents"] .diagram-scene[data-stage="3"] .diagram-time-cursor { top: 303px; }
+/* In a narrow column each lane's name stands over its bars, so each group starts lower. */
+@container (max-width: 560px) {
+  [data-lesson-diagram="subagents"] .diagram-scene[data-stage="0"] .diagram-time-cursor { height: 69px; }
+  [data-lesson-diagram="subagents"] .diagram-scene:is([data-stage="1"], [data-stage="2"]) .diagram-time-cursor {
+    top: 83px;
+    height: 249px;
+  }
+  [data-lesson-diagram="subagents"] .diagram-scene[data-stage="3"] .diagram-time-cursor { top: 380px; }
+}
+[data-lesson-diagram="subagents"] .diagram-time-guides { bottom: 4px; }
+[data-lesson-diagram="subagents"] .schedule-difference > span { background: var(--surface); }
+/* The report waits on a thin dashed line, named in the plain weight, as a queued result is in Async tools. */
+[data-lesson-diagram="subagents"] .schedule-queue {
+  --bar-fill: transparent;
+  --bar-ink: var(--wire);
+  margin-inline: 0;
+  padding-left: 5px;
+}
+[data-lesson-diagram="subagents"] .schedule-queue .diagram-name { color: var(--muted); font-weight: 400; }
 [data-lesson-diagram="subagents"] [data-cell="serial-compare"][data-tone="ok"] .schedule-elapsed,
 [data-lesson-diagram="subagents"] [data-cell="parallel-compare"][data-tone="ok"] .schedule-elapsed {
   border-right: 2px solid var(--bar-ink);
@@ -274,6 +296,92 @@
 [data-lesson-diagram="swarm"] [data-cell="parent-join"][data-tone="ok"] .schedule-elapsed {
   border-right: 2px solid var(--bar-ink);
 }
+
+/* Retries: the Loop waits on one request while the Model Client sleeps between attempts and the Model API answers
+   each one. The client's sleeps are in its class's colour, as the home map draws the Model Client; an attempt is
+   neutral until its answer, a failure's colour for an error and a success's for the reply. A line parts the lanes,
+   and a bar keeps little room at its sides, since an attempt or a backoff is one second wide. */
+[data-lesson-diagram="retries"] .diagram-schedule { --name-width: 132px; }
+.diagram-name[data-part="client"] .part-mark { color: var(--fig-tool); }
+[data-lesson-diagram="retries"] .diagram-lane + .diagram-lane { padding-top: 8px; border-top: 1px solid var(--line); }
+[data-lesson-diagram="retries"] .schedule-bar { padding-inline: 3px; }
+[data-lesson-diagram="retries"] .schedule-bar[data-cell^="wait-"] {
+  --bar-fill: var(--fig-tool-pale);
+  --bar-active: var(--fig-tool-active);
+  --bar-ink: var(--fig-tool);
+}
+[data-lesson-diagram="retries"] .schedule-bar[data-cell^="attempt-"] { --bar-fill: var(--sunken); --bar-ink: var(--muted); }
+/* An attempt on its way has no answer to show yet; it keeps the plan's hairline while its fill grows. */
+[data-lesson-diagram="retries"] .schedule-bar[data-cell^="attempt-"][data-tone="active"] {
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+/* On a phone a second is some 35px: a one-second bar holds "Wait" over "≤1 s", or "429", with a pixel or two left. */
+@container (max-width: 560px) {
+  [data-lesson-diagram="retries"] .schedule-bar { margin-inline: 1px; padding-inline: 2px; }
+}
+[data-lesson-diagram="retries"] .schedule-bar[data-tone="bad"] { --bar-fill: var(--danger-pale); --bar-ink: var(--danger); }
+[data-lesson-diagram="retries"] .schedule-bar[data-tone="ok"] { --bar-fill: var(--ok-pale); --bar-ink: var(--ok); }
+/* Steering: the model's requests in the accent, the tools' calls in their colour, as in Async tools. What you typed
+   is its words over a thin dashed line in your colour, from when you typed it to the request that takes it. */
+[data-lesson-diagram="steering"] .diagram-schedule { --name-width: 132px; }
+.diagram-name[data-part="interface"] .part-mark { color: var(--fig-you); }
+[data-lesson-diagram="steering"] .schedule-bar[data-cell^="read-"] {
+  --bar-fill: var(--fig-tool-pale);
+  --bar-active: var(--fig-tool-active);
+  --bar-ink: var(--fig-tool);
+}
+[data-lesson-diagram="steering"] .schedule-bar[data-cell^="read-"][data-tone="active"] {
+  --status-ink: var(--fig-tool-on-active);
+}
+[data-lesson-diagram="steering"] .schedule-queue {
+  --bar-fill: transparent;
+  --bar-ink: var(--fig-you);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-inline: 0;
+  padding-left: 5px;
+}
+[data-lesson-diagram="steering"] .schedule-queue .diagram-name { font-weight: 400; }
+[data-lesson-diagram="steering"] .schedule-queue:not([aria-hidden="true"]) .schedule-elapsed { border-top-color: var(--fig-you); }
+
+/* Always-On Agents: the agent's turns in the accent and its sleep in the plain fill a wait has, the reader in the
+   tools' colour as a child is in Subagents, and what wakes it in your colour, as what you typed is in Steering: a tick
+   or an event is a short bar, and an event that waits for a turn is its name over a thin dashed line. */
+[data-lesson-diagram="always-on"] .diagram-schedule { --name-width: 132px; }
+[data-lesson-diagram="always-on"] .schedule-bar[data-cell^="asleep-"] { --bar-fill: var(--sunken); --bar-ink: var(--muted); }
+[data-lesson-diagram="always-on"] .schedule-bar[data-cell="reader"] {
+  --bar-fill: var(--fig-tool-pale);
+  --bar-active: var(--fig-tool-active);
+  --bar-ink: var(--fig-tool);
+}
+[data-lesson-diagram="always-on"] .schedule-bar[data-cell="reader"][data-tone="active"] { --status-ink: var(--fig-tool-on-active); }
+[data-lesson-diagram="always-on"] .schedule-group .schedule-bar {
+  --bar-fill: var(--fig-you-pale);
+  --bar-active: var(--fig-you-active);
+  --bar-ink: var(--fig-you);
+  padding-inline: 3px;
+}
+[data-lesson-diagram="always-on"] .schedule-queue {
+  --bar-fill: transparent;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-inline: 0;
+  padding-left: 5px;
+}
+[data-lesson-diagram="always-on"] .schedule-queue .diagram-name { font-weight: 400; }
+/* On a phone ten minutes are some 45px, too few for a time: the axis names every twenty minutes, from its left edge.
+   A turn there is its name and its fill, and the sentence under the figure says how it ended. */
+@container (max-width: 560px) {
+  [data-lesson-diagram="always-on"] [data-diagram-tick]:nth-child(4n + 3) { visibility: hidden; }
+  [data-lesson-diagram="always-on"] [data-diagram-tick="0"] { transform: none; }
+  [data-lesson-diagram="always-on"] .schedule-bar { margin-inline: 1px; padding-inline: 2px; }
+  [data-lesson-diagram="always-on"] .schedule-bar[data-cell^="turn-"] .diagram-status { visibility: hidden; }
+}
+[data-lesson-diagram="always-on"] .schedule-queue:not([aria-hidden="true"]) .schedule-elapsed { border-top-color: var(--fig-you); }
+
 
 /* Agent Teams: three members side by side, each its status, mailbox and Session, the rows level across the three,
    and the Board's task list under them. Hidden rows keep their room, so nothing moves as rows appear. */
@@ -542,4 +650,125 @@
   /* A bar a few units long has room for its status's words and no more: the pill keeps its fill and loses its dot. */
   .schedule-bar .diagram-status > span { padding-inline: 3px; }
   .schedule-bar .diagram-status > span::before { display: none; }
+}
+
+/* Agent Swarm's knob: the same six items on one time axis, with max_running picked from one to six. Six slot lanes
+   always stand, so the figure keeps its height whatever is picked; a lane past the number is empty and faint. A bar
+   moves to its slot and time when the number changes. */
+.swarm-slots { --name-width: 112px; --lane: 44px; }
+.swarm-slots .tw-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.ss-knob { display: inline-flex; align-items: center; gap: 10px; }
+.ss-knob > code { color: var(--muted); font: 400 var(--text-xs) / 1 var(--mono); }
+.ss-knob button { min-width: 36px; font-variant-numeric: tabular-nums; }
+.ss-metrics {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 14px 22px 4px;
+}
+.ss-metric { display: grid; gap: 2px; }
+.ss-metric > span { color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--sans); }
+.ss-metric > strong { color: var(--ink); font: 600 var(--text-lg) / 1.2 var(--sans); font-variant-numeric: tabular-nums; }
+.ss-chart { display: grid; gap: 6px; padding: 10px 22px 16px; }
+.ss-axis, .ss-lane { display: grid; grid-template-columns: var(--name-width) minmax(0, 1fr); align-items: center; }
+.ss-name { color: var(--muted); font: 400 var(--text-xs) / 1.3 var(--sans); }
+.ss-lane.is-parent .ss-name { color: var(--ink); font-weight: 600; }
+.ss-ticks {
+  position: relative; height: 22px; border-bottom: 1px solid var(--line-strong); font: 400 var(--text-xs) / 1.4 var(--mono);
+}
+.ss-ticks span { position: absolute; left: var(--at); transform: translateX(-50%); color: var(--muted); }
+.ss-track {
+  position: relative; height: var(--lane);
+  background: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px calc(100% / var(--columns) * 2));
+}
+.ss-slots { position: relative; display: grid; }
+.ss-lane.is-unused .ss-name { color: var(--faint); }
+.ss-lane.is-unused .ss-track {
+  background: repeating-linear-gradient(135deg, var(--sunken) 0 6px, transparent 6px 12px);
+}
+.ss-bars { position: absolute; inset: 0 0 0 var(--name-width); pointer-events: none; }
+.ss-bar {
+  position: absolute; box-sizing: border-box; display: grid; align-content: center; gap: 1px; overflow: hidden;
+  left: calc(var(--from) / var(--columns) * 100%); width: calc((var(--to) - var(--from)) / var(--columns) * 100% - 3px);
+  top: calc(var(--slot, 0) * var(--lane) + 4px); height: calc(var(--lane) - 8px); margin-left: 1.5px; padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--surface)); border-radius: var(--radius-sm);
+  background: var(--accent-pale); color: var(--accent-ink);
+  transition: left 0.35s cubic-bezier(0.3, 0.7, 0.2, 1), top 0.35s cubic-bezier(0.3, 0.7, 0.2, 1),
+    width 0.35s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.ss-bar > b, .ss-bar > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-bar > b { font: 600 var(--text-xs) / 1.25 var(--sans); }
+.ss-bar > span { color: var(--muted); font: 400 var(--text-xs) / 1.25 var(--mono); }
+.ss-bar.is-error { border-color: color-mix(in srgb, var(--danger) 45%, var(--surface)); background: var(--danger-pale); color: var(--danger); }
+.ss-bar.is-error > span { color: var(--danger); }
+.ss-lane.is-parent .ss-bar { top: 4px; }
+.ss-bar.is-wait { border-style: dashed; border-color: var(--line-strong); background: var(--sunken); color: var(--muted); }
+.ss-bar.is-answer { border-color: color-mix(in srgb, var(--ok) 45%, var(--surface)); background: var(--ok-pale); color: var(--ok); }
+.swarm-slots .flow-foot { padding: 12px 22px 18px; }
+@media (prefers-reduced-motion: reduce) { .ss-bar { transition: none; } }
+@media (max-width: 640px) {
+  .swarm-slots { --name-width: 52px; --lane: 40px; }
+  .ss-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 16px; }
+  .ss-chart { padding-inline: 16px; }
+  .ss-bar { padding: 0 4px; }
+  .ss-bar > span { display: none; }
+}
+
+/* Evolve a Program: the model's diffs, the sandbox's two runs of each child and the harness's archive and held-out
+   check, on one axis of steps. A run in the sandbox is in the tools' colour, as Agent Swarm draws its clerks' reads;
+   a refused run is a failure's. A bar is one step wide, so the scene keeps its room and scrolls on a phone. */
+
+[data-lesson-diagram="evolve"] .diagram-schedule { --name-width: 132px; }
+[data-lesson-diagram="evolve"] .schedule-bar { padding-inline: 4px; }
+[data-lesson-diagram="evolve"] .schedule-bar:is([data-cell^="smoke-"], [data-cell^="search-"], [data-cell="held"]) {
+  --bar-fill: var(--fig-tool-pale);
+  --bar-active: var(--fig-tool-active);
+  --bar-ink: var(--fig-tool);
+}
+[data-lesson-diagram="evolve"] .schedule-bar[data-tone="bad"] { --bar-fill: var(--danger-pale); --bar-ink: var(--danger); }
+[data-lesson-diagram="evolve"] [data-cell="best"] { --bar-fill: var(--sunken); --bar-ink: var(--muted); }
+
+/* An Agent That Edits Itself: the archive as a tree, a column for each diff from the seed and a row for each line of
+   descent. Each version holds its place from the start, unseen until its frame. A line runs from a version's right
+   edge to its child's left; a refused version, and the line to it, take a failure's colour. */
+[data-lesson-diagram="self-edit"] .diagram-scene { min-width: 720px; }
+[data-lesson-diagram="self-edit"] .diagram-scene > .diagram-name { margin-bottom: 14px; }
+.diagram-tree {
+  display: grid;
+  grid-template-columns: repeat(var(--depths), minmax(0, 1fr));
+  grid-auto-rows: minmax(62px, auto);
+  align-items: center;
+  gap: 14px 44px;
+}
+.tree-version {
+  --pill-ink: var(--muted);
+  --pill-fill: transparent;
+  --pill-edge: var(--line-strong);
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.tree-version[data-tone="ok"] { --pill-ink: var(--ok); --pill-fill: var(--ok-pale); --pill-edge: transparent; }
+.tree-version[data-tone="bad"] {
+  --pill-ink: var(--danger);
+  --pill-fill: var(--surface);
+  --pill-edge: transparent;
+  border-color: var(--danger);
+  background: var(--danger-pale);
+}
+.tree-version[data-reveal][aria-hidden="true"] { visibility: hidden; }
+.tree-id { color: var(--ink); font: 600 var(--text-sm) / 1.3 var(--sans); }
+.tree-version .diagram-status { grid-column: 2; grid-row: 1; justify-self: end; }
+.tree-version .diagram-detail { grid-column: 1 / -1; font-size: var(--text-xs); }
+.diagram-paths [data-link].is-unseen { visibility: hidden; }
+.diagram-paths [data-link].is-refused:not(.is-current) { stroke: var(--danger); }
+/* Eleven one-step columns leave a bar no room in a phone's column, so this figure keeps its width there, its names over
+   its bars, and scrolls. */
+[data-lesson-diagram="evolve"] .diagram-scene:has(.diagram-schedule) { min-width: 820px; }
+@container (max-width: 560px) {
+  [data-lesson-diagram="evolve"] .diagram-scene:has(.diagram-schedule) { min-width: 700px; }
 }

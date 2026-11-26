@@ -105,6 +105,9 @@
   position: absolute; top: calc(100% + 10px); left: 50%; transform: translateX(-50%); white-space: nowrap;
   font: 400 var(--text-xs) / 1 var(--sans); color: var(--muted);
 }
+/* The first segment's name starts where the bar starts, so a name wider than a thin first segment, as the
+   instruction of a summary request is, stays over its bar and not out before it. */
+.flow-bar > .flow-seg:first-of-type > small { left: 0; transform: none; }
 /* The window a request must fit, the size it is compacted at, and the names of both above the bar. */
 .flow-window {
   position: absolute; inset-block: -6px; left: 0; border-radius: var(--radius-sm);
@@ -455,14 +458,41 @@
 .flow-pill.is-there { border-color: var(--line-strong); color: var(--muted); }
 /* A write that landed where it should not have: written, and marked as the harm it is. */
 .is-breach .flow-pill { border-color: var(--danger); background: var(--danger-pale); color: var(--danger); }
+/* A task, a prompt's line or a draft that a check decides: its two marks share one cell and keep their room while
+   neither shows, so a result changes colour and moves no text. Not yet decided, it is quiet; under test, accent. */
+.flow-marks { display: grid; }
+.flow-marked .flow-marks > .flow-mark { display: block; grid-area: 1 / 1; visibility: hidden; }
+.is-landed .flow-marked .flow-marks > .flow-mark:first-child,
+.is-stopped .flow-marked .flow-marks > .flow-mark:last-child { visibility: visible; }
+.flow-thing:not(.is-landed, .is-stopped, .is-trying) .flow-marked { border-color: var(--line-strong); color: var(--muted); }
+.flow-thing:not(.is-landed, .is-stopped, .is-trying) .flow-marked.is-prompt { border-color: var(--fig-store-line); color: var(--ink); }
+.is-trying .flow-marked { border-color: var(--accent); background: var(--accent-pale); color: var(--accent-ink); }
+.flow-marked.is-prompt { width: 340px; }
+.flow-marked.is-task { width: 156px; }
+.flow-marked.is-row { width: 216px; }
 /* Approval, Permissions and Sandbox share one picture: Tools is named at its top right, over the tool it holds,
    which stands beside its gates. */
-.flow:is([data-flow="safety"], [data-flow="capabilities"], [data-flow="sandbox"]) [data-part="tools"] {
+.flow:is([data-flow="safety"], [data-flow="capabilities"], [data-flow="sandbox"], [data-flow="injection"]) [data-part="tools"] {
   justify-items: end; padding-right: 14px;
 }
-.flow:is([data-flow="safety"], [data-flow="capabilities"], [data-flow="sandbox"]) [data-part="tools"] .flow-held {
+.flow:is([data-flow="safety"], [data-flow="capabilities"], [data-flow="sandbox"], [data-flow="injection"]) [data-part="tools"] .flow-held {
   left: auto; right: 50px; transform: translate(50%, -50%);
 }
+/* Prompt injection draws the same picture, with Context and a page under it. Context is this lesson's part, so it
+   has its class's full colour for its outline; the sandbox is named in its band, as in the Sandbox lesson. What a
+   page says: its lines, then the order planted in it, left-aligned as text is. The page's text as a result is a
+   narrow card, so it fits the gate it is labelled in; the label is a band across its top that opens when
+   Permissions adds it. */
+.flow[data-flow="injection"] [data-part="context"] { border-color: var(--fig-store); }
+.flow[data-flow="injection"] [data-part="sandbox"] { padding-top: 4px; }
+.flow-page { display: grid; gap: 4px; justify-items: start; }
+.flow-page .flow-row > i + i, .flow-card.is-page .flow-row > i + i { width: 30px; }
+.flow-card.is-page { gap: 3px; padding: 5px 4px; }
+.flow-card.is-page > .flow-row { padding-inline: 3px; }
+.flow-card.is-page .flow-added { margin-top: -3px; }
+.flow-card.is-page .flow-added > .flow-row { justify-content: center; padding-inline: 0; }
+.is-labelled .flow-card.is-page .flow-added { grid-template-rows: 1fr; margin-top: 0; }
+.is-labelled .flow-card.is-page .flow-added > .flow-row { padding-block: 2px; }
 /* An answer that has been handed over, and the notice an answer that failed is sent back with. */
 .is-landed .flow-card { border-color: var(--ok); background: var(--ok-pale); }
 .is-landed .flow-card .flow-mark { display: block; color: var(--ok); }
@@ -492,6 +522,12 @@
   .tw-note { min-height: 100px; padding: 12px 16px; }
   .tw-controls { padding: 12px 10px; gap: 4px; }
   .tw-controls .button { padding: 7px 9px; }
+}
+/* On a phone the transport stands over the timeline, which takes the figure's whole width, so its stages have room
+   for their numbers and names; beside the transport it would be squeezed into what is left of the row. */
+@media (max-width: 760px) {
+  .flow-timeline { flex-direction: column; align-items: stretch; gap: 8px; }
+  .flow-timeline .flow-scrubber { width: 100%; }
 }
 
 /* External files and magnified session records. */

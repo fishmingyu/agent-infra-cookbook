@@ -3,22 +3,19 @@
 One current revision per (scope, key) participates in search. Expiring or deleting it never resurrects an
 older value. Tool handlers derive scope from trusted run context; the model cannot select another identity.
 Results are data with source and revision metadata, not additions to the system prompt. Writes can require
-approval. This is lexical BM25 retrieval, not embeddings, semantic conflict resolution or a trained memory.
+approval. Search ranks by BM25, the inverted index of agent/ext/indexes.py, which also has vector and hybrid
+indexes; the store does no semantic conflict resolution and is not a trained memory.
 """
 
 import math
 from pathlib import Path
-import re
 import sqlite3
 import threading
 import time
 from typing import Callable
 
+from agent.ext.indexes import BM25Index, Chunk
 from agent.tools.registry import Tool, run_context
-
-
-def _words(text):
-    return re.findall(r"\w+", text.casefold())
 
 
 class Knowledge:
@@ -91,17 +88,9 @@ class Knowledge:
             rows = self._db.execute('SELECT id, key, revision, text, source, expires FROM knowledge k '
                 'WHERE scope = ? AND id = (SELECT MAX(id) FROM knowledge WHERE scope = k.scope AND key = k.key) '
                 'AND deleted = 0 AND (expires IS NULL OR expires > ?)', (scope, now)).fetchall()
-        documents = [_words(key + ' ' + text) for _, key, _, text, _, _ in rows]
-        terms = set(_words(query))
-        average = sum(map(len, documents)) / max(1, len(documents)) or 1
-        frequencies = {term: sum(term in doc for doc in documents) for term in terms}
+        index = BM25Index(Chunk(str(id), key + ' ' + text) for id, key, _, text, _, _ in rows)  # the key counts too
         ranked = []
-        for row, words in zip(rows, documents):
-            score = 0
-            for term in terms:
-                frequency = words.count(term)
-                idf = math.log(1 + (len(documents) - frequencies[term] + .5) / (frequencies[term] + .5))
-                score += idf * frequency * 2.2 / (frequency + 1.2 * (.25 + .75 * len(words) / average))
+        for row, score in zip(rows, index.scores(query)):
             if score:
                 id, key, revision, text, source, expires = row
                 ranked.append({'id': id, 'key': key, 'revision': revision, 'text': text, 'source': source,

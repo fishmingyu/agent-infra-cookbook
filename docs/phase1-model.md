@@ -75,6 +75,55 @@ result = accumulator.result()
 fragments into the same result shape as `extract_response()`. Closing the stream
 releases its HTTP connection, including when you stop reading early.
 
+## Retry a failed request
+
+`chat()` and `chat_stream()` send a failed request again when another try can
+succeed. [`_with_retries`](../agent/model/client.py) makes at most
+`max_retries + 1` attempts, each with the same body. `chat()`, `chat_stream()`
+and `Client` default to `max_retries=2`, so three attempts. When the last one
+fails, its error is raised; in a run it reaches the loop, which stops and
+attaches the run as `error.run`. The loop never sees an attempt that failed
+before one that succeeded.
+
+`_should_retry` decides what is sent again. A connection error or a timeout
+always is. An `x-should-retry` header of `true` or `false` decides next,
+whatever the status. Otherwise 408, 409, 429 and every status of 500 or above
+are sent again, and any other status, such as 400, 401, 403 or 404, is raised
+after its one attempt. The Claude API's SDK decides the same way, and waits
+between 0.5 and 8 s as this client does.
+
+`_backoff` decides how long to wait. A `retry-after-ms` header, or else
+`retry-after` in seconds or as an HTTP date, is waited exactly, with no jitter,
+when it is 120 s (`MAX_RETRY_AFTER`) or less. Otherwise the client backs off:
+0.5 s (`INITIAL_RETRY_DELAY`) doubled for each retry before this one, at most
+8 s (`MAX_RETRY_DELAY`), less up to a quarter at random so that many clients do
+not retry in step. So a 503 waits 0.375 to 0.5 s before the first retry, and
+0.75 to 1 s before the second. Each retry is logged as a warning on the `agent`
+logger, with its wait. [54_retries.py](../examples/54_retries.py) plays a 429,
+a 503, a reply and two errors that are not retried against a local server:
+
+```bash
+uv run python -m examples.54_retries
+```
+
+The limits of this policy:
+
+- A stream is retried only until it opens. Once its lines are handed out, a
+  dropped connection is raised, because sending the request again would repeat
+  text the caller may already have shown. Claude Code likewise does not re-run
+  a request once a text block or a tool call in its stream has completed.
+- A `retry-after` over 120 s is ignored and the backoff is used instead, so the
+  client asks again sooner than the server said, and is likely to get another
+  429. OpenAI's rate-limit guide treats the header as a minimum and suggests
+  deferring the work when the wait is long; an application that wants that
+  catches `RateLimitError` and schedules the run again.
+- Some 429s never pass: a spend cap or a used-up quota gives the same answer to
+  every attempt, and the retries only add their waits before the error.
+- A 400 that says the request does not fit the context window is not retried
+  here either. The loop raises it as `ContextLimitExceeded` and, in a session,
+  compacts and sends a smaller request once, as
+  [Phase 4](phase4-context.md#compact-a-long-conversation) describes.
+
 ## Boundaries
 
 `Client(on_attempt=...)` admits each physical dispatch, including retries, before

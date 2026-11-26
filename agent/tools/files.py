@@ -8,6 +8,11 @@ such as a sandbox Policy's deny_read, are neither read, searched nor changed. An
 string, so the model sends only the lines it changes; text that occurs nowhere, or more than once, is
 refused with the number of matches. A write replaces the file whole or not at all. Every result is bounded:
 a read or a search returns at most `MAX_READ` bytes, below the registry's own limit, and says where to go on.
+
+A `layer`, such as an `Overlay` from agent/ext/overlay.py, stands between the tools and the workspace's bytes.
+Every path is still checked against the workspace; then a file is read where `layer.source(file)` says (None
+when the layer deleted it), its new bytes go to `layer.write(file, data)` in place of the file, and a search also
+reads `layer.files(start)`, the files the layer holds under `start`.
 """
 
 import fnmatch
@@ -35,7 +40,7 @@ _turns_guard = threading.Lock()
 
 
 def read(workspace: Path, path: str, offset: int = 1, limit: int = DEFAULT_LIMIT, *,
-         hidden: Iterable[Path] = ()) -> str:
+         hidden: Iterable[Path] = (), layer=None) -> str:
     """Lines `offset` to `offset + limit - 1` of a UTF-8 file, each as "N<tab>text".
 
     A line longer than MAX_LINE is cut, and when the file goes on past what is returned, a last line says
@@ -47,12 +52,12 @@ def read(workspace: Path, path: str, offset: int = 1, limit: int = DEFAULT_LIMIT
         raise ValueError("offset must be a line number, counting from 1")
     if type(limit) is not int or not 1 <= limit <= MAX_LIMIT:
         raise ValueError(f"limit must be a number of lines from 1 to {MAX_LIMIT}")
-    file = _inside(workspace, path, hidden)
-    if not file.is_file():  # a regular file: opening a named pipe would wait for a writer
+    source = _source(_inside(workspace, path, hidden), layer)
+    if source is None or not source.is_file():  # a regular file: opening a named pipe would wait for a writer
         raise FileNotFoundError(f"{path} is not a file in the workspace")
     shown, size, number, more = [], 0, 0, False
     try:
-        with file.open(encoding="utf-8", newline="") as lines:
+        with source.open(encoding="utf-8", newline="") as lines:
             for number, line in enumerate(lines, 1):
                 if number < offset:
                     continue
@@ -75,7 +80,7 @@ def read(workspace: Path, path: str, offset: int = 1, limit: int = DEFAULT_LIMIT
 
 
 def search(workspace: Path, pattern: str, path: str = ".", include: str = "*", *,
-           hidden: Iterable[Path] = ()) -> str:
+           hidden: Iterable[Path] = (), layer=None) -> str:
     """Each line matching the regular expression `pattern`, as "file:N: text", in files under `path`.
 
     Only file names matching the glob `include` are searched; files in SKIPPED directories, anything that is
@@ -96,16 +101,16 @@ def search(workspace: Path, pattern: str, path: str = ".", include: str = "*", *
         raise ValueError(f"pattern is not a regular expression: {error}") from None
     hidden = tuple(hidden)  # checked against every file, so an iterator must not run out after the first
     start, root = _inside(workspace, path, hidden), workspace.resolve()
-    if not start.exists():
+    if (where := _source(start, layer)) is None or not where.exists():
         raise FileNotFoundError(f"{path} does not exist in the workspace")
     matches, size, searched, more = [], 0, 0, False
-    for file in _files(start, root, include, hidden):
+    for file, source in _files(start, root, include, hidden, layer):
         if cancel_requested():
             break
         try:
-            if file.stat().st_size > MAX_FILE:
+            if source.stat().st_size > MAX_FILE:
                 continue
-            text = file.read_bytes().decode("utf-8")
+            text = source.read_bytes().decode("utf-8")
         except (OSError, UnicodeDecodeError):
             continue
         searched += 1
@@ -128,7 +133,7 @@ def search(workspace: Path, pattern: str, path: str = ".", include: str = "*", *
 
 
 def edit(workspace: Path, path: str, old_text: str, new_text: str,
-         before_write: Callable[[Path], None] | None = None, *, hidden: Iterable[Path] = ()) -> str:
+         before_write: Callable[[Path], None] | None = None, *, hidden: Iterable[Path] = (), layer=None) -> str:
     """Replace the one occurrence of `old_text` in a file with `new_text`, and say which lines changed.
 
     `old_text` is matched as given and, in a file with \\r\\n line endings, with each \\n as \\r\\n; the two
@@ -148,18 +153,19 @@ def edit(workspace: Path, path: str, old_text: str, new_text: str,
         raise ValueError("new_text is the same as old_text, so nothing would change")
     file = _writable(workspace, path, hidden)
     with _turn(file):
-        if not file.is_file():
+        source = _source(file, layer)
+        if source is None or not source.is_file():
             raise FileNotFoundError(f"{path} does not exist; create it with write_file")
-        text = _text(file, path)
+        text = _text(source, path)
         old_text, new_text = _the_one(text, old_text, new_text, path)
         line = text.count("\n", 0, text.index(old_text)) + 1
-        _write(file, text.replace(old_text, new_text, 1), before_write)
+        _write(file, text.replace(old_text, new_text, 1), before_write, layer)
     old, new = max(1, len(old_text.splitlines())), len(new_text.splitlines())
     return f"Edited {path}: from line {line}, {_lines(old)} replaced by {_lines(new)}."
 
 
 def write(workspace: Path, path: str, content: str, before_write: Callable[[Path], None] | None = None, *,
-          hidden: Iterable[Path] = ()) -> str:
+          hidden: Iterable[Path] = (), layer=None) -> str:
     """Create a file, or replace all of one, with `content`; parent directories are created.
 
     `before_write` is called as in `edit`. Raises PermissionError for a path outside the workspace, a
@@ -172,16 +178,17 @@ def write(workspace: Path, path: str, content: str, before_write: Callable[[Path
         raise ValueError(f"content is over {MAX_FILE} bytes")
     file = _writable(workspace, path, hidden)
     with _turn(file):
-        existed = file.exists()
-        _write(file, content, before_write)
+        existed = (source := _source(file, layer)) is not None and source.exists()
+        _write(file, content, before_write, layer)
     return f"{'Replaced' if existed else 'Created'} {path}: {_lines(len(content.splitlines()))}."
 
 
 def file_tools(workspace: Path, *, writable: bool = True, before_write: Callable[[Path], None] | None = None,
-               hidden: Iterable[Path] = ()) -> list[Tool]:
+               hidden: Iterable[Path] = (), layer=None) -> list[Tool]:
     """read_file and search_files over `workspace`, and with `writable` also edit_file and write_file.
 
     `before_write(file)` sees each file before a tool creates or changes it, as a `Checkpoints` saves it.
+    `layer` keeps what the tools write out of the workspace, as an `Overlay` does; the module's docstring says how.
     `hidden` holds absolute paths, such as a sandbox Policy's deny_read, that no tool reads, searches or
     changes, links followed. Raises ValueError for a workspace that is not a directory or a relative hidden path.
     None of the tools needs approval; to ask before writes, replace a tool with `needs_approval=True`.
@@ -194,16 +201,16 @@ def file_tools(workspace: Path, *, writable: bool = True, before_write: Callable
         raise ValueError("hidden paths must be absolute, as a Policy's deny_read")
 
     def read_file(path: str, offset: int = 1, limit: int = DEFAULT_LIMIT) -> str:
-        return read(workspace, path, offset, limit, hidden=hidden)
+        return read(workspace, path, offset, limit, hidden=hidden, layer=layer)
 
     def search_files(pattern: str, path: str = ".", include: str = "*") -> str:
-        return search(workspace, pattern, path, include, hidden=hidden)
+        return search(workspace, pattern, path, include, hidden=hidden, layer=layer)
 
     def edit_file(path: str, old_text: str, new_text: str) -> str:
-        return edit(workspace, path, old_text, new_text, before_write, hidden=hidden)
+        return edit(workspace, path, old_text, new_text, before_write, hidden=hidden, layer=layer)
 
     def write_file(path: str, content: str) -> str:
-        return write(workspace, path, content, before_write, hidden=hidden)
+        return write(workspace, path, content, before_write, hidden=hidden, layer=layer)
 
     path = {"type": "string", "description": "A path relative to the workspace"}
     tools = [
@@ -390,14 +397,41 @@ def _text(file: Path, path: str) -> str:
         raise ValueError(f"{path} is not UTF-8 text") from None
 
 
-def _write(file: Path, text: str, before_write: Callable[[Path], None] | None) -> None:
+def _source(file: Path, layer) -> Path | None:
+    """Where the tools read `file`: the file itself, or where a layer keeps it; None when the layer deleted it."""
+    return file if layer is None else layer.source(file)
+
+
+def _write(file: Path, text: str, before_write: Callable[[Path], None] | None, layer=None) -> None:
     data = text.encode("utf-8")  # first: text the model sent may not encode, and then nothing is saved either
     if before_write is not None:
         before_write(file)
-    replace_file(file, data)
+    if layer is None:
+        replace_file(file, data)
+    else:
+        layer.write(file, data)
 
 
-def _files(start: Path, root: Path, include: str, hidden: Iterable[Path] = ()):
+def _files(start: Path, root: Path, include: str, hidden: Iterable[Path] = (), layer=None):
+    """Each file a search reads, as (the path it shows, the path it reads): `_workspace_files`, read through the
+    layer as read_file reads them, less those the layer deleted, then the files only the layer holds."""
+    if layer is None:
+        yield from ((file, file) for file in _workspace_files(start, root, include, hidden))
+        return
+    seen = set()
+    for file in _workspace_files(start, root, include, hidden):
+        seen.add(file.resolve())
+        if (source := layer.source(file.resolve())) is not None:
+            yield file, source
+    depth = len(start.relative_to(root).parts)
+    for file in sorted(layer.files(start)):
+        inner = file.relative_to(root).parts[depth:-1]  # the directories between the start and the file
+        if (file not in seen and fnmatch.fnmatch(file.name, include) and not _hidden(file, hidden)
+                and SKIPPED.isdisjoint(inner)):
+            yield file, layer.source(file)
+
+
+def _workspace_files(start: Path, root: Path, include: str, hidden: Iterable[Path] = ()):
     """The regular files under `start` in name order, outside SKIPPED and `hidden` directories and inside `root`
     and not `hidden` once resolved; a named pipe or a socket is never opened, as reading one can wait forever."""
     if start.is_file():

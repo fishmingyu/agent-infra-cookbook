@@ -3,6 +3,7 @@ import { eventKind } from "./film-kit.mjs";
 import { ACTORS, events, films } from "./films.mjs";
 import { highlightPython } from "./highlight.mjs";
 import { onGitHub } from "./learning-path.mjs";
+import { announceStage } from "./timeline.mjs";
 
 // The player has a fixed size. Playback changes what is inside it and never its outer box,
 // so the page around it does not move. Its place in the film survives a re-render of the page.
@@ -184,8 +185,10 @@ function paintBar(box, segments, bar, animate) {
         setTimeout(() => el.classList.remove("is-growing"), 360);
       }
     }
+    // A part not yet recorded is hatched. A part a provider read from its cache (Prompt Caching) keeps its colour;
+    // the bracket under the track, set below, marks the cached run.
     el.className = `player-seg actor-${segment.actor}${segment.pending ? " is-pending" : ""}${el.classList.contains("is-growing") ? " is-growing" : ""}`;
-    el.title = `${segment.label} · ${segment.size} ${bar.unit}${segment.size === 1 ? "" : "s"}${segment.pending ? " · not yet recorded" : ""}`;
+    el.title = `${segment.label} · ${segment.size} ${bar.unit}${segment.size === 1 ? "" : "s"}${segment.pending ? " · not yet recorded" : ""}${segment.cached ? " · read from the cache" : ""}`;
     el.dataset.label = segment.label;
     // A part is named only when its name fits at the bar's width; its title always names it.
     const room = (segment.size / bar.capacity) * box.clientWidth;
@@ -211,6 +214,13 @@ function paintBar(box, segments, bar, animate) {
     setTimeout(() => el.remove(), 360);
   }
   if (fresh.length) requestAnimationFrame(() => requestAnimationFrame(() => fresh.forEach(([el, width]) => (el.style.width = width))));
+  // The run of parts from the start that a provider read from its cache, bracketed under the track.
+  const first = segments.findIndex((segment) => !segment.cached);
+  const cached = segments.slice(0, first < 0 ? segments.length : first).reduce((sum, segment) => sum + segment.size, 0);
+  const track = box.parentElement;
+  track.classList.toggle("has-cache", cached > 0);
+  if (cached) track.style.setProperty("--cached", `${(cached / bar.capacity) * 100}%`);
+  else track.style.removeProperty("--cached");
   return unnamed;
 }
 
@@ -245,6 +255,7 @@ export function mountPlayer(root) {
     where.at = Math.max(-1, Math.min(at, run.events.length - 1));
     const event = run.events[where.at];
     const preview = where.at < 0 && !trace;
+    announceStage(el, run.phases[event?.phase ?? 0]?.title);
     for (const row of log.querySelectorAll(".player-row")) {
       const index = Number(row.dataset.at);
       row.hidden = !preview && index > where.at;

@@ -245,28 +245,34 @@ follows it on narrow screens.
 
 ## Elevation & Depth
 
-Two levels, and no shadows on the page. Words and still figures stand on the page with no frame: a request to scale,
+Two levels. Words and still figures stand on the page with no frame: a request to scale,
 a table, a list of terms, the notes of the idea to keep. A card is what the reader operates or what a figure depicts as
 an object: a figure that is played or operated (a control in it, or a round trip, a stream or a flow line that keeps
 playing), a film, a workbench, the Code and Run card, and a specimen that depicts a thing (a slip, a handoff, a
 program). Every card has the same edge: `surface`, `--radius-card`, and `--raise`, a `line` hairline all round, so its
-left edge lines up with the text's. A card the reader plays or operates, and the Code and Run card, is a **stage**, drawn as shadcn/ui draws a card: the
-scene on `surface`, a 1px `--stage-edge` border and the faintest `--shadow-xs` under it, even padding, and no bar or
-rule behind its title (`body`, 600). Its transport stands under a `line` hairline: borderless 36px step buttons with 8px
-corners, one filled Play in the accent, a frame counter in `mono` (the frame and the last), and a slider whose 6px
-track on `--stage` fills in the accent to the frame under a white thumb ringed in the accent. Tabs and toggles are a
-muted `--stage` track, 3px round its tabs, with the chosen tab raised on `surface`. Readouts and the film's inspector
-are `--stage` cells, a step over the surface in either theme. What runs now is ringed in the accent and nothing glows;
-a planned bar is opaque, so the time grid does not run through it. No texture lies under a scene.
-Nothing in a card is a second card:
+left edge lines up with the text's, and `--shadow-card` under it: a contact line and a long soft fall, pulled in at
+the sides, that lifts the card off the page without a halo. A card the reader plays or operates, and the Code and Run
+card, is a **stage**, drawn as a window, after Docker's product cards: the scene on `surface` with a 1px
+`--stage-edge` border; its title (`body`, 600) and any setting beside it in a `--band` a shade over the surface with a
+`line` hairline under it, as a window's title bar; and its transport in a `--band` of the same shade under a hairline.
+The Code and Run card's tabs stand in its title band. The transport has round 36px step buttons, one Play pill in the
+accent, a frame counter in `mono` (the frame and the last), and a slider whose 6px track on `--stage` fills in the
+accent to the frame under a white thumb ringed in the accent. Readouts and the film's inspector are `--stage` cells, a
+step over the surface in either theme. What runs now is ringed in the accent and nothing glows; a planned bar is
+opaque, so the time grid does not run through it. No texture lies under a scene. Nothing in a card is a second card:
 its items are parted by `line` hairlines, and a small readout in it is a `--chip` fill (`sunken` in light, `paper` in
 dark, since `sunken` would read as a hole in a dark card). Dialogs cast their own shadow.
 
 ## Shapes
 
-`--radius-sm` (4px) for small controls and chips, `--radius` (6px) for buttons and panels, `--radius-card` (12px) for
-cards and the home map's ground, `--radius-pill` for the toggle
-track and the learning path's numbers. Circles only for step numbers and the completion mark.
+Controls are pills and circles, after bencho.dev: a button with words, a track of tabs or settings and the tab raised
+on it, the Copy button and a workbench's plain buttons are `--radius-pill`; a button with only an icon, a step of the
+transport and the lesson's previous and next are circles. A button that is not the one action is a soft `--stage`
+fill with no border, a step darker on hover; the one action is filled in the accent. A field is `--radius` with a
+`line-strong` edge, and takes focus with a soft accent ring. `--radius-sm` (6px) for chips, `--radius` (8px) for fields
+and panels, 12px for a snippet's box and for the tabs of a figure's places, which hold two lines, and
+`--radius-card` (16px) for cards and the home map's ground. A part's mark stands on a tile of its colour, and an icon
+is drawn at the icon set's own stroke, about 2px at 16px. Circles also for step numbers and the completion mark.
 
 ## Components
 
@@ -305,7 +311,13 @@ in the configuration column. Status uses text as well as semantic colour.
 - **Code and Run:** under a lesson's figures and above the idea to keep, one card with two tabs, the selected one
   underlined in `accent`. Code shows the source the build read for the question, in `mono` on a `--chip` fill with
   its file's line numbers in `faint`, the file linked to those lines and a Copy button; about 22 lines show and a
-  longer snippet scrolls inside its box. Run shows the example's docstring, a `uv` or `python3` switch and the
+  longer snippet scrolls inside its box. Each line carries its number, drawn so that copying the code never takes
+  the numbers. A docstring of three lines or more folds under its first line, behind a pill at that line's end
+  (`line-strong` outline, `xs` 600 in `muted`) that says how many lines it holds. While the figure above plays, the
+  lines its stage runs stand on an `accent-pale` band with a 2px `accent` edge and their numbers in `accent-ink`,
+  and beside the code's name the stage and its lines are named in `accent-ink` (`xs` 600), every stage's words laid
+  in one cell. The code's own box scrolls to those lines when they are out of its view; the page never moves.
+  Run shows the example's docstring, a `uv` or `python3` switch and the
   command with Copy. Both panels share one cell, so switching tabs moves nothing under the card.
 - **The heading's buttons:** after the lesson's part, three square buttons as tall as it, outlined in
   `line-strong`: Copy as Markdown, then the previous and next lessons. A missing neighbour is drawn faint and does
@@ -427,7 +439,9 @@ in the configuration column. Status uses text as well as semantic colour.
   wide, its ground starting at the column's left edge under the title. On its right, 40 away, is an axis of the
   course's stages. The axis is as tall as the map's ground: a node for each on one `line-strong` line, a circle of
   26 that holds the stage's number as the stage marks of a figure's timeline do, with the stage's name beside it in
-  the weight of the map's own labels (`sm`, 400), so the axis does not outweigh the map. The axis ends on a node for
+  the weight of the map's own labels (`sm`, 400), so the axis does not outweigh the map. After the name, in `xs`
+  `faint` with tabular figures, stands how many of the stage's lessons the reader has completed ("2/6"), in `ok` at
+  600 once all are; "All" counts the whole course. The axis ends on a node for
   the whole runtime, "All", which holds a ring in place of a number and is reached only when the whole runtime is
   shown, as it is until a stage is chosen. A stage the map has reached has an `accent` node with its number in
   `on-accent`, an `accent` line and its name in `ink`; one it has not is outlined, with `muted` number and name. The
@@ -446,7 +460,9 @@ in the configuration column. Status uses text as well as semantic colour.
   application supplies (`actor-you`: Interface, Hooks). A coloured part has the colour's mark, a pale ground and a
   soft outline. Outside systems are white on the `sunken` ground, with `muted` names. Each part has a Lucide mark
   before its name and no line under it. The regions are named on the map, so the key lists lines, storage and a
-  lesson's tab on one row and the four colours on the next, with no rule above. Every key is a short noun in
+  lesson's tab on one row and the four colours on the next, with no rule above. A lesson the reader has completed
+  fills its tab in `accent` with its number in `on-accent`, and once one is, the key adds that filled tab as
+  "completed"; a tab shared by a unit's parts fills only when every part is done. Every key is a short noun in
   lower case (agent loop, call, reply, storage, lesson; control, conversation, outside access, your code), and the
   keys stand on five equal columns, so the second row lines up under the first.
 - **Figures:** see "Figures belong to the page" in [the teaching design](docs/learning-design.md). Their colours read
@@ -476,7 +492,10 @@ takes the film's place.
   Context element does: at the bar's right in a lean film, in place of the total otherwise, and on a phone on the
   line of the bar's name.
 - **State you can see.** A bar shows what the run holds after the current event: the history the next request carries,
-  or a request filling its window. Something not yet recorded is hatched in its actor's colour. A bar drawn past its
+  or a request filling its window. Something not yet recorded is hatched in its actor's colour. What a provider read
+  from its cache keeps its full colour, so a colour always says whose a part is and never whether it was cached; a
+  bracket in `accent` under the bar spans the cached run from the bar's start, in films and in requests drawn to scale
+  alike. A bar drawn past its
   window marks the excess in `danger`. A part too narrow for its name is named on the one line under its bar, with a
   swatch of its colour; the line keeps its height when empty.
 - **The line that ran.** The panel shows the lesson's code with the current line highlighted, then what the event did,
@@ -602,7 +621,7 @@ module marks from the home map. Use neutral surfaces for records and color the i
 Keep labels and values together when columns stack. In a table, the row and column headings must still identify
 the value without color.
 
-Lessons 17–26, 31 and 32 use these resources before or after playback, wherever the reader needs them. Where a lesson is
+Lessons 06, 10, 20–30, 35 and 36 use these resources before or after playback, wherever the reader needs them. Where a lesson is
 about which part holds what, its resource is a flow figure on the runtime's parts, as in lessons 1–16; where it is
 about what a request carries, it is requests drawn to one scale, in groups that set two ways of doing a task side by
 side, with no window when the window is not the subject. A diagram reserves

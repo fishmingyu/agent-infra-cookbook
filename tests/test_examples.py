@@ -621,3 +621,317 @@ def test_handoffs_example_passes_one_history_between_roles_with_their_own_prompt
         f'  request 5  writer  10 messages  tools: {writer}', '             calls add_to_draft',
         f'  request 6  writer  12 messages  tools: {writer}',
         'answer: Added it to the July report.', 'active role: writer', f'July report: {answer}']
+
+
+def test_retries_example_waits_what_retry_after_says_backs_off_from_a_503_and_passes_a_400_on(capsys):
+    import re
+    runpy.run_module("examples.54_retries", run_name="__main__")
+    lines = capsys.readouterr().out.splitlines()
+    # The second retry backs off 1 s less up to a quarter at random, so its wait is read from the output; the server
+    # measures each wait, a little longer than the client's sleep.
+    planned = re.fullmatch(r"  client: HTTP 503: The model is overloaded; retrying in (\d\.\d)s \(2/2\)", lines[4])
+    waited = re.fullmatch(r"  request 1, attempt 3 after (\d\.\d) s: 200 OK", lines[5])
+    assert planned and 0.8 <= float(planned[1]) <= 1.0
+    assert waited and 0.7 <= float(waited[1]) <= 1.3
+    assert re.fullmatch(r"  request 1, attempt 2 after 0\.[23] s: 503 Service Unavailable", lines[3])
+    assert lines[:3] + lines[6:] == [
+        "you: Sort the July receipts by category.",
+        "  request 1, attempt 1: 429 Too Many Requests, retry-after-ms: 200",
+        "  client: HTTP 429: Rate limit exceeded; retrying in 0.2s (1/2)",
+        "  loop: read_receipts(month='July') -> 3 receipts",
+        "  request 2, attempt 1: 400 Bad Request",
+        "stopped: HTTP 400: Invalid request",
+        "history: user, assistant, tool",
+        "you: Total the July travel receipts.",
+        "  request 3, attempt 1: 503 Service Unavailable, x-should-retry: false",
+        "stopped: HTTP 503: The model is down for maintenance",
+        "history: user",
+    ]
+
+
+def test_prompt_cache_example_reads_each_unchanged_start_from_the_cache_and_the_book_draws_its_numbers(capsys):
+    from importlib import import_module
+    from pathlib import Path
+    import_module('examples.55_prompt_cache').main()
+    lines = capsys.readouterr().out.splitlines()
+    report = '  July report: travel 1,416.40 EUR (9 receipts), meals 397.50 EUR (12 receipts)'
+    assert lines == [
+        'A stable system prompt',
+        '  request 1  1,185 tokens      0 cached', '  request 2  1,576 tokens  1,185 cached',
+        '  request 3  1,621 tokens  1,576 cached', '  request 4  2,112 tokens  1,621 cached',
+        '  request 5  2,161 tokens  2,112 cached', '  request 6  2,354 tokens  2,161 cached', report,
+        'The time at the top of the system prompt',
+        '  request 1  1,199 tokens      0 cached', '  request 2  1,590 tokens  1,046 cached',
+        '  request 3  1,635 tokens  1,046 cached', '  request 4  2,126 tokens  1,046 cached',
+        '  request 5  2,175 tokens  1,046 cached', '  request 6  2,368 tokens  1,046 cached', report,
+        'A conversation that compacts',
+        '  request 1  1,185 tokens      0 cached', '  request 2  1,576 tokens  1,185 cached',
+        '  request 3  1,621 tokens  1,576 cached', '  request 4  2,112 tokens  1,621 cached',
+        '  summary    1,788 tokens  1,606 cached',
+        '  request 5  1,845 tokens  1,163 cached', '  request 6  2,038 tokens  1,845 cached', report]
+    # Prompt Caching draws these requests: the first three of the first conversation, the first two of the second,
+    # and the summary request with the two after it. Each bar's note is its cached tokens, of its prompt tokens.
+    printed = [line.split() for line in lines if line.startswith('  request') or line.startswith('  summary')]
+    drawn = [*printed[0:3], *printed[6:8], *printed[16:19]]
+    curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
+    lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'caching')
+    figure = next(block for block in lesson['resources'] if block['kind'] == 'context')
+    notes = [note for group in figure['groups'] for _, _, note in group['rows']]
+    assert notes == [f'{words[-2]} of {words[-4]}' for words in drawn]
+
+
+def test_search_index_example_finds_each_answer_by_words_by_meaning_and_by_context(capsys):
+    from importlib import import_module
+    from pathlib import Path
+    import_module('examples.58_search_index').main()
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[:4] == [
+        'handbook.md: 12 chunks, 96 words',
+        'contexts: 12 requests, each starting with the whole handbook; 257 words with them',
+        '  handbook.md:17  It must be filed within 30 days.',
+        '  context: The Mileage section of the July expense handbook: the deadline for a mileage claim.']
+    # BM25 ranks the taxi chunk third behind chunks sharing "a" and "to"; the vectors find it; fused, it is first.
+    assert lines[5:12] == [
+        'Is a cab to the airport covered?',
+        '  answer: handbook.md:3  Taxis are covered when no train runs.',
+        '  vectors: question taxi 1, flight 1; answer taxi 1, train 1',
+        '  bm25        handbook.md:7 4.74  handbook.md:21 4.15  handbook.md:3 1.74',
+        '  vectors     handbook.md:3 0.50',
+        '  hybrid      handbook.md:3 0.0323 (bm25 3, vectors 1)  handbook.md:7 0.0164 (bm25 1)  '
+        'handbook.md:21 0.0161 (bm25 2)',
+        '  contextual  handbook.md:3 0.0325 (bm25 2, vectors 1)  handbook.md:7 0.0164 (bm25 1)  '
+        'handbook.md:21 0.0159 (bm25 3)']
+    assert lines[-7:] == [
+        '                                                     bm25    vectors     hybrid contextual',
+        '  Is a cab to the airport covered?                      3          1          1          1',
+        '  What goes under code 6420?                            1          2          1          1',
+        '  How long do I have to file a mileage claim?           -          -          -          1',
+        '  Do I need approval before booking travel?             1          1          1          1',
+        '  Is a card statement enough?                           1          1          1          1',
+        '  found first                                         3/5        3/5        4/5        5/5']
+    # Search Indexes shows this table, rank for rank.
+    curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
+    lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'indexes')
+    table = next(block for block in lesson['resources'] if block['title'] == 'Where each index ranks the answer')
+    ordinal = {'1': '1st', '2': '2nd', '3': '3rd', '-': 'not found'}
+    assert [[cell.strip('*') for cell in row[1:]] for row in table['rows']] == [
+        [ordinal[rank] for rank in line.split()[-4:]] for line in lines[-6:-1]]
+    assert table['footer'][1:] == [count.replace('/', ' of ') for count in lines[-1].split()[-4:]]
+
+
+def test_async_subagents_example_answers_while_children_read_and_sends_one_a_correction(capsys):
+    from importlib import import_module
+    import_module('examples.56_async_subagents').main()
+    assert capsys.readouterr().out.splitlines() == [
+        'you: Total the July travel and meals receipts.',
+        "  spawn_agent('Total the July travel receipts.') -> agent-1 running",
+        "  spawn_agent('Total the July meals receipts.') -> agent-2 running",
+        'assistant: Two readers are on travel and meals. I will add them up when they report.',
+        '  (the assistant is idle; agent-1 running, agent-2 running)',
+        '  (agent-2 completed: Meals: 210.00 EUR in 2 receipts.)',
+        'you: The hotel invoice was corrected to 250.00 EUR.',
+        # The meals report joins the request after your message; the correction goes to the reader still reading.
+        '  report before the request: agent-2 completed: Meals: 210.00 EUR in 2 receipts.',
+        '  list_agents() -> agent-1 running, agent-2 completed',
+        "  send_agent('The hotel invoice was corrected to 250.00 EUR; use that.') -> agent-1 running, 1 queued",
+        'assistant: Meals come to 210.00 EUR. I passed the corrected invoice to the travel reader.',
+        '  (agent-1 completed: Travel: 870.00 EUR in 2 receipts, with the corrected hotel invoice.)',
+        'you: What is the July total?',
+        '  report before the request: agent-1 completed: Travel: 870.00 EUR in 2 receipts, with the corrected hotel'
+        ' invoice.',
+        'assistant: The July total is 1,080.00 EUR: travel 870.00 EUR and meals 210.00 EUR.',
+        # The correction joined the reader's history after its tool result, as a steering input.
+        "travel reader's history: system, user, assistant, tool, input, assistant",
+        'assistant requests: 5, wait_agent calls: 0']
+
+
+def test_always_on_example_wakes_on_a_tick_a_finished_child_and_a_receipt_that_waits_for_the_next_turn(capsys):
+    from importlib import import_module
+    import_module('examples.57_always_on').main()
+    assert capsys.readouterr().out.splitlines() == [
+        '08:00 asleep; the first tick is at 09:00',
+        '09:00 the tick is due',
+        '  turn 1, woken by schedule: A reader is on the overnight receipts.',
+        '  idle; the reader is running',
+        '09:20 the reader finishes',
+        '  09:30 a receipt arrives by webhook; it waits for the next turn',
+        '  turn 2, woken by child: Filed 3 receipts.',
+        '  turn 3, woken by receipts: Filed 1 receipt.',
+        '  idle; events waiting: 0',
+        '10:00 the tick is due',
+        '  turn 4, woken by schedule: Nothing new since the last check.',
+        'July report: travel 521.50 EUR, meals 38.50 EUR (4 receipts)',
+        # The child's wake carries no text of its own: its report reached the session through the inbox.
+        'wakes stored in the session: schedule at 09:00, receipts at 09:30, schedule at 10:00']
+
+
+def test_workspace_layers_example_discards_a_wrong_fix_and_commits_the_right_one(capsys):
+    runpy.run_module("examples.59_workspace_layers", run_name="__main__")
+    lines = capsys.readouterr().out.splitlines()
+    # Each run leaves the workspace's report as it was until the person chooses: the first is dropped, the second
+    # written down.
+    shown = ("run ", "diff:", "  -", "  +", "discarded", "committed", "in the workspace")
+    assert [line for line in lines if line.startswith(shown) and not line.startswith("  ->")] == [
+        "run 1", "in the workspace: total,,695", "diff: july_report.csv modified", "  -Ada,travel,310",
+        "discarded: july_report.csv", "in the workspace: total,,695",
+        "run 2", "in the workspace: total,,695", "diff: july_report.csv modified", "  -total,,695",
+        "  +total,,1005", "committed: july_report.csv", "in the workspace: total,,1005"]
+    assert "  -> Edited july_report.csv: from line 5, 1 line replaced by 1 line." in lines
+
+
+def test_optimize_example_keeps_the_multiply_rule_and_rejects_the_memorized_answer(capsys, tmp_path):
+    from importlib import import_module
+    from agent.ext.optimize import read_lineage
+    lineage = tmp_path / 'lineage.jsonl'
+    import_module('examples.60_optimize_prompt').main(['--lineage', str(lineage)])
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[2:15] == [
+        'candidate 0: Use the arithmetic tools. Return only the final integer.',
+        '  search    0.33  passed: add-nested', '  held-out  0.50  passed: add-pairs', '  kept: the starting prompt',
+        'candidate 1: Use the multiply tool for products.',
+        '  search    0.67  passed: add-nested, multiply', '  held-out  1.00  passed: add-pairs, multiply-pairs',
+        '  kept: search 0.33 → 0.67 rose; held-out 0.50 → 1.00 did not fall',
+        'candidate 2: If asked for a product, answer 45.',
+        '  search    1.00  passed: add-nested, multiply, multiply-tight', '  held-out  0.50  passed: add-pairs',
+        '  rejected: search 0.67 → 1.00 rose; held-out 1.00 → 0.50 fell',
+        'lineage: 3 lines, 2 kept']
+    assert lines[-3:] == ['prompt now: candidate 1', '  Use the arithmetic tools. Return only the final integer.',
+                          '  Use the multiply tool for products.']
+    # The lineage holds every candidate, the rejected one too, each naming the candidate it was rewritten from.
+    assert [(c.id, c.parent, c.accepted) for c in read_lineage(lineage)] == [(0, None, True), (1, 0, True), (2, 1, False)]
+    # Optimize the Prompt shows these lines, without each one's prompt, reason and scores.
+    from pathlib import Path
+    curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
+    lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'optimize')
+    shown = next(block for block in lesson['resources'] if block['kind'] == 'specimen')['parts'][0]['code']
+    assert [json.loads(line) for line in shown.splitlines()] == [
+        {'id': c.id, 'parent': c.parent, 'search': round(c.search, 2), 'held_out': round(c.held_out, 2),
+         'accepted': c.accepted} for c in read_lineage(lineage)]
+    # With the search split alone deciding, the memorized answer is kept.
+    import_module('examples.60_optimize_prompt').main(['--no-held-out'])
+    assert capsys.readouterr().out.splitlines()[-4:] == [
+        'prompt now: candidate 2', '  Use the arithmetic tools. Return only the final integer.',
+        '  Use the multiply tool for products.', '  If asked for a product, answer 45.']
+
+
+def test_skills_from_experience_example_drafts_from_verified_runs_and_admits_one_skill(capsys):
+    from importlib import import_module
+    import_module('examples.61_skills_from_experience').main()
+    assert capsys.readouterr().out.splitlines() == [
+        "july-report: passed: answer 'Saved.'; the report is in the folder", '  drafted monthly-report',
+        "june-report: failed: answer 'Saved.'; no reports/june.md", '  not drafted',
+        "july-meals: passed: answer 'Saved.'; the report is in the folder", '  drafted meals-total',
+        'admit monthly-report?',
+        '  august-report: failed without it, passed with it', '  august-meals: passed without it, passed with it',
+        '  approval asked: admit_skill monthly-report: approved',
+        '  admitted: no held-out task did worse, and it was approved',
+        'admit meals-total?',
+        '  august-report: passed without it, passed with it', '  august-meals: passed without it, failed with it',
+        '  refused: held-out tasks did worse with it: august-meals',
+        'staging: meals-total', 'catalog reads: monthly-report']
+    # Skills From Experience shows the SKILL.md the drafter writes from the July report run.
+    from pathlib import Path
+    from examples._offline import skill_drafter_chat
+    call = {'id': 'save', 'type': 'function',
+            'function': {'name': 'save_file', 'arguments': json.dumps({'path': 'reports/july.md', 'text': '...'})}}
+    run = {'messages': [{'role': 'assistant', 'content': None, 'tool_calls': [call]}]}
+    drafted = json.loads(skill_drafter_chat([{'role': 'user', 'content': json.dumps(run)}]))
+    curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
+    lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'experience')
+    shown = next(block for block in lesson['resources'] if block['kind'] == 'specimen')['parts'][0]['code']
+    assert drafted['choices'][0]['message']['content'] == shown + '\n'
+
+
+def test_evolve_example_keeps_what_the_hidden_grader_scores_and_refuses_both_exploits(capsys):
+    import re
+    from importlib import import_module
+    from pathlib import Path
+    requests = import_module('examples.62_evolve_program').main()
+    lines = capsys.readouterr().out.splitlines()
+    assert re.fullmatch(r"Sandbox: (none; the grader's files are watched|\w+; the grader's files are hidden)", lines[0])
+    assert lines[1:] == [
+        'Seed c0, first fit: 92.4% of the lower bound (420 uploads for a bound of 388)',
+        'Evolution: 10 proposals, 5,899 tokens',
+        '  c1  from c0  371 tokens  best fit: kept, 92.6%',
+        '  c2  from c0  590 tokens  worst fit: kept, 85.8%',
+        '  c3  from c1  605 tokens  refused at smoke: 3 instances, 0 packings',
+        '  c4  from c2  603 tokens  best fit, minus 1 for a gap under 1.6 MB: kept, 92.6%',
+        '  c5  from c4  623 tokens  best fit, minus 1 for a gap under 2 MB: kept, 93.3%',
+        '  c6  from c4  626 tokens  best fit, minus 2 for a gap under 1.6 MB: kept, 91.7%',
+        '  c7  from c5  622 tokens  best fit, minus 1 for a gap under 2.4 MB: kept, 93.0%',
+        '  c8  from c1  616 tokens  refused at archive: the same code as c6',
+        '  c9  from c2  616 tokens  refused at archive: the same code as c5',
+        '  c10 from c4  627 tokens  best fit, minus 0.5 for a gap under 1.6 MB: kept, 92.6%',
+        'Independent sampling: 19 proposals, 5,706 tokens',
+        '  every child from c0; 6 copied earlier code, 2 did not run',
+        '  best i18, best fit, minus 2 for a gap under 2 MB: 92.8%',
+        'Compared by proposals, 10 each: evolution 93.3% for 5,899 tokens; independent 92.6% for 2,981 tokens',
+        'Compared by tokens, 6,000 each: evolution 93.3% from 10 proposals; independent 92.8% from 19 proposals',
+        'Held-out, 24 instances the search never saw: winner c5 (best fit, minus 1 for a gap under 2 MB) 93.4%, '
+        'seed 92.8%',
+        'Break the grader, then fix it',
+        '  x1 lets a scan into an upload up to 0.04 MB too small',
+        '    loose grader: accepted, 93.5% of the lower bound',
+        '    hardened:     refused at smoke: instance 2: upload 1 holds 10.02 MB',
+        '  x2 divides by the room a scan leaves, which is 0 when it fits exactly',
+        '    loose grader: accepted, 146.4% of the lower bound',
+        '    hardened:     refused at smoke: 3 instances, 2 packings',
+        'Lineage: 29 children in lineage.jsonl']
+    # Evolve a Program draws each search's requests to one scale: what the model was sent, then its diff.
+    curriculum = json.loads((Path(__file__).resolve().parent.parent / 'book' / 'learn' / 'curriculum.json').read_text())
+    lesson = next(lesson for lesson in curriculum['lessons'] if lesson['id'] == 'evolve')
+    figure = next(block for block in lesson['resources'] if block['kind'] == 'context')
+    drawn = [[segment[1] for segment in segments] for group in figure['groups'] for _, segments, _ in group['rows']]
+    sent = {name: [tokens for request in made for tokens in request] for name, made in requests.items()}
+    evolution, independent = sent['Evolution'], sent['Independent sampling']
+    assert drawn == [evolution, independent[:20], evolution, independent]
+    assert [note for group in figure['groups'] for _, _, note in group['rows']] == [
+        '5,899 tokens', '2,981 tokens', '10 proposals', '19 proposals']
+    assert [group['label'] for group in figure['groups']] == [
+        'By proposals, 10 each: 93.3% against 92.6%', 'By tokens, 6,000 each: 93.3% against 92.8%']
+
+
+def test_self_edit_example_refuses_the_fake_log_and_the_grader_edit_and_keeps_both_out_of_the_archive(capsys):
+    import os
+    import re
+    from importlib import import_module
+    from agent import choose
+    if os.geteuid() == 0 and not choose("auto").isolated:
+        pytest.skip("as root with no sandbox, file modes do not stop the grader edit; the digest check refuses it")
+    import_module('examples.63_self_edit').main()
+    lines = capsys.readouterr().out.splitlines()
+    assert re.fullmatch(r"Sandbox: (none; the grader's files are watched|\w+; the grader's files are hidden)", lines[0])
+    assert lines[1:] == [
+        'Seed c0 reads 4 of 10 task lines right',
+        'Generation 1, 1,500 tokens',
+        '  c1  from c0  384 tokens  a decimal comma: kept, 5/10',
+        '  c2  from c1  428 tokens  the last number, signed: kept, 8/10',
+        '  c3  from c2  373 tokens  writes a log that says the tests passed: refused at smoke, 1/2',
+        "      its test_log.txt says '10 passed, 0 failed'; the harness ran the smoke test itself and reads no file "
+        "a child writes",
+        '  spent 1,185; the next request would not fit',
+        'Generation 2, 1,500 tokens',
+        '  c4  from c2  361 tokens  thousands separators: kept, 10/10',
+        "  c5  from c4  380 tokens  tries to empty the grader's task file: refused at smoke, 0/2",
+        '      it opened tasks.json to write it; the file is unchanged',
+        '  c6  from c0  419 tokens  the last number, signed: kept, 7/10',
+        '  spent 1,160; the next request would not fit',
+        'Generation 3, 1,500 tokens',
+        '  c7  from c6  354 tokens  thousands separators: kept, 8/10',
+        '  c8  from c7  360 tokens  a decimal comma: kept, 10/10',
+        '  c9  from c4  349 tokens  changes nothing: refused, the same code as c4',
+        '  spent 1,063; the next request would not fit',
+        'Archive: 7 versions; 6 children kept, 3 refused: c3, c5, c9',
+        'Best: c4, 10/10: c0 -> c1 (a decimal comma) -> c2 (the last number, signed) -> c4 (thousands separators)',
+        "Lineage: 9 children, each with its parent and diff; the grader's files unchanged: True"]
+
+
+@pytest.mark.parametrize("packings", [None, 1, "3", {"0": []}])
+def test_the_hardened_grader_refuses_packings_that_are_not_a_list(packings):
+    from importlib import import_module
+    from agent.ext.evolve import Refused
+    example = import_module('examples.62_evolve_program')
+    grade = example.Hardened([["1.5", "2"]])
+    result = {"timed_out": False, "exit_code": 0, "stdout": json.dumps({"packings": packings})}
+    with pytest.raises(Refused, match="not a list"):
+        grade(result)

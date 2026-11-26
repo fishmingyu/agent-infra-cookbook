@@ -20,8 +20,9 @@ fitted to the budget.
 
 A summary is requested in one of two forms. The transcript form sends the older
 part as plain text under its own system prompt. The prefix form sends the last
-request as it went out, the messages added since, and the instruction last, so a
-provider that caches prompt prefixes reads most of it from its cache.
+request as it went out, up to the first message the summary keeps, then the
+messages added since, and the instruction last, so a provider that caches prompt
+prefixes reads most of it from its cache.
 """
 
 from dataclasses import dataclass, replace

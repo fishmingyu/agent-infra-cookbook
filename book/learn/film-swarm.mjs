@@ -13,7 +13,7 @@ const SWARM_CODE = [
 
 // examples/51_agent_swarm.py: six July categories, in item order. A clerk takes `time` units; the hardware receipts
 // are unreadable scans, so that clerk runs out of turns and fails.
-const ITEMS = [
+export const ITEMS = [
   { item: "travel", time: 3, answer: "898.20 EUR" },
   { item: "meals", time: 2, answer: "171.60 EUR" },
   { item: "software", time: 5, answer: "178.00 EUR" },

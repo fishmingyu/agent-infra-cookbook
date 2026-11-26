@@ -86,6 +86,8 @@ let releaseTools = null;
 let releaseStream = null;
 let releaseWalk = null;
 function coursePages() { return [curriculum.introduction, ...lessons]; }
+// The lessons the reader has completed, the introduction included once a request was sent.
+function finishedIds() { return new Set([...progress.completed, ...(progress.introDone ? [curriculum.introduction.id] : [])]); }
 let curriculum;
 let lessons;
 let progress = stored(STORAGE, {});
@@ -306,7 +308,7 @@ function home() {
           ${icon("arrow")}</a
         >
       </div>
-      ${renderRuntimeMap(coursePages(), { groups: curriculum.groups })}
+      ${renderRuntimeMap(coursePages(), { groups: curriculum.groups, done: finishedIds() })}
     </section>
     <section class="path-section" aria-labelledby="path-title">
       <div class="section-heading">
@@ -662,7 +664,7 @@ const mapMarks = (svg) => new Set([...svg.children].map(mapMark));
 function showMapStage(figure, stage) {
   clearTimeout(mapTimer);
   const next = document.createElement("template");
-  next.innerHTML = renderRuntimeMap(coursePages(), { groups: curriculum.groups, stage });
+  next.innerHTML = renderRuntimeMap(coursePages(), { groups: curriculum.groups, stage, done: finishedIds() });
   const fresh = next.content.firstElementChild;
   const axis = figure.querySelector(".map-stages"), freshAxis = fresh.querySelector(".map-stages");
   // The block behind the item shown leaves by the edge on the side it is going to.

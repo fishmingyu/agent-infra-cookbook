@@ -79,6 +79,31 @@ def test_a_code_reference_the_file_does_not_define_fails_the_build():
         build_book.with_code({"lessons": [{"id": "x", "code": ["agent/loop.py::gone"]}]})
 
 
+def test_a_stage_marks_the_lines_its_anchors_name_and_an_unclear_anchor_fails_the_build():
+    snippets = [{"line": 10, "text": "def total(items):\n    for each_item in items:\n        yield each_item in items\n    return None"},
+                {"line": 11, "text": "def other_function():\n    return the_other_thing"}]
+    # A range names its snippet, so the two snippets' overlapping line numbers never share a mark.
+    assert build_book.code_steps({"Loop": [["for each_item", "yield each_item"]], "End": ["def other_function"],
+                                  "Rest": [["for each_item", 3]]}, snippets) == {
+        "Loop": [[0, 11, 12]], "End": [[1, 11, 11]], "Rest": [[0, 11, 13]]}
+    with pytest.raises(ValueError, match="2 lines hold 'each_item in items'"):
+        build_book.code_steps({"Loop": ["each_item in items"]}, snippets)
+    with pytest.raises(ValueError, match="0 lines hold 'nowhere at all'"):
+        build_book.code_steps({"Loop": ["nowhere at all"]}, snippets)
+    with pytest.raises(ValueError, match="'return' is too short"):
+        build_book.code_steps({"End": ["return"]}, snippets)
+    with pytest.raises(ValueError, match="in different snippets"):
+        build_book.code_steps({"Both": [["for each_item", "return the_other_thing"]]}, snippets)
+    with pytest.raises(ValueError, match="'for each_item' comes before 'yield each_item'"):
+        build_book.code_steps({"Loop": [["yield each_item", "for each_item"]]}, snippets)
+    with pytest.raises(ValueError, match="run past its snippet"):
+        build_book.code_steps({"Loop": [["for each_item", 4]]}, snippets)
+    # Every lesson's anchors hold in this checkout.
+    course = build_book.with_code(json.loads((ROOT / "book" / "learn" / "curriculum.json").read_text(encoding="utf-8")))
+    assert all(lesson["steps"].keys() == lesson["codeSteps"].keys()
+               for lesson in course["lessons"] if "codeSteps" in lesson)
+
+
 def lesson_numbers(pages: list[dict]) -> dict[str, str]:
     """Each lesson id and the number the course shows for it, as learning-path.mjs numbers them.
 

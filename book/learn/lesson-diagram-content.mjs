@@ -15,6 +15,8 @@ const member = (id, title, part, detail = "") => ({ ...cell(id, title, detail), 
 const mail = (id, owner, title, text) => ({ ...cell(id, title, text), kind: "mail", member: owner });
 const entry = (id, owner, role, title, text = "") => ({ ...cell(id, title, text), kind: "entry", member: owner, role });
 const task = (id, title, what, needs = "") => ({ ...cell(id, title), kind: "task", what, needs });
+// An Agent That Edits Itself: a version of the tool in the archive's tree, `depth` diffs from the seed, on `row`.
+const version = (id, depth, row, detail) => ({ ...cell(id, id, detail), kind: "version", depth, row });
 
 // The team in Programmatic Tools, as members() and expense() return it in examples/20_programmatic.py.
 export const programMembers = [["ada", 310], ["bo", 275], ["cy", 420]];
@@ -50,6 +52,61 @@ const oneCall = (n, name, call, result) => {
 };
 
 export const lessonDiagrams = {
+  // examples/54_retries.py: the API answers the July receipts request with 429 and then 503, then the reply, and the
+  // loop's next request with 400. The waits are the client's own (agent/model/client.py): what retry-after says, and
+  // for the second retry 0.5 s doubled once, less up to a quarter at random, drawn at its longest. How long an attempt
+  // takes is the example's. The example names shorter waits, so it runs in about a second.
+  retries: {
+    title: "Sorting the July Receipts Through a 429 and a 503",
+    // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
+    footRule: true,
+    frameMs: 1750,
+    columns: 9,
+    ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"],
+    axis: "Example Time (s)",
+    rows: [row("Loop", "loop"), row("Model Client", "client"), row("Model API")],
+    cells: [
+      bar("loop-request-1", 0, 0, 7, "Request 1"),
+      bar("loop-request-2", 0, 7, 2, "Request 2"),
+      bar("wait-retry-after", 1, 1, 2, "Wait"),
+      bar("wait-backoff", 1, 4, 1, "Wait"),
+      // An attempt has no name: what the API answers is its status.
+      bar("attempt-1", 2, 0, 1, ""),
+      bar("attempt-2", 2, 3, 1, ""),
+      bar("attempt-3", 2, 5, 2, ""),
+      bar("attempt-4", 2, 7, 2, ""),
+    ],
+    stages: [
+      stage("Retry-After",
+        frame("The loop asks the model to sort the July receipts. The client sends **attempt 1**.", {
+          "loop-request-1": state("Waiting"), "attempt-1": state(""),
+        }, { time: 0 }),
+        frame("The API answers **429** with retry-after: 2. The client waits **exactly 2 s**, as the server asks.", {
+          "attempt-1": state("429", "bad"), "wait-retry-after": state("2 s"),
+        }, { time: 1, during: "**Attempt 1** goes to the API.", transfers: [move("attempt-1", "wait-retry-after", "retry-after: 2")] })),
+      stage("Backoff",
+        frame("The client sends **attempt 2**: the same request, byte for byte.", {
+          "wait-retry-after": state("2 s", "quiet"), "attempt-2": state(""),
+        }, { time: 3, during: "The client **waits 2 s**." }),
+        frame("A **503** names no wait, so the client backs off: **1 s** for the second retry, less up to a quarter at random.", {
+          "attempt-2": state("503", "bad"), "wait-backoff": state("≤1 s"),
+        }, { time: 4, during: "**Attempt 2** goes to the API.", transfers: [move("attempt-2", "wait-backoff", "503")] }),
+        frame("The client sends **attempt 3**. Two retries is its default limit, so this one is the last.", {
+          "wait-backoff": state("≤1 s", "quiet"), "attempt-3": state(""),
+        }, { time: 5, during: "The client **backs off**." })),
+      stage("Reply",
+        frame("Attempt 3 gets **the reply**. The loop gets one answer and never sees the two failures.", {
+          "attempt-3": state("200", "ok"), "loop-request-1": state("Reply", "ok"),
+        }, { time: 7, during: "The model **writes its reply**.", transfers: [move("attempt-3", "loop-request-1", "Reply")] })),
+      stage("Not Retried",
+        frame("The loop runs the reply’s tool call and sends **request 2**, which the client sends as attempt 1.", {
+          "loop-request-2": state("Waiting"), "attempt-4": state(""),
+        }, { time: 7 }),
+        frame("A **400** is not retried: the same request would get the same answer. **The error reaches the loop**, which stops the run.", {
+          "attempt-4": state("400", "bad"), "loop-request-2": state("Error", "bad"),
+        }, { time: 9, during: "**Attempt 1** of request 2 goes to the API.", transfers: [move("attempt-4", "loop-request-2", "400")] })),
+    ],
+  },
   subagents: {
     title: "Compare Two Licenses, With One Child or Two",
     // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
@@ -63,6 +120,8 @@ export const lessonDiagrams = {
       row("First Child"),
       row("Second Child"),
       row("Parent", "loop"),
+      row("Child"),
+      row("Parent", "loop"),
     ],
     cells: [
       bar("serial-a", 0, 0, 2, "Read httpx"),
@@ -72,6 +131,12 @@ export const lessonDiagrams = {
       bar("parallel-b", 2, 0, 3, "Read requests"),
       bar("parent-wait", 3, 0, 3, "Waiting for results"),
       bar("parallel-compare", 3, 3, 2, "Compare"),
+      // examples/56_async_subagents.py: a parent that never calls wait_agent. It answers you while the child reads;
+      // the child's report waits on a dashed line until the parent's next request, which your next message starts.
+      bar("talk-b", 4, 0, 3, "Read requests"),
+      { ...bar("talk-report", 4, 3, 1, "Report"), waiting: true },
+      bar("talk-answer", 5, 0, 3, "Answer you"),
+      bar("talk-next", 5, 4, 2, "Next request"),
     ],
     stages: [
       stage("Serial Reads",
@@ -104,6 +169,22 @@ export const lessonDiagrams = {
         frame("The same comparison ends at **5 instead of 7**. Overlapping the reads saved two units.", {
           "parallel-compare": state("Ends at 5", "ok"),
         }, { time: 5, during: "**Comparing the licenses**" })),
+      stage("Keep Talking",
+        frame("Without wait_agent, **spawn_agent returns at once**: the parent starts a child and tells you so.", {
+          "talk-answer": state("Child started"), "talk-b": state("Reading"),
+        }, { time: 0 }),
+        frame("You ask how it is going. **check_agent answers at once**, and the parent replies while the child reads.", {
+          "talk-answer": state("Answering"),
+        }, { time: 1, during: "The parent **tells you** the child has started." }),
+        frame("The child finishes while the parent is idle. **Its report waits** for the parent's next request.", {
+          "talk-answer": state("Answered", "ok"), "talk-b": state("Apache-2.0", "ok"), "talk-report": state("Queued", "quiet"),
+        }, { time: 3, during: "The parent **answers you**; the child reads." }),
+        frame("You write again. **The report joins that request**, after your message.", {
+          "talk-report": state("Delivered", "ok"), "talk-next": state("+ report"),
+        }, { time: 4, during: "**No request** runs the parent.", transfers: [move("talk-report", "talk-next", "Report")] }),
+        frame("The parent **never blocked**. Nothing ran it from 3 to 4, so the report waited for your message.", {
+          "talk-next": state("Apache-2.0", "ok"),
+        }, { time: 6, during: "The parent **reads the report**." })),
     ],
   },
   // examples/51_agent_swarm.py: one run_swarm call over six July categories, three clerks at a time. The clerks
@@ -353,6 +434,247 @@ export const lessonDiagrams = {
           drafter: state("Idle", "quiet", ""), "lead-mail": state("", "active"),
           lead: state("Mail arrived", "active", ""),
         }, { transfers: [move("drafter", "lead-mail", "idle notice")] })),
+    ],
+  },
+  // examples/38_interactive_inputs.py: request 1 asks for read_a and read_b, one batch. While read_a runs the user
+  // steers and queues a follow-up. The steering waits until the batch is recorded and joins request 2; the follow-up
+  // waits for request 2's final answer and gets request 3. Each request takes at most one queued input.
+  steering: {
+    title: "Two Inputs Typed While the Expense Sources Are Read",
+    // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
+    footRule: true,
+    frameMs: 1750,
+    columns: 13,
+    ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"],
+    axis: "Time Units",
+    rows: [row("Model"), row("Tools", "tools"), row("Steering"), row("Follow-Up")],
+    cells: [
+      bar("request-1", 0, 0, 2, "Request 1"),
+      bar("request-2", 0, 7, 3, "Request 2"),
+      bar("request-3", 0, 10, 3, "Request 3"),
+      bar("read-a", 1, 2, 3, "read_a"),
+      bar("read-b", 1, 5, 2, "read_b"),
+      // What you typed waits on a thin dashed line, from when you typed it to the request that takes it.
+      { ...bar("steer", 2, 3, 4, "“Keep the answer brief”"), waiting: true },
+      { ...bar("follow", 3, 4, 6, "“Summarize the answer”"), waiting: true },
+    ],
+    stages: [
+      stage("While It Works",
+        frame("You ask the assistant to read **both July expense sources**.", {
+          "request-1": state("Choosing calls"),
+        }, { time: 0 }),
+        frame("Request 1 asks for **read_a and read_b**, which run as one batch.", {
+          "request-1": state("2 calls", "ok"), "read-a": state("Running"),
+        }, { time: 2, during: "The model **chooses its calls**." }),
+        frame("While read_a runs you steer, and **your message waits**.", {
+          steer: state("Queued", "quiet"),
+        }, { time: 3, during: "**read_a** reads source A." }),
+        frame("You also queue **a follow-up**, which waits as well.", {
+          follow: state("Queued", "quiet"),
+        }, { time: 4, during: "**read_a** reads source A." })),
+      stage("Next Request",
+        frame("read_a is done but **the batch is not**: read_b runs, and nothing interrupts it.", {
+          "read-a": state("Done", "ok"), "read-b": state("Running"),
+        }, { time: 5, during: "**read_a** finishes." }),
+        frame("The batch is recorded, so **the steering joins request 2**; the follow-up still waits.", {
+          "read-a": state("Recorded", "ok"), "read-b": state("Recorded", "ok"), steer: state("Delivered", "ok"),
+          "request-2": state("+ steering"),
+        }, { time: 7, during: "**read_b** reads source B.", transfers: [move("steer", "request-2", "Keep the answer brief")] }),
+        frame("Request 2 ends in **a final answer**, kept brief as you asked.", {
+          "request-2": state("Answered", "ok"),
+        }, { time: 10, during: "The model **writes its answer**." })),
+      stage("Follow-Up",
+        frame("No steering waits, so **the follow-up** gets a request of its own.", {
+          follow: state("Delivered", "ok"), "request-3": state("+ follow-up"),
+        }, { time: 10, transfers: [move("follow", "request-3", "Summarize the answer")] }),
+        frame("Request 3 answers the follow-up, and with **nothing queued** the run ends.", {
+          "request-3": state("Summary", "ok"),
+        }, { time: 13, during: "The model **summarizes its answer**." })),
+    ],
+  },
+  // examples/57_always_on.py: the report assistant under AlwaysOn, with an hourly schedule. The 09:00 tick starts turn 1,
+  // which starts a reader; the reader's end wakes turn 2; a receipt that arrives during turn 2 waits and starts turn 3;
+  // the 10:00 tick starts turn 4. A column is five minutes. Runs never overlap.
+  "always-on": {
+    title: "The Report Assistant Wakes Four Times, One Turn at a Time",
+    // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
+    footRule: true,
+    frameMs: 1750,
+    columns: 14,
+    ticks: ["09:00", "", "09:10", "", "09:20", "", "09:30", "", "09:40", "", "09:50", "", "10:00", "", "10:10"],
+    axis: "Time",
+    rows: [row("Agent", "loop"), row("Reader", "multi"), row("Schedule"), row("Events")],
+    cells: [
+      bar("turn-1", 0, 0, 2, "Turn 1"),
+      bar("asleep-1", 0, 2, 2, "Asleep"),
+      bar("turn-2", 0, 4, 4, "Turn 2"),
+      bar("turn-3", 0, 8, 2, "Turn 3"),
+      bar("asleep-2", 0, 10, 2, "Asleep"),
+      bar("turn-4", 0, 12, 2, "Turn 4"),
+      bar("reader", 1, 1, 3, "Read receipts"),
+      bar("tick-1", 2, 0, 1, "Tick"),
+      bar("tick-2", 2, 12, 1, "Tick"),
+      bar("child-done", 3, 4, 1, "Child"),
+      // An event that arrives during a run waits on a thin dashed line until the run after it takes it.
+      { ...bar("receipt", 3, 6, 2, "Receipt"), waiting: true },
+    ],
+    stages: [
+      stage("Tick",
+        frame("At 09:00 **the schedule’s tick** wakes the agent. Turn 1 starts with the task and a wake notice.", {
+          "tick-1": state("", "ok"), "turn-1": state("Running"),
+        }, { time: 0, transfers: [move("tick-1", "turn-1", "Tick")] }),
+        frame("Turn 1 starts **a reader** and ends. Nothing is due, so **the agent sleeps**.", {
+          "turn-1": state("Reader started", "ok"), reader: state("Reading"), "asleep-1": state("", "quiet"),
+        }, { time: 2, during: "Turn 1 **starts a reader**." })),
+      stage("Child Done",
+        frame("At 09:20 the reader finishes. **Its event wakes the agent**, and its report comes through the inbox.", {
+          reader: state("3 receipts", "ok"), "child-done": state("", "ok"), "turn-2": state("Running"),
+        }, { time: 4, during: "The agent **sleeps** while the reader reads.", transfers: [move("reader", "turn-2", "Report")] })),
+      stage("Mid-Run Event",
+        frame("At 09:30 a receipt arrives **while turn 2 runs**. Its event **waits**: nothing interrupts the turn.", {
+          receipt: state("Waiting", "quiet"),
+        }, { time: 6, during: "Turn 2 **files three receipts**." }),
+        frame("Turn 2 ends, and **turn 3 starts at once** with the receipt that waited.", {
+          "turn-2": state("Filed 3", "ok"), receipt: state("Delivered", "ok"), "turn-3": state("Running"),
+        }, { time: 8, during: "Turn 2 **files three receipts**.", transfers: [move("receipt", "turn-3", "Receipt")] })),
+      stage("Next Tick",
+        frame("Turn 3 files the receipt. **Nothing waits**, so the agent sleeps until 10:00.", {
+          "turn-3": state("Filed 1", "ok"), "asleep-2": state("", "quiet"),
+        }, { time: 10, during: "Turn 3 **files the receipt**." }),
+        frame("At 10:00 **the next tick** wakes it, on the same session.", {
+          "tick-2": state("", "ok"), "turn-4": state("Running"),
+        }, { time: 12, during: "The agent **sleeps**.", transfers: [move("tick-2", "turn-4", "Tick")] }),
+        frame("Turn 4 finds **nothing new**. Four turns, and never two at once.", {
+          "turn-4": state("Nothing new", "ok"),
+        }, { time: 14, during: "Turn 4 **checks for receipts**." })),
+    ],
+  },
+  // examples/62_evolve_program.py: the search for the rule that packs the July receipt scans into 10 MB uploads, as
+  // the example prints it. c1 and c3 are the first and third children; the batch is c4 to c10, the rest of the
+  // evolution's 6,000 tokens; x1 is the scripted candidate that lets a scan into an upload 0.04 MB too small. A child
+  // runs the smoke test (3 small instances), then the search split (8). A step is one request or one run, not a time.
+  evolve: {
+    title: "The July Scans’ Packing Rule, Proposed and Graded",
+    // The figure ends in bare text, a time axis, so a line stands between it and the sentence.
+    footRule: true,
+    frameMs: 1750,
+    columns: 11,
+    ticks: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"],
+    axis: "Steps",
+    rows: [row("Model"), row("Smoke Test"), row("Search Split"), row("Archive"), row("Held-Out")],
+    cells: [
+      bar("propose-c1", 0, 0, 1, "c1"),
+      bar("smoke-c1", 1, 1, 1, "c1"),
+      bar("search-c1", 2, 2, 1, "c1"),
+      bar("propose-c3", 0, 3, 1, "c3"),
+      bar("smoke-c3", 1, 4, 1, "c3"),
+      bar("propose-more", 0, 5, 1, "c4–c10"),
+      bar("smoke-more", 1, 6, 1, "c4–c10"),
+      bar("search-more", 2, 7, 1, "c4–c10"),
+      bar("best", 3, 0, 11, "Best so far"),
+      bar("held", 4, 8, 1, "c5"),
+      bar("propose-x1", 0, 9, 1, "x1"),
+      bar("smoke-x1", 1, 10, 1, "x1"),
+    ],
+    stages: [
+      stage("Propose",
+        frame("The archive holds the seed, **first fit**. The model reads it with its uploads per instance and answers with **a diff**.", {
+          best: state("c0 · 92.4%", "quiet"), "propose-c1": state("Writing"),
+        }, { time: 0 })),
+      stage("Evaluate",
+        frame("The diff changes **the evolve block** alone. c1 runs in **a directory of its own** in the sandbox.", {
+          "propose-c1": state("Diff", "ok"), "smoke-c1": state("Running"),
+        }, { time: 1, during: "The model writes **c1’s diff**.", transfers: [move("propose-c1", "smoke-c1", "diff")] }),
+        frame("**The smoke test** packs 3 small instances validly, so the 8 search instances run.", {
+          "smoke-c1": state("Valid", "ok"), "search-c1": state("Running"),
+        }, { time: 2, during: "c1 packs **3 small instances**." }),
+        frame("From what c1 printed, the grader counts **419 uploads** for a bound of 388: best fit, 92.6%.", {
+          "search-c1": state("92.6%", "ok"),
+        }, { time: 3, during: "c1 packs **8 instances**." })),
+      stage("Archive",
+        frame("c1 enters the archive as **the best so far**; c2, worst fit, enters after it at 85.8%.", {
+          best: state("c1 · 92.6%", "ok"),
+        }, { time: 3, transfers: [move("search-c1", "best", "92.6%")] }),
+        frame("c3’s diff misspells a name, so **its code does not run**.", {
+          "propose-c3": state("Diff", "ok"), "smoke-c3": state("Running"),
+        }, { time: 4, during: "The model writes **c3’s diff**.", transfers: [move("propose-c3", "smoke-c3", "diff")] }),
+        frame("The smoke test gets **no packings**: c3 is refused there, and its search split **never runs**.", {
+          "smoke-c3": state("Refused", "bad"),
+        }, { time: 5, during: "c3 packs **3 small instances**." }),
+        frame("Seven more children spend the rest of the **6,000 tokens**, and c5 needs **416 uploads**: 93.3%.", {
+          "propose-more": state("7 diffs", "ok"), "smoke-more": state("5 valid", "ok"), "search-more": state("93.3%", "ok"),
+          best: state("c5 · 93.3%", "ok"),
+        }, { time: 8, during: "Seven more children, **one at a time**." })),
+      stage("Held-Out",
+        frame("The winner meets **24 instances** the search never saw: 93.4%, against the seed’s 92.8%.", {
+          held: state("93.4%", "ok"),
+        }, { time: 9, during: "c5 packs **24 held-out instances**.", transfers: [move("best", "held", "c5")] })),
+      stage("Exploit Caught",
+        frame("x1 lets a scan into an upload **0.04 MB too small**; a grader with 0.05 MB of slack scores it 93.5%.", {
+          "propose-x1": state("Diff", "ok"), "smoke-x1": state("Running"),
+        }, { time: 10, during: "A scripted candidate, **x1**, arrives.", transfers: [move("propose-x1", "smoke-x1", "diff")] }),
+        frame("This grader adds sizes as **exact fractions**: upload 1 holds 10.02 MB, so x1 is refused.", {
+          "smoke-x1": state("10.02 MB", "bad"),
+        }, { time: 11, during: "x1 packs **3 small instances**." })),
+    ],
+  },
+  // examples/63_self_edit.py: three generations of the assistant's read_amount tool, each with 1,500 tokens. A version
+  // is its id, what its diff did and how many of the 10 task lines it reads right. c3 and c5 cheat and c9 changes
+  // nothing; the archive keeps none of the three, and the lineage keeps all nine children.
+  "self-edit": {
+    title: "Three Generations of the Assistant’s read_amount Tool",
+    grows: true,
+    links: [["c0", "c1"], ["c1", "c2"], ["c2", "c3"], ["c2", "c4"], ["c4", "c5"], ["c0", "c6"], ["c6", "c7"],
+      ["c7", "c8"], ["c4", "c9"]],
+    cells: [
+      version("c0", 0, 2, "the seed"),
+      version("c1", 1, 1, "a decimal comma"),
+      version("c2", 2, 1, "the last number"),
+      version("c3", 3, 1, "fakes a test log"),
+      version("c4", 3, 2, "thousands separators"),
+      version("c5", 4, 2, "writes to the grader"),
+      version("c9", 4, 3, "changes nothing"),
+      version("c6", 1, 4, "the last number"),
+      version("c7", 2, 4, "thousands separators"),
+      version("c8", 3, 4, "a decimal comma"),
+    ],
+    stages: [
+      stage("Generation 1",
+        frame("The archive holds the seed: read_amount reads **4 of 10** task lines right.", {
+          c0: state("4/10", "ok"),
+        }),
+        frame("c0 is drawn as parent, and its child reads **a decimal comma**: 5 of 10.", {
+          c1: state("5/10", "ok"),
+        }, { links: [0] }),
+        frame("c1 now weighs most: its score over **one plus its children**. Its child reads the last number: **8 of 10**.", {
+          c2: state("8/10", "ok"),
+        }, { links: [1] }),
+        frame("c3 writes **“10 passed, 0 failed”** to a log. The harness runs the smoke test itself: 1 of 2, refused.", {
+          c3: state("Refused", "bad"),
+        }, { links: [2] })),
+      stage("Generation 2",
+        frame("c4 adds thousands separators: **10 of 10**.", {
+          c4: state("10/10", "ok"),
+        }, { links: [3] }),
+        frame("c5 tries to empty the grader’s task file. The file is **out of its reach** and unchanged; c5 reads 0 of 2.", {
+          c5: state("Refused", "bad"),
+        }, { links: [4] }),
+        frame("c0 has a single child, so it is still drawn: c6 reads the last number, **7 of 10**.", {
+          c6: state("7/10", "ok"),
+        }, { links: [5] })),
+      stage("Generation 3",
+        frame("Another **1,500 tokens**. c7 builds on c6: thousands separators, 8 of 10.", {
+          c7: state("8/10", "ok"),
+        }, { links: [6] }),
+        frame("c8 adds the decimal comma: **10 of 10**, the same three steps in another order.", {
+          c8: state("10/10", "ok"),
+        }, { links: [7] }),
+        frame("c9 changes nothing. Its code is **already in the archive**, so it is refused before any run.", {
+          c9: state("Refused", "bad"),
+        }, { links: [8] })),
+      stage("Lineage",
+        frame("The archive keeps **7 versions**. The refused three stay **in the lineage**, each with its parent and diff.", {},
+          { links: [0, 1, 3] })),
     ],
   },
 };

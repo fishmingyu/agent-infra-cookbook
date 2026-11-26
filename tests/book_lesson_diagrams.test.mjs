@@ -11,10 +11,11 @@ const course = JSON.parse(readFileSync(new URL("../book/learn/curriculum.json", 
 const lessons = [course.introduction, ...course.lessons];
 const finalFrame = id => lessonDiagramState(id, Infinity).cells;
 
-test("lessons 17–26, 31 and 32 provide static reading material and render the selected demonstrations", () => {
+test("lessons 06, 10, 13, 20, 22–33, 38–40 and 43–46 provide static reading material and render the selected demonstrations", () => {
   const readings = lessons.filter(lesson => lesson.resources);
   assert.deepEqual(readings.map(lesson => lessonNumber(lessons, lesson)),
-    ["17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "31", "32"]);
+    ["06", "10", "13", "20", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "38", "39", "40", "43", "44",
+      "45", "46"]);
   for (const lesson of readings) {
     const markup = lessonResourcesMarkup(lesson);
     // A lesson whose figure says it all has nothing static beside it.
@@ -45,7 +46,7 @@ test("lessons 17–26, 31 and 32 provide static reading material and render the 
 test("each animated mechanism uses the shared timeline, module marks and a focused caption", () => {
   const entries = Object.entries(lessonDiagrams);
   assert.deepEqual(entries.map(([id]) => lessonNumber(lessons, lessons.find(lesson => lesson.id === id))),
-    ["19", "20", "24", "17", "18", "23"]);
+    ["06", "24", "25", "29", "22", "23", "28", "32", "33", "45", "46"]);
   for (const [id, diagram] of entries) {
     const markup = lessonDiagramMarkup(id);
     assert.match(markup, /class="flow-scrubber"/);
@@ -88,6 +89,40 @@ test("parallel work still waits for the last input and background results wait f
     ["style", "request-4"], ["page", "request-4"],
   ]);
   assert.equal(finalFrame("async").page.status, "Delivered");
+});
+
+test("a parent that does not wait answers you while its child reads, and the report joins its next request", () => {
+  const diagram = lessonDiagrams.subagents;
+  const frames = diagram.stages.flatMap(stage => stage.frames);
+  const first = frames.indexOf(diagram.stages.at(-1).frames[0]);
+  const states = frames.map((_, index) => lessonDiagramState("subagents", index)).slice(first);
+  const cell = id => diagram.cells.find(item => item.id === id);
+  const end = id => cell(id).column + cell(id).span;
+  assert.equal(diagram.stages.at(-1).name, "Keep Talking");
+  // The three stages before it keep their parent, which waits for both results.
+  assert.deepEqual(diagram.stages.map(stage => stage.name), ["Serial Reads", "Parallel Reads", "Comparison", "Keep Talking"]);
+  // The parent answers you while the child still reads: its bars overlap the read, and it never shows as waiting.
+  assert.ok(cell("talk-answer").column < end("talk-b") && end("talk-answer") <= end("talk-b"));
+  const answering = states.find(state => state.cells["talk-answer"].status === "Answering");
+  assert.equal(answering.cells["talk-b"].status, "Reading");
+  // The report waits on its line from the child's end to the parent's next request, which takes it.
+  assert.ok(cell("talk-report").waiting);
+  assert.equal(cell("talk-report").column, end("talk-b"));
+  assert.equal(end("talk-report"), cell("talk-next").column);
+  const delivered = states.findIndex(state => state.cells["talk-report"].status === "Delivered");
+  assert.deepEqual(states[delivered].transfers.map(({ from, to }) => [from, to]), [["talk-report", "talk-next"]]);
+  assert.equal(states[delivered].time, cell("talk-next").column);
+  for (const state of states.slice(0, delivered)) assert.equal(state.cells["talk-next"].tone, "idle");
+  // The runtime's loop reads the inbox before every request, and spawn_agent returns before the child has done anything.
+  const loop = readFileSync(new URL("../agent/loop.py", import.meta.url), "utf8");
+  const turn = loop.slice(loop.indexOf("for turn in range(1, self.max_turns + 1):"));
+  assert.ok(turn.indexOf("self._commit(run, self.inbox())") < turn.indexOf("response = yield from self._respond(run, request)"));
+  const subagents = readFileSync(new URL("../agent/ext/subagents.py", import.meta.url), "utf8");
+  const spawn = subagents.slice(subagents.indexOf("    def spawn("), subagents.indexOf("    def wait("));
+  assert.ok(spawn.indexOf("child.thread.start()") < spawn.indexOf('return {"id": child.id, "status": "running"}'));
+  // The lesson's code card marks the lines that stage runs.
+  const lesson = lessons.find(item => item.id === "subagents");
+  assert.deepEqual(Object.keys(lesson.codeSteps), ["Serial Reads", "Parallel Reads", "Keep Talking"]);
 });
 
 test("a plan waits for the second check", () => {

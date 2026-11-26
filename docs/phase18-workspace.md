@@ -180,15 +180,108 @@ run, but a command cannot change the workspace, so every change goes through a
 file tool and is saved first. A command with a writable workspace can change
 files that no checkpoint saw.
 
+### Keep changes in a layer
+
+A checkpoint lets the tools change the workspace and keeps what they replaced.
+An [Overlay](../agent/ext/overlay.py) keeps the workspace as it is: the file
+tools write copies into an upper layer, a directory outside the workspace, and
+read through it, so the agent sees its own changes and the workspace does not
+until a commit.
+
+```bash
+uv run python -m examples.59_workspace_layers
+```
+
+```text
+run 1
+you: The July total looks wrong. Make the report add up.
+...
+[tool] edit_file {"path": "july_report.csv", "old_text": "Ada,travel,310\n", "new_text": ""}
+  -> Edited july_report.csv: from line 2, 1 line replaced by 0 lines.
+answer: The rows now add up to the total, 695.
+in the workspace: total,,695
+diff: july_report.csv modified
+  -Ada,travel,310
+discarded: july_report.csv
+in the workspace: total,,695
+run 2
+...
+diff: july_report.csv modified
+  -total,,695
+  +total,,1005
+committed: july_report.csv
+in the workspace: total,,1005
+```
+
+```python
+from agent.ext.overlay import Overlay
+
+overlay = Overlay(workspace, store)          # store: outside the workspace, out of commands' reach
+agent = Agent(tools=file_tools(workspace, layer=overlay))
+agent.run("Correct the July total")
+overlay.diff()                                # [{"path": "july_report.csv", "change": "modified"}]
+overlay.commit()                              # or overlay.discard()
+```
+
+The tools check every path against the workspace as before. Then they read a
+file where `layer.source(file)` says, hand its new bytes to
+`layer.write(file, data)` in place of writing it, and a search also reads
+`layer.files(start)`. The overlay answers as overlayfs
+does: the upper layer's copy when it has one, else the workspace's file; every
+write goes to the upper layer, so the first one copies the file up; and
+`delete(path)` leaves a whiteout, after which reads find nothing there. The first
+write of a file records the digest the workspace's file had, and `commit()`
+refuses the whole commit when that file has changed since, so a change made
+under the layer, by a command or by the person, is not overwritten unseen.
+
+A layer covers the file tools only. `run_command` runs in the workspace itself:
+the tests it runs see the workspace's files, not the fix in the layer, and what
+it writes lands at once, in no diff, where no discard undoes it. To cover
+commands, the sandbox would have to mount the merged view, as overlayfs can
+inside bubblewrap from release 0.11 (`--overlay-src WORKSPACE --overlay UPPER
+WORK WORKSPACE`), with whiteouts in the kernel's form. This runtime does not.
+
+Other agents keep changes apart in other ways, each covering more or less
+than the file tools. [Cline](https://docs.cline.bot/features/checkpoints)
+commits the files after each tool use to a shadow git repository;
+[Aider](https://aider.chat/docs/git.html) commits each edit to the project's
+own history; [Claude Code](https://code.claude.com/docs/en/worktrees),
+[Codex](https://learn.chatgpt.com/docs/environments/git-worktrees) and
+[Cursor](https://cursor.com/docs/configuration/worktrees) give a session a git
+worktree, a whole checkout of its own, which commands use too. Below the agent,
+[overlayfs](https://docs.kernel.org/filesystems/overlayfs.html) and
+[container image layers](https://docs.docker.com/engine/storage/drivers/) keep
+the same upper and lower layers; [AgentFS](https://turso.tech/blog/agentfs-overlay)
+keeps the upper layer and its whiteouts in SQLite; a
+[btrfs snapshot](https://btrfs.readthedocs.io/en/latest/Subvolumes.html) or
+[`cp --reflink`](https://man7.org/linux/man-pages/man1/cp.1.html) copies a whole
+tree at once by sharing unchanged blocks. [LangChain Deep Agents' default
+backend](https://docs.langchain.com/oss/python/deepagents/backends) keeps files
+in the agent's state, off the disk. A whole machine can be saved and resumed:
+[Firecracker snapshots](https://github.com/firecracker-microvm/firecracker/blob/main/docs/snapshotting/snapshot-support.md),
+[E2B](https://docs.e2b.dev/sandbox/persistence) and
+[Modal](https://modal.com/docs/guide/sandbox-snapshots) keep its memory and
+disk. [Codex cloud](https://learn.chatgpt.com/docs/cloud) runs a task in a
+workspace of its own and hands back changed files to commit or open a pull
+request with.
+
 ## Connect it
 
 ```python
-file_tools(workspace, *, writable=True, before_write=None, hidden=()) -> list[Tool]
+file_tools(workspace, *, writable=True, before_write=None, hidden=(), layer=None) -> list[Tool]
 Checkpoints(workspace, store)
     .mark(label="") -> int            # open the next checkpoint
     .save(file)                        # pass as before_write
     .history() -> list[dict]           # number, label, files
     .restore(number) -> list[str]      # the paths put back
+Overlay(workspace, store)              # pass as layer
+    .source(file) -> Path | None       # where a tool reads file; None once deleted
+    .write(file, data)                 # what a tool writes, as file's copy
+    .files(start) -> list[Path]        # the files the layer holds, for a search
+    .delete(path)                      # a whiteout
+    .diff() -> list[dict]              # path, change: added, modified or deleted
+    .commit() -> list[str]             # the paths written down
+    .discard() -> list[str]            # the paths dropped
 ```
 
 `writable=False` offers only `read_file` and `search_files`. None of the tools
@@ -198,8 +291,8 @@ tools, `read`, `search`, `edit` and `write` in
 [files.py](../agent/tools/files.py), take the workspace as their first argument.
 
 Read the [contract reference](reference/workspace.md). The file tools belong to
-`agent/tools/`; `Checkpoints` belongs to `agent/ext/` and adds nothing to the
-loop or the runtime.
+`agent/tools/`; `Checkpoints` and `Overlay` belong to `agent/ext/` and add
+nothing to the loop or the runtime.
 
 ## Reference and adaptation
 
@@ -240,3 +333,7 @@ systems is claimed for it.
   whether another process creates it or a command of the same run does: a
   `run_command` started in the background through `AsyncTools`, with a writable
   workspace, can race an edit's check and its write.
+- A layer covers the file tools only: a command reads the workspace, not the
+  layer, and writes it directly. One process owns a layer's store, and the
+  store, like a checkpoint store, must sit where commands cannot write, since a
+  commit writes what it finds there into the workspace.
